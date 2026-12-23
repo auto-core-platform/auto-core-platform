@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
+import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { ArrowDown, ArrowUp, MoreHorizontal, Pencil } from 'lucide-react'
@@ -32,6 +33,8 @@ import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-def
 import { useWidgetRemoval, type WidgetRemoval } from '@/features/dashboard-widgets/use-widget-removal'
 import { WidgetRemoveButton } from '@/features/dashboard-widgets/WidgetRemoveButton'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
+import { FinanceCardBody } from '@/features/dashboard-widgets/FinanceCardBody'
+import { isFinanceWidget, resolveFinanceCard, type FinanceCard } from '@/features/dashboard-widgets/finance-cards'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
@@ -162,7 +165,8 @@ function WidgetMenu({
   neighbours,
 }: {
   widget: DashboardWidget
-  source: DashboardWidgetTableSource
+  /** Finance cards have no editable source: their menu only moves them. */
+  source?: DashboardWidgetTableSource
   displayName: string
   neighbours: WidgetNeighbours
 }) {
@@ -180,10 +184,12 @@ function WidgetMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem className={itemClass} onSelect={() => setEditOpen(true)}>
-            <Pencil className="h-4 w-4" />
-            {t('dashboard.editWidget')}
-          </DropdownMenuItem>
+          {source ? (
+            <DropdownMenuItem className={itemClass} onSelect={() => setEditOpen(true)}>
+              <Pencil className="h-4 w-4" />
+              {t('dashboard.editWidget')}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             className={itemClass}
             disabled={!neighbours.previousId}
@@ -202,18 +208,64 @@ function WidgetMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <DashboardWidgetDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        source={source}
-        widget={widget}
-        onSubmit={(values) => {
-          updateWidget(widget.id, values)
-          toast.success(t('dashboard.widgetUpdated'))
-          setEditOpen(false)
-        }}
-      />
+      {source ? (
+        <DashboardWidgetDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          source={source}
+          widget={widget}
+          onSubmit={(values) => {
+            updateWidget(widget.id, values)
+            toast.success(t('dashboard.widgetUpdated'))
+            setEditOpen(false)
+          }}
+        />
+      ) : null}
     </>
+  )
+}
+
+/** Title (opens the list behind the card), menu and remove button around a card body. */
+function WidgetCardFrame({
+  widget,
+  source,
+  displayName,
+  href,
+  neighbours,
+  removal,
+  children,
+}: {
+  widget: DashboardWidget
+  source?: DashboardWidgetTableSource
+  displayName: string
+  href: string
+  neighbours: WidgetNeighbours
+  removal: WidgetRemoval
+  children: ReactNode
+}) {
+  const { t } = useTranslation('common')
+  const navigate = useNavigate()
+
+  return (
+    <Card className="h-full">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+        <div className="min-w-0">
+          <button
+            type="button"
+            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+            onClick={() => navigate(href)}
+            title={t('dashboard.openSourceTitle')}
+          >
+            <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
+          </button>
+        </div>
+        <div className="flex shrink-0 items-center">
+          <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
+          <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
+        </div>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   )
 }
 
@@ -229,43 +281,51 @@ function DashboardWidgetCard({
   removal: WidgetRemoval
 }) {
   const { t } = useTranslation('common')
-  const navigate = useNavigate()
   const { data, isLoading, error, refetch } = useWidgetRows(widget)
   const rows = useMemo(() => data?.rows ?? [], [data])
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
   return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-        <div className="min-w-0">
-          <button
-            type="button"
-            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-            onClick={() => navigate(widget.href)}
-            title={t('dashboard.openSourceTitle')}
-          >
-            <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
-          </button>
-        </div>
-        <div className="flex shrink-0 items-center">
-          <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
-          <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
-        </div>
-      </CardHeader>
-      <CardContent>
-        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
-      </CardContent>
-    </Card>
+    <WidgetCardFrame widget={widget} source={source} displayName={displayName} href={widget.href} neighbours={neighbours} removal={removal}>
+      <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
+    </WidgetCardFrame>
   )
 }
 
-/** Pickerl widgets need the `pickerl57a` capability. Hidden is only stated once the capabilities are known. */
-function useVisibleWidgets(widgets: DashboardWidget[]) {
+function FinanceWidgetCard({
+  widget,
+  card,
+  neighbours,
+  removal,
+}: {
+  widget: DashboardWidget
+  card: FinanceCard
+  neighbours: WidgetNeighbours
+  removal: WidgetRemoval
+}) {
+  const { t } = useTranslation('common')
+  const displayName = resolveDashboardWidgetDisplayName(widget, undefined, t)
+  return (
+    <WidgetCardFrame widget={widget} displayName={displayName} href={card.href} neighbours={neighbours} removal={removal}>
+      <FinanceCardBody card={card} />
+    </WidgetCardFrame>
+  )
+}
+
+/**
+ * Pickerl widgets need the `pickerl57a` capability; hidden is only stated once the capabilities are known. Finance
+ * cards the member may not read are left out without a note.
+ */
+function useVisibleWidgets(widgets: DashboardWidget[], access: Access) {
   const sessionQuery = useAuthSession()
-  const capabilities = selectEffectiveCapabilities(sessionQuery.data)
-  const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
-  const hiddenCount = capabilities ? widgets.length - visibleWidgets.length : 0
-  return { visibleWidgets, hiddenCount, sessionPending: sessionQuery.isPending }
+  const session = sessionQuery.data
+  const capabilities = selectEffectiveCapabilities(session)
+  const shown = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+  const hiddenCount = capabilities ? widgets.length - shown.length : 0
+  const cards = new Map(shown.map((widget) => [widget.id, resolveFinanceCard(widget, access, session)]))
+  const visibleWidgets = shown.filter((widget) => cards.get(widget.id) !== 'hidden')
+  const accessPending = !access.ready && !access.failed && shown.some(isFinanceWidget)
+  return { visibleWidgets, cards, hiddenCount, pending: sessionQuery.isPending || accessPending }
 }
 
 function HiddenWidgetsNote({ count }: { count: number }) {
@@ -308,10 +368,10 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
-  const { visibleWidgets, hiddenCount, sessionPending } = useVisibleWidgets(widgets)
+  const { visibleWidgets, cards, hiddenCount, pending } = useVisibleWidgets(widgets, access)
   const removal = useWidgetRemoval(visibleWidgets, sourcesByKey)
 
-  if (isLoading || sessionPending) {
+  if (isLoading || pending) {
     return (
       <Card>
         <CardContent className="pt-6">
@@ -352,6 +412,11 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
       {visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
+        const neighbours = { previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }
+        const card = cards.get(widget.id)
+        if (card && card !== 'hidden') {
+          return <FinanceWidgetCard key={widget.id} widget={widget} card={card} neighbours={neighbours} removal={removal} />
+        }
         const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
         if (!source) {
           return (
@@ -371,7 +436,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             key={widget.id}
             widget={widget}
             source={source}
-            neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
+            neighbours={neighbours}
             removal={removal}
           />
         )

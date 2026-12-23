@@ -88,3 +88,12 @@ export class DunningProposalDto {
   @ApiProperty({ type: [DunningPaymentTermMissingDto] })
   paymentTermMissing!: DunningPaymentTermMissingDto[];
 }
+
+export class DunningDueSummaryDto {
+  @ApiProperty({ description: 'Notices (letters) due today.' })
+  noticeCount!: number;
+  @ApiProperty({ description: 'Invoices on those notices.' })
+  invoiceCount!: number;
+  @ApiProperty({ description: 'Decimal string, EUR.' })
+  outstandingTotal!: string;
+}

@@ -3,6 +3,7 @@ import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../../../permissions/permission.guard.js';
 import { DunningEnabledGuard } from '../dunning-enabled.guard.js';
 import {
+  DunningDueSummaryDto,
   DunningProposalDto,
   DunningProposalQueryDto,
 } from './dunning-proposal.dto.js';
@@ -21,5 +22,12 @@ export class DunningProposalController {
     @Query() query: DunningProposalQueryDto,
   ): Promise<DunningProposalDto> {
     return this.proposals.propose(query);
+  }
+
+  /** Read-only count of the notices due today, for the accounting dashboard. */
+  @Get('due-summary')
+  @ApiOkResponse({ type: DunningDueSummaryDto })
+  dueSummary(): Promise<DunningDueSummaryDto> {
+    return this.proposals.due();
   }
 }

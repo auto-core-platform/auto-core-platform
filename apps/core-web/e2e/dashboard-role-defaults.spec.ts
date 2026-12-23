@@ -179,7 +179,83 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
   return rows
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [], store }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1] } = {}) {
+/** AUT-2857: the finance cards read sums and rows of the receivables, bill, bank and dunning APIs. */
+type FinanceMock = {
+  modules?: boolean
+  billsDue?: { count: number; amount: string }
+  skonto?: { count: number; amount: string }
+  bank?: { unmatchedCount: number; unmatchedOpenAmount: string }
+  dunning?: { noticeCount: number; invoiceCount: number; outstandingTotal: string }
+  overdueTotal?: { invoiceCount: number; totalOverdue: string }
+  failOverdue?: boolean
+}
+
+const NONE = { count: 0, amount: '0.00' }
+
+async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: FinanceMock) {
+  const overdue = filterInvoices(invoices, new URLSearchParams({ status: 'OVERDUE' }))
+  const rows = filterInvoices(invoices, new URLSearchParams({ status: 'OPEN' }))
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))
+    .map((row) => ({
+      id: row.id,
+      invoiceNumber: row.invoice_number,
+      customerName: row.customer.last_name,
+      outstanding: row.outstanding_amount,
+      currency: 'EUR',
+      dueDate: row.due_date.slice(0, 10),
+      daysOverdue: Math.max(0, Math.round((Date.now() - new Date(row.due_date).getTime()) / DAY_MS)),
+      bucket: new Date(row.due_date).getTime() < Date.now() ? 'DAYS_1_30' : 'NOT_DUE',
+    }))
+  const summary = finance.overdueTotal ?? {
+    invoiceCount: overdue.length,
+    totalOverdue: overdue.reduce((sum, row) => sum + Number(row.outstanding_amount), 0).toFixed(2),
+  }
+  const state = { failOverdue: finance.failOverdue ?? false }
+  /** Paths of every finance request, to prove that a member without the right sends none. */
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (/^\/api\/(finance\/(receivables|dunning)|purchase-invoices\/summary|bank-reconciliation)/.test(path)) requests.push(path)
+  })
+  if (finance.modules) {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+      window.localStorage.setItem('e2e-dunning-enabled', 'true')
+    })
+  }
+  const list = await mockCursorList(page, {
+    path: '/api/finance/receivables',
+    rows,
+    filterRows: (all, params) => (params.get('overdueOnly') === 'true' ? all.filter((row) => row.bucket !== 'NOT_DUE') : all),
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+    state.failOverdue
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+      : route.fulfill(
+          json({
+            referenceDate: formatLocalDateInZone(new Date(), SITE_TIME_ZONE),
+            totalOutstanding: summary.totalOverdue,
+            ...summary,
+            nonEurInvoiceCount: 0,
+            totalCustomerCredit: '0.00',
+            creditInvoiceCount: 0,
+            buckets: [],
+          }),
+        ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) =>
+    route.fulfill(json({ open: NONE, overdue: NONE, due_soon: finance.billsDue ?? NONE, skonto: finance.skonto ?? NONE })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/summary'), (route) =>
+    route.fulfill(json({ matchedCount: 0, ignoredCount: 0, followUpCount: 0, ...(finance.bank ?? { unmatchedCount: 0, unmatchedOpenAmount: '0.00' }) })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/dunning/due-summary'), (route) =>
+    route.fulfill(json(finance.dunning ?? { noticeCount: 0, invoiceCount: 0, outstandingTotal: '0.00' })),
+  )
+  return { list, requests, state }
+}
+
+async function mockDashboard(page: Page, { role, permissions, invoices = [], store, finance = {} }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1]; finance?: FinanceMock } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
@@ -193,7 +269,8 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
   const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
-  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed })
+  const financeRequests = await mockFinance(page, invoices, finance)
+  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed, finance: financeRequests })
 }
 
 /** An empty dashboard whose defaults were already offered: the source picker is its primary action. */
@@ -411,16 +488,16 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       for (const title of [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue]) {
         await expect(grid.getByRole('button', { name: title, exact: true })).toHaveCount(0)
       }
-      // The API filters and counts: one bounded cursor page per widget, never the unpaged list.
-      const { invoiceRequests } = requests
-      expect(invoiceRequests.list.every((url) => url.searchParams.get('pagination') === 'cursor' && url.searchParams.has('status'))).toBe(true)
-      expect(invoiceRequests.count.some((url) => url.searchParams.get('status') === 'OVERDUE')).toBe(true)
+      // Sums come from the receivables API over every match, the rows from one page sorted by due date.
+      expect(requests.finance.requests).toContain('/api/finance/receivables/summary')
+      expect(requests.finance.list.list.every((url) => url.searchParams.get('sortField') === 'dueDate' && url.searchParams.get('sortDirection') === 'asc')).toBe(true)
+      expect(requests.invoiceRequests.list).toHaveLength(0)
       await grid.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-desktop')
       await expect.poll(requests.storedWidgetsServed).toBe(true)
 
       await grid.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true }).click()
-      await expect(page).toHaveURL(/\/sales\/invoices\?filter_status=OVERDUE/)
+      await expect(page).toHaveURL(/\/finance\/receivables\?overdueOnly=true/)
       expect(problems).toEqual([])
     })
 
@@ -473,6 +550,165 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Ausgangsrechnungen' })).toHaveCount(0)
       await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
+      expect(problems).toEqual([])
+    })
+  })
+
+  test.describe('AUT-2857: ACCOUNTING finance cards', () => {
+    const FINANCE: FinanceMock = {
+      modules: true,
+      overdueTotal: { invoiceCount: 45, totalOverdue: '105224.16' },
+      billsDue: { count: 3, amount: '4210.50' },
+      skonto: { count: 1, amount: '980.00' },
+      bank: { unmatchedCount: 7, unmatchedOpenAmount: '2326.80' },
+      dunning: { noticeCount: 4, invoiceCount: 6, outstandingTotal: '1800.00' },
+    }
+    const titles = [
+      TEMPLATES.invoicesOverdue,
+      TEMPLATES.purchaseBillsDue,
+      TEMPLATES.bankOpenLines,
+      TEMPLATES.dunningDue,
+      TEMPLATES.invoicesOpen,
+    ]
+    const cardOf = (page: Page, title: string) =>
+      page.locator('.dashboard-widgets-grid > *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
+
+    for (const width of [1280, 375]) {
+      test(`cards answer what is open and due today at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        // Tall enough for every card, so the fixed bottom bar of the phone shell covers none in the screenshot.
+        await page.setViewportSize({ width, height: 1700 })
+        const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: FINANCE })
+        await page.goto('/dashboard')
+
+        const overdue = cardOf(page, TEMPLATES.invoicesOverdue)
+        await expect(overdue.getByText('45', { exact: true })).toBeVisible()
+        await expect(overdue.getByText('€ 105.224,16')).toBeVisible()
+        const bills = cardOf(page, TEMPLATES.purchaseBillsDue)
+        await expect(bills.getByText('3', { exact: true })).toBeVisible()
+        await expect(bills.getByText('€ 4.210,50')).toBeVisible()
+        await expect(bills.getByRole('link', { name: 'Skonto endet bald: 1 · € 980,00' })).toBeVisible()
+        await expect(cardOf(page, TEMPLATES.bankOpenLines).getByText('€ 2.326,80')).toBeVisible()
+        const dunning = cardOf(page, TEMPLATES.dunningDue)
+        await expect(dunning.getByText('4', { exact: true })).toBeVisible()
+        await expect(dunning.getByText('6 Rechnungen')).toBeVisible()
+
+        // Oldest first, each with number, customer, open amount and due date.
+        const rows = cardOf(page, TEMPLATES.invoicesOpen).locator('li')
+        await expect(rows).toHaveCount(3)
+        await expect(rows.nth(0)).toContainText('RE-1 · Kunde1')
+        await expect(rows.nth(0)).toContainText(/€\s120,00 · fällig am \d{1,2}\. \S+ \d{4}/)
+        await expect(rows.nth(1)).toContainText('RE-2 · Kunde2')
+        await expect(rows.nth(2)).toContainText('RE-3 · Kunde3')
+
+        await expect.poll(mocks.storedWidgetsServed).toBe(true)
+        await expect(page.locator('.dashboard-widgets-grid h2').first()).toHaveText(TEMPLATES.invoicesOverdue)
+        for (const title of titles) await expectTouchTarget(cardOf(page, title).locator('a').first())
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+        await testInfo.attach(`dashboard-finance-cards-de-${width}`, {
+          body: await page.locator('.dashboard-widgets-grid').screenshot(),
+          contentType: 'image/png',
+        })
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('each card opens its filtered list with one click', async ({ page }, testInfo) => {
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: FINANCE })
+      await page.goto('/dashboard')
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+
+      const targets: Array<[string, RegExp, RegExp]> = [
+        [TEMPLATES.invoicesOverdue, /^45/, /\/finance\/receivables\?overdueOnly=true$/],
+        [TEMPLATES.purchaseBillsDue, /^3/, /\/finance\/payables\?filter_due=due_soon$/],
+        [TEMPLATES.purchaseBillsDue, /^Skonto/, /\/finance\/payables\?filter_due=skonto$/],
+        [TEMPLATES.bankOpenLines, /^7/, /\/finance\/bank-reconciliation$/],
+        [TEMPLATES.dunningDue, /^4/, /\/finance\/receivables\?overdueOnly=true$/],
+      ]
+      for (const [title, link, url] of targets) {
+        await cardOf(page, title).getByRole('link', { name: link }).click()
+        await expect(page).toHaveURL(url)
+        if (title === TEMPLATES.dunningDue) {
+          await expect(page.getByRole('cell', { name: 'RE-1' })).toBeVisible()
+          await expect(page.getByRole('cell', { name: 'RE-3' })).toHaveCount(0)
+          await attach(page, testInfo, 'dashboard-finance-card-filtered-list-de-desktop')
+        }
+        await page.goBack()
+        await expect(page).toHaveURL(/\/dashboard$/)
+      }
+    })
+
+    test('nothing open: every card shows a real zero', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', finance: { modules: true } })
+      await page.goto('/dashboard')
+
+      for (const title of titles.slice(0, 4)) await expect(cardOf(page, title).getByText('0', { exact: true })).toBeVisible()
+      await expect(cardOf(page, TEMPLATES.invoicesOpen).getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible()
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+      await testInfo.attach('dashboard-finance-cards-empty-de-desktop', {
+        body: await page.locator('.dashboard-widgets-grid').screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+
+    test('a failed sum shows an error with retry, never a zero', async ({ page }, testInfo) => {
+      const stored = { id: 'w0', name: 'invoicesOverdue', sourceKey: 'invoices', sourceLabel: 'invoices', href: '/sales/invoices?filter_status=OVERDUE', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' }
+      // Stored before this visit: the first-visit mock would wait for every card, and this one ends in an error.
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', finance: { ...FINANCE, failOverdue: true }, store: { defaultsOffered: true, widgets: [stored] } })
+      await page.goto('/dashboard')
+
+      const overdue = cardOf(page, TEMPLATES.invoicesOverdue)
+      await expect(overdue.getByTestId('dashboard-card-error')).toBeVisible({ timeout: 15_000 })
+      await expect(overdue.getByText('0', { exact: true })).toHaveCount(0)
+      await overdue.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-finance-cards-error-de-desktop')
+
+      mocks.finance.state.failOverdue = false
+      await overdue.getByRole('button', { name: DE_COMMON.dashboard.retry }).click()
+      await expect(overdue.getByText('€ 105.224,16')).toBeVisible()
+    })
+
+    test('without the finance rights the stored cards are absent and no refused request is sent', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const stored = ['invoicesOverdue', 'purchaseBillsDue', 'bankOpenLines', 'dunningDue'].map((name, index) => ({
+        id: `w${index}`,
+        name,
+        sourceKey: 'purchase-bills',
+        sourceLabel: name,
+        href: '/customers',
+        displayType: 'metric',
+        createdAt: `2026-10-01T00:00:0${index}.000Z`,
+      }))
+      const mocks = await mockDashboard(page, {
+        permissions: ['customer.read'],
+        finance: FINANCE,
+        store: { defaultsOffered: true, widgets: stored.filter((widget) => widget.name !== 'invoicesOverdue') },
+      })
+      await page.goto('/dashboard')
+
+      await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      for (const title of titles) await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0)
+      expect(mocks.finance.requests).toEqual([])
+      await attach(page, testInfo, 'dashboard-finance-cards-no-right-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('with bank and dunning switched off their cards are absent and not requested', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const mocks = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS, finance: { ...FINANCE, modules: false } })
+      await page.goto('/dashboard')
+
+      await expect(cardOf(page, TEMPLATES.purchaseBillsDue).getByText('€ 4.210,50')).toBeVisible()
+      await expect(page.getByRole('button', { name: TEMPLATES.bankOpenLines, exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: TEMPLATES.dunningDue, exact: true })).toHaveCount(0)
+      expect(mocks.finance.requests.filter((path) => /dunning|bank-reconciliation/.test(path))).toEqual([])
+      await expect.poll(mocks.storedWidgetsServed).toBe(true)
+      await testInfo.attach('dashboard-finance-cards-modules-off-de-desktop', {
+        body: await page.locator('.dashboard-widgets-grid').screenshot(),
+        contentType: 'image/png',
+      })
       expect(problems).toEqual([])
     })
   })

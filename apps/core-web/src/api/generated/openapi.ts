@@ -2751,6 +2751,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/due-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningProposalController_dueSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -11166,6 +11182,7 @@ export interface components {
             formatLocale: string;
             effectiveCapabilities: components["schemas"]["EffectiveCapabilitiesDto"] | null;
             bankReconciliationEnabled: boolean;
+            dunningEnabled?: boolean;
             tyreQrScanEnabled: boolean;
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
@@ -12206,6 +12223,7 @@ export interface components {
             open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            skonto: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
@@ -14668,6 +14686,14 @@ export interface components {
             legalEntityId: string;
             notices: components["schemas"]["DunningProposalNoticeDto"][];
             paymentTermMissing: components["schemas"]["DunningPaymentTermMissingDto"][];
+        };
+        DunningDueSummaryDto: {
+            /** @description Notices (letters) due today. */
+            noticeCount: number;
+            /** @description Invoices on those notices. */
+            invoiceCount: number;
+            /** @description Decimal string, EUR. */
+            outstandingTotal: string;
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -31018,6 +31044,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningProposalDto"];
+                };
+            };
+        };
+    };
+    DunningProposalController_dueSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningDueSummaryDto"];
                 };
             };
         };

@@ -489,4 +489,84 @@ describe('Dunning proposal (e2e)', () => {
       ),
     ).toEqual([]);
   });
+
+  describe('due summary for the accounting dashboard', () => {
+    type DueSummary = {
+      noticeCount: number;
+      invoiceCount: number;
+      outstandingTotal: string;
+    };
+    const dueSummary = (auth: string) =>
+      request(app.getHttpServer())
+        .get('/api/finance/dunning/due-summary')
+        .set('Authorization', auth);
+    const read = async (auth: string) =>
+      (await dueSummary(auth).expect(200)).body as DueSummary;
+
+    beforeAll(async () => {
+      const member = await prisma.tenantMember.findFirstOrThrow({
+        where: { tenant_id: tenantId, role: 'ACCOUNTING' },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.user_id,
+          site_id: fixture.site.id,
+        },
+      });
+    });
+
+    it('answers 200 for ACCOUNTING, 403 for SALES and 404 when the flag is off', async () => {
+      await dueSummary(accounting).expect(200);
+      await dueSummary(sales).expect(403);
+      await setDunning(prisma, tenantId, false);
+      await dueSummary(accounting).expect(404);
+      await setDunning(prisma, tenantId, true);
+    });
+
+    it('counts the due notices and sums their outstanding, only on the caller sites', async () => {
+      const before = await read(accounting);
+      await invoice({ overdue: 45, customerId: companyId, gross: 300 });
+      const after = await read(accounting);
+      expect(after.invoiceCount).toBe(before.invoiceCount + 1);
+      expect(Number(after.outstandingTotal)).toBe(
+        Number(before.outstandingTotal) + 300,
+      );
+      expect(after.noticeCount).toBeGreaterThan(0);
+
+      const otherSite = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: fixture.ownership.legal_entity_id,
+          code: 'OTHER',
+          name: 'Other site',
+        },
+      });
+      const elsewhere = await invoice({ overdue: 45, gross: 500 });
+      await prisma.invoice.update({
+        where: { id: elsewhere.id },
+        data: { site_id: otherSite.id },
+      });
+      expect(await read(accounting)).toEqual(after);
+    });
+
+    it('does not count another tenant', async () => {
+      const before = await read(accounting);
+      const otherClient = createTenantAwarePrisma(
+        base,
+        otherFixture.ownership.tenant_id,
+      );
+      await invoice({
+        overdue: 45,
+        fx: otherFixture,
+        client: otherClient,
+        customerId: (
+          await otherClient.customer.findFirstOrThrow({
+            where: { tenant_id: otherFixture.ownership.tenant_id },
+          })
+        ).id,
+      });
+      expect(await read(accounting)).toEqual(before);
+    });
+  });
 });

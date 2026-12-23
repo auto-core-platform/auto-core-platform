@@ -11,6 +11,7 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
   ) => ({
     total_amount: total,
     due_date: day(due),
+    skonto_deadline: null as Date | null,
     payments: payments.map((p) => ({
       amount: p.amount,
       discount_amount: p.discount_amount ?? '0',
@@ -49,7 +50,25 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
       open: { count: 0, amount: '0.00' },
       overdue: { count: 0, amount: '0.00' },
       due_soon: { count: 0, amount: '0.00' },
+      skonto: { count: 0, amount: '0.00' },
     });
+  });
+
+  it('WHEN Skonto ends within 7 days THEN the open amount is counted, expired and later deadlines are not', () => {
+    const withSkonto = (total: string, deadline: string) => ({
+      ...row(total, '2027-01-30'),
+      skonto_deadline: day(deadline),
+    });
+    const result = summarizePurchaseInvoices(
+      [
+        withSkonto('10.00', '2026-12-13'),
+        withSkonto('20.00', '2026-12-14'),
+        withSkonto('40.00', '2026-12-21'),
+        withSkonto('80.00', '2026-12-22'),
+      ],
+      now,
+    );
+    expect(result.skonto).toEqual({ count: 2, amount: '60.00' });
   });
 
   it('WHEN the UTC day already rolled over but Vienna is still the day before THEN today is the Vienna day', () => {

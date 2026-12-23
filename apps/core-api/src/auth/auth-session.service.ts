@@ -101,6 +101,7 @@ export type AuthSession = {
   formatLocale: string;
   effectiveCapabilities: CountryCapabilities | null;
   bankReconciliationEnabled: boolean;
+  dunningEnabled: boolean;
   tyreQrScanEnabled: boolean;
   tyrePrepareListEnabled: boolean;
   tyreStorageReceiptEnabled: boolean;
@@ -148,6 +149,19 @@ const USER_ACCESS_SELECT = {
     },
   },
 };
+
+/** Finance modules a tenant switched on; off without a settings row. */
+function financeModuleFlags(
+  settings: {
+    bank_reconciliation_enabled?: boolean;
+    dunning_enabled?: boolean;
+  } | null,
+) {
+  return {
+    bankReconciliationEnabled: settings?.bank_reconciliation_enabled ?? false,
+    dunningEnabled: settings?.dunning_enabled ?? false,
+  };
+}
 
 @Injectable()
 export class AuthSessionService {
@@ -297,7 +311,7 @@ export class AuthSessionService {
         : Promise.resolve(null),
       this.systemPrisma.financeSettings.findFirst({
         where: { tenant_id: tenantId },
-        select: { bank_reconciliation_enabled: true },
+        select: { bank_reconciliation_enabled: true, dunning_enabled: true },
       }),
       this.systemPrisma.tenant?.findFirst?.({
         where: { id: tenantId },
@@ -321,8 +335,7 @@ export class AuthSessionService {
         ? resolveCountryPack(membership.site.legal_entity.country_iso)
             .capabilities
         : null,
-      bankReconciliationEnabled:
-        financeSettings?.bank_reconciliation_enabled ?? false,
+      ...financeModuleFlags(financeSettings),
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
       onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,
       tyreQrScanEnabled:
@@ -569,6 +582,7 @@ export class AuthSessionService {
       formatLocale,
       effectiveCapabilities: null,
       bankReconciliationEnabled: false,
+      dunningEnabled: false,
       tyreQrScanEnabled: false,
       tyrePrepareListEnabled: false,
       tyreStorageReceiptEnabled: false,

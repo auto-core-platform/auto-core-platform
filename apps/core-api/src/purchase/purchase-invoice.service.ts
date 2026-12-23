@@ -738,6 +738,7 @@ export class PurchaseInvoiceService {
       select: {
         total_amount: true,
         due_date: true,
+        skonto_deadline: true,
         payments: {
           where: { cancelled_at: null },
           select: { amount: true, discount_amount: true },

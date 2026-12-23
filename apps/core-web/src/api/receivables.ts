@@ -27,6 +27,8 @@ export const receivablesKeys = {
     [...receivablesKeys.all, 'customers', filter, sort, digest ?? 'default'] as const,
   summary: (filter: ReceivablesFilter, digest: string | undefined) =>
     [...receivablesKeys.all, 'summary', filter, digest ?? 'default'] as const,
+  /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
+  dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,
 }
 
 function pageQuery(filter: ReceivablesFilter, sort: ReceivablesSort, cursor: string | undefined): string {
