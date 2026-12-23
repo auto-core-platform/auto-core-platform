@@ -4459,6 +4459,7 @@ enum SalesOrderStatus {
   IN_PROGRESS
   COMPLETED
   INVOICED
+  CANCELLED
 }
 
 model SalesOrder {
@@ -4476,6 +4477,9 @@ model SalesOrder {
   status       SalesOrderStatus @default(DRAFT)
   total_amount Decimal          @db.Decimal(10, 2)
   notes        String?
+
+  cancel_reason String?
+  cancelled_at  DateTime?
 
   items   SalesOrderItem[]
   invoice Invoice?

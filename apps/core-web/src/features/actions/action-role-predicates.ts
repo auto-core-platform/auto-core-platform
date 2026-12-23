@@ -99,6 +99,13 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360). */
+export function isSalesOrderCancellable(
+  order: Pick<SalesOrder, 'status' | 'invoice'>,
+): boolean {
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+}
+
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
 export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.update')
@@ -106,7 +113,7 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */

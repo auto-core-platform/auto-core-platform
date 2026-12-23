@@ -954,6 +954,7 @@
     "REVENUE_GROUP_VALIDATION_FAILED": "Some fields are invalid.",
     "REVIEW_REQUIRED": "The preview expired or changed. Please review again.",
     "RRP_MISSING_FOR_MARGIN_RULE": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",
+    "SALES_ORDER_CANCELLED": "The sales order is cancelled.",
     "SALES_ORDER_HAS_INVOICE": "Order already has an invoice",
     "SALES_ORDER_INVOICED_LOCKED": "Sales order invoiced locked.",
     "SALES_ORDER_INVOICED_MEANWHILE": "An invoice was just created for this order. Your change was not saved.",
