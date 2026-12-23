@@ -1,4 +1,5 @@
 import { useId, useMemo } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
@@ -95,6 +96,13 @@ export function VehicleSaleTitle({
   )
 }
 
+/** The one line under the disabled invoice button: the buyer block comes before the missing purchase price. */
+function finalizeBlockReason(t: TFunction<'vehicleStock'>, buyerBlocked: boolean, purchasePriceMissing?: boolean) {
+  if (buyerBlocked) return t('sale.buyerBlockedFinalize')
+  if (purchasePriceMissing) return t('sale.purchasePriceMissing')
+  return null
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -150,12 +158,7 @@ export function VehicleSaleActions({
     error: t('sale.saveStatus.error'),
   }
   const reasonId = useId()
-  // One line under the button: the buyer block comes first, then the missing purchase price.
-  const reason = buyerBlocked
-    ? t('sale.buyerBlockedFinalize')
-    : purchasePriceMissing
-      ? t('sale.purchasePriceMissing')
-      : null
+  const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing)
   return (
     <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (

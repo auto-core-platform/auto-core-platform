@@ -1,5 +1,6 @@
 import request from 'supertest';
 import {
+  bookPaintCost,
   createVehicleStockSuite,
   creditInvoiceInFull,
   disposeVehicleStockSuite,
@@ -61,11 +62,7 @@ describe('Vehicle sale reversal after a full credit note (e2e)', () => {
       price: 10000,
     });
     vehicleId = received.received.vehicle_id as string;
-    await request(http())
-      .post(`/api/vehicle-stock/${vehicleId}/costs`)
-      .set('Authorization', auth())
-      .send({ category: 'PAINT', amount: 2400, supplier: 'Lackiererei' })
-      .expect(201);
+    await bookPaintCost(suite, vehicleId);
     first = await sellAndFinalize(vehicleId);
 
     const before = await request(http())

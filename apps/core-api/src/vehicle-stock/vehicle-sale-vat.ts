@@ -34,7 +34,7 @@ export async function loadSiteVatRates(
   db: Prisma.TransactionClient,
   tenantId: string,
   siteIds: string[],
-): Promise<Map<string, Prisma.Decimal>> {
+): Promise<Map<string | null, Prisma.Decimal>> {
   const sites = await db.site.findMany({
     where: { id: { in: siteIds }, tenant_id: tenantId },
     select: { id: true, legal_entity: { select: { country_iso: true } } },

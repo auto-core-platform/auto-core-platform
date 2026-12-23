@@ -70,6 +70,7 @@ const EINSTAND_KEYS: ReadonlySet<string> = new Set([
   'stock_cost_basis',
   'cost_basis_snapshot',
   'margin_vat_snapshot',
+  'purchase_price_snapshot',
 ]);
 
 type KeyRule = (

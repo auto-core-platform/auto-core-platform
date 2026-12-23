@@ -588,7 +588,7 @@ export class VehicleStockReportsService {
       const age = daysInStock(vehicle.stock_received_at, asOf);
       const { asking, profit } = askingFigures(
         vehicle,
-        vatRates.get(vehicle.site_id ?? ''),
+        vatRates.get(vehicle.site_id),
       );
       if (profit) profitTotal = profitTotal.add(profit);
       return {

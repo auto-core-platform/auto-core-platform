@@ -2,8 +2,8 @@ import request from 'supertest';
 import { buildDatevAllocationRules } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
 import { buildInvoiceRows } from '../src/finance/accounting-export/accounting-export-booking-rows.js';
 import {
-  createVehicleStockSuite,
-  disposeVehicleStockSuite,
+  bookPaintCost,
+  useVehicleStockSuite,
   vin,
 } from './helpers/vehicle-stock-suite.js';
 
@@ -12,15 +12,7 @@ import {
  * price minus 10,000, at the rate of the selling legal entity's country.
  */
 describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
-  let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
-
-  beforeAll(async () => {
-    suite = await createVehicleStockSuite();
-  });
-
-  afterAll(async () => {
-    await disposeVehicleStockSuite(suite);
-  });
+  const suite = useVehicleStockSuite();
 
   const http = () => suite.app.getHttpServer();
   const auth = () => `Bearer ${suite.authToken}`;
@@ -34,11 +26,7 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
       price: 10000,
     });
     const vehicleId = received.vehicle_id as string;
-    await request(http())
-      .post(`/api/vehicle-stock/${vehicleId}/costs`)
-      .set('Authorization', auth())
-      .send({ category: 'PAINT', amount: 2400, supplier: 'Lackiererei' })
-      .expect(201);
+    await bookPaintCost(suite, vehicleId);
     return vehicleId;
   }
 
