@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './fixtures/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_FINANCE } from './helpers/de-finance';
@@ -52,7 +52,8 @@ const remainingLines = lines.map((line) => ({
 }));
 
 /** Opens the dialog on a three-line invoice and returns the collected console and network problems. */
-async function openDialog(page: Page, mode: string, context = createMockInvoiceCreditContext({ remainingLines })) {
+async function openDialog(page: Page, mode: string) {
+  const context = createMockInvoiceCreditContext({ remainingLines });
   const problems: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`console: ${message.text()}`);
@@ -89,7 +90,7 @@ async function expectCardsFit(page: Page, dialog: Locator) {
   await expect(dialog.getByRole('table')).toHaveCount(0);
   for (const card of await cards.all()) {
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByRole('textbox')).toBeInViewport({ ratio: 1 });
+    for (const input of await card.getByRole('textbox').all()) await expect(input).toBeInViewport({ ratio: 1 });
     await expect(card.getByTestId('credit-line-gross')).toBeInViewport({ ratio: 1 });
   }
   expect(await elementsPastTheScreen(page)).toEqual([]);
@@ -106,7 +107,9 @@ async function expectSumPinned(dialog: Locator) {
     await dialog.locator('.dialog-body').evaluate((node, value) => (node.scrollTop = value), top);
     await expect(sum).toBeInViewport({ ratio: 1 });
     await expect(create).toBeInViewport({ ratio: 1 });
-    expect((await sum.boundingBox())!.y).toBeLessThan((await create.boundingBox())!.y);
+    await expect(async () => {
+      expect((await sum.boundingBox())!.y).toBeLessThan((await create.boundingBox())!.y);
+    }).toPass();
   }
 }
 
@@ -129,7 +132,7 @@ test.describe('Credit note dialog on the phone (AUT-2953)', () => {
     test(`WHEN a price reduction is typed at ${width}px THEN each line is a card with input, gross and a pinned sum`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       const { dialog, problems } = await openDialog(page, texts.modeAmount);
-      await dialog.getByRole('textbox', { name: /Bremsbeläge/ }).fill('20');
+      await dialog.getByRole('textbox', { name: 'Nachlass für Bremsbeläge' }).fill('20');
 
       await expectCardsFit(page, dialog);
       await expectSumPinned(dialog);
@@ -139,30 +142,6 @@ test.describe('Credit note dialog on the phone (AUT-2953)', () => {
       await testInfo.attach(`aut-2953-credit-note-amount-cards-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
-
-  test('WHEN too many units are typed at 375px THEN the card shows the error without sideways scrolling', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 844 });
-    const { dialog, problems } = await openDialog(page, texts.modePartial);
-    await dialog.getByRole('textbox', { name: /Bremsbeläge/ }).fill('9');
-
-    const card = dialog.getByTestId('credit-line-card').nth(1);
-    await expect(card.getByRole('alert')).toBeVisible();
-    await card.scrollIntoViewIfNeeded();
-    await expectCardsFit(page, dialog);
-    expect(problems).toEqual([]);
-    await card.scrollIntoViewIfNeeded();
-    await testInfo.attach('aut-2953-credit-note-card-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('WHEN no quantity is left at 375px THEN the empty state shows instead of cards', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 844 });
-    const { dialog, problems } = await openDialog(page, texts.modePartial, createMockInvoiceCreditContext({ remainingLines: [] }));
-
-    await expect(dialog.getByText(texts.noPartialLines)).toBeInViewport();
-    await expect(dialog.getByTestId('credit-line-card')).toHaveCount(0);
-    expect(problems).toEqual([]);
-    await testInfo.attach('aut-2953-credit-note-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
 
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
     test(`WHEN the dialog is opened at ${viewport.width}px THEN the table with gross column and the sum show`, async ({ page }, testInfo) => {

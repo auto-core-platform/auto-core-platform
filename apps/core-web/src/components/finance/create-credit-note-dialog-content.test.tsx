@@ -11,12 +11,14 @@ const mocks = vi.hoisted(() => ({
   creditContext: undefined as { remainingLines: unknown[]; coverageStatus?: string } | undefined,
   toastError: vi.fn(),
   mutateAsync: vi.fn(),
+  propose: vi.fn(),
 }))
 
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
 vi.mock('@/api/useCreditNotes', () => ({
   useCreateCreditNote: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
   useInvoiceCreditContext: () => ({ data: mocks.creditContext, isLoading: false }),
+  fetchCreditDiscountProposal: mocks.propose,
 }))
 
 const invoice = {
@@ -171,7 +173,7 @@ describe('CreateCreditNoteDialog amount credit (AUT-1348)', () => {
     fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz Montage' } })
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
-    return screen.findByRole('textbox', { name: /Anhängerkupplung/ })
+    return screen.findByRole('textbox', { name: /Nachlass für Anhängerkupplung/ })
   }
 
   it('WHEN no amount is entered THEN an inline alert is shown and nothing is sent', async () => {
@@ -262,7 +264,7 @@ describe('CreateCreditNoteDialog invoice with a negative line (AUT-2943)', () =>
     renderDialog(negativeInvoice)
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: deFinance.creditNotes.createDialog.modeAmount }))
-    expect(await screen.findByRole('textbox', { name: /Lichtmaschine AT/ })).toBeVisible()
+    expect(await screen.findByRole('textbox', { name: /Nachlass für Lichtmaschine AT/ })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: /Altteilpfand/ })).toBeNull()
   })
   it('WHEN nothing is left to credit (+50 and -50 remain) THEN Create is disabled with a visible reason', () => {
@@ -330,6 +332,181 @@ describe('CreateCreditNoteDialog default date and fiscal lock (AUT-2944)', () =>
   })
 })
 
+describe('CreateCreditNoteDialog total discount and combined lines (AUT-2950)', () => {
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  const texts = deFinance.creditNotes.createDialog
+  const twoLines = {
+    ...invoice,
+    items: [
+      { id: 'item-1', description: 'Bremsbeläge', unit_price: '100.00', tax_rate: 20 },
+      { id: 'item-2', description: 'Ölfilter', unit_price: '50.00', tax_rate: 10 },
+    ],
+  } as unknown as Invoice
+  const remaining = (originalItemId: string, net: string, tax: string, gross: string) => ({
+    originalItemId,
+    originalQuantity: '1.000',
+    originalNet: net,
+    originalTax: tax,
+    remainingQuantity: '1.000',
+    remainingNet: net,
+    remainingTax: tax,
+    remainingGross: gross,
+  })
+  const proposal = {
+    lines: [
+      { originalItemId: 'item-1', netAmount: '12.50' },
+      { originalItemId: 'item-2', netAmount: '6.36' },
+    ],
+    discountNet: '18.86',
+    discountGross: '22.00',
+    eligibleNet: '150.00',
+    totalGross: '22.00',
+  }
+
+  async function open() {
+    mocks.creditContext = {
+      remainingLines: [remaining('item-1', '100.00', '20.00', '120.00'), remaining('item-2', '50.00', '5.00', '55.00')],
+    }
+    renderDialog(twoLines)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Kulanz' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: texts.modeAmount }))
+    await screen.findByRole('textbox', { name: /Nachlass für Ölfilter/ })
+  }
+
+  const total = () => screen.getByLabelText(texts.totalDiscount)
+  const amountOf = (name: string) => screen.getByRole('textbox', { name: `Nachlass für ${name}` })
+
+  it('WHEN a gross total is typed THEN the lines are filled and sent, and the preview is the server total', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    await open()
+
+    fireEvent.change(total(), { target: { value: '22' } })
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(texts.discountPending)
+
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+    expect(mocks.propose).toHaveBeenCalledWith('inv-1', { unit: 'GROSS', value: '22.00', quantityLines: [] })
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('22,00')
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload.lines).toEqual([
+      { originalItemId: 'item-1', netAmount: '12.50' },
+      { originalItemId: 'item-2', netAmount: '6.36' },
+    ])
+  })
+
+  it('WHEN the unit is switched THEN the total is converted and the lines stay', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitNet }))
+    expect(total()).toHaveValue('18,86')
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+    expect(total()).toHaveValue('12,57')
+    expect(amountOf('Bremsbeläge')).toHaveValue('12,50')
+    expect(mocks.propose).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['gross', texts.unitGross],
+    ['net', texts.unitNet],
+  ])('WHEN a %s total above 100 is switched to percent THEN no error shows and Create stays enabled', async (_, unit) => {
+    mocks.propose.mockResolvedValue({ ...proposal, discountNet: '105.00', discountGross: '120.00', totalGross: '120.00' })
+    await open()
+    fireEvent.click(screen.getByRole('radio', { name: unit }))
+    fireEvent.change(total(), { target: { value: '120' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+
+    expect(total()).toHaveValue('70,00')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+  })
+
+  it('WHEN a new total is switched before its proposal arrives THEN the lines of the old total are cleared', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+
+    fireEvent.change(total(), { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+
+    expect(total()).toHaveValue('')
+    expect(amountOf('Bremsbeläge')).toHaveValue('')
+    expect(amountOf('Ölfilter')).toHaveValue('')
+  })
+
+  it('WHEN the unit is switched before the total could be converted THEN the field says it was cleared', async () => {
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+
+    expect(total()).toHaveValue('')
+    expect(screen.getByText(texts.discountCleared)).toBeVisible()
+  })
+
+  it('WHEN a too-high quantity is typed under a total and cleared THEN the line is back and the sent lines match the preview', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+    const quantity = screen.getByRole('textbox', { name: 'Gutschriftenmenge für Bremsbeläge' })
+
+    fireEvent.change(quantity, { target: { value: '5' } })
+    expect(amountOf('Bremsbeläge')).toHaveValue('')
+    fireEvent.change(quantity, { target: { value: '' } })
+
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('22,00')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload.lines).toEqual([
+      { originalItemId: 'item-1', netAmount: '12.50' },
+      { originalItemId: 'item-2', netAmount: '6.36' },
+    ])
+  })
+
+  it('WHEN a quantity is returned and another line reduced THEN both are sent in one draft', async () => {
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    await open()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Gutschriftenmenge für Bremsbeläge' }), { target: { value: '1' } })
+    fireEvent.change(amountOf('Ölfilter'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload).toMatchObject({
+      mode: 'PARTIAL',
+      lines: [
+        { originalItemId: 'item-1', quantity: '1' },
+        { originalItemId: 'item-2', netAmount: '20.00' },
+      ],
+    })
+  })
+
+  it('WHEN the server refuses the total THEN the error shows at the field and Create names the fix', async () => {
+    mocks.propose.mockRejectedValue(new Error('zu hoch'))
+    await open()
+    fireEvent.change(total(), { target: { value: '9999' } })
+
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(texts.discountBlocked)
+  })
+})
+
 describe('CreateCreditNoteDialog line cards on the phone (AUT-2953)', () => {
   const desktopWidth = window.innerWidth
   afterEach(() => {
@@ -375,7 +552,7 @@ describe('CreateCreditNoteDialog line cards on the phone (AUT-2953)', () => {
   it('WHEN price reduction is chosen THEN the card shows the remaining net and the gross of the typed amount', async () => {
     await openOnPhone(deFinance.creditNotes.createDialog.modeAmount, remaining)
 
-    fireEvent.change(await screen.findByRole('textbox', { name: /Bremsbeläge/ }), { target: { value: '20' } })
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Nachlass für Bremsbeläge' }), { target: { value: '20' } })
     expect(screen.getByTestId('credit-line-card')).toHaveTextContent(/Rest netto .*100,00/)
     expect(screen.getByTestId('credit-line-gross')).toHaveTextContent('24,00')
   })
@@ -385,5 +562,16 @@ describe('CreateCreditNoteDialog line cards on the phone (AUT-2953)', () => {
 
     expect(await screen.findByText(deFinance.creditNotes.createDialog.noPartialLines)).toBeVisible()
     expect(screen.queryByTestId('credit-line-card')).toBeNull()
+  })
+
+  it('WHEN a returned quantity is too high THEN the card shows one error tied to the quantity field', async () => {
+    await openOnPhone(deFinance.creditNotes.createDialog.modeAmount, remaining)
+
+    const quantity = await screen.findByRole('textbox', { name: 'Gutschriftenmenge für Bremsbeläge' })
+    fireEvent.change(quantity, { target: { value: '9' } })
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(quantity).toHaveAccessibleDescription(screen.getByRole('alert').textContent!)
+    expect(screen.getByRole('textbox', { name: 'Nachlass für Bremsbeläge' })).not.toHaveAttribute('aria-invalid', 'true')
   })
 })

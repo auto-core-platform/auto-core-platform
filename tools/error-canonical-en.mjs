@@ -1,5 +1,6 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
@@ -261,6 +262,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
     "The sale invoice is not fully credited.",
+  VEHICLE_SALE_PURCHASE_PRICE_MISSING:
+    'No purchase price is recorded for this vehicle, so it cannot be invoiced.',
   VEHICLE_SALE_REVERSAL_TRADE_IN:
     "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
   TRADE_IN_ACCOUNT_MISSING:
@@ -631,6 +634,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
   IMPORT_QUANTITY_NOT_WHOLE:
     'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:

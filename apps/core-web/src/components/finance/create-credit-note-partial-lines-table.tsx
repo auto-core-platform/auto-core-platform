@@ -114,9 +114,9 @@ export function CreateCreditNotePartialLinesTable({
               key={line.originalItemId}
               description={description(line)}
               details={`${t('columns.remaining')} ${formatQuantity(line.remainingQuantity)} · ${formatCurrency(Number(line.unitPrice))}`}
-              fieldId={`credit-line-quantity-${line.originalItemId}`}
-              fieldLabel={t('columns.creditQty')}
-              field={quantityField(line)}
+              fields={[
+                { id: `credit-line-quantity-${line.originalItemId}`, label: t('columns.creditQty'), input: quantityField(line) },
+              ]}
               gross={lineGross(line)}
             />
           ))}

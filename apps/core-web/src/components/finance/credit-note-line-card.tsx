@@ -9,20 +9,19 @@ export function useCreditLineCards() {
   return useIsBelowWidth(640)
 }
 
-/** One credit line on a phone: description, what is left, then the input beside the gross amount. */
+/** One credit line on a phone: description, what is left, then the inputs beside the gross amount. */
 export function CreditNoteLineCard({
   description,
   details,
-  fieldId,
-  fieldLabel,
-  field,
+  fields,
+  error,
   gross,
 }: {
   description: ReactNode
   details: ReactNode
-  fieldId: string
-  fieldLabel: string
-  field: ReactNode
+  fields: Array<{ id: string; label: string; input: ReactNode }>
+  /** An error that belongs to the whole line; a single field shows its own below its input. */
+  error?: ReactNode
   gross: string
 }) {
   const { t } = useTranslation('finance')
@@ -31,10 +30,12 @@ export function CreditNoteLineCard({
       <div className="break-words text-sm font-medium">{description}</div>
       <p className="text-xs text-muted-foreground">{details}</p>
       <div className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Label htmlFor={fieldId}>{fieldLabel}</Label>
-          {field}
-        </div>
+        {fields.map((field) => (
+          <div key={field.id} className="flex min-w-0 flex-1 flex-col gap-1">
+            <Label htmlFor={field.id}>{field.label}</Label>
+            {field.input}
+          </div>
+        ))}
         <div className="shrink-0 space-y-1 text-right">
           <p className="text-sm font-medium leading-none">{t('creditNotes.createDialog.lineGross')}</p>
           <p className="flex min-h-11 items-center justify-end text-sm tabular-nums" data-testid="credit-line-gross">
@@ -42,6 +43,7 @@ export function CreditNoteLineCard({
           </p>
         </div>
       </div>
+      {error}
     </li>
   )
 }

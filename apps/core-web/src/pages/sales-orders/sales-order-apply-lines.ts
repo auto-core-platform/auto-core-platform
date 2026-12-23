@@ -66,7 +66,15 @@ export function applySalesOrderLines(
   updateRows(form, rows, next)
   form.reset(form.getValues(), { keepValues: true })
   if (!input || !before) return
+  // Typing before the next frame changes the value too; that text is the user's own and must not be selected.
+  let hasTyped = false
+  const noteTyping = () => {
+    hasTyped = true
+  }
+  const typingEvents = ['input', 'change']
+  typingEvents.forEach((type) => input.addEventListener(type, noteTyping))
   requestAnimationFrame(() => {
+    typingEvents.forEach((type) => input.removeEventListener(type, noteTyping))
     if (!input.isConnected) return
     // The user went on to another field in the meantime: the cursor stays there.
     const active = document.activeElement
@@ -77,6 +85,6 @@ export function applySalesOrderLines(
       input.setSelectionRange(before.start, before.end)
     }
     // The other person's value arrived in this field: selected, so typing replaces it as after a tap.
-    if (input.value !== before.value) input.select()
+    if (!hasTyped && input.value !== before.value) input.select()
   })
 }
