@@ -96,6 +96,13 @@ describe('Dashboard widgets (AUT-1256)', () => {
     return { user, token: tokenFor(tenantId), tokenFor };
   }
 
+  /** The API reads the active tenant of the user, so a test switches it between calls. */
+  const activeTenantSwitcher = (userId: string) => (tenantId: string) =>
+    prisma.user.update({
+      where: { id: userId },
+      data: { active_tenant_id: tenantId },
+    });
+
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   const listWidgets = (token: string) =>
@@ -162,11 +169,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
     tenantIds.push(tenantA.tenantId, tenantB.tenantId);
     const member = await createMember(tenantA.tenantId, 'ADMIN', 'dw-multi');
     await addMembership(tenantB.tenantId, member.user.id, 'ADMIN');
-    const switchTo = (tenantId: string) =>
-      prisma.user.update({
-        where: { id: member.user.id },
-        data: { active_tenant_id: tenantId },
-      });
+    const switchTo = activeTenantSwitcher(member.user.id);
 
     await postWidget(member.token, widgetBody('Widget A'));
 
@@ -664,11 +667,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
       const tenantB = await createTestTenant(prisma, 'dw-reset-b');
       tenantIds.push(tenantB.tenantId);
       await addMembership(tenantB.tenantId, member.user.id, 'ADMIN');
-      const switchTo = (tenantId: string) =>
-        prisma.user.update({
-          where: { id: member.user.id },
-          data: { active_tenant_id: tenantId },
-        });
+      const switchTo = activeTenantSwitcher(member.user.id);
       await postWidget(other.token, widgetBody('Fremd'));
       await switchTo(tenantB.tenantId);
       await postWidget(member.token, widgetBody('Mandant B'));
