@@ -36,9 +36,11 @@ type AttendanceDaySummaryProps = {
   summary: AttendanceDaySummaryData | undefined
   timezone: string
   t: TFunction<'hr'>
+  /** The working time hints show the break with actual and limit instead (AUT-3010). */
+  breakHintElsewhere?: boolean
 }
 
-export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySummaryProps) {
+export function AttendanceDaySummary({ summary, timezone, t, breakHintElsewhere }: AttendanceDaySummaryProps) {
   const runningSince = summary?.runningSince ?? null
   const now = useNow(runningSince !== null)
 
@@ -68,7 +70,7 @@ export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySumm
           {t('clock.summary.leaveConflict')}
         </p>
       ) : null}
-      {summary.breakMissing ? (
+      {summary.breakMissing && !breakHintElsewhere ? (
         <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
           {t('clock.summary.breakMissing')}
         </p>

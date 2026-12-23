@@ -30,6 +30,9 @@ import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntry
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
+import { DayHints } from '@/components/hr/AttendanceHints'
+import { AttendanceRulesSettings } from '@/components/hr/AttendanceRulesSettings'
+import { useAttendanceHints } from '@/api/hr-attendance-rules'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
@@ -182,9 +185,11 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
 
 function SelectedDaySummary({ day, employeeId, timezone, t }: { day: string; employeeId: string; timezone: string; t: TFunction<'hr'> }) {
   const { data, error } = useHrAttendanceSummary(day, employeeId)
+  const hints = useAttendanceHints({ from: day, to: day, employeeId })
   return (
     <>
-      <AttendanceDaySummary summary={data} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={data} timezone={timezone} t={t} breakHintElsewhere={Boolean(hints.data?.length)} />
+      <DayHints data={hints.data} error={hints.error} />
       {error ? (
         <p className='text-sm text-muted-foreground' data-testid='summary-unavailable'>{t('clock.summary.unavailable')}</p>
       ) : null}
@@ -474,7 +479,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
-      ) : dayView}
+      ) : view === 'rules' ? <AttendanceRulesSettings names={activeStaff} /> : dayView}
     </div>
   )
 }
@@ -752,13 +757,16 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
 }
 
 function TodayTimelineSection({ events, summary, timezone, t }: { events: readonly AttendanceEvent[]; summary: HrClockResponse['summary'] | undefined; timezone: string; t: TFunction<'hr'> }) {
+  const today = getTenantLocalToday(events, timezone)
+  const hints = useAttendanceHints({ from: today, to: today, own: true })
   return (
     <section className='space-y-3 rounded-lg border bg-card p-4' aria-labelledby='today-timeline-heading'>
       <div>
         <h2 id='today-timeline-heading' className='text-lg font-semibold'>{t('clock.todayTimeline')}</h2>
         <p className='text-sm text-muted-foreground'>{t('clock.todayTimelineHint')}</p>
       </div>
-      <AttendanceDaySummary summary={summary} timezone={timezone} t={t} />
+      <AttendanceDaySummary summary={summary} timezone={timezone} t={t} breakHintElsewhere={Boolean(hints.data?.length)} />
+      <DayHints data={hints.data} error={hints.error} />
       <TodayTimeline events={events} timezone={timezone} t={t} />
     </section>
   )

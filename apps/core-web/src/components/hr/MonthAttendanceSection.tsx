@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
+import { MonthHints } from '@/components/hr/AttendanceHints'
 import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -201,6 +202,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         setPagination={setPagination}
         {...tableState}
       />}
+
+      <MonthHints from={from} to={to} names={knownNames} />
     </section>
   )
 }

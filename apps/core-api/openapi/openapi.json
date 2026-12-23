@@ -26130,6 +26130,168 @@
         ]
       }
     },
+    "/api/hr/attendance/rules": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time limits of the tenant (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      },
+      "put": {
+        "operationId": "HrAttendanceRulesController_updateRules",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAttendanceRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRulesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the working time limits and youth profiles (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Working time hints and week totals per employee for up to 31 days (OWNER/ADMIN)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/me/attendance/hints": {
+      "get": {
+        "operationId": "HrAttendanceRulesController_getMyHints",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-22",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceEmployeeHintsDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Own working time hints and week totals",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/employees/{employeeId}/inspection-evidence": {
       "get": {
         "operationId": "InspectorEvidenceController_list",
@@ -73125,6 +73287,231 @@
         },
         "required": [
           "days"
+        ]
+      },
+      "AttendanceRuleProfileDto": {
+        "type": "object",
+        "properties": {
+          "dailyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "weeklyMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageMaxMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          },
+          "restMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "breakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakAfterMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "longBreakMinMinutes": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "dailyMaxMinutes",
+          "weeklyMaxMinutes",
+          "averageMaxMinutes",
+          "averageWeeks",
+          "restMinMinutes",
+          "breakAfterMinutes",
+          "breakMinMinutes",
+          "longBreakAfterMinutes",
+          "longBreakMinMinutes"
+        ]
+      },
+      "AttendanceYouthEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "youthUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "18th birthday; null removes the youth profile"
+          }
+        },
+        "required": [
+          "employeeId",
+          "youthUntil"
+        ]
+      },
+      "AttendanceRulesResponseDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "example": "AT"
+          },
+          "adult": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youth": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "adultDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthDefault": {
+            "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "adult",
+          "youth",
+          "adultDefault",
+          "youthDefault",
+          "youthEmployees"
+        ]
+      },
+      "UpdateAttendanceRulesDto": {
+        "type": "object",
+        "properties": {
+          "adult": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youth": {
+            "nullable": true,
+            "description": "null = country default",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceRuleProfileDto"
+              }
+            ]
+          },
+          "youthEmployees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceYouthEmployeeDto"
+            }
+          }
+        }
+      },
+      "AttendanceHintDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DAILY_WORK",
+              "WEEKLY_WORK",
+              "AVERAGE_WORK",
+              "REST",
+              "BREAK"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "actualMinutes": {
+            "type": "number"
+          },
+          "limitMinutes": {
+            "type": "number"
+          },
+          "weeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "day",
+          "actualMinutes",
+          "limitMinutes",
+          "weeks"
+        ]
+      },
+      "AttendanceWeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "workMinutes": {
+            "type": "number"
+          },
+          "averageMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "averageWeeks": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "weekStart",
+          "workMinutes",
+          "averageMinutes",
+          "averageWeeks"
+        ]
+      },
+      "AttendanceEmployeeHintsDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceHintDto"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceWeekDto"
+            }
+          }
+        },
+        "required": [
+          "employeeId",
+          "hints",
+          "weeks"
         ]
       },
       "InspectorEvidenceRevisionResponseDto": {

@@ -204,3 +204,23 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Zeiterfassung working time limits at 375px (AUT-3010)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN the manager opens Grenzwerte THEN the preset limits fit the phone without page scroll', async ({ page }, testInfo) => {
+    const profile = {
+      dailyMaxMinutes: 720, weeklyMaxMinutes: 3600, averageMaxMinutes: 2880, averageWeeks: 17, restMinMinutes: 660,
+      breakAfterMinutes: 360, breakMinMinutes: 30, longBreakAfterMinutes: null, longBreakMinMinutes: null,
+    }
+    await mockHr(page, { own: emptyDay, manager: emptyDay })
+    await page.route(/\/api\/hr\/attendance\/rules/, (route) =>
+      route.fulfill(json({ country: 'AT', adult: profile, youth: profile, adultDefault: profile, youthDefault: profile, youthEmployees: [] })),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/clock?view=rules')
+
+    await expect(page.getByTestId('attendance-rules-adult').getByLabel('Arbeit am Tag (h)')).toHaveValue('12')
+    await expectNoPageScroll(page)
+    await testInfo.attach('hr-clock-working-time-limits-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

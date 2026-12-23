@@ -46,6 +46,13 @@ vi.mock('@/api/hr', () => ({
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
 }))
 
+// Working time hints and limits have their own tests (components/hr/AttendanceHints.test.tsx).
+vi.mock('@/api/hr-attendance-rules', () => ({
+  useAttendanceHints: () => ({ data: undefined, error: null }),
+  useAttendanceRules: () => ({ data: undefined, error: null }),
+  useUpdateAttendanceRules: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
 vi.mock('@/api/employees', () => ({
   useEmployees: apiMocks.useEmployees,
 }))
@@ -966,6 +973,18 @@ describe('HrClockPage page states and side effects', () => {
     expect(screen.getByRole('button', { name: deHr.punchBar.clockIn })).toBeDisabled()
     expect(screen.getByText(deHr.punchBar.clockInInactive)).toBeInTheDocument()
     expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true, fetchAll: true }))
+  })
+
+  it('AUT-3010: the manager switches to the limits view and back to the day', () => {
+    setupMocks('OWNER')
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.view.rules }))
+    expect(screen.getByRole('heading', { name: deHr.clock.rules.title })).toBeInTheDocument()
+    expect(screen.queryByTestId('team-attendance-overview')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.view.day }))
+    expect(screen.getByTestId('team-attendance-overview')).toBeInTheDocument()
   })
 
   it.each([

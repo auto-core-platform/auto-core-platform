@@ -1316,6 +1316,13 @@
       "serverConfirmedReason": "The tenant setting is stored by the server, which enforces the OWNER/ADMIN role; the checkbox shows the saved value."
     },
     {
+      "operationId": "hr.attendance-rules.update",
+      "owningHook": "useUpdateAttendanceRules",
+      "sourceFile": "api/hr-attendance-rules.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The working time limits are stored by the server, which enforces the OWNER/ADMIN role; hints are recomputed from them."
+    },
+    {
       "operationId": "bankReconciliation.export.create",
       "owningHook": "useCreateBankExport",
       "sourceFile": "api/useBankAccounting.ts",

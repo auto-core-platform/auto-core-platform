@@ -92,7 +92,7 @@ export class HrApiError extends Error {
   }
 }
 
-async function parseHrResponse<T>(response: Response): Promise<T> {
+export async function parseHrResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const { message, status, data } = await parseHttpError(response)
     throw new HrApiError(message, status, data)
