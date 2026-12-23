@@ -4,7 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockStockTransfer } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
-import { expectMinHeight } from './utils/min-height'
+import { heightOf } from './utils/height-of'
 
 const columns = DE_INVENTORY.stockTransfers.list.columns
 
@@ -75,7 +75,7 @@ for (const width of [1280, 375]) {
       await expect(page.getByText('BP-2001-BOS × 2')).toBeVisible()
       const more = page.getByRole('button', { name: '+2 weitere' })
       await expect(more).toBeVisible()
-      await expectMinHeight(more, width < 768 ? 44 : 1)
+      await expect.poll(heightOf(more)).toBeGreaterThanOrEqual(width < 768 ? 44 : 1)
       await more.click()
       await expect(page.getByText('ZK-3002-NGK × 4')).toBeVisible()
       await expect(page.getByText('Luftfilter Mann')).toBeVisible()

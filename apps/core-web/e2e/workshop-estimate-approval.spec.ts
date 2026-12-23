@@ -287,6 +287,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     const opened = page.waitForURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`), { waitUntil: 'commit' })
     await planButton.click()
     await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(problems).toEqual([])
   })
 

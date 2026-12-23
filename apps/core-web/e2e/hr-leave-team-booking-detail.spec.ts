@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ME_ID, OTHER_ID, addIsoDays, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, openTeamLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
-import { expectMinHeight } from './utils/min-height'
+import { heightOf } from './utils/height-of'
 import { revealSettled } from './utils/reveal'
 
 /**
@@ -31,6 +31,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
     if (width < 1024) await showBookedWeek(page, state)
+    await expect(bookedCell(page, state)).toBeVisible()
     await revealSettled(bookedCell(page, state))
     expect((await bookedCell(page, state).boundingBox())!.height).toBe(44)
     await bookedCell(page, state).click()
@@ -132,7 +133,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await ownRow(page, oldEnd, ownStart).click()
     const edit = page.getByRole('button', { name: 'Bearbeiten' })
     await expect(edit).toBeVisible()
-    await expectMinHeight(edit, width < 640 ? 44 : 30)
+    await expect.poll(heightOf(edit)).toBeGreaterThanOrEqual(width < 640 ? 44 : 30)
     await testInfo.attach(`hr-leave-edit-detail-actions-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await edit.click()
     await expect(page.getByTestId('leave-booking-edit-form')).toBeVisible()

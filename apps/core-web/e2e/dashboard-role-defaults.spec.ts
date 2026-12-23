@@ -5,6 +5,7 @@ import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
+import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
@@ -145,6 +146,8 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
 async function mockDashboardRest(page: Page) {
+  // Strg+K also asks the server for the typed word, shortly after the last key.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => route.fulfill({ contentType: 'application/x-ndjson', body: '' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
@@ -279,7 +282,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await expect(add).toBeVisible()
-      await expectTouchTarget(add)
+      await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
       await add.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-emptied-stays-empty-de-${width}`)
       expect(defaultsCalls).toHaveLength(0)
@@ -312,7 +315,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await add.scrollIntoViewIfNeeded()
-      await expectTouchTarget(add)
+      await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
 
       await add.click()
@@ -639,7 +642,7 @@ test.describe('AUT-2855: adding a widget from the picker is visible', () => {
       const choice = customerChoice(page)
       await expect(choice.getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toBeVisible()
       await choice.getByRole('link').scrollIntoViewIfNeeded()
-      await expectTouchTarget(choice.getByRole('link'))
+      await expect.poll(heightOf(choice.getByRole('link'))).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, `aut-2855-picker-duplicate-hint-de-${width}`)
 
       // The link of the hint shows the widget that is already there.

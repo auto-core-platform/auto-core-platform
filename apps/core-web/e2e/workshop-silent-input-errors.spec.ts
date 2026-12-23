@@ -54,7 +54,9 @@ for (const viewport of viewports) {
       target: Locator,
     ) {
       // A saved line comes back with a new id, so its field is replaced while the test scrolls to it.
+      await expect(target).toBeVisible();
       await revealSettled(target);
+      await expect(target).toBeInViewport();
       await testInfo.attach(`${name}-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
 

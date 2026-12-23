@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
-import { expectMinHeight } from './utils/min-height'
+import { heightOf } from './utils/height-of'
 import { trackRequests } from './utils/settled-requests'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -788,7 +788,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       const slot = dialog.getByTestId('booking-request-slots').getByRole('radio')
       await expect(dialog.getByTestId('booking-request-slots')).toContainText('Bühne 2')
       await expectNoOverflow(page)
-      if (width === 375) await expectMinHeight(slot.locator('xpath=ancestor::label'), 44)
+      if (width === 375) await expect.poll(heightOf(slot.locator('xpath=ancestor::label'))).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, `booking-requests-reschedule-slots-de-${width}`)
 
       await slot.check()
@@ -878,7 +878,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       await page.goto('/workshop/booking-requests')
       await expect(page.getByTestId('booking-request-card')).toHaveCount(2)
       const search = page.getByTestId('booking-requests-open-search')
-      if (width === 375) await expectMinHeight(search, 44)
+      if (width === 375) await expect.poll(heightOf(search)).toBeGreaterThanOrEqual(44)
       await search.fill('il4wd1')
       await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
       await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')

@@ -41,6 +41,7 @@ test.describe('AUT-2451: every search provider opens its own entity', () => {
       await expect(entity).toBeVisible();
       // The screenshot must show the entity: scroll it in and check it is inside the viewport.
       await revealSettled(entity);
+      await expect(entity).toBeInViewport();
       await testInfo.attach(`palette-provider-${hit.type}-opened-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }

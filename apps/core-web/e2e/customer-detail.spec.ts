@@ -14,7 +14,7 @@ import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
-import { expectMinHeight } from './utils/min-height';
+import { heightOf } from './utils/height-of';
 import { trackRequests } from './utils/settled-requests';
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
@@ -64,7 +64,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
-      await expectMinHeight(editor, 44);
+      await expect.poll(heightOf(editor)).toBeGreaterThanOrEqual(44);
     });
   }
 });
@@ -239,11 +239,11 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await page.goto(`/customers/${CUSTOMER_ID}`);
       const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
       await expect(invoicesChip).toBeVisible();
-      await expectMinHeight(invoicesChip, 44);
+      await expect.poll(heightOf(invoicesChip)).toBeGreaterThanOrEqual(44);
 
       await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
       const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
-      await expectMinHeight(openLink, 44);
+      await expect.poll(heightOf(openLink)).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(hasHorizontalOverflow).toBe(false);
@@ -1159,7 +1159,7 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
       const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
-      if (width === 375) await expectMinHeight(pencil, 44);
+      if (width === 375) await expect.poll(heightOf(pencil)).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {
         body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),

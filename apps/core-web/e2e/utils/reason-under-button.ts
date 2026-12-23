@@ -14,6 +14,7 @@ export async function expectReasonUnderButton(button: Locator, reason: Locator, 
   await expect(button).toHaveAttribute('aria-describedby', id ?? '')
   // Both boxes from one frame: a section above that is still loading moves the button and the line.
   const boxes = await settledBoxes(button.page(), { button, reason })
+  expect(boxes.reason.height).toBeGreaterThan(0)
   const gap = boxes.reason.y - (boxes.button.y + boxes.button.height)
   expect(gap).toBeGreaterThanOrEqual(-1)
   expect(gap).toBeLessThan(24)

@@ -1423,6 +1423,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await page.getByRole('link', { name: /Bay 1, .*15\. Okt.* im Planer planen/ }).click()
 
     await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     const sheet = page.getByRole('dialog')
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()

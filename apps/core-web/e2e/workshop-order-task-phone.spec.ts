@@ -254,8 +254,11 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
     await expect(undoButton).toBeVisible()
 
     const footer = page.locator('[data-sticky-bottom-chrome]').first()
+    await expect(footer).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').last()).toBeVisible()
     // The toast slides up from below the footer: measure once it rests.
     const boxes = await settledBoxes(page, { footer, toast: page.locator('[data-sonner-toast]').last(), undo: undoButton })
+    expect(boxes.undo.height).toBeGreaterThan(0)
     expect(boxes.toast.y + boxes.toast.height).toBeLessThanOrEqual(boxes.footer.y + 2)
     expect(boxes.undo.y + boxes.undo.height).toBeLessThanOrEqual(boxes.footer.y + 2)
 

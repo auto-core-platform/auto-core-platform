@@ -220,6 +220,9 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     })
     await expect.poll(() => uploadPurpose, { timeout: 10_000 }).toBe('CHECK_IN')
 
+    // The toast lies over the button on a phone, and it stays for as long as the mouse rests on it.
+    await page.mouse.move(0, 0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(page.getByTestId('check-in-signature-slot')).toBeVisible()

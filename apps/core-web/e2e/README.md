@@ -138,7 +138,7 @@ Helpers in `e2e/utils` for the usual causes:
 
 | Situation | Helper |
 |---|---|
-| Touch target height | `expectMinHeight(locator, 44)` |
+| Touch target height | `expect.poll(heightOf(locator)).toBeGreaterThanOrEqual(44)` |
 | Compare positions of several elements | `settledBoxes(page, { a, b })` |
 | Scroll to an element that a late response can replace | `revealSettled(locator)` |
 | Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |

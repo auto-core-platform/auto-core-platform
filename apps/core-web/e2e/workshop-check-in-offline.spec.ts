@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackRequests } from './utils/settled-requests'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'ws-check-in-offline-1'
@@ -215,6 +216,7 @@ test.describe('AUT-3901: check-in without network', () => {
     )
 
     const errors: string[] = []
+    const requestsSettled = trackRequests(page)
     await corePage.navigate(`/workshop/orders/${ORDER_ID}/check-in`)
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     page.on('console', (message) => {
@@ -227,6 +229,8 @@ test.describe('AUT-3901: check-in without network', () => {
 
     const passAll = page.getByRole('button', { name: deWorkshop.checkIn.inspection.passAll })
     await expect(passAll).toBeVisible()
+    // Code that is still loading when the network goes away makes the app reload, which offline ends on an empty page.
+    await requestsSettled()
     await context.setOffline(true)
     await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
     await passAll.click()

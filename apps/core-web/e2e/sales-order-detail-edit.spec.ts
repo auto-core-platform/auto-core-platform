@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
-import { expectMinHeight } from './utils/min-height'
+import { heightOf } from './utils/height-of'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -369,7 +369,7 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     await expect(dialog).toContainText(leave.title)
     await expect(dialog).toContainText(quantityMissing)
     for (const name of [stayLabel, discardLabel]) {
-      await expectMinHeight(dialog.getByRole('button', { name }), 44)
+      await expect.poll(heightOf(dialog.getByRole('button', { name }))).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('sales-order-detail-leave-invalid-menu-de-375', {
       body: await page.screenshot(),
@@ -494,7 +494,7 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     await expect(page.locator('#line-0-price')).toHaveValue('99,00')
     const retry = page.getByRole('button', { name: deSales.orders.detail.retrySave })
     await expect(retry).toBeVisible()
-    await expectMinHeight(retry, 44)
+    await expect.poll(heightOf(retry)).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-detail-save-retry-de-375', {
       body: await page.screenshot(),
