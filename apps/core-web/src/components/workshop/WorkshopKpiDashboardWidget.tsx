@@ -217,7 +217,7 @@ export function WorkshopKpiDashboardWidget() {
 
   const targets = targetValues(useWorkshopKpiTargets(siteId, canReadReport).data)
   const links = {
-    current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic' }),
+    current: workshopKpiReportPath({ siteId, ...ranges.current, groupBy: 'mechanic', compare: 'month' }),
     previous: workshopKpiReportPath({ siteId, ...ranges.previous, groupBy: 'mechanic' }),
   }
 
