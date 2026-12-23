@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from '@/api/sales'
 import {
   invoiceSettlementKeys,
@@ -23,11 +24,13 @@ export async function postTransfer(path: string, payload: unknown): Promise<Sett
   return body
 }
 
-function useRefreshInvoice(invoiceId: string) {
+/** After money moved on one invoice: its detail, the invoice lists and the open items. */
+export function useRefreshInvoice(invoiceId: string) {
   const queryClient = useQueryClient()
   return () => {
     void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
     void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+    refreshReceivables(queryClient)
   }
 }
 

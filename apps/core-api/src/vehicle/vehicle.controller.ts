@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -230,9 +231,17 @@ export class VehicleController {
   }
 
   @Get(':id')
+  @ApiQuery({
+    name: 'historyPage',
+    required: false,
+    description: 'Page of the workshop order and invoice history (20 each).',
+    schema: { type: 'integer', minimum: 1 },
+  })
   @ApiOkResponse({ type: VehicleResponseDto })
-  findOne(@Param('id') id: string) {
-    return this.vehicleService.findOne(id);
+  findOne(@Param('id') id: string, @Query('historyPage') historyPage?: string) {
+    return this.vehicleService.findOne(id, {
+      historyPage: Number(historyPage) || undefined,
+    });
   }
 
   @Patch(':id')

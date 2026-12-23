@@ -3,7 +3,14 @@ import { BayKind, LeaveDayPart } from '@prisma/client';
 import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export type WorkshopCapacityOrderStatus =
-  'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+  'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED';
+const WORKSHOP_CAPACITY_ORDER_STATUSES: WorkshopCapacityOrderStatus[] = [
+  'SCHEDULED',
+  'INTAKE',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'INVOICED',
+];
 
 export type WorkshopCapacityOccupancyKind =
   'BOOKING' | 'UNSCHEDULED_ON_FLOOR' | 'ONLINE_HOLD';
@@ -41,7 +48,7 @@ export class WorkshopCapacityOrderDto {
   @ApiProperty()
   orderNumber!: string;
 
-  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  @ApiProperty({ enum: WORKSHOP_CAPACITY_ORDER_STATUSES })
   status!: WorkshopCapacityOrderStatus;
 
   @ApiProperty({
@@ -132,7 +139,7 @@ export class WorkshopCapacityDayDto {
   @ApiProperty({
     example: 6.5,
     description:
-      'Planned hours of all active orders that day, including orders without a bay.',
+      'Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count.',
   })
   bookedHours!: number;
 
@@ -229,14 +236,27 @@ export class WorkshopCapacityCellDto {
   @ApiProperty({ example: 9.5 })
   capacityHours!: number;
 
-  @ApiProperty({ example: 6.5 })
+  @ApiProperty({
+    example: 6.5,
+    description:
+      'Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.',
+  })
   bookedHours!: number;
 
   @ApiProperty({ example: 3 })
   freeHours!: number;
 
-  @ApiProperty({ description: 'True when booked hours exceed capacity.' })
+  @ApiProperty({
+    description:
+      'True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time.',
+  })
   isOverbooked!: boolean;
+
+  @ApiProperty({
+    example: 0,
+    description: 'Labor hours that do not fit; 0 when not overbooked.',
+  })
+  overloadHours!: number;
 
   @ApiProperty({ type: [WorkshopCapacityOrderDto] })
   orders!: WorkshopCapacityOrderDto[];
@@ -319,7 +339,7 @@ export class WorkshopCapacityWeekDto {
   @ApiProperty({
     type: [WorkshopCapacityCellDto],
     description:
-      'Active orders without a bay, one cell per day (no capacity of their own).',
+      'Open and finished orders without a bay, one cell per day (no capacity of their own).',
   })
   unassigned!: WorkshopCapacityCellDto[];
 
@@ -333,7 +353,7 @@ export class WorkshopCapacityWeekDto {
   @ApiProperty({
     type: [WorkshopCapacityCellDto],
     description:
-      'Active orders without a mechanic, one cell per day (no capacity of their own).',
+      'Open and finished orders without a mechanic, one cell per day (no capacity of their own).',
   })
   unassignedMechanic!: WorkshopCapacityCellDto[];
 }

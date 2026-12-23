@@ -200,6 +200,13 @@ describe('Storno of external cash and card payments (AUT-3319)', () => {
     expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
   })
 
+  it('offers a sales member with the payment right no Storno', () => {
+    currentAccess = accessForRole('SALES')
+    currentAccess = { ...currentAccess, permissions: new Set([...currentAccess.permissions, 'invoice.settlement.record' as const]) }
+    card(withPayments([cash()]))
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
+  })
+
   it('keeps reason and person on the reversed row', () => {
     card(withPayments([cash({ status: 'REVERSED', reversalReason: 'Falsche Rechnung', reversedByName: 'Anna Admin' })]))
     expect(screen.getByText('Grund: Falsche Rechnung · Storniert von Anna Admin')).toBeInTheDocument()

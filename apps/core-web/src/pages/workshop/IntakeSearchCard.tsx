@@ -21,7 +21,7 @@ export function IntakeSearchCard({ search, onChange, isLoading, inputRef, onKeyD
       </CardHeader>
       <CardContent>
         <div className="flex gap-4">
-          <Input
+          <Input data-list-filter
             placeholder={t('intakeDashboard.searchPlaceholder')}
             value={search}
             onChange={(e) => onChange(e.target.value)}

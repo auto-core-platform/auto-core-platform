@@ -27,6 +27,7 @@ vi.mock('@/api/workshop-check-in', () => ({
   useCreateWorkshopCheckIn: () => ({ mutateAsync: mocks.create }),
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
+  useUpdateWorkshopCheckInInspection: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('./check-in-offline-store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./check-in-offline-store')>()),

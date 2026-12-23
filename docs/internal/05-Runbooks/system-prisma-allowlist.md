@@ -50,6 +50,7 @@ Any new Prisma model is forbidden until it is added to `SYSTEM_PRISMA_MODEL_DELE
 | `PublicOnlineBookingLookup` | `site` (`findFirst` filtered by the public slug of its online booking settings, pre-tenant lookup only; ADR-0041 §3) |
 | `LandingDemoAccessService` | `landingDemoAccessRequest`, `landingDemoSignInGrant`, `publicRateLimitCounter`, `site`, `siteMembership`, `notificationOutbox`, `tenant`, `user`, `tenantMember` (AUT-547) |
 | `LandingDemoAccessCleanupService` | `tenantMember`, `publicRateLimitCounter` (AUT-547 expiry job) |
+| `OnlineBookingMailBrakes` | `publicRateLimitCounter` (platform-wide code mail cap per recipient, HMAC key only, no address and no tenant; purged after 24 h; ADR-0041 §4.1) |
 | `NotificationOutboxWorkerService` | `tenant` (`findFirst` by id, reads `is_active` before a claim; ADR-0025) |
 | `NotificationOutboxRecoveryService` | `tenant` (`findMany`: the tenant list and `is_active`, for the minute sweep; ADR-0025) |
 | `NotificationOutboxRetentionService` | `tenant` (`findMany`: the tenant list, for the daily body purge; ADR-0025) |

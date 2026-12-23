@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
+  CreditNoteStatus,
   InvoiceStatus,
   PartsReservationStatus,
   Prisma,
@@ -10,6 +12,7 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { invoicesOfCurrentRound } from '../invoices/invoice-billing-rounds.helpers.js';
 import {
   listBlockingPartLineIds,
   type BlockingPartReservationInput,
@@ -38,32 +41,91 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
 export const ORDER_INVOICE_SUMMARY_SELECT = {
   id: true,
   invoice_number: true,
+  draft_number: true,
   status: true,
   cost_bearer: true,
+  billing_round: true,
+  fully_credited_at: true,
+  credit_notes: {
+    where: { status: CreditNoteStatus.FINALIZED },
+    select: { id: true, credit_number: true },
+    orderBy: { finalized_at: 'asc' },
+  },
+  items: { select: { workshop_task_line_item_id: true } },
 } as const;
 
 export type WorkshopOrderInvoiceSummary = {
   id: string;
   invoice_number: string | null;
+  draft_number?: string;
   status?: InvoiceStatus;
   cost_bearer?: CostBearer;
+  billing_round?: number;
+  fully_credited_at?: Date | null;
+  credit_notes?: Array<{ id: string; credit_number: string | null }>;
+  items?: Array<{ workshop_task_line_item_id: string | null }>;
 };
 
-/** Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill invoice. */
+/** What the API says about an invoice of the order; the line links stay internal. */
+function toInvoiceSummary(invoice: WorkshopOrderInvoiceSummary) {
+  const summary = { ...invoice, creditNotes: invoice.credit_notes ?? [] };
+  delete summary.items;
+  delete summary.credit_notes;
+  delete summary.billing_round;
+  return summary;
+}
+
+/**
+ * Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill
+ * invoice. A fully credited one no longer counts (AUT-4049), nor does one of an earlier billing round while the
+ * reopened order waits for its next invoice.
+ */
 export function pickCustomerInvoice(
   invoices: WorkshopOrderInvoiceSummary[] | undefined,
+  order: { billing_round?: number; status?: WorkshopOrderStatus } = {},
 ): WorkshopOrderInvoiceSummary | null {
   const customerInvoices = (invoices ?? []).filter(
     (invoice) =>
-      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER,
+      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER &&
+      !invoice.fully_credited_at,
   );
+  const current = invoicesOfCurrentRound({
+    billing_round: order.billing_round,
+    invoices: customerInvoices,
+  });
+  const candidates =
+    current.length === 0 && order.status === WorkshopOrderStatus.INVOICED
+      ? customerInvoices
+      : current;
   return (
-    customerInvoices.find(
-      (invoice) => invoice.status !== InvoiceStatus.CANCELLED,
-    ) ??
-    customerInvoices[0] ??
+    candidates.find((invoice) => invoice.status !== InvoiceStatus.CANCELLED) ??
+    candidates[0] ??
     null
   );
+}
+
+/** The order's invoice fields: the customer invoice, all invoices, and the lines an earlier round already billed. */
+function invoiceFields(order: {
+  billing_round?: number;
+  status: WorkshopOrderStatus;
+  invoices?: WorkshopOrderInvoiceSummary[];
+}) {
+  const invoices = order.invoices ?? [];
+  const current = pickCustomerInvoice(invoices, order);
+  const earlier = invoices.filter(
+    (invoice) =>
+      !invoice.fully_credited_at &&
+      (invoice.billing_round ?? 0) < (order.billing_round ?? 0),
+  );
+  return {
+    invoice: current ? toInvoiceSummary(current) : null,
+    invoices: invoices.map(toInvoiceSummary),
+    billedLineItemIds: earlier.flatMap((invoice) =>
+      (invoice.items ?? []).flatMap(
+        (item) => item.workshop_task_line_item_id ?? [],
+      ),
+    ),
+  };
 }
 
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
@@ -71,6 +133,9 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     createdAt: Date;
     message: string | null;
     vehicle_label: string | null;
+    customer_name: string;
+    phone: string | null;
+    email_normalized: string;
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
@@ -244,10 +309,10 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
           appointmentTypeName: online_booking_request.appointment_type.name,
           message: online_booking_request.message,
           vehicleLabel: online_booking_request.vehicle_label,
+          requester: deviatingRequester(online_booking_request, order.customer),
         }
       : null,
-    invoice: pickCustomerInvoice(order.invoices),
-    invoices: order.invoices ?? [],
+    ...invoiceFields(order),
     loanerBooking: mapWorkshopOrderLoanerBookingSummary(loaner_bookings ?? []),
     customer: order.customer
       ? omitCustomFields(order.customer)
@@ -285,6 +350,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

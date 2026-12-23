@@ -201,6 +201,26 @@ describe('External settlement reversal (e2e)', () => {
     },
   );
 
+  it('WHEN a sales member with the payment right reverses THEN 403 and the payment stays', async () => {
+    const { invoiceId, paymentId } = await settledInvoice();
+    const sales = { tenant_id: tenantId, role: TenantMemberRole.SALES };
+    await tenantPrisma.tenantMember.updateMany({
+      where: sales,
+      data: { can_collect_payment: true },
+    });
+    try {
+      await reverse(invoiceId, paymentId, salesToken).expect(403);
+      expect((await paymentRow(paymentId)).status).toBe(
+        PaymentStatus.SETTLED_EXTERNAL,
+      );
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: sales,
+        data: { can_collect_payment: false },
+      });
+    }
+  });
+
   it.each([
     ["another tenant's OWNER", () => otherTenantToken],
     ['an ADMIN of another site', () => otherSiteToken],

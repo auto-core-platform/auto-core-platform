@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, ValidateIf } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { VEHICLE_NOVA_CLASS_VALUES } from '../vehicle-regulatory.validation.js';
 
 export class VehicleRegulatoryFieldsDto {
@@ -65,4 +65,16 @@ export class VehicleRegulatoryFieldsDto {
   @ValidateIf((_, value: unknown) => value !== null)
   @IsString()
   emission_class?: string | null;
+}
+
+/** Fields of the vehicle create and update requests; the stock patch takes the regulatory ones only. */
+export class VehicleMasterDataFieldsDto extends VehicleRegulatoryFieldsDto {
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t).',
+  })
+  @IsBoolean()
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  pickerl_annual?: boolean;
 }

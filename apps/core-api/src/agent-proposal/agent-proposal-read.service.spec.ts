@@ -458,7 +458,7 @@ describe('AgentProposalReadService', () => {
           },
         ]),
       );
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = h.mockPrisma.agentProposal.findMany.mock.lastCall[0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([
@@ -524,7 +524,7 @@ describe('AgentProposalReadService', () => {
       await h.reads.listProposals({ q: 'Bremsbelag' });
 
       expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
-      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      const where = h.mockPrisma.agentProposal.findMany.mock.lastCall[0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([

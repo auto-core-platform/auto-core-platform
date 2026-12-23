@@ -34,7 +34,7 @@ export type TyreReceiptData = {
   set: {
     label: string;
     season: string;
-    rimType: string;
+    rimType: string | null;
     tyreCount: number;
   };
   wheels: TyreReceiptWheel[];
@@ -200,7 +200,7 @@ export function buildTyreReceiptHtmlDocument(
     <table class="kv">
       ${kv('setLabel', data.set.label)}
       ${kv('season', r(`season_${data.set.season}`))}
-      ${kv('rimType', r(`rim_${data.set.rimType}`))}
+      ${kv('rimType', r(`rim_${data.set.rimType ?? 'UNKNOWN'}`))}
       ${kv('tyreCount', data.set.tyreCount)}
       ${kv('storage', data.storage)}
       ${kv('odometer', km)}

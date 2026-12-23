@@ -704,7 +704,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
   })
 })
 
-const RECORD_AND_REVERSE_PERMISSIONS = ['invoice.read', 'invoice.settlement.read', 'invoice.settlement.record', 'customer.read', 'credit_note.read']
+const RECORD_AND_REVERSE_PERMISSIONS = ['invoice.read', 'invoice.settlement.read', 'invoice.settlement.record', 'fiscal_receipt.cancel', 'customer.read', 'credit_note.read']
 const externalPayment = (id: string) => ({
   id, idempotencyKey: `key-${id}`, status: 'SETTLED_EXTERNAL', method: 'CASH', amount: '120.00', currency: 'EUR',
   externalReceiptNumber: `KB-${id}`, externalReceiptDate: '2026-12-14', fiscalReceipts: [],
@@ -823,3 +823,49 @@ test.describe('Storno of external cash payments (AUT-3319)', () => {
     await testInfo.attach('aut-3319-accounting-no-storno-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+const GRANTED_SALES_PERMISSIONS = [...(rolePermissions.SALES as string[]), 'invoice.settlement.read', 'invoice.settlement.record']
+
+test.describe('Sales member with the payment right (AUT-3326)', () => {
+  for (const width of WIDTHS) {
+    for (const method of ['CASH', 'CARD'] as const) {
+      test(`WHEN a granted service advisor records ${method} at ${width}px THEN the invoice shows Bezahlt and there is no Storno`, async ({ page }, testInfo) => {
+        const { errors } = await openInvoice(page, 'SALES', GRANTED_SALES_PERMISSIONS, width, 'REQUIRED_ACP_RKSV')
+        const posts: Array<Record<string, unknown>> = []
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), async (route) => {
+          const payment = { ...settledCardPayment, method, externalReceiptNumber: null, externalReceiptDate: null }
+          const paid = { invoiceId: INVOICE_ID, invoiceStatus: 'PAID', rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '0.00', payment }
+          if (route.request().method() === 'POST') {
+            posts.push(route.request().postDataJSON() as Record<string, unknown>)
+            await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, { ...invoice, status: 'PAID' })
+          }
+          await route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, contentType: 'application/json', body: JSON.stringify(paid) })
+        })
+
+        const methodSelect = page.getByRole('combobox', { name: 'Zahlungsart' })
+        const record = page.getByRole('button', { name: 'Abrechnung erfassen' })
+        await expect(record).toBeVisible()
+        if (width === 375) {
+          expect((await record.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+          expect((await methodSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+        if (method === 'CARD') {
+          await methodSelect.click()
+          await page.getByRole('option', { name: 'Karte' }).click()
+        }
+        await record.click()
+
+        await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
+        await expect(page.getByText('erfasst von Anna Berger')).toBeVisible()
+        await expect(record).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Fiskalbeleg stornieren' })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+        expect(posts).toHaveLength(1)
+        expect(posts[0]).toMatchObject({ method })
+        expect(errors, 'console errors and failed API responses').toEqual([])
+        await testInfo.attach(`aut-3326-sales-paid-${method.toLowerCase()}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  }
+})
+

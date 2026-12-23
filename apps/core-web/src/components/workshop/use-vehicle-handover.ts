@@ -1,23 +1,67 @@
+import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { boardKeys, workshopKeys } from '@/api/workshop'
-import { handOverWorkshopVehicle } from '@/api/workshop-ready-email'
+import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
+import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { toastSuccessWithUndo } from '@/lib/toast-actions'
 
-/** Records the vehicle handover of an order, refreshes the order and the board and reports the result as a toast (AUT-2650). */
-export function useVehicleHandover() {
-  const { t } = useTranslation('workshop')
+export type VehicleHandoverVariables = {
+  orderId: string
+  /** Decides whether the toast offers the undo: an invoiced order refuses it. */
+  orderStatus: string
+  /** Plate (or make and model) named in the toast, so a wrong car is noticed. */
+  vehicleLabel: string
+}
+
+function useRefreshHandover() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationKey: [...workshopKeys.all, 'vehicle-handover'],
-    mutationFn: (orderId: string) => handOverWorkshopVehicle(orderId),
-    onSuccess: async (_result, orderId) => {
-      toast.success(t('handover.success'))
+  return useCallback(
+    async (orderId: string) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) }),
         queryClient.invalidateQueries({ queryKey: boardKeys.active() }),
       ])
+    },
+    [queryClient],
+  )
+}
+
+/** Takes a handover back and refreshes the order and the board (AUT-3750). */
+export function useVehicleHandoverRevert() {
+  const { t } = useTranslation('workshop')
+  const refresh = useRefreshHandover()
+  return useMutation({
+    mutationKey: [...workshopKeys.all, 'vehicle-handover-revert'],
+    mutationFn: (orderId: string) => revertWorkshopVehicleHandover(orderId),
+    onSuccess: async (_result, orderId) => {
+      toast.success(t('handover.reverted'))
+      await refresh(orderId)
+    },
+    onError: (error: unknown) => {
+      toast.error(getErrorMessage(error, t('handover.revertError')))
+    },
+  })
+}
+
+/** Records the vehicle handover of an order; the toast names the car and offers "Rückgängig" (AUT-2650, AUT-3750). */
+export function useVehicleHandover() {
+  const { t } = useTranslation('workshop')
+  const refresh = useRefreshHandover()
+  const { mutate: revert } = useVehicleHandoverRevert()
+  return useMutation({
+    mutationKey: [...workshopKeys.all, 'vehicle-handover'],
+    mutationFn: ({ orderId }: VehicleHandoverVariables) => handOverWorkshopVehicle(orderId),
+    onSuccess: async (_result, { orderId, orderStatus, vehicleLabel }) => {
+      const message = t('handover.success', { vehicle: vehicleLabel })
+      if (canRevertVehicleHandover({ orderId, orderStatus, handedOverAt: new Date() })) {
+        toastSuccessWithUndo(message, t('handover.undo'), () => revert(orderId))
+      } else {
+        toast.success(message)
+      }
+      await refresh(orderId)
     },
     onError: (error: unknown) => {
       toast.error(getErrorMessage(error, t('handover.error')))

@@ -1,9 +1,4 @@
-import {
-  AuditLogAction,
-  PaymentMethod,
-  PaymentStatus,
-  type Prisma,
-} from '@prisma/client';
+import { AuditLogAction, PaymentMethod, PaymentStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { userDisplayName } from './settlement.mapper.js';
 
@@ -51,56 +46,4 @@ export async function loadReversalActorNames(
     if (name) names.set(entry.entity_id, name);
   }
   return names;
-}
-
-type PaymentHistoryRow = HistoryRow & {
-  amount: Prisma.Decimal;
-  currency: string;
-  external_receipt_date: Date | null;
-  external_receipt_number: string | null;
-  bank_transaction_id: string | null;
-  transfer_date: Date | null;
-  transfer_reference: string | null;
-  reversal_reason: string | null;
-  bank_transaction: { booking_date: Date; bank_ref: string | null } | null;
-};
-
-/** One row of the payment history; only internal references, never payer data (AUT-2633). */
-export function toPaymentHistoryItem(
-  row: PaymentHistoryRow,
-  reversedByName: string | undefined,
-) {
-  const {
-    bank_transaction,
-    bank_transaction_id,
-    external_receipt_date,
-    external_receipt_number,
-    transfer_date,
-    transfer_reference,
-    reversal_reason,
-    ...payment
-  } = row;
-  // A bank transfer without a statement row was recorded by hand (AUT-2640).
-  const creditMovement =
-    payment.method === PaymentMethod.CREDIT_REFUND ||
-    payment.method === PaymentMethod.CREDIT_OFFSET;
-  const manual =
-    creditMovement ||
-    (payment.method === PaymentMethod.BANK_TRANSFER &&
-      bank_transaction_id === null);
-  const bookingDate =
-    bank_transaction?.booking_date ?? transfer_date ?? external_receipt_date;
-  return {
-    ...payment,
-    amount: payment.amount.toFixed(2),
-    manual,
-    bookingDate: bookingDate?.toISOString().slice(0, 10) ?? null,
-    reference:
-      bank_transaction?.bank_ref ??
-      transfer_reference ??
-      external_receipt_number,
-    reversalReason:
-      creditMovement || bank_transaction_id === null ? reversal_reason : null,
-    ...(reversedByName ? { reversedByName } : {}),
-  };
 }

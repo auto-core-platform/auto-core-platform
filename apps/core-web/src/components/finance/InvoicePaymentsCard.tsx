@@ -127,7 +127,7 @@ export function InvoicePaymentsCard({ settlement, invoiceId, invoiceStatus }: Ca
         canRecord={canRecord}
         credit={credit}
         canReverse={can(access, 'invoice.transfer.reverse')}
-        canReverseExternal={can(access, 'invoice.settlement.record')}
+        canReverseExternal={can(access, 'fiscal_receipt.cancel')}
       />
     </FinanceLocaleGate>
   )
@@ -141,7 +141,7 @@ type LoadedProps = {
   /** Customer credit of this invoice the user may pay out or offset; 0 hides both actions. */
   credit: number
   canReverse: boolean
-  /** Storno of external cash/card payments (cash right). */
+  /** Storno of external cash/card payments (admins only). */
   canReverseExternal: boolean
 }
 

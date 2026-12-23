@@ -28,7 +28,8 @@ export class SettlementController {
 
   @Get(':id/settlement')
   @ApiOperation({
-    summary: 'Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING)',
+    summary:
+      'Get settlement state for an invoice (OWNER/ADMIN/ACCOUNTING, or SALES with the payment right)',
   })
   @ApiOkResponse({ type: SettlementResponseDto })
   getSettlement(@Param('id') id: string) {
@@ -37,7 +38,8 @@ export class SettlementController {
 
   @Post(':id/settlement')
   @ApiOperation({
-    summary: 'Record full settlement for an issued invoice (OWNER/ADMIN)',
+    summary:
+      'Record a cash or card payment, full or part, on an issued invoice (OWNER/ADMIN; SALES with the payment right)',
   })
   @ApiOkResponse({ type: SettlementResponseDto })
   recordSettlement(@Param('id') id: string, @Body() dto: RecordSettlementDto) {

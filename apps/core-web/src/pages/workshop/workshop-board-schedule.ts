@@ -15,30 +15,56 @@ function toMillis(value: string | null | undefined): number | null {
   return Number.isNaN(millis) ? null : millis
 }
 
-/** Orders by planned start ascending; unplanned orders stay at the end in their original order. */
-export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduledStartAt'>>(
+/** Ascending, missing values last. */
+function compareMillis(a: number | null, b: number | null): number {
+  return (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER)
+}
+
+/** Orders by planned start ascending; unplanned orders follow, by promised pickup, otherwise in their original order. */
+export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduledStartAt' | 'pickupPromisedAt'>>(
   orders: T[],
 ): T[] {
   return orders
-    .map((order, index) => ({ order, index, start: toMillis(order.scheduledStartAt) }))
-    .sort((a, b) => {
-      if (a.start === null && b.start === null) return a.index - b.index
-      if (a.start === null) return 1
-      if (b.start === null) return -1
-      return a.start - b.start || a.index - b.index
+    .map((order, index) => {
+      const start = toMillis(order.scheduledStartAt)
+      return { order, index, start, promised: start === null ? toMillis(order.pickupPromisedAt) : null }
     })
+    .sort((a, b) => compareMillis(a.start, b.start) || compareMillis(a.promised, b.promised) || a.index - b.index)
     .map((entry) => entry.order)
 }
 
-/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. */
+/** Finished or invoiced: the work is over, so the plan no longer matters. */
+export function isFinishedBoardOrder(status: BoardOrder['status']): boolean {
+  return status === 'COMPLETED' || status === 'INVOICED'
+}
+
+function minutesSince(value: string | null | undefined, nowMs: number): number | null {
+  const millis = toMillis(value)
+  if (millis === null || millis >= nowMs) return null
+  return Math.max(1, Math.floor((nowMs - millis) / 60_000))
+}
+
+/** Minutes since the promised pickup passed; null while it is ahead, not set, or the car is finished. */
+export function getBoardPromiseDelay(
+  order: Pick<BoardOrder, 'status' | 'pickupPromisedAt'>,
+  nowMs: number,
+): number | null {
+  return isFinishedBoardOrder(order.status) ? null : minutesSince(order.pickupPromisedAt, nowMs)
+}
+
+/** "Overdue" board filter: planned end or promised pickup has passed. */
+export function isBoardOrderOverdue(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
+  return getBoardScheduleDelay(order, nowMs)?.kind === 'overdue' || getBoardPromiseDelay(order, nowMs) !== null
+}
+
+/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. Finished orders are never delayed. */
 export function getBoardScheduleDelay(
   order: ScheduledOrder,
   nowMs: number,
 ): BoardScheduleDelay | null {
-  const end = toMillis(order.scheduledEndAt)
-  if (end !== null && end < nowMs) {
-    return { kind: 'overdue', minutes: Math.max(1, Math.floor((nowMs - end) / 60_000)) }
-  }
+  if (isFinishedBoardOrder(order.status)) return null
+  const overdueMinutes = minutesSince(order.scheduledEndAt, nowMs)
+  if (overdueMinutes !== null) return { kind: 'overdue', minutes: overdueMinutes }
   const start = toMillis(order.scheduledStartAt)
   if (start !== null && start < nowMs && order.status === 'INTAKE') {
     return { kind: 'startMissed' }
