@@ -6,7 +6,6 @@ import { InboxLoadErrors } from './ApprovalsTab.loadErrors'
 import { InboxToolbar } from './ApprovalsTab.toolbar'
 import { useApprovalInbox } from './use-approval-inbox'
 import { useApproveProposal } from './use-approve-proposal'
-import { useResubmitProposal } from './use-resubmit-proposal'
 import { useRejectProposal } from './use-reject-proposal'
 import { BatchSkippedNotice, ConfirmWarningDialog, useWarningConfirmation } from './ApprovalsTab.warnings'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
@@ -36,8 +35,7 @@ export function ApprovalsTab({
   const confirmation = useWarningConfirmation(handleApprove)
   const { rejectingProposal, setRejectingProposal, rejectMutation, handleConfirmReject } = useRejectProposal()
 
-  const { handleResubmit } = useResubmitProposal()
-  useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal, handleComplete, handleResubmit)
+  useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal, handleComplete)
 
   const refetch = () => {
     batch.resetFailures()

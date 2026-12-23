@@ -9,6 +9,7 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { proposalPaletteItems } from './proposal-label'
 import { isApprovalBlocked, isBatchApprovable } from './proposal-groups'
 import { isResubmittable } from './proposal-expiry'
+import { useResubmitProposal } from './components/use-resubmit-proposal'
 
 /** The approve, reject and resubmit definitions of an agent proposal, shared by the card buttons and Cmd+K. */
 export function useProposalDecisionDefinitions() {
@@ -61,10 +62,10 @@ export function useProposalDecisionPalette(
   onApprove: (proposal: AgentProposal) => void,
   onReject: (proposal: AgentProposal) => void,
   onComplete: (proposal: AgentProposal) => void,
-  onResubmit: (proposal: AgentProposal) => void,
 ) {
+  const { handleResubmit } = useResubmitProposal()
   const { approveList, rejectList, completeList, resubmitList } = useProposalDecisionDefinitions()
-  usePublishDecision(resubmitList, proposals, canSubmitAgain, onResubmit)
+  usePublishDecision(resubmitList, proposals, canSubmitAgain, handleResubmit)
   usePublishDecision(approveList, proposals, isBatchApprovable, onApprove)
   usePublishDecision(rejectList, proposals, isPending, onReject)
   usePublishDecision(completeList, proposals, isCompletable, onComplete)
