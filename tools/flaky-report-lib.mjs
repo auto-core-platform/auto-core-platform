@@ -41,35 +41,38 @@ function readErrorLine(errors, key, line) {
   if (source && !errors[key].includes(' ⟵ ')) errors[key] = `${errors[key].slice(0, ERROR_LENGTH / 2)} ⟵ ${source}`.slice(0, ERROR_LENGTH)
 }
 
+/** The count lines end a failure block and may start the list of the tests they count. Returns that list, if any. */
+function readCount(attempt, word) {
+  attempt.finished = true
+  if (word === 'interrupted' || word === 'did not run') attempt.incomplete = true
+  return word === 'failed' || word === 'flaky' ? attempt[word] : null
+}
+
+/** Reads one line of a Playwright run. `open` is the block the line is in: a failure (`key`), a list of tests (`list`) or none. */
+function readRunLine(attempt, open, line) {
+  const header = FAILURE_HEADER.exec(line)
+  if (header) return { key: testKey(header) }
+  const count = COUNT.exec(line)
+  if (count) return { list: readCount(attempt, count[2]) }
+  if (open.key) readErrorLine(attempt.errors, open.key, line)
+  if (!open.list) return open
+  const listed = LISTED_TEST.exec(line)
+  if (!listed) return {}
+  open.list.push(testKey(listed))
+  return open
+}
+
 /** The Playwright runs in one job log, in order: the first attempt and, after a failure, the rerun by run-ui-smoke.sh. */
 export function parseJobLog(log) {
   const attempts = []
-  let list = null
-  let failure = null
+  let open = {}
   for (const raw of log.split(/\r?\n/)) {
     const line = stripVTControlCharacters(raw.replace(TIMESTAMP, ''))
     if (RUN_START.test(line)) {
       attempts.push(newAttempt())
-      list = failure = null
-      continue
-    }
-    const attempt = attempts.at(-1)
-    if (!attempt) continue
-    const header = FAILURE_HEADER.exec(line)
-    const count = COUNT.exec(line)
-    if (header) {
-      failure = testKey(header)
-    } else if (count) {
-      failure = null
-      list = ['failed', 'flaky'].includes(count[2]) ? attempt[count[2]] : null
-      attempt.finished = true
-      if (['interrupted', 'did not run'].includes(count[2])) attempt.incomplete = true
-    } else if (failure) {
-      readErrorLine(attempt.errors, failure, line)
-    } else if (list) {
-      const listed = LISTED_TEST.exec(line)
-      if (listed) list.push(testKey(listed))
-      else list = null
+      open = {}
+    } else if (attempts.length > 0) {
+      open = readRunLine(attempts.at(-1), open, line)
     }
   }
   return attempts.filter((attempt) => attempt.finished)
@@ -81,13 +84,13 @@ export function parseJobLog(log) {
  */
 export function judgeShard(attempts) {
   const outcomes = {}
+  const passedAfter = (index, key) => attempts.slice(index + 1).some((rerun) => !rerun.incomplete && !rerun.failed.includes(key))
   attempts.forEach((attempt, index) => {
-    const later = attempts.slice(index + 1)
-    for (const key of attempt.flaky) outcomes[key] = { outcome: 'flaky', error: attempt.errors[key] ?? '' }
+    const errorOf = (key) => outcomes[key]?.error || (attempt.errors[key] ?? '')
+    for (const key of attempt.flaky) outcomes[key] = { outcome: 'flaky', error: errorOf(key) }
     for (const key of attempt.failed) {
-      if (outcomes[key]?.outcome === 'flaky') continue
-      const passed = later.some((rerun) => !rerun.incomplete && !rerun.failed.includes(key))
-      outcomes[key] = { outcome: passed ? 'flaky' : 'failed', error: outcomes[key]?.error || (attempt.errors[key] ?? '') }
+      const flaky = outcomes[key]?.outcome === 'flaky' || passedAfter(index, key)
+      outcomes[key] = { outcome: flaky ? 'flaky' : 'failed', error: errorOf(key) }
     }
   })
   return outcomes
@@ -102,7 +105,8 @@ export function judgeRun(shards) {
     if (attempts.length > 0) finishedShards += 1
     for (const [key, { outcome, error }] of Object.entries(judgeShard(attempts))) tests.push({ key, outcome, error, shard })
   }
-  return finishedShards > 0 ? { shards: finishedShards, tests } : null
+  // V8 keeps the whole log in memory for every substring of it. The copy lets go of about 12 MB per run.
+  return finishedShards > 0 ? JSON.parse(JSON.stringify({ shards: finishedShards, tests })) : null
 }
 
 const share = (count, total) => (total === 0 ? 0 : count / total)

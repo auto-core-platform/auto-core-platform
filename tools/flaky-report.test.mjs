@@ -140,6 +140,16 @@ describe('requests', () => {
     assert.deepEqual(state.runs, {})
   })
 
+  it('downloads an archive again that GitHub cut off', async () => {
+    let requests = 0
+    const cutOff = async () => {
+      requests += 1
+      return new Response('PK\u0003\u0004 cut off')
+    }
+    const { problems, missing } = await evaluateNewRuns(cutOff, { runs: {} }, candidates.slice(0, 1), 9)
+    assert.deepEqual([requests, problems.length, missing], [3, 1, 1])
+  })
+
   it('lists only merge queue runs of build.yaml and full UI runs, page by page', async () => {
     const urls = []
     const fetchImpl = async (url) => {

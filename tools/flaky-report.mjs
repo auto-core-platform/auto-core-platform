@@ -67,7 +67,7 @@ export async function listCandidates(request, { now, days }) {
 export function readShardLogs(archive) {
   const directory = mkdtempSync(path.join(tmpdir(), 'flaky-report-'))
   const file = path.join(directory, 'logs.zip')
-  const unzip = (...args) => execFileSync('unzip', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  const unzip = (...args) => execFileSync('unzip', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: 'pipe' })
   try {
     writeFileSync(file, archive)
     const names = unzip('-Z1', file).split('\n').filter((name) => SHARD_LOG.test(name))
@@ -77,12 +77,22 @@ export function readShardLogs(archive) {
   }
 }
 
+/** GitHub builds the archive while sending it and sometimes ends it too early, with status 200. unzip then rejects it. */
+async function downloadShardLogs(request, route, triesLeft = 2) {
+  const response = await request(route)
+  try {
+    return readShardLogs(Buffer.from(await response.arrayBuffer()))
+  } catch (error) {
+    if (triesLeft === 0) throw error
+    return downloadShardLogs(request, route, triesLeft - 1)
+  }
+}
+
 /** All attempts of a run: "Re-run failed jobs" keeps the commit, so a test that passes there was flaky too. */
 export async function evaluateRun(request, { id, attempt }) {
   const shards = {}
   for (let number = 1; number <= attempt; number += 1) {
-    const response = await request(`actions/runs/${id}/attempts/${number}/logs`)
-    for (const { shard, log } of readShardLogs(Buffer.from(await response.arrayBuffer()))) (shards[shard] ??= []).push(log)
+    for (const { shard, log } of await downloadShardLogs(request, `actions/runs/${id}/attempts/${number}/logs`)) (shards[shard] ??= []).push(log)
   }
   return judgeRun(shards)
 }
@@ -106,7 +116,7 @@ export async function evaluateNewRuns(request, state, candidates, maxRuns) {
         const result = await evaluateRun(request, run)
         state.runs[run.id] = { attempt: run.attempt, at: run.at, shards: result?.shards ?? 0, tests: result?.tests ?? null }
       } catch (error) {
-        problems.push(`run ${run.id}: ${error.message}`)
+        problems.push(`run ${run.id}: ${error.message.split('\n')[0]}`)
         // Logs that are gone stay gone; everything else is tried again on the next day.
         if ([404, 410].includes(error.status)) state.runs[run.id] = { attempt: run.attempt, at: run.at, shards: 0, tests: null }
         if ([403, 429].includes(error.status)) queue.length = 0
