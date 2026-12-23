@@ -37,8 +37,12 @@ describe('InvoiceFinalizationService', () => {
     supplyFrom: new Date(),
     supplyTo: new Date(),
   });
+  const lockCommitmentContext = jest.fn().mockResolvedValue({});
+  const lockInvoiceRow = jest.fn().mockResolvedValue(undefined);
   const snapshotCommit = {
     prepareV2Snapshot,
+    lockCommitmentContext,
+    lockInvoiceRow,
     persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
   } as unknown as InvoiceSnapshotCommitService;
 
@@ -145,8 +149,14 @@ describe('InvoiceFinalizationService', () => {
     );
     expect(result.status).toBe(InvoiceStatus.FINALIZED);
     // AUT-3315: the invoice is dated on the day it is issued.
+    expect(lockCommitmentContext).toHaveBeenCalledWith(
+      tx,
+      'tenant-1',
+      expect.objectContaining({ id: 'inv-1' }),
+      null,
+    );
     expect(prepareV2Snapshot).toHaveBeenCalledWith(
-      expect.objectContaining({ issueNow: true }),
+      expect.objectContaining({ lockInvoiceRow: false }),
     );
     expect(tx.salesOrder.updateMany).toHaveBeenCalledWith({
       where: {
@@ -157,6 +167,27 @@ describe('InvoiceFinalizationService', () => {
       },
       data: { status: SalesOrderStatus.INVOICED },
     });
+  });
+
+  it('AUT-3317: refuses an invoice that was issued before the row lock and allocates no number', async () => {
+    tx.invoice.findFirst.mockResolvedValue({
+      id: 'inv-1',
+      status: InvoiceStatus.FINALIZED,
+      items: [],
+      customer: { id: 'customer-1' },
+      vehicle: null,
+    });
+
+    await expect(
+      service.finalizeInTransaction(tx as never, 'tenant-1', {
+        id: 'inv-1',
+        sales_order_id: 'so-1',
+        status: InvoiceStatus.DRAFT,
+        items: [],
+      } as never),
+    ).rejects.toMatchObject({ response: { code: 'INVOICE_NOT_DRAFT' } });
+    expect(prepareV2Snapshot).not.toHaveBeenCalled();
+    expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
   });
 
   it('returns 409 when invoice status transition is stale', async () => {
