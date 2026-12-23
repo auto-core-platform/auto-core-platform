@@ -1901,6 +1901,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count, sums and status groups over every match of the invoice list filter (tenant and site scoped) */
+        get: operations["SalesController_aggregate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
         parameters: {
             query?: never;
@@ -2701,6 +2718,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["FinanceController_updateSettings"];
+        trace?: never;
+    };
+    "/api/finance/settings/lock-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_advanceLockDate"];
         trace?: never;
     };
     "/api/finance/cost-bearer-payers": {
@@ -6548,6 +6581,22 @@ export interface paths {
         get: operations["InvoiceCreditNotesController_listForInvoice"];
         put?: never;
         post: operations["InvoiceCreditNotesController_createFromInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-notes/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvoiceCreditNotesController_distribute"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13996,6 +14045,30 @@ export interface components {
             /** @description Capped preview. */
             workshop_orders: components["schemas"]["BillableOrderDto"][];
         };
+        InvoiceAggregateGroupDto: {
+            count: number;
+            /** @example 105224.16 */
+            total_gross: string;
+            /**
+             * @description Open amount; drafts and cancelled invoices add none.
+             * @example 70.00
+             */
+            outstanding_amount: string;
+            status: components["schemas"]["InvoiceStatus"];
+        };
+        InvoiceAggregateResponseDto: {
+            count: number;
+            /** @example 105224.16 */
+            total_gross: string;
+            /**
+             * @description Open amount; drafts and cancelled invoices add none.
+             * @example 70.00
+             */
+            outstanding_amount: string;
+            groups: components["schemas"]["InvoiceAggregateGroupDto"][];
+            /** @description Echo of the scope context digest (ADR-0038). */
+            scopeContextDigest?: string;
+        };
         InvoiceListEntryResponseDto: {
             customer_id: string;
             customer: components["schemas"]["CustomerResponseDto"];
@@ -14978,6 +15051,15 @@ export interface components {
             /** @description Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it. */
             default_revenue_group_manual_id?: number | null;
         };
+        AdvanceLockDateDto: {
+            /** @description New lock date (yyyy-MM-dd): before today and not before the stored one. */
+            lock_date: string;
+        };
+        LockDateResponseDto: {
+            legal_entity_id: string;
+            /** @description Lock date as yyyy-MM-dd. */
+            lock_date: string;
+        };
         CostBearerPayerResponseDto: {
             id: string;
             /** @enum {string} */
@@ -15533,6 +15615,8 @@ export interface components {
         };
         LegacyOpenItemTotalsDto: {
             remaining_amount: string;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
         LegacyOpenItemListResponseDto: {
@@ -15556,6 +15640,8 @@ export interface components {
         LegacyOpenItemOverdueFlagDto: {
             customer_id: string;
             has_overdue: boolean;
+            /** @description Snapshot date, set only when legacy items are overdue */
+            as_of: string | null;
         };
         BankMatchReasonDto: {
             /** @enum {string} */
@@ -17288,6 +17374,10 @@ export interface components {
             ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
+            /** @description VAT rate of the line in percent (AUT-4368). */
+            taxRate?: number;
+            /** @description Reason for 0 % VAT, printed on the invoice. */
+            taxReason?: string | null;
             catalogItemId?: string | null;
             /** @description Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked. */
             unit?: string;
@@ -17464,6 +17554,8 @@ export interface components {
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
             onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
+            /** @description VAT rates a line of this order may carry, by the country of its site (order detail). */
+            allowedTaxRates?: number[];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -17884,6 +17976,10 @@ export interface components {
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
+            /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */
+            taxRate?: number;
+            /** @description Reason for 0 % VAT, printed on the invoice. */
+            taxReason?: string | null;
             /** Format: uuid */
             laborOperationId?: string;
             /**
@@ -20476,6 +20572,33 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             /** @enum {string} */
             coverageStatus: "NONE" | "PARTIALLY_CREDITED" | "FULLY_CREDITED";
+        };
+        DistributeCreditDiscountDto: {
+            /** @enum {string} */
+            unit: "GROSS" | "NET" | "PERCENT";
+            /**
+             * @description Total discount in euros (gross or net) or in percent.
+             * @example 100.00
+             */
+            value: string;
+            /** @description Lines credited by quantity in the same note; the discount skips them. */
+            quantityLines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreditDiscountShareDto: {
+            originalItemId: string;
+            /** @example 83.33 */
+            netAmount: string;
+        };
+        CreditDiscountDistributionResponseDto: {
+            lines: components["schemas"]["CreditDiscountShareDto"][];
+            /** @description Net the discount adds to the credit note. */
+            discountNet: string;
+            /** @description Gross the discount adds to the credit note. */
+            discountGross: string;
+            /** @description Remaining net the discount was spread over. */
+            eligibleNet: string;
+            /** @description Gross of the whole note, quantity lines included. */
+            totalGross: string;
         };
         CreateCreditNoteDto: {
             /** @example 2026-09-21 */
@@ -30180,6 +30303,31 @@ export interface operations {
             };
         };
     };
+    SalesController_aggregate: {
+        parameters: {
+            query?: {
+                search?: string;
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceAggregateResponseDto"];
+                };
+            };
+        };
+    };
     InvoicesController_getOrderCostBearers: {
         parameters: {
             query?: never;
@@ -31592,6 +31740,32 @@ export interface operations {
             };
         };
     };
+    FinanceController_advanceLockDate: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceLockDateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockDateResponseDto"];
+                };
+            };
+        };
+    };
     FinanceController_listCostBearerPayers: {
         parameters: {
             query?: never;
@@ -31822,6 +31996,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "dueDate" | "daysOverdue" | "outstanding";
@@ -31858,6 +32034,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
             };
@@ -31891,6 +32069,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
             };
             header?: never;
@@ -31923,6 +32103,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
             };
             header?: never;
@@ -38769,6 +38951,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    InvoiceCreditNotesController_distribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistributeCreditDiscountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
                 };
             };
         };

@@ -83,6 +83,7 @@
     "BANK_STATEMENT_EMPTY": "The file is empty. Export the bank statement again in camt.053 (XML) format.",
     "BANK_STATEMENT_INVALID_ENTRY": "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
     "BANK_STATEMENT_UNKNOWN_ACCOUNT": "The account of this bank statement is not assigned to a legal entity. Add the IBAN in the legal entity settings.",
+    "BANK_STATEMENT_UNSUPPORTED_ENCODING": "The character encoding of the file is not supported. Export the bank statement again as camt.053 (XML) in UTF-8.",
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": "The file is not a valid bank statement. Export it in camt.053 (XML) format, not CSV or PDF.",
     "BANK_UNDO_INVOICE_CHANGED": "The invoice changed after this allocation. Open it and correct it there.",
     "BANK_UNDO_NOT_LATEST": "Undo the most recently allocated payment of this invoice first.",
@@ -464,6 +465,7 @@
     "IMPORT_MODEL_REQUIRED": "The vehicle model is missing. Enter the model for this row.",
     "IMPORT_NATURAL_KEY_CONFLICT": "A record with the same details already exists. Check duplicate rows and existing vehicle data.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "The file is older than the current open items. Confirm to replace them.",
+    "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": "Possible duplicate document, see row {{row}}.",
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "The snapshot has faulty rows and is not applied. Fix the file and import the whole file again.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.",
     "IMPORT_PACKAGE_VERSION_OVERLAP": "The validity period overlaps another version of this package. Check the dates.",
@@ -1366,6 +1368,7 @@
     "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} is working on this task. End the time first.",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
     "WORKSHOP_TIMEZONE_INVALID": "The time zone is invalid.",
+    "WORKSHOP_ZERO_RATE_REASON_REQUIRED": "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
     "ZERO_UNIT_PRICE": "Zero unit price."
   },
   "issues": {

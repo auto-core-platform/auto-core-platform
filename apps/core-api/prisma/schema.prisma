@@ -4764,6 +4764,8 @@ model InvoiceItem {
   unit_price          Decimal       @db.Decimal(10, 2)
   gross_unit_price    Decimal?      @db.Decimal(10, 2)
   tax_rate            Decimal       @db.Decimal(5, 2)
+  /// AUT-4368: reason for 0 % VAT, taken from the workshop line.
+  tax_reason          String?
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
@@ -6632,6 +6634,10 @@ model WorkshopTaskLineItem {
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4368: VAT rate of the line, prefilled by a DB trigger; null only on lines of already invoiced orders.
+  tax_rate                  Decimal?                         @db.Decimal(5, 2)
+  /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
+  tax_reason                String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?
