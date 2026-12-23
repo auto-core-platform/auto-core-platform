@@ -40,6 +40,7 @@ import type {
 import {
   createApplyTotals,
   createResumedApplyTotals,
+  priceLossTotals,
 } from './import-totals.util.js';
 import type {
   ImportApplyBatchOptions,
@@ -108,10 +109,13 @@ export class RowByRowApplyRunner {
     const totals =
       options?.stopAfterBatch && storedTotals
         ? createResumedApplyTotals(rows.length, storedTotals)
-        : createApplyTotals(
-            Math.max(rows.length, storedTotals?.rows ?? 0),
-            storedTotals?.custom_field_counts,
-          );
+        : {
+            ...createApplyTotals(
+              Math.max(rows.length, storedTotals?.rows ?? 0),
+              storedTotals?.custom_field_counts,
+            ),
+            ...priceLossTotals(storedTotals),
+          };
     const plan = planImportApplyBatch(rows, options);
     const guardedWrite = Boolean(options?.stopAfterBatch);
 
@@ -466,14 +470,17 @@ export class RowByRowApplyRunner {
       if (!job) {
         return null;
       }
-      const { expectedRows, flaggedJumps } =
-        await readImportJobExpectedRowCount(tx, job.tenant_id, jobId);
+      const { expectedRows, carried } = await readImportJobExpectedRowCount(
+        tx,
+        job.tenant_id,
+        jobId,
+      );
       const tallied = await tallyImportApplyTotalsFromRows(
         tx,
         job.tenant_id,
         jobId,
         expectedRows || totals.rows,
-        flaggedJumps,
+        carried,
       );
       const persistedTotals: ImportJobTotals = totals.custom_field_counts
         ? { ...tallied, custom_field_counts: totals.custom_field_counts }

@@ -28921,6 +28921,18 @@
               "minimum": 1,
               "type": "number"
             }
+          },
+          {
+            "name": "priceCheck",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "BELOW_COST",
+                "NO_MARKUP"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -74749,6 +74761,12 @@
           "flagged_jumps": {
             "type": "number"
           },
+          "price_below_cost": {
+            "type": "number"
+          },
+          "price_no_markup": {
+            "type": "number"
+          },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
@@ -75891,6 +75909,22 @@
               1,
               2,
               5
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "accept_all_price_losses": {
+            "type": "boolean",
+            "description": "Accept all rows priced below cost or without markup (price list and part imports)",
+            "example": true
+          },
+          "accepted_loss_row_numbers": {
+            "description": "Specific row numbers where a loss price is accepted",
+            "example": [
+              3,
+              4
             ],
             "type": "array",
             "items": {

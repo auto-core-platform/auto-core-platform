@@ -259,6 +259,7 @@
       "description": "Artikelbezeichnung",
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
+      "retail_price": "Verkaufspreis",
       "rrp": "UVP / RRP (brutto/netto)",
       "unit": "Einheit"
     },

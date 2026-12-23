@@ -259,6 +259,7 @@
       "description": "Description",
       "brand": "Brand",
       "cost_price": "Cost Price",
+      "retail_price": "Retail price",
       "rrp": "RRP",
       "unit": "Unit"
     },
