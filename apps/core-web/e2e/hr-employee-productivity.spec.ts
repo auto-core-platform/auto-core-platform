@@ -18,7 +18,7 @@ const apprentice = {
 
 type Entry = { effectiveFrom: string | null; productivePercent: number; role: string }
 
-async function mockProductivity(page: Page, status = 200) {
+async function mockProductivity(page: Page, status = 200, today = '') {
   const puts: Array<{ effectiveFrom: string; productivePercent: number }> = []
   let currentPercent = 50
   let entries: Entry[] = []
@@ -27,7 +27,8 @@ async function mockProductivity(page: Page, status = 200) {
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON() as (typeof puts)[number]
       puts.push(body)
-      currentPercent = body.productivePercent
+      // With `today`, a later date does not change today's share.
+      if (!today || body.effectiveFrom <= today) currentPercent = body.productivePercent
       entries = [
         { effectiveFrom: null, productivePercent: 50, role: 'APPRENTICE' },
         { effectiveFrom: body.effectiveFrom, productivePercent: body.productivePercent, role: 'APPRENTICE' },
@@ -81,10 +82,30 @@ test('WHEN an apprentice is opened THEN 50 percent is preset and a new share wit
   await testInfo.attach('productivity-saved-history-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+test('WHEN a future share is saved THEN the form is clean and cannot apply it from today', async ({ page }) => {
+  const puts = await mockProductivity(page, 200, new Date().toISOString().slice(0, 10))
+  await openProductivity(page, 375)
+  const section = page.getByTestId('employee-productivity')
+
+  await section.getByLabel('Anteil (%)').fill('75')
+  await section.getByLabel('Gültig ab').fill('01.02.2099')
+  await section.getByLabel('Gültig ab').press('Tab')
+  const save = section.getByRole('button', { name: 'Anteil speichern' })
+  await save.click()
+
+  await expect(page.getByTestId('employee-productivity-history')).toContainText('Ab 01.02.2099')
+  await expect(page.getByTestId('employee-productivity-current')).toHaveText('Heute produktiv: 50 %')
+  await expect(section.getByLabel('Anteil (%)')).toHaveValue('50')
+  await expect(save).toBeDisabled()
+  await expect(section.getByTestId('disabled-reason')).toHaveText('Noch nichts geändert')
+  expect(puts).toEqual([{ effectiveFrom: '2099-02-01', productivePercent: 75 }])
+})
+
 test('WHEN no change was recorded THEN the history says so', async ({ page }, testInfo) => {
   await mockProductivity(page)
   await openProductivity(page, 1280)
   await expect(page.getByTestId('employee-productivity')).toContainText('Noch keine Änderung erfasst.')
+  await page.getByText('Noch keine Änderung erfasst.').scrollIntoViewIfNeeded()
   await testInfo.attach('productivity-empty-history-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 

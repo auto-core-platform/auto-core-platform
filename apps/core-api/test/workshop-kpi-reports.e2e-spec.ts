@@ -481,6 +481,9 @@ describe('Workshop KPI reports (e2e)', () => {
       available_hours: string;
       clocked_hours: string;
       utilisation_percent: string | null;
+      attended_hours: string | null;
+      presence_utilisation_percent: string | null;
+      missing_attendance_days: number | null;
     };
 
     const weekReport = async () =>
@@ -569,6 +572,20 @@ describe('Workshop KPI reports (e2e)', () => {
             status: 'IN_PROGRESS',
           },
         });
+        // Attendance 07:00-15:00 UTC on that Monday for the mechanic and the apprentice.
+        for (const employeeId of [ids.mechanic, ids.apprentice]) {
+          await prisma.attendanceEvent.createMany({
+            data: [
+              { type: 'CLOCK_IN' as const, hour: 7 },
+              { type: 'CLOCK_OUT' as const, hour: 15 },
+            ].map(({ type, hour }) => ({
+              tenant_id: tenantId,
+              employee_id: employeeId,
+              type,
+              occurred_at: new Date(monday + hour * 3_600_000),
+            })),
+          });
+        }
         // 08:00-10:00 UTC on the Monday of the week, for each of the three.
         for (const employeeId of Object.values(ids)) {
           await prisma.laborEntry.create({
@@ -595,6 +612,14 @@ describe('Workshop KPI reports (e2e)', () => {
         1,
       );
       expect(apprentice.mechanic_apprentice).toBe(true);
+      // Attendance counts in full on productive days: 2 h clocked of 8 h present.
+      for (const row of [mechanic, apprentice]) {
+        expect(row).toMatchObject({
+          attended_hours: '8.00',
+          presence_utilisation_percent: '25.00',
+          missing_attendance_days: 4,
+        });
+      }
       expect(manager).toMatchObject({
         clocked_hours: '2.00',
         available_hours: '0.00',
@@ -620,6 +645,10 @@ describe('Workshop KPI reports (e2e)', () => {
         .send({ role: 'SERVICE_ADVISOR' })
         .expect(200);
       const after = await weekReport();
+      expect(rowOf(after.data, ids.mechanic)).toMatchObject({
+        attended_hours: '8.00',
+        missing_attendance_days: 4,
+      });
       expect(after.data).toEqual(before.data);
       expect(after.totals).toEqual(before.totals);
       const { body } = await productivity(adminToken, ids.mechanic).expect(200);

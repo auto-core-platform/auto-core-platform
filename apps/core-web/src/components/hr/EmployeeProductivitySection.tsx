@@ -92,7 +92,9 @@ function ProductivityForm({
   const save = async () => {
     if (percent === null || !effectiveFrom) return
     try {
-      await mutation.mutateAsync({ effectiveFrom, productivePercent: percent })
+      const saved = await mutation.mutateAsync({ effectiveFrom, productivePercent: percent })
+      // A future or superseded date leaves today's share unchanged: the form is not remounted then.
+      setPercentText(String(saved.currentPercent))
       setEffectiveFrom(today)
       toast.success(t('employees.productivity.saved'))
     } catch (error) {

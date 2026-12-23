@@ -43,9 +43,23 @@ for (const width of [375, 1280]) {
     await expect(row('Lena Lehrling')).toContainText('Lehrling 50 %')
     await expect(row('Max Meister')).toContainText('nicht produktiv')
     await expect(row('Florian Brandl')).not.toContainText('nicht produktiv')
+    const total = page.locator('tfoot tr')
+    if (width >= 1280) {
+      await expect(row('Lena Lehrling').getByRole('cell', { name: '12,00', exact: true })).toBeVisible()
+      await expect(row('Max Meister').getByRole('cell', { name: '2,00', exact: true })).toBeVisible()
+      await expect(total.getByRole('cell', { name: '132,00', exact: true })).toBeVisible()
+    } else {
+      await expect(row('Lena Lehrling')).toContainText('12,00 h')
+      await expect(row('Max Meister')).toContainText('2,00 h')
+    }
     await row('Lena Lehrling').scrollIntoViewIfNeeded()
     await page.waitForLoadState('networkidle')
     expect(errors, 'no console, page or API errors').toEqual([])
     await testInfo.attach(`kpi-apprentice-and-manager-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    // Clocked time of both people and their sum: the table column and total row, or the manager's card.
+    const clocked = width >= 1280 ? total.getByRole('cell', { name: '132,00', exact: true }) : row('Max Meister').getByText('2,00 h', { exact: true })
+    await clocked.scrollIntoViewIfNeeded()
+    await testInfo.attach(`kpi-clocked-time-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }

@@ -92,8 +92,7 @@ type MetricAccumulator = {
   state: ProductivityState | null;
   availableMinutes: number;
   attendedMinutes: number;
-  /** Attendance and clocked time of days with a productive share: the utilisation bases. */
-  productiveAttendedMinutes: number;
+  /** Clocked time of days with a productive share: the utilisation basis. Attendance is counted on those days only. */
   productiveClockedHours: Prisma.Decimal;
   missingAttendanceDays: number;
   clockedHours: Prisma.Decimal;
@@ -137,7 +136,6 @@ function createAccumulator(
     state,
     availableMinutes: 0,
     attendedMinutes: 0,
-    productiveAttendedMinutes: 0,
     productiveClockedHours: new Prisma.Decimal(0),
     missingAttendanceDays: 0,
     clockedHours: new Prisma.Decimal(0),
@@ -211,7 +209,7 @@ function rowFromAccumulator(
     presence_utilisation_percent:
       calculateUtilisation(
         value.productiveClockedHours,
-        roundHours(value.productiveAttendedMinutes),
+        attendedHours,
       )?.toFixed(2) ?? null,
     productivity_percent:
       calculateProductivity(value.soldHours, value.clockedHours)?.toFixed(2) ??
@@ -940,7 +938,6 @@ function totalRow(
     (total, row) => {
       total.availableMinutes += row.availableMinutes;
       total.attendedMinutes += row.attendedMinutes;
-      total.productiveAttendedMinutes += row.productiveAttendedMinutes;
       total.productiveClockedHours = total.productiveClockedHours.plus(
         row.productiveClockedHours,
       );

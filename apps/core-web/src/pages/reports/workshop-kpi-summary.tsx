@@ -171,6 +171,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
     utilisation: t('workshopKpi.laborPerformance.columns.utilisation'),
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
     sold: t('workshopKpi.laborPerformance.columns.sold'),
+    clocked: t('workshopKpi.laborPerformance.columns.clocked'),
     laborNet: t('workshopKpi.laborPerformance.columns.laborNet'),
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
@@ -217,6 +218,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
               <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={<>{delta('utilisation')}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} /></>} />
               <CardValue label={label.productivity} value={<ClockedRatioValue value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
+              <CardValue label={label.clocked} value={number(row.clocked_hours, ' h', missing)} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />

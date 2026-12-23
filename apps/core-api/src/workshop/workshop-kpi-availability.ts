@@ -14,7 +14,6 @@ import { targetDatesFor } from './workshop-kpi-target-dates.js';
 type AvailabilityAccumulator = {
   availableMinutes: number;
   attendedMinutes: number;
-  productiveAttendedMinutes: number;
   missingAttendanceDays: number;
 };
 
@@ -52,7 +51,6 @@ function addAttendance(
   date: string,
   availableMinutes: number,
   leaveMinutes: number | undefined,
-  productivePercent: number,
 ): void {
   if (!attendance) return;
   const day = attendanceForDay(
@@ -63,8 +61,6 @@ function addAttendance(
     leaveMinutes,
   );
   accumulator.attendedMinutes += day.attendedMinutes;
-  accumulator.productiveAttendedMinutes +=
-    (day.attendedMinutes * productivePercent) / 100;
   accumulator.missingAttendanceDays += day.missing ? 1 : 0;
 }
 
@@ -104,7 +100,6 @@ function addAvailableDay(
     date,
     scheduledMinutes,
     leaveMinutes,
-    percent,
   );
   return false;
 }
