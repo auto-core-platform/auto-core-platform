@@ -72,9 +72,10 @@ test.describe('Enter on single-field workshop entries (AUT-2269)', () => {
     await expect(hours).toHaveAttribute('enterkeyhint', 'done');
     await hours.fill('1.75');
     await hours.press('Enter');
-    await expect(hours).not.toBeFocused();
     await expect(hours).toHaveValue('1,75');
-    expect(lineItems).toEqual([expect.objectContaining({ id: 'li-0', actualHours: 1.75 })]);
+    await expect.poll(() => lineItems).toEqual([expect.objectContaining({ id: 'li-0', actualHours: 1.75 })]);
+    // The save replaces the field; the focus must not come back to the new one.
+    await expect(hours).not.toBeFocused();
     await testInfo.attach('aut-2269-actual-hours-enter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

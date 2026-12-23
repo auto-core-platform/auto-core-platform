@@ -40,11 +40,9 @@ import { CheckInFooterReasonLine, checkInCompletionGate } from './CheckInFooterR
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
-import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { draftFromCheckIn, orderPrefillFrom, withoutMedia, type CheckInDraftSnapshot } from './check-in-draft'
-import { buildUpdatePayload } from './check-in-draft'
+import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
+import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
-import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
 import {
   buildOrderOfflineScopeKey,
   clearPendingCheckInCreate,
@@ -231,79 +229,6 @@ function getCheckInMediaList(
     (item) => item.purpose === 'CHECK_IN' && !existing.some((s) => s.id === item.id),
   )
   return [...checkInExisting, ...newSession]
-}
-
-function CheckInConflictDialogHost({
-  open,
-  completedRemotely,
-  orderId,
-  localDraftRef,
-  checkInQuery,
-  replaceDraft,
-  restoreLocalDraft,
-  offline,
-  onClose,
-}: {
-  open: boolean
-  completedRemotely: boolean
-  orderId: string
-  localDraftRef: React.MutableRefObject<CheckInDraftSnapshot | null>
-  checkInQuery: ReturnType<typeof useWorkshopCheckIn>
-  replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
-  restoreLocalDraft: (draft: CheckInDraftSnapshot, baseRevision: number) => void
-  offline: ReturnType<typeof useCheckInOffline>
-  onClose: () => void
-}) {
-  const onKeepServer = async () => {
-    onClose()
-    localDraftRef.current = null
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-    await offline.discardLocalDraft()
-  }
-
-  const onReapplyLocal = async () => {
-    onClose()
-    const snapshot = localDraftRef.current
-    const fresh = await checkInQuery.refetch()
-    if (!snapshot || !fresh.data) return
-    try {
-      // Links to photos still queued would be refused; they follow after the upload.
-      const sent = withoutMedia(snapshot, await offline.pendingPhotoIds())
-      const updated = await updateWorkshopCheckInDraft(orderId, {
-        ...buildUpdatePayload(fresh.data.revision, sent),
-      })
-      replaceDraft(draftFromCheckIn(updated), updated.revision)
-      localDraftRef.current = null
-      if (sent === snapshot) await offline.markDraftSynced(snapshot)
-      else restoreLocalDraft(snapshot, updated.revision)
-      await checkInQuery.refetch()
-    } catch (error: unknown) {
-      toast.error(describeWorkshopCheckInError(error))
-    }
-  }
-
-  const onDiscardLocal = async () => {
-    onClose()
-    localDraftRef.current = null
-    await offline.discardLocalDraft()
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
-  }
-
-  return (
-    <CheckInConflictDialog
-      open={open}
-      completedRemotely={completedRemotely}
-      onKeepServer={onKeepServer}
-      onReapplyLocal={onReapplyLocal}
-      onDiscardLocal={onDiscardLocal}
-    />
-  )
 }
 
 /** The signature covers what the screen shows, so sending a queued answer later is not a change. */

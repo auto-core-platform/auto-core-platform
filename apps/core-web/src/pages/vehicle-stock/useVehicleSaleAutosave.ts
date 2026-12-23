@@ -113,6 +113,8 @@ function useVehicleSaleSaves(
     serialized: string,
   ) => {
     const saveOperation = saveQueue.current.catch(() => undefined).then(async () => {
+      // The save before this one may have stored the same values: the timer starts again when the page re-renders meanwhile.
+      if (serialized === lastSavedSerialized.current) return
       setSaveStatus('saving')
       try {
         const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale)

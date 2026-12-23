@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useReportInvalidLineField } from '@/features/workshop/invalid-line-fields'
+import { leaveField } from '@/lib/focus-rescue'
 import { formatNumber } from '@/lib/format'
 import { LINE_ITEM_LIMITS } from './task-line-item-limits'
 import { formatLineNumberText, validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
@@ -85,7 +86,7 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
           if (error && validateLineNumber(kind, event.target.value).ok) setError(null)
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Enter') leaveField(event.currentTarget)
         }}
         onBlur={commit}
       />

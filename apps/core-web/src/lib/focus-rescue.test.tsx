@@ -1,6 +1,6 @@
-import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useFocusRescue } from './focus-rescue'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { leaveField, useFocusRescue } from './focus-rescue'
 
 function Page({ step }: { step: 'draft' | 'issue' | 'gone' }) {
   useFocusRescue()
@@ -23,6 +23,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // First, or the rescue of this test still acts on the page of the next one.
+  cleanup()
   vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
@@ -35,6 +37,27 @@ describe('focus rescue (AUT-2614 R25/R26)', () => {
     await settle()
     expect(document.activeElement).toBe(getByText('Issue'))
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('does not bring the focus back to a field that was left on purpose and then replaced by its saved version', async () => {
+    function Field({ version }: { version: number }) {
+      useFocusRescue()
+      return (
+        <main id='main-content' tabIndex={-1}>
+          <div><input key={version} aria-label='Hours' onKeyDown={(event) => leaveField(event.currentTarget)} /></div>
+        </main>
+      )
+    }
+    // jsdom reports the document as focused after blur(); browsers do not, and the rescue would drop its target by that alone.
+    const dropJsdomEvent = (event: FocusEvent) => { if (event.target === document) event.stopImmediatePropagation() }
+    window.addEventListener('focusin', dropJsdomEvent, true)
+    onTestFinished(() => window.removeEventListener('focusin', dropJsdomEvent, true))
+    const { getByLabelText, rerender } = render(<Field version={1} />)
+    act(() => getByLabelText('Hours').focus())
+    fireEvent.keyDown(getByLabelText('Hours'), { key: 'Enter' })
+    rerender(<Field version={2} />)
+    await settle()
+    expect(getByLabelText('Hours')).not.toHaveFocus()
   })
 
   it('falls back to #main-content when nothing focusable survives next to it', async () => {

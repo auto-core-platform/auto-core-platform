@@ -8,6 +8,17 @@ const FOCUSABLE =
 /** Overlays hand focus back through their own close handling (AUT-2614), so they are left alone. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]'
 
+const FIELD_LEFT_EVENT = 'focus-rescue:field-left'
+
+/**
+ * Leaves a field on purpose (Enter ends the entry). The save that follows may replace the field; without this the rescue
+ * would focus the new one, and a phone would open its keyboard again.
+ */
+export function leaveField(field: HTMLElement) {
+  field.blur()
+  document.dispatchEvent(new Event(FIELD_LEFT_EVENT))
+}
+
 type Tracked = { node: Element; ancestors: Element[]; path: string }
 
 function isVisible(el: HTMLElement): boolean {
@@ -77,6 +88,10 @@ export function installFocusRescue(): () => void {
     tracked = { node: target, ancestors, path: window.location.pathname }
   }
 
+  const onFieldLeft = () => {
+    tracked = null
+  }
+
   // Radix hands focus back in a timeout of its own and menus animate out: try again for a moment
   // instead of trusting a single look.
   const check = (attempt = 0) => {
@@ -103,9 +118,11 @@ export function installFocusRescue(): () => void {
   })
 
   document.addEventListener('focusin', onFocusIn)
+  document.addEventListener(FIELD_LEFT_EVENT, onFieldLeft)
   observer.observe(document.body, { childList: true, subtree: true })
   return () => {
     document.removeEventListener('focusin', onFocusIn)
+    document.removeEventListener(FIELD_LEFT_EVENT, onFieldLeft)
     clearTimeout(retryTimer)
     observer.disconnect()
   }
