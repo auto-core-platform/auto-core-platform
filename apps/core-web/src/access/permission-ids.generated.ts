@@ -159,6 +159,8 @@ export type PermissionId =
   | 'loaner.booking.return'
   | 'loaner.booking.summary.read'
   | 'loaner.booking.update'
+  | 'loaner.driver_record.read'
+  | 'loaner.driver_record.update'
   | 'loaner.vehicle.availability.read'
   | 'loaner.vehicle.create'
   | 'loaner.vehicle.delete'

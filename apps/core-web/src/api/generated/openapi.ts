@@ -4969,6 +4969,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-driver-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerDriverRecordsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-driver-records/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["LoanerDriverRecordsController_setHold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases": {
         parameters: {
             query?: never;
@@ -12474,6 +12506,8 @@ export interface components {
             representatives?: string;
             paymentTermsDays?: number;
             paymentTermsText?: string;
+            /** @description Months loaner driver data is kept after the return; null = country default (AT 13, DE 12). */
+            loanerDriverRetentionMonths?: number | null;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -13970,6 +14004,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+        };
+        EraseCustomerDto: {
+            /** @description Cancel the open loaner reservations of the customer and erase (AUT-3987). */
+            confirmOpenReservations?: boolean;
         };
         /** @enum {string} */
         CustomerNoteRetentionClass: "OPERATIONAL" | "CLAIMS_3Y";
@@ -18218,6 +18256,36 @@ export interface components {
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
+        };
+        LoanerDriverRecordDto: {
+            id: string;
+            bookingId: string;
+            companyName: string | null;
+            firstName: string | null;
+            lastName: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+            plate: string | null;
+            /** Format: date-time */
+            handedOverAt: string;
+            /** Format: date-time */
+            returnedAt: string;
+            /** Format: date-time */
+            retainUntil: string;
+            /** @enum {string|null} */
+            holdReason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
+        };
+        LoanerDriverRecordListDto: {
+            data: components["schemas"]["LoanerDriverRecordDto"][];
+        };
+        SetLoanerDriverHoldDto: {
+            /**
+             * @description null removes the hold.
+             * @enum {string|null}
+             */
+            reason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
         };
         CreateVehiclePurchaseDto: {
             /** @enum {string} */
@@ -29656,7 +29724,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseCustomerDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -34747,6 +34819,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerBookingResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerDriverRecordsController_list: {
+        parameters: {
+            query?: {
+                /** @description Only loans running at this moment. */
+                at?: string;
+                plate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDriverRecordListDto"];
+                };
+            };
+        };
+    };
+    LoanerDriverRecordsController_setHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLoanerDriverHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDriverRecordDto"];
                 };
             };
         };

@@ -118,6 +118,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
+  CUSTOMER_ERASE_LOANER_OUT: "Loaner {{plates}} is still with the customer.",
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: "Open loaner reservations: {{reservations}}. Confirm to cancel them.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
   WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",

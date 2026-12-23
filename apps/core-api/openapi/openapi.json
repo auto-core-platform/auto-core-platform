@@ -7273,6 +7273,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseCustomerDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -16120,6 +16130,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records": {
+      "get": {
+        "operationId": "LoanerDriverRecordsController_list",
+        "parameters": [
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "Only loans running at this moment.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "plate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 20,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records/{id}/hold": {
+      "put": {
+        "operationId": "LoanerDriverRecordsController_setHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLoanerDriverHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordDto"
                 }
               }
             }
@@ -39747,6 +39838,13 @@
             "type": "string",
             "maxLength": 1000
           },
+          "loanerDriverRetentionMonths": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 12,
+            "maximum": 36,
+            "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
           "shopSuppliesEnabled": {
             "type": "boolean",
             "description": "Automatic shop supplies surcharge on drafts."
@@ -44825,6 +44923,15 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "EraseCustomerDto": {
+        "type": "object",
+        "properties": {
+          "confirmOpenReservations": {
+            "type": "boolean",
+            "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
           }
         }
       },
@@ -59188,6 +59295,118 @@
         "required": [
           "odometerIn",
           "fuelIn"
+        ]
+      },
+      "LoanerDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "returnedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "companyName",
+          "firstName",
+          "lastName",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "plate",
+          "handedOverAt",
+          "returnedAt",
+          "retainUntil",
+          "holdReason"
+        ]
+      },
+      "LoanerDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetLoanerDriverHoldDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true,
+            "description": "null removes the hold."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreateVehiclePurchaseDto": {

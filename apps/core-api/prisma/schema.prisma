@@ -85,6 +85,7 @@ model Tenant {
   purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
+  loanerDriverRecords              LoanerDriverRecord[]
   httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -698,6 +699,8 @@ model LegalEntity {
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
   shop_supplies_enabled            Boolean                               @default(false)
+  /// AUT-3987: months driver data of a loan is kept after the return; null = country default (AT 13, DE 12).
+  loaner_driver_retention_months   Int?
   shop_supplies_percent            Decimal?                              @db.Decimal(5, 2)
   shop_supplies_base               ShopSuppliesBase                      @default(BOTH)
   shop_supplies_cap_net            Decimal?                              @db.Decimal(10, 2)
@@ -5962,6 +5965,7 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  driver_records         LoanerDriverRecord[]
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -6012,6 +6016,44 @@ model LoanerVehicleDamage {
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, booking_id])
   @@map("loaner_vehicle_damages")
+}
+
+enum LoanerDriverHoldReason {
+  OPEN_DAMAGE
+  OPEN_INQUIRY
+  LEGAL_DISPUTE
+}
+
+/// AUT-3987: who drove a loaner, kept after a GDPR erasure for authority inquiries (§ 103 Abs. 2 KFG), then anonymised.
+/// Only name, address, period and plate; no phone, no notes.
+model LoanerDriverRecord {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  loaner_booking_id   String
+  booking             LoanerBooking           @relation(fields: [tenant_id, loaner_booking_id], references: [tenant_id, id], onDelete: Cascade)
+  company_name        String?
+  first_name          String?
+  last_name           String?
+  address_street      String?
+  address_zip         String?
+  address_city        String?
+  address_country     String?
+  plate               String?
+  handed_over_at      DateTime
+  returned_at         DateTime
+  /// A set hold keeps the record beyond the retention period.
+  hold_reason         LoanerDriverHoldReason?
+  hold_set_by_user_id String?
+  hold_set_at         DateTime?
+  anonymised_at       DateTime?
+  createdAt           DateTime                @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, loaner_booking_id])
+  @@index([tenant_id])
+  @@index([tenant_id, returned_at])
+  @@map("loaner_driver_records")
 }
 
 enum TyreSeason {

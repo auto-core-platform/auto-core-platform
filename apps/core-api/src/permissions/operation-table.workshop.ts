@@ -636,6 +636,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'LoanerDriverRecordsController.list': op(
+    'loaner.driver_record.read',
+    ADMINS,
+    'tenant',
+  ),
+  'LoanerDriverRecordsController.setHold': op(
+    'loaner.driver_record.update',
+    ADMINS,
+    'tenant',
+  ),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
     EVERY_ROLE_EXCEPT_TECH,

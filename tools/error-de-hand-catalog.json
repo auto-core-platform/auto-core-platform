@@ -634,6 +634,8 @@
   "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
   "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
   "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
+  "CUSTOMER_ERASE_LOANER_OUT": "Ersatzwagen {{plates}} ist noch beim Kunden.",
+  "CUSTOMER_ERASE_OPEN_RESERVATIONS": "Offene Ersatzwagen-Reservierungen: {{reservations}}. Zum Stornieren bestätigen.",
   "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
   "PLATFORM_TENANT_SLUG_TAKEN": "Dieser Kurzname ist schon vergeben (Mandant „{{existingTenantName}}“).",
   "UNSUPPORTED_MEDIA_TYPE": "Nur JSON wird angenommen. Bitte Content-Type application/json senden.",
