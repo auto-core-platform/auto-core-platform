@@ -69,6 +69,22 @@ type VehicleSaleTradeInSectionProps = {
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
+/** Reports the trade-in on the form whenever one of the reported values changes. */
+function useReportCurrentTradeIn(
+  result: ReturnType<typeof buildTradeInInput>,
+  onCurrentChange: VehicleSaleTradeInSectionProps['onCurrentChange'],
+) {
+  const input = result.status === 'valid' ? result.input : null
+  const make = input?.make
+  const model = input?.model
+  const vin = input?.vin
+  const allowance = input?.allowance
+  useEffect(() => {
+    const complete = make !== undefined && model !== undefined && vin !== undefined && allowance !== undefined
+    onCurrentChange?.(complete ? { make, model, vin, purchase_price: allowance } : null)
+  }, [make, model, vin, allowance, onCurrentChange])
+}
+
 export function VehicleSaleTradeInSection({
   saleId,
   salePrice,
@@ -112,17 +128,7 @@ export function VehicleSaleTradeInSection({
 
   const result = buildTradeInInput(draft, salePrice)
   const canEdit = editable && saleId !== '' && !isRemoving
-  const currentMake = result.status === 'valid' ? result.input.make : null
-  const currentModel = result.status === 'valid' ? result.input.model : null
-  const currentAllowance = result.status === 'valid' ? result.input.allowance : null
-  const currentVin = result.status === 'valid' ? result.input.vin : null
-  useEffect(() => {
-    onCurrentChange?.(
-      currentMake === null || currentModel === null || currentVin === null || currentAllowance === null
-        ? null
-        : { make: currentMake, model: currentModel, vin: currentVin, purchase_price: currentAllowance },
-    )
-  }, [currentMake, currentModel, currentVin, currentAllowance, onCurrentChange])
+  useReportCurrentTradeIn(result, onCurrentChange)
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1

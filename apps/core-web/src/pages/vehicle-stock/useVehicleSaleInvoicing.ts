@@ -13,6 +13,11 @@ import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 const SALE_DRAFT_CHANGED_CODE = 'VEHICLE_SALE_DRAFT_CHANGED'
 
+/** True when the server refused the draft as changed and the current values are loaded. */
+async function reloadedAsChanged(error: unknown, onSaleChanged: () => Promise<boolean>) {
+  return normalizeApiError(error)?.code === SALE_DRAFT_CHANGED_CODE && onSaleChanged()
+}
+
 /** Invoices the sale once every edit still in flight is saved; `isFinalizing` locks the form meanwhile. */
 export function useVehicleSaleInvoicing() {
   const { t } = useTranslation(['vehicleStock', 'common'])
@@ -55,7 +60,7 @@ export function useVehicleSaleInvoicing() {
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {
       // The page remounts with the current values and says why, so no toast then.
-      if (normalizeApiError(error)?.code === SALE_DRAFT_CHANGED_CODE && (await onSaleChanged())) return
+      if (await reloadedAsChanged(error, onSaleChanged)) return
       draft.setShorteningSaveError(shorteningSaveErrorMessage(error))
       showFinalizeError(error)
     } finally {

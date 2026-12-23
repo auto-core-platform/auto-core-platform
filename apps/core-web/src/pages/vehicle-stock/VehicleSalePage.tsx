@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -25,7 +25,8 @@ import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/featur
 import { SellerSelect } from './SellerSelect'
 import { VehicleSaleReservedHint, VehicleSaleUnsupportedNotice } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
-import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
+import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleAutosave'
+import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
@@ -146,6 +147,44 @@ function useVehicleSaleRegistryActions({
   )
 }
 
+/** Invoices what the confirmation showed; a sale changed meanwhile is reloaded instead. */
+function useConfirmedFinalize({
+  invoicing,
+  draft,
+  tradeInRef,
+  facts,
+  currentTradeIn,
+  reloadSale,
+  onReloaded,
+}: {
+  invoicing: ReturnType<typeof useVehicleSaleInvoicing>
+  draft: VehicleSaleDraft
+  tradeInRef: RefObject<VehicleSaleTradeInHandle | null>
+  facts: VehicleSaleDraftFacts
+  currentTradeIn: TradeInSummary | null
+  reloadSale: () => Promise<boolean>
+  onReloaded: (saleId: string) => void
+}) {
+  return useCallback(() => {
+    const confirmed = confirmedVehicleSale(facts, currentTradeIn)
+    void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
+      const reloaded = await reloadSale()
+      if (reloaded) onReloaded(draft.saleId)
+      return reloaded
+    })
+  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, reloadSale, onReloaded])
+}
+
+function SaleChangedNotice({ show }: { show: boolean }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!show) return null
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>{t('sale.changedNotice')}</AlertDescription>
+    </Alert>
+  )
+}
+
 /** A sale refused as changed is shown afresh: the remount fills every field from the reloaded sale. */
 export default function VehicleSalePage() {
   const { id = 'new' } = useParams()
@@ -181,14 +220,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
-  const onFinalize = useCallback(() => {
-    const confirmed = confirmedVehicleSale(form.facts, currentTradeIn)
-    void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
-      const reloaded = await reloadSale()
-      if (reloaded) onReloaded(draft.saleId)
-      return reloaded
-    })
-  }, [draft, invoicing, form.facts, currentTradeIn, reloadSale, onReloaded])
+  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, reloadSale, onReloaded })
   const deposit = saleDeposit({
     sale: existing,
     vehicle,
@@ -254,11 +286,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
         />
       </div>
 
-      {saleChanged ? (
-        <Alert variant="destructive">
-          <AlertDescription>{t('sale.changedNotice')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <SaleChangedNotice show={saleChanged} />
       <VehicleSaleUnsupportedNotice vehicle={vehicle} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
