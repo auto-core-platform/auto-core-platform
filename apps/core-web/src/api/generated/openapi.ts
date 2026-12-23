@@ -5698,7 +5698,7 @@ export interface paths {
         get: operations["WarrantyClaimController_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["WarrantyClaimController_delete"];
         options?: never;
         head?: never;
         patch: operations["WarrantyClaimController_update"];
@@ -36448,7 +36448,9 @@ export interface operations {
     WarrantyClaimController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path: {
                 orderId: string;
             };
@@ -36489,6 +36491,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WarrantyClaimResponseDto"];
                 };
+            };
+        };
+    };
+    WarrantyClaimController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
