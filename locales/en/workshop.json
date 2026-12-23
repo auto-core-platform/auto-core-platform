@@ -2526,7 +2526,9 @@
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
-    "waitingToStart": "Waiting for work to start"
+    "waitingToStart": "Waiting for work to start",
+    "openDrafts_one": "{{count}} draft still open",
+    "openDrafts_other": "{{count}} drafts still open"
   },
   "checkout": {
     "overApproval": "Over approval: {{amount}} gross",
@@ -3715,5 +3717,18 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "costBearers": {
+    "customerPays": "Customer pays",
+    "invoicesTitle": "Invoices",
+    "invoice": "Invoice {{number}}",
+    "noDraft": "No draft yet",
+    "payerMissing": "Payer missing in settings",
+    "internal": "Internal, no invoice",
+    "net": "{{amount}} net",
+    "loading": "Loading amounts",
+    "loadFailed": "Amounts per cost bearer unavailable",
+    "retry": "Reload",
+    "openDraft": "{{number}} ({{bearer}})"
   }
 }

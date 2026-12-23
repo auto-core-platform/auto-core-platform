@@ -82,6 +82,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getOrderCostBearers': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'InvoicesController.getPreview': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

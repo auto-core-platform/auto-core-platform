@@ -18,6 +18,7 @@ import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useOrderCostBearerView } from './useOrderCostBearerView'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -122,6 +123,13 @@ export function useWorkshopCheckout({
     onReopenTask,
   })
 
+  const costBearers = useOrderCostBearerView({
+    order,
+    invoice: fetchedInvoice,
+    calculations,
+    overrides: discounts.lineDiscountOverrides,
+  })
+
   const customerBlock = customerBlockOf(order?.customer)
   const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
@@ -207,7 +215,7 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps,
+    footerProps: { ...footerProps, costBearers, orderInvoices: order?.invoices },
   }
 }
 

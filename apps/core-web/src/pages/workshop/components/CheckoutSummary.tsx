@@ -3,6 +3,8 @@ import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
+import { CostBearerTotals } from './CostBearerTotals'
+import type { CostBearerView } from './cost-bearer-view'
 import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -26,7 +28,7 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
-import type { Invoice } from '@/api/types'
+import type { Invoice, WorkshopInvoiceSummary } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
@@ -65,6 +67,9 @@ export interface CheckoutSummaryProps {
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
   issueBlocked?: boolean
+  /** AUT-4047: set when others than the customer pay a part of the order. */
+  costBearers?: CostBearerView | null
+  orderInvoices?: WorkshopInvoiceSummary[]
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -255,6 +260,63 @@ function checkoutTitle(
       : t('checkoutSummary.title')
 }
 
+type CheckoutTotalsProps = Pick<
+  CheckoutSummaryProps,
+  | 'costBearers'
+  | 'orderInvoices'
+  | 'checkoutSubtotal'
+  | 'checkoutDiscountTotal'
+  | 'checkoutNetTotal'
+  | 'checkoutTaxTotal'
+  | 'checkoutGrossTotal'
+>
+
+/** The order's totals; with several payers the amounts per cost bearer instead, so no order total reads as the price. */
+function CheckoutTotals({
+  costBearers,
+  orderInvoices = [],
+  checkoutSubtotal,
+  checkoutDiscountTotal,
+  checkoutNetTotal,
+  checkoutTaxTotal,
+  checkoutGrossTotal,
+}: CheckoutTotalsProps) {
+  const { t } = useTranslation('workshop')
+  if (costBearers) {
+    return (
+      <div className='flex justify-end'>
+        <CostBearerTotals view={costBearers} invoices={orderInvoices} />
+      </div>
+    )
+  }
+  return (
+    <div className='flex justify-end'>
+      <div className='w-full max-w-md rounded-xl border bg-muted/20 p-4 space-y-2'>
+        <div className='flex items-center justify-between text-sm'>
+          <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
+          <span>{formatCurrency(checkoutSubtotal)}</span>
+        </div>
+        <div className='flex items-center justify-between text-sm'>
+          <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
+          <span>-{formatCurrency(checkoutDiscountTotal)}</span>
+        </div>
+        <div className='flex items-center justify-between text-sm'>
+          <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
+          <span>{formatCurrency(checkoutNetTotal)}</span>
+        </div>
+        <div className='flex items-center justify-between text-sm'>
+          <span className='text-muted-foreground'>{t('checkoutSummary.vat')}</span>
+          <span>{formatCurrency(checkoutTaxTotal)}</span>
+        </div>
+        <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
+          <span>{t('checkoutSummary.total')}</span>
+          <span>{formatCurrency(checkoutGrossTotal)}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function CheckoutSummary({
   activeInvoiceId,
   fetchedInvoice,
@@ -281,6 +343,8 @@ export function CheckoutSummary({
   onIssueInvoice,
   onReopenTask,
   issueBlocked,
+  costBearers,
+  orderInvoices,
   actionBinding,
 }: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -465,30 +529,15 @@ export function CheckoutSummary({
           </Table>
         </div>
 
-        <div className='flex justify-end'>
-          <div className='w-full max-w-md rounded-xl border bg-muted/20 p-4 space-y-2'>
-            <div className='flex items-center justify-between text-sm'>
-              <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
-              <span>{formatCurrency(checkoutSubtotal)}</span>
-            </div>
-            <div className='flex items-center justify-between text-sm'>
-              <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
-              <span>-{formatCurrency(checkoutDiscountTotal)}</span>
-            </div>
-            <div className='flex items-center justify-between text-sm'>
-              <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
-              <span>{formatCurrency(checkoutNetTotal)}</span>
-            </div>
-            <div className='flex items-center justify-between text-sm'>
-              <span className='text-muted-foreground'>{t('checkoutSummary.vat')}</span>
-              <span>{formatCurrency(checkoutTaxTotal)}</span>
-            </div>
-            <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
-              <span>{t('checkoutSummary.total')}</span>
-              <span>{formatCurrency(checkoutGrossTotal)}</span>
-            </div>
-          </div>
-        </div>
+        <CheckoutTotals
+          costBearers={costBearers}
+          orderInvoices={orderInvoices}
+          checkoutSubtotal={checkoutSubtotal}
+          checkoutDiscountTotal={checkoutDiscountTotal}
+          checkoutNetTotal={checkoutNetTotal}
+          checkoutTaxTotal={checkoutTaxTotal}
+          checkoutGrossTotal={checkoutGrossTotal}
+        />
       </CardContent>
     </Card>
   )
