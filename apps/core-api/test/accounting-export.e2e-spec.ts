@@ -1080,24 +1080,27 @@ describe('Accounting export (e2e)', () => {
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
+  // The month boundary depends only on the season, so the year follows the clock.
+  const year = new Date().getUTCFullYear() + 1;
+
   it.each([
     {
       season: 'winter time',
       // 30.11. 23:30 and 01.12. 00:30 Vienna
-      before: '2027-11-30T22:30:00.000Z',
-      after: '2027-11-30T23:30:00.000Z',
-      earlier: { dateFrom: '2027-11-01', dateTo: '2027-11-30' },
-      later: { dateFrom: '2027-12-01', dateTo: '2027-12-31' },
+      before: `${year}-11-30T22:30:00.000Z`,
+      after: `${year}-11-30T23:30:00.000Z`,
+      earlier: { dateFrom: `${year}-11-01`, dateTo: `${year}-11-30` },
+      later: { dateFrom: `${year}-12-01`, dateTo: `${year}-12-31` },
       earlierDay: '3011',
       laterDay: '0112',
     },
     {
       season: 'summer time',
       // 30.06. 23:30 and 01.07. 00:30 Vienna
-      before: '2027-06-30T21:30:00.000Z',
-      after: '2027-06-30T22:30:00.000Z',
-      earlier: { dateFrom: '2027-06-01', dateTo: '2027-06-30' },
-      later: { dateFrom: '2027-07-01', dateTo: '2027-07-31' },
+      before: `${year}-06-30T21:30:00.000Z`,
+      after: `${year}-06-30T22:30:00.000Z`,
+      earlier: { dateFrom: `${year}-06-01`, dateTo: `${year}-06-30` },
+      later: { dateFrom: `${year}-07-01`, dateTo: `${year}-07-31` },
       earlierDay: '3006',
       laterDay: '0107',
     },
