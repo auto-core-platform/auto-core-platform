@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
@@ -58,6 +58,7 @@ test.describe('Enter on single-field workshop entries (AUT-2269)', () => {
       },
     );
 
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/VEH-1'), (route) => route.fulfill({ json: payload().vehicle }));
     await workshop.gotoOrder(ORDER_ID);
 
     const quickAdd = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder);

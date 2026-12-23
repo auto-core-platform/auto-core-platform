@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -9,6 +9,11 @@ import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 const ORDER_ID = 'ws-check-in-tablet-1'
 const CHECK_IN_ID = '51500000-0000-4000-8000-000000000557'
 const E2E_SITE_ID = 'e2e-site-1'
+
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockWorkshopOrder({ id: ORDER_ID }).vehicle }))
+  await page.route(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?(\?.*)?$/, (route) => route.fulfill({ json: { data: [] } }))
+})
 
 for (const width of [375, 834, 1280]) {
 test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
