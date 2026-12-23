@@ -130,12 +130,15 @@
       "title": "Revenue this month (net)",
       "infoLabel": "About these figures",
       "info": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
-      "previous": "Last month {{value}}",
+      "total": "Total",
+      "kind": "Type",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
       "labor": "Labor",
       "parts": "Parts",
       "vehicles": "Vehicles",
       "other": "Other",
-      "period": "{{from}}–{{to}} · Last month {{previousFrom}}–{{previousTo}}",
+      "period": "{{from}}–{{to}} vs. {{previousFrom}}–{{previousTo}}",
       "empty": "No revenue yet"
     },
     "receivables": {

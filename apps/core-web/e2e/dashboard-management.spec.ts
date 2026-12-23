@@ -81,6 +81,8 @@ for (const width of [375, 1280]) {
     await expect(page.getByTestId('revenue-total')).toContainText('96.500,00')
     await expect(page.getByTestId('revenue-labor')).toContainText('38.822,40')
     await expect(page.getByTestId('revenue-labor')).toContainText('35.000,00')
+    await expect(page.getByTestId('revenue-vehicles')).toContainText('36.000,00')
+    await expect(page.getByTestId('revenue-vehicles')).toContainText('28.000,00')
     await expect(page.getByTestId('receivables-overdue')).toContainText('105.224,16')
     const sites = page.getByTestId('workshop-site-column')
     await expect(sites.nth(0)).toContainText('82,6')

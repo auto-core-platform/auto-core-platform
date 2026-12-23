@@ -130,12 +130,15 @@
       "title": "Umsatz diesen Monat (netto)",
       "infoLabel": "Info zur Berechnung",
       "info": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
-      "previous": "Vormonat {{value}}",
+      "total": "Gesamt",
+      "kind": "Art",
+      "thisMonth": "Dieser Monat",
+      "lastMonth": "Vormonat",
       "labor": "Arbeit",
       "parts": "Teile",
       "vehicles": "Fahrzeuge",
       "other": "Sonstiges",
-      "period": "{{from}}–{{to}} · Vormonat {{previousFrom}}–{{previousTo}}",
+      "period": "{{from}}–{{to}} ggü. {{previousFrom}}–{{previousTo}}",
       "empty": "Noch kein Umsatz"
     },
     "receivables": {

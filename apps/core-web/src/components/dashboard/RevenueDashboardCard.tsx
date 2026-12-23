@@ -15,23 +15,39 @@ function RevenueFigures({ current, previous }: Pick<DashboardRevenue, 'current' 
   if (Number(current.total) === 0 && Number(previous.total) === 0) {
     return <p className="text-sm text-muted-foreground">{t('dashboard.revenue.empty')}</p>
   }
+  const rows = [
+    { id: 'total', tone: 'text-base font-bold' },
+    ...KINDS.map((id) => ({ id, tone: 'font-semibold' })),
+  ] as const
   return (
     <>
-      <p className="text-2xl font-bold" data-testid="revenue-total">
-        {money(current.total)}
-      </p>
-      <p className="text-sm text-muted-foreground">{t('dashboard.revenue.previous', { value: money(previous.total) })}</p>
-      <dl className="mt-3 space-y-1 text-sm">
-        {KINDS.map((kind) => (
-          <div key={kind} className="flex flex-wrap items-baseline justify-between gap-x-2" data-testid={`revenue-${kind}`}>
-            <dt className="text-muted-foreground">{t(`dashboard.revenue.${kind}`)}</dt>
-            <dd className="text-right">
-              <span className="font-semibold">{money(current[kind])}</span>{' '}
-              <span className="text-xs text-muted-foreground">{t('dashboard.revenue.previous', { value: money(previous[kind]) })}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{t('dashboard.revenue.title')}</caption>
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th scope="col">
+              <span className="sr-only">{t('dashboard.revenue.kind')}</span>
+            </th>
+            <th scope="col" className="pb-1 pl-2 text-right font-normal">
+              {t('dashboard.revenue.thisMonth')}
+            </th>
+            <th scope="col" className="pb-1 pl-2 text-right font-normal">
+              {t('dashboard.revenue.lastMonth')}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {rows.map((row) => (
+            <tr key={row.id} data-testid={`revenue-${row.id}`} className="align-baseline">
+              <th scope="row" className="py-0.5 text-left font-normal text-muted-foreground">
+                {t(`dashboard.revenue.${row.id}`)}
+              </th>
+              <td className={`whitespace-nowrap py-0.5 pl-2 text-right ${row.tone}`}>{money(current[row.id])}</td>
+              <td className="whitespace-nowrap py-0.5 pl-2 text-right text-xs text-muted-foreground">{money(previous[row.id])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="mt-3 text-xs text-muted-foreground">
         {t('dashboard.revenue.period', {
           from: formatDate(current.from),

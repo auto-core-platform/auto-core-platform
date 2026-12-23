@@ -30,16 +30,16 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   useLazyNamespaceBundleReady: () => ({ status: 'ready' }),
 }))
 
-const period = (from: string, total: string, labor: string) => ({
+const period = (from: string, total: string, labor: string, vehicles = '0.00') => ({
   from,
   to: from.replace(/01$/, '19'),
   total,
   labor,
   parts: '200.00',
-  vehicles: '0.00',
+  vehicles,
   other: '0.00',
 })
-const REVENUE = { siteCount: 2, current: period('2026-12-01', '1200.00', '1000.00'), previous: period('2026-11-01', '900.00', '700.00') }
+const REVENUE = { siteCount: 2, current: period('2026-12-01', '1200.00', '1000.00', '3600.00'), previous: period('2026-11-01', '900.00', '700.00', '2800.00') }
 const SUMMARY = { invoiceCount: 45, nonEurInvoiceCount: 0, totalOutstanding: '200000.00', totalOverdue: '105224.16' }
 const SITES = [
   { id: 'site-1', name: 'Wien' },
@@ -82,10 +82,14 @@ describe('revenue card (AUT-2862)', () => {
     renderCard(<RevenueDashboardCard />)
 
     expect(await screen.findByTestId('revenue-total')).toHaveTextContent(/1\.200,00/)
-    expect(screen.getByText(/Vormonat.*900,00/)).toBeInTheDocument()
+    expect(screen.getByTestId('revenue-total')).toHaveTextContent(/900,00/)
+    // The comparison is named once, by the column headers.
+    expect(screen.getByRole('columnheader', { name: 'Vormonat' })).toBeInTheDocument()
+    expect(screen.getAllByText(/Vormonat/)).toHaveLength(1)
     expect(within(screen.getByTestId('revenue-labor')).getByText(/1\.000,00/)).toBeInTheDocument()
     expect(within(screen.getByTestId('revenue-labor')).getByText(/700,00/)).toBeInTheDocument()
-    expect(screen.getByTestId('revenue-vehicles')).toHaveTextContent('Fahrzeuge')
+    expect(screen.getByRole('rowheader', { name: 'Fahrzeuge' })).toBeInTheDocument()
+    expect(screen.getByTestId('revenue-vehicles')).toHaveTextContent(/3\.600,00.*2\.800,00/)
   })
 
   it('says so when neither period has revenue', async () => {

@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import {
   CreditNoteStatus,
   InvoiceStatus,
+  InvoiceTaxMode,
   TenantMemberRole,
   WorkshopLineItemType,
 } from '@prisma/client';
@@ -81,6 +82,58 @@ describe('AUT-2862 dashboard revenue API (e2e)', () => {
             workshop_task_line_item_id: line.taskLineItemId,
             catalog_item_id: line.catalogId,
           })),
+        },
+      },
+      include: { items: true },
+    });
+  }
+
+  /** A finalized margin-scheme vehicle invoice: `gross` includes the margin VAT `vat`. */
+  async function vehicleInvoice(gross: number, vat: number, date: Date) {
+    seq += 1;
+    const customer = await prisma.customer.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'VW',
+        model: 'Passat',
+        year: 2021,
+      },
+    });
+    const sale = await prisma.vehicleSale.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: fixture.site.id,
+        sale_number: `VS-DASH-${seq}`,
+        vehicle_id: vehicle.id,
+        customer_id: customer.id,
+        sale_price: gross,
+      },
+    });
+    return prisma.invoice.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        customer_id: customer.id,
+        vehicle_sale_id: sale.id,
+        invoice_number: `RE-DASH-${seq}`,
+        status: InvoiceStatus.ISSUED,
+        tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+        date,
+        due_date: date,
+        total_net: gross,
+        total_tax: vat,
+        total_gross: gross,
+        items: {
+          create: {
+            tenant_id: tenant.tenantId,
+            description: 'Fahrzeug',
+            quantity: 1,
+            unit_price: gross,
+            tax_rate: 0,
+          },
         },
       },
       include: { items: true },
@@ -211,11 +264,38 @@ describe('AUT-2862 dashboard revenue API (e2e)', () => {
         },
       },
     });
+
+    // Vehicles: 12 000 incl. 200 margin VAT this month, credited by 1 200
+    // incl. 20 margin VAT; 8 000 incl. 100 in the previous month.
+    const carInvoice = await vehicleInvoice(12000, 200, thisMonth);
+    await vehicleInvoice(8000, 100, previousMonth);
+    await prisma.creditNote.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        original_invoice_id: carInvoice.id,
+        status: CreditNoteStatus.FINALIZED,
+        date: new Date(`${today}T00:00:00.000Z`),
+        reason: 'Preisnachlass',
+        total_net: 1200,
+        total_tax: 0,
+        total_gross: 1200,
+        snapshot: { margin: { margin_tax: '20.00' } },
+        items: {
+          create: {
+            tenant_id: tenant.tenantId,
+            original_invoice_item_id: carInvoice.items[0].id,
+            quantity: 1,
+            snapshot: { net: '1200.00', tax: '0.00', gross: '1200.00' },
+          },
+        },
+      },
+    });
   });
 
   afterAll(async () => teardownTestApp(app, base));
 
-  it('sums both sites by labor, parts and other, net of credit notes, against the previous month', async () => {
+  it('sums both sites by labor, parts, vehicles and other, net of credit notes, against the previous month', async () => {
     const body = (await get(owner).expect(200)).body as Body;
 
     expect(body.siteCount).toBe(2);
@@ -223,22 +303,37 @@ describe('AUT-2862 dashboard revenue API (e2e)', () => {
       to: today,
       labor: '70.00',
       parts: '250.00',
-      vehicles: '0.00',
+      vehicles: '10620.00',
       other: '5.00',
-      total: '325.00',
+      total: '10945.00',
     });
-    expect(body.previous).toMatchObject({ total: '70.00', other: '70.00' });
+    expect(body.previous).toMatchObject({
+      labor: '0.00',
+      parts: '0.00',
+      vehicles: '7900.00',
+      other: '70.00',
+      total: '7970.00',
+    });
 
+    // Margin-scheme documents count gross minus margin VAT, all others net.
     const [sql] = await base.$queryRaw<Array<{ net: string }>>`
       SELECT (
-        SELECT COALESCE(SUM(total_net), 0) FROM invoices
+        SELECT COALESCE(SUM(
+          CASE WHEN tax_mode = 'MARGIN_SCHEME'
+            THEN total_gross - total_tax ELSE total_net END
+        ), 0) FROM invoices
         WHERE tenant_id = ${tenant.tenantId}
           AND status IN ('FINALIZED', 'ISSUED', 'PAID')
           AND date >= (${body.current.from}::date)::timestamp
       ) - (
-        SELECT COALESCE(SUM(total_net), 0) FROM credit_notes
-        WHERE tenant_id = ${tenant.tenantId} AND status = 'FINALIZED'
-      )::numeric(12, 2) AS net`;
+        SELECT COALESCE(SUM(
+          CASE WHEN i.tax_mode = 'MARGIN_SCHEME'
+            THEN c.total_gross - (c.snapshot->'margin'->>'margin_tax')::numeric
+            ELSE c.total_net END
+        ), 0) FROM credit_notes c
+        JOIN invoices i ON i.id = c.original_invoice_id
+        WHERE c.tenant_id = ${tenant.tenantId} AND c.status = 'FINALIZED'
+      ) AS net`;
     expect(Number(sql.net).toFixed(2)).toBe(body.current.total);
   });
 
