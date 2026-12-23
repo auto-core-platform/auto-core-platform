@@ -21,6 +21,7 @@ import {
   WorkOrderDetailActionButton,
   type WorkOrderDetailActionBinding,
 } from "./WorkOrderDetailActionButton";
+import { billingNoticeInvoices } from "./billing-notice-invoices";
 
 type OrderInvoice = NonNullable<WorkshopOrder["invoices"]>[number];
 
@@ -48,11 +49,13 @@ function DocumentRef({
 function InvoiceRow({
   invoice,
   linked,
+  showBearer,
 }: {
   invoice: OrderInvoice;
   linked: boolean;
+  showBearer: boolean;
 }) {
-  const { t } = useTranslation("workshop");
+  const { t } = useTranslation(["workshop", "enums"]);
   const number = invoice.invoice_number ?? "—";
   return (
     <li className="flex flex-wrap items-center gap-x-3">
@@ -64,6 +67,11 @@ function InvoiceRow({
           { number },
         )}
       </DocumentRef>
+      {showBearer && (
+        <span className="text-muted-foreground">
+          {t(`enums:costBearer.${invoice.cost_bearer ?? "CUSTOMER"}`)}
+        </span>
+      )}
       {(invoice.creditNotes ?? []).map((creditNote) => (
         <DocumentRef
           key={creditNote.id}
@@ -81,16 +89,6 @@ function InvoiceRow({
   );
 }
 
-/** The notice matters once an invoice exists that is credited, billed in an earlier round, or closes the order. */
-function isNoticeNeeded(order: WorkshopOrder, issued: OrderInvoice[]): boolean {
-  if (issued.length === 0) return false;
-  if (order.status === "INVOICED") return true;
-  return (
-    Boolean(order.billedLineItemIds?.length) ||
-    issued.some((invoice) => (invoice.creditNotes?.length ?? 0) > 0)
-  );
-}
-
 /** AUT-4049: invoices and credit notes of the order, and the way to an additional invoice. */
 export function OrderBillingNotice({
   order,
@@ -103,10 +101,11 @@ export function OrderBillingNotice({
 }) {
   const { t } = useTranslation("workshop");
   const linked = canOpenBackOfficeDetail(useAccess());
-  const issued = (order.invoices ?? []).filter(
-    (invoice) => invoice.status !== "DRAFT",
+  const issued = billingNoticeInvoices(order);
+  if (issued.length === 0) return null;
+  const showBearer = (order.invoices ?? []).some(
+    (invoice) => (invoice.cost_bearer ?? "CUSTOMER") !== "CUSTOMER",
   );
-  if (!isNoticeNeeded(order, issued)) return null;
 
   return (
     <section
@@ -116,7 +115,12 @@ export function OrderBillingNotice({
     >
       <ul>
         {issued.map((invoice) => (
-          <InvoiceRow key={invoice.id} invoice={invoice} linked={linked} />
+          <InvoiceRow
+            key={invoice.id}
+            invoice={invoice}
+            linked={linked}
+            showBearer={showBearer}
+          />
         ))}
       </ul>
       {order.billedLineItemIds?.length && order.status !== "INVOICED" ? (

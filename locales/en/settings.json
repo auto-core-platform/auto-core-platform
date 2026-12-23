@@ -268,7 +268,8 @@
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "openMapping": "Open mapping",
-      "openMappingAria": "Open mapping: {{entity}}"
+      "openMappingAria": "Open mapping: {{entity}}",
+      "deviatingAt": "{{entity}}: differs, profile {{account}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -284,6 +285,16 @@
       "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
       "cancel": "Cancel",
       "confirm": "Deactivate"
+    },
+    "profileSync": {
+      "apply": "Also change the account in the accounting profile: {{names}}",
+      "entity": "{{entity}} (profile {{account}})",
+      "loading": "Loading accounting profiles…",
+      "loadFailed": "Profiles not loaded; they stay unchanged.",
+      "saveFailed": "Group saved, profile not changed: {{names}}",
+      "blocked": "The accounting profile stays unchanged.",
+      "blockedHintLabel": "Accounting profile note",
+      "blockedHint": "Invoices book to the account in the accounting profile. Ask an admin to change it there."
     }
   },
   "brands": {
@@ -2468,7 +2479,16 @@
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
-      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateAllowedValues": "Allowed values:",
+      "allowedValues": {
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
+        "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
+        "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
+        "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
+        "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
+        "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
+        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY)."
+      },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },

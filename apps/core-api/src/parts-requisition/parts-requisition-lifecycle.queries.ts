@@ -129,6 +129,8 @@ export async function findRequisitionCandidateLines(
     select: {
       id: true,
       workshop_task_id: true,
+      item_no: true,
+      description: true,
       quantity: true,
       workshop_task: {
         select: {

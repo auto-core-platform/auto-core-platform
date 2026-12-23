@@ -27,7 +27,7 @@ export type DepotOrderView = {
   brand: string | null;
   model: string | null;
   dimension: string | null;
-  rimType: 'NONE' | 'STEEL' | 'ALLOY';
+  rimType: 'NONE' | 'STEEL' | 'ALLOY' | null;
   wheels: Record<'FL' | 'FR' | 'RL' | 'RR', DepotWheelView>;
   allowRemoveFromStorage: boolean;
   related: DepotOrderView | null;

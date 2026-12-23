@@ -26,6 +26,13 @@ The shipped five-step wizard is available to users who can manage team settings:
 
 The wizard can download entity templates and error-row CSVs. Marketing-consent columns are ignored by the import engine and reported as warnings.
 
+**German export files (AUT-3481).** The seven wizard templates (customer, vehicle, price list, labor operation, supplier, part, tyre set) have German headers and one example row; delete or overwrite that row before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
+
+- Part amounts: `12,50`, `1.234,56`, at most 2 decimals. A value like `1.200` is read by the column or file format, or the user is asked (AUT-3475); it is never read as thousands on its own.
+- Units: `Stk`, `Liter`, `Meter`, `kg`, `Satz`; a stored `Stk` counts as `pcs` and is not rewritten on re-import. Countries (customer, supplier): `Österreich`, `Deutschland`, `Schweiz` and other European names.
+- Supplier brands: `VW, Audi` (a JSON array is still read).
+- Tyre sets: season, rim type and status as German words; days as `TT.MM.JJJJ`; tread depth and DOT per wheel in the columns `tread_depth_fl…rr` and `dot_code_fl…rr`, as an alternative to `positions_json` (not both).
+
 ### Dry-run mapping lookups
 
 Vehicle party and vehicle due date imports load external ID mappings for the current planning slice. They trim and deduplicate IDs per entity type and query up to 1,000 keys at a time within the tenant and import source. Vehicle party imports also look up mappings by stored party ID for vehicles in the slice so an owner mapped under another external ID cannot be adopted again. This applies to synchronous dry runs and background replanning and preserves row results and order.

@@ -1249,6 +1249,8 @@ model Site {
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
+  /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
+  is_default                     Boolean                               @default(false)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -5057,6 +5059,8 @@ model Employee {
   voiceNoteRateLimits        VoiceNoteRateLimit[]
   hired_on                   DateTime?                   @db.Date
   annual_leave_minutes       Int                         @default(0)
+  /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
+  leave_service_from         DateTime?                   @db.Date
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
@@ -6283,7 +6287,8 @@ model TyreSet {
   label                String
   season               TyreSeason
   tyre_count           Int                         @default(4)
-  rim_type             TyreRimType                 @default(NONE)
+  /// Null: nobody said (AUT-4164). NONE means tyres only.
+  rim_type             TyreRimType?
   brand                String?
   model                String?
   dimension            String?
@@ -6569,6 +6574,8 @@ model WorkshopTaskLineItem {
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   standard_aw               Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4329: where the labor time came from; null = not recorded.
+  standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
@@ -7030,6 +7037,12 @@ model WorkshopCommandPreset {
   @@unique([tenant_id, preset_key, site_id])
   @@index([tenant_id, active])
   @@map("workshop_command_presets")
+}
+
+enum LaborStandardTimeSource {
+  VEHICLE
+  GENERAL
+  CHOSEN
 }
 
 model LaborOperation {

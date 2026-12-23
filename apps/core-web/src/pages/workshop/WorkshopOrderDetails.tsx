@@ -33,6 +33,7 @@ import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderInvoices } from "./components/OrderInvoices";
 import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
@@ -181,6 +182,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+          <OrderInvoices order={order} />
           <TaskList
             order={order}
             tasks={checkout.tasks}

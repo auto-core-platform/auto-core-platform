@@ -985,10 +985,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Replacement advised"
       },
+      "rim": "Rim: {{value}}",
       "rimType": {
-        "NONE": "No rim",
-        "STEEL": "Steel",
-        "ALLOY": "Alloy"
+        "NONE": "Tyres only",
+        "STEEL": "Steel rim",
+        "ALLOY": "Alloy rim",
+        "UNKNOWN": "not stated"
       }
     },
     "printTag": {

@@ -278,6 +278,7 @@
     "legacyOverdueFlag": "Legacy system: overdue items – check with accounting",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
+    "receivablesBadgeLink": "{{amounts}} – show open items",
     "newEstimate": "New estimate"
   },
   "dialog": {

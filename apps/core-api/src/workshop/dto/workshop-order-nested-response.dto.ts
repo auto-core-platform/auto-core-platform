@@ -4,6 +4,7 @@ import {
   CustomerBlockLevel,
   CustomerType,
   InvoiceStatus,
+  LaborStandardTimeSource,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -82,6 +83,9 @@ export class WorkshopInvoiceSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
+
+  @ApiProperty({ type: String, required: false, example: 'RE-D-1042' })
+  draft_number?: string;
 
   @ApiProperty({ enum: InvoiceStatus, required: false })
   status?: InvoiceStatus;
@@ -228,6 +232,14 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   standardAw?: number | null;
+
+  @ApiProperty({
+    enum: LaborStandardTimeSource,
+    required: false,
+    nullable: true,
+    description: 'Where the labor time came from (vehicle, general, chosen).',
+  })
+  standardTimeSource?: LaborStandardTimeSource | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   actualHours?: number | null;
