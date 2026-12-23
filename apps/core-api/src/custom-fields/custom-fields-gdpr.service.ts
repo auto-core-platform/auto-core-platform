@@ -327,7 +327,12 @@ export class CustomFieldsGdprService {
 
     const { customer, customerDefs } = portable;
     const linkedRecords = await fetchArt15LinkedRecords(
-      { prisma: this.prisma, tenantId, customerId },
+      {
+        prisma: this.prisma,
+        tenantId,
+        customerId,
+        siteIds: tenantSiteIds,
+      },
       customer.email,
     );
 

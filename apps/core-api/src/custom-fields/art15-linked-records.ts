@@ -11,6 +11,8 @@ type Scope = {
   prisma: PrismaService;
   tenantId: string;
   customerId: string;
+  /** Every site of the tenant: the export is not limited to the active site. */
+  siteIds: string[];
 };
 
 const FOLLOW_UPS = {
@@ -147,13 +149,23 @@ function fetchTyreSets({ prisma, tenantId, customerId }: Scope) {
 }
 
 /** Cars bought from the customer, and cars bought from someone else that the customer owned before. */
-async function fetchVehiclePurchases({ prisma, tenantId, customerId }: Scope) {
+async function fetchVehiclePurchases({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
   const purchases = await prisma.vehiclePurchase.findMany({
     where: {
       tenant_id: tenantId,
-      OR: [
-        { customer_id: customerId },
-        { previous_owner_customer_id: customerId },
+      AND: [
+        {
+          OR: [
+            { customer_id: customerId },
+            { previous_owner_customer_id: customerId },
+          ],
+        },
+        { OR: [{ site_id: { in: siteIds } }, { site_id: null }] },
       ],
     },
     select: {
@@ -185,9 +197,13 @@ async function fetchVehiclePurchases({ prisma, tenantId, customerId }: Scope) {
   );
 }
 
-function fetchVehicleSales({ prisma, tenantId, customerId }: Scope) {
+function fetchVehicleSales({ prisma, tenantId, customerId, siteIds }: Scope) {
   return prisma.vehicleSale.findMany({
-    where: { tenant_id: tenantId, customer_id: customerId },
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+    },
     select: {
       id: true,
       sale_number: true,
@@ -318,9 +334,13 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
 }
 
 /** Orders of someone else that this customer pays: the link only, not the other person's order texts. */
-function fetchOrdersBilledTo({ prisma, tenantId, customerId }: Scope) {
+function fetchOrdersBilledTo({ prisma, tenantId, customerId, siteIds }: Scope) {
   return prisma.workshopOrder.findMany({
-    where: { tenant_id: tenantId, bill_to_customer_id: customerId },
+    where: {
+      tenant_id: tenantId,
+      bill_to_customer_id: customerId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+    },
     select: { id: true, order_number: true, status: true, createdAt: true },
     orderBy: { createdAt: 'asc' },
   });
