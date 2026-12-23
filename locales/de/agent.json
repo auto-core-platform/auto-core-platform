@@ -35,7 +35,14 @@
       "AGENT_PROPOSAL_ORDER_INVOICED": "Auftrag schon abgerechnet – Position per Nachtrag erfassen",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Auftrag ist storniert – Vorschlag ablehnen",
       "AGENT_PROPOSAL_ORDER_LOCKED": "Lageraufbereitung abgeschlossen – Vorschlag ablehnen",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Kundendaten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Daten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "E-Mail oder UID vergeben – Bestandskunden ändern",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Fahrzeug existiert bereits – vorhandenes verwenden",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Aktion nicht ausführbar – manuell erledigen",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Ungültige Daten – manuell erfassen",
+      "unknown": "Grund unbekannt – manuell prüfen (Ref. {{ref}})"
     },
     "orderNumberMissing": "Auftrags-Nr. nicht gesetzt",
     "customer": "Kunde",

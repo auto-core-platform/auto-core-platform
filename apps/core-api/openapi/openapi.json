@@ -38604,6 +38604,16 @@
             "type": "string",
             "example": "100.00"
           },
+          "net_amount": {
+            "type": "string",
+            "example": "83.33",
+            "description": "Net total of the lines (list rows only)."
+          },
+          "tax_amount": {
+            "type": "string",
+            "example": "16.67",
+            "description": "VAT: total minus net (list rows only)."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -53799,6 +53809,16 @@
             "type": "number",
             "nullable": true
           },
+          "standardTimeSource": {
+            "type": "string",
+            "enum": [
+              "VEHICLE",
+              "GENERAL",
+              "CHOSEN"
+            ],
+            "nullable": true,
+            "description": "Where the labor time came from (vehicle, general, chosen)."
+          },
           "actualHours": {
             "type": "number",
             "nullable": true
@@ -55675,6 +55695,20 @@
             "type": "number",
             "minimum": 0,
             "maximum": 99999999.99
+          },
+          "standardTimeSource": {
+            "type": "string",
+            "enum": [
+              "VEHICLE",
+              "GENERAL",
+              "CHOSEN"
+            ],
+            "description": "Where the time of a new LABOR line comes from; kept unchanged on existing lines."
+          },
+          "standardTimeFitmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "With source CHOSEN: the chosen fitment; omit for the general time."
           },
           "actualHours": {
             "type": "number",
@@ -64652,14 +64686,64 @@
           "meta"
         ]
       },
-      "ResolvedLaborOperationResponseDto": {
+      "LaborTimeCandidateDto": {
         "type": "object",
         "properties": {
+          "fitmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Fitment of this time; null = the general operation time"
+          },
           "standardAw": {
             "type": "number"
           },
           "standardHours": {
             "type": "number"
+          },
+          "make": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "yearFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "yearTo": {
+            "type": "number",
+            "nullable": true
+          },
+          "engineCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "fitmentId",
+          "standardAw",
+          "standardHours",
+          "make",
+          "model",
+          "yearFrom",
+          "yearTo",
+          "engineCode"
+        ]
+      },
+      "ResolvedLaborOperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "standardAw": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when the time is ambiguous"
+          },
+          "standardHours": {
+            "type": "number",
+            "nullable": true
           },
           "hourlyRate": {
             "type": "number"
@@ -64668,7 +64752,8 @@
             "type": "string",
             "enum": [
               "FITMENT",
-              "OPERATION"
+              "OPERATION",
+              "AMBIGUOUS"
             ]
           },
           "rateSource": {
@@ -64677,6 +64762,19 @@
               "PRICE_GROUP",
               "OPERATION"
             ]
+          },
+          "ambiguityReason": {
+            "type": "string",
+            "enum": [
+              "SEVERAL_TIMES",
+              "ENGINE_CODE_MISSING"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborTimeCandidateDto"
+            }
           }
         },
         "required": [
@@ -65794,19 +65892,35 @@
           },
           "standardAw": {
             "type": "number",
-            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time"
+            "nullable": true,
+            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time; null when ambiguous"
           },
           "timeSource": {
             "type": "string",
             "enum": [
               "FITMENT",
-              "OPERATION"
+              "OPERATION",
+              "AMBIGUOUS"
             ],
-            "description": "Where standardAw comes from (vehicle fitment or operation)"
+            "description": "Where standardAw comes from, or AMBIGUOUS"
           },
           "standardHours": {
             "type": "number",
+            "nullable": true,
             "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
+          "ambiguityReason": {
+            "type": "string",
+            "enum": [
+              "SEVERAL_TIMES",
+              "ENGINE_CODE_MISSING"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborTimeCandidateDto"
+            }
           },
           "hourlyRate": {
             "type": "number"
@@ -78067,6 +78181,15 @@
               "REQUIRED_EXTERNAL_KASSE",
               "REQUIRED_ACP_RKSV"
             ]
+          },
+          "fiscalisationBlocker": {
+            "type": "string",
+            "enum": [
+              "ACP_COUNTRY",
+              "ACP_VAT_RATE"
+            ],
+            "nullable": true,
+            "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
           },
           "siteTimezone": {
             "type": "string",
