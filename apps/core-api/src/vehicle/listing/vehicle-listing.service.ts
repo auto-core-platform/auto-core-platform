@@ -31,6 +31,7 @@ import {
   computeListingContentSha256FromDb,
   photoMediaIdsForListing,
 } from './vehicle-listing-content-hash.builder.js';
+import { followListingInGallery } from '../../vehicle-stock/vehicle-media/vehicle-media-order.js';
 import { generateVehicleListingRef } from './vehicle-listing-ref.js';
 import { VEHICLE_LISTING_PLATFORM_DEFAULTS } from './vehicle-listing-platform.defaults.js';
 import { assertListingChannelActiveReadiness } from './vehicle-listing-readiness.js';
@@ -230,6 +231,11 @@ export class VehicleListingService {
           });
         }
       }
+      await followListingInGallery(
+        tx,
+        { tenantId, vehicleId },
+        { previous: photoMediaIdsForListing(current), next: photoIds },
+      );
 
       const merged = {
         ...current,

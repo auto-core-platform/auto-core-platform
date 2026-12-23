@@ -83,6 +83,8 @@ export type InvoiceSummary = {
   status: InvoiceStatus
   date: string
   total_gross: string | number
+  due_date?: string | null
+  due_date_manual?: boolean
 }
 
 export type CustomerDetailResponse = Customer & {
@@ -135,7 +137,7 @@ export function getCustomerDisplayName(customer: Pick<Customer, 'type' | 'compan
 /** Non-invoiced sales and workshop orders of the customer, newest first. */
 export function getActiveOrders(customer: CustomerDetailResponse): ActiveOrderRow[] {
   const salesActive: ActiveOrderRow[] = (customer.open_sales_orders ?? customer.sales_orders ?? [])
-    .filter((order) => order.status !== 'INVOICED')
+    .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
       type: 'Sales',

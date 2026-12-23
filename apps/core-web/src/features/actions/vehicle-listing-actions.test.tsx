@@ -71,7 +71,9 @@ vi.mock('@/api/vehicle-equipment', () => ({
   useVehicleEquipmentAssignment: () => ({ data: { selections: [], free_text_items: [] } }),
   useReplaceVehicleEquipment: () => ({ mutateAsync: mocks.replaceEquipment }),
 }))
-vi.mock('@/api/vehicle-stock-photos', () => ({
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehiclePhotoThumbnail: () => ({ data: undefined, isError: false }),
   useVehicleStockPhotos: () => ({
     data: [
       { id: 'ph1', width: 800, height: 600 },

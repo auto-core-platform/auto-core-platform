@@ -1418,9 +1418,12 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
+    // The planner takes ?action=create out of the URL as soon as it has opened the sheet: listen before the click.
+    const opened = page.waitForURL(/\/workshop\/planner\?date=2026-10-15&bayId=bay-demo-1&action=create/, { waitUntil: 'commit' })
     await page.getByRole('link', { name: /Bay 1, .*15\. Okt.* im Planer planen/ }).click()
 
-    await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-10-15&bayId=bay-demo-1&action=create/)
+    await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     const sheet = page.getByRole('dialog')
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()

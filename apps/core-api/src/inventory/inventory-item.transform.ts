@@ -40,7 +40,8 @@ export function filterAtpStocks(
     (stock) =>
       stock.location.site_id === siteId &&
       stock.location.type !== LocationType.staging_tote &&
-      stock.location.type !== LocationType.in_transit,
+      stock.location.type !== LocationType.in_transit &&
+      stock.location.type !== LocationType.blocked,
   );
 }
 

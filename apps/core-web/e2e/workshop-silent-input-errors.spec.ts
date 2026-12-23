@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
+import { revealSettled } from './utils/reveal';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const ORDER_ID = 'WS-AUT-2500';
@@ -52,9 +53,9 @@ for (const viewport of viewports) {
       name: string,
       target: Locator,
     ) {
-      await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
-      await expect(target).toBeInViewport();
-      await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+      // A saved line comes back with a new id, so its field is replaced while the test scrolls to it.
+      await expect(target).toBeVisible();
+      await revealSettled(target);
       await expect(target).toBeInViewport();
       await testInfo.attach(`${name}-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     }

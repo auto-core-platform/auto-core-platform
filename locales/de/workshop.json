@@ -832,6 +832,8 @@
       "durationDay": "Ganzer Tag",
       "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a-Begutachtung",
+      "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert.",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
       "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
       "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen.",
@@ -1098,6 +1100,7 @@
         "open": "Offen",
         "today": "Heute fällig",
         "waiting": "Wartet (Teile/Kunde)",
+        "pickup": "Fertig zur Abholung",
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
@@ -3020,6 +3023,8 @@
       "backToOrder": "Zum Auftrag",
       "retry": "Erneut versuchen",
       "retryCreatePalette": "Annahme erneut anlegen",
+      "removeRejectedPhotos": "Foto entfernen",
+      "removeRejectedPhotosPalette": "Nicht lesbare Fotos entfernen",
       "retryUploadsPalette": "Foto-Upload erneut versuchen",
       "addDamageMarker": "Schaden hinzufügen"
     },
@@ -3032,6 +3037,10 @@
       "pendingUpload": "Upload ausstehend",
       "pendingUploads_one": "{{count}} Upload ausstehend",
       "pendingUploads_other": "{{count}} Uploads ausstehend",
+      "rejected_one": "Foto nicht lesbar, bitte neu aufnehmen",
+      "rejected_other": "{{count}} Fotos nicht lesbar, bitte neu aufnehmen",
+      "rejectedAlt": "Nicht lesbares Foto",
+      "addMarkerBlocked": "Foto wird noch verarbeitet.",
       "galleryAria": "Aufnahmen dieser Annahme",
       "selectPhoto": "Foto {{id}} auswählen",
       "pending": "Wird verarbeitet…"
@@ -3281,7 +3290,10 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
-    "orderLoanerBook": "Ersatzwagen buchen"
+    "orderLoanerBook": "Ersatzwagen buchen",
+    "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
+    "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
+    "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -3361,7 +3373,7 @@
       "title": "Datenschutz",
       "controller": "Verantwortlich: {{name}}{{address}}.",
       "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
-      "retention": "Speicherung: unbestätigt 7 Tage, sonst bis 90 Tage nach Abschluss.",
+      "retention": "Wir speichern Ihre Anfrage nur so lange wie nötig. Bestätigen Sie die Anfrage nicht, löschen wir sie {{unverifiedDays}} Tage nach Ablauf. Sonst entfernen wir Ihre Daten aus der Anfrage {{decidedDays}} Tage nach der Entscheidung. Wird daraus ein Auftrag, gelten dafür die Fristen des Auftrags.",
       "noMarketing": "Kein Marketing."
     },
     "validation": {
@@ -3546,7 +3558,14 @@
     "historyEmpty": "Noch keine erledigten Anfragen",
     "historyNoMatch": "Keine Treffer",
     "dashboardTitle": "Online-Anfragen",
-    "dashboardNextExpiry": "Läuft ab: {{time}}"
+    "dashboardNextExpiry": "Läuft ab: {{time}}",
+    "anonymized": "Anonymisiert",
+    "holdBadge": "Sperrvermerk",
+    "holdAdd": "Sperrvermerk setzen",
+    "holdLift": "Sperrvermerk aufheben",
+    "holdSet": "Sperrvermerk gesetzt",
+    "holdLifted": "Sperrvermerk aufgehoben",
+    "holdFailed": "Sperrvermerk nicht gespeichert"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

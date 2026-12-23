@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { can, toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
-import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess } from './default-widget-templates'
+import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess, withCurrentTemplateHref } from './default-widget-templates'
 import { resolveWidgetRequest } from './data-source-registry'
 
 const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultWidgetsForAccess(access).map((widget) => widget.templateKey)
@@ -48,7 +48,7 @@ describe('defaultWidgetsForAccess', () => {
     expect(keys(accessForRole('ACCOUNTING'))).not.toContain('gewaehrleistungDue')
   })
 
-  it('WHEN the capacity permission is held too THEN the status donut is added', () => {
+  it('WHEN the capacity permission is held too THEN the open-orders status widget is added', () => {
     const access = toAccess({
       permissions: ['workshop.order.read', 'workshop.capacity.read'],
       uiProfile: 'STANDARD',
@@ -97,8 +97,27 @@ describe('workshop default widget requests', () => {
     expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-19T23:00:00.000Z')
   })
 
-  it('WHEN the ready widget loads THEN it asks for completed orders', () => {
+  it('WHEN the status widget loads THEN the API gets only the open statuses, no invoiced or cancelled orders (AUT-2863)', () => {
+    const byStatus = workshopTemplates.find((template) => template.templateKey === 'workshopByStatus')
+    const request = resolveWidgetRequest(byStatus?.href ?? '')
+    expect(new URL(request?.apiUrl ?? '', 'http://localhost').searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED')
+    expect(request?.queryParams.filters).toEqual([])
+  })
+
+  it('WHEN the ready widget loads THEN it asks the API for cars ready for pickup, without a status list (AUT-2849)', () => {
     const ready = workshopTemplates.find((template) => template.templateKey === 'workshopReady')
-    expect(new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams.get('statuses')).toBe('COMPLETED')
+    const params = new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams
+    expect(params.get('readyForPickup')).toBe('true')
+    expect(params.get('statuses')).toBeNull()
+  })
+
+  it('WHEN a ready widget was stored before AUT-2849 THEN it is read with the pickup link; own names stay', () => {
+    const old = '/workshop/orders?filter_statuses=COMPLETED'
+    expect(withCurrentTemplateHref({ name: 'workshopReady', href: old }).href).toBe('/workshop/orders?filter_status=pickup')
+    for (const title of ['Fertig zur Abholung', 'Ready for pickup']) {
+      expect(withCurrentTemplateHref({ name: title, href: old }).href).toBe('/workshop/orders?filter_status=pickup')
+    }
+    expect(withCurrentTemplateHref({ name: 'Zu verrechnen', href: old }).href).toBe(old)
+    expect(withCurrentTemplateHref({ name: 'workshopReady', href: '/workshop/orders' }).href).toBe('/workshop/orders')
   })
 })

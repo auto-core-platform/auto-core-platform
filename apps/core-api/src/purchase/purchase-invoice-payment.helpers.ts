@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
 import { isISO8601 } from 'class-validator';
 import { Prisma } from '@prisma/client';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
 import Decimal = Prisma.Decimal;
@@ -93,11 +94,42 @@ export function netAndTaxAmounts(
   };
 }
 
+/**
+ * Skonto still to be had on a posted bill (AUT-2766): total x percent while the deadline runs (today in
+ * Europe/Vienna included). Null otherwise, and after any payment: a part payment leaves no Skonto.
+ */
+function skontoAtStake(
+  invoice: {
+    total_amount: Prisma.Decimal.Value;
+    status?: string;
+    skonto_percent?: Prisma.Decimal.Value | null;
+    skonto_deadline?: Date | null;
+  },
+  payments: readonly PaymentAmounts[],
+  now: Date = new Date(),
+): string | null {
+  const {
+    status,
+    skonto_percent: percent,
+    skonto_deadline: deadline,
+  } = invoice;
+  if (status !== 'POSTED' || percent == null || !deadline) return null;
+  if (deadline.toISOString().slice(0, 10) < viennaIsoDay(now)) return null;
+  if (payments.some((payment) => !payment.cancelled_at)) return null;
+  const amount = new Decimal(invoice.total_amount)
+    .times(percent)
+    .div(100)
+    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  return amount.gt(0) ? amount.toFixed(2) : null;
+}
+
 /** List row: summary fields instead of the payment and line rows. */
 export function toListRowWithPaymentSummary<
   T extends {
     total_amount: Prisma.Decimal.Value;
     status?: string;
+    skonto_percent?: Prisma.Decimal.Value | null;
+    skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
     lines: readonly LineNetInput[];
   },
@@ -106,6 +138,7 @@ export function toListRowWithPaymentSummary<
   return {
     ...withPaymentSummary(omitDocumentStorage(rest), payments),
     ...netAndTaxAmounts(rest.total_amount, lines),
+    skonto_amount: skontoAtStake(row, payments),
   };
 }
 

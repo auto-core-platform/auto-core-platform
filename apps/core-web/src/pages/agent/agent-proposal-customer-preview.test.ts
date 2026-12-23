@@ -138,7 +138,7 @@ describe('agent-proposal-customer-preview', () => {
     ])
 
     const label = formatCustomerSupervisionChangeLabel(changes[0]!)
-    expect(label).toContain('Kilometerstand: 50000 → 42000')
+    expect(label).toContain('Kilometerstand: 50.000 km → 42.000 km')
     expect(label).toContain(
       'Kilometerstand ist niedriger als der aktuell erfasste Wert',
     )

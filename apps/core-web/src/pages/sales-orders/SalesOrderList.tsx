@@ -34,9 +34,9 @@ import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
 
 const OPEN_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] as const
-const SINGLE_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED'] as const
+const SINGLE_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED'] as const
 
-/** "Open" is every status except INVOICED; the single statuses combine freely (multi-select, `filter_status` in the URL). */
+/** "Open" is every status except INVOICED and CANCELLED; the single statuses combine freely (multi-select, `filter_status` in the URL). */
 function salesOrderQuickFilterOptions(openLabel: string): StatusQuickFilterOption[] {
   return [
     { key: 'open', label: openLabel, statuses: OPEN_STATUSES },

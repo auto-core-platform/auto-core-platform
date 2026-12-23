@@ -2,7 +2,7 @@ import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/feat
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { BookingRequestItem } from '@/api/online-booking'
+import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
@@ -111,6 +111,7 @@ type PaletteRecords = {
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
   bookingRequests?: BookingRequestItem[]
+  decidedBookingRequests?: BookingRequestHistoryItem[]
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
@@ -389,7 +390,17 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
   return mapRegistryActionsToPalette(
     createBookingRequestActions(workshop),
     input.access,
-    { id: 'booking-requests', requests },
+    {
+      id: 'booking-requests',
+      requests,
+      decided: (input.records.decidedBookingRequests ?? [])
+        .filter((request) => !request.anonymized)
+        .map((request) => ({
+          id: request.id,
+          label: `${request.customerName} · ${request.plate}`,
+          hold: request.retentionHold,
+        })),
+    },
     input.runContexts.workshop,
     () => workshop('bookingRequests.title'),
   )
@@ -423,7 +434,7 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -461,6 +472,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       privacy,
       grant,
       revoke,
+      merge,
       actions.create,
       ...noteGroups,
     ],

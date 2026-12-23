@@ -56,6 +56,25 @@ function isInAppHref(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//');
 }
 
+/**
+ * Role defaults that used to link to too many orders: "ready for pickup" to all COMPLETED ones (AUT-2849), "orders by
+ * status" to every order ever invoiced (AUT-2863). Each is recognised by its stored name (template key, or the DE/EN
+ * title the edit dialog saved), so an edit must repair the link before the name changes.
+ */
+const OUTDATED_TEMPLATE_WIDGETS = [
+  {
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    current: '/workshop/orders?filter_status=pickup',
+  },
+  {
+    href: '/workshop/orders',
+    names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
+    current:
+      '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED',
+  },
+];
+
 function invalidWidget(): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'DASHBOARD_WIDGET_INVALID',
@@ -226,7 +245,7 @@ export class DashboardWidgetsService {
     }
   }
 
-  /** Edits the display of one widget; the id, the link and the position stay as they are. */
+  /** Edits the display of one widget; the id and the position stay, and the link unless it is outdated. */
   async update(
     id: string,
     dto: UpdateDashboardWidgetDto,
@@ -237,6 +256,19 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
+      for (const { href, names, current } of OUTDATED_TEMPLATE_WIDGETS) {
+        await tx.dashboardWidget.updateMany({
+          where: {
+            id,
+            tenant_id: tenantId,
+            user_id: userId,
+            source_key: 'workshop-orders',
+            href,
+            name: { in: names },
+          },
+          data: { href: current },
+        });
+      }
       const { count } = await tx.dashboardWidget.updateMany({
         where: { id, tenant_id: tenantId, user_id: userId },
         data: {
