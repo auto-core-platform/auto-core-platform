@@ -101,11 +101,8 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .click()
     await expect(page).toHaveURL(/\/sales\/invoices\/[0-9a-f-]+$/)
 
-    // The address changes before the invoice page has replaced the sale page, which names the scheme twice.
-    await expect(
-      page.getByRole('heading', { level: 1, name: DE_FULLSTACK_VEHICLE_STOCK.sale.title }),
-    ).toHaveCount(0)
-    await expect(page.getByText(/Differenzbesteuerung/i)).toBeVisible()
+    // The invoice's legal line: the sale page, still in the DOM while this one loads, names the scheme without it.
+    await expect(page.getByText(/Differenzbesteuerung gemäß/)).toBeVisible()
     await scanA11y(page, 'margin-scheme-invoice-detail')
   })
 })
