@@ -1182,6 +1182,7 @@ describe('Legacy open item import (e2e)', () => {
         expect(body).toEqual({
           customer_id: customerIds.C001,
           has_overdue: true,
+          as_of: day(-1),
         });
       }
       await get(flagPath(customerIds.C001), tech).expect(403);
@@ -1206,7 +1207,11 @@ describe('Legacy open item import (e2e)', () => {
       const flag = async (bearer = sales) =>
         (await get(flagPath(customerIds.C001), bearer).expect(200))
           .body as unknown;
-      const no = { customer_id: customerIds.C001, has_overdue: false };
+      const no = {
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      };
 
       await createInvoice('DRAFT', -10);
       await createInvoice('ISSUED', 10);
@@ -1253,11 +1258,19 @@ describe('Legacy open item import (e2e)', () => {
       // C002 has only an item due in the future and a settled overdue one.
       expect(
         (await get(flagPath(customerIds.C002), sales).expect(200)).body,
-      ).toEqual({ customer_id: customerIds.C002, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C002,
+        has_overdue: false,
+        as_of: null,
+      });
       expect(
         (await get(flagPath(customerIds.C001), suite.otherToken).expect(200))
           .body,
-      ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      });
     });
   });
 });

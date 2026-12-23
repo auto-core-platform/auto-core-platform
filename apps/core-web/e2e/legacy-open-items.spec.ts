@@ -713,6 +713,35 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
   })
 
+  test('WHEN the snapshot is 150 days old THEN its age is highlighted and missing payments are named', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2027-03-31T12:00:00Z'))
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 150 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'true')
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(stand).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the snapshot is recent THEN the age shows without a warning', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'))
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 5 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'false')
+    await attach(page, testInfo, 'legacy-open-items-stand-recent-de-1280')
+  })
+
   const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
   const SUMMARY_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`
 
@@ -759,13 +788,15 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize(viewport)
       const { summaryCalls, errors } = await openCustomerAsSales(page, {
         status: 200,
-        json: { customer_id: CUSTOMER_ID, has_overdue: true },
+        json: { customer_id: CUSTOMER_ID, has_overdue: true, as_of: '2026-07-22' },
       })
       const hint = page.getByTestId('overdue-invoices-hint')
       // One hint for legacy items and ACP invoices together (AUT-2823).
       await expect(hint).toHaveCount(1)
-      await expect(hint).toHaveText(deCustomers.detail.overdueInvoicesHint)
-      await expect(hint).not.toContainText(/\d/)
+      await expect(hint).toHaveText(
+        `${deCustomers.detail.overdueInvoicesHint} · ${deCustomers.detail.overdueInvoicesHintAsOf.replace('{{date}}', '22. Juli 2026')}`,
+      )
+      await expect(hint).not.toContainText(/€|EUR|\d,\d{2}/)
       await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
       expect(summaryCalls).toHaveLength(0)
       expect(errors).toEqual([])

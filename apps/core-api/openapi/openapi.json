@@ -50126,11 +50126,17 @@
           },
           "has_overdue": {
             "type": "boolean"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
           }
         },
         "required": [
           "customer_id",
-          "has_overdue"
+          "has_overdue",
+          "as_of"
         ]
       },
       "BankMatchReasonDto": {
