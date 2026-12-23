@@ -71,7 +71,6 @@ export function useWorkshopCheckout({
   } = calculations
 
   const isLocked = order?.status === 'INVOICED'
-  const hasLinkedInvoice = !!activeInvoiceId
   const invoiceStatus = fetchedInvoice?.status ?? null
 
   const {
@@ -160,7 +159,6 @@ export function useWorkshopCheckout({
     fetchedInvoice,
     isInvoiceLoading,
     isInvoicePending,
-    hasLinkedInvoice,
     hasIssuedInvoice,
     isInvoicedWithLinkedInvoice,
     isCheckoutOpen,

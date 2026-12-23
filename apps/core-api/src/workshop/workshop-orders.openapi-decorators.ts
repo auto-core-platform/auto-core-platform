@@ -76,7 +76,7 @@ export function ApiWorkshopDeleteTaskResponses() {
     ApiResponse({
       status: 400,
       description:
-        'Task cannot be deleted because the order is invoiced or already has a linked invoice.',
+        'Task cannot be deleted because the order has an invoice that is no longer a draft.',
       schema: WORKSHOP_ERROR_RESPONSE_SCHEMA,
     }),
     ApiResponse({

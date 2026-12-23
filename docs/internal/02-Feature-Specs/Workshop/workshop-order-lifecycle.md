@@ -42,7 +42,7 @@ tags:
 
 > Governed by `docs/deletion-policy.md`.
 - `WorkshopOrder`: **Conditional (future API)**. Prefer cancel/archive flow. If a delete endpoint is added, limit to pre-work intake states only (`SCHEDULED` or `INTAKE`). Blocked once `IN_PROGRESS` or later, or if an `Invoice` has been generated. Deleting cascades to `WorkshopTask` and their `WorkshopTaskLineItem` children.
-- `WorkshopTask`: **Conditional**. Allow only when parent `WorkshopOrder` is not `INVOICED` and no linked invoice exists yet on the order. Cascades to `WorkshopTaskLineItem`.
+- `WorkshopTask`: **Conditional**. Allow only when parent `WorkshopOrder` is not `INVOICED` and the order has no non-draft invoice. A draft invoice does not block the deletion; it counts as stale afterwards. Cascades to `WorkshopTaskLineItem`.
 
 ---
 

@@ -2965,10 +2965,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
 
       it.each([
-        ["DRAFT", false],
-        ["ISSUED", true],
-      ])("with a linked %s invoice, deletion is disabled: %s (AUT-4051)", (status, disabled) => {
-        setupDefaultMocks({ ...baseOrder, invoice: { id: "inv-1" } });
+        ["DRAFT", false, undefined],
+        ["ISSUED", true, undefined],
+        ["ISSUED", true, "INVOICED"],
+      ])("with a linked %s invoice, deletion is disabled: %s %s (AUT-4051)", (status, disabled, orderStatus) => {
+        setupDefaultMocks({ ...baseOrder, status: orderStatus ?? baseOrder.status, invoice: { id: "inv-1" } });
         asMock(salesApi.useInvoice).mockReturnValue({
           data: { id: "inv-1", status, invoice_number: "RE-1", items: [] },
           isLoading: false,
