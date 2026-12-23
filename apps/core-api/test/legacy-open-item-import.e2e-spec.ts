@@ -381,6 +381,8 @@ describe('Legacy open item import (e2e)', () => {
   it('finds a customer despite umlaut spelling or typo and items by amount, in list and CSV; doc numbers stay exact', async () => {
     const extra = await customers.dryRun([
       { external_id: 'C003', type: 'COMPANY', company_name: 'Taxi Pölzl KG' },
+      // Sounds like the letters of an "AR…" document number.
+      { external_id: 'C004', type: 'COMPANY', company_name: 'Auer GmbH' },
     ]);
     await customers.applyJob(extra.id);
     await importSnapshot([
@@ -398,6 +400,11 @@ describe('Legacy open item import (e2e)', () => {
         doc_no: 'TP-200',
         original_amount: '100.00',
         remaining_amount: '40.00',
+      }),
+      item({
+        external_id: 'OI007',
+        customer_external_id: 'C004',
+        doc_no: 'AU-100',
       }),
     ]);
     const found = async (search: string) =>
@@ -422,7 +429,16 @@ describe('Legacy open item import (e2e)', () => {
     expect(typo.body.totals.overdue_amount).toBe('140.00');
     const foreign = await get('?search=Poelzl', suite.otherToken).expect(200);
     expect(foreign.body.items).toEqual([]);
-    for (const search of ['TP-101', 'OLD-003', '%', '_', 'Xylophon']) {
+    for (const search of [
+      'TP-101',
+      'OLD-003',
+      'AR2024-00123',
+      'AR202400123',
+      'AR/2024/00123',
+      '%',
+      '_',
+      'Xylophon',
+    ]) {
       expect([search, await found(search)]).toEqual([search, []]);
     }
   });

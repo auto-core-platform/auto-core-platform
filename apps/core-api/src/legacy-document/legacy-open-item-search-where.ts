@@ -74,8 +74,9 @@ export async function findSimilarCustomerIds(
   search: string | undefined,
 ): Promise<string[]> {
   const text = search?.trim();
-  // Amounts such as "100,00" parse as free text but are no names.
-  if (!text || searchAmount(text)) return [];
+  // Legacy document numbers are free text ("AR2024-00123", "AR/2024/00123"), so any digit rules out a name.
+  // That covers amounts such as "100,00" as well.
+  if (!text || /\d/.test(text)) return [];
   const exact = await prisma.legacyDocument.findFirst({
     where: {
       ...currentSnapshotWhere(tenantId),

@@ -100,16 +100,19 @@ describe('findSimilarCustomerIds', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it.each(['RE-2026-0012', '100,00'])(
-    'never searches the number %s fuzzily',
-    async (term) => {
-      const { prisma, findMany } = build(null);
-      await expect(findSimilarCustomerIds(prisma, 't1', term)).resolves.toEqual(
-        [],
-      );
-      expect(findMany).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'RE-2026-0012',
+    'AR2024-00123',
+    'AR202400123',
+    'AR/2024/00123',
+    '100,00',
+  ])('never searches the number %s fuzzily', async (term) => {
+    const { prisma, findMany } = build(null);
+    await expect(findSimilarCustomerIds(prisma, 't1', term)).resolves.toEqual(
+      [],
+    );
+    expect(findMany).not.toHaveBeenCalled();
+  });
 
   it('asks nothing without a search', async () => {
     const { prisma, findFirst } = build(null);
