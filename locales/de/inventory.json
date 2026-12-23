@@ -985,10 +985,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Austausch empfohlen"
       },
+      "rim": "Felge: {{value}}",
       "rimType": {
-        "NONE": "Ohne Felge",
-        "STEEL": "Stahl",
-        "ALLOY": "Alu"
+        "NONE": "Nur Reifen",
+        "STEEL": "Stahlfelge",
+        "ALLOY": "Alufelge",
+        "UNKNOWN": "nicht angegeben"
       }
     },
     "printTag": {
@@ -1092,7 +1094,9 @@
       "conflict": "Geändert. Liste aktualisiert.",
       "failed": "Speichern fehlgeschlagen.",
       "dotWarning": "DOT prüfen",
-      "multipleSets": "Mehrere Sätze",
+      "clarifySet": "Satz klären",
+      "chooseSet": "Diesen Satz wählen",
+      "setAssigned": "Satz zugeordnet",
       "widgetTitle": "Reifen vorbereiten",
       "openOfTotal": "{{open}} / {{total}} offen",
       "urgentCount": "{{count}} dringend",
@@ -1217,6 +1221,11 @@
       "confirm": "Trotzdem belegen",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
+    },
+    "otherSet": {
+      "title": "Anderen Satz ausgeben?",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "confirm": "Trotzdem ausgeben"
     },
     "outbound": {
       "title": "Auszulagernder Satz",

@@ -32,7 +32,12 @@ import {
   resolveImportUndoBaseline,
   writtenRowsFilter,
 } from './import-undo.helpers.js';
-import { noUndoableRowsReason } from './import-undo-plan.js';
+import {
+  SUPPLIER_PRICE_LIST_ENTITY_TYPE,
+  noUndoableRowsReason,
+} from './import-undo-plan.js';
+import { planUndoPriceEntries } from './import-undo-price-plan.js';
+import { buildPriceRowPreview } from './import-undo-price-preview.js';
 import type { ImportJobTotals } from './import.types.js';
 
 const PREVIEW_PAGE_SIZE = 100;
@@ -262,14 +267,18 @@ export class ImportUndoPreviewService {
       blocked: 0,
     };
 
-    await this.scanPreviewRows(
-      tenantId,
-      job!,
-      jobId,
-      getEffectiveAppliedAt(job!),
-      buckets,
-      counts,
-    );
+    if (job!.entity_type === SUPPLIER_PRICE_LIST_ENTITY_TYPE) {
+      await this.scanPriceEntries(tenantId, job!, buckets, counts);
+    } else {
+      await this.scanPreviewRows(
+        tenantId,
+        job!,
+        jobId,
+        getEffectiveAppliedAt(job!),
+        buckets,
+        counts,
+      );
+    }
 
     return {
       jobId,
@@ -366,6 +375,54 @@ export class ImportUndoPreviewService {
         buckets,
         counts,
       );
+    }
+  }
+
+  /** Price lists preview from their price history, planned exactly like the undo itself. */
+  private async scanPriceEntries(
+    tenantId: string,
+    job: ImportJob,
+    buckets: UndoBuckets,
+    counts: ImportUndoCountsDto,
+  ): Promise<void> {
+    let cursor = '';
+    // An article with several price changes may reappear on a later page.
+    const seen = new Set<string>();
+    while (true) {
+      const histories = await this.prisma.catalogPriceHistory.findMany({
+        where: {
+          tenant_id: tenantId,
+          import_job_id: job.id,
+          id: { gt: cursor },
+        },
+        orderBy: { id: 'asc' },
+        take: PREVIEW_PAGE_SIZE,
+      });
+      if (histories.length === 0) {
+        break;
+      }
+      cursor = histories[histories.length - 1].id;
+      const plan = await planUndoPriceEntries(
+        this.prisma,
+        {
+          tenantId,
+          jobId: job.id,
+          entityType: job.entity_type,
+          appliedAt: getEffectiveAppliedAt(job),
+          confirmedEntityIds: new Set(),
+        },
+        histories,
+      );
+      for (const item of plan) {
+        if (seen.has(item.key)) continue;
+        seen.add(item.key);
+        counts.total++;
+        this.assignPreviewBucket(
+          buildPriceRowPreview(item, counts.total),
+          counts,
+          buckets,
+        );
+      }
     }
   }
 

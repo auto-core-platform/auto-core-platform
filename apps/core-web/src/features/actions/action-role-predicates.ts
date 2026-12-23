@@ -58,9 +58,19 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
   return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
-/** Mirrors list delete access: any signed-in role that can open the customer list. */
+/** Mirrors backend `customer.delete`: the list row, peek and Cmd+K delete (AUT-2826). */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'customer.delete')
+}
+
+/** Mirrors backend `customer.create`: "new customer" button, empty state, dialog and Cmd+K (AUT-2826). */
+export function canCreateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.create')
+}
+
+/** Mirrors backend `customer.update`: without it the customer file shows its fields as text (AUT-2826). */
+export function canUpdateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
 }
 
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */

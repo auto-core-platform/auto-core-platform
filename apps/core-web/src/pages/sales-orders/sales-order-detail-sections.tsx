@@ -16,6 +16,7 @@ import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
+import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderStock, type PartStock } from './sales-order-stock'
@@ -57,6 +58,7 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
         <div className="font-medium text-lg">
           {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
         </div>
+        <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
         <div className="text-sm text-muted-foreground mt-2">
           <div>{customer.email}</div>

@@ -287,7 +287,11 @@
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
-      "matches_other": "{{count}} matches"
+      "matches_other": "{{count}} matches",
+      "ready": "ready for pickup",
+      "readySome": "{{count}} ready for pickup",
+      "searchAll": "Search all orders",
+      "plannedOn": "Planned on {{date}}"
     }
   },
   "mechanic": {
@@ -1605,7 +1609,8 @@
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
-      "meterLabel": "{{bay}} booked hours",
+      "dayOccupied": "{{hours}} occupied",
+      "meterLabel": "{{bay}} occupied hours",
       "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}",
       "plan": "Plan",
@@ -1652,7 +1657,7 @@
       "weekTotal": "Week total",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
-      "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
+      "overbookedHint": "Red cells are overbooked: the labour does not fit the appointment or opening time.",
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
@@ -2591,7 +2596,9 @@
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
-    "waitingToStart": "Waiting for work to start"
+    "waitingToStart": "Waiting for work to start",
+    "openDrafts_one": "{{count}} draft still open",
+    "openDrafts_other": "{{count}} drafts still open"
   },
   "checkout": {
     "discountLeave": {
@@ -3364,6 +3371,7 @@
       "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
+    "dayFull": "This day is fully booked. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {
       "400": "Check your input and try again.",
@@ -3807,6 +3815,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "costBearers": {
+    "customerPays": "Customer pays",
+    "invoicesTitle": "Invoices",
+    "invoice": "Invoice {{number}}",
+    "noDraft": "No draft yet",
+    "payerMissing": "Payer missing in settings",
+    "internal": "Internal, no invoice",
+    "net": "{{amount}} net",
+    "loading": "Loading amounts",
+    "loadFailed": "Amounts per cost bearer unavailable",
+    "retry": "Reload",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Extra work not confirmed (estimate {{number}})",

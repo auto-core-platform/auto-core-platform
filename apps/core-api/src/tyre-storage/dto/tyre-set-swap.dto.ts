@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -11,7 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TyreSeason } from '@prisma/client';
+import { TyreRimType, TyreSeason } from '@prisma/client';
 import { CHECK_IN_MAX_ODOMETER } from '../../workshop/workshop-check-in.rules.js';
 
 const MAX_TEXT_LENGTH = 120;
@@ -80,4 +81,21 @@ export class TyreSetSwapDto {
   @ValidateNested()
   @Type(() => TyreSwapNewSetDto)
   newSet?: TyreSwapNewSetDto;
+
+  @ApiPropertyOptional({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    description: 'Of the removed set; omitted keeps a known set’s value.',
+  })
+  @IsOptional()
+  @IsEnum(TyreRimType)
+  rimType?: TyreRimType;
+
+  @ApiPropertyOptional({
+    description:
+      'Hands out outgoingId although another set is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
 }
