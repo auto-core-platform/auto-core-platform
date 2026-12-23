@@ -106,7 +106,8 @@ export function summarizePurchaseInvoices(
     if (row.due_date < today) add('overdue', open);
     else if (row.due_date < soonEnd) add('due_soon', open);
     const deadline = row.skonto_deadline;
-    if (deadline && deadline >= today && deadline < soonEnd) add('skonto', open);
+    if (deadline && deadline >= today && deadline < soonEnd)
+      add('skonto', open);
   }
   return {
     open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },
