@@ -62,6 +62,9 @@ See ADR-0003 for the full Lock Date Advancement Rules.
 ### Revenue Group Interception
 Because historical invoices rely on `revenue_group_name` snapshots (ADR-0004), altering a `RevenueGroup.name` in this module will *not* retroactively change old invoices. This is the intended behavior. The UI should politely warn the admin that renaming a Revenue Group only affects future reporting.
 
+### Revenue Account and Accounting Profile (AUT-3466)
+Invoices book the revenue account from the accounting profile mapping rule of each legal entity, not from `RevenueGroup.account_number`. Editing the account in the group dialog offers (preselected) to move the rule at the group's own tax rate to the new account; the group list shows a differing profile account per legal entity. Issued invoices keep their accounting snapshot.
+
 ---
 
 ## UX Compliance

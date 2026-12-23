@@ -56,6 +56,7 @@ import {
   ACTIVE_LEAVE_STATUSES,
   entitledAllowanceMinutes,
 } from './hr-leave.helpers.js';
+import { loadLeaveCountry } from './hr-leave.entitlement.js';
 import {
   attendanceOnLeaveDay,
   attendanceOnLeaveReasonRequired,
@@ -367,6 +368,7 @@ export class HrAttendanceService {
       balance?.allowance_minutes ?? me.annual_leave_minutes,
       me.hired_on,
       currentYear,
+      await loadLeaveCountry(this.prisma, tenantId),
     );
     const carryover = balance?.carryover_minutes ?? 0;
     const bookedMinutes = leaveSum._sum.minutes_charged ?? 0;

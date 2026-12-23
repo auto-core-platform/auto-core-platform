@@ -149,6 +149,7 @@ export type LaborOperationSearchItem = OpenApiSchemas['LaborOperationSearchItemD
 export type LaborOperationSearchResponse =
     OpenApiSchemas['LaborOperationSearchResponseDto']
 
+export type CatalogLaborSearchItem = OpenApiSchemas['CatalogLaborSearchItemDto']
 export type CatalogPartSearchItem = OpenApiSchemas['CatalogPartSearchItemDto']
 export type CatalogSearchResponse = OpenApiSchemas['CatalogSearchResponseDto']
 

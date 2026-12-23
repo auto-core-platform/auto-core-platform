@@ -160,5 +160,6 @@ export default function VehicleDetail() {
     )
   }
 
-  return <VehicleDetailContent vehicle={vehicle} />
+  // AUT-3634: remount per vehicle, so no open dialog or typed input moves over to another one.
+  return <VehicleDetailContent key={vehicle.id} vehicle={vehicle} />
 }

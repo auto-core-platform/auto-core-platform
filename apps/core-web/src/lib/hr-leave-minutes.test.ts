@@ -78,8 +78,7 @@ describe('projectedLeaveRemaining', () => {
   const base = {
     annualLeaveMinutes: 1000,
     entitledLeaveMinutes: 1000,
-    hiredOn: null,
-    leaveBalanceYear: 2026,
+    leaveEntitlementMonths: 12,
     carryoverMinutes: 500,
     remainingLeaveMinutes: 400,
   }
@@ -107,12 +106,12 @@ describe('projectedLeaveRemaining', () => {
   })
 
   it('scales a pro-rated entitlement with the new allowance', () => {
-    const hired = { ...base, hiredOn: '2026-07-01', entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }
+    const hired = { ...base, leaveEntitlementMonths: 6, entitledLeaveMinutes: 500, remainingLeaveMinutes: 100 }
     expect(projectedLeaveRemaining(hired, 400, null)).toBe(-200)
   })
 
   it('changes nothing while the entitlement starts in a later year', () => {
-    const future = { ...base, hiredOn: '2027-01-04', entitledLeaveMinutes: 0, remainingLeaveMinutes: 0 }
+    const future = { ...base, leaveEntitlementMonths: 0, entitledLeaveMinutes: 0, remainingLeaveMinutes: 0 }
     expect(projectedLeaveRemaining(future, 400, null)).toBe(0)
   })
 
@@ -137,7 +136,7 @@ describe('projectedLeaveRemaining', () => {
     // Hired 1 July, 2550 booked before the switch: 4174 entitled although 6 of 12 months are 2824.
     const converted = {
       ...base,
-      hiredOn: '2026-07-01',
+      leaveEntitlementMonths: 6,
       annualLeaveMinutes: 5647,
       entitledLeaveMinutes: 4174,
       carryoverMinutes: 0,

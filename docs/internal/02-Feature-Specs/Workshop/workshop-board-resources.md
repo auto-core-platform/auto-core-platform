@@ -242,7 +242,7 @@ interface BoardResource {
 
 | Method | Route | Change Description |
 |--------|-------|-------------------|
-| `PATCH` | `/api/workshop/board/assign` | Payload changes from `{ mechanicId?, bayLabel? }` (ADR-0018) to `{ mechanicId?, bayId? }` — proper FK instead of free-text |
+| `PATCH` | `/api/workshop/board/assign` | Payload changes from `{ mechanicId?, bayLabel? }` (ADR-0018) to `{ mechanicId?, bayId? }` — proper FK instead of free-text. Optional `expectedMechanicId` / `expectedBayId` (AUT-3747): the assignment the caller saw (`null` = none); if it differs, `409` and no change |
 
 Updated assign payload:
 

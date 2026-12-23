@@ -16,3 +16,11 @@ export function workshopBoardCountBadgeClassName(highlight: boolean): string {
     highlight ? 'bg-primary text-primary-foreground' : 'bg-border text-muted-foreground'
   }`
 }
+
+/**
+ * While a card is dragged the desktop scroller drops scroll snap and smooth scrolling: both turn the
+ * small auto-scroll steps into jumps of a whole column (AUT-3737).
+ */
+export function workshopBoardScrollerClassName(isDragging: boolean): string | undefined {
+  return isDragging ? '[&_[role=region]]:snap-none [&_[role=region]]:scroll-auto' : undefined
+}

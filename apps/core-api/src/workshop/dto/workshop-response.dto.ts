@@ -22,6 +22,14 @@ import {
   WorkshopVehicleSummaryDto,
 } from './workshop-order-nested-response.dto.js';
 
+export class WorkshopOrderBookingRequesterDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+}
+
 export class WorkshopOrderOnlineBookingRequestDto {
   @ApiProperty({ type: String, format: 'date-time' })
   receivedAt!: Date;
@@ -34,6 +42,14 @@ export class WorkshopOrderOnlineBookingRequestDto {
 
   @ApiProperty({ type: String, nullable: true })
   vehicleLabel!: string | null;
+
+  @ApiProperty({
+    type: () => WorkshopOrderBookingRequesterDto,
+    nullable: true,
+    description:
+      'AUT-3778: name and number of the request when either differs from the order customer.',
+  })
+  requester!: WorkshopOrderBookingRequesterDto | null;
 }
 
 export class WorkshopOrderResponseDto extends DryRunMetaDto {

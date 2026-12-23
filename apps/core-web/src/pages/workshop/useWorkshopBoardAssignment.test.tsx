@@ -55,7 +55,7 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
 
     act(() => lastToast().action?.onClick())
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
-    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a' })
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a', expectedMechanicId: 'mech-b' })
     await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(2))
     expect(lastToast().message).toBe('Mechaniker zugewiesen')
     expect(lastToast().message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
@@ -81,12 +81,12 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
 
     act(() => lastToast().action?.onClick())
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
-    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', bayId: 'bay-a' })
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', bayId: 'bay-a', expectedBayId: 'bay-b' })
   })
 
   it.each([
-    ['bay', 'mechanic', 'Arbeitsplatzzuweisung entfernt', { orderId: 'o1', bayId: null }],
-    ['mechanic', 'bay', 'Mechanikerzuweisung entfernt', { orderId: 'o1', mechanicId: null }],
+    ['bay', 'mechanic', 'Arbeitsplatzzuweisung entfernt', { orderId: 'o1', bayId: null, expectedBayId: 'bay-a' }],
+    ['mechanic', 'bay', 'Mechanikerzuweisung entfernt', { orderId: 'o1', mechanicId: null, expectedMechanicId: 'mech-a' }],
   ] as const)('removing the %s in the %s view keeps the removal text instead of a wrong target', async (clearKind, view, text, payload) => {
     const { result } = setup(view)
     act(() => result.current.assign('o1', null, clearKind))
@@ -104,9 +104,30 @@ describe('useWorkshopBoardAssignment undo (AUT-1875)', () => {
 
     act(() => result.current.confirmHandover('ALL'))
     await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
-    expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', mechanicId: 'mech-b', handover: 'ALL' })
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', mechanicId: 'mech-b', expectedMechanicId: 'mech-a', handover: 'ALL' })
     expect(mocks.success).toHaveBeenCalledWith('Mechaniker zugewiesen')
     expect(mocks.success.mock.calls[0]).toHaveLength(1)
+  })
+})
+
+describe('stale assignment (AUT-3747)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('an undo rejected as stale shows who has the order now and sends nothing else', async () => {
+    mocks.mutateAsync.mockResolvedValueOnce({}).mockRejectedValueOnce({
+      status: 409,
+      data: { code: 'WORKSHOP_BOARD_ASSIGNMENT_CHANGED', orderNumber: 'WO-1', assignee: 'Lukas Hofer' },
+    })
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+
+    act(() => lastToast().action?.onClick())
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('WO-1 wurde inzwischen Lukas Hofer zugewiesen.'))
+    expect(mocks.success).toHaveBeenCalledTimes(1)
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -130,13 +151,36 @@ describe('scheduled bay removal confirmation (AUT-2512)', () => {
 
     act(() => result.current.assign('o1', null, 'bay'))
     act(() => result.current.confirmBayRemoval())
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null, expectedBayId: 'bay-a' }))
   })
 
   it('does not ask for an intake order', async () => {
     const { result } = setup('bay', [{ ...order, status: 'INTAKE' } as unknown as BoardOrder])
     act(() => result.current.assign('o1', null, 'bay'))
     expect(result.current.bayRemovalOrderNumber).toBeNull()
-    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null }))
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null, expectedBayId: 'bay-a' }))
+  })
+})
+
+describe('useWorkshopBoardAssignment booked-later hint (AUT-3749)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const toBayB = { kind: 'bay' as const, id: 'bay-b', label: 'Bühne 2' }
+
+  it('says from when the assigned bay is booked (Vienna time)', async () => {
+    mocks.mutateAsync.mockResolvedValue({ bayNextBookedAt: '2026-12-18T13:00:00.000Z' })
+    const { result } = setup('bay')
+    act(() => result.current.assign('o1', toBayB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Bühne 2')
+    expect(mocks.success.mock.calls[0][1]).toMatchObject({ description: 'Bühne 2 ist ab 14:00 vergeben' })
+  })
+
+  it('stays silent when nothing is booked later', async () => {
+    mocks.mutateAsync.mockResolvedValue({ bayNextBookedAt: null })
+    const { result } = setup('bay')
+    act(() => result.current.assign('o1', toBayB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect((mocks.success.mock.calls[0][1] as { description?: string }).description).toBeUndefined()
   })
 })

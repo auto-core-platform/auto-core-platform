@@ -398,6 +398,7 @@ export class ImportUploadFlow {
         mapping: params.mappingJson,
         // Trimmed like the planners read them; the stored headers stay verbatim.
         headers: source.headers.map((header) => header.trim()),
+        columnOffset: source.columnOffset,
         rows: source.rows,
         options: params.options,
       }).finally(() => source.close());

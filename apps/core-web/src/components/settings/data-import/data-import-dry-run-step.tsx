@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
 import type { SameCustomerChoice } from './data-import-email-match'
+import { DataImportSkippedColumns } from './data-import-skipped-columns'
 import {
   DataImportDryRunSupplierPanels,
   DataImportDryRunToolbar,
@@ -30,6 +31,7 @@ export type DataImportDryRunStepProps = {
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
   dryRunStale: boolean
+  skippedColumns: string[]
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -58,6 +60,11 @@ export type DataImportDryRunStepProps = {
   onApply: () => void
   onBackgroundCancelled?: () => void
   onReset?: () => void
+}
+
+/** Customer and vehicle imports record the written record on each row. */
+function marksCreatedRows(status: ImportJob['status'], entityType: ImportEntityTypeUi): boolean {
+  return status === 'FAILED' && (entityType === 'VEHICLE' || entityType === 'CUSTOMER')
 }
 
 function sameCustomerChoice(
@@ -164,6 +171,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptAllPriceJumps={props.priceJumps.acceptAll}
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
+        markCreated={marksCreatedRows(job.status, props.entityType)}
         sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />
 
@@ -191,6 +199,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
           </Button>
         </div>
       ) : null}
+
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         {isExpiredOrPurged ? (

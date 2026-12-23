@@ -16,13 +16,15 @@ import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
+import { mechanicLoadOrders } from './workshop-board-load'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardNoMatchLinks } from './WorkshopBoardNoMatchLinks'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
-import { workshopBoardCollisionDetection } from './workshop-board-collision'
+import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
+import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
@@ -118,6 +120,7 @@ export default function WorkshopBoard() {
     resourcesData,
     orders,
     canAssign,
+    urlState.partsWaiting,
   )
 
   const accessibility = React.useMemo(
@@ -177,6 +180,7 @@ export default function WorkshopBoard() {
             sensors={sensors}
             accessibility={accessibility}
             collisionDetection={workshopBoardCollisionDetection}
+            autoScroll={workshopBoardAutoScroll}
             measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             onDragStart={dragHandlers.onDragStart}
             onDragEnd={dragHandlers.onDragEnd}
@@ -184,6 +188,7 @@ export default function WorkshopBoard() {
           >
             <HorizontalScrollArea
               layout="workshop-board"
+              className={workshopBoardScrollerClassName(activeId !== null)}
               contentClassName="gap-4"
               ariaLabel={t('board.columnsAriaLabel')}
             >
@@ -204,6 +209,7 @@ export default function WorkshopBoard() {
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
                   targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                  loadOrders={mechanicLoadOrders(orders, col.id)}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />

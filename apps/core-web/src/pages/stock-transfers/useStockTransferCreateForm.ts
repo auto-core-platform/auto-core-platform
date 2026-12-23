@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import { useInventory } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { registerUnsavedGuard } from '@/lib/unsaved-input'
 import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
 import { useTransferPartStock } from './useTransferPartStock'
@@ -28,11 +29,12 @@ export type StockTransferCreateDraft = {
   context: TransferContextDraft
 }
 
-function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: string; lines: DraftLine[] } {
-  if (!prefill) return { fromSiteId: '', lines: [] }
+function initialDraft(prefill?: StockTransferCreatePrefill): Omit<StockTransferCreateDraft, 'toSiteId'> {
+  if (!prefill) return { fromSiteId: '', lines: [], context: EMPTY_TRANSFER_CONTEXT }
   const { part, quantity } = prefill
   return {
     fromSiteId: prefill.fromSiteId,
+    context: prefill.context ?? EMPTY_TRANSFER_CONTEXT,
     lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, unit: part.unit, requestedQty: quantity }],
   }
 }
@@ -113,6 +115,14 @@ function useTransferDraftLines(initialLines: DraftLine[], setSearchQuery: (query
   return { lines, setLines, focusLineId, clearFocusLine: () => setFocusLineId(null), addLine, updateLine }
 }
 
+/** AUT-3221: picked parts live in state, not in a typed field, so the open dialog reports them itself. */
+function useUnsavedDraftGuard(open: boolean, lineCount: number) {
+  const hasDraft = open && lineCount > 0
+  useEffect(() => {
+    if (hasDraft) return registerUnsavedGuard(() => true)
+  }, [hasDraft])
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const sessionQuery = useAuthSession()
@@ -134,7 +144,8 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
   )
   const [searchQuery, setSearchQuery] = useState('')
   const { lines, setLines, focusLineId, clearFocusLine, addLine, updateLine } = useTransferDraftLines(initialDraft(prefill).lines, setSearchQuery)
-  const [context, setContext] = useState<TransferContextDraft>(prefill?.context ?? EMPTY_TRANSFER_CONTEXT)
+  const [context, setContext] = useState<TransferContextDraft>(() => initialDraft(prefill).context)
+  useUnsavedDraftGuard(open, lines.length)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
@@ -152,7 +163,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
     setLines(initial.lines)
-    setContext(prefill?.context ?? EMPTY_TRANSFER_CONTEXT)
+    setContext(initial.context)
   }
 
   /** Takes a refused request back: sites, lines and context as entered. */

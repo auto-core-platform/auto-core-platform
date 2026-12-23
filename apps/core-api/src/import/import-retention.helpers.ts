@@ -17,6 +17,7 @@ import {
   readImportJobRowPurgeRowBudget,
   readImportUploadRetentionDays,
 } from './import-limits.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const IMPORT_JOB_ROW_PURGE_JOBS_PER_TENANT = 25;
 export const IMPORT_JOB_ROW_PURGE_ROW_BATCH_SIZE =
@@ -716,7 +717,7 @@ export async function fetchEligiblePurgeJobs(
         cancelled_at: true,
         appliedAt: true,
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: withIdTieBreak({ createdAt: 'asc' }),
       skip,
       take,
     });
