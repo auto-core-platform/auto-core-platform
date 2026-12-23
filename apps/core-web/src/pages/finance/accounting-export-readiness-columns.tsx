@@ -3,17 +3,25 @@ import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { useAccess } from '@/access/use-access'
+import { createAccountingAllocationBackfillAction } from '@/features/actions/accounting-export-readiness-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatCurrency, formatDateShort } from '@/lib/format'
+import type { BackfillTarget } from './accounting-allocation-backfill-dialog'
 import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
-export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
+export function useReadinessColumns(
+  legalEntityId: string,
+  onBackfill: (target: BackfillTarget) => void,
+): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
   const whatToDo = useWhatToDoTexts()
+  const access = useAccess()
 
   return useMemo(
     () => [
@@ -53,9 +61,42 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
                     <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0 sm:pointer-coarse:min-h-11">
                       {t('accountingExportReadiness.whatToDoLabel')}
                     </summary>
-                    <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
+                    <p className="whitespace-normal">
+                      {blocker.lines?.length
+                        ? t('accountingExportReadiness.missingAccount.whatToDo', {
+                            positions: blocker.lines
+                              .map((line) =>
+                                t('accountingExportReadiness.missingAccount.position', {
+                                  number: line.lineNumber,
+                                  description: line.description,
+                                }),
+                              )
+                              .join(', '),
+                          })
+                        : whatToDo[blocker.code]}
+                    </p>
                   </details>
                   </div>
+                  {blocker.lines?.length ? (
+                    <div
+                      role="presentation"
+                      data-csv-skip
+                      className="pointer-coarse:mt-2"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                      }}
+                    >
+                      <RegistryActionButton
+                        className="my-1 min-h-11"
+                        size="sm"
+                        action={createAccountingAllocationBackfillAction(t)}
+                        record={{}}
+                        runContext={{ openBackfill: () => onBackfill({ id: row.original.id, number: row.original.number }) }}
+                        access={access}
+                      />
+                    </div>
+                  ) : null}
                   <span data-csv-skip className="block pointer-coarse:mt-2">
                     <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
                   </span>
@@ -118,6 +159,6 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
-    [t, missing, whatToDo, legalEntityId],
+    [t, missing, whatToDo, legalEntityId, access, onBackfill],
   )
 }

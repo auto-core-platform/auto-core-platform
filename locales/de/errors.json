@@ -10,6 +10,8 @@
   },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": "Diese Position hat bereits ein Konto. Bitte neu laden.",
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": "Im Exportprofil fehlt das Standard-Debitorenkonto.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Die Buchhaltungszuordnung ist unvollständig.",
     "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
     "ACTIVE_SITE_REQUIRED": "Für diese Sitzung ist kein Standort ausgewählt. Bitte wählen Sie oben einen Standort aus.",

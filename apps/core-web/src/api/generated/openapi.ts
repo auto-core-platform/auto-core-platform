@@ -2959,6 +2959,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingAllocationBackfillController_missing"];
+        put?: never;
+        post: operations["AccountingAllocationBackfillController_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/legacy-open-items": {
         parameters: {
             query?: never;
@@ -15079,6 +15095,12 @@ export interface components {
             tax: string;
             gross: string;
         };
+        AccountingExportBlockedLineDto: {
+            itemId: string;
+            /** @description 1-based position on the document. */
+            lineNumber: number;
+            description: string;
+        };
         AccountingExportBlockerDto: {
             code: string;
             message: string;
@@ -15086,6 +15108,7 @@ export interface components {
             /** @enum {string} */
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
+            line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportOverlapSummaryDto: {
             id: string;
@@ -15237,6 +15260,8 @@ export interface components {
             /** @enum {string} */
             code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
+            /** @description Invoice lines without a frozen account; an account can be added. */
+            lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
         };
         AccountingExportReadinessDocumentDto: {
             id: string;
@@ -15284,6 +15309,29 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        MissingAllocationLineDto: {
+            itemId: string;
+            /** @description 1-based position on the invoice. */
+            lineNumber: number;
+            description: string;
+            /** @example 20.00 */
+            taxRate: string;
+            /** @description Revenue account the current export profile maps this line to. */
+            suggestedRevenueAccount: string | null;
+        };
+        MissingAllocationsDto: {
+            /** @description False while the export profile has no default debtor account, which every allocation needs. */
+            debtorAccountConfigured: boolean;
+            lines: components["schemas"]["MissingAllocationLineDto"][];
+        };
+        AccountingAllocationBackfillLineDto: {
+            itemId: string;
+            /** @example 8400 */
+            revenueAccount: string;
+        };
+        AccountingAllocationBackfillDto: {
+            lines: components["schemas"]["AccountingAllocationBackfillLineDto"][];
         };
         LegacyOpenItemCustomerOptionDto: {
             customer_id: string;
@@ -31715,6 +31763,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
+                };
+            };
+        };
+    };
+    AccountingAllocationBackfillController_missing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingAllocationsDto"];
+                };
+            };
+        };
+    };
+    AccountingAllocationBackfillController_backfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingAllocationBackfillDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingAllocationsDto"];
                 };
             };
         };

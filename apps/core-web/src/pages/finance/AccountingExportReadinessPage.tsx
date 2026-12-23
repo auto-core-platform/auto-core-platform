@@ -11,6 +11,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { AccountingAllocationBackfillDialog } from './accounting-allocation-backfill-dialog'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
@@ -22,6 +23,7 @@ import {
 import { LegalEntitiesLoadError, NoLegalEntities } from '@/components/finance/accounting-export-readiness-states'
 import { useReadinessEmptyState } from './accounting-export-readiness-empty'
 import { useAccountingExportReadinessState } from './useAccountingExportReadinessState'
+import { useAllocationBackfillTarget } from './use-allocation-backfill-target'
 
 export default function AccountingExportReadinessPage() {
   const { t } = useTranslation('finance')
@@ -109,8 +111,9 @@ export default function AccountingExportReadinessPage() {
 function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExportReadinessState> }) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const columns = useReadinessColumns(state.legalEntityId)
   const { readiness, resetToFirstPage, filters } = state
+  const backfill = useAllocationBackfillTarget(readiness.data)
+  const columns = useReadinessColumns(state.legalEntityId, backfill.open)
   const csvFileName = readinessCsvFileName(
     state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
     state.period,
@@ -150,6 +153,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         setGlobalFilter={state.changeSearch}
       />
       {resetAction}
+      <AccountingAllocationBackfillDialog target={backfill.target} onClose={backfill.close} />
     </>
   )
 }

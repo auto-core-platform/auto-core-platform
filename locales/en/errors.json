@@ -10,6 +10,8 @@
   },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",
+    "ACCOUNTING_ALLOCATION_NOT_MISSING": "This line already has an account. Please reload.",
+    "ACCOUNTING_DEBTOR_ACCOUNT_MISSING": "The export profile has no default debtor account.",
     "ACCOUNTING_MAPPING_INCOMPLETE": "Accounting mapping is incomplete.",
     "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) is not yet available in this environment.",
     "ACTIVE_SITE_REQUIRED": "No active site is set for this session. Use GET /api/me/sites then PATCH /api/me/active-site to select a site.",
