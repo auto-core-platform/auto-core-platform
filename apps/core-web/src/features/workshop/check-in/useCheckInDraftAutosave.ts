@@ -119,6 +119,40 @@ function acknowledgeSave(
   }
 }
 
+function isOfflineQuotaError(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === 'CHECK_IN_OFFLINE_QUOTA' || isQuotaExceededError(error)
+}
+
+/** Sends a draft the server still lacks, when the network is back and every few seconds after. */
+function useResendUnsentDraft({
+  draft,
+  unsentRef,
+  triggerAutoSave,
+  hasPendingSave,
+}: {
+  draft: CheckInDraftSnapshot | null
+  unsentRef: MutableRefObject<{ baseRevision: number } | null>
+  triggerAutoSave: (snapshot: CheckInDraftSnapshot, options?: { immediate: boolean }) => Promise<void>
+  hasPendingSave: () => boolean
+}) {
+  const latestDraftRef = useRef(draft)
+  useEffect(() => {
+    latestDraftRef.current = draft
+  }, [draft])
+
+  const sendUnsent = useCallback(() => {
+    if (unsentRef.current && latestDraftRef.current) {
+      void triggerAutoSave(latestDraftRef.current, { immediate: true })
+    }
+  }, [triggerAutoSave, unsentRef])
+  // A tick must not abort a save that is still running.
+  useOnBackOnline(() => {
+    if (!hasPendingSave()) sendUnsent()
+  }, UNSENT_RETRY_MS)
+
+  return sendUnsent
+}
+
 export function useCheckInDraftAutosave({
   orderId,
   record,
@@ -238,13 +272,7 @@ export function useCheckInDraftAutosave({
 
   const handleSaveError = useCallback(
     (error: unknown) => {
-      const offlineQuotaCode =
-        (error &&
-          typeof error === 'object' &&
-          'code' in error &&
-          (error as { code?: string }).code === 'CHECK_IN_OFFLINE_QUOTA') ||
-        isQuotaExceededError(error)
-      if (offlineQuotaCode) {
+      if (isOfflineQuotaError(error)) {
         toast.error(t('checkIn.offline.quotaExceeded'))
         return
       }
@@ -319,20 +347,7 @@ export function useCheckInDraftAutosave({
     onValuesMerged,
   })
 
-  const latestDraftRef = useRef(draft)
-  useEffect(() => {
-    latestDraftRef.current = draft
-  }, [draft])
-
-  const sendUnsent = useCallback(() => {
-    if (unsentRef.current && latestDraftRef.current) {
-      void triggerAutoSave(latestDraftRef.current, { immediate: true })
-    }
-  }, [triggerAutoSave])
-  // A tick must not abort a save that is still running.
-  useOnBackOnline(() => {
-    if (!hasPendingSave()) sendUnsent()
-  }, UNSENT_RETRY_MS)
+  const sendUnsent = useResendUnsentDraft({ draft, unsentRef, triggerAutoSave, hasPendingSave })
 
   const patchDraft = useCallback(
     (patch: Partial<CheckInDraftSnapshot>) => {
