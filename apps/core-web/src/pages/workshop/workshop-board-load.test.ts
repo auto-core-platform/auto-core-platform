@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeBoardLoad } from './workshop-board-load'
+import { computeBoardLoad, mechanicLoadOrders } from './workshop-board-load'
 
 describe('computeBoardLoad', () => {
   it('sums planned hours and compares them with the target', () => {
@@ -23,5 +23,30 @@ describe('computeBoardLoad', () => {
 
   it('has no overload without a known target', () => {
     expect(computeBoardLoad([{ plannedLaborHoursOnDay: 4 }], null)).toMatchObject({ targetHours: null, isOverloaded: false })
+  })
+})
+
+describe('mechanicLoadOrders (AUT-3748)', () => {
+  const orders = [
+    {
+      mechanicId: 'lukas',
+      plannedLaborHoursOnDay: 7,
+      mechanicHoursOnDay: [
+        { mechanicId: null, hours: 3 },
+        { mechanicId: 'florian', hours: 4 },
+      ],
+    },
+    // Without the split (older API) the whole order counts for its mechanic.
+    { mechanicId: 'lukas', plannedLaborHoursOnDay: 1 },
+  ]
+  const hoursOf = (mechanicId: string) => computeBoardLoad(mechanicLoadOrders(orders, mechanicId), 7.7).plannedHours
+
+  it('counts a task for its own mechanic and the rest for the order mechanic', () => {
+    expect(hoursOf('lukas')).toBe(4)
+    expect(hoursOf('florian')).toBe(4)
+  })
+
+  it('counts nothing for a mechanic without hours', () => {
+    expect(hoursOf('anna')).toBe(0)
   })
 })

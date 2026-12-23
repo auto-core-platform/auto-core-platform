@@ -33,6 +33,7 @@ import {
 } from './tyre-set-idempotency.js';
 import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import { evaluateRecordedTyreSet } from './tyre-set-recorded-evaluation.js';
+import { settleOtherSetAssignment } from './tyre-outbound-checkout-guard.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
@@ -929,6 +930,17 @@ export class TyreStorageService {
     const { tenantId, set } = draft;
     await lockMeasuredSite(tx, draft);
     await draft.guard?.(tx);
+    if (draft.eventType === 'CHECK_OUT' && draft.dto.workshopOrderId) {
+      await settleOtherSetAssignment(tx, {
+        tenantId,
+        siteId: draft.siteId,
+        workshopOrderId: draft.dto.workshopOrderId,
+        tyreSetId: set.id,
+        confirmed: draft.dto.confirmOtherSet === true,
+        userId: draft.userId,
+        now: this.clock.now(),
+      });
+    }
     await this.assertEventTimeline(tx, tenantId, set.id, draft.occurredAt);
     await this.applyLocationEvent(tx, draft);
     const event = await tx.tyreSetEvent.create({
@@ -977,7 +989,7 @@ export class TyreStorageService {
           : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
-          ? summarizeTyreSetWheels(draft.wheels)
+          ? { ...summarizeTyreSetWheels(draft.wheels), rim_type: dto.rimType }
           : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
@@ -1343,7 +1355,7 @@ function buildTyreSetCreateData(
     label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
-    rim_type: dto.rimType ?? 'NONE',
+    rim_type: dto.rimType ?? null,
     brand: dto.brand ?? null,
     model: dto.model ?? null,
     dimension: dto.dimension ?? null,

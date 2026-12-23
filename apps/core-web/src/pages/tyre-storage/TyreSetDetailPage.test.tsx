@@ -179,7 +179,7 @@ describe('TyreSetDetailPage', () => {
     expect(card.getByText('2423 · 30 Monate')).toBeVisible()
     expect(card.getByText('1012 · 150 Monate')).toBeVisible()
     expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
-    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Stahlfelge')).toBeVisible()
     expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
     expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
     expect(card.getByText(/Vorne rechts: 3,2 mm/)).toHaveAttribute('data-tread-status', 'RECOMMENDED')

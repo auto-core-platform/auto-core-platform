@@ -55,15 +55,25 @@ export class TyreSwapService {
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
   ): Promise<string> {
-    const { workshopOrderId, odometer, locationId, binLabel } = dto;
+    const { workshopOrderId, odometer, locationId, binLabel, rimType } = dto;
+    const { note, wheels, weightClass, billStorageFee } = dto;
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
-      { workshopOrderId, odometer },
+      { workshopOrderId, odometer, note, confirmOtherSet: dto.confirmOtherSet },
     );
     const storeRemoved = await this.planRemovedSet(
       dto,
-      { workshopOrderId, odometer, locationId, binLabel },
+      {
+        workshopOrderId,
+        odometer,
+        locationId,
+        binLabel,
+        rimType,
+        wheels,
+        weightClass,
+        billStorageFee,
+      },
       scope,
       idempotency,
     );
@@ -75,12 +85,17 @@ export class TyreSwapService {
 
   private async planRemovedSet(
     dto: TyreSetSwapDto,
-    placement: {
-      workshopOrderId: string;
-      odometer?: number;
-      locationId: string;
-      binLabel?: string;
-    },
+    placement: Pick<
+      TyreSetSwapDto,
+      | 'workshopOrderId'
+      | 'odometer'
+      | 'locationId'
+      | 'binLabel'
+      | 'rimType'
+      | 'wheels'
+      | 'weightClass'
+      | 'billStorageFee'
+    >,
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
   ) {
@@ -166,6 +181,7 @@ export class TyreSwapService {
         tyre_set: { site_id: siteId },
       },
       orderBy: { occurred_at: 'desc' },
+      include: { tyre_set: { select: { rim_type: true } } },
     });
     if (
       event?.event_type !== eventType ||
@@ -174,7 +190,10 @@ export class TyreSwapService {
     ) {
       return false;
     }
-    return eventType === 'CHECK_OUT' || storedAt(event, dto);
+    return (
+      eventType === 'CHECK_OUT' ||
+      (storedAt(event, dto) && hasRimType(event.tyre_set, dto))
+    );
   }
 }
 
@@ -186,6 +205,14 @@ function storedAt(
   return (
     event.to_location_id === dto.locationId && (!bin || event.bin_label === bin)
   );
+}
+
+/** A repeat with another rim pick is not the booked swap. */
+function hasRimType(
+  set: { rim_type: TyreSetSwapDto['rimType'] | null },
+  dto: TyreSetSwapDto,
+): boolean {
+  return !dto.rimType || set.rim_type === dto.rimType;
 }
 
 function assertOneIncoming(dto: TyreSetSwapDto): void {
@@ -205,7 +232,9 @@ function swapIdempotency(
   rawKey: string | undefined,
 ): TyreSetCreateIdempotency | null {
   const key = normalizeIdempotencyKey(rawKey);
+  // The confirmation is no part of what is booked: a repeat of a confirmed swap starts without it.
+  const request = { ...dto, confirmOtherSet: undefined };
   return key && userId
-    ? { key, hash: hashTyreSetCreateRequest(dto, userId, siteId) }
+    ? { key, hash: hashTyreSetCreateRequest(request, userId, siteId) }
     : null;
 }

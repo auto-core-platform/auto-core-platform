@@ -20,6 +20,7 @@ import { canEditInvoiceDraft, canIssueInvoice } from "@/features/actions/action-
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
+import { InvoiceDraftConflictGuard } from "./InvoiceDraftConflictGuard"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
@@ -128,12 +129,20 @@ function DraftEditorFrame({ readOnly, children }: { readOnly: boolean; children:
 }
 
 export default function InvoiceDraftEditPage() {
+  const { id: invoiceId } = useParams<{ id: string }>()
+  return (
+    <InvoiceDraftConflictGuard invoiceId={invoiceId ?? ""}>
+      <InvoiceDraftEditor invoiceId={invoiceId} />
+    </InvoiceDraftConflictGuard>
+  )
+}
+
+function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   const { t } = useTranslation("sales")
   const activeRole = useAuthSession().data?.activeRole
   React.useEffect(() => {
     void ensureNamespaceLoaded("sales")
   }, [])
-  const { id: invoiceId } = useParams<{ id: string }>()
   const record = useInvoiceDraftRecord(invoiceId)
   useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
   const { editor, updateInvoiceMutation } = record
@@ -168,7 +177,7 @@ export default function InvoiceDraftEditPage() {
   })
   const finalizeParam = useFinalizeParamOpen({
     isEditable: draft.view === "editable",
-    isValid: editor.isValid,
+    isValid: autosave.isValid,
     salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canIssueInvoice(access),
@@ -186,15 +195,15 @@ export default function InvoiceDraftEditPage() {
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
-        isValid={editor.isValid}
-        blockReason={invoiceFinalizeBlockReason(editor, t)}
+        isValid={autosave.isValid}
+        blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
         onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} />
+        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
         <InvoiceLineItemsTable
           items={editor.items}

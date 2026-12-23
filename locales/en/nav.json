@@ -18,6 +18,8 @@
     "removeAria": "Remove saved view {{name}}"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} open part line",
+    "partsDemandOpenLines_other": "{{count}} open part lines",
     "mainNavigation": "Main navigation",
     "navigatedTo": "Navigated to {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} open step",
@@ -26,6 +28,10 @@
     "bookingRequestsOpen_other": "{{count}} open booking requests",
     "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
     "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon",
+    "agentSupervisionOpen_one": "{{count}} open agent entry",
+    "agentSupervisionOpen_other": "{{count}} open agent entries",
+    "agentSupervisionOpenExpiring_one": "{{count}} open agent entry, expires today",
+    "agentSupervisionOpenExpiring_other": "{{count}} open agent entries, some expire today",
     "leavePendingRequests_one": "{{count}} open leave request",
     "leavePendingRequests_other": "{{count}} open leave requests"
   },
@@ -59,6 +65,7 @@
     "iosDismiss": "Got it"
   },
   "modules": {
+    "partsDemand": "Parts demand",
     "dashboard": "Dashboard",
     "platformTenants": "Tenants",
     "agentSupervision": "Agent Supervision",
@@ -105,6 +112,7 @@
     "margin": "Open gross margin report"
   },
   "navKeywords": {
+    "partsDemand": "missing parts shortage",
     "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",

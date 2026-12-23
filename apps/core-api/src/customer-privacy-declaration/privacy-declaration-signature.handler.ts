@@ -143,7 +143,7 @@ export class PrivacyDeclarationSignatureHandler
       tenantId,
       controllerLegalEntityId: request.legal_entity_id,
       customer,
-      signatureRequestId: request.id,
+      origin: { source: 'SIGNATURE', signatureRequestId: request.id },
       sentAt: request.sent_at ?? request.created_at,
       signedAt: evidence.signedAt,
       templateVersionLabel: this.textVersionLabel(version),
