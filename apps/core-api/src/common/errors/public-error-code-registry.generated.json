@@ -3119,6 +3119,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_DAY_FULL": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []
@@ -4691,6 +4695,10 @@
       "params": []
     },
     "TYRE_OUTBOUND_ORDER_NOT_BOOKED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
       "public": true,
       "params": []
     },

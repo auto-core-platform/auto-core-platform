@@ -21,6 +21,7 @@ import {
   type ProposalGroup,
 } from '../proposal-groups'
 import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
+import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 function failureReason(
   result: { error?: string; error_code?: string },
@@ -61,6 +62,24 @@ function settleBatch(
   }
 }
 
+/** The result toast of a bulk approval, then the estimate follow-up of each order that got lines. */
+function useBatchAnnouncement() {
+  const { t } = useTranslation('agent')
+  const { announceBatch } = useEstimateFollowUp()
+  return useCallback(
+    (settled: ReturnType<typeof settleBatch>, proposals: AgentProposal[]) => {
+      const message = t('approvals.batch.result', {
+        applied: settled.appliedIds.length,
+        failed: settled.failures.size,
+      })
+      if (settled.failures.size > 0) toast.error(message)
+      else toast.success(message)
+      announceBatch(settled.appliedIds, proposals)
+    },
+    [t, announceBatch],
+  )
+}
+
 /** Failed cards of the last bulk approval; the server drops them from PENDING, so they are kept until reset. */
 function useBatchFailures(enabled: boolean) {
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
@@ -82,23 +101,9 @@ function useBatchFailures(enabled: boolean) {
   return { failures, retained: enabled ? retained : EMPTY_RETAINED, set, reset }
 }
 
-/**
- * Selection, bulk approval and per-card failures of the pending list. HUMAN_ONLY and
- * non-pending proposals are never selectable and never sent.
- */
-export function useBatchApproval(
-  proposals: AgentProposal[],
-  groups: ProposalGroup[],
-  enabled: boolean,
-) {
-  const { t } = useTranslation('agent')
-  const localize = useReasonLocalizer()
-  const access = useActionAccess()
-  const { mutateAsync, isPending } = useBatchApplyAgentProposals()
+/** The picked cards of the pending list; only approvable ones count. */
+function useBatchSelection(proposals: AgentProposal[], enabled: boolean) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
-  const failureState = useBatchFailures(enabled)
-  const setFailureState = failureState.set
-
   const approvableIds = useMemo(
     () => new Set(proposals.filter(isBatchApprovable).map((proposal) => proposal.id)),
     [proposals],
@@ -118,6 +123,27 @@ export function useBatchApproval(
     })
   }, [])
   const clear = useCallback(() => setPicked(new Set()), [])
+  return { approvableIds, selection, setPicked, toggle, clear }
+}
+
+/**
+ * Selection, bulk approval and per-card failures of the pending list. HUMAN_ONLY and
+ * non-pending proposals are never selectable and never sent.
+ */
+export function useBatchApproval(
+  proposals: AgentProposal[],
+  groups: ProposalGroup[],
+  enabled: boolean,
+) {
+  const { t } = useTranslation('agent')
+  const localize = useReasonLocalizer()
+  const access = useActionAccess()
+  const { mutateAsync, isPending } = useBatchApplyAgentProposals()
+  const announce = useBatchAnnouncement()
+  const failureState = useBatchFailures(enabled)
+  const setFailureState = failureState.set
+
+  const { approvableIds, selection, setPicked, toggle, clear } = useBatchSelection(proposals, enabled)
   const approve = useCallback(
     async (ids: string[]) => {
       const sendable = ids.filter((id) => approvableIds.has(id))
@@ -127,17 +153,12 @@ export function useBatchApproval(
         const settled = settleBatch(results, proposals, t, localize)
         setFailureState(settled)
         setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
-        const message = t('approvals.batch.result', {
-          applied: settled.appliedIds.length,
-          failed: settled.failures.size,
-        })
-        if (settled.failures.size > 0) toast.error(message)
-        else toast.success(message)
+        announce(settled, proposals)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t, localize],
+    [approvableIds, proposals, mutateAsync, isPending, setFailureState, setPicked, t, localize, announce],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])

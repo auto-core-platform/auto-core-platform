@@ -3,6 +3,13 @@
     "description": "Agentenüberwachung aktiv: Vorgeschlagene Aktionen erfordern eine Genehmigung vor der Ausführung. Aktionen der Stufe „Nur manuell“ müssen manuell durchgeführt werden.",
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
+  "summary": {
+    "waiting_one": "{{count}} Eintrag wartet auf Entscheidung",
+    "waiting_other": "{{count}} Einträge warten auf Entscheidung",
+    "none": "Keine offenen Einträge",
+    "expiresToday_one": "{{count}} läuft heute ab",
+    "expiresToday_other": "{{count}} laufen heute ab"
+  },
   "header": {
     "title": "Agentenüberwachung"
   },
@@ -96,6 +103,15 @@
     "triageLoadError": "Der Überwachungs-Posteingang konnte nicht geladen werden. Erneut versuchen oder Standortzugriff prüfen.",
     "proposalsLoadError": "Ausstehende Vorschlagsdetails konnten nicht geladen werden. Andere Posteingangseinträge werden weiter unten angezeigt.",
     "triagePageLoadError": "Die nächste Seite des Überwachungs-Posteingangs konnte nicht geladen werden.",
+    "impact": {
+      "sent": "KVA {{estimate}} wartet auf Kunden · neu {{next}} ({{delta}})",
+      "approved": "KVA {{estimate}} bestätigt · neu {{next}} ({{delta}})",
+      "overThreshold": "Überschreitung: Kunden informieren",
+      "duplicate": "Gleiche Position schon im Auftrag",
+      "newVersion": "Neue KVA-Version erstellen",
+      "notify": "Kunden informieren",
+      "followUp": "{{order}}: KVA anpassen"
+    },
     "openRecord": "Datensatz öffnen",
     "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
