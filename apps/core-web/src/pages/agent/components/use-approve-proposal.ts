@@ -8,6 +8,7 @@ import { isLineProposal } from '../proposal-groups'
 import { proposalTitle } from '../proposal-label'
 import { useReasonLocalizer } from '../proposal-reason'
 import { loadSettledProposalMessage } from '../settled-proposal'
+import { useCompleteProposal } from './use-complete-proposal'
 import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 const serverMessageOf = (err: unknown): string | undefined => {
@@ -15,7 +16,10 @@ const serverMessageOf = (err: unknown): string | undefined => {
   return typeof message === 'string' ? message : undefined
 }
 
-/** Single approval with a toast that names the localized reason when the server refuses it. */
+/**
+ * The decisions that close a card: single approval (the toast names the localized reason when the
+ * server refuses it) and "mark as done" of a manual-only proposal.
+ */
 export function useApproveProposal(proposals: readonly AgentProposal[]) {
   const { t } = useTranslation('agent')
   const localize = useReasonLocalizer()
@@ -39,5 +43,5 @@ export function useApproveProposal(proposals: readonly AgentProposal[]) {
       )
     }
   }
-  return { approveMutation, handleApprove }
+  return { approveMutation, handleApprove, ...useCompleteProposal() }
 }

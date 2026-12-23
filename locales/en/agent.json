@@ -35,7 +35,14 @@
       "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled – reject the proposal",
       "AGENT_PROPOSAL_ORDER_LOCKED": "Stock prep completed – reject the proposal",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Customer data changed – request a new proposal",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Data changed – request a new proposal",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "Email or VAT ID taken – edit the existing customer",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Vehicle already exists – use the existing one",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Action cannot run – do it manually",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Invalid data – enter it manually",
+      "unknown": "Unknown reason – check manually (ref. {{ref}})"
     },
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
@@ -68,7 +75,18 @@
     "approving": "Approving...",
     "reject": "Reject",
     "rejecting": "Rejecting...",
-    "doManually": "Do this manually",
+    "complete": "Mark as done",
+    "completeProposalAction": "Mark proposal as done",
+    "completeSuccess": "Marked as done",
+    "completeError": "Could not mark as done",
+    "completedBy": "Done manually by {{name}} on {{date}}",
+    "manualTarget": {
+      "invoice": "Open invoice",
+      "order": "Open order",
+      "salesOrder": "Open sales order",
+      "vehicle": "Open vehicle",
+      "customer": "Open customer"
+    },
     "humanOnlyNotice": "This action is classified as “Human Only” and cannot be executed automatically. Please perform this action manually in the system.",
     "emptyState": "No proposals waiting",
     "emptyStateDesc": "New agent proposals will appear here when submitted for approval.",
@@ -114,7 +132,9 @@
       "approvedBy": "Already approved by {{name}}",
       "reasonSuffix": " – Reason: {{reason}}",
       "expired": "Expired on {{date}}",
-      "failed": "Execution failed"
+      "failed": "Execution failed",
+      "completed": "Already done manually",
+      "completedBy": "Already done manually by {{name}}"
     },
     "targetUnknown": "Record",
     "actionType": "Action type",
@@ -189,7 +209,7 @@
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
-    "description": "Are you sure you want to reject this proposed action? The agent will not execute this payload.",
+    "description": "The agent will not run this proposal.",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "e.g. Price too low, customer already notified, manual inspection needed...",
     "cancel": "Cancel",
