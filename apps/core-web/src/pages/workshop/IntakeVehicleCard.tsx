@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { Card, CardContent } from '@/components/ui/card'
 import type { WorkshopSearchResponse } from '@/api/types'
@@ -35,7 +36,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
           <IntakeActiveOrderLine order={vehicle.active_order} />
           {owner ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
-              <span>{t('intakeDashboard.owner', { name: `${owner.first_name} ${owner.last_name}` })}</span>
+              <span>{t('intakeDashboard.owner', { name: formatCustomerName(owner) })}</span>
               <IntakePhoneLink phone={owner.phone} />
             </div>
           ) : (

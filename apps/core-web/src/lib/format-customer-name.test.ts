@@ -19,6 +19,11 @@ describe('formatCustomerName', () => {
     expect(formatCustomerName({ type: 'COMPANY', company_name: null, first_name: 'Max', last_name: 'Muster' })).toBe('Max Muster')
   })
 
+  it('shows the company name instead of a blank when there is no contact person (AUT-2994)', () => {
+    expect(formatCustomerName({ company_name: 'Muster KG', first_name: '', last_name: '' })).toBe('Muster KG')
+    expect(formatCustomerName({ companyName: 'Muster KG', firstName: '', lastName: '' })).toBe('Muster KG')
+  })
+
   it('trims missing parts and returns an empty string without a customer', () => {
     expect(formatCustomerName({ type: 'PRIVATE', first_name: null, last_name: 'Muster' })).toBe('Muster')
     expect(formatCustomerName(null)).toBe('')

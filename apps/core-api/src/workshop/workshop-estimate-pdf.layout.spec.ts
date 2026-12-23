@@ -376,3 +376,24 @@ describe('workshop estimate PDF layout', () => {
     });
   });
 });
+
+describe('workshop estimate of a company without a contact person (AUT-2994)', () => {
+  it('prints the company name exactly once in the customer block', () => {
+    const base = buildEstimateSnapshot();
+    const html = buildWorkshopEstimateHtmlDocument(
+      {
+        ...base,
+        customer: {
+          ...base.customer,
+          type: CustomerType.COMPANY,
+          company_name: 'Muster Taxi KG',
+          first_name: '',
+          last_name: '',
+        },
+      },
+      FONT_CSS,
+      escapeHtml,
+    );
+    expect(html.split('Muster Taxi KG')).toHaveLength(2);
+  });
+});

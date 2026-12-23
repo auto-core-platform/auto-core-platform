@@ -49,6 +49,7 @@ import {
   tyreSetCustomerSelect,
 } from './tyre-set-list.read.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { customerLabel } from '../search/providers/search-format.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
@@ -136,6 +137,7 @@ type TyreSetWithRelations = TyreSet & {
   customer: {
     first_name: string;
     last_name: string;
+    company_name: string | null;
     phone: string | null;
     email: string | null;
   };
@@ -362,6 +364,7 @@ export class TyreStorageService {
                   id: true,
                   first_name: canReadCustomer,
                   last_name: canReadCustomer,
+                  company_name: canReadCustomer,
                 },
               },
             },
@@ -382,8 +385,7 @@ export class TyreStorageService {
         number: row.number,
         ...(canReadCustomer
           ? {
-              customerName:
-                `${row.customer.first_name ?? ''} ${row.customer.last_name ?? ''}`.trim(),
+              customerName: customerLabel(row.customer),
             }
           : {}),
       })),

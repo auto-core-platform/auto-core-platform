@@ -20,7 +20,8 @@ export function CustomerNameCell({ customer }: { customer: Customer }) {
         <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
         {isRestricted ? <StatusBadge status="RESTRICTED" /> : null}
       </div>
-      {isCompany && (
+      {/* A company without a contact person has no second line (AUT-2994). */}
+      {isCompany && (customer.first_name || customer.last_name) && (
         <div className="text-xs text-muted-foreground">
           {customer.first_name} {customer.last_name}
         </div>

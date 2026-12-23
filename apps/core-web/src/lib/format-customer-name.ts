@@ -16,5 +16,6 @@ export function formatCustomerName(customer: CustomerNameParts | null | undefine
   if (customer.type === 'COMPANY' && company) return company
   const first = customer.first_name ?? customer.firstName ?? ''
   const last = customer.last_name ?? customer.lastName ?? ''
-  return `${first} ${last}`.trim()
+  // A company without a contact person has empty names (AUT-2994): never show a blank where the company name is known.
+  return `${first} ${last}`.trim() || (company ?? '')
 }

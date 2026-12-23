@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { useWorkshopSearch } from '@/api/workshop'
 import { buildPlannerSearchResults } from './planner-search-results'
 
@@ -21,7 +22,7 @@ export function usePlannerQuickRegisterDuplicates(queries: string[]): string[] {
     buildPlannerSearchResults(useWorkshopSearch(live(second)).data),
   ]
   const labels = hits.flatMap(({ customers, vehicles }) => [
-    ...customers.map(({ customer }) => `${customer.first_name} ${customer.last_name}`.trim()),
+    ...customers.map(({ customer }) => formatCustomerName(customer)),
     ...vehicles.map((v) => [v.plate, `${v.make} ${v.model}`.trim()].filter(Boolean).join(' · ')),
   ])
   return [...new Set(labels)]

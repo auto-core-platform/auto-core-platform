@@ -73,6 +73,21 @@ describe('invoice-snapshot-v2.helpers', () => {
       ]);
     });
 
+    it('does not require a contact person of a company (AUT-2994)', () => {
+      expect(
+        collectCustomerMissingFields({
+          type: CustomerType.COMPANY,
+          company_name: 'Muster GmbH',
+          first_name: '',
+          last_name: '',
+          address_street: 'Hauptstrasse 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+        }),
+      ).toEqual([]);
+    });
+
     it('returns missing company_name when COMPANY customer lacks company_name', () => {
       const customer = {
         type: CustomerType.COMPANY,

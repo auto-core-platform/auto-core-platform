@@ -128,3 +128,19 @@ describe('buildEmailGreeting', () => {
     },
   );
 });
+
+describe('a company without a contact person (AUT-2994)', () => {
+  const company = {
+    type: 'COMPANY' as const,
+    company_name: 'Muster Taxi KG',
+    first_name: '',
+    last_name: '',
+  };
+
+  it('is addressed by the company name once, with the neutral greeting', () => {
+    expect(buildRecipientName(company, 'de')).toBe('Muster Taxi KG');
+    expect(buildLetterGreeting(company, 'de')).toBe(
+      'Sehr geehrte Damen und Herren',
+    );
+  });
+});

@@ -15,6 +15,7 @@ export type CustomerMatchRow = {
   id: string;
   first_name: string;
   last_name: string;
+  company_name?: string | null;
   email: string | null;
   phone: string | null;
   block_level: string;
@@ -24,10 +25,24 @@ const CUSTOMER_SELECT = {
   id: true,
   first_name: true,
   last_name: true,
+  company_name: true,
   email: true,
   phone: true,
   block_level: true,
 } as const;
+
+/** A company without a contact person (AUT-2994) is offered under its company name, never as a blank entry. */
+export function candidateNames(c: {
+  first_name: string;
+  last_name: string;
+  company_name?: string | null;
+}) {
+  return {
+    firstName: c.first_name,
+    lastName:
+      c.first_name || c.last_name ? c.last_name : (c.company_name ?? ''),
+  };
+}
 
 export function splitName(name: string): { first: string; last: string } {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -125,8 +140,7 @@ export async function findVehicleByPlate(
 function toCustomerDto(c: CustomerMatchRow) {
   return {
     id: c.id,
-    firstName: c.first_name,
-    lastName: c.last_name,
+    ...candidateNames(c),
     email: c.email,
     phone: c.phone,
     blockLevel: c.block_level,
