@@ -1,5 +1,6 @@
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { SortingState } from '@tanstack/react-table'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -23,8 +24,8 @@ const columns: ColumnDef<Row>[] = [
 ]
 const rowsOf = (from: number, to: number): Row[] => Array.from({ length: to - from + 1 }, (_, i) => ({ id: `r${from + i}`, name: `RE-${from + i}` }))
 
-function renderTable(exportAllRows: DataTableExportAll<Row> | undefined, pageCount: number) {
-  return render(
+function tableOf(exportAllRows: DataTableExportAll<Row> | undefined, pageCount: number, sorting: SortingState = []) {
+  return (
     <MemoryRouter>
       <DataTable
         columns={columns}
@@ -32,15 +33,17 @@ function renderTable(exportAllRows: DataTableExportAll<Row> | undefined, pageCou
         pageCount={pageCount}
         columnFilters={[]}
         setColumnFilters={vi.fn()}
-        sorting={[]}
+        sorting={sorting}
         setSorting={vi.fn()}
         pagination={{ pageIndex: 0, pageSize: 2 }}
         setPagination={vi.fn()}
         exportAllRows={exportAllRows}
       />
-    </MemoryRouter>,
+    </MemoryRouter>
   )
 }
+
+const renderTable = (exportAllRows: DataTableExportAll<Row> | undefined, pageCount: number) => render(tableOf(exportAllRows, pageCount))
 
 const csvLines = () => (vi.mocked(downloadCsv).mock.calls[0]?.[0] ?? '').split(/\r?\n/).filter(Boolean)
 const clickExport = () => fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
@@ -69,6 +72,20 @@ describe('CSV export of a list with several pages', () => {
     renderTable(vi.fn().mockRejectedValue(new Error('boom')), 3)
     clickExport()
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCommon.dataTable.exportCsvFailed))
+    expect(downloadCsv).not.toHaveBeenCalled()
+  })
+
+  it('frees the button and drops the old export when the list changes while it runs (AUT-4023)', async () => {
+    let finish: (result: { rows: Row[]; capped: boolean }) => void = () => {}
+    const exportAllRows = vi.fn(() => new Promise<{ rows: Row[]; capped: boolean }>((resolve) => (finish = resolve)))
+    const { rerender } = renderTable(exportAllRows, 3)
+    clickExport()
+    expect(screen.getByRole('button', { name: deCommon.dataTable.exportingCsv })).toBeDisabled()
+
+    rerender(tableOf(exportAllRows, 3, [{ id: 'name', desc: false }]))
+
+    expect(screen.getByRole('button', { name: deCommon.dataTable.exportCsv })).toBeEnabled()
+    await act(async () => finish({ rows: rowsOf(1, 5), capped: false }))
     expect(downloadCsv).not.toHaveBeenCalled()
   })
 
