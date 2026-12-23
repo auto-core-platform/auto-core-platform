@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AttendanceEventSource,
@@ -13,6 +14,7 @@ describe('HrAttendanceSchedulerService', () => {
   let service: HrAttendanceSchedulerService;
   let systemPrisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     laborEntry: { updateMany: jest.Mock };
     attendanceEvent: {
       groupBy: jest.Mock;
@@ -27,6 +29,7 @@ describe('HrAttendanceSchedulerService', () => {
       $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
         cb(systemPrisma),
       ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       attendanceEvent: {
         groupBy: jest.fn(),
@@ -166,15 +169,18 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: new Date('2026-08-22T14:00:00Z'),
       },
     ]);
-    systemPrisma.attendanceEvent.findFirst
-      .mockResolvedValueOnce({
-        type: AttendanceEventType.PAUSE,
-        occurred_at: new Date('2026-08-22T12:00:00Z'),
-      })
-      .mockResolvedValueOnce({
-        type: AttendanceEventType.DOCTOR,
-        occurred_at: new Date('2026-08-22T14:00:00Z'),
-      });
+    systemPrisma.attendanceEvent.findFirst.mockImplementation(
+      async (args: { where: { employee_id: string } }) =>
+        args.where.employee_id === 'e2'
+          ? {
+              type: AttendanceEventType.PAUSE,
+              occurred_at: new Date('2026-08-22T12:00:00Z'),
+            }
+          : {
+              type: AttendanceEventType.DOCTOR,
+              occurred_at: new Date('2026-08-22T14:00:00Z'),
+            },
+    );
 
     const closeTime = new Date('2026-08-23T05:00:00Z');
     await service.run(closeTime);
@@ -472,6 +478,7 @@ describe('HrAttendanceSchedulerService', () => {
       attendanceEvent: attendanceEventDelegate,
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          $executeRaw: jest.fn(),
           attendanceEvent: attendanceEventDelegate,
           laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
         }),
@@ -600,6 +607,7 @@ describe('HrAttendanceSchedulerService', () => {
         txCalls++;
         const stagedCreates: unknown[] = [];
         const tx = {
+          $executeRaw: systemPrisma.$executeRaw,
           laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
             findFirst: systemPrisma.attendanceEvent.findFirst,
@@ -680,6 +688,7 @@ describe('HrAttendanceSchedulerService', () => {
         // Distinguish e1 vs e2 by checking the create/findFirst argument via a proxy tx
         let currentEmployeeId: string | undefined;
         const tx = {
+          $executeRaw: systemPrisma.$executeRaw,
           laborEntry: systemPrisma.laborEntry,
           attendanceEvent: {
             findFirst: jest.fn(
@@ -702,9 +711,17 @@ describe('HrAttendanceSchedulerService', () => {
       },
     );
 
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     await expect(service.run(closeTime)).resolves.toBe(true);
 
     expect(e1Attempts).toBe(3);
+    expect(logError).toHaveBeenCalledWith(
+      'HR shift-close job: 1 shift(s) stayed open: e1 (tenant tenant-1).',
+    );
+    logError.mockRestore();
     expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledWith({
       data: {
         tenant_id: 'tenant-1',
@@ -714,6 +731,35 @@ describe('HrAttendanceSchedulerService', () => {
         occurred_at: closeTime,
       },
     });
+  });
+
+  it('AUT-3003: a failing employee is logged as error and does not stop the others', async () => {
+    const closeTime = new Date();
+    const openedAt = new Date(closeTime.getTime() - 15 * 3_600_000);
+    const rows = ['e1', 'e2'].map((employee_id) => ({
+      id: `in-${employee_id}`,
+      tenant_id: 'tenant-1',
+      employee_id,
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: openedAt,
+    }));
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue(
+      rows.map((r) => ({ ...r, _max: { occurred_at: openedAt } })),
+    );
+    systemPrisma.attendanceEvent.findMany.mockResolvedValue(rows);
+    systemPrisma.attendanceEvent.findFirst.mockResolvedValue(rows[0]);
+    systemPrisma.$transaction.mockRejectedValueOnce(new Error('broken row'));
+    const logError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    await expect(service.run(closeTime)).rejects.toThrow('broken row');
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledWith(
+      'HR shift-close job: 1 shift(s) stayed open: e1 (tenant tenant-1).',
+    );
+    logError.mockRestore();
   });
 
   it('does not swallow or retry non-retryable transaction errors', async () => {

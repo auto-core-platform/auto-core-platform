@@ -21,6 +21,7 @@ describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -61,6 +62,7 @@ describe('HrAttendanceService', () => {
       $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(prisma),
       ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn(),

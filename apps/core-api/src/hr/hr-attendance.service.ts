@@ -15,6 +15,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
+import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -217,6 +218,7 @@ export class HrAttendanceService {
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, me.id);
           pausedTasks = [];
           const lastEvent = await tx.attendanceEvent.findFirst({
             where: {
@@ -265,7 +267,7 @@ export class HrAttendanceService {
             },
           });
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
@@ -799,6 +801,7 @@ export class HrAttendanceService {
     const event = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
           pausedTasks = [];
           leaveRequestId = null;
           leaveRequestId = await this.requireReasonOnLeaveDay(
@@ -896,7 +899,7 @@ export class HrAttendanceService {
           }
           return created;
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
