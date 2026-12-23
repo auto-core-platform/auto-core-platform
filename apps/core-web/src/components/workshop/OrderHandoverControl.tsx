@@ -6,6 +6,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
+  canHandOverVehicle,
   canRevertVehicleHandover,
   createWorkOrderHandoverActions,
   type WorkOrderHandoverActionContext,
@@ -17,8 +18,8 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { useVehicleHandover, useVehicleHandoverRevert } from './use-vehicle-handover'
 
 /**
- * Header control of a completed order: "Fahrzeug übergeben" while the car is still here, then the handover time
- * with "Übergabe zurücknehmen" (AUT-3750).
+ * Header control of a completed or invoiced order: "Fahrzeug übergeben" while the car is still here, then the handover
+ * time with "Übergabe zurücknehmen" (AUT-3750).
  * "Rechnung offen" is only a note; it never blocks the handover (AUT-2650).
  */
 export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
@@ -38,9 +39,9 @@ export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
   const runContext = useMemo<WorkOrderHandoverActionContext>(
     () => ({
       navigate,
-      page: { handOver: (orderId) => mutate({ orderId, vehicleLabel }), revertHandover },
+      page: { handOver: (orderId) => mutate({ orderId, orderStatus: order.status, vehicleLabel }), revertHandover },
     }),
-    [navigate, mutate, revertHandover, vehicleLabel],
+    [navigate, mutate, order.status, revertHandover, vehicleLabel],
   )
   useRegistryActionParam(actions, record, runContext, access)
 
@@ -65,7 +66,7 @@ export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
       </div>
     )
   }
-  if (order.status !== 'COMPLETED') return null
+  if (!canHandOverVehicle(record)) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="order-handover">
       <RegistryActionButton

@@ -240,6 +240,7 @@
       "assign": "Konto zuordnen",
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "defaultSet": "Standard geändert",
       "deactivated": "Erlösgruppe deaktiviert",
       "activated": "Erlösgruppe aktiviert",
       "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
@@ -257,6 +258,8 @@
       "actions": "Aktionen",
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
+      "setDefault": "Als Standard setzen",
+      "setDefaultAria": "{{name}} als Standard setzen",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
@@ -1826,6 +1829,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "selfBody": "Sie entfernen sich selbst. Kein Zugriff mehr auf {{site}}.",
       "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
