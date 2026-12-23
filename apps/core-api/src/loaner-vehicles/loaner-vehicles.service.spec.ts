@@ -902,6 +902,11 @@ describe('LoanerVehiclesService', () => {
     );
     afterEach(() => setLoanerNowForTests(undefined));
 
+    // The booking period is fixed, so "now" must be too (LOANER_PERIOD_END_IN_PAST).
+    beforeEach(() =>
+      setLoanerNowForTests(new Date('2026-12-21T06:00:00.000Z')),
+    );
+
     function build(order: object | null, existing?: object) {
       const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
       const orderFind = jest.fn().mockResolvedValue(order);
