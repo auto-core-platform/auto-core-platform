@@ -62,7 +62,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 5. `id` = case-sensitive opaque text, 1–128 characters, including leading zeroes; no trimming, numeric conversion or case folding. Each data row has a stable `external_id`, unique within its logical file/entity and company namespace. Child rows have their own IDs. `code` = 1–128 characters; `text` = up to 255 unless a row states otherwise; `multiline` = up to 4,000. Empty optional IDs mean no reference.
 6. `date` = a real Gregorian `YYYY-MM-DD`; timestamp = a real UTC `YYYY-MM-DDTHH:mm:ssZ`. `year` = integer 1900–2100. Booleans are exactly `true` or `false`. Enum tokens are case-sensitive uppercase ACP values. Countries use ISO 3166-1 alpha-2; currency v1 is `EUR`. No locale-formatted numbers, grouping, exponent, NaN, infinity or leading `+`.
 7. `money` = nonnegative decimal with exactly two fraction digits and at most eight integer digits; `qty` = nonnegative decimal with exactly three fraction digits and at most seven integer digits. No negative zero. Quantities/prices/totals use decimal arithmetic, never binary floating point. Rates and unit prices are **net**. Source gross prices and source labor units are converted upstream; never infer VAT or time conversion from a label.
-8. `hours` uses the money lexical shape (two decimal places, nonnegative) but denotes **decimal hours**, not currency. ACP's `standard_aw` currently represents allocated hours. For example, 12 source units at 12 units/hour become `1.00`. The extractor uses the verified source unit basis and rounds half-up to 0.01 hour; record conversion evidence in rehearsal documentation outside the canonical rows. A missing source basis blocks extraction of those times.
+8. `hours` uses the money lexical shape (two decimal places, nonnegative) but denotes **decimal hours**, not currency. Despite its name, the `standard_aw` column holds decimal hours, never AW units. ACP stores AW units, so the import converts: `AW = hours × 60 / minutes per AW` (the make's OEM concern value, else the tenant value, default 6), half-up to 2 decimals (AUT-4338). The dry-run shows the hours and warns below 0.05 h or above 20 h. For example, 12 source units at 12 units/hour become `1.00`. The extractor uses the verified source unit basis and rounds half-up to 0.01 hour; record conversion evidence in rehearsal documentation outside the canonical rows. A missing source basis blocks extraction of those times.
 9. Defaults and lengths here are the canonical validator's bounds; target-domain validation can additionally block an apply. There is no truncation, guessed enum fallback or fabricated required business value. Validation reports filename, logical row number (first data row = 1), external ID, field and stable error code; raw personal data is not copied into general logs.
 
 ## Ownership, references and apply rules
@@ -207,7 +207,7 @@ Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up 
 | make | R text | Plain make name, alias-resolved. |
 | code | R code | Original operation code within that make. |
 | description | R text | Display text. |
-| standard_aw | R hours | Allocated time in decimal hours. |
+| standard_aw | R hours | Allocated time in decimal hours; the import converts it to AW (rule 8). |
 | hourly_rate | R money | Strictly positive net EUR per hour. |
 | internal_cost | O money | Existing operation internal-cost meaning; no automatic rate conversion. |
 | category_name | O text | Exact tenant LaborCategory name; unknown warns and leaves category unset on creation. |
@@ -226,7 +226,7 @@ The configured, immutable make prefix plus original code produces tenant-unique 
 | year_from | O year | Inclusive lower bound; blank unbounded. |
 | year_to | O year | Inclusive upper bound; blank unbounded; if both supplied, from <= to. |
 | engine_code | O text | Optional exact vehicle engine-code qualifier. |
-| standard_aw | R hours | Fitment-specific allocated hours, overrides operation default. |
+| standard_aw | R hours | Fitment-specific allocated hours, converted like the operation time (rule 8); overrides operation default. |
 
 Resolve operation by `(resolved make, original code)` from this bundle or mapped operations. Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
 

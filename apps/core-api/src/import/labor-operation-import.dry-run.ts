@@ -12,6 +12,7 @@ import {
   loadLaborMakeLookup,
   normalizeLaborMakePrefixes,
 } from './labor-operation-make.js';
+import { loadAwMinutesByBrand } from './labor-import-hours.js';
 import {
   normalizeLaborOperationRow,
   planLaborOperationDryRunRow,
@@ -41,24 +42,26 @@ async function loadLaborMatchContext(
   sourceSystem: string,
   options: ImportJobOptions,
 ): Promise<LaborMatchContext> {
-  const [mappings, operations, categories, makeLookup] = await Promise.all([
-    prisma.externalIdMapping.findMany({
-      where: {
-        tenant_id: tenantId,
-        entity_type: ImportEntityType.LABOR_OPERATION,
-        source_system: sourceSystem,
-      },
-    }),
-    prisma.laborOperation.findMany({
-      where: { tenant_id: tenantId },
-      include: { fitments: true },
-    }),
-    prisma.laborCategory.findMany({
-      where: { tenant_id: tenantId, is_active: true },
-      select: { id: true, name: true },
-    }),
-    loadLaborMakeLookup(prisma, tenantId),
-  ]);
+  const [mappings, operations, categories, makeLookup, awMinutesFor] =
+    await Promise.all([
+      prisma.externalIdMapping.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: ImportEntityType.LABOR_OPERATION,
+          source_system: sourceSystem,
+        },
+      }),
+      prisma.laborOperation.findMany({
+        where: { tenant_id: tenantId },
+        include: { fitments: true },
+      }),
+      prisma.laborCategory.findMany({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true, name: true },
+      }),
+      loadLaborMakeLookup(prisma, tenantId),
+      loadAwMinutesByBrand(prisma, tenantId),
+    ]);
 
   const operationByCode = new Map<string, string>();
   const operationById = new Map<string, LaborOperationSnapshot>();
@@ -96,6 +99,7 @@ async function loadLaborMatchContext(
     makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),
     brandIdByMake: makeLookup.brandIdByMake,
     canonicalMakeByKey: makeLookup.canonicalMakeByKey,
+    awMinutesFor,
   };
 }
 

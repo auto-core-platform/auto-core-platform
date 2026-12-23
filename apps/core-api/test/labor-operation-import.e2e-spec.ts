@@ -112,7 +112,8 @@ describe('Labor operation import (e2e)', () => {
     const rows = await rowsOf(job.id);
     expect(rows.map((row) => row.action)).toEqual(['CREATE', 'ERROR', 'ERROR']);
     expect(rows[0].normalized).toMatchObject({
-      standard_aw: 1.5,
+      standard_aw: 15,
+      standard_hours: 1.5,
       hourly_rate: 85,
       internal_cost: 40,
       category_id: categoryId,
@@ -165,7 +166,7 @@ describe('Labor operation import (e2e)', () => {
       category_id: categoryId,
       is_active: true,
     });
-    expect(Number(operations[0].standard_aw)).toBe(1.5);
+    expect(Number(operations[0].standard_aw)).toBe(15);
     expect(Number(operations[0].hourly_rate)).toBe(85);
     expect(Number(operations[0].internal_cost)).toBe(40);
     expect(operations[0].fitments).toEqual([
@@ -256,7 +257,7 @@ describe('Labor operation import (e2e)', () => {
     await applyWithTotals(update, { create: 0, update: 1, skip: 0, error: 0 });
     const operation = await operationById(mapping.entity_id);
     expect(operation.description).toBe('Adjusted synthetic operation');
-    expect(Number(operation.standard_aw)).toBe(2.5);
+    expect(Number(operation.standard_aw)).toBe(25);
     expect(Number(operation.hourly_rate)).toBe(95);
     expect(Number(operation.internal_cost)).toBe(45);
     expect(operation.fitments).toEqual([

@@ -2642,6 +2642,7 @@
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
       },
+      "laborHours": "{{hours}} Std.",
       "rowState": {
         "created": "Angelegt",
         "notCreated": "Nicht angelegt"

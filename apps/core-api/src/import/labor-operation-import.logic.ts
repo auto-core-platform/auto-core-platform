@@ -6,6 +6,11 @@ import {
   canonicalLaborMakeKey,
   resolveLaborMakePrefix,
 } from './labor-operation-make.js';
+import {
+  hoursToAw,
+  unlikelyHoursWarnings,
+  type AwMinutesForBrand,
+} from './labor-import-hours.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -38,6 +43,7 @@ export type LaborMatchContext = {
   brandIdByMake?: Map<string, number>;
   /** Normalised make or alias to the normalised name of its brand. */
   canonicalMakeByKey?: Map<string, string>;
+  awMinutesFor: AwMinutesForBrand;
 };
 
 function cellValue(
@@ -358,13 +364,13 @@ export function normalizeLaborOperationRow(
     return { row: null, issues, warnings };
   }
 
-  const standardAwResult = parseRequiredDecimal(
+  const standardHoursResult = parseRequiredDecimal(
     cellValue(record, mapping, 'standard_aw'),
     'standard_aw',
     IMPORT_ERROR_CODES.INVALID_STANDARD_AW,
-    'standard_aw must be a non-negative number',
+    'standard_aw must be a non-negative number of hours',
   );
-  issues.push(...standardAwResult.issues);
+  issues.push(...standardHoursResult.issues);
 
   const hourlyRateResult = parseRequiredDecimal(
     cellValue(record, mapping, 'hourly_rate'),
@@ -397,6 +403,9 @@ export function normalizeLaborOperationRow(
     return { row: null, issues, warnings };
   }
 
+  const standardHours = standardHoursResult.value as number;
+  warnings.push(...unlikelyHoursWarnings(standardHours));
+
   const categoryName = cellValue(record, mapping, 'category_name') || null;
   const categoryId = resolveLaborCategoryId(categoryName, context, warnings);
 
@@ -404,7 +413,7 @@ export function normalizeLaborOperationRow(
     external_id: externalId,
     code: prefixedCode,
     description,
-    standard_aw: standardAwResult.value as number,
+    standard_hours: standardHours,
     hourly_rate: hourlyRateResult.value as number,
     internal_cost: internalCost,
     category_name: categoryName,
@@ -436,7 +445,7 @@ function buildNormalizedPayload(
     external_id: row.external_id,
     code: row.code,
     description: row.description,
-    standard_aw: row.standard_aw,
+    standard_hours: row.standard_hours,
     hourly_rate: row.hourly_rate,
     internal_cost: row.internal_cost,
     category_id: row.category_id,
@@ -493,6 +502,24 @@ function applyMakeScope(
   // A changed prefix option never re-codes an existing operation.
   payload.code = existing.code;
   return null;
+}
+
+/** Call after the make scope: an operation's own make decides its minutes per AW. */
+function setStandardAw(
+  payload: Record<string, unknown>,
+  row: NormalizedLaborOperationRow,
+  context: LaborMatchContext,
+  entityId: string | null,
+): void {
+  const existing = entityId ? context.operationById.get(entityId) : undefined;
+  const brandId =
+    (payload.make_brand_id as number | null | undefined) ??
+    existing?.make_brand_id ??
+    null;
+  payload.standard_aw = hoursToAw(
+    row.standard_hours,
+    context.awMinutesFor(brandId),
+  );
 }
 
 export function planLaborOperationDryRunRow(
@@ -575,6 +602,7 @@ export function planLaborOperationDryRunRow(
   if (makeConflict) {
     return makeConflict;
   }
+  setStandardAw(payload, row, context, entityId);
   const updateExisting = options.update_existing === true;
 
   if (!entityId) {

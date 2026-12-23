@@ -30,7 +30,7 @@ export const CUSTOMER_CSV: CsvFixture = {
 }
 
 export const LABOR_CSV: CsvFixture = {
-  headers: ['Arbeitswert-Nr', 'AW-Code', 'Beschreibung', 'AW', 'Stundensatz'],
+  headers: ['Arbeitswert-Nr', 'AW-Code', 'Beschreibung', 'Vorgabezeit (Std.)', 'Stundensatz'],
   rows: [['AW-1', 'A1', 'Oelwechsel', 'AW-1', '95']],
 }
 
@@ -77,7 +77,7 @@ export const laborDryRunJob: ImportJob = {
     external_id: 'Arbeitswert-Nr',
     code: 'AW-Code',
     description: 'Beschreibung',
-    standard_aw: 'AW',
+    standard_aw: 'Vorgabezeit (Std.)',
     hourly_rate: 'Stundensatz',
   },
   options: { ...DEFAULT_OPTIONS },

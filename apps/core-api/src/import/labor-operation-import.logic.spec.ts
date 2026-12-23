@@ -29,13 +29,14 @@ function emptyContext() {
     categoryByName: new Map([['mechanik', 'cat-1']]),
     externalIdSeenInFile: new Map<string, number>(),
     codeSeenInFile: new Map<string, number>(),
+    awMinutesFor: () => 6,
   };
 }
 
 const existingWithFitment = {
   code: 'AW-100',
   description: 'Oil change',
-  standard_aw: 1.5,
+  standard_aw: 15,
   hourly_rate: 85,
   internal_cost: null as number | null,
   category_id: 'cat-1' as string | null,
@@ -86,7 +87,7 @@ describe('labor-operation-import.logic', () => {
       external_id: '100',
       code: 'AW-100',
       description: 'Oil change',
-      standard_aw: 1.5,
+      standard_aw: 15,
       hourly_rate: 85,
       internal_cost: null,
       category_id: 'cat-1',

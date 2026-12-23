@@ -125,3 +125,14 @@ describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
     expect(onChange).toHaveBeenCalledWith(1, true)
   })
 })
+
+describe('DataImportDryRunRows labor hours', () => {
+  it('shows the time of labor rows in hours, so a wrong unit is noticed', () => {
+    renderRows('LABOR_OPERATION', [
+      row(1, { standard_hours: 1.5, standard_aw: 15 }),
+      row(2, null),
+    ])
+    expect(screen.getByTestId('dry-run-hours-1').textContent).toBe('1,5 Std.')
+    expect(screen.queryByTestId('dry-run-hours-2')).toBeNull()
+  })
+})

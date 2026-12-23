@@ -274,7 +274,7 @@ describe('ImportService getTemplate (characterization)', () => {
       ],
       [
         ImportEntityType.LABOR_OPERATION,
-        'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\n',
+        'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\n',
         12,
       ],
       [

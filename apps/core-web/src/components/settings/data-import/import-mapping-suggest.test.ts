@@ -61,7 +61,7 @@ describe('import mapping suggest', () => {
         'Arbeitswert-Nr',
         'AW-Code',
         'Beschreibung',
-        'AW',
+        'Vorgabezeit (Std.)',
         'Stundensatz',
         'Kategorie',
         'Marke',
@@ -74,12 +74,18 @@ describe('import mapping suggest', () => {
       external_id: 'Arbeitswert-Nr',
       code: 'AW-Code',
       description: 'Beschreibung',
-      standard_aw: 'AW',
+      standard_aw: 'Vorgabezeit (Std.)',
       hourly_rate: 'Stundensatz',
       category_name: 'Kategorie',
       fitment_make: 'Marke',
       fitment_model: 'Modell',
     })
+  })
+
+  it('does not auto-map an AW column to the time in hours', () => {
+    const mapping = suggestColumnMapping(['AW'], 'LABOR_OPERATION', LABOR_OPERATION_IMPORT_FIELDS)
+
+    expect(mapping.standard_aw).toBeUndefined()
   })
 
   it('auto-suggests supplier price list columns from German supplier CSV', () => {
