@@ -1475,6 +1475,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/consent-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerConsentController_getConsentTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/consent-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerConsentController_recordGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/consent-unsubscribe/{token}": {
         parameters: {
             query?: never;
@@ -12855,6 +12887,41 @@ export interface components {
             /** Format: uuid */
             signature_request_id?: string | null;
             revision: number;
+        };
+        ConsentTextDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            text: string;
+        };
+        ConsentTextsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Null when no privacy declaration is published.
+             */
+            templateVersionId: string | null;
+            textVersion: string | null;
+            texts: components["schemas"]["ConsentTextDto"][];
+        };
+        ConsentGrantPairDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+        };
+        RecordConsentGrantsDto: {
+            /** Format: uuid */
+            controller_legal_entity_id?: string;
+            expected_revision: number;
+            idempotency_key: string;
+            /** Format: uuid */
+            template_version_id: string;
+            grants: components["schemas"]["ConsentGrantPairDto"][];
+        };
+        RecordConsentGrantsResponseDto: {
+            revision: number;
+            recorded: number;
         };
         /** @enum {string} */
         PushPlatform: "IOS" | "ANDROID" | "DESKTOP";
@@ -28588,6 +28655,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunicationEventResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_getConsentTexts: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentTextsResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_recordGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordConsentGrantsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordConsentGrantsResponseDto"];
                 };
             };
         };

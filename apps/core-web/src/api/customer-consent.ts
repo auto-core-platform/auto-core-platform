@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { customerKeys } from './customers'
+import type { components } from './generated/openapi'
+
+export type ConsentTexts = components['schemas']['ConsentTextsResponseDto']
+export type ConsentGrantsPayload = components['schemas']['RecordConsentGrantsDto']
 
 export type CommunicationPreferenceRow = {
   channel: string
@@ -95,8 +99,47 @@ export function useCustomerCommunicationHistory(
   })
 }
 
-export function useRecordCommunicationEvent(customerId: string) {
+function useInvalidateConsent(customerId: string) {
   const queryClient = useQueryClient()
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
+    void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
+    void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+  }
+}
+
+/** Wording and version of the published privacy declaration template; read when the grant dialog opens (AUT-2832). */
+export function useCustomerConsentTexts(customerId: string, controllerLegalEntityId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...consentKeys.all, 'texts', customerId, controllerLegalEntityId ?? null],
+    queryFn: () =>
+      fetchJsonWithAuth<ConsentTexts>(
+        `/api/customers/${customerId}/consent-texts${
+          controllerLegalEntityId ? `?controller_legal_entity_id=${encodeURIComponent(controllerLegalEntityId)}` : ''
+        }`,
+        'Failed to load consent texts',
+      ),
+    enabled,
+    staleTime: 0,
+  })
+}
+
+export function useRecordConsentGrants(customerId: string) {
+  const invalidate = useInvalidateConsent(customerId)
+  return useMutation({
+    mutationKey: [...consentKeys.all, 'record-grants'],
+    mutationFn: (body: ConsentGrantsPayload) =>
+      fetchJsonWithAuth<unknown>(`/api/customers/${customerId}/consent-grants`, 'Failed to record consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRecordCommunicationEvent(customerId: string) {
+  const invalidate = useInvalidateConsent(customerId)
   return useMutation({
     mutationKey: [...consentKeys.all, 'record-event'],
     mutationFn: (body: Record<string, unknown>) =>
@@ -109,10 +152,6 @@ export function useRecordCommunicationEvent(customerId: string) {
           body: JSON.stringify(body),
         },
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
-      void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
-      void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
-    },
+    onSuccess: invalidate,
   })
 }

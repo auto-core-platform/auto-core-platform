@@ -42,8 +42,8 @@ export function openRecordActionDialog(
 }
 
 type RecordTarget = { id: string }
-/** Customer records may carry the email: without one no email consent can be recorded (AUT-2816). */
-type CustomerEmailTarget = RecordTarget & { email?: string | null }
+/** Customer records may carry email and phone: without both no consent can be recorded (AUT-2816, AUT-2832). */
+type CustomerContactTarget = RecordTarget & { email?: string | null; phone?: string | null }
 type RecordAction = EntityActionDefinition<RecordTarget, RecordActionNavigation>
 
 function dialogAction(
@@ -65,9 +65,9 @@ function dialogAction(
   }
 }
 
-/** Records that carry the email field and have none; records without the field are not judged. */
-function lacksEmail(record: CustomerEmailTarget): boolean {
-  return record.email !== undefined && !record.email?.trim()
+/** Records that carry both contact fields and have neither; records without a field are not judged. */
+function lacksContact({ email, phone }: CustomerContactTarget): boolean {
+  return email !== undefined && phone !== undefined && !email?.trim() && !phone?.trim()
 }
 
 const customerPath = ({ id }: RecordTarget) => APP_ROUTE_PATHS.customerDetail.replace(':id', id)
@@ -140,10 +140,10 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     } satisfies RecordAction,
     grant: {
       ...dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
-      isEnabled: (record: CustomerEmailTarget) => !lacksEmail(record),
+      isEnabled: (record: CustomerContactTarget) => !lacksContact(record),
       whenUnavailable: 'disable',
-      unavailableReason: (record: CustomerEmailTarget) => (lacksEmail(record) ? t('consent.noEmail') : undefined),
-    } as EntityActionDefinition<CustomerEmailTarget, RecordActionNavigation>,
+      unavailableReason: (record: CustomerContactTarget) => (lacksContact(record) ? t('consent.noContact') : undefined),
+    } as EntityActionDefinition<CustomerContactTarget, RecordActionNavigation>,
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
   }
 }
