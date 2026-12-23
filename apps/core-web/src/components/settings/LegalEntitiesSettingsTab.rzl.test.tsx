@@ -186,6 +186,45 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     expect(updateMutateAsync.mock.calls[0][0].serializerParams.purchaseExpenseAccount).toBe('5000')
   })
 
+  it.each([
+    ['RZL', 'ACP-RZL-AT-EUR-1'],
+    ['BMD', 'ACP-BMD-AT-EUR-1'],
+  ])('AUT-2898: saves rounding account and Steuercode of an %s profile and clears an emptied one', async (_name, profileCode) => {
+    profileFixture = rzlProfile({ profile_code: profileCode, serializer_params: { roundingSteuercode: '0' } })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    const rounding = deSettings.legalEntities.profile.rounding
+    expect(screen.getByLabelText(rounding.steuercodeLabel)).toHaveValue('0')
+    fireEvent.change(screen.getByLabelText(rounding.accountLabel), { target: { value: '4900' } })
+    fireEvent.change(screen.getByLabelText(rounding.steuercodeLabel), { target: { value: '' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams).toMatchObject({
+      roundingAccount: '4900',
+      roundingSteuercode: null,
+    })
+  })
+
+  it('AUT-2898: a DATEV profile has the rounding account but no Steuercode', () => {
+    profileFixture = rzlProfile({ profile_code: 'ACP-DATEV-DE-EUR-1', serializer_params: { roundingAccount: '4900' } })
+    render(<LegalEntityAccountingProfileForm entity={{ ...atEntity, country_iso: 'DE' }} />)
+
+    const rounding = deSettings.legalEntities.profile.rounding
+    expect(screen.getByLabelText(rounding.accountLabel)).toHaveValue('4900')
+    expect(screen.queryByLabelText(rounding.steuercodeLabel)).not.toBeInTheDocument()
+  })
+
+  it('AUT-2898: focuses the rounding account when a blocker link targets it', () => {
+    window.location.hash = '#profile-rounding-account'
+    try {
+      render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+      expect(screen.getByLabelText(deSettings.legalEntities.profile.rounding.accountLabel)).toHaveFocus()
+    } finally {
+      window.location.hash = ''
+    }
+  })
+
   it('AUT-1310/AUT-2599: shows the accounting system as a selection and no technical details block', () => {
     const profile = deSettings.legalEntities.profile
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)

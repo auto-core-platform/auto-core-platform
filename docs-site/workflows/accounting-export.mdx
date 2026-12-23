@@ -34,7 +34,7 @@ Der Buchhaltungsexport macht aus abgeschlossenen Rechnungen, Gutschriften und ge
 <Tip>
 Der Text auf dem Bildschirm nennt DATEV Buchungsstapel-CSV, weil das das Standardprofil in der Demo-Oberfläche ist. Österreichische Rechtsträger mit **RZL-Export aktiviert** oder BMD-Profil `ACP-BMD-AT-EUR-1` (wenn freigegeben) nutzen denselben Vorschau- und Erzeugen-Flow; Dateiname und Spaltenlayout folgen dem Profil-Code des Rechtsträgers.
 
-Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Hinterlegen Sie über die Schnittstelle zum Buchhaltungsprofil ein Rundungskonto ohne automatische Umsatzsteuer. RZL und BMD benötigen zusätzlich den Steuercode für Buchungen ohne Umsatzsteuer. Fehlt die Zuordnung, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften gesperrt. Negative Rundungsbeträge sperren den Export im aktuellen RZL- und BMD-Format ebenfalls.
+Rundungsdifferenzen aus brutto erfassten Werkstattpreisen erhalten eine eigene Buchungszeile ohne Umsatzsteuer. Tragen Sie unter **Einstellungen → Finanzen → Buchhaltungsexport** im Profil des Rechtsträgers bei **Rundung** ein **Rundungskonto** ohne automatische Umsatzsteuer ein. RZL und BMD benötigen zusätzlich **Steuercode ohne USt**. Fehlt die Angabe, sind Exportläufe mit betroffenen Rechnungen oder Gutschriften mit dem Grund **Rundungskonto fehlt** gesperrt. Negative Rundungsbeträge werden mit umgekehrter Buchungsseite (Soll/Haben) und ohne Minuszeichen exportiert.
 </Tip>
 
 <Warning>

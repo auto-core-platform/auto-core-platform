@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { RoundingAccountFields } from '@/components/settings/rounding-account-fields'
 import { InfoHint } from '@/components/ui/info-hint'
 import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import type { TFunction } from 'i18next'
@@ -315,6 +316,8 @@ type ProfileFormState = {
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
+  roundingAccount: string
+  roundingSteuercode: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -323,6 +326,8 @@ const ACCOUNT_PARAM_KEYS = [
   'purchaseExpenseAccount',
   'stockAdjustmentStockAccount',
   'stockAdjustmentAccount',
+  'roundingAccount',
+  'roundingSteuercode',
 ] as const
 
 /** Splits the account fields this form edits from the stored keys it only passes through. */
@@ -330,7 +335,13 @@ function splitAccountParams(params: AccountingSerializerParams) {
   const rest = { ...params }
   delete rest.rzl
   delete rest.datev
-  const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
+  const accounts = {
+    purchaseExpenseAccount: '',
+    stockAdjustmentStockAccount: '',
+    stockAdjustmentAccount: '',
+    roundingAccount: '',
+    roundingSteuercode: '',
+  }
   for (const key of ACCOUNT_PARAM_KEYS) {
     accounts[key] = params[key] ?? ''
     delete rest[key]
@@ -432,6 +443,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
+    roundingAccount: blankToNull(form.roundingAccount),
+    roundingSteuercode: blankToNull(form.roundingSteuercode),
   }
   if (!isRzl) {
     return form.profileCode === DATEV_PROFILE_CODE
@@ -613,7 +626,7 @@ function buildProfileUpdatePayload(
     mappingRules: form.mappingRules.filter(
       (rule) => rule.revenueAccount.trim().length > 0,
     ),
-    ...(isRzl || form.profileCode === DATEV_PROFILE_CODE
+    ...(findAccountingSystem(form.profileCode)
       ? { serializerParams: buildSerializerParams(form, isRzl) }
       : {}),
   }
@@ -1093,6 +1106,13 @@ export function LegalEntityAccountingProfileForm({
           }
         />
       ) : null}
+
+      <RoundingAccountFields
+        systemCountry={findAccountingSystem(form.profileCode)?.country}
+        account={form.roundingAccount}
+        steuercode={form.roundingSteuercode}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
 
       <StockAdjustmentAccountFields
         profileCode={form.profileCode}
