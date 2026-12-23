@@ -34,7 +34,7 @@ Accounting export turns finalized invoices, credit notes and posted incoming bil
 <Tip>
 The on-screen copy references DATEV Buchungsstapel CSV because that is the default profile in the demo UI. Austrian entities with **RZL export enabled** or **BMD** profile `ACP-BMD-AT-EUR-1` (when released) use the same preview and generate flow; the downloaded filename and column layout follow the entity profile code.
 
-Rounding from VAT-inclusive workshop prices gets a separate booking row without VAT. Set a rounding account without automatic VAT through the accounting profile API. RZL and BMD also require the code for postings without VAT. A missing mapping blocks export runs containing affected invoices or credits. The current RZL and BMD formats also block negative rounding adjustments.
+Rounding from VAT-inclusive workshop prices gets a separate booking row without VAT. Under **Settings → Finance → Accounting export**, enter a **Rounding account** without automatic VAT in the **Rounding** section of the legal entity profile. RZL and BMD also require the **Tax code without VAT**. A missing entry blocks export runs containing affected invoices or credits with the reason **Rounding account missing**. Negative rounding amounts are exported on the opposite debit/credit side, without a minus sign.
 </Tip>
 
 <Warning>
