@@ -295,6 +295,7 @@
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
       "discountTotal": "Total discount",
+      "retrySave": "Save again",
       "createInvoiceBlocked": "Customer block: issuing will be refused",
       "conflict": {
         "title": "Order was changed",
@@ -319,7 +320,12 @@
         "title": "Changes not saved",
         "message": "Your lines are not saved yet.",
         "stay": "Stay here",
-        "discard": "Discard and leave"
+        "discard": "Discard and leave",
+        "line": "Line {{line}}, {{reason}}",
+        "quantityMissing": "Quantity missing",
+        "priceMissing": "Price missing",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Saving failed"
       }
     },
     "create": {

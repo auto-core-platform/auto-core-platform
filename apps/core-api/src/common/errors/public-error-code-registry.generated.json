@@ -1850,6 +1850,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LABOR_FITMENT_OVERLAP": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LEGACY_PDF_PENDING": {
       "public": true,
       "params": []
@@ -1909,6 +1913,15 @@
     "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": {
       "public": true,
       "params": []
+    },
+    "IMPORT_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": [
+        "row",
+        "sku",
+        "unit",
+        "quantity"
+      ]
     },
     "IMPORT_ROW_LIMIT_EXCEEDED": {
       "public": true,

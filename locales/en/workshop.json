@@ -223,6 +223,7 @@
     },
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
+    "bayBookedFrom": "{{bay}} is booked from {{time}}",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
@@ -2452,7 +2453,23 @@
       "notANumber": "Enter a number, e.g. 2.5",
       "tooManyDecimals": "Too many decimal places",
       "tooLarge": "Value too high"
-    }
+    },
+    "timeChoice": {
+      "several": "Choose time",
+      "title": {
+        "SEVERAL_TIMES": "Several times – choose one",
+        "ENGINE_CODE_MISSING": "Engine code missing – choose time"
+      },
+      "general": "General time",
+      "fromYear": "from {{year}}",
+      "toYear": "up to {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Time: vehicle",
+      "GENERAL": "Time: general",
+      "CHOSEN": "Time: chosen"
+    },
+    "addNeedsTime": "Choose a time first"
   },
   "estimateCard": {
     "title": "Estimate",
