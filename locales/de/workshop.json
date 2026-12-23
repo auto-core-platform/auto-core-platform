@@ -1602,6 +1602,11 @@
       "unassignedMechanic": "Ohne Mechaniker",
       "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
+    "openOrders": {
+      "title_one": "Noch offen aus dieser Woche: {{count}} Auftrag · {{hours}}",
+      "title_other": "Noch offen aus dieser Woche: {{count}} Aufträge · {{hours}}",
+      "countedOn": "Zählt am {{date}} mit"
+    },
     "dayView": {
       "days": "Tage der Woche"
     },
@@ -3593,6 +3598,9 @@
     "templates": {
       "workshopToday": "Heute geplant",
       "workshopReady": "Fertig zur Abholung",
+      "workshopPickupToday": "Abholung heute zugesagt",
+      "workshopEstimatePending": "KVA wartet auf Antwort",
+      "workshopWaiting": "Wartet (Teile/Kunde)",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",
