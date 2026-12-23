@@ -71,7 +71,7 @@ describe('Pickerl hide (AUT-1810)', () => {
     const active = mapPickerlDueRow(vehicle, '—')
     const hidden = { ...active, hidden: { reason: 'DEREGISTERED', note: null, hiddenAt: '', hiddenBy: null } } as never
 
-    const activeActions = pickerlRowContextActions({ row: active, t, onRecordContact: vi.fn(), onHide, onUnhide })
+    const activeActions = pickerlRowContextActions({ row: active, t, onRecordContact: vi.fn(), onHide, onUnhide, planHref: null, onPlan: vi.fn() })
     expect(activeActions.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.vehiclePickerlContact,
       ENTITY_ACTION_IDS.vehiclePickerlHide,
@@ -79,7 +79,7 @@ describe('Pickerl hide (AUT-1810)', () => {
     activeActions[1].onClick(active)
     expect(onHide).toHaveBeenCalledWith(active)
 
-    const hiddenActions = pickerlRowContextActions({ row: hidden, t, onRecordContact: vi.fn(), onHide, onUnhide })
+    const hiddenActions = pickerlRowContextActions({ row: hidden, t, onRecordContact: vi.fn(), onHide, onUnhide, planHref: null, onPlan: vi.fn() })
     expect(hiddenActions.map((action) => action.id)).toEqual([ENTITY_ACTION_IDS.vehiclePickerlUnhide])
     hiddenActions[0].onClick(active)
     expect(onUnhide).toHaveBeenCalledWith('v1')

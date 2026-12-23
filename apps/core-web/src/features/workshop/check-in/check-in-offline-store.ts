@@ -44,7 +44,7 @@ export type MechanicNoteDraftRecord = {
   lastLocalSavedAt: number
 }
 
-export type CheckInQueuedPhotoStatus = 'queued' | 'uploading' | 'failed'
+export type CheckInQueuedPhotoStatus = 'queued' | 'uploading' | 'failed' | 'rejected'
 
 export type CheckInQueuedPhotoRecord = {
   clientUploadId: string

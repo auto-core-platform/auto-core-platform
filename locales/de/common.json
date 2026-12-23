@@ -178,6 +178,8 @@
     "groupByRequired": "Bitte wählen Sie ein Feld für „Gruppieren nach“.",
     "sumColumnRequired": "Bitte wählen Sie eine Spalte für die Summe.",
     "widgetAdded": "Widget zum Dashboard hinzugefügt.",
+    "widgetAddedToast": "Widget hinzugefügt",
+    "widgetPositionName": "{{name}} (Position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} Widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",

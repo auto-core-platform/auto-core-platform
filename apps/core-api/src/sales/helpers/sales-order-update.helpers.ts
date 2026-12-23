@@ -24,6 +24,11 @@ import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
 } from './sales-tenant-validation.helpers.js';
+import {
+  SALES_ORDER_CANCELLED_CODE,
+  SALES_ORDER_CANCELLED_MESSAGE,
+  SALES_ORDER_CLOSED_STATUSES,
+} from './sales-order-cancel.helpers.js';
 import { assertSalesOrderVersionCurrent } from './sales-order-stale.helpers.js';
 
 export const SALES_ORDER_NEXT_STATUS: Record<
@@ -35,6 +40,8 @@ export const SALES_ORDER_NEXT_STATUS: Record<
   [SalesOrderStatus.IN_PROGRESS]: [SalesOrderStatus.COMPLETED],
   [SalesOrderStatus.COMPLETED]: [SalesOrderStatus.INVOICED],
   [SalesOrderStatus.INVOICED]: [],
+  // Reached only through the cancel endpoint, which needs a reason and returns the picks.
+  [SalesOrderStatus.CANCELLED]: [],
 };
 
 export type SalesOrderItemCreateData = {
@@ -89,7 +96,14 @@ export function touchesSalesOrderContent(
   );
 }
 
-/** Once invoiced (or linked to an invoice), only notes may change: items, customer and vehicle are frozen. */
+function cancelledLockedConflict(): ConflictException {
+  return new ConflictException({
+    code: SALES_ORDER_CANCELLED_CODE,
+    message: SALES_ORDER_CANCELLED_MESSAGE,
+  });
+}
+
+/** Once cancelled, invoiced or linked to an invoice, only notes may change: items, customer and vehicle are frozen. */
 export function assertSalesOrderContentEditable(
   order: {
     status: SalesOrderStatus;
@@ -103,8 +117,11 @@ export function assertSalesOrderContentEditable(
     vehicle_id?: string;
   },
 ): void {
-  const locked = order.status === SalesOrderStatus.INVOICED || !!order.invoice;
-  if (locked && touchesSalesOrderContent(order, dto)) {
+  if (!touchesSalesOrderContent(order, dto)) return;
+  if (order.status === SalesOrderStatus.CANCELLED) {
+    throw cancelledLockedConflict();
+  }
+  if (order.status === SalesOrderStatus.INVOICED || !!order.invoice) {
     throw invoicedLockedConflict();
   }
 }
@@ -478,6 +495,22 @@ export async function reconcileSalesOrderItems(
   }
 }
 
+/** Names why a content write found no open order: it was cancelled or invoiced meanwhile. */
+async function closedOrderConflict(
+  tx: Prisma.TransactionClient,
+  id: string,
+  tenantId: string,
+  siteId: string,
+): Promise<ConflictException> {
+  const current = await tx.salesOrder.findFirst({
+    where: { id, tenant_id: tenantId, site_id: siteId },
+    select: { status: true },
+  });
+  return current?.status === SalesOrderStatus.CANCELLED
+    ? cancelledLockedConflict()
+    : invoicedLockedConflict();
+}
+
 export async function persistSalesOrderUpdate(
   tx: Prisma.TransactionClient,
   params: {
@@ -494,7 +527,10 @@ export async function persistSalesOrderUpdate(
 ): Promise<void> {
   // Re-checked on the row itself: an invoice created after the pre-check must not see its order change.
   const notInvoiced: Prisma.SalesOrderWhereInput = params.touchesContent
-    ? { status: { not: SalesOrderStatus.INVOICED }, invoice: { is: null } }
+    ? {
+        status: { notIn: SALES_ORDER_CLOSED_STATUSES },
+        invoice: { is: null },
+      }
     : {};
   const statusChanging =
     params.nextStatus !== undefined &&
@@ -540,7 +576,17 @@ export async function persistSalesOrderUpdate(
         'Sales order state or site changed concurrently. Please refresh.',
       );
     }
-    if (params.touchesContent) throw invoicedLockedConflict();
+    if (params.touchesContent) {
+      throw await closedOrderConflict(
+        tx,
+        params.id,
+        params.tenantId,
+        assertPersistedSiteId(
+          params.currentSiteId,
+          'Sales order site ownership is required',
+        ),
+      );
+    }
     throw new NotFoundException('Sales order not found');
   }
 }

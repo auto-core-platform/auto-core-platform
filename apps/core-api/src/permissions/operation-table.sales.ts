@@ -119,6 +119,9 @@ export const SALES_OPERATIONS: OperationTable = {
   'SalesOrderController.update': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'SalesOrderController.cancel': op('sales.order.update', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'SalesOrderController.releasePicks': op(
     'sales.order.update',
     BACK_OFFICE,
@@ -464,6 +467,18 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerController.remove': op('customer.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),
+  // A merge removes one of the two records: same right as deleting a customer (AUT-2821).
+  'CustomerMergeController.preview': op(
+    'customer.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerMergeController.merge': op(
+    'customer.delete',
+    BACK_OFFICE,
+    'tenant',
+    ['business_state'],
+  ),
   'CustomerController.art15Export': op(
     'customer.gdpr_export',
     ADMINS,

@@ -1686,6 +1686,86 @@ test('AUT-636: TYRE_SET wizard step shows returned-history option and localized 
   })
 })
 
+test('AUT-3474: vehicle dry run reports unreadable, negative and decimal mileage with the field name (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const flowErrors = trackFlowErrors(page)
+  const failedImportCalls: string[] = []
+  page.on('response', (res) => {
+    if (res.url().includes('/api/imports') && res.status() >= 400 && !res.url().includes('mapping-profiles')) {
+      failedImportCalls.push(`${res.status()} ${res.url()}`)
+    }
+  })
+  await installSettingsShellMocks(page)
+  const mileageError = { code: 'IMPORT_MILEAGE_INVALID', field: 'mileage', message: 'Invalid mileage' }
+  const csv = Buffer.from(
+    'Fahrzeug-Nr;Marke;Modell;Baujahr;Kilometerstand\nV-1;VW;Golf;2020;abc\nV-2;VW;Golf;2020;-50\nV-3;VW;Golf;2020;1250,5\n',
+    'utf8',
+  )
+  const fields = [
+    { key: 'external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'make', label_de: 'Marke', required: true },
+    { key: 'model', label_de: 'Modell', required: true },
+    { key: 'year', label_de: 'Baujahr', required: true },
+    { key: 'mileage', label_de: 'Kilometerstand', required: false },
+  ]
+  const job = createMockImportJob({
+    entity_type: 'VEHICLE',
+    file_sha256: createHash('sha256').update(csv).digest('hex'),
+    mapping: Object.fromEntries(fields.map((field) => [field.key, field.label_de])),
+    totals: { rows: 3, create: 0, update: 0, skip: 0, error: 3 },
+  })
+  await installImportMocks(page, { job })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}/rows`), (route) =>
+    route.fulfill({
+      json: {
+        data: [1, 2, 3].map((rowNo) => ({
+          row_no: rowNo,
+          external_id: `V-${rowNo}`,
+          action: 'ERROR',
+          entity_id: null,
+          errors: [mileageError],
+          warnings: [],
+        })),
+        meta: { total: 3, page: 1, limit: 200 },
+      },
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+    route.fulfill({
+      json: {
+        data: [{ entity_type: 'VEHICLE', wizard: true, required_fields: ['external_id', 'make', 'model', 'year'] }],
+      },
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/VEHICLE'), (route) =>
+    route.fulfill({ json: { entity_type: 'VEHICLE', fields, csv: 'Fahrzeug-Nr;Marke;Modell;Baujahr;Kilometerstand\n' } }),
+  )
+
+  await page.goto('/settings/data-import')
+  await page.locator('#import-entity').click()
+  await page.getByRole('option', { name: 'Fahrzeug', exact: true }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).first().click()
+  await page.setInputFiles('#import-file', {
+    name: 'vehicles.csv',
+    mimeType: 'text/csv',
+    buffer: csv,
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+  const messages = page.getByText(deErrors.codes.IMPORT_MILEAGE_INVALID)
+  await expect(messages).toHaveCount(3)
+  await expect(messages.first()).toContainText('(Kilometerstand)')
+  await expect(page.getByText(DE_SETTINGS.dataImport.dryRun.stale.title)).toHaveCount(0)
+  await messages.first().scrollIntoViewIfNeeded()
+  await testInfo.attach('vehicle-import-mileage-invalid-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  expect(flowErrors.consoleErrors).toEqual([])
+  expect(failedImportCalls).toEqual([])
+})
+
 test.describe('AUT-3479: vehicle import with a value out of range (375px)', () => {
   const dryRunText = DE_SETTINGS.dataImport.dryRun
 
