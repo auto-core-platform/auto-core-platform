@@ -17966,6 +17966,7 @@ export interface components {
             id?: string;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
+            /** @description Empty only for an existing line stored without a number (open part request). */
             itemNo: string;
             description: string;
             /**

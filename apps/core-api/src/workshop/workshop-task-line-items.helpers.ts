@@ -187,6 +187,7 @@ export async function validateSubmittedLineItemIds(
         unit_price: true,
         part_execution_status: true,
         catalog_item_id: true,
+        item_no: true,
       },
     })) ?? [];
 
@@ -260,6 +261,24 @@ export function assertSubmittedQuantitiesPositive(
 ): void {
   if (dto.items.some((item) => item.qty < 0.001)) {
     throw new BadRequestException('qty must not be less than 0.001');
+  }
+}
+
+/** The DTO lets an existing line pass without a number; only a line stored that way may keep it empty. */
+export function assertEmptyItemNoUnchanged(
+  existingItems: Array<{ id: string; item_no: string }>,
+  dto: ReplaceWorkshopTaskLineItemsDto,
+): void {
+  const storedWithout = new Set(
+    existingItems.filter((item) => item.item_no === '').map((item) => item.id),
+  );
+  const refused = dto.items.findIndex(
+    (item) => item.itemNo === '' && !storedWithout.has(item.id ?? ''),
+  );
+  if (refused >= 0) {
+    throw new BadRequestException([
+      `items.${refused}.itemNo should not be empty`,
+    ]);
   }
 }
 

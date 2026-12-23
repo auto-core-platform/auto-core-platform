@@ -15,6 +15,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -40,7 +41,13 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsEnum(WorkshopLineItemType)
   type!: WorkshopLineItemType;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Empty only for an existing line stored without a number (open part request).',
+  })
+  @ValidateIf((line: { id?: string; itemNo?: unknown }) =>
+    Boolean(!line.id || line.itemNo !== ''),
+  )
   @IsString()
   @IsNotEmpty()
   itemNo!: string;

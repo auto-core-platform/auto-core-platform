@@ -57633,7 +57633,8 @@
             ]
           },
           "itemNo": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty only for an existing line stored without a number (open part request)."
           },
           "description": {
             "type": "string"
