@@ -322,6 +322,7 @@ describe('toMcpNumberRanges', () => {
       estimateYear: 2026,
       invoice: { current: 41 },
       creditNote: { current: 2 },
+      creditNotePrefix: 'CN-{YYYY}-',
       workshopEstimate: { current: 9 },
       finance,
     });

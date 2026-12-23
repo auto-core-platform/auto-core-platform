@@ -14,6 +14,17 @@ const PREFIX_LITERAL_PATTERN = /^[A-Za-z0-9\-_/.]*$/;
  * characters other than letters, digits and `- _ / .` (besides the `{YYYY}` placeholder).
  */
 export function normalizeInvoicePrefix(prefix: string): string {
+  return normalizeNumberPrefix(prefix, {
+    code: INVOICE_PREFIX_INVALID_CODE,
+    field: 'invoice_prefix',
+  });
+}
+
+/** The shared prefix rule of the invoice and credit note series. */
+export function normalizeNumberPrefix(
+  prefix: string,
+  rejection: { code: string; field: string },
+): string {
   const trimmed = prefix.trim();
   const literal = trimmed.replaceAll(YEAR_PLACEHOLDER, '');
   const valid =
@@ -22,9 +33,8 @@ export function normalizeInvoicePrefix(prefix: string): string {
     PREFIX_LITERAL_PATTERN.test(literal);
   if (!valid) {
     throw new BadRequestException({
-      code: INVOICE_PREFIX_INVALID_CODE,
-      message:
-        'invoice_prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+      code: rejection.code,
+      message: `${rejection.field} must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.`,
     });
   }
   return trimmed;

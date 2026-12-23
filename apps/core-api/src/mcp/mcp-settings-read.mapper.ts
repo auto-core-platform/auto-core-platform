@@ -1,3 +1,4 @@
+import { DEFAULT_CREDIT_NOTE_PREFIX } from '../finance/legal-entity-finance-settings.helpers.js';
 import type { LegalEntityCountry } from '@prisma/client';
 import {
   buildRequiredSourceCategories,
@@ -229,6 +230,8 @@ export function toMcpNumberRanges(input: {
   estimateYear: number;
   invoice: McpSequenceRecord | null;
   creditNote: McpSequenceRecord | null;
+  /** Credit note prefix of the legal entity (AUT-2948); the default when it has no settings yet. */
+  creditNotePrefix?: string;
   workshopEstimate: McpSequenceRecord | null;
   finance: McpFinanceCounterRecord | null;
 }): McpNumberRange[] {
@@ -260,7 +263,15 @@ export function toMcpNumberRanges(input: {
 
   return [
     yearly('invoice', 'RE-', input.calendarYear, input.invoice),
-    yearly('credit_note', 'CN-', input.calendarYear, input.creditNote),
+    {
+      document: 'credit_note',
+      year: input.calendarYear,
+      prefix: resolvePrefixYear(
+        input.creditNotePrefix ?? DEFAULT_CREDIT_NOTE_PREFIX,
+        input.calendarYear,
+      ),
+      next_number: (input.creditNote?.current ?? 0) + 1,
+    },
     yearly(
       'workshop_estimate',
       'KV-',

@@ -39,6 +39,21 @@ export class FinanceSettingsResponseDto {
   @ApiProperty()
   invoice_prefix!: string;
 
+  @ApiProperty({ required: false, description: 'Absent without legal entity.' })
+  credit_note_prefix?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Next credit note number of a prefix with {YYYY}.',
+  })
+  next_credit_note_number?: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Next credit note number of a prefix without {YYYY}.',
+  })
+  next_credit_note_number_without_year?: number;
+
   @ApiProperty()
   next_sales_order_number!: number;
 

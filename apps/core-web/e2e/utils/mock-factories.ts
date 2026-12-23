@@ -565,6 +565,9 @@ type MockFinanceSettings = {
   lock_date: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
+  credit_note_prefix?: string;
+  next_credit_note_number?: number;
+  next_credit_note_number_without_year?: number;
 };
 
 export const createMockFinanceSettings = (

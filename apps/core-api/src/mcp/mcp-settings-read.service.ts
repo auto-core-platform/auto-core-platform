@@ -286,6 +286,7 @@ export class McpSettingsReadService {
       creditNote,
       workshopEstimate,
       finance,
+      entitySettings,
     ] = await Promise.all([
       this.prisma.legalEntityAccountingProfile.findFirst({
         where: { tenant_id: tenantId, legal_entity_id: entity.id },
@@ -306,7 +307,11 @@ export class McpSettingsReadService {
         select: { current: true },
       }),
       this.prisma.creditNoteSequence.findFirst({
-        where: { tenant_id: tenantId, year: calendarYear },
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: entity.id,
+          year: calendarYear,
+        },
         select: { current: true },
       }),
       this.prisma.workshopEstimateSequence.findFirst({
@@ -316,6 +321,10 @@ export class McpSettingsReadService {
       this.prisma.financeSettings.findFirst({
         where: { tenant_id: tenantId },
         select: FINANCE_COUNTER_SELECT,
+      }),
+      this.prisma.legalEntityFinanceSettings.findFirst({
+        where: { tenant_id: tenantId, legal_entity_id: entity.id },
+        select: { credit_note_prefix: true },
       }),
     ]);
 
@@ -331,6 +340,7 @@ export class McpSettingsReadService {
         estimateYear,
         invoice,
         creditNote,
+        creditNotePrefix: entitySettings?.credit_note_prefix,
         workshopEstimate,
         finance,
       }),

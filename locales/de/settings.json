@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
       "prefixPlaceholder": "RE-{YYYY}-",
-      "nextNumberTooHigh": "Höchstens 999999999."
+      "nextNumberTooHigh": "Höchstens 999999999.",
+      "creditNotePrefix": "Gutschrift-Nummernkreis",
+      "creditNotePrefixHintLabel": "Hinweis zum Gutschrift-Präfix",
+      "creditNotePrefixHint": "Eigenes Präfix je Firma. {YYYY} = laufendes Jahr; die Nummer zählt weiter.",
+      "creditNotePreview": "Nächste Gutschrift: {{number}}"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {

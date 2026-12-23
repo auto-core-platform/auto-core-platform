@@ -6,6 +6,7 @@ import {
   IsDateString,
   Min,
   Max,
+  MaxLength,
   ValidateIf,
   IsNumber,
 } from 'class-validator';
@@ -42,6 +43,14 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsString()
   invoice_prefix?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-2948: credit note number prefix of the legal entity.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  credit_note_prefix?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
