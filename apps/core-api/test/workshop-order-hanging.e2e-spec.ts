@@ -79,13 +79,23 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
           title: number,
         },
       });
+      // The database allows PENDING_PICK only on a part linked to the catalogue.
+      const part = await db.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: number,
+          name: number,
+          retail_price: 10,
+        },
+      });
       await db.workshopTaskLineItem.create({
         data: {
           tenant_id: tenantId,
           workshop_task_id: task.id,
           type: 'PART',
           part_execution_status: 'PENDING_PICK',
-          item_no: number,
+          catalog_item_id: part.id,
+          item_no: part.sku,
           description: number,
           quantity: 1,
           unit_price: 10,
