@@ -82,7 +82,8 @@ export class AgentSupervisionTriageSummaryResponseDto {
   count!: number;
 
   @ApiProperty({
-    description: 'Pending proposals among them that expire today (Europe/Vienna).',
+    description:
+      'Pending proposals among them that expire today (Europe/Vienna).',
   })
   expires_today_count!: number;
 }
