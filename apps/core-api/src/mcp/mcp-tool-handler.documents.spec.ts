@@ -8,6 +8,7 @@ import {
   type McpToolCallContext,
 } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const RECORD_ID = '00000000-0000-4000-8000-0000000000f1';
 const DOCUMENT_ID = `invoice:${RECORD_ID}`;
@@ -88,6 +89,7 @@ describe('McpToolHandlerService documents and history reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       readTools,
+      passThroughCostVisibility,
     );
   });
 

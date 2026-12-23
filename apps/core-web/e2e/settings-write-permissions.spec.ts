@@ -93,6 +93,8 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
   test('ACCOUNTING sees none of the six tabs, requests none of their data and is sent back to the overview', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const gatedRequests: string[] = [];
+    // The app prefetches the list pages when idle, and each `goto` below would cancel that. Data saver turns the prefetch off.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }));
     await openAs(page, 'ACCOUNTING', '/settings', gatedRequests);
     for (const route of GATED_ROUTES) {
       await expect(page.locator(`a[href="/settings/${route}"]`)).toHaveCount(0);
@@ -100,9 +102,10 @@ test.describe('Settings tabs follow read and write permissions (AUT-2142)', () =
     for (const route of GATED_ROUTES) {
       await page.goto(`/settings/${route}`);
       await expect(page).toHaveURL(/\/settings$/);
+      // Let the page finish loading: the next `goto` cancels whatever is still on its way.
+      await expect(page.getByText(DE_SETTINGS.page.sectionRestricted).first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
     }
-    await expect(page.getByText(DE_SETTINGS.page.sectionRestricted).first()).toBeVisible();
-    await page.waitForLoadState('networkidle');
     expect(gatedRequests).toEqual([]);
     expect(errors).toEqual([]);
     await testInfo.attach('settings-accounting-no-workshop-tabs-de', {

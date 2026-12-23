@@ -109,6 +109,25 @@ describe('generateInvoiceNumber', () => {
     expect(result).toBe('RE-2026-0001');
   });
 
+  // AUT-3468: the counter of a circle without year knows nothing about issued numbers
+  it('rejects a taken number with its own code and the next free one', async () => {
+    const { tx } = createFinanceFakeTx({
+      entities: [{ id: 'le-1' }],
+      entityRows: [{ legal_entity_id: 'le-1', invoice_prefix: 'RE-2026-' }],
+      invoiceNumbers: ['RE-2026-0001', 'RE-2026-0002'],
+    });
+
+    await expect(generateInvoiceNumber(tx, 'tenant-1')).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        takenNumber: 'RE-2026-0001',
+        nextFreeNumber: '3',
+        legalEntityId: 'le-1',
+      },
+    });
+  });
+
   // AUT-1651: two legal entities of one tenant
   describe('per legal entity (AUT-1651)', () => {
     function twoEntityTx() {

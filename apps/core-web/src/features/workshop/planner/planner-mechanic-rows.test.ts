@@ -30,8 +30,25 @@ describe('planner mechanic rows', () => {
 
   it('sums planned hours clipped to the day', () => {
     const day = Date.parse('2026-12-07T09:00:00.000Z')
-    expect(plannedHours([booking({})], Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(2.5)
-    expect(plannedHours([booking({ occupancyKind: 'UNSCHEDULED_ON_FLOOR' })], Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(0)
-    expect(plannedHours([booking({})], day, Date.parse('2026-12-08T00:00:00.000Z'))).toBe(1.5)
+    expect(plannedHours([booking({})], 'none', Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(2.5)
+    expect(plannedHours([booking({ occupancyKind: 'UNSCHEDULED_ON_FLOOR' })], 'none', Date.parse('2026-12-07T00:00:00.000Z'), Date.parse('2026-12-08T00:00:00.000Z'))).toBe(0)
+    expect(plannedHours([booking({})], 'none', day, Date.parse('2026-12-08T00:00:00.000Z'))).toBe(1.5)
+  })
+
+  it('gives each task mechanic their share of a split booking and adds their row (AUT-3748)', () => {
+    const split = booking({
+      mechanicId: 'm1',
+      mechanicName: 'Lukas Hofer',
+      mechanicShares: [
+        { mechanicId: 'm1', mechanicName: 'Lukas Hofer', share: 0.6 },
+        { mechanicId: 'm2', mechanicName: 'Florian Brandl', share: 0.4 },
+      ],
+    })
+    const from = Date.parse('2026-12-07T00:00:00.000Z')
+    const to = Date.parse('2026-12-08T00:00:00.000Z')
+    expect(plannedHours([split], 'm1', from, to)).toBe(1.5)
+    expect(plannedHours([split], 'm2', from, to)).toBe(1)
+    expect(plannedHours([split], 'none', from, to)).toBe(0)
+    expect(buildMechanicRows([], [split]).map((row) => row.name)).toEqual(['Lukas Hofer', 'Florian Brandl'])
   })
 })

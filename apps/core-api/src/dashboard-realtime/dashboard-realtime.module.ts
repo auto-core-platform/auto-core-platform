@@ -21,6 +21,11 @@ import {
       useExisting: DashboardRealtimeService,
     },
   ],
-  exports: [DashboardRealtimeService, EstimateRealtimeService],
+  exports: [
+    DashboardRealtimeService,
+    EstimateRealtimeService,
+    // AUT-3221: AuthSessionService injects by token; without this export a tenant switch emitted nothing.
+    DASHBOARD_REALTIME_SERVICE_TOKEN,
+  ],
 })
 export class DashboardRealtimeModule {}

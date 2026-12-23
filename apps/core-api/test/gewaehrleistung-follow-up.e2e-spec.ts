@@ -534,4 +534,102 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       expect(await rowOf(saleId, 'ACTIVE')).toBeUndefined();
     });
   });
+
+  describe('across sites (AUT-3658)', () => {
+    let grazSiteId: string;
+    let grazSaleId: string;
+    let foreignSaleId: string;
+    let advisorToken: string;
+
+    beforeAll(async () => {
+      const scoped = createTenantAwarePrisma(prisma, tenantId);
+      const { legal_entity_id } = await scoped.site.findFirstOrThrow({
+        where: { id: siteId, tenant_id: tenantId },
+        select: { legal_entity_id: true },
+      });
+      const createSite = async (code: string) =>
+        (
+          await scoped.site.create({
+            data: {
+              tenant_id: tenantId,
+              legal_entity_id,
+              code,
+              name: code,
+            },
+          })
+        ).id;
+      grazSiteId = await createSite('GRZ');
+      // The advisor has no membership on this site.
+      const foreignSiteId = await createSite('LNZ');
+      grazSaleId = await seedSale(tenantId, grazSiteId, 4);
+      foreignSaleId = await seedSale(tenantId, foreignSiteId, 5);
+
+      const uid = `e2e-advisor-follow-up-${Date.now()}`;
+      const advisor = await prisma.user.create({
+        data: { firebaseUid: uid, email: `${uid}@test.local` },
+      });
+      await seedTestTenantMember(prisma, {
+        tenantId,
+        userId: advisor.id,
+        role: 'SALES',
+      });
+      for (const site_id of [siteId, grazSiteId]) {
+        await scoped.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: advisor.id,
+            site_id,
+            is_active: true,
+          },
+        });
+      }
+      await prisma.user.update({
+        where: { id: advisor.id },
+        data: { active_site_id: siteId },
+      });
+      advisorToken = app.get(AuthService).createTestToken({
+        sub: uid,
+        email: advisor.email,
+        tenantId,
+        role: 'SALES',
+      });
+    });
+
+    const historyOf = (saleId: string) =>
+      request(app.getHttpServer())
+        .get(
+          `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleId}`,
+        )
+        .set('Authorization', `Bearer ${advisorToken}`);
+
+    it('records and reads a sale of another authorized site while the active site is MAIN', async () => {
+      const listed = (await list('&siteId=ALL', advisorToken)).body
+        .data as Row[];
+      expect(listed.map((r) => r.id)).toContain(grazSaleId);
+      const selected = (await list(`&siteId=${grazSiteId}`, advisorToken)).body
+        .data as Row[];
+      expect(selected.map((r) => r.id)).toEqual([grazSaleId]);
+
+      await historyOf(grazSaleId).expect(200, { data: [] });
+      await record(
+        { subject_id: grazSaleId, outcome: 'NO_ANSWER', note: 'Graz' },
+        advisorToken,
+      ).expect(201);
+      const history = await historyOf(grazSaleId).expect(200);
+      expect(history.body.data).toHaveLength(1);
+      expect(history.body.data[0]).toMatchObject({ note: 'Graz' });
+    });
+
+    it('answers 404 for a sale of a site without a membership', async () => {
+      const listed = (await list('&siteId=ALL', advisorToken)).body
+        .data as Row[];
+      expect(listed.map((r) => r.id)).not.toContain(foreignSaleId);
+
+      await historyOf(foreignSaleId).expect(404);
+      await record(
+        { subject_id: foreignSaleId, outcome: 'REACHED' },
+        advisorToken,
+      ).expect(404);
+    });
+  });
 });

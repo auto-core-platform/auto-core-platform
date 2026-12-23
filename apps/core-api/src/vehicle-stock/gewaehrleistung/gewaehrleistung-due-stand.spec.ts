@@ -1,5 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { findAttendedSaleIds } from './gewaehrleistung-due-stand.js';
+import {
+  findAttendedSaleIds,
+  gewaehrleistungEntryStatus,
+} from './gewaehrleistung-due-stand.js';
 
 const agreedAt = new Date('2026-12-09T14:00:00.000Z');
 const before = new Date('2026-12-09T07:00:00.000Z');
@@ -38,5 +41,32 @@ describe('findAttendedSaleIds (AUT-3663)', () => {
     ['created after it', { scheduled_start_at: null, createdAt: after }],
   ])('counts a visit %s', async (_case, order) => {
     expect(await attended(order)).toEqual(['sale-1']);
+  });
+});
+
+describe('gewaehrleistungEntryStatus (AUT-3663)', () => {
+  it('looks for the appointment at the site of the sale, not the active one', async () => {
+    const workshopOrder = {
+      findFirst: jest
+        .fn<(args: object) => Promise<{ id: string } | null>>()
+        .mockResolvedValue(null),
+    };
+    const vehicleSale = {
+      findFirst: jest
+        .fn<() => Promise<{ site_id: string; vehicle_id: string }>>()
+        .mockResolvedValue({ site_id: 's-graz', vehicle_id: 'v-1' }),
+    };
+
+    const status = await gewaehrleistungEntryStatus(
+      { vehicleSale, workshopOrder } as never,
+      { tenantId: 't-1', siteIds: ['s-main', 's-graz'], saleId: 'sale-1' },
+      'APPOINTMENT_BOOKED',
+      agreedAt,
+    );
+
+    expect(status).toBe('IN_PROGRESS');
+    expect(workshopOrder.findFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { tenant_id: 't-1', site_id: 's-graz', vehicle_id: 'v-1' },
+    });
   });
 });

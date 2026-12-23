@@ -194,28 +194,34 @@ export function gewaehrleistungStand(
   return outcome ? FollowUpStatus.IN_PROGRESS : FOLLOW_UP_STAND_OPEN;
 }
 
-/** Status stored with (and returned for) a new entry: "Termin vereinbart" alone does not close the case. */
+/**
+ * Status stored with (and returned for) a new entry: "Termin vereinbart" alone does not close the case. The
+ * appointment counts at the site of the sale, which need not be the active one (AUT-3658).
+ */
 export async function gewaehrleistungEntryStatus(
   db: {
+    vehicleSale: Pick<Prisma.TransactionClient['vehicleSale'], 'findFirst'>;
     workshopOrder: Pick<Prisma.TransactionClient['workshopOrder'], 'findFirst'>;
   },
-  {
-    tenantId,
-    siteId,
-    saleId,
-  }: { tenantId: string; siteId: string; saleId: string },
+  { tenantId, siteIds, saleId }: DueScope & { saleId: string },
   outcome: FollowUpOutcome,
   now: Date,
 ): Promise<FollowUpStatus> {
-  const booked = await db.workshopOrder.findFirst({
-    where: {
-      tenant_id: tenantId,
-      site_id: siteId,
-      vehicle: { is: { sales: { some: { id: saleId, tenant_id: tenantId } } } },
-      ...upcomingAppointmentWhere(now),
-    },
-    select: { id: true },
+  const sale = await db.vehicleSale.findFirst({
+    where: { id: saleId, tenant_id: tenantId, site_id: { in: [...siteIds] } },
+    select: { site_id: true, vehicle_id: true },
   });
+  const booked = sale?.site_id
+    ? await db.workshopOrder.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: sale.site_id,
+          vehicle_id: sale.vehicle_id,
+          ...upcomingAppointmentWhere(now),
+        },
+        select: { id: true },
+      })
+    : null;
   if (booked) return FollowUpStatus.DONE;
   return outcome === FollowUpOutcome.APPOINTMENT_BOOKED
     ? FollowUpStatus.IN_PROGRESS

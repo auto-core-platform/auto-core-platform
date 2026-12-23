@@ -5,6 +5,7 @@
     "delete": "Löschen",
     "back": "Zurück",
     "backToBills": "Zurück zu Eingangsrechnungen",
+    "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
     "createDraft": "Entwurf anlegen",
@@ -386,6 +387,10 @@
       "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
+    "blocked": {
+      "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+    },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "outstanding": "Offen: {{amount}}",
@@ -511,6 +516,7 @@
       "allVendors": "Alle Lieferanten",
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
+      "selectedVendor": "Lieferant: {{name}}",
       "noVendors": "Keine Lieferanten angelegt.",
       "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
@@ -542,7 +548,10 @@
           "PRICE_CHANGED": "EK geändert",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
-          "ORDER_CANCELLED": "Bestellung storniert"
+          "ORDER_CANCELLED": "Bestellung storniert",
+          "RECEIPT_DELIVERY_NOTE_CORRECTED": "Lieferschein-Nr. geändert",
+          "RECEIPT_DATE_CORRECTED": "Eingangsdatum geändert",
+          "RECEIPT_NOTE_CORRECTED": "Eingangsnotiz geändert"
         },
         "afterSent": "Nach Versand geändert",
         "reason": "Grund: {{reason}}"
@@ -578,6 +587,7 @@
       "pdfFailed": "PDF konnte nicht geöffnet werden",
       "quantityLabel": "Menge {{item}}",
       "quantityInvalid": "Menge größer als 0 eingeben",
+      "quantityWholeOnly": "Nur ganze Mengen eingeben",
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
@@ -596,8 +606,8 @@
         "costUpdated": "Stückkosten aktualisiert",
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
-        "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
+        "quantityNotSaved": "Menge nicht gespeichert. Bitte Position prüfen.",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
         "addItemFailed": "Position konnte nicht hinzugefügt werden",
@@ -628,6 +638,7 @@
         "quantityLabel": "Empfangsmenge {{item}}",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
+        "quantityCheck": "Menge prüfen",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -675,7 +686,33 @@
         "colDeliveryNote": "Lieferschein",
         "colQuantities": "Mengen",
         "colBy": "Wer",
-        "colNote": "Notiz"
+        "colNote": "Notiz",
+        "reverse": "Zurücknehmen",
+        "correct": "Beleg ändern",
+        "reverseTitle": "Wareneingang zurücknehmen",
+        "correctTitle": "Wareneingangsbeleg ändern",
+        "reversedBadge": "Zurückgenommen",
+        "reversedBy": "{{name}}: {{reason}}",
+        "receipt": "Wareneingang",
+        "none": "Kein Wareneingang dafür vorhanden.",
+        "hintLabel": "Folgen der Rücknahme",
+        "effect": "Bestand, Bestellung und Auftragskiste werden gemeinsam zurückgebucht.",
+        "reasonLabel": "Grund",
+        "reasonRequired": "Grund eintragen",
+        "dateRequired": "Datum wählen (nicht in der Zukunft)",
+        "noChange": "Noch nichts geändert",
+        "back": "Abbrechen",
+        "save": "Speichern",
+        "reversedDone": "Wareneingang zurückgenommen",
+        "correctedDone": "Beleg geändert",
+        "block": {
+          "PURCHASE_RECEIPT_ALREADY_REVERSED": "Gesperrt: bereits zurückgenommen",
+          "PURCHASE_RECEIPT_REVERSAL_INVOICED": "Gesperrt: Ware ist bereits berechnet",
+          "PURCHASE_RECEIPT_REVERSAL_CONSUMED": "Gesperrt: Ware verbraucht oder umgelagert",
+          "PURCHASE_RECEIPT_REVERSAL_UNLINKED": "Gesperrt: älterer Eingang ohne Lagerbuchung",
+          "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Gesperrt: Bestellung ist storniert"
+        },
+        "receiptRequired": "Wareneingang wählen"
       },
       "readOnlyCancelled": "Storniert, nur lesbar",
       "cancelledNote": "Storniert am {{date}}: {{reason}}",
@@ -843,6 +880,7 @@
       "note": "Notiz",
       "save": "Zahlung speichern",
       "recorded": "Zahlung erfasst",
+      "nextBill": "Nächste Rechnung",
       "recordFailed": "Zahlung konnte nicht erfasst werden",
       "history": "Zahlungsverlauf",
       "cancel": "Stornieren",
@@ -1120,6 +1158,16 @@
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unbekannt"
+      },
+      "conflict": {
+        "title": "Inzwischen geändert von {{actor}}",
+        "unknownActor": "jemand anderem",
+        "current": "{{field}} jetzt: {{value}}",
+        "empty": "leer",
+        "resaveHint": "Erneut speichern übernimmt Ihre Eingabe.",
+        "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
+        "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
+        "noChanges": "Keine Änderungen"
       }
     },
     "dialog": {
@@ -1620,6 +1668,8 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
+    "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
+    "ownOrderNotCreated": "Eigene Bestellung nicht angelegt.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",
     "otherSiteFree": "{{site}}: {{quantity}} frei",
     "transfer": "Umlagern",

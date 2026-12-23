@@ -28,6 +28,7 @@ import {
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
+import { LoanerBookingDamagesResponseDto } from './dto/loaner-damage.dto.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
@@ -60,6 +61,12 @@ export class LoanerBookingsController {
   @ApiOkResponse({ type: LoanerBookingResponseDto })
   getOne(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.getBooking(id);
+  }
+
+  @Get(':id/damages')
+  @ApiOkResponse({ type: LoanerBookingDamagesResponseDto })
+  damages(@Param('id', ResourceIdPipe) id: string) {
+    return this.loanerService.getBookingDamages(id);
   }
 
   @Post()

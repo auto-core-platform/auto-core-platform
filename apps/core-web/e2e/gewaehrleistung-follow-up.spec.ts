@@ -35,6 +35,7 @@ const baseRows = () =>
     gewaehrleistung_rule_version: null,
     stand: 'OPEN' as 'OPEN' | 'IN_PROGRESS' | 'DONE',
     follow_up: null as Entry | null,
+    site: undefined as { id: string; name: string } | undefined,
     work_order:
       n === 3
         ? { id: 'wo-fu-3', order_number: 'WO-2026-0009', status: 'SCHEDULED', scheduled_start_at: '2026-12-12T08:00:00.000Z' }
@@ -48,7 +49,9 @@ async function mockFollowUps(page: Page, options: { failSave?: boolean } = {}) {
   const standOf = (row: (typeof rows)[number]) => row.stand
   const filterRows = (all: typeof rows, params: URLSearchParams) => {
     const stand = params.get('followUpStand') ?? 'ALL'
+    const siteId = params.get('siteId') ?? 'e2e-site-id'
     return all.filter((row) => {
+      if (siteId !== 'ALL' && row.site && row.site.id !== siteId) return false
       if (stand === 'ALL') return true
       if (stand === 'ACTIVE') return standOf(row) !== 'DONE'
       return standOf(row) === stand
@@ -176,6 +179,63 @@ test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
       await attach(testInfo, `gewaehrleistung-follow-up-in-progress-de-${width}`, page)
       expect(errors).toEqual([])
     })
+  }
+
+  const otherSiteViews = [
+    { name: 'all-sites', filter: 'ALL', scope: 'Alle Standorte', rowCount: 3 },
+    { name: 'other-site', filter: 'site-graz', scope: 'Graz', rowCount: 1 },
+  ]
+  for (const view of otherSiteViews) {
+    for (const width of [1280, 375]) {
+      test(`records a case of another site with "${view.scope}" selected (${width}px)`, async ({ page }, testInfo) => {
+        await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+          route.fulfill({
+            json: [
+              { id: 'e2e-site-id', code: 'WIE', name: 'Wien', legalEntityId: 'le-1' },
+              { id: 'site-graz', code: 'GRZ', name: 'Graz', legalEntityId: 'le-1' },
+            ],
+          }),
+        )
+        const { rows } = await mockFollowUps(page)
+        rows.forEach((row, index) => {
+          row.site = index === 0 ? { id: 'site-graz', name: 'Graz' } : { id: 'e2e-site-id', name: 'Wien' }
+        })
+        const errors = collectBrowserErrors(page)
+        const siteSelect = page.getByLabel(deVehicles.gewaehrleistungDue.siteAria)
+        const showView = async () => {
+          await siteSelect.selectOption(view.filter)
+          await expect(page.getByText(`Standort: ${view.scope}`)).toBeVisible()
+          await expect(rowLocator(page, width)).toHaveCount(view.rowCount)
+        }
+        await open(page, width)
+        await showView()
+        if (width < 768) await expectNoPageScroll(page)
+
+        const dialog = await recordFollowUp(page, width, 'W-FU1', followUp.outcomes.REACHED, 'Ruft zurück')
+        await expect(dialog.getByText(followUp.history.empty)).toBeVisible()
+        await expect(dialog.getByText(followUp.history.error)).toHaveCount(0)
+        await dialog.getByRole('button', { name: 'Speichern' }).click()
+        await expect(dialog).toHaveCount(0)
+
+        const row = rowLocator(page, width).filter({ hasText: 'W-FU1' })
+        await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+        // The site column only shows for "all sites"; a single selected site is named in the header.
+        if (view.filter === 'ALL') await expect(row.getByText('Graz', { exact: true })).toBeVisible()
+        await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+        await attach(testInfo, `gewaehrleistung-follow-up-${view.name}-de-${width}`, page)
+
+        // A reload drops the success toast, so it cannot cover the history; the site filter starts over.
+        await page.reload()
+        await showView()
+        await row.getByRole('button', { name: followUp.action }).click()
+        const history = dialog.getByRole('region', { name: followUp.history.title })
+        await expect(history.getByText('Ruft zurück')).toBeVisible()
+        await expect(history.getByText(followUp.history.error)).toHaveCount(0)
+        await history.getByText('Ruft zurück').scrollIntoViewIfNeeded()
+        await attach(testInfo, `gewaehrleistung-follow-up-${view.name}-history-de-${width}`, page)
+        expect(errors).toEqual([])
+      })
+    }
   }
 
   test('a finished case leaves the default view and shows under "Erledigt"', async ({ page }, testInfo) => {

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDate,
   IsInt,
   IsNotEmpty,
@@ -82,4 +83,12 @@ export class UpsertVehicleSaleTradeInDto {
   @IsString()
   @MaxLength(50)
   color?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirm_stock_data_overwrite?: boolean;
 }

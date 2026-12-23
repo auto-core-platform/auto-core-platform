@@ -391,6 +391,37 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
   })
 })
 
+describe('SALES with the payment right (AUT-3326)', () => {
+  const signedPart = {
+    ...fullEurPayment,
+    status: 'SETTLED',
+    fiscalReceipts: [{ id: 'r-1', receiptType: 'NORMAL', state: 'SIGNED' }],
+  }
+
+  // AUT-3318: a part payment leaves the invoice open with a signed receipt on it.
+  it.each([
+    ['nothing collected yet', null],
+    ['a signed part payment', signedPart],
+  ])('with %s offers recording, but neither reconciling nor cancelling a receipt', (_case, payment) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '120.00', payment },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('SALES')
+    const access = {
+      ...base,
+      permissions: new Set([...base.permissions, 'invoice.settlement.read', 'invoice.settlement.record'] as const),
+    }
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={access} /></MemoryRouter>)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.recordSettlement })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.reconcile })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).not.toBeInTheDocument()
+    expect(screen.queryByText(deFinance.settlement.adminOnly)).not.toBeInTheDocument()
+  })
+})
+
 describe('split payment (AUT-3318)', () => {
   const renderWith = (payment: SettlementPaymentSummary | null, outstanding: string, status = 'ISSUED') => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
@@ -463,6 +494,41 @@ describe('split payment (AUT-3318)', () => {
     renderWith({ ...fullEurPayment, status: 'SETTLED', fiscalReceipts: [receipt('NORMAL', 'SIGNED')] }, '100.00')
 
     expect(screen.getByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).toBeInTheDocument()
+    expect(recordButton()).toBeInTheDocument()
+  })
+})
+
+describe('ACP register cannot take the invoice (AUT-4344)', () => {
+  const renderWith = (fiscalisationBlocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: {
+        rksvMode: 'REQUIRED_ACP_RKSV',
+        payment: null,
+        outstanding: '119.00',
+        fiscalisationBlocker,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />
+      </MemoryRouter>,
+    )
+  }
+  const recordButton = () => screen.queryByRole('button', { name: 'Abrechnung erfassen' })
+
+  it.each(['ACP_COUNTRY', 'ACP_VAT_RATE'] as const)('%s: says so instead of showing the form', (blocker) => {
+    renderWith(blocker)
+
+    expect(screen.getByText(deFinance.settlement.blocked[blocker])).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(recordButton()).not.toBeInTheDocument()
+  })
+
+  it('shows the form when ACP can take the invoice', () => {
+    renderWith(null)
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
     expect(recordButton()).toBeInTheDocument()
   })
 })
