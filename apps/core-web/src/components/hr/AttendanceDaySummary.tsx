@@ -72,7 +72,7 @@ export function AttendanceDaySummary({ summary, timezone, t, breakHintElsewhere 
       ) : null}
       {summary.breakMissing && !breakHintElsewhere ? (
         <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
-          {t('clock.summary.breakMissing')}
+          {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', ''), limit: '0:30' })}
         </p>
       ) : null}
     </div>

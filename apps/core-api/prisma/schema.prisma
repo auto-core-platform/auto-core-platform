@@ -4739,11 +4739,14 @@ model LegalEntityFinanceSettings {
   legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   invoice_prefix      String      @default("RE-{YYYY}-")
   next_invoice_number Int         @default(1)
+  /// AUT-2948: credit note number series of the legal entity.
+  credit_note_prefix  String      @default("GS-{YYYY}-")
   lock_date           DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped
   @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@unique([tenant_id, credit_note_prefix]) // credit numbers are unique per tenant, too
   @@index([tenant_id])
   @@map("legal_entity_finance_settings")
 }
@@ -4857,10 +4860,12 @@ model CreditNoteSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
-  year      Int
-  current   Int    @default(0)
+  /// AUT-2948: one gap-free number series per legal entity.
+  legal_entity_id String
+  year            Int
+  current         Int    @default(0)
 
-  @@unique([tenant_id, year])
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("credit_note_sequences")
 }
@@ -5357,6 +5362,10 @@ model AttendanceEvent {
   corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
   corrections       AttendanceEvent[] @relation("AttendanceCorrection")
   voids_original    Boolean           @default(false)
+
+  // AUT-3012: the office confirmed a flagged shift as right; the punch itself (type, time, source, note) stays unchanged.
+  review_confirmed_at         DateTime?
+  review_confirmed_by_user_id String?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])

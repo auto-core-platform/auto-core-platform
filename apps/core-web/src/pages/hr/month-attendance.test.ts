@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortMonthRows } from './month-attendance'
+import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortMonthRows, withConfiguredShortBreaks } from './month-attendance'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -26,8 +26,9 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, breakMissing: false, ...extra,
 })
+const shortBreak = (pause: string) => `Pause zu kurz: ${pause}`
 const fullDayTotals = (employeeId: string, day: string) => [total(employeeId, day, 510, { pauseMinutes: 30 })]
 
 describe('buildMonthRows', () => {
@@ -54,7 +55,7 @@ describe('buildMonthRows', () => {
       ['2026-12-09', '5:30', false],
     ])
     expect(formatHoursMinutes(anna.workMinutes)).toBe('7:30')
-    const csv = buildMonthCsvRows([anna], { header: ['M'], total: 'Summe', incomplete: 'Unvollständig' })
+    const csv = buildMonthCsvRows([anna], { header: ['M'], total: 'Summe', incomplete: 'Unvollständig', shortBreak })
     expect(csv.slice(1).map((r) => r[4])).toEqual(['2:00', '5:30', '7:30'])
   })
 
@@ -104,15 +105,36 @@ describe('buildMonthRows', () => {
 describe('CSV', () => {
   it('lists every day with times and a total row per employee', () => {
     const rows = buildMonthRows(fullDay(ANNA, '2026-11-03'), names, ZONE, fullDayTotals(ANNA, '2026-11-03'))
-    const csv = buildMonthCsvRows(rows, { header: ['Mitarbeiter', 'Datum'], total: 'Summe', incomplete: 'Unvollständig' })
-    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', ''])
+    const csv = buildMonthCsvRows(rows, { header: ['Mitarbeiter', 'Datum'], total: 'Summe', incomplete: 'Unvollständig', shortBreak })
+    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', '', ''])
     expect(csv.at(-1)?.slice(0, 2)).toEqual(['Bernd Mechaniker', 'Summe'])
-    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
   })
 
   it('formats minutes and file name', () => {
     expect(formatHoursMinutes(550)).toBe('9:10')
     expect(getMonthCsvFileName('2026-11')).toBe('anwesenheit_monat_2026-11.csv')
+  })
+})
+
+describe('short breaks (AUT-3009)', () => {
+  const totals = [
+    total(ANNA, '2026-11-03', 600, { breakMissing: true }),
+    total(ANNA, '2026-11-04', 600, { pauseMinutes: 30 }),
+    total(ANNA, '2026-11-05', 600, { pauseMinutes: 1, breakMissing: true }),
+  ]
+
+  it('collects the affected days per employee', () => {
+    const [anna, bernd] = buildMonthRows([], names, ZONE, totals)
+    expect(anna.shortBreakDays).toEqual(['2026-11-03', '2026-11-05'])
+    expect(bernd.shortBreakDays).toEqual([])
+  })
+
+  it('marks each affected day in the CSV and counts them in the total row', () => {
+    const rows = buildMonthRows([], names, ZONE, totals)
+    const csv = buildMonthCsvRows(rows, { header: ['M'], total: 'Summe', incomplete: 'U', shortBreak })
+    expect(csv.filter((r) => r[0] === 'Anna Leiter').map((r) => r.at(-1))).toEqual(['Pause zu kurz: 0:00', '', 'Pause zu kurz: 0:01', '2'])
+    expect(csv.at(-1)?.at(-1)).toBe('')
   })
 })
 
@@ -122,8 +144,8 @@ describe('former employees and sorting', () => {
   it('keeps events of an employee outside the roster as a row and in the CSV', () => {
     const rows = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { known: new Map([[FORMER, 'Carl Ehemalig']]) })
     expect(rows.map((r) => r.name)).toContain('Carl Ehemalig')
-    const csv = buildMonthCsvRows(rows, { header: ['M'], total: 'Summe', incomplete: 'U' })
-    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+    const csv = buildMonthCsvRows(rows, { header: ['M'], total: 'Summe', incomplete: 'U', shortBreak })
+    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', '', ''])
     const unnamed = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { unknown: 'Ehemalig' })
     expect(unnamed.find((r) => r.employeeId === FORMER)?.name).toBe('Ehemalig')
   })
@@ -132,5 +154,29 @@ describe('former employees and sorting', () => {
     const rows = buildMonthRows([...fullDay(ANNA, '2026-11-03'), event(BERND, 'CLOCK_IN', '2026-11-03T07:00:00Z'), event(BERND, 'CLOCK_OUT', '2026-11-03T08:00:00Z')], names, ZONE, [...fullDayTotals(ANNA, '2026-11-03'), total(BERND, '2026-11-03', 60)])
     expect(sortMonthRows(rows, 'workMinutes', 'asc').map((r) => r.name)).toEqual(['Bernd Mechaniker', 'Anna Leiter'])
     expect(sortMonthRows(rows, 'workMinutes', 'desc').map((r) => r.name)).toEqual(['Anna Leiter', 'Bernd Mechaniker'])
+  })
+})
+
+describe('withConfiguredShortBreaks (AUT-3010)', () => {
+  const day = { day: '2026-12-07', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, firstIn: null, lastOut: null, incomplete: false, breakMissing: false }
+  const row = {
+    employeeId: 'e1', name: 'Anna', workMinutes: 600, pauseMinutes: 30, doctorMinutes: 0, workDays: 1, incompleteDays: 0,
+    shortBreakDays: [], autoClosedCount: 0, correctionCount: 0, days: [day],
+  }
+  const hint = { kind: 'BREAK' as const, day: '2026-12-07', actualMinutes: 30, limitMinutes: 45, weeks: null }
+
+  it('flags the day against the configured limit, also in the CSV', () => {
+    const [result] = withConfiguredShortBreaks([row], [{ employeeId: 'e1', hints: [hint], weeks: [] }])
+
+    expect(result?.shortBreakDays).toEqual(['2026-12-07'])
+    const csv = buildMonthCsvRows([result!], { header: [], total: 'Summe', incomplete: '-', shortBreak: (pause, limit) => `${pause}/${limit}` })
+    expect(csv[1]?.[8]).toBe('0:30/0:45')
+  })
+
+  it('clears the fixed-rule flag when the limits raise no hint, and keeps it without hints data', () => {
+    const flagged = { ...row, shortBreakDays: ['2026-12-07'], days: [{ ...day, breakMissing: true }] }
+
+    expect(withConfiguredShortBreaks([flagged], [{ employeeId: 'e1', hints: [], weeks: [] }])[0]?.shortBreakDays).toEqual([])
+    expect(withConfiguredShortBreaks([flagged], undefined)[0]?.shortBreakDays).toEqual(['2026-12-07'])
   })
 })

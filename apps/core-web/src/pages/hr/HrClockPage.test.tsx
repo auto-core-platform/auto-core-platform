@@ -44,6 +44,7 @@ vi.mock('@/api/hr', () => ({
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
+  useConfirmAttendanceReview: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
 // Working time hints and limits have their own tests (components/hr/AttendanceHints.test.tsx).
@@ -901,7 +902,7 @@ describe('HrClockPage page states and side effects', () => {
       renderPage()
 
       expect(screen.getByTestId('summary-running')).toHaveTextContent('Läuft seit 08:05')
-      expect(screen.getByTestId('summary-break-missing')).toHaveTextContent(deHr.clock.summary.breakMissing)
+      expect(screen.getByTestId('summary-break-missing')).toHaveTextContent('Pause zu kurz: 0:00 von 0:30 h')
     })
 
     it('shows the selected day totals for a manager and a fallback text when they fail', () => {
