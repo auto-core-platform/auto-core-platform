@@ -14338,6 +14338,11 @@ export interface components {
             name?: string;
             account_number?: string;
             is_active?: boolean;
+            /**
+             * @description Makes this active group the only default; a default is only replaced, never cleared.
+             * @enum {boolean}
+             */
+            is_default?: true;
         };
         DunningLevelResponseDto: {
             level: number;
