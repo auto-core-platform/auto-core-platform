@@ -8,10 +8,12 @@ import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-s
 import {
   sumToMoney,
   toLegacyOpenItemView,
-  type LegacyOpenItemCustomerOption,
-  type LegacyOpenItemCustomerTotal,
   type LegacyOpenItemView,
 } from './legacy-open-item.view.js';
+import {
+  formatMoneyFromCents,
+  parseMoneyToCents,
+} from '../import/migration-money.util.js';
 import {
   legacyOpenItemCsvLabels,
   legacyOpenItemCsvLine,
@@ -32,6 +34,8 @@ export type LegacyOpenItemFilter = {
 export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
+/** Most options the customer filter shows at once; typing narrows further. */
+export const CUSTOMER_OPTION_LIMIT = 20;
 
 /** Same order for the list and the CSV export (NULLS LAST for due_date on PostgreSQL ascending). */
 const LIST_ORDER_BY: Prisma.LegacyDocumentOrderByWithRelationInput[] = [
@@ -76,21 +80,35 @@ function customerLabel(
   );
 }
 
-/** Doc-no prefix, or every search term found in the customer's company, first or last name. */
-export function legacyOpenItemSearchWhere(
-  tenantId: string,
-  search: string | undefined,
-): Prisma.LegacyDocumentWhereInput {
-  const terms = (search ?? '').trim().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) {
-    return {};
-  }
+const searchTerms = (search: string | undefined) =>
+  (search ?? '').trim().split(/\s+/).filter(Boolean);
+
+/** Every term found in the company, first or last name. */
+function customerNameTerms(terms: string[]): Prisma.CustomerWhereInput[] {
   const contains = (
     field: 'company_name' | 'first_name' | 'last_name',
     term: string,
   ) => ({
     [field]: { contains: escapeLike(term), mode: 'insensitive' as const },
   });
+  return terms.map((term) => ({
+    OR: [
+      contains('company_name', term),
+      contains('first_name', term),
+      contains('last_name', term),
+    ],
+  }));
+}
+
+/** Doc-no prefix, or every search term found in the customer's company, first or last name. */
+export function legacyOpenItemSearchWhere(
+  tenantId: string,
+  search: string | undefined,
+): Prisma.LegacyDocumentWhereInput {
+  const terms = searchTerms(search);
+  if (terms.length === 0) {
+    return {};
+  }
   return {
     OR: [
       {
@@ -102,13 +120,7 @@ export function legacyOpenItemSearchWhere(
       {
         customer: {
           tenant_id: tenantId,
-          AND: terms.map((term) => ({
-            OR: [
-              contains('company_name', term),
-              contains('first_name', term),
-              contains('last_name', term),
-            ],
-          })),
+          AND: customerNameTerms(terms),
         },
       },
     ],
@@ -163,26 +175,124 @@ export class LegacyOpenItemService {
     );
   }
 
-  private async groupByCustomer(
+  /** Overdue part per customer: the overdue rates of split items, else the whole remaining amount. */
+  private async overdueCentsByCustomer(
     where: Prisma.LegacyDocumentWhereInput,
-  ): Promise<LegacyOpenItemCustomerTotal[]> {
-    const groups = await this.prisma.legacyDocument.groupBy({
-      by: ['customer_id'],
-      where,
-      _sum: { remaining_amount: true },
-      _count: { _all: true },
+    today: string,
+  ): Promise<Map<string | null, bigint>> {
+    const rows = await this.prisma.legacyDocument.findMany({
+      where: { AND: [where, overdueWhere(today)] },
+      include: { customer: CUSTOMER_SELECT },
     });
-    const names = await this.customerNames(
-      groups.flatMap((group) => (group.customer_id ? [group.customer_id] : [])),
+    const totals = new Map<string | null, bigint>();
+    for (const row of rows) {
+      const view = toLegacyOpenItemView(row, today);
+      const part = view.overdue_instalment_count
+        ? view.overdue_amount
+        : view.remaining_amount;
+      totals.set(
+        row.customer_id,
+        (totals.get(row.customer_id) ?? 0n) + parseMoneyToCents(part),
+      );
+    }
+    return totals;
+  }
+
+  /** One page of per-customer totals of the filtered snapshot, largest open amount first. */
+  async customerTotals(
+    filter: LegacyOpenItemFilter,
+    paging: LegacyOpenItemPage,
+  ) {
+    const { tenantId, today, where } = await this.scope(filter);
+    const all = this.currentWhere(tenantId, { includeSettled: true }, today);
+    const [groups, sum, asOf] = await Promise.all([
+      this.prisma.legacyDocument.groupBy({
+        by: ['customer_id'],
+        where,
+        _sum: { remaining_amount: true },
+        _count: { _all: true },
+        orderBy: [
+          { _sum: { remaining_amount: 'desc' } },
+          { customer_id: 'asc' },
+        ],
+      }),
+      this.prisma.legacyDocument.aggregate({
+        where,
+        _sum: { remaining_amount: true },
+      }),
+      this.snapshotAsOf(all),
+    ]);
+    const start = (paging.page - 1) * paging.pageSize;
+    const shown = groups.slice(start, start + paging.pageSize);
+    const ids = shown.flatMap((group) =>
+      group.customer_id ? [group.customer_id] : [],
     );
-    return groups
-      .map((group) => ({
+    const [names, overdue] = await Promise.all([
+      this.customerNames(ids),
+      this.overdueCentsByCustomer(
+        {
+          AND: [
+            where,
+            {
+              OR: [
+                { customer_id: { in: ids } },
+                ...(ids.length < shown.length ? [{ customer_id: null }] : []),
+              ],
+            },
+          ],
+        },
+        today,
+      ),
+    ]);
+    return {
+      as_of: asOf,
+      items: shown.map((group) => ({
         customer_id: group.customer_id,
         customer_name: names.get(group.customer_id ?? '') ?? '',
         count: group._count._all,
         remaining_amount: sumToMoney(group._sum.remaining_amount),
-      }))
-      .sort((a, b) => a.customer_name.localeCompare(b.customer_name));
+        overdue_amount: formatMoneyFromCents(
+          overdue.get(group.customer_id) ?? 0n,
+        ),
+      })),
+      page: paging.page,
+      page_size: paging.pageSize,
+      total: groups.length,
+      totals: { remaining_amount: sumToMoney(sum._sum.remaining_amount) },
+    };
+  }
+
+  /**
+   * Choices for the customer filter: customers of the current snapshot (settled items included) matching
+   * the typed name, or exactly `customerId` to name a preselected one.
+   */
+  async customerOptions(filter: { search?: string; customerId?: string }) {
+    const { tenantId, today } = await this.scope({});
+    const rows = await this.prisma.customer.findMany({
+      where: {
+        tenant_id: tenantId,
+        ...(filter.customerId ? { id: filter.customerId } : {}),
+        AND: customerNameTerms(searchTerms(filter.search)),
+        legacyDocumentsAsCustomer: {
+          some: this.currentWhere(tenantId, { includeSettled: true }, today),
+        },
+      },
+      orderBy: [
+        { company_name: 'asc' },
+        { last_name: 'asc' },
+        { first_name: 'asc' },
+        { id: 'asc' },
+      ],
+      take: CUSTOMER_OPTION_LIMIT + 1,
+      ...CUSTOMER_SELECT,
+    });
+    return {
+      options: rows.slice(0, CUSTOMER_OPTION_LIMIT).map((customer) => ({
+        customer_id: customer.id,
+        customer_name: customerLabel(customer),
+      })),
+      has_more: rows.length > CUSTOMER_OPTION_LIMIT,
+    };
   }
 
   private async snapshotAsOf(
@@ -201,7 +311,7 @@ export class LegacyOpenItemService {
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
     const { tenantId, today, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [rows, total, sum, byCustomer, options, asOf] = await Promise.all([
+    const [rows, total, sum, asOf] = await Promise.all([
       this.prisma.legacyDocument.findMany({
         where,
         orderBy: LIST_ORDER_BY,
@@ -214,32 +324,15 @@ export class LegacyOpenItemService {
         where,
         _sum: { remaining_amount: true },
       }),
-      this.groupByCustomer(where),
-      this.groupByCustomer(all),
       this.snapshotAsOf(all),
     ]);
-    const customers: LegacyOpenItemCustomerOption[] = options.flatMap(
-      (option) =>
-        option.customer_id
-          ? [
-              {
-                customer_id: option.customer_id,
-                customer_name: option.customer_name,
-              },
-            ]
-          : [],
-    );
     return {
       as_of: asOf,
       items: rows.map((row) => toLegacyOpenItemView(row, today)),
       page: paging.page,
       page_size: paging.pageSize,
       total,
-      totals: {
-        remaining_amount: sumToMoney(sum._sum.remaining_amount),
-        by_customer: byCustomer,
-      },
-      customers,
+      totals: { remaining_amount: sumToMoney(sum._sum.remaining_amount) },
     };
   }
 

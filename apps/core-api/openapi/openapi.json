@@ -9450,6 +9450,128 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/customers": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerTotals",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeSettled",
+            "required": false,
+            "in": "query",
+            "description": "Also show settled items (remaining 0.00); hidden by default",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customer-options": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOptions",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Only this customer, to name a preselected filter",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Customer name part",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items/export": {
       "get": {
         "operationId": "LegacyOpenItemController_exportCsv",
@@ -49663,21 +49785,6 @@
           "meta"
         ]
       },
-      "LegacyOpenItemCustomerOptionDto": {
-        "type": "object",
-        "properties": {
-          "customer_id": {
-            "type": "string"
-          },
-          "customer_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "customer_id",
-          "customer_name"
-        ]
-      },
       "LegacyOpenItemInstalmentDto": {
         "type": "object",
         "properties": {
@@ -49770,46 +49877,15 @@
           "overdue_amount"
         ]
       },
-      "LegacyOpenItemCustomerTotalDto": {
-        "type": "object",
-        "properties": {
-          "customer_id": {
-            "type": "string",
-            "nullable": true
-          },
-          "customer_name": {
-            "type": "string"
-          },
-          "count": {
-            "type": "number"
-          },
-          "remaining_amount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "customer_id",
-          "customer_name",
-          "count",
-          "remaining_amount"
-        ]
-      },
       "LegacyOpenItemTotalsDto": {
         "type": "object",
         "properties": {
           "remaining_amount": {
             "type": "string"
-          },
-          "by_customer": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
-            }
           }
         },
         "required": [
-          "remaining_amount",
-          "by_customer"
+          "remaining_amount"
         ]
       },
       "LegacyOpenItemListResponseDto": {
@@ -49829,12 +49905,6 @@
             "type": "number",
             "description": "Items in the filtered snapshot"
           },
-          "customers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
-            }
-          },
           "items": {
             "type": "array",
             "items": {
@@ -49850,9 +49920,106 @@
           "page",
           "page_size",
           "total",
-          "customers",
           "items",
           "totals"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "count",
+          "remaining_amount",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalListResponseDto": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "Customers in the filtered snapshot"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "totals"
+        ]
+      },
+      "LegacyOpenItemCustomerOptionDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name"
+        ]
+      },
+      "LegacyOpenItemCustomerOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "More customers match than are listed"
+          }
+        },
+        "required": [
+          "options",
+          "has_more"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {

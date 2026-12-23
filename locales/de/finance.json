@@ -1545,7 +1545,9 @@
       "docDate": "Belegdatum",
       "dueDate": "Fällig",
       "original": "Ursprung",
-      "remaining": "Rest"
+      "remaining": "Rest",
+      "count": "Anzahl",
+      "open": "Offen"
     },
     "docType": {
       "INVOICE": "Rechnung",
@@ -1569,7 +1571,14 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
-    }
+    },
+    "views": {
+      "items": "Posten",
+      "customers": "Kunden"
+    },
+    "noCustomer": "Ohne Kunde",
+    "moreCustomers": "Mehr Treffer: genauer suchen.",
+    "customersLoadFailed": "Kunden konnten nicht geladen werden."
   },
   "payables": {
     "sortSkonto": "Skonto-Frist",
