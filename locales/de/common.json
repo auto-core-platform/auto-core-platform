@@ -371,6 +371,7 @@
       "partsReady": "Teile liegen bereit: {{title}}"
     },
     "loading": "Laden…",
+    "rateLimited": "Zu viele Anfragen. Neuer Versuch in {{seconds}} s.",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
       "description": "Die Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie die Seite neu oder melden Sie sich erneut an.",

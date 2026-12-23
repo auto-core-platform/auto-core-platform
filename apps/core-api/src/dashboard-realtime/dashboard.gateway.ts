@@ -94,6 +94,19 @@ export async function authenticateSocketConnection(
   return { tenantId: user.tenantId, userId: user.userId };
 }
 
+/** The user for a correctly signed token (signature check only, no database), else the client IP. */
+async function socketRateKey(
+  socket: Socket,
+  authService: AuthService,
+): Promise<string> {
+  const auth = socket.handshake.auth as Record<string, unknown> | undefined;
+  const token = extractBearerToken(auth?.token);
+  const subject = token
+    ? await authService.verifiedTokenSubject(formatAuthHeader(token))
+    : undefined;
+  return subject ? `user:${subject}` : resolveHandshakeIp(socket);
+}
+
 export function createSocketAuthMiddleware(
   authService: AuthService,
   logger: Logger,
@@ -102,11 +115,6 @@ export function createSocketAuthMiddleware(
   limits: DashboardSocketLimits = new DashboardSocketLimits(),
 ) {
   return (socket: Socket, next: (err?: Error) => void) => {
-    // The rate check runs before authentication: it is the only guard against token-checking floods.
-    if (!limits.allowHandshake(resolveHandshakeIp(socket))) {
-      next(new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE));
-      return;
-    }
     let acquired: { userId: string; socketId: string } | undefined;
     const release = () => {
       if (acquired) {
@@ -114,7 +122,14 @@ export function createSocketAuthMiddleware(
         acquired = undefined;
       }
     };
-    authenticateSocketConnection(socket, authService)
+    // The rate check runs before authentication: it is the only guard against token-checking floods.
+    socketRateKey(socket, authService)
+      .then((key) => {
+        if (!limits.allowHandshake(key)) {
+          throw new Error(DASHBOARD_SOCKET_LIMIT_MESSAGE);
+        }
+        return authenticateSocketConnection(socket, authService);
+      })
       .then(async (user) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         data.tenantId = user.tenantId;

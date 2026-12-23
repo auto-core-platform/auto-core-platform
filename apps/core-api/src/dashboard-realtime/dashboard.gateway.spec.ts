@@ -617,6 +617,7 @@ describe('DashboardGateway', () => {
     authenticateBearerToken: jest.Mock<
       (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
     >;
+    verifiedTokenSubject: jest.Mock<() => Promise<string | undefined>>;
   };
   let siteContext: jest.Mocked<
     Pick<SiteContextService, 'resolveSiteId' | 'listAuthorizedSiteIds'>
@@ -644,6 +645,9 @@ describe('DashboardGateway', () => {
         jest.fn<
           (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
         >(),
+      verifiedTokenSubject: jest
+        .fn<() => Promise<string | undefined>>()
+        .mockResolvedValue(undefined),
     };
     siteContext = {
       resolveSiteId: jest
