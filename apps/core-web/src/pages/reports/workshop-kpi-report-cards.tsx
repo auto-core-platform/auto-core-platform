@@ -126,10 +126,10 @@ export function KpiFilters({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="previous">{t('workshopKpi.compare.previous')}</SelectItem>
-            <SelectItem value="month">{t('workshopKpi.compare.month')}</SelectItem>
-            <SelectItem value="year">{t('workshopKpi.compare.year')}</SelectItem>
-            <SelectItem value="off">{t('workshopKpi.compare.off')}</SelectItem>
+            <SelectItem value="previous" className="max-sm:min-h-11">{t('workshopKpi.compare.previous')}</SelectItem>
+            <SelectItem value="month" className="max-sm:min-h-11">{t('workshopKpi.compare.month')}</SelectItem>
+            <SelectItem value="year" className="max-sm:min-h-11">{t('workshopKpi.compare.year')}</SelectItem>
+            <SelectItem value="off" className="max-sm:min-h-11">{t('workshopKpi.compare.off')}</SelectItem>
           </SelectContent>
         </Select>
       </div>

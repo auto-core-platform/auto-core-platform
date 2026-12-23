@@ -103,6 +103,10 @@ test.describe('AUT-2873: dashboard card and report compare the same ranges', () 
     await page.locator('#workshop-report-compare').click()
     await expect(page.getByRole('option', { name: reportsDe.workshopKpi.compare.previous, exact: true })).toBeVisible()
     await expect(page.getByRole('option', { name: reportsDe.workshopKpi.compare.month })).toBeVisible()
+    for (const option of await page.getByRole('option').all()) {
+      // Polled: the list scales in when it opens.
+      await expect.poll(async () => (await option.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+    }
     // Viewport only: a full-page capture resizes the window and closes the open list.
     await testInfo.attach('aut2873-compare-options-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('option', { name: reportsDe.workshopKpi.compare.previous, exact: true }).click()
