@@ -95,6 +95,13 @@ describe('invoice number recognition', () => {
     },
   );
 
+  it.each(['Gutschrift GS-2026-0006', 'Gutschrift GS2-2026-0006'])(
+    'AUT-2948: does not take the credit note number in %s for the invoice',
+    (reference) => {
+      expect(hasInvoiceReference(reference, number)).toBe(false);
+    },
+  );
+
   it('keeps exact matching for numbers with a single digit group', () => {
     expect(hasInvoiceReference('Zahlung A4711 danke', 'A4711')).toBe(true);
     expect(hasInvoiceReference('Zahlung A47112', 'A4711')).toBe(false);

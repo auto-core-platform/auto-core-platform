@@ -193,6 +193,22 @@ describe('goods receipt reversal and correction (AUT-3287)', () => {
     )
   })
 
+  it('sends no correction while the receipt date text is no date (AUT-3256)', () => {
+    renderCard([receipt()])
+    fireEvent.click(screen.getByRole('button', { name: receipts.correct }))
+    const dialog = screen.getByTestId('po-correct-receipt-dialog')
+    const date = dialog.querySelector<HTMLInputElement>('input[data-date-field]')!
+    fireEvent.change(within(dialog).getByDisplayValue('LS-4711'), { target: { value: 'LS-4712' } })
+    fireEvent.change(date, { target: { value: '31.11.2026' } })
+    fireEvent.blur(date)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: receipts.save }))
+
+    expect(correct).not.toHaveBeenCalled()
+    expect(date).toHaveValue('31.11.2026')
+    expect(date).toHaveFocus()
+  })
+
   it('opens the dialog from the Cmd+K link with the only receipt preselected', () => {
     renderCard([receipt()], '/purchase-orders/po-1?action=purchaseOrder.reverseReceipt')
     expect(screen.getByTestId('po-reverse-receipt-dialog')).toBeInTheDocument()

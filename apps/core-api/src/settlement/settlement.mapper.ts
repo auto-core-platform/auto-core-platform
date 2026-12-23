@@ -96,7 +96,7 @@ export function mapFiscalReceiptSummary(
   };
 }
 
-function userDisplayName(
+export function userDisplayName(
   user: Pick<User, 'firstName' | 'lastName' | 'email'> | null,
 ): string | null {
   if (!user) return null;
@@ -159,7 +159,10 @@ type PaymentHistoryRow = Pick<
   | 'createdAt'
 > & {
   fiscal_receipts: Pick<FiscalReceipt, 'response_body'>[];
-  bank_transaction: Pick<BankTransaction, 'booking_date' | 'bank_ref'> | null;
+  bank_transaction: Pick<
+    BankTransaction,
+    'booking_date' | 'bank_ref' | 'status'
+  > | null;
 };
 
 const CREDIT_METHODS: PaymentMethod[] = [
@@ -200,7 +203,10 @@ function historyReference(row: PaymentHistoryRow): string | null {
   );
 }
 
-export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
+export function mapPaymentHistoryItem(
+  row: PaymentHistoryRow,
+  reversedByName?: string,
+) {
   const manual = isManualEntry(row);
   return {
     id: row.id,
@@ -211,6 +217,11 @@ export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
     manual,
     bookingDate: historyDate(row),
     reference: historyReference(row),
-    reversalReason: manual ? row.reversal_reason : null,
+    bankTransactionId: row.bank_transaction_id,
+    bankTransactionStatus: row.bank_transaction?.status ?? null,
+    // Hand-recorded rows, including external cash/card payments (AUT-3319).
+    reversalReason:
+      manual || row.bank_transaction_id === null ? row.reversal_reason : null,
+    ...(reversedByName ? { reversedByName } : {}),
   };
 }

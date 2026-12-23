@@ -28,6 +28,7 @@ function source(
     quantity: D(quantity),
     unit_price: D(unitPrice),
     gross_unit_price: grossUnitPrice ? D(grossUnitPrice) : null,
+    tax_rate: null,
     part_execution_status: null,
     package_version_id: null,
   };

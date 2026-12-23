@@ -28,7 +28,7 @@ const ON_FLOOR_STATUSES: WorkshopOrderStatus[] = [
  */
 export function capacityOrderFilter(
   range: PlannerRange,
-  /** Earlier starts are only needed when the range shows today: they are carried over to it. */
+  /** Earlier starts are only needed when carried-over work is shown (today in range, or AUT-3826). */
   includesToday: boolean,
   /** Orders finished within the range (`loadCompletionDays`). */
   completedIds: string[],

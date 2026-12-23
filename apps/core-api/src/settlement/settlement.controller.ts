@@ -72,6 +72,20 @@ export class SettlementController {
     return this.transferPayments.reverse(id, paymentId, dto);
   }
 
+  @Post(':id/settlement/:paymentId/reverse')
+  @ApiOperation({
+    summary:
+      'Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  reverseExternalSettlement(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: ReverseTransferPaymentDto,
+  ) {
+    return this.transferPayments.reverseExternal(id, paymentId, dto);
+  }
+
   @Post(':id/credit-payouts')
   @ApiOperation({
     summary:

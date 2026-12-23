@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
       "prefixPlaceholder": "INV-{YYYY}-",
-      "nextNumberTooHigh": "At most 999999999."
+      "nextNumberTooHigh": "At most 999999999.",
+      "creditNotePrefix": "Credit note series",
+      "creditNotePrefixHintLabel": "Credit note prefix info",
+      "creditNotePrefixHint": "Own prefix per company. {YYYY} = current year; the number keeps counting.",
+      "creditNotePreview": "Next credit note: {{number}}"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -705,6 +709,7 @@
     "emptyState": "No integration yet. Create one.",
     "usernameLabel": "Username",
     "lastUsed": "Last used",
+    "blocked": "Blocked",
     "never": "Never",
     "sections": {
       "modules": "Modules",
@@ -725,6 +730,8 @@
       "rotate": "Rotate key",
       "revoke": "Revoke",
       "remove": "Remove",
+      "block": "Block",
+      "unblock": "Unblock",
       "copy": "Copy"
     },
     "toast": {
@@ -3186,6 +3193,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Decided booking requests",
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
     "allSites": "For all sites",
@@ -3276,7 +3284,19 @@
     "turnedOn": "Online booking turned on.",
     "turnedOff": "Online booking turned off.",
     "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
-    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled.",
+    "retention": {
+      "title": "Data retention",
+      "infoLabel": "About data retention",
+      "info": "Never confirmed requests are deleted {{unverified}} days after they expire, decided ones are anonymised after {{decided}} days. A legal hold on the request prevents this.",
+      "due": "Due: {{toDelete}} to delete, {{toAnonymize}} to anonymise",
+      "approve": "Approve deletion",
+      "approved": "Deletion approved",
+      "confirmTitle": "Approve deletion?",
+      "confirmBody": "Deleted data cannot be restored.",
+      "loadFailed": "Retention not loaded",
+      "approveFailed": "Approval not saved"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
