@@ -487,6 +487,89 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     });
   });
 
+  describe('GET /customers/:id/privacy-declarations without a template for the customer type (AUT-2830)', () => {
+    const states = async (customerId: string, bearer: string) =>
+      (await get(customerId, bearer).expect(200)).body.controllers;
+    const company = () => newCustomer('kunde', 'COMPANY');
+    const setConnection = (data: {
+      enabled?: boolean;
+      enabled_kinds?: (typeof KIND)[];
+      paused_at?: Date | null;
+      retired_at?: Date | null;
+    }) =>
+      prisma.autosignConnection.update({
+        where: { id: connectionA },
+        data,
+      });
+
+    afterEach(async () => {
+      await setConnection({
+        enabled: true,
+        enabled_kinds: [KIND],
+        paused_at: null,
+        retired_at: null,
+      });
+    });
+
+    it('WHEN autosign signs declarations THEN the controller is listed with no current version, also for SALES and while paused', async () => {
+      const customer = await company();
+      const expected = [
+        expect.objectContaining({
+          controllerLegalEntityId: entityA,
+          customerType: 'COMPANY',
+          currentVersion: null,
+          receipts: [],
+          requests: [],
+        }),
+      ];
+
+      expect(await states(customer.id, adminA)).toEqual(expected);
+      expect(await states(customer.id, salesA)).toEqual(expected);
+      await setConnection({ paused_at: new Date() });
+      expect(await states(customer.id, adminA)).toEqual(expected);
+    });
+
+    it.each([
+      ['is disabled', { enabled: false }],
+      ['is retired', { retired_at: new Date() }],
+      ['does not sign declarations', { enabled_kinds: [] }],
+    ])(
+      'WHEN the autosign connection %s THEN no controller is listed',
+      async (_name, data) => {
+        const customer = await company();
+        await setConnection(data);
+
+        expect(await states(customer.id, adminA)).toEqual([]);
+      },
+    );
+
+    it('WHEN the company has no autosign connection at all THEN no controller is listed', async () => {
+      const customer = await prisma.customer.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId },
+        select: { id: true },
+      });
+      const other = await createTestTenant(basePrisma, 'pdecl-none');
+      try {
+        const otherPrisma = createTenantAwarePrisma(basePrisma, other.tenantId);
+        const otherCustomer = await otherPrisma.customer.create({
+          data: {
+            tenant_id: other.tenantId,
+            first_name: 'Erika',
+            last_name: 'Muster',
+            company_name: 'Muster KG',
+            type: 'COMPANY',
+          },
+        });
+        const bearer = `Bearer ${createTestAuthToken(app.get(AuthService), other)}`;
+
+        expect(await states(otherCustomer.id, bearer)).toEqual([]);
+        await get(customer.id, bearer).expect(404);
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, other.tenantId);
+      }
+    });
+  });
+
   describe('GET /customers/:id/privacy-declarations/signature-options', () => {
     const optionsUrl = (customerId: string) =>
       `/api/customers/${customerId}/privacy-declarations/signature-options?controller_legal_entity_id=${entityA}`;

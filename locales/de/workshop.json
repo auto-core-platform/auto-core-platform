@@ -287,7 +287,11 @@
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
-      "matches_other": "{{count}} Treffer"
+      "matches_other": "{{count}} Treffer",
+      "ready": "abholbereit",
+      "readySome": "{{count}} abholbereit",
+      "searchAll": "In allen Aufträgen suchen",
+      "plannedOn": "Am {{date}} geplant"
     }
   },
   "mechanic": {
@@ -1178,6 +1182,11 @@
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
       "closeClaim": "Antrag schließen",
+      "deleteDraft": "Entwurf löschen",
+      "deleteTitle": "Diesen Entwurf löschen?",
+      "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
+      "draftDeleted": "Entwurf gelöscht",
+      "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
       "claimTypeAria": "Antragstyp",
       "complaint": "Beanstandung",
@@ -1600,7 +1609,8 @@
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
-      "meterLabel": "{{bay}} gebuchte Stunden",
+      "dayOccupied": "{{hours}} belegt",
+      "meterLabel": "{{bay}} belegte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
       "plan": "Planen",
@@ -1647,7 +1657,7 @@
       "weekTotal": "Woche gesamt",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
-      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten des Arbeitsplatzes.",
+      "overbookedHint": "Rote Zellen sind überbucht: Die Arbeit passt nicht in die Termin- oder Öffnungszeit.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Arbeitsplätze vorhanden.",
@@ -2453,7 +2463,23 @@
       "notANumber": "Zahl eingeben, z. B. 2,5",
       "tooManyDecimals": "Zu viele Nachkommastellen",
       "tooLarge": "Wert zu hoch"
-    }
+    },
+    "timeChoice": {
+      "several": "Zeit wählen",
+      "title": {
+        "SEVERAL_TIMES": "Mehrere Zeiten – bitte wählen",
+        "ENGINE_CODE_MISSING": "Motorcode fehlt – Zeit wählen"
+      },
+      "general": "Allgemeine Zeit",
+      "fromYear": "ab {{year}}",
+      "toYear": "bis {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Zeit: Fahrzeug",
+      "GENERAL": "Zeit: allgemein",
+      "CHOSEN": "Zeit: gewählt"
+    },
+    "addNeedsTime": "Erst eine Zeit wählen"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -2570,7 +2596,9 @@
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
-    "waitingToStart": "Wartet auf Arbeitsbeginn"
+    "waitingToStart": "Wartet auf Arbeitsbeginn",
+    "openDrafts_one": "{{count}} Entwurf noch offen",
+    "openDrafts_other": "{{count}} Entwürfe noch offen"
   },
   "checkout": {
     "discountLeave": {
@@ -3200,6 +3228,7 @@
     "warrantyApprove": "Genehmigung des Garantieantrags erfassen",
     "warrantyReject": "Ablehnung des Garantieantrags erfassen",
     "warrantyClose": "Garantieantrag schließen",
+    "warrantyDelete": "Garantieantrag-Entwurf löschen",
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",
@@ -3785,6 +3814,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "costBearers": {
+    "customerPays": "Kunde zahlt",
+    "invoicesTitle": "Rechnungen",
+    "invoice": "Rechnung {{number}}",
+    "noDraft": "Noch kein Entwurf",
+    "payerMissing": "Zahler fehlt in den Einstellungen",
+    "internal": "Intern, keine Rechnung",
+    "net": "{{amount}} netto",
+    "loading": "Beträge werden geladen",
+    "loadFailed": "Beträge je Kostenträger fehlen",
+    "retry": "Erneut laden",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",

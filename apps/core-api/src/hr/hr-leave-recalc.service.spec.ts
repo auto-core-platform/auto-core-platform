@@ -168,8 +168,16 @@ describe('HrLeaveRecalcService', () => {
       [
         'emp-s',
         [
-          { effective_from: new Date('2027-01-01T00:00:00.000Z'), site_id: 'site-wien', days: [] },
-          { effective_from: new Date('2027-04-07T00:00:00.000Z'), site_id: 'site-graz', days: [] },
+          {
+            effective_from: new Date('2027-01-01T00:00:00.000Z'),
+            site_id: 'site-wien',
+            days: [],
+          },
+          {
+            effective_from: new Date('2027-04-07T00:00:00.000Z'),
+            site_id: 'site-graz',
+            days: [],
+          },
         ],
       ],
     ]);
@@ -259,7 +267,7 @@ describe('HrLeaveRecalcService', () => {
     const realWorkday = new HrWorkdayService(
       realPrisma as never,
       {
-        getOrCreateSettings: jest.fn().mockResolvedValue({
+        readSettings: jest.fn().mockResolvedValue({
           timezone: 'Europe/Vienna',
           openingHours: wienHours,
         }),

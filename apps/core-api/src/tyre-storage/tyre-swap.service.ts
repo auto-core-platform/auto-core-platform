@@ -55,8 +55,8 @@ export class TyreSwapService {
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
   ): Promise<string> {
-    const { workshopOrderId, odometer, locationId, binLabel, note } = dto;
-    const { wheels, weightClass, billStorageFee } = dto;
+    const { workshopOrderId, odometer, locationId, binLabel, rimType } = dto;
+    const { note, wheels, weightClass, billStorageFee } = dto;
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
@@ -69,6 +69,7 @@ export class TyreSwapService {
         odometer,
         locationId,
         binLabel,
+        rimType,
         wheels,
         weightClass,
         billStorageFee,
@@ -90,6 +91,7 @@ export class TyreSwapService {
       | 'odometer'
       | 'locationId'
       | 'binLabel'
+      | 'rimType'
       | 'wheels'
       | 'weightClass'
       | 'billStorageFee'
@@ -179,6 +181,7 @@ export class TyreSwapService {
         tyre_set: { site_id: siteId },
       },
       orderBy: { occurred_at: 'desc' },
+      include: { tyre_set: { select: { rim_type: true } } },
     });
     if (
       event?.event_type !== eventType ||
@@ -187,7 +190,10 @@ export class TyreSwapService {
     ) {
       return false;
     }
-    return eventType === 'CHECK_OUT' || storedAt(event, dto);
+    return (
+      eventType === 'CHECK_OUT' ||
+      (storedAt(event, dto) && hasRimType(event.tyre_set, dto))
+    );
   }
 }
 
@@ -199,6 +205,14 @@ function storedAt(
   return (
     event.to_location_id === dto.locationId && (!bin || event.bin_label === bin)
   );
+}
+
+/** A repeat with another rim pick is not the booked swap. */
+function hasRimType(
+  set: { rim_type: TyreSetSwapDto['rimType'] | null },
+  dto: TyreSetSwapDto,
+): boolean {
+  return !dto.rimType || set.rim_type === dto.rimType;
 }
 
 function assertOneIncoming(dto: TyreSetSwapDto): void {

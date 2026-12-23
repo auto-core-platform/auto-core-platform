@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import {
@@ -48,6 +49,22 @@ export class QueryAgentActionsDto {
   @IsOptional()
   @IsString()
   actionType?: string;
+
+  @ApiPropertyOptional({
+    description: 'Comma-separated action types; only these are returned',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  actionTypes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Comma-separated action types to leave out',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  excludeActionTypes?: string;
 
   @ApiPropertyOptional({
     description:

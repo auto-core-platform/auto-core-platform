@@ -16,7 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TyreSeason, TyreVehicleWeightClass } from '@prisma/client';
+import { TyreRimType, TyreSeason, TyreVehicleWeightClass } from '@prisma/client';
 import { CHECK_IN_MAX_ODOMETER } from '../../workshop/workshop-check-in.rules.js';
 import { CreateTyreWheelDto } from '../../tyre-measurement/tyre-measurement.dto.js';
 
@@ -125,4 +125,13 @@ export class TyreSetSwapDto {
   @ValidateNested()
   @Type(() => TyreSwapNewSetDto)
   newSet?: TyreSwapNewSetDto;
+
+  @ApiPropertyOptional({
+    enum: TyreRimType,
+    enumName: 'TyreRimType',
+    description: 'Of the removed set; omitted keeps a known set’s value.',
+  })
+  @IsOptional()
+  @IsEnum(TyreRimType)
+  rimType?: TyreRimType;
 }

@@ -42,6 +42,7 @@ function initialDraft(order: SwapOrder): SwapDraft {
     label: '',
     locationId: '',
     binLabel: '',
+    rimType: '',
     odometer: order.odometer ? formatOdometer(String(order.odometer)) : '',
     billStorageFee: true,
   }

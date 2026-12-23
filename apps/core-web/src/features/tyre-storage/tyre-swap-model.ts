@@ -37,6 +37,8 @@ export type SwapDraft = {
   label: string
   locationId: string
   binLabel: string
+  /** Picked in this dialog; `''` keeps what the incoming set already has. */
+  rimType: components['schemas']['TyreRimType'] | ''
   odometer: string
   /** Storage fee position on the order; only sent while the fee is offered. */
   billStorageFee: boolean
@@ -88,6 +90,7 @@ export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measur
     billStorageFee: billFee || undefined,
     wheels: measurement?.wheels,
     weightClass: measurement?.weightClass,
+    rimType: draft.rimType || undefined,
   }
   if (draft.incomingId !== NEW_SET) return { ...shared, incomingId: draft.incomingId }
   return {

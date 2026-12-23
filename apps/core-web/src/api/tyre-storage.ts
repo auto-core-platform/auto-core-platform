@@ -293,7 +293,12 @@ export function useSwapTyreSets() {
       }
       return response.json() as Promise<TyreSet>
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
+    onSuccess: (_data, { body }) => {
+      queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+      // Wheels write an order measurement, the fee an order line: the order page reads both.
+      if (body.wheels?.length) queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
+      if (body.wheels?.length || body.billStorageFee) queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+    },
   })
 }
 

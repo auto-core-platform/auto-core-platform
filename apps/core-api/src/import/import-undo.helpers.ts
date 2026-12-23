@@ -11,7 +11,7 @@ export type UndoableRowCheckClient = {
       where: {
         tenant_id: string;
         import_job_id: string;
-        old_cost: { not: null };
+        OR: Array<{ old_cost: { not: null } } | { old_retail: { not: null } }>;
       };
       select: { id: true };
     }) => Promise<{ id: string } | null>;
@@ -78,11 +78,25 @@ export async function hasUndoableRows(
       where: {
         tenant_id: tenantId,
         import_job_id: job.id,
-        old_cost: { not: null },
+        OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
       },
       select: { id: true },
     });
-    return history !== null;
+    if (history !== null) {
+      return true;
+    }
+    // Articles the import created have no old price but can still be removed.
+    const createdRow = await prisma.importJobRow.findFirst({
+      where: {
+        tenant_id: tenantId,
+        import_job_id: job.id,
+        action: { in: [ImportRowAction.CREATE] },
+        entity_id: { not: null },
+        undone_at: null,
+      },
+      select: { row_no: true },
+    });
+    return createdRow !== null;
   }
   const row = await prisma.importJobRow.findFirst({
     where: {
@@ -170,7 +184,7 @@ function undoableRowJobIdsSql(tenantId: string, jobIds: string[]): Prisma.Sql {
   `;
 }
 
-/** Existence probe per job id: only price changes with a prior cost can be reverted. */
+/** Existence probe per job id: old prices to restore, or created articles to remove. */
 function undoablePriceHistoryJobIdsSql(
   tenantId: string,
   jobIds: string[],
@@ -183,7 +197,15 @@ function undoablePriceHistoryJobIdsSql(
       FROM catalog_price_histories h
       WHERE h.tenant_id = ${tenantId}
         AND h.import_job_id = j.id
-        AND h.old_cost IS NOT NULL
+        AND (h.old_cost IS NOT NULL OR h.old_retail IS NOT NULL)
+    ) OR EXISTS (
+      SELECT 1
+      FROM import_job_rows r
+      WHERE r.tenant_id = ${tenantId}
+        AND r.import_job_id = j.id
+        AND r.action = 'CREATE'::"ImportRowAction"
+        AND r.entity_id IS NOT NULL
+        AND r.undone_at IS NULL
     )
   `;
 }
