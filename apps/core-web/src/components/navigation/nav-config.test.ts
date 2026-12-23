@@ -86,6 +86,9 @@ const STOCK_READ_ROUTES = ['/inventory', '/stock-transfers']
 const PURCHASE_ORDERS = '/purchase-orders'
 /** Follows `purchase.invoice.read`: back office, DEMO and ACCOUNTING hold it, TECH does not (AUT-1521). */
 const PURCHASE_BILLS = '/purchase-bills'
+/** Follows `parts.requisition.purchase`: ACCOUNTING, DEMO and TECH do not hold it (AUT-2783). */
+const PARTS_DEMAND = '/purchase-orders/shortages'
+const PARTS_DEMAND_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES']
 
 type RoleCase = {
   name: string
@@ -193,7 +196,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 12)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 13)
   })
 })
 
@@ -275,9 +278,10 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
+    const partsDemand = PARTS_DEMAND_ROLES.includes(roleCase.role) ? [PARTS_DEMAND] : []
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...stockRead, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 
@@ -360,6 +364,8 @@ describe('nav config: active state carried over from the former list', () => {
     ['/workshop/pick-list', ['workshop-pick']],
     ['/workshop/orders/wo-1', ['workshop-orders']],
     ['/purchase-invoices/new', ['purchase-bills']],
+    ['/purchase-orders/shortages', ['parts-demand']],
+    ['/purchase-orders/po-1', ['purchase-orders']],
     ['/sales/invoices/inv-1', ['sales-invoices']],
     ['/sales-orders/so-1', ['sales-orders']],
     ['/hr/clock', ['hr']],
