@@ -24,6 +24,8 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
     uploadedSizes: [] as number[][],
     errors: [] as string[],
     refusedSaves: 0,
+    /** While set, an accepted upload is answered only once this resolves: a slow mobile network. */
+    uploadGate: undefined as Promise<void> | undefined,
   }
   // Only this flow's requests: the app shell's own unmocked calls answer 502 in the preview server.
   page.on('console', (message) => {
@@ -102,6 +104,7 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
       await route.fulfill(json(422, { code: 'CHECK_IN_MEDIA_INVALID' }))
       return
     }
+    await state.uploadGate
     const body = request.postDataBuffer() ?? Buffer.alloc(0)
     // JPEG start-of-frame marker: 0xFFC0, length, precision, height, width.
     const frame = body.indexOf(Buffer.from([0xff, 0xc0]))
@@ -243,5 +246,27 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
     await page.getByRole('button', { name: deWorkshop.checkIn.actions.retry, exact: true }).click()
     await expect.poll(() => state.markers[0]?.media_ids.length).toBe(1)
     await expect(page.getByText(WAITING)).toHaveCount(0)
+  })
+
+  test('damage added during a running upload gets its photo link once the upload ends', async ({ page }, testInfo) => {
+    const state = await mockCheckIn(page, 'accept')
+    let finishUpload = () => {}
+    state.uploadGate = new Promise<void>((resolve) => {
+      finishUpload = resolve
+    })
+    await page.reload()
+    await openConditionStep(page)
+    const uploadStarted = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/check-in/media'))
+    await takePhoto(page, 800, 600)
+    await uploadStarted
+    await addDamage(page, 'Schramme')
+    await page.getByTestId('check-in-next').click()
+    finishUpload()
+
+    await expect.poll(() => state.markers[0]?.media_ids).toEqual(state.media)
+    expect(state.media).toHaveLength(1)
+    await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.markerPhotoAlt })).toBeVisible()
+    expect(state.errors).toEqual([])
+    await attach(page, testInfo, 'check-in-photo-linked-after-slow-upload-de-375')
   })
 })

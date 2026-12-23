@@ -116,14 +116,15 @@ export function useCheckInDraftAutosave({
             body: buildUpdatePayload(latestCheckInRevision(currentRecord.id, revisionRef.current), sent),
           })
           noteCheckInRevision(currentRecord.id, result.revision)
-          return { result, photoLinksHeld: sent !== snapshot }
+          return { result, sent }
         })
         if (!saved || signal.aborted) {
           return
         }
         revisionRef.current = saved.result.revision
-        lastSavedRef.current = snapshot
-        await onServerDraftSavedRef.current?.(snapshot, { photoLinksHeld: saved.photoLinksHeld })
+        // What the server really has: a link left out stays unsaved, so the next save sends it.
+        lastSavedRef.current = saved.sent
+        await onServerDraftSavedRef.current?.(snapshot, { photoLinksHeld: saved.sent !== snapshot })
       } catch (error: unknown) {
         if (persistDraftLocallyRef.current) {
           try {

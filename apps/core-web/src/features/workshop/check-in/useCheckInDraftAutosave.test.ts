@@ -210,4 +210,33 @@ describe('useCheckInDraftAutosave', () => {
 
     expect(mutateAsync.mock.calls[0][0].body.expected_revision).toBe(3)
   })
+
+  it('sends a photo link later when the save that ran during its upload left it out', async () => {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async () => ({ ...baseRecord, revision: 2 }))
+    const listUnsentPhotoIds = vi.fn<() => Promise<string[]>>().mockResolvedValue([])
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({
+        orderId: 'order-1',
+        record: baseRecord,
+        readOnly: false,
+        listUnsentPhotoIds,
+      }),
+    )
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    const marker = { id: 'm', zone_id: 'ROOF', type: 'DENT' as const, note: '', media_ids: ['photo'] }
+
+    // The queue row is still there when the save reads it, although the upload has finished.
+    listUnsentPhotoIds.mockResolvedValueOnce(['photo'])
+    act(() => result.current.patchDraft({ damage_markers: [marker] }))
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual([])
+
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual(['photo'])
+  })
 })
