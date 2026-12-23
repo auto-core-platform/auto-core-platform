@@ -84,6 +84,9 @@ export class BankStatementImportResponseDto {
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];
 
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skippedPendingCount!: number;
+
   @ApiProperty()
   deduplicated!: boolean;
 }
@@ -411,6 +414,9 @@ export class BankStatementImportItemDto {
 
   @ApiProperty()
   rejected_future_count!: number;
+
+  @ApiProperty({ description: 'Pending entries (PDNG), not imported.' })
+  skipped_pending_count!: number;
 
   @ApiProperty({ type: () => [BankImportWarningDto] })
   warnings!: BankImportWarningDto[];
