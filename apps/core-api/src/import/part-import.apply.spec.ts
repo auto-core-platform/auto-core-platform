@@ -322,4 +322,49 @@ describe('part-import.apply', () => {
     expect(data.unit).toBeUndefined();
     expect(data.ean).toBe('4006381333931');
   });
+
+  it.each([
+    ['Stk', 'pcs'],
+    ['Liter', 'l'],
+  ])(
+    'updates the price of a booked item stored as %s without touching the unit (AUT-3481)',
+    async (stored, fileUnit) => {
+      const tx = createTxMock();
+      const item = {
+        id: 'item-1',
+        sku: 'X-1',
+        name: 'Filter',
+        unit: stored,
+        cost_price: null,
+        retail_price: 3,
+        ean: null,
+        brand_id: null,
+        revenue_group_id: null,
+        specs: null,
+      };
+      tx.catalogItem.findFirst.mockResolvedValue(item);
+      tx.catalogItem.update.mockResolvedValue({ ...item, retail_price: 4 });
+      tx.inventoryTransaction.findFirst.mockResolvedValue({ id: 'booking' });
+
+      await applyPartImportRow(tx as unknown as Prisma.TransactionClient, ctx, {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'item-1',
+        external_id: 'P-1',
+        normalized_json: {
+          external_id: 'P-1',
+          sku: 'X-1',
+          name: 'Filter',
+          unit: fileUnit,
+          retail_price: 4,
+        },
+      });
+
+      const [{ data }] = tx.catalogItem.update.mock.calls[0] as [
+        { data: Record<string, unknown> },
+      ];
+      expect(data).toMatchObject({ retail_price: 4 });
+      expect(data).not.toHaveProperty('unit');
+    },
+  );
 });

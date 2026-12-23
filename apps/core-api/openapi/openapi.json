@@ -5774,6 +5774,36 @@
         ]
       }
     },
+    "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
+      "get": {
+        "operationId": "InvoicesController_getOrderCostBearers",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCostBearerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -19676,6 +19706,38 @@
           }
         },
         "summary": "Reject an agent proposal",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
+    "/api/agent-proposals/{id}/complete-manually": {
+      "post": {
+        "description": "Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.",
+        "operationId": "AgentProposalController_completeProposalManually",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a manual-only agent proposal as done",
         "tags": [
           "Agent Proposals"
         ]
@@ -43574,6 +43636,66 @@
           "meta"
         ]
       },
+      "OrderCostBearerGroupDto": {
+        "type": "object",
+        "properties": {
+          "cost_bearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "total_net": {
+            "type": "string",
+            "example": "100.00",
+            "description": "Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now."
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "payer_missing": {
+            "type": "boolean",
+            "description": "No payer is configured for a draft yet."
+          }
+        },
+        "required": [
+          "cost_bearer",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "payer_missing"
+        ]
+      },
+      "OrderCostBearerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "split_invoicing": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCostBearerGroupDto"
+            }
+          },
+          "internal_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net value of internal work: no invoice."
+          }
+        },
+        "required": [
+          "split_invoicing",
+          "groups",
+          "internal_net"
+        ]
+      },
       "CreateDraftInvoiceDto": {
         "type": "object",
         "properties": {
@@ -54005,6 +54127,10 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "example": "RE-D-1042"
           },
           "status": {
             "type": "string",
@@ -69254,6 +69380,29 @@
             "format": "date",
             "nullable": true
           },
+          "leaveServiceFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Service time for leave from; null means the hire date applies."
+          },
+          "leaveCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "leaveEntitlementMonths": {
+            "type": "number",
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "example": 12
+          },
+          "leaveRaiseMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
+          },
           "annualLeaveMinutes": {
             "type": "number"
           },
@@ -69268,7 +69417,7 @@
           },
           "entitledLeaveMinutes": {
             "type": "number",
-            "description": "Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.",
+            "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
@@ -69303,6 +69452,9 @@
           "role",
           "isActive",
           "sortOrder",
+          "leaveCountry",
+          "leaveEntitlementMonths",
+          "leaveRaiseMinutes",
           "annualLeaveMinutes",
           "carryoverMinutes",
           "leaveBalanceYear",
@@ -69501,6 +69653,11 @@
             "example": "pl-PL"
           },
           "hiredOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "leaveServiceFrom": {
             "type": "string",
             "format": "date",
             "nullable": true
@@ -70458,6 +70615,12 @@
           "bookable": {
             "type": "boolean",
             "example": true
+          },
+          "accruedMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).",
+            "example": null
           }
         },
         "required": [
@@ -70466,7 +70629,8 @@
           "minutesCharged",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
-          "bookable"
+          "bookable",
+          "accruedMinutes"
         ]
       },
       "LeavePreviewResponseDto": {
@@ -75804,7 +75968,8 @@
           "NONE",
           "STEEL",
           "ALLOY"
-        ]
+        ],
+        "description": "Null: nobody said. NONE: tyres only."
       },
       "TyreSetStatus": {
         "type": "string",
@@ -76341,6 +76506,8 @@
             "type": "number"
           },
           "rimType": {
+            "nullable": true,
+            "description": "Null: nobody said. NONE: tyres only.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/TyreRimType"
@@ -77092,6 +77259,14 @@
           },
           "newSet": {
             "$ref": "#/components/schemas/TyreSwapNewSetDto"
+          },
+          "rimType": {
+            "description": "Of the removed set; omitted keeps a known set’s value.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
           }
         },
         "required": [
@@ -77168,6 +77343,14 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "rimType": {
+            "description": "Applied with a check-in; omitted keeps the stored value.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
           },
           "treadDepthMm": {
             "$ref": "#/components/schemas/TreadDepthDto"

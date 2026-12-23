@@ -1869,6 +1869,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getOrderCostBearers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/drafts": {
         parameters: {
             query?: never;
@@ -6155,6 +6171,26 @@ export interface paths {
          * @description Transitions proposal to REJECTED with reason and logs the rejection in agent action audit logs.
          */
         post: operations["AgentProposalController_rejectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-proposals/{id}/complete-manually": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a manual-only agent proposal as done
+         * @description Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.
+         */
+        post: operations["AgentProposalController_completeProposalManually"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13663,6 +13699,26 @@ export interface components {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        OrderCostBearerGroupDto: {
+            cost_bearer: components["schemas"]["CostBearer"];
+            /**
+             * @description Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now.
+             * @example 100.00
+             */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+            /** @description No payer is configured for a draft yet. */
+            payer_missing: boolean;
+        };
+        OrderCostBearerSummaryDto: {
+            split_invoicing: boolean;
+            groups: components["schemas"]["OrderCostBearerGroupDto"][];
+            /** @description Net value of internal work: no invoice. */
+            internal_net: string | null;
+        };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
@@ -16774,6 +16830,8 @@ export interface components {
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @example RE-D-1042 */
+            draft_number?: string;
             /** @enum {string} */
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
@@ -21215,12 +21273,26 @@ export interface components {
             motherLanguageCode?: string | null;
             /** Format: date */
             hiredOn?: string | null;
+            /**
+             * Format: date
+             * @description Service time for leave from; null means the hire date applies.
+             */
+            leaveServiceFrom?: string | null;
+            /** @enum {string} */
+            leaveCountry: "AT" | "DE";
+            /**
+             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12).
+             * @example 12
+             */
+            leaveEntitlementMonths: number;
+            /** @description AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically. */
+            leaveRaiseMinutes: number | null;
             annualLeaveMinutes: number;
             carryoverMinutes: number;
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
             /**
-             * @description Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.
+             * @description Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.
              * @example 3850
              */
             entitledLeaveMinutes: number;
@@ -21308,6 +21380,8 @@ export interface components {
             motherLanguageCode?: string | null;
             /** Format: date */
             hiredOn?: string | null;
+            /** Format: date */
+            leaveServiceFrom?: string | null;
             annualLeaveMinutes?: number;
             /** @description Only with isActive=false: also deactivate the linked tenant member login. */
             lockLogin?: boolean;
@@ -21663,6 +21737,11 @@ export interface components {
             remainingAfterMinutes: number;
             /** @example true */
             bookable: boolean;
+            /**
+             * @description Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).
+             * @example null
+             */
+            accruedMinutes: number | null;
         };
         LeavePreviewResponseDto: {
             /**
@@ -23463,7 +23542,10 @@ export interface components {
             /** @description Text of the fee position on the order. */
             storageFeeDescription?: string | null;
         };
-        /** @enum {string} */
+        /**
+         * @description Null: nobody said. NONE: tyres only.
+         * @enum {string}
+         */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
@@ -23597,7 +23679,8 @@ export interface components {
             label: string;
             season: components["schemas"]["TyreSeason"];
             tyreCount: number;
-            rimType: components["schemas"]["TyreRimType"];
+            /** @description Null: nobody said. NONE: tyres only. */
+            rimType: components["schemas"]["TyreRimType"] | null;
             brand?: string | null;
             model?: string | null;
             dimension?: string | null;
@@ -23812,6 +23895,8 @@ export interface components {
             odometer?: number;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
+            /** @description Of the removed set; omitted keeps a known set’s value. */
+            rimType?: components["schemas"]["TyreRimType"];
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -23833,6 +23918,8 @@ export interface components {
             locationId?: string;
             binLabel?: string | null;
             odometer?: number;
+            /** @description Applied with a check-in; omitted keeps the stored value. */
+            rimType?: components["schemas"]["TyreRimType"];
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
@@ -29295,6 +29382,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getOrderCostBearers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCostBearerSummaryDto"];
                 };
             };
         };
@@ -37287,6 +37395,27 @@ export interface operations {
                 "application/json": components["schemas"]["RejectAgentProposalDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProposalResponseDto"];
+                };
+            };
+        };
+    };
+    AgentProposalController_completeProposalManually: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

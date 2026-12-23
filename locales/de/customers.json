@@ -278,6 +278,7 @@
     "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
+    "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "dialog": {

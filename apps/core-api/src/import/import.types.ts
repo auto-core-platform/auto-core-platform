@@ -170,4 +170,6 @@ export type ImportTemplateDefinition = {
   entity_type: ImportEntityType;
   fields: Array<{ key: string; label_de: string; required: boolean }>;
   csv_header: string;
+  /** One filled line below the header of the downloaded template (`;`-separated). */
+  example_row?: string;
 };

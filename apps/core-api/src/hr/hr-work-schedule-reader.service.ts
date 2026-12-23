@@ -32,7 +32,10 @@ export class HrWorkScheduleReader {
     await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
 
     const [settings, history] = await Promise.all([
-      this.settingsService.getOrCreateSettings(tenantId),
+      this.settingsService.readSettings(tenantId, {
+        employeeId,
+        useActiveSite: true,
+      }),
       this.prisma.employeeWorkSchedule.findMany({
         where: { tenant_id: tenantId, employee_id: employeeId },
         orderBy: { effective_from: 'asc' },

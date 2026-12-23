@@ -49,6 +49,7 @@ describe('HrAttendanceCorrectionService', () => {
       findFirstOrThrow: jest.Mock;
     };
     site: { findFirst: jest.Mock };
+    employeeWorkSchedule: { findFirst: jest.Mock };
     laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
     workshopTask: { updateMany: jest.Mock };
   };
@@ -73,6 +74,7 @@ describe('HrAttendanceCorrectionService', () => {
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
+      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
       laborEntry: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
