@@ -1342,6 +1342,12 @@
     "sendEmail": "Per E-Mail senden",
     "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
+    "amount": "Version {{version}} · {{amount}} brutto",
+    "blocked": {
+      "invalidField": "Ungültiges Feld in den Positionen.",
+      "saving": "Positionen werden gespeichert…",
+      "goToField": "Zum Feld"
+    },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -1351,6 +1357,7 @@
       "ESTIMATE_EMAIL_INCOMPLETE": "Die Angaben für die E-Mail sind unvollständig. Bitte prüfen Sie Kunde und Fahrzeug.",
       "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Der Freigabe-Link kann derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
       "ESTIMATE_SEND_DISABLED": "Der Versand an Kunden ist derzeit deaktiviert.",
+      "ESTIMATE_TOTAL_CHANGED": "Die Summe hat sich geändert. Bitte Betrag prüfen und erneut senden.",
       "ESTIMATE_NOT_DRAFT": "Diese Version ist kein Entwurf mehr und kann nicht gesendet werden.",
       "ESTIMATE_NO_LINES": "Der Kostenvoranschlag braucht mindestens eine Arbeits- oder Teilezeile.",
       "ESTIMATE_CUSTOMER_REQUIRED": "Dem Auftrag ist noch kein Kunde zugeordnet.",

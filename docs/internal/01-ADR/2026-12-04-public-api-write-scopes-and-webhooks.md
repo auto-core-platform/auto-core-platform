@@ -216,7 +216,7 @@ A key with a write scope keeps working for its read scopes when the flag is off.
 
 **Rotation with two secrets.**
 
-- An endpoint has at most **two active secrets**. Rotating adds a new secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, each delivery carries both signatures, separated by a space in `webhook-signature`, as Standard Webhooks allows. After expiry the old secret is deleted. A third secret cannot be added while two are active: **409 `WEBHOOK_SECRET_LIMIT_REACHED`**.
+- An endpoint has at most **two active secrets**. Rotating adds a new secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, each delivery carries both signatures, separated by a space in `webhook-signature`, as Standard Webhooks allows. After expiry the old secret is deleted. A third secret cannot be added while two are active: **409 `WEBHOOK_SECRET_LIMIT_REACHED`**, unless the request confirms that the previous one is invalidated now (AUT-3514).
 
 **Fan-out, retries, dead letter, auto-disable, replay.**
 
