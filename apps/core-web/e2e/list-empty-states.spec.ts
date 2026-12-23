@@ -68,6 +68,7 @@ async function mockEmptyLoaner(page: Page, fleetStatus = 200) {
   await empty('/api/workshop/loaner-bookings', { data: [] })
   await empty('/api/workshop/loaner-bookings/overdue', { data: [] })
   await empty('/api/workshop/loaner-bookings/not-picked-up', { data: [] })
+  await empty('/api/workshop/loaner-fees', { data: [] })
 }
 
 for (const viewport of VIEWPORTS) {

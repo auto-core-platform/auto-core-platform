@@ -4,6 +4,7 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerReturnBillingFields } from './LoanerReturnBillingFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
 
@@ -36,6 +37,14 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
           form={form.costForm}
           amountError={form.serverAmountError ?? undefined}
           onChange={form.setCostForm}
+        />
+      ) : null}
+      {preview && form.costForm ? (
+        <LoanerReturnBillingFields
+          preview={preview}
+          costForm={form.costForm}
+          value={form.billing}
+          onChange={form.setBilling}
         />
       ) : null}
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}

@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 /** The optional workshop order of a booking: the customer's orders, plus the order already linked. */
 export function LoanerBookingOrderField({
+  label,
   customerId,
   orders,
   loading,
@@ -13,6 +14,7 @@ export function LoanerBookingOrderField({
   linked,
   onChange,
 }: {
+  label?: string
   customerId: string | undefined
   orders: Array<{ id: string; order_number?: string | null }>
   loading: boolean
@@ -26,7 +28,7 @@ export function LoanerBookingOrderField({
 
   return (
     <div className='space-y-2'>
-      <Label htmlFor='booking-order-id'>{t('loaner.workshopOrderOptional')}</Label>
+      <Label htmlFor='booking-order-id'>{label ?? t('loaner.workshopOrderOptional')}</Label>
       <Select value={value || 'none'} onValueChange={(next) => onChange(next === 'none' ? '' : next)} disabled={!customerId}>
         <SelectTrigger id='booking-order-id' className='h-11'>
           <SelectValue placeholder={t('loaner.selectOrder')} />

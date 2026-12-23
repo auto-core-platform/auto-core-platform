@@ -42,7 +42,7 @@ function setup(options: {
   assertWriteAccess?: jest.Mock;
   split?: boolean;
 }) {
-  const lineCreate = jest.fn().mockResolvedValue({});
+  const lineCreate = jest.fn().mockResolvedValue({ id: 'line-1' });
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const vehicleUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
@@ -71,6 +71,7 @@ function setup(options: {
       create: jest.fn(),
     },
     workshopTaskLineItem: { create: lineCreate },
+    invoice: { count: jest.fn().mockResolvedValue(0) },
     loanerVehicleDamage: {
       createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
         Promise.resolve({ count: data.length }),
@@ -84,6 +85,7 @@ function setup(options: {
     },
     workshopOrder: tx.workshopOrder,
     financeSettings: tx.financeSettings,
+    invoice: tx.invoice,
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new LoanerVehiclesService(
@@ -269,6 +271,64 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     const result = await service.returnBooking('b-1', dto);
     expect(result.feeOutcome).toBe('ATTACHED');
     expect(Number(lineCreate.mock.calls[0][0].data.quantity)).toBe(4);
+  });
+
+  it('keeps the amount on the booking, with the order line it went to (AUT-3985)', async () => {
+    const { service, updateMany } = setup({ orderId: 'o-1' });
+    await service.returnBooking('b-1', dto);
+    expect(updateMany.mock.calls[1][0]).toEqual({
+      where: { tenant_id: 't-1', id: 'b-1' },
+      data: {
+        fee_quantity_days: 3,
+        fee_unit_price_cents: 3900,
+        fee_cost_bearer: CostBearer.CUSTOMER,
+        fee_line_item_id: 'line-1',
+      },
+    });
+  });
+
+  it('keeps the amount open without an order and when the bearer is already invoiced (AUT-3985)', async () => {
+    const none = setup({ orderId: null });
+    await none.service.returnBooking('b-1', dto);
+    expect(none.updateMany.mock.calls[1][0].data.fee_line_item_id).toBeNull();
+
+    const partly = setup({ orderId: 'o-1', orderStatus: 'COMPLETED' });
+    partly.tx.invoice.count.mockResolvedValue(1);
+    const result = await partly.service.returnBooking('b-1', dto);
+    expect(result.feeOutcome).toBe('ORDER_INVOICED');
+    expect(partly.lineCreate).not.toHaveBeenCalled();
+    expect(partly.updateMany.mock.calls[1][0].data.fee_line_item_id).toBeNull();
+  });
+
+  it('links an order chosen at the return only for the same customer and while billable (AUT-3985)', async () => {
+    const linked = setup({ orderId: null });
+    linked.tx.workshopOrder.findFirst.mockResolvedValue({
+      customer_id: 'c-1',
+      status: 'COMPLETED',
+    });
+    await linked.service.returnBooking('b-1', {
+      ...dto,
+      workshopOrderId: 'o-2',
+    });
+    expect(linked.updateMany.mock.calls[0][0].data.workshop_order_id).toBe(
+      'o-2',
+    );
+
+    for (const order of [
+      { customer_id: 'other', status: 'IN_PROGRESS' },
+      { customer_id: 'c-1', status: 'INVOICED' },
+      { customer_id: 'c-1', status: 'CANCELLED' },
+    ]) {
+      const refused = setup({ orderId: null });
+      refused.tx.workshopOrder.findFirst.mockResolvedValue(order);
+      await expect(
+        refused.service.returnBooking('b-1', {
+          ...dto,
+          workshopOrderId: 'o-2',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(refused.updateMany).not.toHaveBeenCalled();
+    }
   });
 
   it('previews the cost by actual duration', async () => {

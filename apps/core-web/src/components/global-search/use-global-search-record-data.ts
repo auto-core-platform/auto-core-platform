@@ -25,6 +25,7 @@ import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useBookingRequests } from '@/api/online-booking'
+import { useOpenLoanerFees } from '@/api/loaner-fees'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -34,15 +35,20 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
 }
 
+function useLoanerFeePaletteData(enabled: boolean, access: Access | null | undefined) {
+  return useOpenLoanerFees({ enabled: enabled && can(access, 'loaner.booking.read') })
+}
+
 /**
  * Lists behind the sub-menu actions: the order's warranty claims, and the loaner fleet and bookings. The
  * loaner page has page-level actions without a focused row, so its lists load whenever it is the record page.
  */
-function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
+function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined) {
   const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
   const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
   const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
   const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
+  const loanerFeesQuery = useLoanerFeePaletteData(loanerEnabled, access)
   const bookingRequestsQuery = useBookingRequests({ enabled: enabled && recordRef?.entity === 'booking_request' })
   return {
     bookingRequests: bookingRequestsQuery.data,
@@ -50,6 +56,7 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
     warrantyClaims: warrantyClaimsQuery.data?.data,
     loanerFleet: loanerFleetQuery.data?.data,
     loanerBookings: loanerBookingsQuery.data?.data,
+    loanerFees: loanerFeesQuery.data?.data,
     isLoadingLoaners: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
   }
 }
@@ -149,7 +156,7 @@ function isRecordContextLoading(
 
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
-  const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled)
+  const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled, access)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerId = idOfEntity(recordRef, 'customer', enabled)
   const customerQuery = useCustomer<CustomerDetailResponse>(customerId)

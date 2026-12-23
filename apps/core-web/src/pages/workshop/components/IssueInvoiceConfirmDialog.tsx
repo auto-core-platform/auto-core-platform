@@ -38,6 +38,8 @@ interface IssueInvoiceConfirmDialogProps {
   missingFields?: MissingCustomerField[]
   /** Set after an issue refused because the next number is already used. */
   numberTaken?: InvoiceNumberTakenNotice | null
+  /** Status of the order's loaner; a car that is still out is asked about before invoicing. */
+  loanerStatus?: string
   onCancel: () => void
   onConfirm: () => void
 }
@@ -65,6 +67,7 @@ export function IssueInvoiceConfirmDialog({
   isIssuing,
   missingFields = [],
   numberTaken,
+  loanerStatus,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -86,6 +89,9 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
+        {loanerStatus === 'HANDED_OVER' && (
+          <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
+        )}
         {missingFields.length > 0 && (
           <Alert variant='destructive' data-testid='issue-confirm-customer-incomplete' className='space-y-2'>
             <p>

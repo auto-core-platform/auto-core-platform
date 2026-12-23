@@ -13,6 +13,8 @@ import {
   createLoanerFleetActions,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerFeeActions } from '@/features/actions/loaner-fee-actions'
+import type { OpenLoanerFee } from '@/api/loaner-fees'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
@@ -110,6 +112,7 @@ type PaletteRecords = {
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
+  loanerFees?: OpenLoanerFee[]
   bookingRequests?: BookingRequestItem[]
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
@@ -361,7 +364,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  if (!vehicle) return fleetItems
+  if (!vehicle) return [...fleetItems, ...loanerFeeItems(input, describe)]
   const bookings = (input.records.loanerBookings ?? [])
     .filter((booking) => booking.loanerVehicleId === vehicle.id)
     .map((booking) => ({
@@ -375,7 +378,18 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  return [...fleetItems, ...bookingItems]
+  return [...fleetItems, ...bookingItems, ...loanerFeeItems(input, describe)]
+}
+
+/** Open loaner cost of the fleet page: invoice draft and waiver, one entry per open loan. */
+function loanerFeeItems(input: PaletteSectionInput, describe: () => string): PaletteContextAction[] {
+  return mapRegistryActionsToPalette(
+    createLoanerFeeActions(input.translations.workshop),
+    input.access,
+    { id: 'loaner-fees', fees: input.records.loanerFees ?? [] },
+    { navigate: input.runContexts.workshop.navigate },
+    describe,
+  )
 }
 
 /** The booking request list: accept and reject offer one entry per open request (the page opens its dialog). */

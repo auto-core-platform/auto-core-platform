@@ -109,6 +109,7 @@ import {
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
 } from './loaner-actions'
+import { createLoanerFeeActions } from './loaner-fee-actions'
 import {
   createHrEmployeeActions,
   createHrEmployeeDeactivateAction,
@@ -382,6 +383,7 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      ...createLoanerFeeActions(passthroughT as TFunction<'workshop'>),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

@@ -10,6 +10,8 @@ import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
 import { useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerLinkOrderDialog } from './LoanerLinkOrderDialog'
+import { LoanerOpenFeesCard } from './components/LoanerOpenFeesCard'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
@@ -50,6 +52,7 @@ export default function LoanerVehiclesPage() {
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
   const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
+  const [linkOrderBooking, setLinkOrderBooking] = useState<LoanerBooking | null>(null)
 
   const { selectedVehicleId, selectVehicle, bookingsCardRef } = useLoanerSelectedVehicle()
   const cancelBooking = useCancelLoanerBooking()
@@ -152,6 +155,7 @@ export default function LoanerVehiclesPage() {
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
     openExtend: setExtendBooking,
+    openLinkOrder: setLinkOrderBooking,
   })
 
   return (
@@ -221,6 +225,8 @@ export default function LoanerVehiclesPage() {
 
       <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
 
+      <LoanerOpenFeesCard />
+
       <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 
       <LoanerBookingFormDialog target={bookingTarget} fleet={fleetData?.data} onClose={() => setBookingTarget(null)} />
@@ -235,6 +241,8 @@ export default function LoanerVehiclesPage() {
       />
 
       <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
+
+      <LoanerLinkOrderDialog booking={linkOrderBooking} onClose={() => setLinkOrderBooking(null)} />
 
       <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>

@@ -4449,6 +4449,7 @@ model SalesOrder {
 
   items   SalesOrderItem[]
   invoice Invoice?
+  loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5962,6 +5963,16 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  /// AUT-3985: loaner cost fixed at return (days x net price); open until on an order line, invoiced or waived.
+  fee_quantity_days      Int?
+  fee_unit_price_cents   Int?
+  fee_cost_bearer        CostBearer?
+  fee_line_item_id       String?
+  fee_line_item          WorkshopTaskLineItem? @relation("LoanerFeeLineItem", fields: [tenant_id, fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
+  fee_sales_order_id     String?
+  fee_sales_order        SalesOrder?           @relation("LoanerFeeSalesOrder", fields: [tenant_id, fee_sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  fee_waived_at          DateTime?
+  fee_waived_reason      String?
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -5969,6 +5980,8 @@ model LoanerBooking {
   @@index([tenant_id])
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, workshop_order_id])
+  @@unique([tenant_id, fee_sales_order_id])
+  @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
 }
 
@@ -6514,7 +6527,9 @@ model WorkshopTaskLineItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])

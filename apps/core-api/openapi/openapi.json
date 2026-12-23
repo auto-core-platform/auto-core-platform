@@ -18013,6 +18013,103 @@
         ]
       }
     },
+    "/api/workshop/loaner-fees": {
+      "get": {
+        "operationId": "LoanerFeesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenLoanerFeeListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-fees/{id}/invoice": {
+      "post": {
+        "operationId": "LoanerFeesController_createInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerFeeInvoiceDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cost is no longer open"
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-fees/{id}/waive": {
+      "post": {
+        "operationId": "LoanerFeesController_waive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiveLoanerFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerFeeWaivedDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cost is no longer open"
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-claims": {
       "get": {
         "operationId": "WarrantyClaimController_list",
@@ -59124,6 +59221,10 @@
             "type": "string",
             "nullable": true
           },
+          "customerId": {
+            "type": "string",
+            "description": "Customer of the loan; only their orders can be linked."
+          },
           "orderInvoiced": {
             "type": "boolean"
           },
@@ -59140,6 +59241,7 @@
           "suggestedCents",
           "fuelOut",
           "workshopOrderId",
+          "customerId",
           "orderInvoiced",
           "splitInvoicingEnabled"
         ]
@@ -59164,6 +59266,10 @@
           },
           "damageNotesIn": {
             "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked."
           },
           "costBearer": {
             "type": "string",
@@ -60861,6 +60967,80 @@
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "OpenLoanerFeeDto": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "$ref": "#/components/schemas/LoanerBookingResponseDto"
+          },
+          "amountCents": {
+            "type": "number",
+            "description": "Net amount; omitted without customer.read."
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ]
+          }
+        },
+        "required": [
+          "booking",
+          "costBearer"
+        ]
+      },
+      "OpenLoanerFeeListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenLoanerFeeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LoanerFeeInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "description": "The invoice draft of this loaner cost."
+          }
+        },
+        "required": [
+          "invoiceId"
+        ]
+      },
+      "WaiveLoanerFeeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LoanerFeeWaivedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "WarrantyClaimLineResponseDto": {
