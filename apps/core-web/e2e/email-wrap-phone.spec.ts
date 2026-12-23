@@ -54,7 +54,7 @@ async function mockCustomerApi(page: Page, email: string) {
       ),
     )
   })
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/[^/?]+\/(activity|notes)$/), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/[^/?]+\/(activity|notes)(\?.*)?$/), async (route) => {
     await route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25, total: 0, page: 1, pageCount: 1 } }))
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), async (route) => {

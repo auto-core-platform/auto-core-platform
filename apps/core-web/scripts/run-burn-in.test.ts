@@ -8,6 +8,7 @@ import * as playwrightTest from '@playwright/test'
 import * as throttledTest from '../e2e-burn-in/throttled-test'
 import BurnInReporter from '../e2e-burn-in/reporter.mjs'
 import { UNMOCKED_API_ANNOTATION, recordUnmockedApi } from '../e2e-burn-in/unmocked-api'
+import { describeUnmockedApi } from '../e2e/fixtures/unmocked-api-message'
 import { UNMOCKED_API_HEADER, e2eMarkUnmockedApiPlugin } from '../vite-plugins/e2e-mark-unmocked-api'
 import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 
@@ -135,13 +136,49 @@ describe('throttled-test', () => {
 describe('recordUnmockedApi', () => {
   const requestOf = (url: string, method = 'GET') => ({ url: () => `http://localhost:5174${url}`, method: () => method })
   type FakeRequest = ReturnType<typeof requestOf>
+  type Handler = (route: { fallback: () => Promise<void> }, request: FakeRequest) => Promise<void>
   const answer = (request: FakeRequest, status: number, headers: Record<string, string> = {}) => ({ request: () => request, status: () => status, headers: () => headers })
   const fromServer = { [UNMOCKED_API_HEADER]: 'true' }
 
   function record() {
-    const context = new EventEmitter()
-    return { context, recorder: recordUnmockedApi(context as unknown as Parameters<typeof recordUnmockedApi>[0]) }
+    const routes: { url: RegExp; handler: Handler }[] = []
+    const context = Object.assign(new EventEmitter(), {
+      pages: () => [],
+      route: async (url: RegExp, handler: Handler) => void routes.push({ url, handler }),
+    })
+    const recorder = recordUnmockedApi(context as unknown as Parameters<typeof recordUnmockedApi>[0])
+    /** What Playwright does with a request that no mock took. */
+    const reachRoute = async (request: FakeRequest) => {
+      const fallback = vi.fn(async () => {})
+      for (const { url, handler } of routes) if (url.test(request.url())) await handler({ fallback }, request)
+      return fallback
+    }
+    return { context, recorder, reachRoute }
   }
+
+  it('lists a request that no mock took before it is answered, and still sends it to the server', async () => {
+    const { recorder, reachRoute } = record()
+    expect(await reachRoute(requestOf('/api/orders?customer=1', 'POST'))).toHaveBeenCalledTimes(1)
+    await reachRoute(requestOf('/api/me/sites'))
+    await reachRoute(requestOf('/assets/api/x.js'))
+    expect(await recorder.settle()).toEqual(['POST /api/orders'])
+    expect([...recorder.withQuery]).toEqual(['POST /api/orders'])
+  })
+
+  it('accepts every request when a live backend answers', async () => {
+    vi.stubEnv('E2E_LIVE_BACKEND', 'true')
+    const { recorder, reachRoute } = record()
+    await reachRoute(requestOf('/api/orders'))
+    expect(await recorder.settle()).toEqual([])
+    vi.unstubAllEnvs()
+  })
+
+  it('does not wait for the requests of a closed context', async () => {
+    const { context, recorder } = record()
+    context.emit('request', requestOf('/api/hanging'))
+    context.emit('close')
+    expect(await recorder.settle()).toEqual([])
+  })
 
   it('lists the 502 of the web server without query values, not a mocked 502 or an answered request', async () => {
     const { context, recorder } = record()
@@ -176,11 +213,31 @@ describe('recordUnmockedApi', () => {
   })
 })
 
+describe('describeUnmockedApi', () => {
+  const SCOPE = 'POST /api/auth/scope-context'
+
+  it('names all requests first and suggests a mock that also matches a query', () => {
+    const message = describeUnmockedApi(['GET /api/a', 'GET /api/b'], new Set(['GET /api/b']))
+    expect(message.split('\n')[0]).toBe('No mock for GET /api/a, GET /api/b?...')
+    expect(message).toContain("page.route(AutoCorePage.apiRouteMatcher('/api/a')")
+    expect(message).toContain('e2e-shell-api-defaults.ts')
+    expect(message).not.toContain('mockScopeContextHandshake')
+  })
+
+  it('names the helper for the scope handshake, and no shell default for a POST', () => {
+    const message = describeUnmockedApi([SCOPE], new Set())
+    expect(message).toContain('mockScopeContextHandshake(page)')
+    expect(message).not.toContain('apiRouteMatcher')
+    expect(message).not.toContain('e2e-shell-api-defaults')
+    expect(describeUnmockedApi(['POST /api/a', SCOPE], new Set())).toContain("apiRouteMatcher('/api/a')")
+  })
+})
+
 describe('e2eMarkUnmockedApiPlugin', () => {
-  function markedHeaders(url: string) {
+  function markedHeaders(url: string, enabled = true) {
     const setHeader = vi.fn()
     const use = (handler: (req: object, res: object, next: () => void) => void) => handler({ url }, { setHeader }, () => {})
-    const hook = e2eMarkUnmockedApiPlugin().configurePreviewServer as unknown as (server: object) => void
+    const hook = e2eMarkUnmockedApiPlugin(enabled).configurePreviewServer as unknown as (server: object) => void
     hook({ middlewares: { use } })
     return setHeader.mock.calls
   }
@@ -188,5 +245,6 @@ describe('e2eMarkUnmockedApiPlugin', () => {
   it('marks only /api responses', () => {
     expect(markedHeaders('/api/x?y=1')).toEqual([[UNMOCKED_API_HEADER, 'true']])
     expect(markedHeaders('/assets/api.js')).toEqual([])
+    expect(markedHeaders('/api/x', false)).toEqual([])
   })
 })

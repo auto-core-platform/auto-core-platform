@@ -353,13 +353,21 @@
       "previewGross": "Credit note approx. {{amount}} gross",
       "lineItem": "Line",
       "modeAmount": "Price reduction (amount or %)",
-      "amountUnit": "Input",
-      "unitEur": "Amount (€ net)",
-      "unitPercent": "Percent (of remaining net)",
+      "unitPercent": "%",
       "noAmountLines": "No line with an open amount.",
       "remainingNet": "Remaining net",
       "discountAmount": "Reduction net",
-      "discountPercent": "Reduction in %"
+      "totalDiscount": "Total discount",
+      "discountUnit": "Input type",
+      "unitGross": "€ gross",
+      "unitNet": "€ net",
+      "discountInfoLabel": "About the total discount",
+      "discountInfoText": "Spread in proportion over all lines without a returned quantity. Single lines stay editable.",
+      "discountCleared": "Input cleared. Please enter it again.",
+      "discountInexact": "Exact amount not possible: {{amount}} gross",
+      "discountPending": "Distributing the discount …",
+      "discountBlocked": "Please correct the total discount",
+      "returnQuantity": "Return qty"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
@@ -1420,7 +1428,8 @@
       },
       "toBeforeFrom": "To is before From.",
       "account": "Account",
-      "allAccounts": "All accounts"
+      "allAccounts": "All accounts",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",
@@ -1457,7 +1466,11 @@
       "gapHint": "Booking days are missing between statements.",
       "loadMore": "Load more",
       "unknownUser": "Unknown",
-      "account": "Account {{iban}}"
+      "account": "Account {{iban}}",
+      "gapShort": "Gap",
+      "accountCount_one": "{{count}} account",
+      "accountCount_other": "{{count}} accounts",
+      "summaryUntil": "As of {{date}}"
     },
     "accounting": {
       "open": "Reconciliation export",
@@ -1536,6 +1549,10 @@
     "title": "Legacy open items",
     "readOnly": "View only",
     "asOf": "As of {{date}}",
+    "asOfAge_one": "{{count}} day ago",
+    "asOfAge_other": "{{count}} days ago",
+    "asOfToday": "today",
+    "asOfNote": "Payments after this date are not included.",
     "export": "Export CSV",
     "showSettled": "Show settled",
     "settled": "Settled",
@@ -1549,7 +1566,8 @@
     "overdue": "Overdue",
     "dueUnknown": "Unknown",
     "empty": "No open items.",
-    "total": "Total open: {{amount}}",
+    "total": "Open: {{amount}}",
+    "overdueTotal": "of which overdue: {{amount}}",
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
@@ -1660,7 +1678,9 @@
       "reset": "Reset",
       "invalidAmount": "Enter a valid amount.",
       "region": "Filters",
-      "customerActive": "Customer selected"
+      "customerActive": "Customer selected",
+      "search": "Search open items",
+      "searchPlaceholder": "Number, customer or amount"
     },
     "columns": {
       "invoiceNumber": "Invoice",

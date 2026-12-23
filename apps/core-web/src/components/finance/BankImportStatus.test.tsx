@@ -52,11 +52,11 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderStatus() {
+function renderStatus(collapsible = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <BankImportStatus />
+      <BankImportStatus collapsible={collapsible} />
     </QueryClientProvider>,
   )
 }
@@ -101,6 +101,31 @@ describe('BankImportStatus (AUT-1326)', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: deFinance.bankReconciliation.imports.loadMore }))
     await waitFor(() => expect(within(dialog).getAllByTestId('bank-import-history-item')).toHaveLength(2))
+  })
+
+  it('collapsed: one line with the oldest booking day and a gap marker, rows open on click', async () => {
+    const { data } = account([{ from: '2026-11-05', to: '2026-11-30' }])
+    mockFetchWithAuth.mockResolvedValue(
+      json({ data: [...data, { ...data[0], receiving_iban: 'AT022050302101023600', booked_until: '2026-11-04', gaps: [] }] }),
+    )
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent('Stand 04.11.2026 · 2 Konten')
+    expect(summary).toHaveTextContent(deFinance.bankReconciliation.imports.gapShort)
+    expect(summary).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getAllByTestId('bank-import-account')[0]).not.toBeVisible()
+
+    fireEvent.click(summary)
+    expect(screen.getAllByTestId('bank-import-account')[0]).toBeVisible()
+  })
+
+  it('collapsed: without booking days and gaps the line says so', async () => {
+    const { data } = account([])
+    mockFetchWithAuth.mockResolvedValue(json({ data: [{ ...data[0], booked_until: null }] }))
+    renderStatus(true)
+    const summary = await screen.findByTestId('bank-import-summary')
+    expect(summary).toHaveTextContent(`${deFinance.bankReconciliation.imports.noEntries} · 1 Konto`)
+    expect(summary).not.toHaveTextContent(deFinance.bankReconciliation.imports.gapShort)
   })
 
   it('shortIban keeps the first and last four characters', () => {
