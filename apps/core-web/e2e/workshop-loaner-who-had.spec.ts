@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
@@ -134,8 +135,7 @@ test.describe('Who had the loaner (AUT-3984)', () => {
 
     await expect(page.getByText('Der Wagen war nicht verliehen.')).toBeVisible()
     for (const name of ['Suchen', 'Antwort drucken', 'Verlauf als CSV']) {
-      const box = await page.getByRole('button', { name }).boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(page.getByRole('button', { name }))).toBeGreaterThanOrEqual(44)
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
