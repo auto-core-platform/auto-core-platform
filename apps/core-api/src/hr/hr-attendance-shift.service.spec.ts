@@ -189,13 +189,17 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
       prisma.attendanceEvent.findMany.mockResolvedValue(shift);
     });
 
-    it('writes Pause and Kommen in one serializable transaction, tenant scoped and audited', async () => {
+    it('writes Pause and Kommen in one locked transaction, tenant scoped and audited', async () => {
       await service.createBreak(pause);
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-        isolationLevel: 'Serializable',
+        isolationLevel: 'ReadCommitted',
       });
+      // AUT-3003: the employee lock is taken before the day is read.
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.attendanceEvent.findMany.mock.invocationCallOrder[0],
+      );
       expect(
         prisma.attendanceEvent.create.mock.calls.map(([a]) => a.data),
       ).toEqual([

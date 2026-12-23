@@ -156,7 +156,7 @@ export class HrAttendanceShiftService {
     });
   }
 
-  /** All entries or none: the sequence is checked on the end state inside one serializable transaction. */
+  /** All entries or none: the sequence is checked on the end state inside one transaction under the employee lock. */
   private async writeEvents({
     employeeId,
     events,
@@ -191,7 +191,7 @@ export class HrAttendanceShiftService {
     const createdIds = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
+          await lockEmployeeAttendance(tx, tenantId, employeeId);
           const window = await loadSequenceWindow(
             tx,
             tenantId,
