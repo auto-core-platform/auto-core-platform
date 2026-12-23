@@ -61,6 +61,12 @@ const PROJECTED_ROUTES: Record<string, string> = {
     'tyre-storage/tyre-set-customer-pii.spec.ts',
   // inspect answers with findOne, which the same spec proves.
   'TyreStorageController.inspect': 'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.checkIn': 'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.checkOut':
+    'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.move': 'tyre-storage/tyre-set-customer-pii.spec.ts',
+  'TyreStorageController.binOccupancy':
+    'tyre-storage/tyre-set-customer-pii.spec.ts',
   'TyreStorageController.prepareList':
     'tyre-storage/tyre-prepare-list.read.spec.ts',
 };

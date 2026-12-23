@@ -9093,6 +9093,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workshop-floor search by plate, rack or bin and TS number, without customer data */
+        get: operations["TyreStorageController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/racks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer tyre racks of the active site */
+        get: operations["TyreStorageController_racks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/bin-occupancy": {
         parameters: {
             query?: never;
@@ -23373,6 +23407,26 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreSetSearchHitDto: {
+            id: string;
+            /** @example TS-000042 */
+            number: string;
+            season: components["schemas"]["TyreSeason"];
+            status: components["schemas"]["TyreSetStatus"];
+            vehiclePlate: string | null;
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetSearchResponseDto: {
+            data: components["schemas"]["TyreSetSearchHitDto"][];
+        };
+        TyreRackDto: {
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "customer_storage";
         };
         TyreBinOccupantDto: {
             /** Format: uuid */
@@ -42521,6 +42575,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_search: {
+        parameters: {
+            query?: {
+                /** @description Licence plate, rack or bin, or TS number. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetSearchResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_racks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreRackDto"][];
                 };
             };
         };

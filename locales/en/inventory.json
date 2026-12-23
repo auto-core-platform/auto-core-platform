@@ -1242,6 +1242,16 @@
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
       "partial": "Check-out booked. Check-in still pending."
+    },
+    "floorSearch": {
+      "title": "Find a tyre set",
+      "label": "Plate, bin or TS number",
+      "hint": "Enter a plate, bin or TS number.",
+      "loading": "Searching …",
+      "empty": "No tyre set found.",
+      "failed": "Search is not available.",
+      "results": "Results",
+      "noPlate": "No plate"
     }
   },
   "unit": {

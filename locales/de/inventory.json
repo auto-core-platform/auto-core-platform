@@ -1242,6 +1242,16 @@
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
       "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
+    },
+    "floorSearch": {
+      "title": "Reifensatz suchen",
+      "label": "Kennzeichen, Fach oder TS-Nummer",
+      "hint": "Kennzeichen, Fach oder TS-Nummer eingeben.",
+      "loading": "Sucht …",
+      "empty": "Kein Reifensatz gefunden.",
+      "failed": "Suche nicht möglich.",
+      "results": "Treffer",
+      "noPlate": "Ohne Kennzeichen"
     }
   },
   "unit": {

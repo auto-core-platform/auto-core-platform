@@ -151,7 +151,8 @@ describe('GlobalSearch', () => {
 
       expect(useWorkshopOrder).toHaveBeenCalledWith('')
       expect(vi.mocked(useWorkshopOrder).mock.calls.every(([id]) => id === '')).toBe(true)
-      expect(screen.getAllByRole('option')).toHaveLength(1)
+      // The record action and the tyre storage search (AUT-4182).
+      expect(screen.getAllByRole('option')).toHaveLength(2)
       fireEvent.click(screen.getByText('Record tyre measurement'))
       expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=recordTyreMeasurement')
       expect(screen.queryByText('Print job card')).not.toBeInTheDocument()

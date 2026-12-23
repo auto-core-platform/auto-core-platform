@@ -44,3 +44,30 @@ export function assertTyreStorageInspect(
 ): void {
   assertTyreStorageRead(tenantContext);
 }
+
+/**
+ * Einlagern, Auslagern and Umlagern are open to technicians (AUT-4182). Dispose and the storage fee stay with the
+ * workshop desk.
+ */
+export function assertTyreStorageEvent(
+  tenantContext: TenantContextService,
+  eventType: 'CHECK_IN' | 'CHECK_OUT' | 'MOVED' | 'DISPOSED' | 'INSPECTED',
+  billsStorageFee: boolean,
+): void {
+  if (eventType === 'INSPECTED') {
+    assertTyreStorageInspect(tenantContext);
+  } else if (eventType === 'DISPOSED' || billsStorageFee) {
+    assertTyreStorageWrite(tenantContext);
+  } else {
+    assertTyreStorageRead(tenantContext);
+  }
+}
+
+/** The storage fee of a set is desk information; technicians never receive it (AUT-4182). */
+export function canSeeTyreStorageFee(
+  tenantContext: TenantContextService,
+): boolean {
+  const role = tenantContext.getAuthenticatedUser()?.role as
+    TenantMemberRole | undefined;
+  return Boolean(role && WRITE_ROLES.has(role));
+}

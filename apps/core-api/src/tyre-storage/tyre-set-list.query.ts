@@ -102,7 +102,7 @@ function textClause(term: string): { contains: string; mode: 'insensitive' } {
   return { contains: term, mode: 'insensitive' };
 }
 
-function plateClauses(term: string): Prisma.VehicleWhereInput[] {
+export function plateClauses(term: string): Prisma.VehicleWhereInput[] {
   // plate_normalized collapses spaces, hyphens and dots; a separator-only term matches no plate.
   const normalized = normalizePlate(term);
   return [
@@ -110,6 +110,14 @@ function plateClauses(term: string): Prisma.VehicleWhereInput[] {
     { plate: textClause(term) },
     { vin: textClause(term) },
   ];
+}
+
+/** TS-42 / ts42 is shorthand for TS-000042. */
+export function tyreSetNumberFilter(term: string): Prisma.StringFilter {
+  const short = /^ts-?(\d{1,6})$/i.exec(term);
+  return short
+    ? { equals: formatTyreSetNumber(Number(short[1])) }
+    : textClause(term);
 }
 
 /** Every word must hit first name, last name or company name, so "markus gruber" works in either order. */
@@ -134,16 +142,10 @@ function applyNumberSearchFilter(
   if (!term) {
     return;
   }
-  // TS-42 / ts42 is shorthand for TS-000042.
-  const short = /^ts-?(\d{1,6})$/i.exec(term);
   const words = term.split(/\s+/);
   const searchClause: Prisma.TyreSetWhereInput = {
     OR: [
-      {
-        number: short
-          ? { equals: formatTyreSetNumber(Number(short[1])) }
-          : textClause(term),
-      },
+      { number: tyreSetNumberFilter(term) },
       { label: textClause(term) },
       { bin_label: textClause(term) },
       { brand: textClause(term) },

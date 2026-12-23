@@ -1,3 +1,4 @@
+import { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
@@ -44,6 +45,7 @@ import { TyreStorageService } from './tyre-storage.service.js';
     TyrePrepareService,
     TyreOutboundAssignmentService,
     TyreSetResolveService,
+    TyreSetMechanicService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,
     TyreSetCursorListService,

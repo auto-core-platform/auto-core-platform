@@ -46,8 +46,8 @@ describe('tyre outbound assignment operation table (AUT-2440)', () => {
   it.each([
     ['listPickable', 'tyre.set.read', false],
     ['getForOrder', 'tyre.set.read', false],
-    ['assign', 'tyre.set.check_out', true],
-    ['release', 'tyre.set.check_out', true],
+    ['assign', 'tyre.set.update', true],
+    ['release', 'tyre.set.update', true],
   ])(
     'maps TyreOutboundAssignmentController.%s to %s for desk roles only',
     (handler, key, writes) => {
@@ -59,4 +59,30 @@ describe('tyre outbound assignment operation table (AUT-2440)', () => {
       expect(entry.checks.includes('business_state')).toBe(writes);
     },
   );
+});
+
+describe('tyre storage floor work (AUT-4182)', () => {
+  it.each(['checkIn', 'checkOut', 'move', 'search', 'racks', 'binOccupancy'])(
+    'lists TECH for TyreStorageController.%s',
+    (handler) => {
+      const entry = OPERATION_TABLE[`TyreStorageController.${handler}`];
+      expect(entry.kind === 'protected' ? entry.legacy : []).toContain('TECH');
+    },
+  );
+
+  it.each([
+    'TyreStorageController.dispose',
+    'TyreStorageController.remove',
+    'TyreStorageController.create',
+    'TyreStorageController.update',
+    'TyreReceiptController.generate',
+    'TyreReceiptController.addSignature',
+    'TyreOutboundAssignmentController.assign',
+    'TyreOutboundAssignmentController.release',
+  ])('keeps %s closed for TECH', (id) => {
+    const entry = OPERATION_TABLE[id];
+    expect(entry.kind === 'protected' ? entry.legacy : ['TECH']).not.toContain(
+      'TECH',
+    );
+  });
 });

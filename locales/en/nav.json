@@ -47,7 +47,8 @@
     "punchTitle": "Time clock",
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
-    "tyrePrepare": "Tyres"
+    "tyrePrepare": "Tyres",
+    "tyreStorage": "Storage"
   },
   "install": {
     "installApp": "Install app",
@@ -292,6 +293,10 @@
       "createEstimate": {
         "label": "New estimate",
         "description": "Pick customer and vehicle, then add items."
+      },
+      "tyreSearch": {
+        "label": "Find a tyre set",
+        "description": "Plate, bin or TS number"
       }
     }
   },
