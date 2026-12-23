@@ -1,6 +1,7 @@
 import {
   buildImportErrorReportCsv,
   serializeImportJobListItem,
+  serializeImportJob,
 } from './import-job.serializer.js';
 
 type ReportRow = {
@@ -180,5 +181,63 @@ describe('import job list item undo_open', () => {
     ['a released claim without an outcome', 'PARTIALLY_UNDONE' as const, {}],
   ])('omits the count for %s', (_label, status, options) => {
     expect(list(status, options)).not.toHaveProperty('undo_open');
+  });
+});
+
+describe('serializeImportJob written counts (AUT-3479)', () => {
+  const totals = { rows: 600, create: 500, update: 0, skip: 0, error: 0 };
+  const failedIn = (phase: 'dry_run' | 'apply') =>
+    serializeImportJob(
+      {
+        id: 'job-1',
+        entity_type: 'VEHICLE',
+        source_system: 'legacy-dms',
+        file_name: 'vehicles.csv',
+        file_sha256: 'sha',
+        status: 'FAILED',
+        mapping_json: {},
+        options_json: { worker: { phase, lease_token: 'lease' } },
+        totals_json: totals,
+        created_by: null,
+        createdAt: new Date(),
+        appliedAt: null,
+      },
+      totals,
+    );
+
+  it('reports the written rows of a failed apply', () => {
+    expect(failedIn('apply').written).toEqual({ create: 500, update: 0 });
+  });
+
+  it('reports none for a failed dry run, whose totals are only planned', () => {
+    expect(failedIn('dry_run').written).toBeNull();
+  });
+});
+
+describe('buildImportErrorReportCsv params (AUT-4305)', () => {
+  const row = {
+    row_no: 3,
+    source_cells: ['4.5'],
+    errors_json: [
+      {
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        field: 'quantity',
+        params: { row: '3', sku: 'OIL-5W30', unit: 'Stk', quantity: '4.5' },
+      },
+    ],
+  };
+
+  it.each([
+    ['de', 'Zeile 3, SKU OIL-5W30: Menge 4,5 ist keine ganze Zahl'],
+    ['en', 'Row 3, SKU OIL-5W30: quantity 4.5 is not a whole number'],
+  ] as const)('fills row, SKU, unit and quantity in %s', (locale, text) => {
+    const csv = buildImportErrorReportCsv([row], {
+      headers: ['quantity'],
+      mapping: { quantity: 'quantity' },
+      locale,
+    });
+    expect(csv).toContain(text);
+    expect(csv).toContain('Stk');
+    expect(csv).not.toContain('{{');
   });
 });

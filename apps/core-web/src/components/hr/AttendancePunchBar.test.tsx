@@ -199,3 +199,28 @@ describe('AttendancePunchBar booked leave (AUT-2685)', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 })
+
+describe('AttendancePunchBar inactive employee (AUT-2998)', () => {
+  it('disables Kommen with a visible reason but keeps Gehen enabled while clocked in', () => {
+    const onPunch = vi.fn()
+    const { rerender } = render(
+      <AttendancePunchBar state='CLOCKED_OUT' clockInBlockedReason={deHr.punchBar.clockInInactive} onPunch={onPunch} />,
+    )
+    const clockIn = getActionButton(deHr.punchBar.clockIn)
+    expect(clockIn).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deHr.punchBar.clockInInactive)
+    expect(clockIn).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+    fireEvent.click(clockIn)
+    expect(onPunch).not.toHaveBeenCalled()
+
+    rerender(<AttendancePunchBar state='CLOCKED_IN' clockInBlockedReason={deHr.punchBar.clockInInactive} onPunch={onPunch} />)
+    expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it('also blocks ending a pause and keeps Gehen enabled', () => {
+    render(<AttendancePunchBar state='PAUSED' clockInBlockedReason={deHr.punchBar.clockInInactive} onPunch={vi.fn()} />)
+    expect(getActionButton(deHr.punchBar.resumeFromPause)).toBeDisabled()
+    expect(getActionButton(deHr.punchBar.clockOut)).toBeEnabled()
+  })
+})

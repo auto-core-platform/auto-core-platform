@@ -120,4 +120,62 @@ describe('WorkshopOrderCompletionService', () => {
       pinned_workshop_task_ids: [taskId, pinnedTaskId],
     });
   });
+
+  it.each([
+    ['two open tasks', 'IN_PROGRESS'],
+    ['an already finished pinned task', 'DONE'],
+  ])(
+    'locks only the task rows before its first write with %s (AUT-3188)',
+    async (_name, firstStatus) => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        id: orderId,
+        status: 'IN_PROGRESS',
+        purpose: 'CUSTOMER_REPAIR',
+        tasks: [
+          { id: taskId, status: firstStatus },
+          { id: pinnedTaskId, status: 'NOT_STARTED' },
+        ],
+        invoices: [],
+      });
+      const calls: string[] = [];
+      const lockRows = jest.fn(
+        (
+          _sql: TemplateStringsArray,
+          ..._values: Array<string | { strings?: string[]; values?: unknown[] }>
+        ) => {
+          calls.push('lock-tasks');
+          return Promise.resolve([]);
+        },
+      );
+      const tx = {
+        $queryRaw: lockRows,
+        workshopOrder: {
+          updateMany: jest.fn(() => {
+            calls.push('write-notes');
+            return Promise.resolve({ count: 0 });
+          }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementationOnce(
+        (fn: (client: unknown) => unknown) => fn(tx),
+      );
+
+      await expect(
+        createService().applyCompletion({
+          workshop_order_id: orderId,
+          pinned_workshop_task_ids: [taskId, pinnedTaskId],
+          notes: 'done',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(calls).toEqual(['lock-tasks', 'write-notes']);
+      const [sql, ...values] = lockRows.mock.calls[0];
+      // A join on the order would lock its row too and close a cycle with a mechanic completion.
+      expect(sql.join(' ')).not.toContain('JOIN');
+      expect(JSON.stringify(values)).not.toContain('workshop_orders');
+      expect(JSON.stringify(values)).toContain(tenantId);
+      expect(JSON.stringify(values)).toContain(taskId);
+      expect(JSON.stringify(values)).toContain(pinnedTaskId);
+    },
+  );
 });

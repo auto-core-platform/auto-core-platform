@@ -3,6 +3,8 @@ import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
@@ -39,6 +41,7 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
@@ -379,11 +382,14 @@ export async function executeCreatePurchaseBillDraft(params: {
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
+  /** False when the user backs out at the similar-bill warning (AUT-3253). */
+  confirmSimilar?: () => Promise<boolean>
 }) {
   if (!checkBillBeforeSubmit(params)) return
 
   try {
     params.setIsCreating(true)
+    if (params.confirmSimilar && !(await params.confirmSimilar())) return
     const vendorTerms = await params.loadVendorTerms?.(params.vendorId)
     const result = await params.createMutation.mutateAsync(
       buildPurchaseInvoiceMutationPayload(
@@ -433,6 +439,8 @@ export async function executePostPurchaseBill(params: {
   }
   /** Saves a waiting or running autosave first; the post below then sends the final state. */
   flush: () => Promise<boolean>
+  /** The save before posting stores everything, so an earlier failed autosave is obsolete. */
+  clearPendingSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
   onInvalid?: () => void
@@ -456,6 +464,7 @@ export async function executePostPurchaseBill(params: {
         params.savedSkonto,
       ),
     })
+    params.clearPendingSave()
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
@@ -494,7 +503,8 @@ export function usePurchaseBillVendorData(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
   )
-  const shouldSearchInventory = debouncedSearchQuery.length > 0
+  // Without stock.read (ACCOUNTING) there is no part search: every line is a free text line (AUT-3257).
+  const shouldSearchInventory = can(useAccess(), 'stock.read') && debouncedSearchQuery.length > 0
   const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
@@ -791,6 +801,7 @@ type SubmitParams = {
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
 }
@@ -802,6 +813,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const { createMutation, updateMutation, postMutation, deleteLineMutation } = params.mutations
+  const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
 
   const handleCreateDraft = () =>
     executeCreatePurchaseBillDraft({
@@ -813,6 +825,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       documentFile: params.documentFile,
       onSuccess: params.onSuccess,
       setIsCreating,
+      confirmSimilar: similarBill.confirm,
     })
 
   const handlePost = () => {
@@ -827,6 +840,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       updateMutation,
       postMutation,
       flush: params.flush,
+      clearPendingSave: params.clearPendingSave,
       onSuccess: params.onSuccess,
       setIsPosting,
       onInvalid: params.onInvalid,
@@ -843,7 +857,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   ].some(Boolean)
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
-  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost }
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill }
 }
 
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
@@ -941,7 +955,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost } = usePurchaseBillSubmit({
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
@@ -952,6 +966,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
     flush,
+    clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
   })
@@ -962,6 +977,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     taxPolicy,
     onCancel,
     requiredErrors: required.requiredErrors,
+    similarBill,
     vendorId,
     vendorInvoiceNumber,
     setVendorInvoiceNumber,

@@ -1,5 +1,8 @@
 import { Prisma } from '@prisma/client';
-import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
+import {
+  computeWorkshopEstimateOverrun,
+  DEFAULT_OVERRUN_THRESHOLD_PCT,
+} from './workshop-estimate-overrun.helpers.js';
 
 const approved = {
   total_gross: '100.00',
@@ -18,11 +21,11 @@ describe('workshop estimate overrun warning', () => {
     ).toBeNull();
   });
 
-  it('stays silent while the total is within the threshold and no lines are new', () => {
+  it('stays silent while the total is below the threshold and no lines are new', () => {
     expect(
       computeWorkshopEstimateOverrun({
         approved,
-        currentTotalGross: '115.00',
+        currentTotalGross: '114.99',
         currentLines: [
           { source_line_id: 'line-1' },
           { source_line_id: 'line-2' },
@@ -53,16 +56,30 @@ describe('workshop estimate overrun warning', () => {
     });
   });
 
-  it('does not warn at exactly the threshold', () => {
+  it('warns from exactly the threshold (AUT-3871)', () => {
     expect(
       computeWorkshopEstimateOverrun({
         approved,
-        currentTotalGross: '115.00',
+        currentTotalGross: '110.00',
         currentLines: [
           { source_line_id: 'line-1' },
           { source_line_id: 'line-2' },
         ],
-        thresholdPct: '15',
+        thresholdPct: DEFAULT_OVERRUN_THRESHOLD_PCT,
+      }),
+    ).toMatchObject({ total_over_threshold: true, threshold_pct: '10.00' });
+  });
+
+  it('does not count an unchanged total as over at a threshold of 0', () => {
+    expect(
+      computeWorkshopEstimateOverrun({
+        approved,
+        currentTotalGross: '100.00',
+        currentLines: [
+          { source_line_id: 'line-1' },
+          { source_line_id: 'line-2' },
+        ],
+        thresholdPct: 0,
       }),
     ).toBeNull();
   });

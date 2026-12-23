@@ -1,16 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-
-/** Units counted in whole pieces; mirrors `isWholeNumberUnit` of the API. */
-const WHOLE_NUMBER_UNITS: ReadonlySet<string> = new Set([
-  'pcs', 'pc', 'piece', 'pieces', 'stk', 'stk.', 'st', 'st.', 'stck', 'ea', 'stück', 'stueck', 'set',
-])
-
-/** Unknown unit (not loaded yet) is not blocked here; the API still checks it. */
-function isWholeNumberUnit(unit: string | null | undefined): boolean {
-  return unit != null && WHOLE_NUMBER_UNITS.has(unit.trim().toLowerCase())
-}
+import { isWholeNumberUnit } from '@/lib/inventory-unit'
 
 /** `positive`: above 0. `nonNegative`: 0 or more. `nonZero`: signed, but not 0. */
 type QuantityRule = 'positive' | 'nonNegative' | 'nonZero'
@@ -41,7 +32,8 @@ export function quantityIssue(text: string, options: { unit?: string | null; rul
   if (text.trim() === '') return 'required'
   const value = parseQuantityText(text)
   if (value === null) return 'unreadable'
-  const whole = isWholeNumberUnit(options.unit)
+  // Unknown unit (not loaded yet) is not blocked here; the API still checks it.
+  const whole = options.unit != null && isWholeNumberUnit(options.unit)
   const sign = signIssue(value, options.rule, whole)
   if (sign) return sign
   if (whole && !Number.isInteger(value)) return 'notWhole'

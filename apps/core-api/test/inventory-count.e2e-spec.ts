@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
+import { StockMoveService } from '../src/inventory/stock-move.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -1514,6 +1515,95 @@ describe('Inventory count (e2e)', () => {
     await posting;
 
     await expectSingleMinusTwoPosting('11');
+  });
+
+  it('AUT-3154: an in-flight move into a counted bin without a stock row is not booked twice', async () => {
+    await receive(10);
+    const emptyBinId = (
+      await createTenantAwarePrisma(prisma, tenantId).storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'BIN-COUNT-2',
+          name: 'Empty bin',
+          type: LocationType.bin,
+          site_id: siteId,
+        },
+      })
+    ).id;
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        lines: [
+          { catalogItemId: itemId, locationId: emptyBinId, addedOnWeb: true },
+        ],
+      })
+      .expect(201);
+    const emptyLine = (added.body as CountBody).lines.find(
+      (line) => line.locationCode === 'BIN-COUNT-2',
+    )!;
+    await enter(created.id, opened.lines[0].id, 10);
+    await enter(created.id, emptyLine.id, 0);
+    await act(created.id, 'complete', 200);
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const inFlight = runWithTenantContext(
+      tenantId,
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            await app.get(StockMoveService).moveWithinSite(
+              {
+                itemId,
+                fromLocationId: binId,
+                toLocationId: emptyBinId,
+                quantity: 5,
+              },
+              tx,
+            );
+            held();
+            await gate;
+          },
+          { timeout: 20_000 },
+        ),
+      { userId: testTenant.firebaseUid, activeSiteId: siteId },
+    );
+    // A failing move rejects here with its own error instead of never signalling.
+    await Promise.race([holding, inFlight]);
+
+    let postDone = false;
+    const posting = act(created.id, 'post', 200).then((body) => {
+      postDone = true;
+      return body;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(postDone).toBe(false);
+    release();
+    await inFlight;
+    await posting;
+
+    expect(await countAdjustments()).toHaveLength(0);
+    const stocks = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findMany({ where: { catalog_item_id: itemId } });
+    expect(
+      Object.fromEntries(
+        stocks.map((row) => [
+          row.location_id,
+          row.quantity_on_hand.toString(),
+        ]),
+      ),
+    ).toEqual({ [binId]: '5', [emptyBinId]: '5' });
   });
 
   it('posting and a goods receipt for the same stock run side by side without a deadlock', async () => {

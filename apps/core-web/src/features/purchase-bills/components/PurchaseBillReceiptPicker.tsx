@@ -67,7 +67,7 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
 
       {!form.isUnbilledLoading && form.receiptSummaries.length > 0 && (
         <div className="space-y-2">
-          <Input
+          <Input data-list-filter
             value={form.receiptFilter}
             onChange={(event) => form.setReceiptFilter(event.target.value)}
             placeholder={t('purchaseBills.form.filterReceipts')}

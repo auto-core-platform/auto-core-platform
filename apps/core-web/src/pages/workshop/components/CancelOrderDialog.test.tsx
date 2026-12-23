@@ -25,6 +25,52 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
+describe('CancelOrderDialog customer notice (AUT-3784)', () => {
+  const notice = (checked: boolean) => ({
+    email: 'kunde@example.com',
+    checked,
+    message: '',
+    onCheckedChange: vi.fn(),
+    onMessageChange: vi.fn(),
+  })
+  const renderDialog = (props: Partial<Parameters<typeof CancelOrderDialog>[0]>) =>
+    render(<CancelOrderDialog open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} {...props} />)
+
+  it('names the address and offers a message while ticked', () => {
+    const value = notice(true)
+    renderDialog({ customerNotice: value })
+
+    expect(screen.getByText('kunde@example.com')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'statusMenu.dialog.message' }), { target: { value: 'Krank' } })
+    expect(value.onMessageChange).toHaveBeenCalledWith('Krank')
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(value.onCheckedChange).toHaveBeenCalledWith(false)
+  })
+
+  it('hides the message when unticked', () => {
+    renderDialog({ customerNotice: notice(false) })
+
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('offers nothing without a notice', () => {
+    renderDialog({ customerNotice: null })
+
+    expect(screen.queryByTestId('cancel-order-customer-notice')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ isLoadingPreview: true }, 'statusMenu.dialog.loadingReason'],
+    [{ previewError: true }, 'statusMenu.dialog.loadErrorReason'],
+  ])('blocks confirm with its reason while the offer is unknown (%o)', (props, reason) => {
+    renderDialog(props)
+
+    expect(screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(reason)
+  })
+})
+
 describe('CancelOrderDialog (AUT-3124)', () => {
   it('shows staged parts with origin bin and allows confirming', () => {
     const onConfirm = vi.fn()

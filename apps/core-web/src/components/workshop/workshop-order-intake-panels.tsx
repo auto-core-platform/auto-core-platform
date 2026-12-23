@@ -13,6 +13,7 @@ import { fuelLevelProblem } from '@/features/workshop/intake-form'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
+import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -47,7 +48,7 @@ export function IntakeExistingVehiclePanel({
     <>
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-vehicle-search">{t('orderIntake.searchLabel')}</Label>
-        <Input
+        <Input data-list-filter
           id="order-intake-vehicle-search"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -270,7 +271,7 @@ function IntakeCustomerList({
 }) {
   return (
     <div className="space-y-2">
-      <Input value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
+      <Input data-list-filter value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
       <div className="border rounded-md max-h-44 overflow-auto">
         {customers.length === 0 && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noCustomers')}</div>}
         {customers.map((customer) => (
@@ -333,6 +334,7 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
     <div className="space-y-1.5">
       <Label htmlFor="order-intake-fuel" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.fuelPlaceholder')}</Label>
       <Input id="order-intake-fuel" aria-required aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />
       {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
     </div>
   )

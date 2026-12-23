@@ -8,7 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
+import { ShortageTransferDialog } from './ShortageTransferDialog'
 import { useShortageReservePalette } from './use-shortage-reserve'
+import { useShortageTransferTarget } from './use-shortage-transfer'
 
 /** Open part requests of workshop orders, ordered per vehicle make and vendor (AUT-1575). */
 export default function PartsShortageQueue() {
@@ -19,7 +21,8 @@ export default function PartsShortageQueue() {
   const shortages = usePartsShortages()
   const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
   const groups = groupShortagesByMake(shortages.data ?? [])
-  useShortageReservePalette(shortages.data ?? [])
+  const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
+  useShortageReservePalette(shortages.data ?? [], startTransfer)
 
   return (
     <div className="space-y-6">
@@ -47,10 +50,12 @@ export default function PartsShortageQueue() {
                 group={group}
                 vendors={vendors.data?.data ?? []}
                 vendorsLoaded={vendors.isSuccess}
+                onTransfer={startTransfer}
               />
             ))}
         </>
       )}
+      {target ? <ShortageTransferDialog target={target} onClose={closeTransfer} /> : null}
     </div>
   )
 }

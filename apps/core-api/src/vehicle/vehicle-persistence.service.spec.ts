@@ -231,7 +231,14 @@ describe('VehiclePersistenceService', () => {
 
     expect(where).toEqual({ id: 'vehicle-1', tenant_id: tenantId });
     expect(include.sales_orders.where).toEqual(siteScope);
-    expect(include.workshop_orders.where).toEqual(siteScope);
+    expect(include.workshop_orders.where).toEqual({
+      tenant_id: tenantId,
+      ...siteScope,
+    });
+    expect(include.invoices.where).toEqual({
+      tenant_id: tenantId,
+      ...siteScope,
+    });
     expect(include.purchases.where).toEqual(siteScope);
     expect(include.sales.where).toEqual(siteScope);
   });
@@ -263,7 +270,7 @@ describe('VehiclePersistenceService', () => {
 
   it('lists a page of vehicles with the same where clause used for counting', async () => {
     const where = { tenant_id: tenantId };
-    const orderBy = { make: 'asc' as const };
+    const orderBy = [{ make: 'asc' as const }];
     prisma.vehicle.findMany.mockResolvedValue([{ id: 'vehicle-1' }]);
     prisma.vehicle.count.mockResolvedValue(1);
 
@@ -449,7 +456,11 @@ describe('VehiclePersistenceService', () => {
   });
 
   it('finds open Pickerl orders by template code for the given vehicles in the tenant and authorized sites', async () => {
-    await service.findOpenPickerlOrders(tenantId, [siteId, 'site-2'], ['vehicle-1', 'vehicle-2']);
+    await service.findOpenPickerlOrders(
+      tenantId,
+      [siteId, 'site-2'],
+      ['vehicle-1', 'vehicle-2'],
+    );
 
     expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith({
       where: {
@@ -478,7 +489,10 @@ describe('VehiclePersistenceService', () => {
   });
 
   it('finds the newest open Pickerl order for one vehicle in the authorized sites of the tenant', async () => {
-    await service.findOpenPickerlOrder('vehicle-1', tenantId, [siteId, 'site-2']);
+    await service.findOpenPickerlOrder('vehicle-1', tenantId, [
+      siteId,
+      'site-2',
+    ]);
 
     expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith({
       where: {

@@ -13,6 +13,7 @@ import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
+import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
@@ -26,6 +27,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
+  PURCHASE_INVOICE_LIST_LINES,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -34,12 +36,15 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
+  carryOverExportTaxRates,
   resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
+  lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
+import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
   omitDocumentStorage,
   toDetailWithDocument,
@@ -274,12 +279,13 @@ export class PurchaseInvoiceService {
   }
 
   private async assertVendorInvoiceNumberUnique(
-    client: Prisma.TransactionClient | PrismaService,
+    client: Prisma.TransactionClient,
     tenantId: string,
     vendorId: string,
     vendorInvoiceNumber: string,
     excludeId?: string,
   ) {
+    await lockVendorBillNumbers(client, tenantId, vendorId);
     const duplicate = await this.findDuplicateVendorInvoice(
       client,
       tenantId,
@@ -300,6 +306,8 @@ export class PurchaseInvoiceService {
     vendorId: string,
     vendorInvoiceNumber: string,
     excludeId?: string,
+    invoiceDate?: string,
+    amount?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const duplicate = await this.findDuplicateVendorInvoice(
@@ -316,6 +324,15 @@ export class PurchaseInvoiceService {
             vendorInvoiceNumber: duplicate.vendor_invoice_number,
           }
         : null,
+      similar: duplicate
+        ? null
+        : await findSimilarVendorInvoice(this.prisma, tenantId, {
+            vendorId,
+            vendorInvoiceNumber,
+            excludeId,
+            invoiceDate,
+            amount,
+          }),
     };
   }
 
@@ -476,7 +493,7 @@ export class PurchaseInvoiceService {
 
       // 4. Update invoice header and create new lines
       const { linesData, totalAmount } = calculateLineAmounts(
-        items,
+        carryOverExportTaxRates(items, existingInvoice.lines),
         tenantId,
         taxPolicy,
       );
@@ -650,6 +667,8 @@ export class PurchaseInvoiceService {
             ? Number(line.tax_rate)
             : 0,
         taxCode: line.tax_code,
+        exportTaxRate:
+          line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
       })),
     });
   }
@@ -740,22 +759,10 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const ALLOWED_SORT_BY = [
-      'vendor_invoice_number',
-      'status',
-      'invoice_date',
-      'due_date',
-      'total_amount',
-      'createdAt',
-    ];
-
-    if (!ALLOWED_SORT_BY.includes(sortBy)) {
-      throw new BadRequestException(
-        `Invalid sortBy field: ${sortBy}. Allowed: ${ALLOWED_SORT_BY.join(', ')}`,
-      );
-    }
-
-    const normalizedOrder = order === 'desc' ? 'desc' : 'asc';
+    const orderBy = purchaseInvoiceOffsetOrderBy(
+      sortBy,
+      order === 'desc' ? 'desc' : 'asc',
+    );
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -771,8 +778,9 @@ export class PurchaseInvoiceService {
         include: {
           vendor: true,
           payments: { where: { cancelled_at: null } },
+          lines: PURCHASE_INVOICE_LIST_LINES,
         },
-        orderBy: { [sortBy]: normalizedOrder },
+        orderBy,
         skip,
         take: pageSize,
       }),

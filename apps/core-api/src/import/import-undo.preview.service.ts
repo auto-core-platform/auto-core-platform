@@ -30,6 +30,7 @@ import {
   hasStagedImportJobRows,
   hasUndoableRows,
   resolveImportUndoBaseline,
+  writtenRowsFilter,
 } from './import-undo.helpers.js';
 import { importVehicleOwners } from './import-undo-vehicle-owner.js';
 import { noUndoableRowsReason } from './import-undo-plan.js';
@@ -347,6 +348,7 @@ export class ImportUndoPreviewService {
           action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
           row_no: { gt: cursor },
           undone_at: null,
+          ...writtenRowsFilter(job),
         },
         orderBy: { row_no: 'asc' },
         take: PREVIEW_PAGE_SIZE,

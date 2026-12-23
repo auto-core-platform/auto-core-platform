@@ -23,6 +23,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { findIntakeCustomerMatch } from './workshop-intake-customer-match.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
+import { lockRegisterIntake } from './workshop-register-lock.js';
 import {
   VEHICLE_IDENTITY_RESET,
   normalizeVehicleIdentityValue,
@@ -428,10 +429,11 @@ export async function executeRegisterIntake(
   dto: RegisterIntakeDto,
 ) {
   assertVehicleVin(dto.vin);
-  await assertIntakeVinFreeOrConfirmed(prisma, tenantId, dto);
-  const customerId = await computeCustomerId(prisma, tenantId, dto);
-
+  // Check and writes share one locked transaction (AUT-4016); a refused vehicle leaves no orphan customer.
   return prisma.$transaction(async (tx) => {
+    await lockRegisterIntake(tx, tenantId, dto);
+    await assertIntakeVinFreeOrConfirmed(tx, tenantId, dto);
+    const customerId = await computeCustomerId(tx, tenantId, dto);
     return resolveIntakeVehicle(tx, tenantId, dto, customerId);
   });
 }
