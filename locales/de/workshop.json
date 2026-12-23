@@ -1229,6 +1229,24 @@
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
+    "intakeValues": {
+      "edit": "Ändern",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "saveAnyway": "Trotzdem speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "invalid": "Ungültiger Wert",
+      "lower": "Kleiner als zuletzt ({{reading}})",
+      "history": {
+        "title": "Änderungsverlauf",
+        "empty": "Noch keine Änderungen",
+        "loading": "Lädt …",
+        "loadFailed": "Verlauf nicht geladen",
+        "retry": "Erneut laden",
+        "unknown": "Unbekannt"
+      }
+    },
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1867,6 +1885,7 @@
         "ESTIMATE_REACTION_MISMATCH": "Die Reaktion des Kunden passt nicht zur gewählten Entscheidung.",
         "ESTIMATE_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
         "ESTIMATE_DECISION_TIME_INVALID": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
+        "ESTIMATE_ORDER_CLOSED": "Der Auftrag ist storniert oder abgerechnet. Eine Entscheidung ist nicht mehr möglich.",
         "ESTIMATE_DECISION_CONFLICT": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
         "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
@@ -2568,8 +2587,11 @@
       "loading": "Ersatzwagen werden geladen…",
       "loadError": "Ersatzwagen konnten nicht geladen werden",
       "empty": "Keine Ersatzwagen vorhanden",
-      "listAria": "Ersatzwagen heute",
-      "today": "Heute",
+      "listAria": "Ersatzwagen",
+      "from": "Von",
+      "to": "Bis",
+      "fromTime": "Von Uhrzeit",
+      "toTime": "Bis Uhrzeit",
       "free": "Frei",
       "occupied": "Belegt",
       "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
@@ -2783,7 +2805,7 @@
     "odometer": "Kilometerstand",
     "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
-    "damageNotes": "Schäden / Notizen",
+    "damageNotes": "Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
     "signatureReturn": "Unterschrift Kunde (Rückgabe)",
     "bookingNotes": "Buchungsnotizen",
@@ -2799,7 +2821,13 @@
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
-    "licenceCheckedBy": "Ja, geprüft von {{name}}"
+    "licenceCheckedBy": "Ja, geprüft von {{name}}",
+    "knownDamages": "Bekannte Schäden",
+    "noKnownDamages": "Keine Schäden bekannt",
+    "newAtReturn": "Neu bei Rückgabe",
+    "noNewDamages": "Keine neuen Schäden",
+    "photos": "Schadensfotos",
+    "photoLoading": "Foto wird geladen …"
   },
   "checkIn": {
     "odometer": {
@@ -3015,6 +3043,7 @@
       "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
       }
     },
@@ -3595,6 +3624,7 @@
     }
   },
   "handover": {
+    "nextStep": "Nächster Schritt",
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",
