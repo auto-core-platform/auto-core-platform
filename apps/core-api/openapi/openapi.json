@@ -7315,6 +7315,84 @@
         ]
       }
     },
+    "/api/customers/{id}/merge/preview": {
+      "get": {
+        "operationId": "CustomerMergeController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetCustomerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
+        ]
+      }
+    },
+    "/api/customers/{id}/merge": {
+      "post": {
+        "operationId": "CustomerMergeController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergeResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
+        ]
+      }
+    },
     "/api/customers/{customerId}/notes": {
       "get": {
         "operationId": "CustomerNotesController_list",
@@ -45296,6 +45374,161 @@
             "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
           }
         }
+      },
+      "CustomerMergeRecordCountsDto": {
+        "type": "object",
+        "properties": {
+          "vehicles": {
+            "type": "number"
+          },
+          "workshopOrders": {
+            "type": "number"
+          },
+          "salesOrders": {
+            "type": "number"
+          },
+          "invoices": {
+            "type": "number"
+          },
+          "legacyDocuments": {
+            "type": "number"
+          },
+          "tyreSets": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vehicles",
+          "workshopOrders",
+          "salesOrders",
+          "invoices",
+          "legacyDocuments",
+          "tyreSets",
+          "notes"
+        ]
+      },
+      "CustomerMergePartyDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerResponseDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CustomerMergeRecordCountsDto"
+          }
+        },
+        "required": [
+          "customer",
+          "counts"
+        ]
+      },
+      "CustomerMergeFieldSourcesDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "vatId": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "paymentTerms": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          }
+        }
+      },
+      "CustomerMergePreviewDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "defaultFieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          },
+          "blockedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code that would refuse this merge, if any."
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "defaultFieldSources",
+          "blockedBy"
+        ]
+      },
+      "MergeCustomerDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string",
+            "description": "The record that stays."
+          },
+          "fieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
+      },
+      "CustomerMergeResultDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
       },
       "CustomerNoteRetentionClass": {
         "type": "string",
