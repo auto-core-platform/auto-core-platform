@@ -37,6 +37,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.aggregate': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.findOne': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -190,6 +195,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
+  ),
+  'InvoiceCreditNotesController.distribute': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',

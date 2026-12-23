@@ -322,6 +322,7 @@ describe('toMcpNumberRanges', () => {
       estimateYear: 2026,
       invoice: { current: 41 },
       creditNote: { current: 2 },
+      creditNotePrefix: 'CN-{YYYY}-',
       workshopEstimate: { current: 9 },
       finance,
     });
@@ -345,6 +346,25 @@ describe('toMcpNumberRanges', () => {
       year: 2026,
       prefix: 'KV-2026-',
       next_number: 10,
+    });
+  });
+
+  it('reports no year for a credit note prefix without {YYYY} (AUT-2948)', () => {
+    const creditNote = toMcpNumberRanges({
+      calendarYear: 2026,
+      estimateYear: 2026,
+      invoice: null,
+      creditNote: null,
+      creditNotePrefix: 'GS/',
+      workshopEstimate: null,
+      finance: null,
+    }).find((range) => range.document === 'credit_note');
+
+    expect(creditNote).toEqual({
+      document: 'credit_note',
+      year: null,
+      prefix: 'GS/',
+      next_number: 1,
     });
   });
 
