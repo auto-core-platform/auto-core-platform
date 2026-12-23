@@ -8,12 +8,14 @@ import { locationKeys } from '@/api/locations'
 import { bankReconciliationKeys } from '@/api/useBankReconciliation'
 import { receivablesKeys } from '@/api/receivables'
 import { financeKeys } from '@/api/useFinance'
+import { legacyOpenItemKeys } from '@/api/useLegacyOpenItems'
 import {
   BANK_RECONCILIATION_ROOT,
   BAY_ROOT,
   SITE_ROOT,
   EMPLOYEE_ROOT,
   INVENTORY_COUNT_ROOT,
+  LEGACY_OPEN_ITEMS_ROOT,
   LOANER_ROOT,
   LOCATION_ROOT,
   RECEIVABLES_ROOT,
@@ -28,6 +30,7 @@ describe('realtime query roots', () => {
       BANK_RECONCILIATION_ROOT,
       RECEIVABLES_ROOT,
       REVENUE_GROUPS_ROOT,
+      LEGACY_OPEN_ITEMS_ROOT,
       LOCATION_ROOT,
       INVENTORY_COUNT_ROOT,
       BAY_ROOT,
@@ -38,6 +41,7 @@ describe('realtime query roots', () => {
       bankReconciliationKeys.all,
       receivablesKeys.all,
       financeKeys.revenueGroups(),
+      legacyOpenItemKeys.all,
       locationKeys.all,
       inventoryCountKeys.all,
       bayKeys.all,

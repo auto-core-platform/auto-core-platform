@@ -212,6 +212,28 @@ describe('publishOpenItemSnapshot', () => {
     });
   });
 
+  it('names the balance day on the first publish only (AUT-2985)', async () => {
+    const { tx } = makeTx(null);
+    const publish = () =>
+      publishOpenItemSnapshot(
+        tx as unknown as Prisma.TransactionClient,
+        'tenant-a',
+        'run-2',
+      );
+    await expect(publish()).resolves.toEqual({ asOf: ITEM.balance_as_of });
+    expect(tx.migrationRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'run-2',
+          tenant_id: 'tenant-a',
+          status: { not: 'APPLIED' },
+        },
+      }),
+    );
+    tx.migrationRun.updateMany.mockResolvedValue({ count: 0 });
+    await expect(publish()).resolves.toBeNull();
+  });
+
   it('refuses to publish when visible rows differ from the control sum', async () => {
     const { tx } = makeTx(null);
     tx.legacyDocument.aggregate

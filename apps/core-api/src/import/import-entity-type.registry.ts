@@ -1,4 +1,5 @@
 import { ImportEntityType } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
@@ -59,6 +60,7 @@ export type ImportHandlerDeps = {
   decisionLive: DecisionLiveApplyService;
   requestContext: RequestContextService;
   ledger: LedgerService;
+  dashboardRealtime: DashboardRealtimeService;
 };
 
 type ImportEntityTypeRegistration = {
@@ -180,7 +182,12 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     applyOrder: 'row_no',
     wizard: false,
     createHandler: (deps) =>
-      new LegacyOpenItemImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+      new LegacyOpenItemImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+        deps.dashboardRealtime,
+      ),
   },
   [ImportEntityType.VENDOR]: {
     template: VENDOR_TEMPLATE,

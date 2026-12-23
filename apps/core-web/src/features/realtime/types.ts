@@ -45,6 +45,7 @@ export type RealtimeEntityType =
   | "CUSTOMER_NOTE"
   | "SIGNATURE_REQUEST"
   | "ESTIMATE"
+  | "LEGACY_OPEN_ITEM_SNAPSHOT"
   | "WORKSHOP_CAPACITY";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
@@ -56,6 +57,8 @@ export interface EntityUpdatedPayload {
   entityId?: string;
   bulk?: boolean;
   siteId?: string;
+  /** Balance day of a published legacy open items snapshot (AUT-2985). */
+  asOf?: string;
   timestamp: string;
 }
 

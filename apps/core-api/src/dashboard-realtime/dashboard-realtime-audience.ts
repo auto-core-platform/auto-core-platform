@@ -104,6 +104,8 @@ export const ENTITY_AUDIENCE: Record<DashboardEntityType, AudienceRule> = {
   ESTIMATE: OFFICE,
   // The roles with workshop.capacity.read; it names no row, so HR changes stay private (AUT-3829).
   WORKSHOP_CAPACITY: OFFICE,
+  // Delivered per socket by permission (legacy_open_item.read) in the gateway, tenant room; TECH never (AUT-2985).
+  LEGACY_OPEN_ITEM_SNAPSHOT: OFFICE,
 };
 
 export type EntityDelivery = {

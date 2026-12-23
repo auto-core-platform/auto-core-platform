@@ -188,15 +188,18 @@ export async function applyLegacyOpenItemRow(
   );
 }
 
+export type PublishedOpenItemSnapshot = { asOf: string | null };
+
 /**
  * Makes the job's snapshot the current one: older snapshots of the same legal entity are marked
  * superseded and kept (only already published ones). Run only after every row of the job applied.
+ * Returns the snapshot when this call published it, null when the run was published before.
  */
 export async function publishOpenItemSnapshot(
   tx: Prisma.TransactionClient,
   tenantId: string,
   runId: string,
-): Promise<void> {
+): Promise<PublishedOpenItemSnapshot | null> {
   const run = await tx.migrationRun.findFirst({
     where: { id: runId, tenant_id: tenantId },
     select: { legal_entity_id: true, manifest_json: true },
@@ -251,8 +254,12 @@ export async function publishOpenItemSnapshot(
   ) {
     throw new ApplyRowStaleError();
   }
-  await tx.migrationRun.updateMany({
-    where: { id: runId, tenant_id: tenantId },
+  const published = await tx.migrationRun.updateMany({
+    where: {
+      id: runId,
+      tenant_id: tenantId,
+      status: { not: MigrationRunStatus.APPLIED },
+    },
     data: {
       status: MigrationRunStatus.APPLIED,
       manifest_json: {
@@ -263,4 +270,7 @@ export async function publishOpenItemSnapshot(
       },
     },
   });
+  return published.count === 1
+    ? { asOf: snapshotAsOf(run.manifest_json) }
+    : null;
 }
