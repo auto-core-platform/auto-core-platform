@@ -122,6 +122,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
+  CUSTOMER_ERASE_LOANER_OUT: "Loaner {{plates}} is still with the customer.",
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: "Open loaner reservations: {{reservations}}. Confirm to cancel them.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
   WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
@@ -624,6 +626,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_QUANTITY_NOT_WHOLE:
+    'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
     "The part was not found. Check the external part ID or import the part first.",
   LABOR_PACKAGE_CODE_TAKEN:
@@ -1005,6 +1009,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_FEE_ORDER_REQUIRED: "A workshop order is required to bill the storage fee.",
   TYRE_FEE_NOT_CONFIGURED: "No storage fee is configured.",
   TYRE_FEE_ORDER_NOT_OPEN: "The fee can only be added to an open workshop order.",
+  TYRE_FEE_ALREADY_BILLED: "The storage fee for this season has already been billed.",
   TYRE_EVENT_TYPE_UNSUPPORTED: "This event type is not supported.",
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",

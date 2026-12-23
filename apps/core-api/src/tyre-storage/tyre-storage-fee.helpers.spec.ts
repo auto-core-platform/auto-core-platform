@@ -88,7 +88,7 @@ describe('planStorageFee', () => {
     ).toBe('Reifeneinlagerung');
   });
 
-  it('refuses the same season twice', () => {
+  it('refuses the same season twice with its own error code', () => {
     expect(() =>
       planStorageFee({
         settings: { ...swap, ...fee },
@@ -96,6 +96,10 @@ describe('planStorageFee', () => {
         billedPeriod: '2026-W',
         asOf,
       }),
-    ).toThrow('already billed');
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code: 'TYRE_FEE_ALREADY_BILLED' }),
+      }),
+    );
   });
 });

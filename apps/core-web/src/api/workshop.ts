@@ -23,6 +23,7 @@ import type {
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { ApiErrorBody } from './api-error'
 import { buildDataTableUrl } from './data-table-query'
+import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { readOffsetPage } from './cursor-recovery'
 import { laborKeys } from './labor'
@@ -62,6 +63,9 @@ export const workshopKeys = {
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
+  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
+  orderAllViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
@@ -442,20 +446,46 @@ export function useWorkshopOrders(
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     placeholderData: keepPreviousData,
-    queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
-      const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
-        searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
-      })
-      const response = await fetchWithAuth(url)
-      if (!response.ok) throw new Error('Failed to fetch workshop orders')
-      const json = await response.json()
-      return {
-        ...json,
-        data: (json.data ?? []).map(normalizeOrder),
-      }
-    })),
+    queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, () =>
+      fetchWorkshopOrdersPage(queryParams, options?.exactFilterMap),
+    )),
   })
+}
+
+async function fetchWorkshopOrdersPage(
+  queryParams?: DataTableQueryParams,
+  exactFilterMap: Record<string, string> = { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+): Promise<WorkshopOrderResponse> {
+  const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
+    searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
+    exactFilterMap,
+  })
+  const response = await fetchWithAuth(url)
+  if (!response.ok) throw new Error('Failed to fetch workshop orders')
+  const json = await response.json()
+  return {
+    ...json,
+    data: (json.data ?? []).map(normalizeOrder),
+  }
+}
+
+/** Every order of the filtered and sorted offset list, page by page with the API maximum, cut at `cap` rows. */
+export async function fetchAllWorkshopOrders(
+  queryParams: DataTableQueryParams,
+  options: { cap: number; scopeDigest?: string; exactFilterMap?: Record<string, string> },
+): Promise<{ rows: WorkshopOrder[]; capped: boolean }> {
+  const rows: WorkshopOrder[] = []
+  let page = 1
+  let meta: WorkshopOrderResponse['meta']
+  do {
+    const result = await readScopedOffset(options.scopeDigest, () =>
+      fetchWorkshopOrdersPage({ ...queryParams, page, pageSize: MAX_LIST_PAGE_SIZE }, options.exactFilterMap),
+    )
+    rows.push(...result.data)
+    meta = result.meta
+    page += 1
+  } while (page <= (meta?.pageCount ?? 1) && rows.length < options.cap)
+  return { rows: rows.slice(0, options.cap), capped: (meta?.total ?? rows.length) > options.cap }
 }
 
 /** AUT-2051: one request per page; the API filters (open pick quantity, site), sorts and pages. */
@@ -1266,7 +1296,7 @@ export function useAssignBoard() {
       return response.json()
     },
     onSuccess: (
-      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string },
+      updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string; bayNextBookedAt?: string | null },
     ) => {
       if (!updated?.id) return
       queryClient.setQueryData<WorkshopOrder>(workshopKeys.detail(updated.id), (current) => {

@@ -5,6 +5,7 @@
     "delete": "Delete",
     "back": "Back",
     "backToBills": "Back to bills",
+    "backToPayables": "Back to payables",
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
     "createDraft": "Create draft",
@@ -386,6 +387,10 @@
       "reversalReason": "Reason: {{reason}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
+    "blocked": {
+      "ACP_COUNTRY": "ACP register is available for Austria only.",
+      "ACP_VAT_RATE": "ACP register supports 20% VAT only."
+    },
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
     "outstanding": "Outstanding: {{amount}}",
@@ -875,6 +880,7 @@
       "note": "Note",
       "save": "Save payment",
       "recorded": "Payment recorded",
+      "nextBill": "Next bill",
       "recordFailed": "Could not record payment",
       "history": "Payment history",
       "cancel": "Cancel",

@@ -186,7 +186,7 @@ Only actual parts belong here; vehicles/equipment are excluded upstream. Externa
 | part_external_id | R id | PART reference. |
 | site_code | R code | Explicit configured site owned by the bundle's legal entity. |
 | bin_code | R code | Unique configured bin path/code within that site. |
-| quantity | R qty | Absolute physical on-hand snapshot, zero allowed; negative is error. |
+| quantity | R qty | Absolute physical on-hand snapshot, zero allowed; negative is error. Items in a piece unit (e.g. `Stk`) need a whole number. |
 | unit_cost | R money | Net cost per part unit; quantity unit is the referenced part.unit. |
 
 One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date; reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
