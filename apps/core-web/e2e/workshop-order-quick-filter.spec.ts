@@ -200,12 +200,13 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
   test('dashboard deep links show no pressed toggle, and a click replaces the explicit filter', async ({ page }, testInfo) => {
     const requests: URL[] = []
     await mockOrderList(page, requests)
-    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_statuses=COMPLETED')
-    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED')
+    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_statuses=COMPLETED,INVOICED')
+    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED,INVOICED')
     await expect(page.getByText('WO-2026-0104').first()).toBeVisible()
-    for (const key of ['open', 'today', 'waiting', 'ready', 'all']) {
+    for (const key of ['open', 'today', 'waiting', 'pickup', 'ready', 'all']) {
       await expect(page.getByTestId(`workshop-order-quick-filter-${key}`)).toHaveAttribute('aria-pressed', 'false')
     }
+    await expect(page.getByTestId('workshop-order-filter-mark-statuses')).toBeVisible()
     await testInfo.attach('aut-2034-list-deep-link-no-toggle-de-1280', {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',

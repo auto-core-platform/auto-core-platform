@@ -188,6 +188,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   onlineBookingRequest?: WorkshopOrderOnlineBookingRequestDto | null;
 
+  @ApiProperty({
+    type: [Number],
+    required: false,
+    description:
+      'VAT rates a line of this order may carry, by the country of its site (order detail).',
+  })
+  allowedTaxRates?: number[];
+
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;
 

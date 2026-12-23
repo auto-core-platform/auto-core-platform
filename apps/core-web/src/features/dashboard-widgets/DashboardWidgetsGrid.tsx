@@ -26,6 +26,7 @@ import {
   fetchWidgetRows,
   filterWidgetRows,
   resolveWidgetRequest,
+  type WidgetRequest,
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -33,8 +34,9 @@ import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-def
 import { useWidgetRemoval, type WidgetRemoval } from '@/features/dashboard-widgets/use-widget-removal'
 import { WidgetRemoveButton } from '@/features/dashboard-widgets/WidgetRemoveButton'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
-import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
-import { isPartialResult, isZeroMetric, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
+import { WidgetBody, WidgetEmptyMessage, WidgetWithheldMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
+import { usesAggregate } from '@/features/dashboard-widgets/widget-aggregate'
+import { isPartialResult, isWithheldResult, isZeroMetric, matchCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
@@ -50,30 +52,38 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
+function widgetApiUrl(widget: DashboardWidget, request: WidgetRequest | null): string | undefined {
+  return (usesAggregate(widget) ? request?.aggregateUrl : undefined) ?? request?.apiUrl
+}
+
+function toWidgetData(result: WidgetRowsResult, request: WidgetRequest | null): WidgetData {
+  return {
+    rows: filterWidgetRows(result.rows, request),
+    fetchedCount: result.aggregate ? result.total : result.rows.length,
+    total: result.total,
+    aggregate: result.aggregate,
+    hasClientFilters: request?.hasClientOnlyFilters ?? false,
+    unsupportedFilters: request?.unsupportedFilters ?? [],
+  }
+}
+
 /** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
 function useWidgetRows(widget: DashboardWidget) {
   // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
   const siteDay = useSiteDay()
   const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
-  const select = useCallback(
-    (result: WidgetRowsResult): WidgetData => ({
-      rows: filterWidgetRows(result.rows, request),
-      fetchedCount: result.rows.length,
-      total: result.total,
-      hasClientFilters: request?.hasClientOnlyFilters ?? false,
-      unsupportedFilters: request?.unsupportedFilters ?? [],
-    }),
-    [request],
-  )
+  // Sums and diagrams ask the server for totals over every match where it has them.
+  const apiUrl = widgetApiUrl(widget, request)
+  const select = useCallback((result: WidgetRowsResult) => toWidgetData(result, request), [request])
 
   const scoped = request?.scoped ?? false
   const { digest, ready: scopeReady, held } = useWidgetScope()
 
   const query = useQuery({
-    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, request?.apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
+    queryKey: dashboardWidgetKeys.rows(widget.sourceKey, apiUrl ?? widget.href, scoped ? (digest ?? '') : undefined),
     // Scoped reads wait for the handshake: without the header the API answers 428.
     enabled: !scoped || scopeReady,
-    queryFn: ({ signal }) => (request ? fetchWidgetRows(request.apiUrl, widget.sourceKey, scoped ? { signal, digest } : undefined) : NO_ROWS),
+    queryFn: ({ signal }) => (apiUrl ? fetchWidgetRows(apiUrl, widget.sourceKey, scoped ? { signal, digest } : undefined) : NO_ROWS),
     select,
     staleTime: 1000 * 60 * 5, // 5 minutes
     // Realtime events and mutations refresh the rows, so returning to the tab does not refetch every widget list. The
@@ -112,7 +122,6 @@ type WidgetCardState = {
   data: WidgetData | undefined
   isLoading: boolean
   error: unknown
-  rows: WidgetData['rows']
   refetch: () => unknown
 }
 
@@ -126,7 +135,7 @@ function WidgetCardBody({
   state: WidgetCardState
 }) {
   const { t } = useTranslation('common')
-  const { data, isLoading, error, rows, refetch } = state
+  const { data, isLoading, error, refetch } = state
   if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
   if (error) {
     return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
@@ -138,7 +147,8 @@ function WidgetCardBody({
       </p>
     )
   }
-  if (!data || (rows.length === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
+  if (!data || (matchCount(data) === 0 && !isZeroMetric(widget, data))) return <WidgetEmptyMessage data={data} />
+  if (isWithheldResult(widget, data)) return <WidgetWithheldMessage widget={widget} data={data} />
   return (
     <>
       <WidgetBody widget={widget} source={source} data={data} />
@@ -232,7 +242,6 @@ function DashboardWidgetCard({
   const { t } = useTranslation('common')
   const navigate = useNavigate()
   const { data, isLoading, error, refetch } = useWidgetRows(widget)
-  const rows = useMemo(() => data?.rows ?? [], [data])
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
   return (
@@ -261,7 +270,7 @@ function DashboardWidgetCard({
         </div>
       </CardHeader>
       <CardContent>
-        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
+        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, refetch }} />
       </CardContent>
     </Card>
   )

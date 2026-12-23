@@ -59,6 +59,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -88,6 +89,9 @@ export interface TaskLineItem {
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** AUT-4368: VAT rate of a saved line and the reason of a 0 % line. */
+  taxRate?: number
+  taxReason?: string | null
   /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
   partExecutionStatus?: string | null
   blocksCompletion?: boolean
@@ -355,6 +359,7 @@ interface TaskLineItemRowProps {
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
+  updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
 interface LaborLineDetailsProps {
@@ -486,6 +491,7 @@ function TaskLineItemRow({
   updateLaborActualHours,
   updateLineItemQuantity,
   updateLineItemUnitPrice,
+  updateLineItemVat,
 }: TaskLineItemRowProps) {
   return (
     <TableRow
@@ -509,6 +515,13 @@ function TaskLineItemRow({
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+          <LineVatField
+            taxRate={item.taxRate}
+            taxReason={item.taxReason}
+            lineName={lineName(item)}
+            readOnly={readOnly}
+            onChange={(vat) => updateLineItemVat(item.id, vat)}
+          />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -771,7 +784,7 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
-  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem } =
+  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem } =
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
     useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
@@ -896,6 +909,7 @@ export function TaskLineItemEditor({
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
+                  updateLineItemVat={updateLineItemVat}
                 />
               ))}
             </TableBody>
