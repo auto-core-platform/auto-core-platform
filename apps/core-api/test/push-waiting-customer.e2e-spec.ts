@@ -132,8 +132,10 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
     optedInAdvisorUserId = await addAdvisor('opted-in', true, siteId);
     await addAdvisor('not-opted-in', false, siteId);
     await addAdvisor('other-site', true, null);
-    const advisor = await basePrisma.user.findUniqueOrThrow({
+    // Updating a task from the office needs an active site on the session.
+    const advisor = await db().user.update({
       where: { id: optedInAdvisorUserId },
+      data: { active_site_id: siteId },
     });
     advisorToken = app.get(AuthService).createTestToken({
       sub: advisor.firebaseUid as string,
