@@ -23,6 +23,7 @@ import {
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
 import {
+  assertNoLiveOrderOnDays,
   resolveScheduledOrderTarget,
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
@@ -380,13 +381,17 @@ export async function executeCreateOrder(
       );
     }
   }
-  await assertNoLiveOrderForVehicle(
-    tx,
-    tenantId,
-    siteId,
-    dto.vehicleId,
-    !isScheduled && dto.createSeparate === true,
-  );
+  if (isScheduled) {
+    await assertNoLiveOrderOnDays(tx, tenantId, siteId, dto);
+  } else {
+    await assertNoLiveOrderForVehicle(
+      tx,
+      tenantId,
+      siteId,
+      dto.vehicleId,
+      dto.createSeparate === true,
+    );
+  }
 
   if (purpose === WorkshopOrderPurpose.STOCK_PREP) {
     await reserveStockPrepVehicle(tx, tenantId, vehicleId);

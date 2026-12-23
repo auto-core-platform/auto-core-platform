@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+
 import {
   useBookingRequestMatch,
   type AcceptBookingRequestPayload,
@@ -19,6 +22,7 @@ import {
   buildAcceptPayload,
   initialSelection,
   isSelectionComplete,
+  offersPhoneSave,
   type AcceptSelection,
 } from '@/features/booking-requests/accept-selection'
 import {
@@ -112,6 +116,20 @@ function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
   )
 }
 
+/** AUT-3778: the customer record changes only when the advisor ticks this. */
+function SavePhoneOption({ phone, checked, onChange }: { phone: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex items-center gap-2" data-testid="booking-request-save-phone">
+      <Checkbox id="booking-request-save-phone" checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+      <Label htmlFor="booking-request-save-phone" className="flex min-h-11 flex-1 flex-wrap items-center gap-x-1 font-normal">
+        {t('bookingRequests.savePhone')}
+        <span className="text-muted-foreground">{phone}</span>
+      </Label>
+    </div>
+  )
+}
+
 type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
 
 function SelectionForm({
@@ -134,16 +152,24 @@ function SelectionForm({
     ownerOther: t('bookingRequests.ownerOther'),
     createNew: t('bookingRequests.createNew'),
   }
+  const access = useAccess()
+  const phone = slotProps.request.phone
+  const phoneSaveOffered = can(access, 'customer.update') && offersPhoneSave(phone, match, selection)
   const section = {
     match,
     selection,
     copy,
-    onChange: (patch: Partial<AcceptSelection>) => setSelection((prev) => ({ ...prev, ...patch })),
+    // A tick belongs to the customer it was made for.
+    onChange: (patch: Partial<AcceptSelection>) =>
+      setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
   }
   return (
     <>
       <div className="space-y-4">
         <CustomerSection {...section} />
+        {phoneSaveOffered && phone ? (
+          <SavePhoneOption phone={phone} checked={selection.savePhone === true} onChange={(savePhone) => section.onChange({ savePhone })} />
+        ) : null}
         <VehicleSection {...section} />
         {slotProps.reschedule ? (
           <RescheduleSlotPicker
@@ -161,7 +187,7 @@ function SelectionForm({
         <Button
           className="max-md:min-h-11"
           disabled={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
-          onClick={() => onConfirm(buildAcceptPayload(selection))}
+          onClick={() => onConfirm(buildAcceptPayload(selection, phoneSaveOffered))}
         >
           {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
         </Button>
@@ -228,10 +254,16 @@ function dialogTitleKey(reschedule: boolean, attachTo: unknown) {
   return attachTo ? 'bookingRequests.attachTitle' : 'bookingRequests.acceptTitle'
 }
 
+/** The order the request would join: none for another slot or for a second appointment (AUT-3776). */
+function attachTarget(target: BookingRequestItem | undefined, ownAppointment: boolean) {
+  return ownAppointment ? null : (target?.openOrder ?? null)
+}
+
 export function BookingAcceptDialog({
   target,
   label,
   reschedule,
+  separate = false,
   slot,
   onSlot,
   pending,
@@ -243,6 +275,8 @@ export function BookingAcceptDialog({
   target: BookingRequestItem | undefined
   label: string
   reschedule: boolean
+  /** AUT-3776: a second appointment next to the plate's live order, so nothing is attached. */
+  separate?: boolean
   slot: RescheduleSlot | null
   onSlot: (slot: RescheduleSlot | null) => void
   pending: boolean
@@ -252,7 +286,7 @@ export function BookingAcceptDialog({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const attachTo = reschedule ? null : (target?.openOrder ?? null)
+  const attachTo = attachTarget(target, reschedule || separate)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">

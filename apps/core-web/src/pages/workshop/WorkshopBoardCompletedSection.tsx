@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { BoardCompletedOrder } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
+import { BoardDoneSince } from '@/components/workshop/BoardDoneSince'
 import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -14,13 +15,12 @@ import { PickupPromise } from '@/components/workshop/PickupPromise'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
-import { formatBoardCompletedAt } from './workshop-board-schedule'
 
 function customerName(order: BoardCompletedOrder): string | null {
   return formatCustomerName(order.customer) || null
 }
 
-/** "Done – ready for pickup": completed, uninvoiced orders. Not a drop target and not draggable. */
+/** "Done – ready for pickup": finished cars not handed over yet. Not a drop target and not draggable. */
 export function WorkshopBoardCompletedSection({
   orders,
 }: {
@@ -33,8 +33,17 @@ export function WorkshopBoardCompletedSection({
   const { mutate: handOver, isPending, variables } = useVehicleHandover()
   const handoverAction = React.useMemo(() => createWorkOrderHandoverActions(t)[0], [t])
   const handoverContext = React.useMemo<WorkOrderHandoverActionContext>(
-    () => ({ navigate, page: { handOver: (orderId) => handOver(orderId) } }),
-    [navigate, handOver],
+    () => ({
+      navigate,
+      page: {
+        handOver: (orderId) => {
+          const order = orders.find((candidate) => candidate.id === orderId)
+          if (!order) return
+          handOver({ orderId, orderStatus: order.status, vehicleLabel: order.vehicle.plate || formatVehicleLabel(order.vehicle) })
+        },
+      },
+    }),
+    [navigate, handOver, orders],
   )
   return (
     <div data-testid="board-column-completed" className={workshopBoardColumnClassName}>
@@ -49,12 +58,6 @@ export function WorkshopBoardCompletedSection({
       </div>
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => {
-          const stamp = formatBoardCompletedAt(order.completedAt, nowMs)
-          const readyLabel = stamp
-            ? stamp.day
-              ? t('board.completed.readyOn', { date: stamp.day, time: stamp.time })
-              : t('board.completed.readyAt', { time: stamp.time })
-            : null
           const name = customerName(order)
           return (
             <div
@@ -68,7 +71,7 @@ export function WorkshopBoardCompletedSection({
               <p className="text-xs text-muted-foreground break-words">
                 {joinLabelParts([order.vehicle.plate ? formatVehicleLabel(order.vehicle) : '', order.orderNumber, name])}
               </p>
-              {readyLabel && <p className="text-xs text-foreground mt-1">{readyLabel}</p>}
+              <BoardDoneSince completedAt={order.completedAt} nowMs={nowMs} className="block text-xs text-foreground mt-1" />
               <PickupPromise status="COMPLETED" pickupPromisedAt={order.pickupPromisedAt} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Link
@@ -80,17 +83,17 @@ export function WorkshopBoardCompletedSection({
                 </Link>
                 <RegistryActionButton
                   action={handoverAction}
-                  record={{ orderId: order.id, orderStatus: 'COMPLETED', handedOverAt: null }}
+                  record={{ orderId: order.id, orderStatus: order.status, handedOverAt: null }}
                   runContext={handoverContext}
                   access={access}
-                  loading={isPending && variables === order.id}
+                  loading={isPending && variables?.orderId === order.id}
                   variant="outline"
                   size="sm"
                   className="min-h-11"
                 />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground" data-testid={`board-completed-invoice-open-${order.id}`}>
-                {t('handover.invoiceOpen')}
+              <p className="mt-1 text-xs text-muted-foreground" data-testid={`board-completed-invoice-${order.id}`}>
+                {t(`board.completed.invoice.${order.invoiceState}`)}
               </p>
             </div>
           )

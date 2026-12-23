@@ -54,7 +54,7 @@ describe('purchase invoice list state (AUT-960)', () => {
     for (const sortField of ['due_date', 'invoice_date', 'vendor_invoice_number']) {
       expect(isPurchaseInvoiceCursorEligible(query({ sortField }))).toBe(true)
     }
-    for (const sortField of ['vendor.name', 'status', 'total_amount']) {
+    for (const sortField of ['vendor_name', 'status', 'total_amount']) {
       expect(isPurchaseInvoiceCursorEligible(query({ sortField }))).toBe(false)
     }
   })
@@ -88,7 +88,7 @@ describe('purchase invoice list state (AUT-960)', () => {
     await waitFor(() => expect(result.current.bills).toEqual([{ id: 'pi-offset' }]))
     const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
     expect(urls.every((url) => !url.searchParams.has('pagination') && !url.pathname.endsWith('capped-count'))).toBe(true)
-    expect(Object.fromEntries(urls[0].searchParams)).toEqual({ page: '1', pageSize: '10' })
+    expect(Object.fromEntries(urls[0].searchParams)).toEqual({ page: '1', pageSize: '10', sortBy: 'status', order: 'asc' })
   })
 
   it('WHEN the user searches THEN the cursor list and the capped count both carry the search', async () => {
@@ -123,6 +123,40 @@ describe('purchase invoice list state (AUT-960)', () => {
       page: '1',
       pageSize: '10',
       search: 'Volkswagen',
+      sortBy: 'status',
+      order: 'asc',
     })
+  })
+
+  it.each([
+    ['vendor_name', 'vendor.name'],
+    ['total_amount', 'total_amount'],
+  ])('WHEN the %s column is sorted on page 2 THEN the offset list sends sortBy=%s with the filters', async (sortField, sortBy) => {
+    renderHook(
+      () =>
+        usePurchaseInvoiceListState(
+          query({ page: 2, sortField, sortDirection: 'desc', search: 'ER', filters: [{ field: 'status', value: 'POSTED' }] }),
+        ),
+      { wrapper: wrapper() },
+    )
+
+    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    expect(Object.fromEntries(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams)).toEqual({
+      page: '2',
+      pageSize: '10',
+      search: 'ER',
+      status: 'POSTED',
+      sortBy,
+      order: 'desc',
+    })
+  })
+
+  it('WHEN the URL names a sort the server does not know THEN no sortBy is sent', async () => {
+    renderHook(() => usePurchaseInvoiceListState(query({ sortField: 'invoice_number', sortDirection: 'asc' })), {
+      wrapper: wrapper(),
+    })
+
+    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    expect(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams.has('sortBy')).toBe(false)
   })
 })

@@ -18,10 +18,8 @@ import {
   resolveLegalEntityId,
   type LegalEntityFinanceSettingsRow,
 } from './legal-entity-finance-settings.helpers.js';
-import {
-  INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-  withNormalizedInvoicePrefix,
-} from './finance-invoice-prefix.helpers.js';
+import { withNormalizedInvoicePrefix } from './finance-invoice-prefix.helpers.js';
+import { setNextInvoiceNumber } from './invoice-number-series.helpers.js';
 import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import {
@@ -65,6 +63,11 @@ import {
   previousComparisonPeriod,
 } from './finance-revenue-report.period.js';
 import { assertDefaultRevenueGroupsValid } from './default-revenue-groups.helpers.js';
+import {
+  clearDefaultRevenueGroup,
+  runRevenueGroupWrite,
+  writeRevenueGroupUpdate,
+} from './revenue-group-default.js';
 import type { RevenueReportResult } from './finance-revenue-report.types.js';
 
 const MAX_REPORT_DAYS = 366;
@@ -85,52 +88,6 @@ export type GetRevenueReportParams = {
   scope?: 'site' | 'tenant';
   enforce_report_role?: boolean;
 };
-
-async function advanceInvoiceSequence(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  legalEntityId: string,
-  sequenceYear: number,
-  nextInvoiceNumber: number,
-): Promise<void> {
-  const scope = { tenant_id: tenantId, legal_entity_id: legalEntityId };
-  const existing = await tx.invoiceSequence.findFirst({
-    where: { ...scope, year: sequenceYear },
-    select: { current: true },
-  });
-
-  if (!existing) {
-    await tx.invoiceSequence.create({
-      data: { ...scope, year: sequenceYear, current: nextInvoiceNumber - 1 },
-    });
-    return;
-  }
-
-  if (nextInvoiceNumber <= existing.current) {
-    throw new ConflictException({
-      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number (${existing.current}) for ${sequenceYear}.`,
-      highestIssued: String(existing.current),
-    });
-  }
-
-  const updated = await tx.invoiceSequence.updateMany({
-    where: { ...scope, year: sequenceYear, current: { lt: nextInvoiceNumber } },
-    data: { current: nextInvoiceNumber - 1 },
-  });
-  if (updated.count === 0) {
-    // A concurrent invoice raised the counter: report the value as it is now.
-    const latest = await tx.invoiceSequence.findFirst({
-      where: { ...scope, year: sequenceYear },
-      select: { current: true },
-    });
-    throw new ConflictException({
-      code: INVOICE_NEXT_NUMBER_TOO_LOW_CODE,
-      message: `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
-      highestIssued: String((latest ?? existing).current),
-    });
-  }
-}
 
 /** A lock date must lie strictly before today (site time zone); it cannot be undone. */
 function assertLockDateBeforeToday(
@@ -207,33 +164,34 @@ async function assertLockDateUpdate(
   assertValidLockDateTransition(existingLockDate, nextLockDate);
 }
 
-async function maybeAdvanceInvoiceSequence(
+async function applyInvoiceSeriesChange(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  legalEntityId: string,
   activeSiteId: string | null,
-  currentPrefix: string | undefined,
+  current: LegalEntityFinanceSettingsRow & { id: string },
+  series: { tenantId: string; legalEntityId: string },
   data: Pick<
     UpdateFinanceSettingsDto,
     'invoice_prefix' | 'next_invoice_number'
   >,
 ): Promise<void> {
-  if (data.next_invoice_number === undefined) {
+  const prefix = data.invoice_prefix ?? current.invoice_prefix;
+  const nextNumber = data.next_invoice_number;
+  if (nextNumber === undefined) {
     return;
   }
-  const effectivePrefix =
-    data.invoice_prefix ?? currentPrefix ?? DEFAULT_INVOICE_PREFIX;
-  const timeZone = await resolveSiteTimeZone(tx, tenantId, activeSiteId);
-  const sequenceYear = effectivePrefix.includes('{YYYY}')
-    ? calendarYearInTimeZone(new Date(), timeZone)
-    : 0;
-
-  await advanceInvoiceSequence(
+  const timeZone = await resolveSiteTimeZone(tx, series.tenantId, activeSiteId);
+  await setNextInvoiceNumber(
     tx,
-    tenantId,
-    legalEntityId,
-    sequenceYear,
-    data.next_invoice_number,
+    {
+      ...series,
+      settingsId: current.id,
+      storedPrefix: current.invoice_prefix,
+      prefix,
+      sequenceYear: prefix.includes('{YYYY}')
+        ? calendarYearInTimeZone(new Date(), timeZone)
+        : 0,
+    },
+    nextNumber,
   );
 }
 
@@ -362,12 +320,11 @@ async function updateEntitySettings(
   if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
     await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);
   }
-  await maybeAdvanceInvoiceSequence(
+  await applyInvoiceSeriesChange(
     tx,
-    tenantId,
-    legalEntityId,
     input.siteId,
-    current.invoice_prefix,
+    current,
+    { tenantId, legalEntityId },
     { invoice_prefix: invoicePrefix, next_invoice_number: nextInvoiceNumber },
   );
   await assertNewSeriesFree(tx, current, input);
@@ -571,13 +528,8 @@ export class FinanceService {
     });
     if (existing) throw taken();
     try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        if (data.is_default) {
-          await tx.revenueGroup.updateMany({
-            where: { tenant_id: tenantId, is_default: true },
-            data: { is_default: false },
-          });
-        }
+      const created = await runRevenueGroupWrite(this.prisma, async (tx) => {
+        if (data.is_default) await clearDefaultRevenueGroup(tx, tenantId);
         return tx.revenueGroup.create({
           data: {
             tenant_id: tenantId,
@@ -665,32 +617,10 @@ export class FinanceService {
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const existing = await this.prisma.revenueGroup.findFirst({
-      where: { id, tenant_id: tenantId },
-      select: { id: true, is_default: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Revenue group with ID ${id} not found`);
-    }
-    if (data.is_active === false && existing.is_default) {
-      throw new ConflictException(
-        'The default revenue group cannot be deactivated',
-      );
-    }
     try {
-      const updated = await this.prisma.revenueGroup.update({
-        where: { id: existing.id, tenant_id: tenantId },
-        data: {
-          ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.account_number !== undefined
-            ? { account_number: data.account_number }
-            : {}),
-          ...(data.is_active !== undefined
-            ? { is_active: data.is_active }
-            : {}),
-        },
-        include: REVENUE_GROUP_COUNTS,
-      });
+      const updated = await runRevenueGroupWrite(this.prisma, (tx) =>
+        writeRevenueGroupUpdate(tx, tenantId, id, data),
+      );
       return toRevenueGroupResponse(updated);
     } catch (error) {
       if (

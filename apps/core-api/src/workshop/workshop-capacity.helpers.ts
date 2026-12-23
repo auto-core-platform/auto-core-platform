@@ -11,6 +11,12 @@ import type {
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
+import { isFinishedCapacityStatus } from './workshop-capacity.finished.js';
+import {
+  laborByMechanic,
+  laborHoursOf,
+  type MechanicTask,
+} from './workshop-mechanic-hours.js';
 import { breakMinutes, type EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
@@ -54,6 +60,8 @@ export type CapacityOrderRow = {
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
+  /** Tasks with their LABOR positions, to split the row per mechanic (`splitRowsByMechanic`). */
+  tasks?: CapacitySourceOrder['tasks'];
 };
 
 export type CapacityBayInput = {
@@ -65,7 +73,7 @@ export type CapacityBayInput = {
 };
 export type CapacityDayInput = { date: string; hours: EffectiveHours };
 
-/** An active workshop order as read by the service (tenant- and site-filtered). */
+/** A capacity-relevant workshop order as read by the service (tenant- and site-filtered). */
 export type CapacitySourceOrder = {
   id: string;
   order_number: string;
@@ -83,8 +91,10 @@ export type CapacitySourceOrder = {
   mechanic?: { name: string } | null;
   /** AUT-2515: a verified online request that holds the bay (no order behind it). */
   onlineHold?: boolean;
+  /** AUT-3827: site-local day a finished order was completed, when known. */
+  completedOn?: string | null;
   /** LABOR line items only; the query filters the type. */
-  tasks: { title?: string; line_items: { quantity: Prisma.Decimal }[] }[];
+  tasks: (MechanicTask & { title?: string })[];
 };
 
 export type CapacityWindow = {
@@ -386,17 +396,24 @@ export function toCapacityOrderRows(
   // Active orders whose planned day has passed (still on the floor, or overdue)
   // are carried over to today while the shown week contains it.
   const scheduled = order.scheduled_start_at;
+  // AUT-3827: a finished walk-in counts on its completion day.
   const startDate = scheduled
     ? formatLocalDate(scheduled, week.timezone)
-    : week.today;
+    : unscheduledDay(order, week.today);
+  if (startDate === null) {
+    return [];
+  }
   const dates = occupiedDates(startDate, order, week);
   const { total, source, perDay } = plannedHoursOf(order, dates, week);
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
-    !order.onlineHold &&
+    staysOnToday(order, week.today) &&
     dates[dates.length - 1] < week.today &&
     week.dates.includes(week.today);
+  // A finished order has nothing left to be overdue or occupied with.
+  const carriedOverFrom =
+    carriedOver && !isFinishedCapacityStatus(order.status) ? startDate : null;
   const shares = carriedOver
     ? [{ date: week.today, hours: total }]
     : (perDay ?? spreadAcrossDays(total, dates, week));
@@ -418,15 +435,26 @@ export function toCapacityOrderRows(
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
-      carriedOverFrom: carriedOver ? startDate : null,
+      carriedOverFrom,
+      tasks: order.tasks,
     }));
+}
+
+/** A scheduled order is open only once overdue; finished orders and holds never are. */
+function isOpenCar(
+  order: CapacitySourceOrder,
+  lastDate: string,
+  today: string,
+): boolean {
+  if (order.onlineHold || isFinishedCapacityStatus(order.status)) return false;
+  return order.status !== 'SCHEDULED' || lastDate < today;
 }
 
 /**
  * AUT-3826: a car that is still open when the coming week is planned. On the floor
  * (INTAKE, IN_PROGRESS) or overdue, and without a row in that week's grid, so
  * nothing is counted twice. A planned end on a closed day or outside the opening
- * hours gives no row. Online holds are no cars.
+ * hours gives no row. Finished orders and online holds are no open cars.
  */
 function toOpenOrderRow(
   order: CapacitySourceOrder,
@@ -438,9 +466,7 @@ function toOpenOrderRow(
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
   const dates = occupiedDates(startDate, order, week);
-  const notYetOverdue =
-    order.status === 'SCHEDULED' && dates[dates.length - 1] >= week.today;
-  if (order.onlineHold || notYetOverdue) return null;
+  if (!isOpenCar(order, dates[dates.length - 1], week.today)) return null;
   if (toCapacityOrderRows(order, week).length > 0) return null;
   const { total, source } = plannedHoursOf(order, dates, week);
   return {
@@ -505,16 +531,60 @@ function comingMonday(today: string): string {
  * Earlier starts are only needed when the week shows today (carried over to it)
  * or is the coming week (AUT-3826: still-open line); others keep the lower bound.
  */
-export function plannedStartFilter(input: {
-  dates: readonly string[];
-  today: string;
-  from: Date;
-  to: Date;
-}): { gte?: Date; lt: Date } {
-  const needsEarlier =
-    input.dates.includes(input.today) ||
-    input.dates[0] === comingMonday(input.today);
-  return needsEarlier ? { lt: input.to } : { gte: input.from, lt: input.to };
+export function needsEarlierStarts(
+  dates: readonly string[],
+  today: string,
+): boolean {
+  return dates.includes(today) || dates[0] === comingMonday(today);
+}
+
+/**
+ * One row per mechanic who owns LABOR hours of the order (task mechanic, else order
+ * mechanic), each with that part of the day's hours. Orders without positions stay
+ * with the order mechanic. Only for mechanic figures: bay and day totals keep one row.
+ */
+export function splitRowsByMechanic(
+  rows: CapacityOrderRow[],
+): CapacityOrderRow[] {
+  return rows.flatMap((row) => {
+    const tasks = row.tasks ?? [];
+    const total = laborHoursOf(tasks);
+    if (total.isZero()) {
+      return [row];
+    }
+    return laborByMechanic(tasks, row).map((share) => ({
+      ...row,
+      mechanicId: share.mechanicId,
+      mechanicName: share.mechanicName,
+      taskTitles: taskTitlesOf(
+        tasks.filter(
+          (task) => (task.mechanic_id ?? row.mechanicId) === share.mechanicId,
+        ),
+      ),
+      plannedLaborHours: row.plannedLaborHours.mul(share.hours).div(total),
+    }));
+  });
+}
+
+/** Day of an order without a planned start: today while open, else the completion day. */
+function unscheduledDay(
+  order: CapacitySourceOrder,
+  today: string,
+): string | null {
+  return isFinishedCapacityStatus(order.status)
+    ? (order.completedOn ?? null)
+    : today;
+}
+
+/**
+ * Whether an order with only past planned days shows on today. Finishing such
+ * an order today keeps it there, so completing never frees hours (AUT-3827).
+ */
+function staysOnToday(order: CapacitySourceOrder, today: string): boolean {
+  if (order.onlineHold) {
+    return false;
+  }
+  return !isFinishedCapacityStatus(order.status) || order.completedOn === today;
 }
 
 function occupancyKindOf(
@@ -566,8 +636,12 @@ function orderLabels(
     vehicleLabel: `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim() || null,
     customerName: customer?.company_name?.trim() || personName || null,
     mechanicName: order.mechanic?.name ?? null,
-    taskTitles: order.tasks.flatMap((task) => (task.title ? [task.title] : [])),
+    taskTitles: taskTitlesOf(order.tasks),
   };
+}
+
+function taskTitlesOf(tasks: { title?: string }[]): string[] {
+  return tasks.flatMap((task) => (task.title ? [task.title] : []));
 }
 
 /** Local dates from start to end (inclusive); a single day without a later end. */
@@ -631,7 +705,7 @@ function plannedHoursOf(
   const end = order.scheduled_end_at;
   if (hasPositions || !start || !end || end <= start) {
     return {
-      total: sumPlannedLaborHours(order.tasks),
+      total: laborHoursOf(order.tasks),
       source: 'POSITIONS',
       perDay: null,
     };
@@ -703,23 +777,12 @@ function breakOverlapMs(
   );
 }
 
-function sumPlannedLaborHours(
-  tasks: CapacitySourceOrder['tasks'],
-): Prisma.Decimal {
-  return tasks.reduce(
-    (total, task) =>
-      task.line_items.reduce(
-        (taskTotal, item) => taskTotal.plus(item.quantity),
-        total,
-      ),
-    ZERO,
-  );
-}
-
 /**
- * LABOR hours of an order that fall on `day`, by the capacity grid's own day rule
+ * Open LABOR hours of an order that fall on `day`, by the capacity grid's own day rule
  * (`toCapacityOrderRows`): later orders count 0, multi-day orders their share, overdue active
- * orders are carried over to today (only when `day` is today). Like the grid, a SCHEDULED order without a start counts nothing.
+ * orders are carried over to today (only when `day` is today). Like the grid, a SCHEDULED order
+ * without a start counts nothing. DONE tasks no longer count. `byMechanic` splits the hours by
+ * task mechanic; a null id means the order's mechanic.
  */
 export function plannedLaborHoursOnDay(
   order: {
@@ -731,6 +794,8 @@ export function plannedLaborHoursOnDay(
     scheduled_end_at: Date | null;
     vehicle: { plate?: string | null };
     tasks: {
+      status?: string;
+      mechanic_id?: string | null;
       line_items: {
         type: string;
         quantity: Prisma.Decimal | number | string;
@@ -739,30 +804,64 @@ export function plannedLaborHoursOnDay(
   },
   week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
   day: string,
-): number {
+): {
+  hours: number;
+  byMechanic: { mechanicId: string | null; hours: number }[];
+} {
+  const nothing = { hours: 0, byMechanic: [] };
   // Finished orders (the board's status view lists them too) never load a day.
   if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS'].includes(order.status)) {
-    return 0;
+    return nothing;
   }
   if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
-    return 0;
+    return nothing;
   }
+  const tasks = order.tasks.map((task) => ({
+    status: task.status,
+    mechanic_id: task.mechanic_id,
+    line_items: laborQuantities(task.line_items),
+  }));
   const rows = toCapacityOrderRows(
     {
       ...order,
       mechanic_id: null,
       vehicle: { plate: order.vehicle.plate ?? null },
-      tasks: order.tasks.map((task) => ({
-        line_items: task.line_items
-          .filter((item) => item.type === 'LABOR')
-          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
-      })),
+      tasks,
     },
     { ...week, dates: [day] },
   );
-  return roundHours(
-    rows.reduce((sum, row) => sum.plus(row.plannedLaborHours), ZERO),
-  );
+  const planned = sumHours(rows);
+  const open = tasks.filter((task) => task.status !== 'DONE');
+  if (planned.isZero() || (tasks.length > 0 && open.length === 0)) {
+    return nothing;
+  }
+  const total = laborHoursOf(tasks);
+  // Without positions the appointment window counts, for the order's mechanic.
+  const shares = total.isZero()
+    ? [{ mechanicId: null, hours: planned }]
+    : laborByMechanic(open, { mechanicId: null, mechanicName: null }).map(
+        (share) => ({
+          mechanicId: share.mechanicId,
+          hours: planned.mul(share.hours).div(total),
+        }),
+      );
+  return {
+    hours: roundHours(
+      shares.reduce((sum, share) => sum.plus(share.hours), ZERO),
+    ),
+    byMechanic: shares.map((share) => ({
+      mechanicId: share.mechanicId,
+      hours: roundHours(share.hours),
+    })),
+  };
+}
+
+function laborQuantities(
+  lineItems: { type: string; quantity: Prisma.Decimal | number | string }[],
+): { quantity: Prisma.Decimal }[] {
+  return lineItems
+    .filter((item) => item.type === 'LABOR')
+    .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) }));
 }
 
 /** Total LABOR hours of an order's tasks, as the capacity grid counts them (one source). */
@@ -772,11 +871,9 @@ export function plannedLaborHoursOf(
   }[],
 ): number {
   return roundHours(
-    sumPlannedLaborHours(
+    laborHoursOf(
       tasks.map((task) => ({
-        line_items: task.line_items
-          .filter((item) => item.type === 'LABOR')
-          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+        line_items: laborQuantities(task.line_items),
       })),
     ),
   );

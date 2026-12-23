@@ -53,7 +53,7 @@ export function WindowSelect({ value, onChange }: { value: DueWindow; onChange: 
   return (
     <label className="block max-w-xs space-y-1 text-sm">
       <span>{t('gewaehrleistungDue.windowLabel')}</span>
-      <select
+      <select data-list-filter
         aria-label={t('gewaehrleistungDue.windowAria')}
         className="h-10 w-full rounded-md border bg-background px-3 text-base md:text-sm"
         value={value}

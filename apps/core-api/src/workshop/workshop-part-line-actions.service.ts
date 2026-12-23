@@ -132,7 +132,7 @@ export class WorkshopPartLineActionsService {
         },
       });
       assertOpenPartLine(line, lineItemId);
-      const total = await undoIssuedLineQuantity(tx, {
+      const { total, lineStatus } = await undoIssuedLineQuantity(tx, {
         tenantId,
         siteId,
         lineItemId: line.id,
@@ -146,7 +146,7 @@ export class WorkshopPartLineActionsService {
         source: 'workshop-part-issue-undo',
         before: { part_execution_status: line.part_execution_status },
         after: {
-          part_execution_status: 'STAGED',
+          part_execution_status: lineStatus,
           quantity_staged: total.toNumber(),
         },
       });

@@ -123,7 +123,7 @@ function isQueryParam(key: string): boolean {
   return queryParamKeys.has(key) || key.startsWith('filter_')
 }
 
-function buildUpdatedSearchParams(
+export function buildUpdatedSearchParams(
   prev: URLSearchParams,
   params: {
     columnFilters: ColumnFiltersState
