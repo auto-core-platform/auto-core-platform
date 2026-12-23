@@ -29,7 +29,6 @@ import {
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-default-widgets'
-import { withOpenOrdersHref } from '@/features/dashboard-widgets/open-orders-by-status'
 import { useWidgetRemoval, type WidgetRemoval } from '@/features/dashboard-widgets/use-widget-removal'
 import { WidgetRemoveButton } from '@/features/dashboard-widgets/WidgetRemoveButton'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
@@ -219,7 +218,7 @@ function WidgetMenu({
 }
 
 function DashboardWidgetCard({
-  widget: storedWidget,
+  widget,
   source,
   neighbours,
   removal,
@@ -231,7 +230,6 @@ function DashboardWidgetCard({
 }) {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
-  const widget = withOpenOrdersHref(storedWidget)
   const { data, isLoading, error, refetch } = useWidgetRows(widget)
   const rows = useMemo(() => data?.rows ?? [], [data])
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)

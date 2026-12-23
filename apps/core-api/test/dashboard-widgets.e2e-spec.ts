@@ -379,6 +379,55 @@ describe('Dashboard widgets (AUT-1256)', () => {
       expect(metric.groupByField).toBeUndefined();
     });
 
+    it('repairs the outdated "ready for pickup" link when the widget is edited, and only that one (AUT-2849)', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-ready');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-ready');
+      const outdated = '/workshop/orders?filter_statuses=COMPLETED';
+      const repaired = '/workshop/orders?filter_status=pickup';
+      const save = async (stored: string, renamedTo: string) => {
+        const widget = { ...widgetBody(stored), href: outdated };
+        await postWidget(member.token, widget);
+        const edited = await patchWidget(member.token, widget.id, {
+          name: renamedTo,
+          displayType: 'metric',
+          metricCalculation: 'count',
+        });
+        return (edited.body as { href: string }).href;
+      };
+
+      expect(await save('workshopReady', 'Fertig zur Abholung')).toBe(repaired);
+      expect(await save('Fertig zur Abholung', 'Abholer')).toBe(repaired);
+      expect(await save('Ready for pickup', 'Ready for pickup')).toBe(repaired);
+      expect(await save('Zu verrechnen', 'Fertig zur Abholung')).toBe(outdated);
+    });
+
+    it('repairs the outdated "orders by status" link when the widget is edited, and only that one (AUT-2863)', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-status');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-status');
+      const outdated = '/workshop/orders';
+      const repaired =
+        '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED';
+      const save = async (stored: string, renamedTo: string) => {
+        const widget = { ...widgetBody(stored), href: outdated };
+        await postWidget(member.token, widget);
+        const edited = await patchWidget(member.token, widget.id, {
+          name: renamedTo,
+          displayType: 'donut',
+          groupByField: 'status',
+        });
+        return (edited.body as { href: string }).href;
+      };
+
+      expect(await save('workshopByStatus', 'Aufträge nach Status')).toBe(
+        repaired,
+      );
+      expect(await save('Aufträge nach Status', 'Offen')).toBe(repaired);
+      expect(await save('Orders by status', 'Orders by status')).toBe(repaired);
+      expect(await save('Alle Aufträge', 'Aufträge nach Status')).toBe(outdated);
+    });
+
     it('swaps two widgets that look identical without losing either', async () => {
       const tenant = await createTestTenant(prisma, 'dw-swap');
       tenantIds.push(tenant.tenantId);

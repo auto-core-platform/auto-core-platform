@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { WidgetBody } from './DashboardWidgetBodies'
-import { OPEN_ORDERS_BY_STATUS_HREF, isOpenOrdersByStatusWidget, orderStatusListHref, withOpenOrdersHref } from './open-orders-by-status'
+import { OPEN_ORDERS_BY_STATUS_HREF, isOpenOrdersByStatusWidget, orderStatusListHref } from './open-orders-by-status'
+import { withCurrentTemplateHref } from './default-widget-templates'
 import { dashboardWidgetSourcesByKey } from './sources'
 import type { DashboardWidget } from './types'
 
@@ -42,15 +43,18 @@ describe('open orders by status (AUT-2863)', () => {
     expect(screen.getByRole('link', { name: 'Annahme 2' })).toHaveAttribute('href', '/workshop/orders?filter_status=INTAKE')
   })
 
-  it('WHEN the role default was stored with the bare list link THEN it is narrowed to open orders', () => {
-    const upgraded = withOpenOrdersHref({ ...WIDGET, href: '/workshop/orders' })
-    expect(upgraded.href).toBe(OPEN_ORDERS_BY_STATUS_HREF)
-    expect(isOpenOrdersByStatusWidget(upgraded)).toBe(true)
-  })
+  it.each(['workshopByStatus', 'Aufträge nach Status', 'Orders by status'])(
+    'WHEN the role default "%s" was stored with the bare list link THEN it is narrowed to open orders',
+    (name) => {
+      const upgraded = withCurrentTemplateHref({ ...WIDGET, name, href: '/workshop/orders' })
+      expect(upgraded.href).toBe(OPEN_ORDERS_BY_STATUS_HREF)
+      expect(isOpenOrdersByStatusWidget(upgraded)).toBe(true)
+    },
+  )
 
   it('WHEN a member made their own status donut over all orders THEN it stays as it is', () => {
-    const own = { ...WIDGET, name: 'Alle Aufträge', href: '/workshop/orders' }
-    expect(withOpenOrdersHref(own)).toBe(own)
+    const own = { ...WIDGET, name: 'Werkstattaufträge nach Status', href: '/workshop/orders' }
+    expect(withCurrentTemplateHref(own)).toBe(own)
     expect(isOpenOrdersByStatusWidget(own)).toBe(false)
   })
 
