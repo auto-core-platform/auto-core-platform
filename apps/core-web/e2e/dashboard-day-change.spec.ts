@@ -11,7 +11,7 @@ const DAY_19_START = '2026-12-18T23:00:00.000Z'
 const DAY_20_START = '2026-12-19T23:00:00.000Z'
 
 const WIDGETS = [
-  { id: 'today', name: 'workshopToday', href: `/workshop/orders?filter_statuses=${OPEN}&filter_workshop_day=today` },
+  { id: 'today', name: 'workshopToday', href: '/workshop/orders?filter_status=today' },
   { id: 'overdue', name: 'Überfällig', href: `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_before=today` },
 ].map((widget) => ({
   ...widget,

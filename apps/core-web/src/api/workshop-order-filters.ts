@@ -2,7 +2,7 @@ import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuer
 import { resolveRelativeDay } from '@/lib/relative-day'
 import { viennaToday } from '@/lib/remaining-days'
 
-/** Filters the order list API applies itself; `scheduled_*` accept `today` / `tomorrow` (dashboard links stay current). */
+/** Filters the order list API applies itself; `scheduled_*` and `pickup_*` accept `today` / `tomorrow` (dashboard links stay current). */
 export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   customer_id: 'customerId',
   vehicle_id: 'vehicleId',
@@ -12,19 +12,21 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_before: 'scheduledBefore',
   workshop_day: 'workshopDay',
   waiting_tasks: 'waitingTasks',
+  pickup_from: 'pickupFrom',
+  pickup_before: 'pickupBefore',
   pickup_ready: 'readyForPickup',
   match_exact_number: 'matchExactNumber',
 }
 
 /**
- * The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that Vienna midnight, and
- * `today` in `workshop_day` by the date: the API turns that day into instants of the site time zone.
+ * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna
+ * midnight, and `today` in `workshop_day` by the date: the API turns that day into instants of the site time zone.
  */
 export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, today?: string): DataTableQueryParams {
   return {
     ...queryParams,
     filters: queryParams.filters.map((filter) => {
-      if (filter.field.startsWith('scheduled_')) return { ...filter, value: resolveRelativeDay(filter.value, today) }
+      if (/^(scheduled|pickup)_/.test(filter.field)) return { ...filter, value: resolveRelativeDay(filter.value, today) }
       if (filter.field === 'workshop_day' && filter.value === 'today') return { ...filter, value: today ?? viennaToday() }
       return filter
     }),
@@ -50,8 +52,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
     case 'today':
       return [
         { field: 'statuses', value: OPEN_STATUSES },
-        { field: 'scheduled_from', value: 'today' },
-        { field: 'scheduled_before', value: 'tomorrow' },
+        { field: 'workshop_day', value: 'today' },
       ]
     case 'waiting':
       return [
@@ -71,7 +72,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'workshop_day', 'waiting_tasks', 'pickup_ready']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'workshop_day', 'pickup_from', 'pickup_before', 'waiting_tasks', 'pickup_ready']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
@@ -83,10 +84,33 @@ function orderStatusValue(filters: FilterParam[]): string | undefined {
   return value !== undefined && WORKSHOP_ORDER_STATUSES.includes(value) ? value : undefined
 }
 
-/** The quick filter to show as pressed; none while explicit status filters or a single order status are in the URL. */
+/** Which statuses and days a filter set shows, independent of the order of filters and of listed statuses. */
+function statusScopeSignature(filters: FilterParam[]): string {
+  return filters
+    .filter((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+    .map((filter) => `${filter.field}=${filter.value.split(',').sort().join(',')}`)
+    .sort()
+    .join('&')
+}
+
+/**
+ * The quick filter to show as pressed: the one that asks the API for the same orders as the URL (AUT-2869), so a
+ * dashboard link with `filter_statuses=COMPLETED` presses "ready" too. None when no quick filter shows that list.
+ */
 export function activeWorkshopOrderQuickFilter(filters: FilterParam[]): WorkshopOrderQuickFilter | undefined {
-  if (hasStatusScope(filters) || orderStatusValue(filters)) return undefined
-  return parseWorkshopOrderQuickFilter(filters.find((filter) => filter.field === 'status')?.value)
+  const shown = statusScopeSignature(resolveWorkshopOrderQuickFilter({ page: 1, pageSize: 1, filters }).filters)
+  return WORKSHOP_ORDER_QUICK_FILTERS.find((key) => statusScopeSignature(quickFilterApiFilters(key)) === shown)
+}
+
+/** The URL filters no pressed quick filter stands for: the list shows each as a removable mark (AUT-2869). */
+export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterParam[] {
+  const pressed = activeWorkshopOrderQuickFilter(filters) !== undefined
+  const scoped = hasStatusScope(filters)
+  return filters.filter((filter) => {
+    // Next to explicit status filters the API ignores `status`, so it narrows nothing.
+    if (filter.field === 'status') return !pressed && !scoped
+    return !(pressed && WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  })
 }
 
 /**

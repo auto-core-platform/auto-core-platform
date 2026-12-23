@@ -25,6 +25,8 @@ export type WorkshopOrderCursorQuery = {
   scheduledFrom?: string;
   scheduledBefore?: string;
   workshopDay?: string;
+  pickupFrom?: string;
+  pickupBefore?: string;
   estimateStates?: string;
   waitingTasks?: string;
   readyForPickup?: string;
@@ -81,6 +83,8 @@ export function workshopOrderListFilterContext(
     scheduledFrom: query.scheduledFrom ?? '',
     scheduledBefore: query.scheduledBefore ?? '',
     workshopDay: query.workshopDay ?? '',
+    pickupFrom: query.pickupFrom ?? '',
+    pickupBefore: query.pickupBefore ?? '',
     estimateStates: query.estimateStates ?? '',
     waitingTasks: query.waitingTasks ?? '',
     readyForPickup: query.readyForPickup ?? '',

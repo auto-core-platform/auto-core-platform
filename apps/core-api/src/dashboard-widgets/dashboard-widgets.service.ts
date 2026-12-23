@@ -57,21 +57,27 @@ function isInAppHref(href: string): boolean {
 }
 
 /**
- * Role defaults whose link changed: "ready for pickup" used to list all COMPLETED orders (AUT-2849), "in the
- * workshop today" missed walk-ins without appointment (AUT-2872). They are recognised by their stored name (template
- * key, or the DE/EN title the edit dialog saved), so an edit must repair the link before the name changes.
+ * Role defaults that used to link to too many orders: "ready for pickup" to all COMPLETED ones (AUT-2849), "orders by
+ * status" to every order ever invoiced (AUT-2863), and "in the workshop today" to appointments only, without walk-ins
+ * (AUT-2872). Each is recognised by its stored name (template key, or the DE/EN
+ * title the edit dialog saved), so an edit must repair the link before the name changes.
  */
-const OUTDATED_WIDGET_LINKS = [
+const OUTDATED_TEMPLATE_WIDGETS = [
   {
-    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
     href: '/workshop/orders?filter_statuses=COMPLETED',
-    currentHref: '/workshop/orders?filter_status=pickup',
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    current: '/workshop/orders?filter_status=pickup',
   },
   {
-    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    href: '/workshop/orders',
+    names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
+    current:
+      '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED',
+  },
+  {
     href: '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow',
-    currentHref:
-      '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_workshop_day=today',
+    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    current: '/workshop/orders?filter_status=today',
   },
 ];
 
@@ -256,7 +262,7 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
-      for (const { names, href, currentHref } of OUTDATED_WIDGET_LINKS) {
+      for (const { href, names, current } of OUTDATED_TEMPLATE_WIDGETS) {
         await tx.dashboardWidget.updateMany({
           where: {
             id,
@@ -266,7 +272,7 @@ export class DashboardWidgetsService {
             href,
             name: { in: names },
           },
-          data: { href: currentHref },
+          data: { href: current },
         });
       }
       const { count } = await tx.dashboardWidget.updateMany({

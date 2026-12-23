@@ -95,6 +95,7 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
+  site: { select: { legal_entity: { select: { country_iso: true } } } },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
   online_booking_request: {
@@ -197,6 +198,10 @@ export interface FindAllWorkshopOrdersParams {
   scheduledBefore?: string;
   /** AUT-2872: site day (`YYYY-MM-DD`): its appointments plus orders taken in without one. */
   workshopDay?: string;
+  /** AUT-2860: promised pickup at or after this instant (ISO 8601), car not handed over. */
+  pickupFrom?: string;
+  /** AUT-2860: promised pickup before this instant (ISO 8601), car not handed over. */
+  pickupBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
@@ -239,6 +244,19 @@ function buildScheduledStartFilter(
   if (!gte && !lt) return {};
   return {
     scheduled_start_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+  };
+}
+
+/** AUT-2860: pickups still owed, so a car already handed over never counts. */
+function buildPromisedPickupFilter(
+  params: Pick<FindAllWorkshopOrdersParams, 'pickupFrom' | 'pickupBefore'>,
+): Prisma.WorkshopOrderWhereInput {
+  const gte = params.pickupFrom ? new Date(params.pickupFrom) : undefined;
+  const lt = params.pickupBefore ? new Date(params.pickupBefore) : undefined;
+  if (!gte && !lt) return {};
+  return {
+    pickup_promised_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+    vehicle_handed_over_at: null,
   };
 }
 
@@ -366,6 +384,8 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
+    | 'pickupFrom'
+    | 'pickupBefore'
     | 'estimateStates'
     | 'waitingTasks'
     | 'readyForPickup'
@@ -397,6 +417,7 @@ export function buildWorkshopOrderListWhere(
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
+    ...buildPromisedPickupFilter(params),
     ...estimateFilter,
     ...(combined.length > 0 ? { AND: combined } : {}),
     ...(params.waitingTasks === 'true'

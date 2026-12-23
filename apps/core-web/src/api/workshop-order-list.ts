@@ -40,19 +40,21 @@ function isWorkshopOrderCursorSort(sortField?: string): boolean {
 
 /** Search and customer filter exactly as the offset request sends them; `page` / `pageSize` never reach the cursor API. */
 function workshopOrderListFilters(queryParams: DataTableQueryParams) {
+  const valueOf = (field: string) => queryParams.filters.find((filter) => filter.field === field)?.value
   const search = resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)
-  const value = (field: string) => queryParams.filters.find((filter) => filter.field === field)?.value
   return {
     search,
     matchExactNumber: search ? 'true' : undefined,
-    customerId: value('customer_id'),
-    statuses: value('statuses'),
-    estimateStates: value('estimate_state'),
-    scheduledFrom: value('scheduled_from'),
-    scheduledBefore: value('scheduled_before'),
-    workshopDay: value('workshop_day'),
-    waitingTasks: value('waiting_tasks'),
-    readyForPickup: value('pickup_ready'),
+    customerId: valueOf('customer_id'),
+    statuses: valueOf('statuses'),
+    estimateStates: valueOf('estimate_state'),
+    scheduledFrom: valueOf('scheduled_from'),
+    scheduledBefore: valueOf('scheduled_before'),
+    workshopDay: valueOf('workshop_day'),
+    pickupFrom: valueOf('pickup_from'),
+    pickupBefore: valueOf('pickup_before'),
+    waitingTasks: valueOf('waiting_tasks'),
+    readyForPickup: valueOf('pickup_ready'),
   }
 }
 

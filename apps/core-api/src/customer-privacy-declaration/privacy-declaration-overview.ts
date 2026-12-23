@@ -6,7 +6,9 @@ import type {
   PrivacyDeclarationRequestDto,
   PrivacyDeclarationsResponseDto,
   PrivacyNoticeReceiptDto,
+  PrivacyPaperVersionDto,
 } from './customer-privacy-declaration.dto.js';
+import { consentEntries } from './customer-privacy-paper.helpers.js';
 
 const KIND = 'CUSTOMER_PRIVACY_DECLARATION' as const;
 const MAX_RECEIPTS = 50;
@@ -60,8 +62,10 @@ type ReceiptRow = {
   notice_text_version: string;
   language: string;
   supplied_at: Date;
+  source: PrivacyNoticeReceiptDto['source'];
   delivery_channel: PrivacyNoticeReceiptDto['deliveryChannel'];
   signature_request_id: string | null;
+  recorded_by_name: string | null;
   evidence: unknown;
   template_version: { version_number: number; template_id: string };
 };
@@ -74,8 +78,10 @@ function toReceiptDto(row: ReceiptRow): PrivacyNoticeReceiptDto {
     noticeTextVersion: row.notice_text_version,
     language: row.language,
     suppliedAt: row.supplied_at.toISOString(),
+    source: row.source,
     deliveryChannel: row.delivery_channel,
     signatureRequestId: row.signature_request_id,
+    recordedByName: row.recorded_by_name,
     fields: readFieldOutcomes(row.evidence),
   };
 }
@@ -101,6 +107,39 @@ async function newVersionOpen(
     select: { id: true },
   });
   return newer !== null;
+}
+
+const MAX_PAPER_VERSIONS = 20;
+
+/** The versions a signed paper of this customer can belong to. */
+async function paperVersions(
+  prisma: PrismaService,
+  tenantId: string,
+  controllerId: string,
+  customer: Customer,
+): Promise<PrivacyPaperVersionDto[]> {
+  const rows = await prisma.privacyDeclarationTemplateVersion.findMany({
+    where: {
+      tenant_id: tenantId,
+      status: { in: ['PUBLISHED', 'RETIRED'] },
+      template: {
+        legal_entity_id: controllerId,
+        customer_type: customer.type,
+      },
+    },
+    orderBy: { version_number: 'desc' },
+    take: MAX_PAPER_VERSIONS,
+    select: { id: true, notice_text_version: true, field_manifest: true },
+  });
+  return rows.map((row) => ({
+    templateVersionId: row.id,
+    noticeTextVersion: row.notice_text_version,
+    consents: consentEntries(row.field_manifest).map((entry) => ({
+      purpose: entry.purpose,
+      channel: entry.channel,
+      text: entry.text_snapshot,
+    })),
+  }));
 }
 
 /** Whether the company signs privacy declarations with autosign at all (a paused connection still counts). */
@@ -196,6 +235,7 @@ export async function buildPrivacyDeclarationsOverview(
             noticeTextVersion: published.notice_text_version,
           }
         : null,
+      paperVersions: await paperVersions(prisma, tenantId, entity.id, customer),
       newVersionOpen: await newVersionOpen(prisma, tenantId, receipts[0]),
       receipts: receipts.map(toReceiptDto),
       requests: requests.map(toPrivacyDeclarationRequestDto),

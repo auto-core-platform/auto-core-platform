@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeWorkshopOrderQuickFilter, allViewWorkshopOrderQuery, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter } from './workshop-order-filters'
+import { activeWorkshopOrderQuickFilter, allViewWorkshopOrderQuery, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter, unpressedWorkshopOrderFilters } from './workshop-order-filters'
 
 describe('resolveWorkshopOrderDays', () => {
   it('WHEN a schedule filter holds today or tomorrow THEN it becomes a Vienna-midnight instant, other filters stay', () => {
@@ -28,14 +28,13 @@ describe('workshop day filter (AUT-2872)', () => {
     ])
   })
 
-  it('WHEN the dashboard link is opened THEN no quick filter narrows it and "all" drops the day', () => {
-    const linked = query([
-      { field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' },
-      { field: 'workshop_day', value: 'today' },
-    ])
-    expect(activeWorkshopOrderQuickFilter(linked.filters)).toBeUndefined()
-    expect(resolveWorkshopOrderQuickFilter(linked).filters).toEqual(linked.filters)
-    expect(allViewWorkshopOrderQuery(linked).filters).toEqual([])
+  it('WHEN the dashboard link is opened THEN "today" is pressed, no mark shows and "all" drops the day', () => {
+    const linked = query([{ field: 'status', value: 'today' }])
+    const resolved = resolveWorkshopOrderQuickFilter(linked).filters
+    expect(resolved).toContainEqual({ field: 'workshop_day', value: 'today' })
+    expect(activeWorkshopOrderQuickFilter(linked.filters)).toBe('today')
+    expect(unpressedWorkshopOrderFilters(linked.filters)).toEqual([])
+    expect(allViewWorkshopOrderQuery(query(resolved)).filters).toEqual([])
   })
 })
 
@@ -48,12 +47,11 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['no status filter: open orders', [], [{ field: 'statuses', value: OPEN }]],
     ['an unknown value: open orders', [{ field: 'status', value: 'bogus' }], [{ field: 'statuses', value: OPEN }]],
     [
-      'today: open orders scheduled today',
+      'today: the workshop day of today, walk-ins included (AUT-2872)',
       [{ field: 'status', value: 'today' }],
       [
         { field: 'statuses', value: OPEN },
-        { field: 'scheduled_from', value: 'today' },
-        { field: 'scheduled_before', value: 'tomorrow' },
+        { field: 'workshop_day', value: 'today' },
       ],
     ],
     [
@@ -88,11 +86,41 @@ describe('activeWorkshopOrderQuickFilter (AUT-2034)', () => {
   it.each([
     ['nothing in the URL', [], 'open'],
     ['filter_status=waiting', [{ field: 'status', value: 'waiting' }], 'waiting'],
-    ['an order status', [{ field: 'status', value: 'COMPLETED' }], undefined],
-    ['explicit statuses', [{ field: 'statuses', value: 'COMPLETED' }], undefined],
+    ['an order status a quick filter covers', [{ field: 'status', value: 'COMPLETED' }], 'ready'],
+    ['an order status without a quick filter', [{ field: 'status', value: 'INVOICED' }], undefined],
+    ['explicit statuses of a stored widget', [{ field: 'statuses', value: 'COMPLETED' }], 'ready'],
+    ['explicit open statuses in another order', [{ field: 'statuses', value: 'IN_PROGRESS,SCHEDULED,INTAKE' }], 'open'],
+    [
+      'an own "due today" link without walk-ins (AUT-2872)',
+      [
+        { field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' },
+        { field: 'scheduled_from', value: 'today' },
+        { field: 'scheduled_before', value: 'tomorrow' },
+      ],
+      undefined,
+    ],
+    ['statuses no quick filter has', [{ field: 'statuses', value: 'CANCELLED' }], undefined],
     ['an explicit schedule', [{ field: 'scheduled_before', value: 'today' }], undefined],
   ])('WHEN the URL has %s THEN the pressed toggle is %s', (_name, filters, expected) => {
     expect(activeWorkshopOrderQuickFilter(filters)).toBe(expected)
+  })
+})
+
+describe('unpressedWorkshopOrderFilters (AUT-2869)', () => {
+  const fields = (filters: { field: string; value: string }[]) => unpressedWorkshopOrderFilters(filters).map((filter) => filter.field)
+
+  it.each([
+    ['nothing', [], []],
+    ['a quick filter', [{ field: 'status', value: 'waiting' }], []],
+    ['statuses a quick filter covers', [{ field: 'statuses', value: 'COMPLETED' }], []],
+    ['an order status', [{ field: 'status', value: 'INVOICED' }], ['status']],
+    ['the overdue link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' }, { field: 'scheduled_before', value: 'today' }], ['statuses', 'scheduled_before']],
+    ['the orders-by-status link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED' }], ['statuses']],
+    ['an ignored status next to explicit statuses', [{ field: 'status', value: 'all' }, { field: 'statuses', value: 'CANCELLED' }], ['statuses']],
+    ['a customer next to the open view', [{ field: 'customer_id', value: 'c-1' }], ['customer_id']],
+    ['an unknown filter', [{ field: 'colour', value: 'red' }], ['colour']],
+  ])('WHEN the URL has %s THEN exactly its unshown filters are marked', (_name, filters, expected) => {
+    expect(fields(filters)).toEqual(expected)
   })
 })
 

@@ -66,6 +66,28 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
     });
   });
 
+  it('filters the promised pickup to a half-open range within tenant and site, without handed over cars (AUT-2860)', () => {
+    const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {
+      pickupFrom: '2026-12-07T00:00:00.000Z',
+      pickupBefore: '2026-12-08T00:00:00.000Z',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      vehicle_handed_over_at: null,
+    });
+    expect(where.pickup_promised_at).toEqual({
+      gte: new Date('2026-12-07T00:00:00.000Z'),
+      lt: new Date('2026-12-08T00:00:00.000Z'),
+    });
+  });
+
+  it('leaves pickup and handover unfiltered without a pickup range', () => {
+    const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {});
+    expect(where.pickup_promised_at).toBeUndefined();
+    expect(where.vehicle_handed_over_at).toBeUndefined();
+  });
+
   it('explicit statuses win over the live default of customer lists (AUT-2504)', () => {
     const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {
       customerId: 'c1',
@@ -90,6 +112,9 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
     ).not.toEqual(workshopOrderListFilterContext({}));
     expect(
       workshopOrderListFilterContext({ scheduledFrom: '2026-12-07T00:00:00Z' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
+    expect(
+      workshopOrderListFilterContext({ pickupFrom: '2026-12-07T00:00:00Z' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
 });
