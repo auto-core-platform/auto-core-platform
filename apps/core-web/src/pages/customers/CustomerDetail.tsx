@@ -22,6 +22,7 @@ import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
 import { ReceivablesBadge } from '@/components/customers/ReceivablesBadge'
 import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadge'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
+import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
@@ -97,6 +98,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
             {customer.legacy_restricted_at != null && <StatusBadge status='RESTRICTED' />}
             <ReceivablesBadge customerId={customer.id} />
             <LegacyOpenItemsBadge customerId={customer.id} />
+            <OverdueInvoicesHint customerId={customer.id} />
             {customer.phone && <span>{t('detail.phoneLabel', { phone: customer.phone })}</span>}
           </div>
         }
