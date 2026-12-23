@@ -87,7 +87,8 @@ describe('customer and vehicle action parity', () => {
   ] as const)('AUT-2826 gates create and delete on the backend permission for %s', (role, expected) => {
     const { create } = createCustomerPageActions(customerT)
     const remove = createCustomerRowActions(customerT).find((action) => action.id === 'customer.delete')!
-    expect(filterEntityActions([create, remove], accessForRole(role), record as never).map((action) => action.id)).toEqual(expected)
+    const access = accessForRole(role)
+    expect([create, remove].filter((action) => action.isAllowed(access)).map((action) => action.id)).toEqual(expected)
   })
 
   it('opens the vehicle tab and targets the add vehicle dialog', () => {
