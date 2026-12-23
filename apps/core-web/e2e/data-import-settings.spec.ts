@@ -2078,21 +2078,34 @@ for (const locale of ['de', 'en'] as const) {
     const previous = { run_id: 'run-1', as_of: '2026-10-01', count: 3, remaining_amount: '88.00' }
     let mode: 'error' | 'none' | 'previous' = 'error'
     let confirmed: unknown
-    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
-      const data = [{
-        ...createMockImportJob({ entity_type: 'LEGACY_OPEN_ITEM', file_name: 'falsch.csv', status: 'APPLIED' }),
-        is_current_snapshot: true,
-        undoable: false,
-        cancellable: false,
-      }]
-      return route.fulfill({ json: { data, meta: { total: 1, page: 1, limit: 20 } } })
+    const job = (id: string, file: string, isCurrent: boolean) => ({
+      ...createMockImportJob({
+        id,
+        entity_type: 'LEGACY_OPEN_ITEM',
+        file_name: file,
+        status: 'APPLIED',
+        totals: { rows: 3, create: 3, update: 0, skip: 0, error: 0 },
+      }),
+      is_current_snapshot: isCurrent,
+      undoable: false,
+      cancellable: false,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
+      const restored = confirmed !== undefined
+      // A slow history refresh must not keep the dialog of a finished restore open.
+      if (restored) await new Promise((resolve) => setTimeout(resolve, 500))
+      const data = [job('import-job-1', 'falsch.csv', !restored), job('import-job-right', 'richtig.csv', restored)]
+      return route.fulfill({ json: { data, meta: { total: 2, page: 1, limit: 20 } } })
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/restore-previous'), (route) => {
       if (route.request().method() === 'POST') {
         confirmed = route.request().postDataJSON()
         return route.fulfill({ json: { legal_entity_name: 'Muster GmbH', current, previous } })
       }
-      if (mode === 'error') return route.fulfill({ status: 409, json: { code: 'IMPORT_SNAPSHOT_NOT_CURRENT' } })
+      // The replaced job has no preview any more, as on the server.
+      if (mode === 'error' || confirmed !== undefined) {
+        return route.fulfill({ status: 409, json: { code: 'IMPORT_SNAPSHOT_NOT_CURRENT' } })
+      }
       return route.fulfill({
         json: { legal_entity_name: 'Muster GmbH', current, previous: mode === 'previous' ? previous : null },
       })
@@ -2136,10 +2149,22 @@ for (const locale of ['de', 'en'] as const) {
     await expect(dialog.getByRole('button', { name: restore.hintLabel })).toBeVisible()
     await attach('open-item-restore-confirm')
 
+    await dialog.evaluate((node) => {
+      new MutationObserver(() => {
+        if (node.querySelector('[role="alert"]')) document.body.dataset.restoreAlert = 'seen'
+      }).observe(node, { childList: true, subtree: true })
+    })
     await submit.click()
-    await expect(page.getByText(restore.done, { exact: true })).toBeVisible()
     await expect(dialog).toHaveCount(0)
+    await expect(page.locator('body')).not.toHaveAttribute('data-restore-alert', 'seen')
+    await expect(page.getByText(restore.done, { exact: true })).toBeVisible()
     expect(confirmed).toEqual({ previousRunId: 'run-1' })
-    await attach('open-item-restore-done')
+    const badge = (id: string) => page.locator(`[data-row-id="${id}"]`).getByText(history.currentSnapshot, { exact: true })
+    await expect(badge('import-job-right')).toBeVisible()
+    await expect(badge('import-job-1')).toHaveCount(0)
+    await testInfo.attach(`open-item-restore-done-${locale}-375`, {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
   })
 }

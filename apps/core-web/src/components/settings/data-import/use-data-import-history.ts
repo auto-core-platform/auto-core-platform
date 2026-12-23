@@ -11,6 +11,7 @@ import {
   type ImportJobListItem,
 } from '@/api/imports'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import {
   createImportJobRowActions,
@@ -98,7 +99,8 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
   const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
   const columns = React.useMemo(() => createImportHistoryColumns(t), [t])
 
-  const rows = jobsQuery.data?.data ?? []
+  const rows = React.useMemo(() => jobsQuery.data?.data ?? [], [jobsQuery.data])
+  usePublishMountedRecordActions('import_job', rows, definitions, runContext, access, t('dataImport.history.title'))
   const pageCount = jobsQuery.data
     ? Math.max(1, Math.ceil(jobsQuery.data.meta.total / pagination.pageSize))
     : 1

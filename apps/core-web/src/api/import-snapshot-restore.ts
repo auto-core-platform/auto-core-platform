@@ -16,6 +16,8 @@ export function useOpenItemRestorePreview(jobId: string | null) {
     queryKey: importKeys.restorePreview(jobId),
     enabled: Boolean(jobId),
     staleTime: 0,
+    // A later dialog must never start from the state of an earlier one.
+    gcTime: 0,
     retry: false,
     queryFn: async () => {
       const response = await fetchWithAuth(restoreUrl(jobId as string))
@@ -42,10 +44,18 @@ export function useRestoreOpenItemSnapshot() {
       }
       return response.json() as Promise<OpenItemRestorePreview>
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: importKeys.all }),
-        queryClient.invalidateQueries({ queryKey: legacyOpenItemKeys.all }),
-      ]),
+    // Not awaited: the caller closes the dialog right away. The restored job is no longer current, so
+    // refetching its still mounted preview would answer 409 and report a finished restore as a failure.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: importKeys.all,
+        predicate: (query) => query.queryKey[1] !== importKeys.restorePreview(null)[1],
+      })
+      void queryClient.invalidateQueries({ queryKey: legacyOpenItemKeys.all })
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: importKeys.all })
+      void queryClient.invalidateQueries({ queryKey: legacyOpenItemKeys.all })
+    },
   })
 }
