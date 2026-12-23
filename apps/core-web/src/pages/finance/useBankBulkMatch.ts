@@ -113,30 +113,15 @@ function useBankBatch() {
 }
 
 /**
- * AUT-2924: match quality of the open payments, the review dialog for the unambiguous ones and the
- * joint undo of what the last bulk booking booked. Nothing is booked before the dialog is confirmed.
+ * State of the review dialog. The rows are frozen on open: a background refresh never changes what gets
+ * booked.
  */
-export function useBankBulkMatch(params: {
-  filters: BankTransactionFilters
-  match: BankMatchQuality | ''
-  enabled: boolean
-  canManage: boolean
-}) {
-  const { filters, match, enabled, canManage } = params
-  const { t } = useTranslation('finance')
-  const listFilters = useMemo(
-    () => (enabled && match ? { ...filters, match } : filters),
-    [enabled, filters, match],
-  )
-  const items = useBankMatchOverview(filters, enabled).data?.data ?? NO_ITEMS
-  const qualities = useMemo(
-    () => new Map(enabled ? items.map((item) => [item.transactionId, item.quality]) : []),
-    [enabled, items],
-  )
-  const candidates = useMemo(() => items.filter(isBulkItem), [items])
-
-  const { results, setResults, busy, book, undoAll } = useBankBatch()
-  // The rows shown in the dialog are frozen on open: a background refresh never changes what gets booked.
+function useBankReviewDialog(
+  candidates: readonly BankBulkItem[],
+  canOpen: boolean,
+  busy: boolean,
+  onReview: () => void,
+) {
   const [reviewed, setReviewed] = useState<BankBulkItem[]>([])
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState(false)
@@ -144,15 +129,13 @@ export function useBankBulkMatch(params: {
     () => reviewed.filter((item) => !excluded.has(item.transactionId)),
     [excluded, reviewed],
   )
-  const bookedCount = results?.filter((result) => result.state === 'booked').length ?? 0
-
   const review = useCallback(() => {
-    if (!canManage || busy || candidates.length === 0) return
-    setReviewed(candidates)
+    if (!canOpen) return
+    setReviewed([...candidates])
     setExcluded(new Set())
-    setResults(null)
+    onReview()
     setOpen(true)
-  }, [busy, canManage, candidates, setResults])
+  }, [canOpen, candidates, onReview])
   const toggle = useCallback(
     (transactionId: string) =>
       setExcluded((current) => {
@@ -169,13 +152,20 @@ export function useBankBulkMatch(params: {
     [busy],
   )
   const showResults = useCallback(() => setOpen(true), [])
-  const undoBatch = useCallback(() => {
-    setOpen(true)
-    void undoAll()
-  }, [undoAll])
 
-  const reviewable = canManage && candidates.length > 0
-  const paletteItems = useMemo(
+  return { reviewed, selected, open, review, toggle, changeOpen, showResults }
+}
+
+/** Strg+K entries for the two bulk actions, each only while it can be used. */
+function useBankBulkPaletteItems(params: {
+  reviewable: boolean
+  bookedCount: number
+  review: () => void
+  undoBatch: () => void
+}) {
+  const { reviewable, bookedCount, review, undoBatch } = params
+  const { t } = useTranslation('finance')
+  return useMemo(
     () => [
       ...(reviewable
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionReviewMatches, label: t('bankReconciliation.bulk.review'), description: '', icon: ListChecks, onSelect: review }]
@@ -186,6 +176,43 @@ export function useBankBulkMatch(params: {
     ],
     [bookedCount, review, reviewable, t, undoBatch],
   )
+}
+
+/**
+ * AUT-2924: match quality of the open payments, the review dialog for the unambiguous ones and the
+ * joint undo of what the last bulk booking booked. Nothing is booked before the dialog is confirmed.
+ */
+export function useBankBulkMatch(params: {
+  filterState: { filters: BankTransactionFilters; match: BankMatchQuality | ''; periodReversed: boolean }
+  statusFilter: string
+  canManage: boolean
+}) {
+  const { filterState, statusFilter, canManage } = params
+  const { filters, match } = filterState
+  // Only the open list is rated.
+  const enabled = statusFilter === 'UNMATCHED' && !filterState.periodReversed
+  const listFilters = useMemo(
+    () => (enabled && match ? { ...filters, match } : filters),
+    [enabled, filters, match],
+  )
+  const items = useBankMatchOverview(filters, enabled).data?.data ?? NO_ITEMS
+  const qualities = useMemo(
+    () => new Map(enabled ? items.map((item) => [item.transactionId, item.quality]) : []),
+    [enabled, items],
+  )
+  const candidates = useMemo(() => items.filter(isBulkItem), [items])
+
+  const { results, setResults, busy, book, undoAll } = useBankBatch()
+  const reviewable = canManage && candidates.length > 0
+  const clearResults = useCallback(() => setResults(null), [setResults])
+  const dialog = useBankReviewDialog(candidates, reviewable && !busy, Boolean(busy), clearResults)
+  const { review, showResults } = dialog
+  const bookedCount = results?.filter((result) => result.state === 'booked').length ?? 0
+  const undoBatch = useCallback(() => {
+    showResults()
+    void undoAll()
+  }, [showResults, undoAll])
+  const paletteItems = useBankBulkPaletteItems({ reviewable, bookedCount, review, undoBatch })
 
   return {
     listFilters,
@@ -193,17 +220,11 @@ export function useBankBulkMatch(params: {
     total: items.length,
     unambiguousCount: candidates.length,
     canReview: reviewable,
-    review,
-    reviewed,
-    selected,
-    toggle,
-    open,
-    changeOpen,
-    showResults,
+    ...dialog,
     results,
     busy,
     bookedCount,
-    book: () => void book(selected),
+    book: () => void book(dialog.selected),
     undoBatch,
     paletteItems,
   }

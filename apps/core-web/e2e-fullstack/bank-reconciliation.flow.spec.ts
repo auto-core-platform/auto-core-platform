@@ -49,7 +49,7 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
 
     const firstOption = page.getByRole('option', { name: /Max Muster/i })
     await expect(firstOption).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm, exact: true })).toBeEnabled()
     const confirmResponsePromise = page.waitForResponse(
       (res) => res.request().method() === 'POST' && res.url().includes('/confirm'),
       { timeout: 15_000 },
@@ -89,7 +89,7 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
     await expect(firstOption).toBeVisible()
     await expect(firstOption).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText(scenario.invoiceNumber).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm, exact: true })).toBeEnabled()
 
     const issuedRes = await request.get(`${scenario.apiBase}/sales/invoices/${scenario.invoiceId}`, {
       headers: scenario.headers,
@@ -107,7 +107,7 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
     await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
     // Below lg the detail opens as a sheet after tapping the row (AUT-1330).
     await firstOption.click()
-    const confirmBtn = page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })
+    const confirmBtn = page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm, exact: true })
     const ignoreBtn = page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })
     await confirmBtn.scrollIntoViewIfNeeded()
     await expect(confirmBtn).toBeVisible()
@@ -193,7 +193,7 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
     await expect(page.getByText(scenario.invoiceNumber).first()).toBeVisible()
 
     // Confirm first transaction to create an active undo entry
-    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm, exact: true })).toBeEnabled()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeVisible()
 
@@ -233,7 +233,7 @@ test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
     const targetOption = page.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
     await expect(targetOption).toBeVisible()
     await targetOption.click()
-    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm, exact: true })).toBeEnabled()
 
     // Confirm top suggestion
     const confirmResponsePromise = page.waitForResponse(

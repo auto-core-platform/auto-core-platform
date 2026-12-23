@@ -955,6 +955,26 @@ function useUndoDialogActions(
   return { requestUndoConfirmation, confirmUndoDialog }
 }
 
+/** The listed transactions: the match filter of the bulk matching narrows the list query. */
+function useBankListData(params: {
+  statusFilter: Parameters<typeof useBankTransactionData>[0]
+  filterState: ReturnType<typeof useBankFilteredSummary>['filterState']
+  canManage: boolean
+  selectedTxId: string | null
+  resetSelection: () => void
+}) {
+  const { statusFilter, filterState, canManage, selectedTxId, resetSelection } = params
+  const bulk = useBankBulkMatch({ filterState, statusFilter, canManage })
+  const data = useBankTransactionData(
+    statusFilter,
+    bulk.listFilters,
+    selectedTxId,
+    resetSelection,
+    !filterState.periodReversed,
+  )
+  return { bulk, data }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -964,19 +984,13 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const bulk = useBankBulkMatch({
-    filters: filterState.filters,
-    match: filterState.match,
-    enabled: statusFilter === 'UNMATCHED' && !filterState.periodReversed,
-    canManage: canManageReconciliation,
-  })
-  const data = useBankTransactionData(
+  const { bulk, data } = useBankListData({
     statusFilter,
-    bulk.listFilters,
+    filterState,
+    canManage: canManageReconciliation,
     selectedTxId,
     resetSelection,
-    !filterState.periodReversed,
-  )
+  })
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const { detailOpen, detailHidden, selectTx, closeDetail } = useDetailSheetState(
     data.selectedTx?.id,
