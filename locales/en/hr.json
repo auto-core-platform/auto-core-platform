@@ -319,6 +319,9 @@
     "review": {
       "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
+      "confirm": "Looks right",
+      "confirmed": "Shift confirmed",
+      "confirmFailed": "Could not confirm",
       "none": "No auto-closed shifts to review."
     },
     "team": {
