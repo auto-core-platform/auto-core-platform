@@ -1157,7 +1157,13 @@
           "bic": "BIC"
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unbekannt"
+        "unknownActor": "unbekannt",
+        "readOnlyHint": "Ändern nur durch Buchhaltung oder Admin",
+        "confirmTitle": "Telefonisch beim Lieferanten bestätigt?",
+        "confirmName": "Gesprochen mit",
+        "confirmDate": "Datum",
+        "confirmMissing": "Name und Datum der Bestätigung fehlen",
+        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}"
       },
       "conflict": {
         "title": "Inzwischen geändert von {{actor}}",

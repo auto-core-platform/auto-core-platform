@@ -229,6 +229,17 @@
       "sales": "Verkauf",
       "service": "Werkstatt"
     },
+    "invoices": {
+      "due": "Fällig",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "onlyOpen": "Nur offene",
+      "openTotal": "Offen gesamt",
+      "overdueTotal": "davon überfällig",
+      "noOpen": "Keine offenen Rechnungen",
+      "openLoadFailed": "Offene Beträge nicht geladen.",
+      "retry": "Erneut laden"
+    },
     "tables": {
       "orderNumber": "Auftrag Nr.",
       "type": "Typ",

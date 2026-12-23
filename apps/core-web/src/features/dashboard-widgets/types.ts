@@ -58,7 +58,7 @@ export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
 /** Wire values of this field are enum codes; the widget shows the label the source list shows. */
-export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType' | 'isoMonth'
+export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType' | 'isoMonth' | 'calendarDay'
 
 export interface DashboardWidgetFieldDefinition {
   key: string

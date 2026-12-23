@@ -447,7 +447,7 @@ describe('CustomerService', () => {
           tenant_id: 'tenant-1',
           customer_id: 'customer-1',
           site_id: { in: ['site-1'] },
-          status: { not: 'INVOICED' },
+          status: { notIn: ['INVOICED', 'CANCELLED'] },
         },
       }),
     );
