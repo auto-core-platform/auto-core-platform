@@ -5330,6 +5330,23 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ESTIMATE_CONSENT_TIME": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "approvedGross",
+        "currentGross",
+        "declined"
+      ]
+    },
+    "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [

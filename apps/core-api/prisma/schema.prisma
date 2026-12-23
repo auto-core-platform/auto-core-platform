@@ -1376,7 +1376,7 @@ model FinanceSettings {
   next_stock_transfer_number     Int       @default(1)
   stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
-  estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
+  estimate_overrun_threshold_pct Decimal   @default(10) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)

@@ -56,6 +56,7 @@ import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-esti
 import { WorkshopEstimateDecisionTriageService } from './workshop-estimate-decision-triage.service.js';
 import { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
+import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolution.service.js';
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
 import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
@@ -177,6 +178,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     DomainEventConsumerRecoveryService,
     WorkshopEstimateOverrunService,
     WorkshopOverrunNoticeService,
+    WorkshopExtraWorkResolutionService,
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
     WorkshopLaborEntryService,

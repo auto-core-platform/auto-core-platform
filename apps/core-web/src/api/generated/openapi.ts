@@ -4418,6 +4418,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/extra-work-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_resolveExtraWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/pdf": {
         parameters: {
             query?: never;
@@ -14326,6 +14342,8 @@ export interface components {
             vehicle_sale_prefix: string;
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
+            /** @description AUT-3871: overrun threshold in gross percent, as a decimal string. */
+            estimate_overrun_threshold_pct: string;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
             default_revenue_group_labor_id: number | null;
@@ -14341,6 +14359,8 @@ export interface components {
             bank_reconciliation_enabled?: boolean;
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
+            /** @description AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked. */
+            estimate_overrun_threshold_pct?: number;
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
@@ -17837,6 +17857,27 @@ export interface components {
             /** @enum {string} */
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
+        };
+        ResolveWorkshopExtraWorkDto: {
+            /** @enum {string} */
+            mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
+            /** @description Who agreed. Required for CUSTOMER_AGREED, like the fields below. */
+            agreed_by_name?: string;
+            /** Format: date-time */
+            agreed_at?: string;
+            /** @enum {string} */
+            channel?: "PHONE" | "IN_PERSON" | "EMAIL";
+            /**
+             * @description Gross total the customer agreed to; must equal the order now.
+             * @example 611.88
+             */
+            amount_gross?: string;
+        };
+        WorkshopExtraWorkResolutionDto: {
+            /** @enum {string} */
+            mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
+            /** @description Gross total of the order after the resolution. */
+            total_gross: string;
         };
         WorkshopEstimatePreviewDto: {
             /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
@@ -33872,6 +33913,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOverrunNoticeDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_resolveExtraWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveWorkshopExtraWorkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopExtraWorkResolutionDto"];
                 };
             };
         };
