@@ -33533,6 +33533,10 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
+                pickupBefore?: string;
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
+                pickupFrom?: string;
                 /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
                 readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
@@ -33611,6 +33615,10 @@ export interface operations {
                 estimateStates?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
+                pickupBefore?: string;
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
+                pickupFrom?: string;
                 /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
                 readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */

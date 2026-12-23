@@ -12075,6 +12075,24 @@
             }
           },
           {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "readyForPickup",
             "required": false,
             "in": "query",
@@ -12246,6 +12264,24 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
             }
           },
           {
