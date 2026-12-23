@@ -1,16 +1,9 @@
 import { useTranslation } from 'react-i18next'
 
+import { CreditNoteLineQuantityInput } from '@/components/finance/credit-note-line-quantity-input'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -19,118 +12,119 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  previewAmountGross,
-  resolveNetAmount,
-  type AmountCreditLine,
-  type AmountCreditUnit,
-  type AmountValidation,
-} from '@/lib/credit-note-net-amount'
+import { previewRowGross, type AmountCreditLine, type AmountValidation } from '@/lib/credit-note-net-amount'
 import { formatCurrency } from '@/lib/utils'
+
+type EditLine = (originalItemId: string, patch: Partial<Pick<AmountCreditLine, 'value' | 'quantity'>>) => void
 
 type CreateCreditNoteAmountLinesTableProps = {
   isCreditContextLoading: boolean
   lines: AmountCreditLine[]
-  unit: AmountCreditUnit
   errors: Map<string, AmountValidation>
-  onUnitChange: (unit: AmountCreditUnit) => void
-  onLinesChange: (updater: (current: AmountCreditLine[]) => AmountCreditLine[]) => void
+  onLineChange: EditLine
 }
 
-function previewCell(line: AmountCreditLine, unit: AmountCreditUnit, hasError: boolean, missing: string) {
-  const net = line.value.trim() && !hasError ? resolveNetAmount(line.value, unit, line.remainingNet) : null
-  return net === null ? missing : formatCurrency(previewAmountGross(line, net))
+function AmountRow({
+  line,
+  error,
+  onLineChange,
+}: {
+  line: AmountCreditLine
+  error: AmountValidation | undefined
+  onLineChange: EditLine
+}) {
+  const { t } = useTranslation('finance')
+  const inputId = `credit-line-amount-${line.originalItemId}`
+  const quantityId = `credit-line-quantity-${line.originalItemId}`
+  const errorId = `${inputId}-error`
+  const quantityError = Boolean(error) && line.quantity.trim() !== ''
+  const amountError = Boolean(error) && !quantityError
+  const gross = previewRowGross(line)
+  return (
+    <TableRow>
+      <TableCell>
+        {line.description}
+        <span className="block text-xs text-muted-foreground sm:hidden">{formatCurrency(Number(line.remainingNet))}</span>
+        {error ? (
+          <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
+            {'params' in error ? t(error.key, error.params) : t(error.key)}
+          </p>
+        ) : null}
+      </TableCell>
+      <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
+        {formatCurrency(Number(line.remainingNet))}
+      </TableCell>
+      <TableCell className="text-right">
+        <CreditNoteLineQuantityInput
+          id={quantityId}
+          inputMode="decimal"
+          className="ml-auto min-h-11 w-16 text-right"
+          description={line.description}
+          aria-invalid={quantityError}
+          aria-describedby={quantityError ? errorId : undefined}
+          value={line.quantity}
+          onChange={(event) => onLineChange(line.originalItemId, { quantity: event.target.value })}
+        />
+      </TableCell>
+      <TableCell className="text-right">
+        <Input
+          id={inputId}
+          inputMode="decimal"
+          className="ml-auto min-h-11 w-24 text-right"
+          aria-label={t('creditNotes.amountInputAria', { description: line.description })}
+          aria-invalid={amountError}
+          aria-describedby={amountError ? errorId : undefined}
+          value={line.value}
+          onChange={(event) => onLineChange(line.originalItemId, { value: event.target.value })}
+        />
+      </TableCell>
+      <TableCell className="hidden text-right sm:table-cell">
+        {gross === null ? t('placeholders.missing', { ns: 'common' }) : formatCurrency(gross)}
+      </TableCell>
+    </TableRow>
+  )
 }
 
-/** Price reduction (Kulanz) per invoice line: a net amount in euros or a percentage of the remaining net. */
+/** Per line either a net price reduction in euros or a returned quantity. */
 export function CreateCreditNoteAmountLinesTable({
   isCreditContextLoading,
   lines,
-  unit,
   errors,
-  onUnitChange,
-  onLinesChange,
+  onLineChange,
 }: CreateCreditNoteAmountLinesTableProps) {
   const { t } = useTranslation('finance')
 
+  if (isCreditContextLoading) {
+    return (
+      <div role="status" aria-busy="true">
+        <span className="sr-only">{t('creditNotes.createDialog.loadingRemaining')}</span>
+        <Skeleton className="h-4 w-full max-w-40" />
+      </div>
+    )
+  }
+  if (lines.length === 0) {
+    return (
+      <Empty className="p-4 md:p-4">
+        <EmptyDescription>{t('creditNotes.createDialog.noAmountLines')}</EmptyDescription>
+      </Empty>
+    )
+  }
   return (
-    <div className="space-y-2">
-      <Label htmlFor="credit-amount-unit">{t('creditNotes.createDialog.amountUnit')}</Label>
-      <Select value={unit} onValueChange={(value: AmountCreditUnit) => onUnitChange(value)}>
-        <SelectTrigger id="credit-amount-unit">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="EUR">{t('creditNotes.createDialog.unitEur')}</SelectItem>
-          <SelectItem value="PERCENT">{t('creditNotes.createDialog.unitPercent')}</SelectItem>
-        </SelectContent>
-      </Select>
-      {isCreditContextLoading ? (
-        <div role="status" aria-busy="true">
-          <span className="sr-only">{t('creditNotes.createDialog.loadingRemaining')}</span>
-          <Skeleton className="h-4 w-full max-w-40" />
-        </div>
-      ) : lines.length === 0 ? (
-        <Empty className="p-4 md:p-4">
-          <EmptyDescription>{t('creditNotes.createDialog.noAmountLines')}</EmptyDescription>
-        </Empty>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('creditNotes.createDialog.lineItem')}</TableHead>
-              <TableHead className="text-right">{t('creditNotes.createDialog.remainingNet')}</TableHead>
-              <TableHead className="text-right">
-                {unit === 'PERCENT'
-                  ? t('creditNotes.createDialog.discountPercent')
-                  : t('creditNotes.createDialog.discountAmount')}
-              </TableHead>
-              <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {lines.map((line) => {
-              const error = errors.get(line.originalItemId)
-              const inputId = `credit-line-amount-${line.originalItemId}`
-              return (
-                <TableRow key={line.originalItemId}>
-                  <TableCell>{line.description}</TableCell>
-                  <TableCell className="text-right text-muted-foreground">
-                    {formatCurrency(Number(line.remainingNet))}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Input
-                      id={inputId}
-                      inputMode="decimal"
-                      className="ml-auto min-h-11 max-w-[120px] text-right"
-                      aria-label={t('creditNotes.amountInputAria', { description: line.description })}
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={error ? `${inputId}-error` : undefined}
-                      value={line.value}
-                      onChange={(event) => {
-                        const next = event.target.value
-                        onLinesChange((current) =>
-                          current.map((entry) =>
-                            entry.originalItemId === line.originalItemId ? { ...entry, value: next } : entry,
-                          ),
-                        )
-                      }}
-                    />
-                    {error ? (
-                      <p id={`${inputId}-error`} role="alert" className="mt-1 text-xs text-destructive">
-                        {'params' in error ? t(error.key, error.params) : t(error.key)}
-                      </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="hidden text-right sm:table-cell">
-                    {previewCell(line, unit, Boolean(error), t('placeholders.missing', { ns: 'common' }))}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      )}
-    </div>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('creditNotes.createDialog.lineItem')}</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.remainingNet')}</TableHead>
+          <TableHead className="text-right">{t('creditNotes.createDialog.returnQuantity')}</TableHead>
+          <TableHead className="text-right">{t('creditNotes.createDialog.discountAmount')}</TableHead>
+          <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {lines.map((line) => (
+          <AmountRow key={line.originalItemId} line={line} error={errors.get(line.originalItemId)} onLineChange={onLineChange} />
+        ))}
+      </TableBody>
+    </Table>
   )
 }

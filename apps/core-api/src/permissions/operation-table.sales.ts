@@ -196,6 +196,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoiceCreditNotesController.distribute': op(
+    'credit_note.create',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'InvoiceCreditNotesController.createFromInvoice': op(
     'credit_note.create',
     ADMINS_ACCOUNTING,
