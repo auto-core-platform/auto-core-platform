@@ -1349,7 +1349,8 @@ describe('Accounting export (e2e)', () => {
     expect(response.body.fiscalYearStartMonth).toBe('1');
   });
 
-  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+  /** Posts one bill with a return line in August and returns the exported DATEV rows. */
+  async function exportPostedBill(billNumber: string): Promise<string[][]> {
     await seedDeAccountingExportProfile(prisma, tenantA.tenantId, deEntityId, {
       isEnabled: true,
       serializerParams: {
@@ -1359,7 +1360,6 @@ describe('Accounting export (e2e)', () => {
     });
     const augustDay = (day: number) =>
       new Date(Date.UTC(2026, 7, day)).toISOString().slice(0, 10);
-    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
     const vendor = await tenantPrisma.vendor.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -1440,15 +1440,34 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
 
     const download = await downloadExport(generated.body.id);
-    const lines = decodeDatevCsv(download.body as Buffer)
+    return decodeDatevCsv(download.body as Buffer)
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((line) => line.split(';'))
-      .filter((fields) => fields.includes(`"${billNumber}"`));
+      .map((line) => line.split(';'));
+  }
+
+  it('AUT-2879: creates the export for a bill with a return line instead of failing with 500', async () => {
+    const billNumber = `ER-2879-${randomUUID().slice(0, 8)}`;
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"${billNumber}"`),
+    );
     expect(lines.map((fields) => [fields[1], fields[0]])).toEqual([
       ['"S"', '32,10'],
       ['"H"', '238,00'],
     ]);
+  });
+
+  it('AUT-2900: writes a long vendor number with umlauts shortened to Belegfeld 1 and in full to the booking text', async () => {
+    const billNumber = 'DE-Größe/2026-0000012345678901234567890';
+    const lines = (await exportPostedBill(billNumber)).filter((fields) =>
+      fields.includes(`"ER ${billNumber}"`),
+    );
+    expect(lines).toHaveLength(2);
+    for (const fields of lines) {
+      expect(fields[10]).toMatch(
+        /^"DE-Groesse\/2026-00000123456-[0-9A-F]{8}"$/,
+      );
+    }
   });
 });
