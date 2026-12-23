@@ -4322,6 +4322,28 @@
         ]
       }
     },
+    "/api/me/site-setup": {
+      "get": {
+        "operationId": "MeSiteController_getSiteSetup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeSiteSetupDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Setup state and contact for a member without a site (AUT-3224)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/active-site": {
       "patch": {
         "description": "Validates tenant, site activity, active TenantMember and active SiteMembership before switching. Emits site:context_updated on user_{firebaseUid}.",
@@ -7273,6 +7295,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseCustomerDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -12235,6 +12267,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/intake-changes": {
+      "get": {
+        "operationId": "WorkshopController_intakeChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderIntakeChangesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "History of callback number, approval limit, odometer and fuel level changes",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -14409,6 +14472,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/extra-work-resolution": {
+      "post": {
+        "operationId": "WorkshopEstimateController_resolveExtraWork",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveWorkshopExtraWorkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopExtraWorkResolutionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/pdf": {
       "post": {
         "operationId": "WorkshopEstimateController_requestPdf",
@@ -15960,6 +16063,36 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/damages": {
+      "get": {
+        "operationId": "LoanerBookingsController_damages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingDamagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/cancel": {
       "post": {
         "operationId": "LoanerBookingsController_cancel",
@@ -16120,6 +16253,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records": {
+      "get": {
+        "operationId": "LoanerDriverRecordsController_list",
+        "parameters": [
+          {
+            "name": "at",
+            "required": false,
+            "in": "query",
+            "description": "Only loans running at this moment.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "plate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 20,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-driver-records/{id}/hold": {
+      "put": {
+        "operationId": "LoanerDriverRecordsController_setHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLoanerDriverHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDriverRecordDto"
                 }
               }
             }
@@ -39827,6 +40041,13 @@
             "type": "string",
             "maxLength": 1000
           },
+          "loanerDriverRetentionMonths": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 12,
+            "maximum": 36,
+            "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
           "shopSuppliesEnabled": {
             "type": "boolean",
             "description": "Automatic shop supplies surcharge on drafts."
@@ -40057,6 +40278,31 @@
           "code",
           "name",
           "legalEntityId"
+        ]
+      },
+      "MeSiteSetupDto": {
+        "type": "object",
+        "properties": {
+          "hasSite": {
+            "type": "boolean",
+            "description": "The tenant has at least one active site."
+          },
+          "hasLegalEntity": {
+            "type": "boolean",
+            "description": "The tenant has at least one active legal entity."
+          },
+          "contacts": {
+            "description": "Names of the tenant owners, else admins (at most two).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hasSite",
+          "hasLegalEntity",
+          "contacts"
         ]
       },
       "SetActiveSiteDto": {
@@ -44909,6 +45155,15 @@
           }
         }
       },
+      "EraseCustomerDto": {
+        "type": "object",
+        "properties": {
+          "confirmOpenReservations": {
+            "type": "boolean",
+            "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
+          }
+        }
+      },
       "CustomerNoteRetentionClass": {
         "type": "string",
         "enum": [
@@ -45818,6 +46073,10 @@
           "split_invoicing_enabled": {
             "type": "boolean"
           },
+          "estimate_overrun_threshold_pct": {
+            "type": "string",
+            "description": "AUT-3871: overrun threshold in gross percent, as a decimal string."
+          },
           "dunning_enabled": {
             "type": "boolean"
           },
@@ -45858,6 +46117,7 @@
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
+          "estimate_overrun_threshold_pct",
           "dunning_enabled",
           "inventory_count_four_eyes",
           "default_revenue_group_labor_id",
@@ -45888,6 +46148,12 @@
           "split_invoicing_enabled": {
             "type": "boolean",
             "description": "Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only."
+          },
+          "estimate_overrun_threshold_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked."
           },
           "dunning_enabled": {
             "type": "boolean"
@@ -53995,6 +54261,74 @@
           "orderNumber"
         ]
       },
+      "WorkshopOrderIntakeChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "callbackPhone",
+              "approvalLimitCents",
+              "odometer",
+              "fuelLevel"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "WorkshopOrderIntakeChangeEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "actorName",
+          "changes"
+        ]
+      },
+      "WorkshopOrderIntakeChangesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -54017,6 +54351,29 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (ISO 8601); null clears it."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40,
+            "description": "Callback number for this order; null or blank clears it."
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Extra work up to this amount (cents) needs no callback; null clears it."
+          },
+          "odometer": {
+            "type": "number",
+            "description": "Odometer in km; cannot be cleared."
+          },
+          "fuelLevel": {
+            "type": "number",
+            "description": "Fuel level in percent; cannot be cleared."
+          },
+          "confirmLowerOdometer": {
+            "type": "boolean",
+            "description": "Saves an odometer below the last known reading."
           },
           "bayId": {
             "type": "string",
@@ -57397,6 +57754,64 @@
           "note"
         ]
       },
+      "ResolveWorkshopExtraWorkDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "LIMIT_TO_APPROVED",
+              "CUSTOMER_AGREED"
+            ]
+          },
+          "agreed_by_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Who agreed. Required for CUSTOMER_AGREED, like the fields below."
+          },
+          "agreed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL"
+            ]
+          },
+          "amount_gross": {
+            "type": "string",
+            "example": "611.88",
+            "description": "Gross total the customer agreed to; must equal the order now."
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "WorkshopExtraWorkResolutionDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "LIMIT_TO_APPROVED",
+              "CUSTOMER_AGREED"
+            ]
+          },
+          "total_gross": {
+            "type": "string",
+            "description": "Gross total of the order after the resolution."
+          }
+        },
+        "required": [
+          "mode",
+          "total_gross"
+        ]
+      },
       "WorkshopEstimatePreviewDto": {
         "type": "object",
         "properties": {
@@ -59138,6 +59553,28 @@
           "data"
         ]
       },
+      "LoanerBookingDamagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "atHandover": {
+            "description": "Damages known when the loan started.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          },
+          "newAtReturn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "atHandover",
+          "newAtReturn"
+        ]
+      },
       "CreateLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -59359,6 +59796,118 @@
         "required": [
           "odometerIn",
           "fuelIn"
+        ]
+      },
+      "LoanerDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "returnedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "companyName",
+          "firstName",
+          "lastName",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "plate",
+          "handedOverAt",
+          "returnedAt",
+          "retainUntil",
+          "holdReason"
+        ]
+      },
+      "LoanerDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetLoanerDriverHoldDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OPEN_DAMAGE",
+              "OPEN_INQUIRY",
+              "LEGAL_DISPUTE"
+            ],
+            "nullable": true,
+            "description": "null removes the hold."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreateVehiclePurchaseDto": {

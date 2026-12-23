@@ -8,6 +8,7 @@ import { SiteService } from '../src/site/site.service.js';
 import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -97,6 +98,48 @@ describe('SiteContext / session site (AUT-256, rulings 7-9, 47)', () => {
   async function createSecondSite() {
     return createSiteFor(tenantA.tenantId, 'SECOND');
   }
+
+  describe('GET /api/me/site-setup (AUT-3224)', () => {
+    it('answers a mechanic without any site with the setup state and the owner name', async () => {
+      await createMemberBearer(prisma, authService, tenantA, 'OWNER');
+      await prisma.user.update({
+        where: { firebaseUid: `e2e-owner-${tenantA.tenantId}` },
+        data: { firstName: 'Olga', lastName: 'Owner' },
+      });
+      const mechanic = await createMemberBearer(
+        prisma,
+        authService,
+        tenantA,
+        'TECH',
+      );
+
+      const res = await request(app.getHttpServer())
+        .get('/api/me/site-setup')
+        .set('Authorization', mechanic)
+        .expect(200);
+
+      expect(res.body).toEqual({
+        hasSite: true,
+        hasLegalEntity: true,
+        contacts: ['Olga Owner'],
+      });
+    });
+
+    it('reports a tenant without an active site and never another tenant', async () => {
+      await tenantAPrisma().site.updateMany({
+        where: { tenant_id: tenantA.tenantId },
+        data: { is_active: false },
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/api/me/site-setup')
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+
+      // Tenant B still has its site and legal entity; neither counts here.
+      expect(res.body).toMatchObject({ hasSite: false, contacts: [] });
+    });
+  });
 
   describe('GET /api/me/sites (ruling 47)', () => {
     it('lists only activatable sites for the current tenant', async () => {

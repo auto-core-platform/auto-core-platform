@@ -18,6 +18,7 @@ import {
 import { useLineItemUpdates } from './useLineItemUpdates'
 import { useStagedLineRemove } from './useStagedLineRemove'
 import { LineNumberInput } from './LineNumberInput'
+import { formatLineNumberText } from './line-number-input'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
@@ -653,7 +654,7 @@ export function TaskLineItemEditor({
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(String(operation.standardHours))
+    resetQty(formatLineNumberText(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
