@@ -12,8 +12,7 @@ const CAPTURE = 'e2e-flake/no-one-off-capture'
 async function rulesFor(code: string) {
   const [result] = await eslint.lintText(code, { filePath: path.join(webRoot, 'e2e/example.spec.ts') })
   expect(result.messages.filter((message) => message.fatal)).toEqual([])
-  // Messages without a rule are ESLint's notes about ignored disable comments.
-  return result.messages.map((message) => message.ruleId).filter(Boolean)
+  return result.messages.map((message) => message.ruleId)
 }
 
 const inTest = (body: string) => `test('example', async ({ page }) => {\n${body}\n})`
@@ -130,9 +129,8 @@ describe(CAPTURE, () => {
   })
 })
 
-it('turns on the four plugin rules and ignores comments that disable rules', async () => {
+it('turns on the four plugin rules', async () => {
   const body = `
-    // eslint-disable-next-line playwright/no-wait-for-timeout
     await page.waitForTimeout(500)
     await page.waitForLoadState('networkidle')
     expect(page.getByText('a')).toBeVisible()

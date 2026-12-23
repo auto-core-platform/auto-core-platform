@@ -16,14 +16,14 @@ import {
  * UI burn-in: runs the UI specs a pull request adds or changes ten times each, without retries, on a slowed down page.
  *
  *   node scripts/run-burn-in.mjs plan   picks the specs from BURN_IN_CHANGED_SPECS and writes the job outputs
- *   npm run test:e2e:burn-in           runs BURN_IN_SPECS and writes the job summary (npm puts vite on the PATH)
+ *   npm run test:e2e:burn-in            runs BURN_IN_SPECS and writes the job summary (npm puts vite on the PATH)
  */
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const playwrightCli = path.resolve(webRoot, '../../node_modules/@playwright/test/cli.js')
 const resultsFile = path.join(webRoot, 'burn-in-results.json')
 const DEFAULT_SPEC_WEIGHT = 15
 /** Normal test time (seconds, e2e-shard-weights.json) that fits into one burn-in job. */
-export const BUDGET_SECONDS = 150
+export const BUDGET_SECONDS = 100
 const ERROR_LENGTH = 200
 
 /**
@@ -63,10 +63,13 @@ function headline(tests, failed) {
   return `### UI burn-in: ${failed.length} of ${tests.length} tests are flaky or broken (advisory)`
 }
 
+const runsOf = (tests) => tests.reduce((sum, test) => sum + test.runs, 0)
+const plannedOf = (tests) => tests.reduce((sum, test) => sum + test.planned, 0)
+
 /** Markdown for the job summary. Everything that did not run is named. */
 export function toBurnInSummary({ errors, tests }, leftOut) {
   const failed = tests.filter((test) => test.failures > 0).sort((a, b) => b.failures - a.failures)
-  const cutOff = tests.filter((test) => test.runs < test.planned)
+  const cutOff = [...Map.groupBy(tests, (test) => test.file)].filter(([, group]) => runsOf(group) < plannedOf(group))
   const list = (items) => items.map((item) => `- ${item}`).join('\n')
   return [
     headline(tests, failed),
@@ -74,7 +77,7 @@ export function toBurnInSummary({ errors, tests }, leftOut) {
     failed.length > 0 && failureTable(failed),
     errors.length > 0 && `**Errors outside of tests**\n\n${list(errors.map((error) => cell(firstErrorLine(error))))}`,
     cutOff.length > 0 &&
-      `**Stopped by the time limit**\n\n${list(cutOff.map((test) => cell(`${test.file} › ${test.title} (${test.project}): ${test.runs} of ${test.planned} runs`)))}`,
+      `**Stopped by the time limit**\n\n${list(cutOff.map(([file, group]) => `\`${file}\`: ${runsOf(group)} of ${plannedOf(group)} test runs`))}`,
     leftOut.length > 0 &&
       `**Left out: more changed specs than one job can run**\n\n${list(leftOut.map((spec) => `\`${spec}\``))}\n\n` +
         `Run them with \`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="${leftOut[0]}"\`.`,

@@ -110,9 +110,9 @@ Two guards find flaky tests before they reach the merge queue. Neither blocks a 
 
 **1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
-helper or POM. The job summary lists failing tests (`3/10`) with the first error; the artifact `ui-burn-in-report` has the traces.
-One job runs about 150 s of normal test time (`BUDGET_SECONDS` in `scripts/run-burn-in.mjs`), the shortest specs first. The
-summary names every spec it left out and every test the time limit cut off.
+helper or POM. The job summary lists failing tests (`3/10`) with the first error; the artifact `ui-burn-in-report` has a screenshot and page snapshot of each failure.
+One job runs about 100 s of normal test time (`BUDGET_SECONDS` in `scripts/run-burn-in.mjs`), the shortest specs first. The
+summary names every spec it left out and every spec the time limit cut off.
 
 - Fails 10/10: the test is broken, or it does not tolerate a slow page at all.
 - Fails now and then: it acts before the page is ready, or checks something once. Wait for what the user would see, or poll.

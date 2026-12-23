@@ -15,7 +15,8 @@ export default defineConfig(baseConfig, {
   expect: { timeout: 10_000 },
   // Ends the run before the job times out, so that the summary is still written. It names the tests that did not run.
   globalTimeout: 15 * 60_000,
-  use: { trace: 'retain-on-failure' },
+  // No trace: recording ten passing runs of every test costs more than the tests. Failures keep a screenshot and page snapshot.
+  use: { trace: 'off', screenshot: 'only-on-failure' },
   reporter: [
     ['list'],
     ['html', { open: 'never' }],

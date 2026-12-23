@@ -96,8 +96,16 @@ function isEmptyValue(node) {
   return node.type === 'ObjectExpression' && node.properties.every((property) => isEmptyValue(property.value))
 }
 
+/** The matcher of a plain, one-off `expect(value)`; null for everything else. */
+function oneOffMatcher(call) {
+  if (!isPlainExpect(call) || !call.arguments[0] || isInsideRetry(call)) return null
+  return matcherOf(call)
+}
+
 /** Checks that nothing happened: waiting for "nothing" with a poll would pass at once and prove no more. */
-function isNegativeCheck({ name, negated, args }) {
+function isNegativeCheck({ name, negated, args }, value) {
+  // `expect(paths.every(...)).toBe(true)` says that nothing else was sent.
+  if (value.type === 'CallExpression' && calleeName(value) === 'every') return true
   return negated || EMPTY_MATCHERS.has(name) || isEmptyValue(args[0])
 }
 
@@ -131,6 +139,12 @@ const oneOffGeometry = {
     /** Several checks of one read are one finding: they need one fix. */
     const reported = new Set()
 
+    function isFirstCheck(sources) {
+      const known = sources.size > 0 && [...sources].every((variable) => reported.has(variable))
+      for (const variable of sources) reported.add(variable)
+      return !known
+    }
+
     function readsBoundingBox(root, seen = new Set()) {
       let found = false
       walk(root, visitorKeys, (node) => {
@@ -154,15 +168,10 @@ const oneOffGeometry = {
         resolved = resolveIdentifiers(scopeManager)
       },
       CallExpression(node) {
-        if (!isPlainExpect(node) || !node.arguments[0] || isInsideRetry(node)) return
-        const matcher = matcherOf(node)
+        const matcher = oneOffMatcher(node)
         if (!matcher || EXISTENCE_MATCHERS.has(matcher.name)) return
         const sources = new Set()
-        if (!readsBoundingBox(node.arguments[0], sources)) return
-        const variables = [...sources]
-        if (variables.length > 0 && variables.every((variable) => reported.has(variable))) return
-        for (const variable of variables) reported.add(variable)
-        context.report({ node: node.parent, messageId: 'oneOff' })
+        if (readsBoundingBox(node.arguments[0], sources) && isFirstCheck(sources)) context.report({ node: node.parent, messageId: 'oneOff' })
       },
     }
   },
@@ -405,11 +414,8 @@ const oneOffCapture = {
         index = new CaptureIndex(sourceCode)
       },
       CallExpression(node) {
-        if (!isPlainExpect(node) || !node.arguments[0]) return
-        const matcher = matcherOf(node)
-        // `expect(paths.every(...)).toBe(true)` says that nothing else was sent, which is a negative check too.
-        const isEvery = node.arguments[0].type === 'CallExpression' && calleeName(node.arguments[0]) === 'every'
-        if (!matcher || isEvery || isNegativeCheck(matcher) || isInsideRetry(node) || index.handlerAround(node)) return
+        const matcher = oneOffMatcher(node)
+        if (!matcher || isNegativeCheck(matcher, node.arguments[0]) || index.handlerAround(node)) return
         const read = index.readsIn(node.arguments[0]).find((candidate) => !isAwaitedBefore(node, candidate))
         if (!read) return
         const name = read.key === SELF ? read.variable.name : `${read.variable.name}.${read.key}`

@@ -3,6 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as playwrightTest from '@playwright/test'
+import * as throttledTest from '../e2e-burn-in/throttled-test'
 import BurnInReporter from '../e2e-burn-in/reporter.mjs'
 import { planBurnIn, toBurnInSummary } from './run-burn-in.mjs'
 
@@ -37,8 +39,8 @@ describe('toBurnInSummary', () => {
   })
 
   it('names left out specs and tests the time limit cut off', () => {
-    const summary = toBurnInSummary({ errors: [], tests: [{ ...passed, runs: 4 }] }, ['e2e/heavy.spec.ts'])
-    expect(summary).toContain('- a.spec.ts › works (chromium): 4 of 10 runs')
+    const summary = toBurnInSummary({ errors: [], tests: [passed, { ...passed, title: 'other', runs: 4 }] }, ['e2e/heavy.spec.ts'])
+    expect(summary).toContain('- `a.spec.ts`: 14 of 20 test runs')
     expect(summary).toContain('- `e2e/heavy.spec.ts`')
   })
 
@@ -63,14 +65,23 @@ describe('BurnInReporter', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'burn-in-reporter-'))
     const outputFile = path.join(dir, 'results.json')
     const error = { message: 'Error: too early\nCall log', location: { file: '/repo/e2e/a.spec.ts', line: 7 } }
-    const runs = [runOf('passed'), runOf('failed', { error }), runOf('timedOut', { error: { message: 'Timeout' } }), runOf('interrupted'), runOf(null)]
+    const runs = [runOf('passed'), runOf('failed', { error }), runOf('timedOut', { error: { message: 'Timeout' } }), runOf('interrupted'), runOf('skipped'), runOf(null)]
     const reporter = new BurnInReporter({ outputFile })
-    reporter.onBegin({}, { allTests: () => [...runs, { ...runOf('skipped'), titlePath: () => ['', 'chromium', 'a.spec.ts', 'skipped'] }] })
+    reporter.onBegin({}, { allTests: () => [...runs, { ...runOf('skipped'), expectedStatus: 'skipped', titlePath: () => ['', 'chromium', 'a.spec.ts', 'skipped'] }] })
     reporter.onEnd()
     expect(JSON.parse(readFileSync(outputFile, 'utf8'))).toEqual({
       errors: [],
-      tests: [{ project: 'chromium', file: 'a.spec.ts', title: 'group › works', planned: 5, runs: 3, failures: 2, error: 'a.spec.ts:7: Error: too early' }],
+      tests: [{ project: 'chromium', file: 'a.spec.ts', title: 'group › works', planned: 6, runs: 3, failures: 2, error: 'a.spec.ts:7: Error: too early' }],
     })
     rmSync(dir, { recursive: true })
+  })
+})
+
+describe('throttled-test', () => {
+  it('replaces only `test`, so that the specs find every other export', () => {
+    const throttledExports: Record<string, unknown> = { ...throttledTest }
+    const replaced = Object.entries(playwrightTest).filter(([name, value]) => throttledExports[name] !== value)
+    expect(replaced.map(([name]) => name).filter((name) => name !== 'default')).toEqual(['test'])
+    expect(toBurnInSummary({ errors: [], tests: [passed] }, [])).toContain(`${throttledTest.CPU_SLOWDOWN}x slower CPU`)
   })
 })

@@ -131,5 +131,5 @@ jobs:
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
-          echo "Playwright report with traces: [ui-burn-in-report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Playwright report: [ui-burn-in-report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
           echo "::warning::The UI burn-in failed (advisory). See the job summary and $ARTIFACT_URL"

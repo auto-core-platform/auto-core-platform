@@ -26,8 +26,9 @@ export default class BurnInReporter {
   }
 
   addRun(tests, test) {
+    // test.skip() expects 'skipped'. The time limit also marks tests as skipped, but those were meant to run.
+    if (test.expectedStatus === 'skipped') return
     const result = test.results[0]
-    if (result?.status === 'skipped') return
     const [, project, , ...titles] = test.titlePath()
     const file = path.basename(test.location.file)
     const key = JSON.stringify([project, file, titles])
@@ -35,7 +36,7 @@ export default class BurnInReporter {
     tests.set(key, entry)
     entry.planned += 1
     // Runs cut off by the time limit count as not run.
-    if (!result || result.status === 'interrupted') return
+    if (!result || ['interrupted', 'skipped'].includes(result.status)) return
     entry.runs += 1
     if (result.status === test.expectedStatus) return
     entry.failures += 1
