@@ -96,6 +96,8 @@ export class LegacyOpenItemCustomerTotalDto {
 
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
   @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
   by_customer!: LegacyOpenItemCustomerTotalDto[];
 }
@@ -132,4 +134,10 @@ export class LegacyOpenItemCustomerSummaryDto {
 export class LegacyOpenItemOverdueFlagDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty() has_overdue!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Snapshot date, set only when legacy items are overdue',
+  })
+  as_of!: string | null;
 }

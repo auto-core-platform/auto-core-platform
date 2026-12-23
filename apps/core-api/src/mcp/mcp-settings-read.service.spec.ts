@@ -259,7 +259,19 @@ const tables = {
     },
   ] as Row[],
   creditNoteSequences: [
-    { tenant_id: TENANT_B, year: CURRENT_YEAR, current: 77 },
+    {
+      tenant_id: TENANT_B,
+      legal_entity_id: LEGAL_ENTITY_B,
+      year: CURRENT_YEAR,
+      current: 77,
+    },
+  ] as Row[],
+  legalEntityFinanceSettings: [
+    {
+      tenant_id: TENANT_B,
+      legal_entity_id: LEGAL_ENTITY_B,
+      credit_note_prefix: 'CN-{YYYY}-',
+    },
   ] as Row[],
   workshopEstimateSequences: [
     { tenant_id: TENANT_B, year: CURRENT_YEAR, current: 5 },
@@ -333,6 +345,7 @@ const TABLE_BY_DELEGATE = {
   financeSettings: tables.financeSettings,
   invoiceSequence: tables.invoiceSequences,
   creditNoteSequence: tables.creditNoteSequences,
+  legalEntityFinanceSettings: tables.legalEntityFinanceSettings,
   workshopEstimateSequence: tables.workshopEstimateSequences,
   voiceTranslationSettings: tables.voiceTranslationSettings,
   catalogProviderSettings: tables.catalogProviderSettings,
@@ -569,7 +582,32 @@ describe('McpSettingsReadService (AUT-457)', () => {
       );
       expect(prisma.creditNoteSequence.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: TENANT_A, year: CURRENT_YEAR },
+          where: {
+            tenant_id: TENANT_A,
+            legal_entity_id: LEGAL_ENTITY_A,
+            year: CURRENT_YEAR,
+          },
+        }),
+      );
+    });
+
+    it('reads the year-less counter for a credit note prefix without {YYYY} (AUT-2948)', async () => {
+      const { service, prisma } = createService({});
+      (
+        prisma.legalEntityFinanceSettings.findFirst as jest.Mock
+      ).mockResolvedValue({
+        credit_note_prefix: 'GS/',
+      });
+
+      await service.getLegalEntity({});
+
+      expect(prisma.creditNoteSequence.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_A,
+            legal_entity_id: LEGAL_ENTITY_A,
+            year: 0,
+          },
         }),
       );
     });
@@ -632,7 +670,7 @@ describe('McpSettingsReadService (AUT-457)', () => {
           {
             document: 'credit_note',
             year: CURRENT_YEAR,
-            prefix: `CN-${CURRENT_YEAR}-`,
+            prefix: `GS-${CURRENT_YEAR}-`,
             next_number: 1,
           },
           {

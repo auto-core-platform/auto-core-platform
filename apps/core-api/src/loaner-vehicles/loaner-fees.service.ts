@@ -94,10 +94,12 @@ export class LoanerFeesService {
     if (booking.fee_cost_bearer !== CostBearer.CUSTOMER) {
       throw loanerFeeNotCustomerBorneException();
     }
-    // A discarded draft leaves its order behind: invoice that one again.
+    // A discarded draft leaves its order behind: invoice that one again, unless it was cancelled since.
+    const order = booking.fee_sales_order;
     const salesOrderId =
-      booking.fee_sales_order?.id ??
-      (await this.createFeeSalesOrder(tenantId, booking));
+      order && order.status !== SalesOrderStatus.CANCELLED
+        ? order.id
+        : await this.createFeeSalesOrder(tenantId, booking);
     return { invoiceId: await this.invoiceOf(tenantId, salesOrderId) };
   }
 

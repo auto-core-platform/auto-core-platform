@@ -6,7 +6,7 @@ type Row = WorkshopKpiReport['data'][number]
 type Entry = WorkshopKpiReport['open_labor_entries'][number]
 
 const row = (over: Partial<Row>): Row => ({
-  key: 'm1', period: '2026-11-07–2026-12-06', period_start: '2026-11-07', period_end: '2026-12-06', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Florian', mechanic_inactive: false,
+  key: 'm1', period: '2026-11-07–2026-12-06', period_start: '2026-11-07', period_end: '2026-12-06', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Florian', mechanic_inactive: false, mechanic_apprentice: false, mechanic_productive_percent: 100, utilisation_clocked_hours: '100',
   available_hours: '0.00', attended_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00', labor_net_revenue: '0.00', parts_net_revenue: '0.00', fees_net_revenue: '0.00', effective_hourly_rate: null, revenue_per_clocked_hour: null,
   utilisation_percent: null, productivity_percent: null, presence_utilisation_percent: null, missing_attendance_days: 0, closed_orders: 0, average_net_revenue_per_order: null,
   open_labor_entry_count: 1, ...over,

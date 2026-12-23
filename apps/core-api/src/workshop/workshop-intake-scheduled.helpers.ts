@@ -47,6 +47,63 @@ export function scheduledOrderDecisionRequiredConflict(
   });
 }
 
+type ExpectedTexts = Pick<
+  CreateWorkshopOrderDto,
+  'expectedReportedIssue' | 'expectedNotes'
+>;
+
+function textIs(
+  field: 'reported_issue' | 'notes',
+  expected: string | undefined,
+): Prisma.WorkshopOrderWhereInput[] {
+  if (expected === undefined) {
+    return [];
+  }
+  return expected === ''
+    ? [{ OR: [{ [field]: null }, { [field]: '' }] }]
+    : [{ [field]: expected }];
+}
+
+/**
+ * AUT-3906: the take-over only writes while the appointment still carries the texts the client prefilled, so a
+ * colleague's change is never overwritten.
+ */
+export function expectedTextsWhere(
+  dto: ExpectedTexts,
+): Prisma.WorkshopOrderWhereInput {
+  const conditions = [
+    ...textIs('reported_issue', dto.expectedReportedIssue),
+    ...textIs('notes', dto.expectedNotes),
+  ];
+  return conditions.length > 0 ? { AND: conditions } : {};
+}
+
+/** After a take-over that matched no row: an order that is still scheduled was refused because of its texts. */
+export async function assertScheduledTextsUnchanged(
+  tx: Prisma.TransactionClient,
+  target: { id: string; tenantId: string; siteId: string },
+  dto: ExpectedTexts,
+): Promise<void> {
+  if (!expectedTextsWhere(dto).AND) {
+    return;
+  }
+  const stillScheduled = await tx.workshopOrder.findFirst({
+    where: {
+      id: target.id,
+      tenant_id: target.tenantId,
+      site_id: target.siteId,
+      status: WorkshopOrderStatus.SCHEDULED,
+    },
+    select: { id: true },
+  });
+  if (stillScheduled) {
+    throw new ConflictException({
+      code: 'SCHEDULED_ORDER_TEXT_CHANGED',
+      message: 'The appointment texts were changed in the meantime',
+    });
+  }
+}
+
 export async function findScheduledOrdersForVehicle(
   tx: Prisma.TransactionClient,
   tenantId: string,

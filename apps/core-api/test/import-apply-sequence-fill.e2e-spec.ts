@@ -32,6 +32,7 @@ import {
   createTestTenant,
   runWithTenantContext,
 } from './tenant-test-utils.js';
+import { fillImportJobApplySequences } from '../src/import/import-apply-sequence-fill.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('import apply_seq fill (e2e)', () => {
@@ -148,6 +149,166 @@ describe('import apply_seq fill (e2e)', () => {
       normalized: { external_id: `ext-${rowNo}` },
     };
   }
+
+  async function createSeqJob(rows: DryRunRowResult[], totalRows: number) {
+    const store = new ImportJobStore(prisma);
+    const actor = await prisma.user.findFirstOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+      select: { id: true },
+    });
+    const job = await runWithTenantContext(
+      tenant.tenantId,
+      async () =>
+        store.createDryRunJob({
+          tenantId: tenant.tenantId,
+          entityType: ImportEntityType.VEHICLE_PARTY,
+          sourceSystem: 'legacy',
+          fileSha256: 'sha-large',
+          mapping: {},
+          options: {},
+          totals: {
+            rows: totalRows,
+            create: totalRows,
+            update: 0,
+            skip: 0,
+            error: 0,
+          },
+          actorUserId: actor.id,
+          rows,
+        }),
+      { userId: actor.id },
+    );
+    const lockForApply = (orderKey: 'row_no' | 'updates_first') =>
+      runWithTenantContext(
+        tenant.tenantId,
+        async () =>
+          store.lockForBackgroundApply(
+            tenant.tenantId,
+            job.id,
+            {},
+            { rows: totalRows, create: 0, update: 0, skip: 0, error: 0 },
+            orderKey,
+          ),
+        { userId: actor.id },
+      );
+    return { jobId: job.id, lockForApply };
+  }
+
+  /**
+   * Stops a stalled fill on the server. A jest timeout would leave the UPDATE running and
+   * holding its locks, so the test (and its retry) could not fail cleanly.
+   */
+  // `async`: a Prisma query runs only once something calls `then` on it.
+  const cancelSequenceFill = async () =>
+    await prisma.$executeRawUnsafe(
+      `SELECT pg_cancel_backend(pid) FROM pg_stat_activity
+       WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE $1`,
+      '%SET apply_seq = %',
+    );
+
+  it.each(['row_no', 'updates_first'] as const)(
+    'starts apply (%s) within seconds on a fresh 100,000-row job without statistics',
+    async (orderKey) => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const rowCount = 100_000;
+      // Statistics exist only for older jobs, so the planner expects one row for the new job.
+      await createSeqJob([makeCustomerRow(1)], 1);
+      await prisma.$executeRawUnsafe(
+        'ALTER TABLE import_job_rows SET (autovacuum_enabled = false)',
+      );
+      let largeJobId: string | undefined;
+      try {
+        await prisma.$executeRawUnsafe('ANALYZE import_job_rows');
+        const { jobId, lockForApply } = await createSeqJob([], rowCount);
+        largeJobId = jobId;
+        // Even row numbers: apply_seq must be contiguous even when row_no is not.
+        await prisma.$executeRawUnsafe(
+          `INSERT INTO import_job_rows (tenant_id, import_job_id, row_no, action)
+           SELECT $1, $2, g * 2,
+             (CASE WHEN g % 3 = 0 THEN 'UPDATE' ELSE 'CREATE' END)::"ImportRowAction"
+           FROM generate_series(1, $3::int) g`,
+          tenant.tenantId,
+          jobId,
+          rowCount,
+        );
+
+        const watchdog = setTimeout(() => void cancelSequenceFill(), 20_000);
+        try {
+          await lockForApply(orderKey);
+        } finally {
+          clearTimeout(watchdog);
+        }
+
+        const rows = await tenantPrisma.importJobRow.findMany({
+          where: { import_job_id: jobId },
+          orderBy: { apply_seq: 'asc' },
+          select: { row_no: true, apply_seq: true, action: true },
+        });
+        const updatesRank = (action: ImportRowAction) =>
+          orderKey === 'updates_first' && action === ImportRowAction.UPDATE
+            ? 0
+            : 1;
+        const expected = [...rows].sort(
+          (a, b) =>
+            updatesRank(a.action) - updatesRank(b.action) ||
+            a.row_no - b.row_no,
+        );
+        expect(rows).toHaveLength(rowCount);
+        expect(
+          rows.every(
+            (row, index) =>
+              row.apply_seq === index + 1 &&
+              row.row_no === expected[index].row_no,
+          ),
+        ).toBe(true);
+      } finally {
+        // Also on failure: leftover rows change the statistics and a retry would pass.
+        if (largeJobId) {
+          await tenantPrisma.importJobRow.deleteMany({
+            where: { import_job_id: largeJobId },
+          });
+        }
+        await prisma.$executeRawUnsafe(
+          'ALTER TABLE import_job_rows RESET (autovacuum_enabled)',
+        );
+      }
+    },
+    180_000,
+  );
+
+  it('keeps the job in DRY_RUN_DONE when the sequence fill fails', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const { jobId, lockForApply } = await createSeqJob(
+      [makeCustomerRow(1), makeCustomerRow(2)],
+      2,
+    );
+    // Row 2 already holds apply_seq 1, so assigning 1 to row 1 violates the unique key.
+    await tenantPrisma.importJobRow.updateMany({
+      where: { import_job_id: jobId, row_no: 2 },
+      data: { apply_seq: 1 },
+    });
+    await expect(lockForApply('row_no')).rejects.toThrow();
+    const job = await tenantPrisma.importJob.findFirst({
+      where: { id: jobId },
+    });
+    expect(job?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+  });
+
+  it.each(['row_no', 'updates_first'] as const)(
+    'does not fill apply_seq (%s) for another tenant',
+    async (orderKey) => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const { jobId } = await createSeqJob([makeCustomerRow(1)], 1);
+      await prisma.client.$transaction((tx) =>
+        fillImportJobApplySequences(tx, 'other-tenant', jobId, orderKey),
+      );
+      const rows = await tenantPrisma.importJobRow.findMany({
+        where: { import_job_id: jobId },
+        select: { apply_seq: true },
+      });
+      expect(rows).toEqual([{ apply_seq: null }]);
+    },
+  );
 
   it('persists one reconcile unit within transaction timeouts', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);

@@ -10,6 +10,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
+import { lockAttendanceOfEvent } from './hr-attendance-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CancelHrAttendanceDto,
@@ -125,6 +126,7 @@ export class HrAttendanceCorrectionService {
     const done = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockAttendanceOfEvent(tx, tenantId, eventId);
           pausedTasks = [];
           const original = await this.loadOriginal(
             tx,
@@ -191,7 +193,7 @@ export class HrAttendanceCorrectionService {
               ).has(replacementId),
           };
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
@@ -419,7 +421,11 @@ export class HrAttendanceCorrectionService {
     if (next) {
       remaining.push(next);
     }
-    const timezone = await loadAttendanceTimezone(tx, tenantId);
+    const timezone = await loadAttendanceTimezone(
+      tx,
+      tenantId,
+      removed[0].employee_id,
+    );
     const violation = findSequenceViolation(remaining);
     if (violation) {
       throw sequenceInvalid(violation, timezone, next === null);

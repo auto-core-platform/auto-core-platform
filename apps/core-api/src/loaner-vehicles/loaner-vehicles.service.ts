@@ -1478,6 +1478,7 @@ export class LoanerVehiclesService {
         createdAt: true,
         planned_from: true,
         planned_to: true,
+        loaner_vehicle_id: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
@@ -1492,7 +1493,7 @@ export class LoanerVehiclesService {
         reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
         created_at: row.createdAt,
         due_at: notPickedUp ? row.planned_from : row.planned_to,
-        record_link: '/workshop/loaner-vehicles',
+        record_link: `/workshop/loaner-vehicles?vehicle=${row.loaner_vehicle_id}`,
         allowed_action: 'OPEN_RECORD' as const,
       };
     });

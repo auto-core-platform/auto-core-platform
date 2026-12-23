@@ -72,10 +72,7 @@ async function replanUnit(
     headers: parsed.headers,
     cells: parsed.rows[rowNo - 1],
   }));
-  const sparse = toParsedCsvFromRecords(
-    records,
-    parsed.sha256 ?? 'test-sha',
-  );
+  const sparse = toParsedCsvFromRecords(records, parsed.sha256 ?? 'test-sha');
   const replanned = await plan(
     {
       ...input,
