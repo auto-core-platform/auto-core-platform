@@ -331,7 +331,7 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
       await expect(page.getByText('Auftragszeile wählen, um die Kommissionierung zu öffnen')).toHaveCount(0);
       await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
-      await expect(page.getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
       await expect(page.getByRole('link', { name: PICK.queue.manageContainers })).toBeVisible();
       await testInfo.attach(`aut-2629-pick-list-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -489,7 +489,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await page.goto('/workshop/pick-list');
 
       const requests = page.getByRole('link', { name: 'Anforderungen (1)' });
-      const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
+      const shortages = page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages });
       const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
       await expect(requests).toBeVisible();
       await expect(shortages).toBeVisible();

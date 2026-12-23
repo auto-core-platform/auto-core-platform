@@ -1,3 +1,4 @@
+import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
@@ -141,6 +142,7 @@ import {
   createRetryCheckInCreateAction,
   createConfirmCheckInOdometerAction,
   createRetryCheckInUploadsAction,
+  createRemoveRejectedCheckInPhotosAction,
   createDashboardWidgetRemoveAction,
   createPurchaseBillFormActions,
   createPurchaseBillRemoveLineAction,
@@ -291,6 +293,7 @@ describe('entity action registry helpers', () => {
       createCompleteCheckInAction(passthroughT as TFunction<'workshop'>),
       createRetryCheckInCreateAction(passthroughT as TFunction<'workshop'>),
       createRetryCheckInUploadsAction(passthroughT as TFunction<'workshop'>),
+      createRemoveRejectedCheckInPhotosAction(passthroughT as TFunction<'workshop'>),
       createConfirmCheckInOdometerAction(passthroughT as TFunction<'workshop'>),
       ...Object.values(createPurchaseBillFormActions(passthroughT as TFunction<'finance'>)),
       createPurchaseBillRemoveLineAction(passthroughT as TFunction<'finance'>),
@@ -329,6 +332,7 @@ describe('entity action registry helpers', () => {
       createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrLeaveNoticeDismissAction(passthroughT as TFunction<'hr'>),
       createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createVehiclePhotoActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createHrEmployeeLeaveActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),

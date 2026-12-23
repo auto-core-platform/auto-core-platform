@@ -114,6 +114,12 @@
     "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
     "liftRestrictionSuccess": "Einschränkung aufgehoben",
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
+    "emailConfirmation": {
+      "confirmed": "E-Mail bestätigt",
+      "confirm": "E-Mail bestätigen",
+      "confirmNew": "Neue Adresse bestätigt?",
+      "unconfirmed": "E-Mail nicht bestätigt"
+    },
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Neues Fahrzeug",
@@ -142,6 +148,8 @@
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",
@@ -220,6 +228,17 @@
     "orderTypes": {
       "sales": "Verkauf",
       "service": "Werkstatt"
+    },
+    "invoices": {
+      "due": "Fällig",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "onlyOpen": "Nur offene",
+      "openTotal": "Offen gesamt",
+      "overdueTotal": "davon überfällig",
+      "noOpen": "Keine offenen Rechnungen",
+      "openLoadFailed": "Offene Beträge nicht geladen.",
+      "retry": "Erneut laden"
     },
     "tables": {
       "orderNumber": "Auftrag Nr.",
@@ -554,5 +573,50 @@
         "OTHER": "nicht abgeschlossen"
       }
     }
+  },
+  "merge": {
+    "action": "Zusammenführen",
+    "title": "Mit anderem Kunden zusammenführen",
+    "keywords": "dublette doppelt zusammenlegen zusammenführen",
+    "info": "Diese Akte geht in der Zielakte auf und lässt sich nicht wiederherstellen. Ausgestellte Belege bleiben unverändert. Ein Widerruf gilt weiter.",
+    "infoAria": "Hinweise zum Zusammenführen",
+    "target": "Zielkunde *",
+    "targetNone": "Zielkunde wählen",
+    "targetSearch": "Kunde suchen…",
+    "targetLoading": "Suche…",
+    "targetEmpty": "Kein Treffer",
+    "targetClear": "Zielkunde entfernen",
+    "loading": "Vorschau wird geladen…",
+    "thisRecord": "Diese Akte",
+    "targetRecord": "Zielakte",
+    "after": "Danach",
+    "records": "Umfang",
+    "empty": "–",
+    "confirm": "Endgültig zusammenführen",
+    "cancel": "Abbrechen",
+    "merged": "Kunden zusammengeführt",
+    "reasonTarget": "Zielkunde wählen",
+    "reasonPreview": "Vorschau wird geladen",
+    "reasonBlocked": "Zusammenführen nicht möglich",
+    "groups": {
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "address": "Adresse",
+      "vatId": "UID",
+      "paymentTerms": "Zahlungsbedingungen",
+      "language": "Sprache"
+    },
+    "counts": {
+      "vehicles": "Fahrzeuge",
+      "workshopOrders": "Werkstattaufträge",
+      "salesOrders": "Kundenaufträge",
+      "invoices": "Rechnungen",
+      "legacyDocuments": "Altbelege",
+      "tyreSets": "Reifensätze",
+      "notes": "Notizen"
+    },
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage"
   }
 }

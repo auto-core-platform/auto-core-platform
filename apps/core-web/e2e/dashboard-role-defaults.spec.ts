@@ -30,7 +30,11 @@ const ORDER_ROWS = [
   { ...createMockWorkshopOrder({ id: 'o4', order_number: 'WA-4', status: 'SCHEDULED' }), scheduled_start_at: atVienna(-2, 9) },
 ]
 
-/** Server-side filter of the order API: statuses and a half-open range on the scheduled start. */
+/** AUT-2849: the API's pickup rule (finished or invoiced, not handed over). */
+const readyForPickup = (row: { status: string; vehicle_handed_over_at?: string | null }) =>
+  (row.status === 'COMPLETED' || row.status === 'INVOICED') && !row.vehicle_handed_over_at
+
+/** Server-side filter of the order API: statuses, pickup and a half-open range on the scheduled start. */
 function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   const statuses = params.get('statuses')?.split(',')
   const from = params.get('scheduledFrom')
@@ -38,6 +42,7 @@ function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
   return rows.filter(
     (row) =>
       (!statuses || statuses.includes(row.status)) &&
+      (params.get('readyForPickup') !== 'true' || readyForPickup(row)) &&
       (!from || row.scheduled_start_at >= from) &&
       (!before || row.scheduled_start_at < before),
   )
@@ -93,6 +98,12 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
       const id = decodeURIComponent(path.split('/').pop() ?? '')
       stored = stored.filter((widget) => widget.id !== id)
       await route.fulfill({ status: 204 })
+      return
+    }
+    if (request.method() === 'PATCH') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '')
+      stored = stored.map((widget) => (widget.id === id ? { ...widget, ...request.postDataJSON() } : widget))
+      await route.fulfill(json(stored.find((widget) => widget.id === id)))
       return
     }
     if (request.method() === 'POST' && path.endsWith('/import')) {
@@ -179,7 +190,7 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
   return rows
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [], store }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1] } = {}) {
+async function mockDashboard(page: Page, { role, permissions, invoices = [], orders = ORDER_ROWS, store }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; orders?: typeof ORDER_ROWS; store?: Parameters<typeof mockWidgetStore>[1] } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
@@ -189,10 +200,10 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()
-    const row = ORDER_ROWS.find((order) => order.id === id)
+    const row = orders.find((order) => order.id === id)
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
-  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
+  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: orders, filterRows: filterOrders })
   return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed })
 }
 
@@ -345,6 +356,83 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     })
   })
 
+  /** AUT-2849: one finished and one invoiced car stand in the yard; an invoiced, collected one does not count. */
+  const pickupRows = (): Array<(typeof ORDER_ROWS)[number] & { vehicle_handed_over_at?: string | null }> => [
+    ...ORDER_ROWS.map((row) => ({ ...row })),
+    { ...createMockWorkshopOrder({ id: 'o5', order_number: 'WA-5', status: 'INVOICED' }), scheduled_start_at: atVienna(-3, 9) },
+    { ...createMockWorkshopOrder({ id: 'o6', order_number: 'WA-6', status: 'INVOICED' }), scheduled_start_at: atVienna(-4, 9), vehicle_handed_over_at: atVienna(-1, 17) },
+  ]
+  const readyCard = (page: Page) =>
+    page.locator('.dashboard-widgets-grid > *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopReady, exact: true }) })
+  const storedReadyWidget = {
+    id: 'ready', name: 'workshopReady', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+    href: '/workshop/orders?filter_statuses=COMPLETED', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-10-01T00:00:00.000Z',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2849: Fertig zur Abholung counts invoiced cars, drops after the handover and opens the same list at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      const rows = pickupRows()
+      // A widget stored before AUT-2849 still carries the COMPLETED link.
+      const { list } = await mockDashboard(page, { orders: rows, store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+      await page.goto('/dashboard')
+
+      await expect(readyCard(page).getByText('2', { exact: true })).toBeVisible()
+      await readyCard(page).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `aut-2849-widget-before-handover-de-${width}`)
+
+      rows.find((row) => row.id === 'o3')!.vehicle_handed_over_at = new Date().toISOString()
+      await page.reload()
+      await expect(readyCard(page).getByText('1', { exact: true })).toBeVisible()
+      await readyCard(page).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `aut-2849-widget-after-handover-de-${width}`)
+
+      const title = readyCard(page).getByRole('button', { name: TEMPLATES.workshopReady, exact: true })
+      if (width < 768) await expectTouchTarget(title)
+      await title.click()
+      await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=pickup/)
+      const chip = page.getByTestId('workshop-order-quick-filter-pickup')
+      await expect(chip).toHaveAttribute('aria-pressed', 'true')
+      await expect(chip).toHaveText(workshopDe.orders.list.quickFilters.pickup)
+      if (width < 768) await expectTouchTarget(chip)
+      await expect(page.getByText('WA-5').first()).toBeVisible()
+      for (const number of ['WA-3', 'WA-6', 'WA-1']) await expect(page.getByText(number)).toHaveCount(0)
+      expect(list.at(-1)?.searchParams.get('readyForPickup')).toBe('true')
+      await attach(page, testInfo, `aut-2849-list-pickup-filter-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('AUT-2849: no car in the yard shows a real zero and an empty list', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    const rows = pickupRows().filter((row) => !readyForPickup(row))
+    await mockDashboard(page, { orders: rows, store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+    await page.goto('/dashboard')
+
+    await expect(readyCard(page).getByText('0', { exact: true })).toBeVisible()
+    await readyCard(page).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'aut-2849-widget-empty-de-1280')
+    await readyCard(page).getByRole('button', { name: TEMPLATES.workshopReady, exact: true }).click()
+    await expect(page.getByTestId('workshop-order-quick-filter-pickup')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(workshopDe.orders.list.emptyViewElsewhere_other.replace('{{formatted}}', String(rows.length)))).toBeVisible()
+    await attach(page, testInfo, 'aut-2849-list-pickup-empty-de-1280')
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2849: a failing order API shows the widget error, not a zero', async ({ page }, testInfo) => {
+    await mockDashboard(page, { store: { defaultsOffered: true, widgets: [storedReadyWidget] } })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    )
+    await page.goto('/dashboard')
+
+    await expect(readyCard(page).getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
+    await expect(readyCard(page).getByText('0', { exact: true })).toHaveCount(0)
+    await readyCard(page).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'aut-2849-widget-error-de-1280')
+  })
+
   test.describe('Pickerl module off (AUT-1265)', () => {
     const pickerlWidget = (id: string) => ({ id, name: 'Pickerl', sourceKey: 'pickerl-due', sourceLabel: 'Pickerl', href: '/vehicles/pickerl-due', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' })
     const hiddenNote = (count: number) => (count === 1 ? DE_COMMON.dashboard.hiddenWidgets_one : DE_COMMON.dashboard.hiddenWidgets_other).replace('{{count}}', String(count))
@@ -475,5 +563,135 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
       expect(problems).toEqual([])
     })
+  })
+})
+
+test.describe('AUT-2855: adding a widget from the picker is visible', () => {
+  const stored = (id: string, index: number): StoredWidget => ({ id, name: `Aufträge ${index}`, sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: `2026-10-01T00:00:0${index}.000Z` })
+  const FILLED = { defaultsOffered: true, widgets: [1, 2, 3, 4, 5, 6].map((index) => stored(`seed-${index}`, index)) }
+  const addedToast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.dashboard.widgetAddedToast })
+  const customerCards = (page: Page) => page.locator('.dashboard-widgets-grid').getByRole('group', { name: 'Kunden', exact: true })
+
+  /** Cmd+K "Widget hinzufügen" on the dashboard, as in the ticket. */
+  async function openPicker(page: Page) {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+    await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
+  }
+
+  const pickCustomers = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Kunden', exact: true }).click()
+  /** The picker row of "Kunden": the seeded order lists carry their own hint on another row. */
+  const customerChoice = (page: Page) => page.getByRole('dialog').getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Kunden', exact: true }) })
+
+  async function openFilledDashboard(page: Page) {
+    await mockDashboard(page, { store: FILLED })
+    await page.goto('/dashboard')
+    await widgetsLoaded(page)
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN a widget is added by Cmd+K THEN it is in view with focus and the toast offers Bearbeiten at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      await openFilledDashboard(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+      await openPicker(page)
+      await pickCustomers(page)
+
+      await expect(customerCards(page)).toBeFocused()
+      await expect(customerCards(page)).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      const edit = addedToast(page).getByRole('button', { name: DE_COMMON.dashboard.editWidget })
+      await expect(edit).toBeVisible()
+      // Sonner slides the toast in: wait until it rests, so the screenshot shows it readable.
+      await expect(addedToast(page)).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+      await expect(addedToast(page)).toHaveCSS('opacity', '1')
+      // `toBeInViewport` ignores overlays: the toast must not lie on any part of the new card.
+      const toastBox = (await addedToast(page).boundingBox())!
+      const cardBox = (await customerCards(page).boundingBox())!
+      const apart =
+        toastBox.y + toastBox.height <= cardBox.y || cardBox.y + cardBox.height <= toastBox.y ||
+        toastBox.x + toastBox.width <= cardBox.x || cardBox.x + cardBox.width <= toastBox.x
+      expect(apart, JSON.stringify({ toastBox, cardBox })).toBe(true)
+      await attach(page, testInfo, `aut-2855-widget-added-focused-toast-de-${width}`)
+
+      await edit.click()
+      const dialog = page.getByRole('dialog', { name: DE_COMMON.dashboard.editWidgetTitle })
+      await expect(dialog.getByLabel(DE_COMMON.dashboard.widgetName)).toHaveValue('Kunden')
+      await attach(page, testInfo, `aut-2855-toast-edit-dialog-de-${width}`)
+      await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill('Stammkunden')
+      await dialog.getByRole('button', { name: DE_COMMON.dashboard.saveWidget }).click()
+      await expect(page.getByRole('group', { name: 'Stammkunden', exact: true })).toBeVisible()
+      expect(problems).toEqual([])
+    })
+
+    test(`WHEN the same source exists THEN the picker says so and removal tells the two apart at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      await openFilledDashboard(page)
+      await openPicker(page)
+      await expect(customerChoice(page).getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toHaveCount(0)
+      await pickCustomers(page)
+      await expect(customerCards(page)).toBeFocused()
+
+      await openPicker(page)
+      const choice = customerChoice(page)
+      await expect(choice.getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toBeVisible()
+      await choice.getByRole('link').scrollIntoViewIfNeeded()
+      expect((await choice.getByRole('link').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, `aut-2855-picker-duplicate-hint-de-${width}`)
+
+      // The link of the hint shows the widget that is already there.
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await choice.getByRole('link', { name: DE_COMMON.dashboard.widgetDuplicateLink }).click()
+      await expect(customerCards(page)).toBeFocused()
+      await expect(customerCards(page)).toBeInViewport()
+
+      await openPicker(page)
+      await pickCustomers(page)
+      const position = (value: number) => DE_COMMON.dashboard.widgetPositionName.replace('{{name}}', 'Kunden').replace('{{position}}', String(value))
+      for (const value of [7, 8]) {
+        await expect(page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', position(value)) })).toBeVisible()
+      }
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.type(DE_COMMON.dashboard.removeWidgetAction)
+      await page.getByRole('option', { name: DE_COMMON.dashboard.removeWidgetAction, exact: true }).click()
+      await expect(page.getByRole('option', { name: position(7) })).toBeVisible()
+      await expect(page.getByRole('option', { name: position(8) })).toBeVisible()
+      await attach(page, testInfo, `aut-2855-remove-same-names-by-position-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('WHEN saving the new widget fails THEN only the error remains, no success toast and no card', async ({ page }, testInfo) => {
+    await openFilledDashboard(page)
+    await page.route(/.*\/api\/dashboard-widgets(\?.*)?$/, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'Internal Server Error' }) })
+        : route.fallback(),
+    )
+    await openPicker(page)
+    await pickCustomers(page)
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+    await expect(addedToast(page)).toHaveCount(0)
+    await expect(customerCards(page)).toHaveCount(0)
+    await attach(page, testInfo, 'aut-2855-widget-save-failed-de-desktop')
+  })
+
+  test('WHEN the first widget is added to an empty dashboard THEN it has the focus', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    await mockDashboard(page)
+    await seedEmptyDashboard(page)
+    await page.goto('/dashboard')
+
+    await page.getByRole('button', { name: workshopDe.dashboard.addWidget }).click()
+    await pickCustomers(page)
+
+    await expect(customerCards(page)).toBeFocused()
+    await expect(addedToast(page)).toBeVisible()
+    await attach(page, testInfo, 'aut-2855-first-widget-focused-de-desktop')
+    expect(problems).toEqual([])
   })
 })
