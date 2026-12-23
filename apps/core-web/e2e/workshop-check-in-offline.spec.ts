@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
