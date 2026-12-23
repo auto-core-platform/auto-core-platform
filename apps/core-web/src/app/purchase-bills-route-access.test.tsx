@@ -36,7 +36,13 @@ describe('purchase bills route access (AUT-1521)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('access.none')
   })
 
-  it.each(['ACCOUNTING', 'TECH', 'DEMO'] as const)('closes the capture form for %s', (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'] as const)('opens the capture form for %s (AUT-3257)', (role) => {
+    mocks.access = accessForRole(role)
+    renderGuarded('purchase.invoice.create')
+    expect(screen.getByText('page')).toBeInTheDocument()
+  })
+
+  it.each(['TECH', 'DEMO'] as const)('closes the capture form for %s', (role) => {
     mocks.access = accessForRole(role)
     renderGuarded('purchase.invoice.create')
     expect(screen.queryByText('page')).not.toBeInTheDocument()

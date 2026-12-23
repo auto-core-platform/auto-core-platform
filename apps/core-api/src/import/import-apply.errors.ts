@@ -13,6 +13,7 @@ import {
   TRANSIENT_STORAGE_CODE,
 } from './import-worker-retry.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { PRISMA_REQUEST_ERROR_CODES } from '../common/errors/http-status-error-codes.js';
 
 /** Row error codes a re-apply retries. Business rejections are not in this set. */
 export const TECHNICAL_IMPORT_ROW_ERROR_CODES: ReadonlySet<string> = new Set([
@@ -83,7 +84,7 @@ export class ImportDuplicateCreateInJobError extends Error {
   }
 }
 
-/** Row-level domain failure surfaced from HTTP writers during apply (404/409/422). */
+/** Row-level domain failure surfaced from HTTP writers during apply (404/409/422, coded 400). */
 export class ImportRowDomainError extends Error {
   constructor(
     readonly code: string,
@@ -141,7 +142,8 @@ function isDriverAdapterRowConstraint(error: unknown): boolean {
 function isPrismaRowConstraint(
   error: Prisma.PrismaClientKnownRequestError,
 ): boolean {
-  return ['P2002', 'P2003', 'P2025'].includes(error.code);
+  // P2020: a value of this row does not fit its column.
+  return ['P2002', 'P2003', 'P2020', 'P2025'].includes(error.code);
 }
 
 function isRowConstraintError(error: unknown): boolean {
@@ -191,12 +193,14 @@ export function isRowLevelApplyError(error: unknown): boolean {
 export function coerceWriteRowToDomainError(error: unknown): unknown {
   if (error instanceof HttpException) {
     const status = error.getStatus();
-    if (status === 404 || status === 409 || status === 422) {
-      const response = error.getResponse();
-      const body =
-        typeof response === 'object' && response !== null
-          ? (response as Record<string, unknown>)
-          : {};
+    const response = error.getResponse();
+    const body =
+      typeof response === 'object' && response !== null
+        ? (response as Record<string, unknown>)
+        : {};
+    // A 400 is a row failure only with a domain code; an uncoded one stays fatal.
+    const isDomain400 = status === 400 && typeof body.code === 'string';
+    if (isDomain400 || status === 404 || status === 409 || status === 422) {
       const code =
         typeof body.code === 'string'
           ? body.code
@@ -227,6 +231,15 @@ export function toRowApplyError(error: unknown): {
   }
   if (error instanceof ImportRowDomainError) {
     return { code: error.code, message: error.message };
+  }
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2020'
+  ) {
+    return {
+      code: PRISMA_REQUEST_ERROR_CODES.P2020,
+      message: 'A number is outside the allowed range',
+    };
   }
   return {
     code: IMPORT_ERROR_CODES.APPLY_FAILED,

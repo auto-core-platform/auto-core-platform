@@ -20,6 +20,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopOrders: vi.fn(),
 }))
 vi.mock('@/api/customers', () => ({
+  useCustomer: () => ({ data: undefined }),
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
 
@@ -169,6 +170,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
 
     expect(mutateAsync).toHaveBeenCalledWith({
       reserved_for_customer_id: 'cust-9',
+      expected_reserved_for_customer_id: null,
+      expected_reserved_at: null,
       reserved_until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       reservation_note: null,
       reservation_deposit: null,

@@ -1,17 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { NotificationCloudTasksService } from '../src/notifications/notification-cloud-tasks.service.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
-import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
-import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import {
   cleanupTestUsers,
   createTenantAwarePrisma,
@@ -21,6 +15,11 @@ import {
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
+import {
+  createEstimateTestApp,
+  enableEstimateSend,
+  restoreEnv,
+} from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
@@ -37,9 +36,8 @@ describe('Workshop estimates (e2e)', () => {
   // Users created by this suite are cleaned up, so no tenant user is left with a null
   // active site for other suites' global updates to point at a foreign site.
   const createdUserIds: string[] = [];
-  let previousSendFlag: string | undefined;
+  let restoreEstimateSend: () => void;
   let previousWriterFlag: string | undefined;
-  let previousApprovalBaseUrl: string | undefined;
 
   const api = () => request(app.getHttpServer());
   const adminAuth = () => ({ Authorization: `Bearer ${adminToken}` });
@@ -133,30 +131,9 @@ describe('Workshop estimates (e2e)', () => {
   }
 
   beforeAll(async () => {
-    previousSendFlag = process.env[SEND_FLAG];
     previousWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
-    // The boot check needs the approval base while the send flag is on, so both are set before the app compiles.
-    previousApprovalBaseUrl = process.env.ESTIMATE_APPROVAL_BASE_URL;
-    process.env.ESTIMATE_APPROVAL_BASE_URL = 'https://portal.example.at';
-    process.env[SEND_FLAG] = 'true';
-
-    // A send queues the estimate archive. Stub the render and the storage so this suite
-    // stays off Chromium and GCS. The PDF pipeline has its own suite (workshop-estimate-pdf).
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PdfStorage)
-      .useValue(createInMemoryPdfArchive('e2e-estimate-kv-archive'))
-      .overrideProvider(WorkshopEstimatePdfRenderer)
-      .useValue({
-        render: async () => Buffer.from('%PDF-1.4 workshop estimate stub'),
-      })
-      .compile();
-
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
+    restoreEstimateSend = enableEstimateSend();
+    app = await createEstimateTestApp('e2e-estimate-kv-archive');
 
     basePrisma = app.get<PrismaService>(PrismaService);
     prisma = basePrisma;
@@ -195,21 +172,8 @@ describe('Workshop estimates (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (previousSendFlag === undefined) {
-      delete process.env[SEND_FLAG];
-    } else {
-      process.env[SEND_FLAG] = previousSendFlag;
-    }
-    if (previousApprovalBaseUrl === undefined) {
-      delete process.env.ESTIMATE_APPROVAL_BASE_URL;
-    } else {
-      process.env.ESTIMATE_APPROVAL_BASE_URL = previousApprovalBaseUrl;
-    }
-    if (previousWriterFlag === undefined) {
-      delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
-    } else {
-      process.env.INVOICE_BRANDING_WRITER_ENABLED = previousWriterFlag;
-    }
+    restoreEstimateSend();
+    restoreEnv('INVOICE_BRANDING_WRITER_ENABLED', previousWriterFlag);
 
     await prisma.workshopEstimateBrandAssetReference.deleteMany();
     // Estimate email rows reference their order (ON DELETE RESTRICT), so they go before the orders do.
@@ -388,6 +352,70 @@ describe('Workshop estimates (e2e)', () => {
     expect(after.body.snapshot_sha256).toBe(sent.body.snapshot_sha256);
     expect(after.body.snapshot.lines).toHaveLength(1);
     expect(after.body.total_gross).toBe('192.00');
+  });
+
+  it('sends only when the expected gross total matches the stored lines, and names the live total (AUT-3874)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(1, 100);
+    const created = await createEstimate(orderId);
+    const versionId = created.body.versions[0].id as string;
+    // The price change the sender's screen may not have saved yet.
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set(adminAuth())
+      .send({
+        expectedLineItemsVersion: 1,
+        items: [
+          {
+            type: 'LABOR',
+            itemNo: 'LAB-OIL',
+            description: 'Ölwechsel',
+            qty: 1,
+            unitPrice: 250,
+          },
+        ],
+      })
+      .expect(200);
+
+    const list = await api()
+      .get(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(list.body.data[0].live_total_gross).toBe('300.00');
+
+    const refused = await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: '120.00' })
+      .expect(409);
+    expect(refused.body.code).toBe('ESTIMATE_TOTAL_CHANGED');
+    const untouched = await api()
+      .get(`/api/workshop/estimates/${versionId}`)
+      .set(adminAuth())
+      .expect(200);
+    expect(untouched.body.status).toBe('DRAFT');
+
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: 'abc' })
+      .expect(400);
+
+    // Another tenant learns nothing from a matching total.
+    const otherTenant = await createTestTenant(basePrisma);
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set({
+        Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), otherTenant)}`,
+      })
+      .send({ expectedTotalGross: '300.00' })
+      .expect(404);
+
+    const sent = await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: '300.00' })
+      .expect(200);
+    expect(sent.body).toMatchObject({ status: 'SENT', total_gross: '300.00' });
   });
 
   async function setCustomerEmailConfirmation(contactEmailOk: boolean) {

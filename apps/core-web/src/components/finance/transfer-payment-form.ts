@@ -27,7 +27,7 @@ export function transferAmountPrefill(outstanding: number | undefined): string {
 }
 
 /** Why the typed amount cannot be booked: missing, unreadable or above the open rest. */
-function amountBlocker(input: string, outstanding: number | undefined): TransferBlocker | null {
+export function amountBlocker(input: string, outstanding: number | undefined): TransferBlocker | null {
   if (!input.trim()) return 'amount'
   const cents = readAmountCents(input)
   if (cents === null) return 'amountFormat'

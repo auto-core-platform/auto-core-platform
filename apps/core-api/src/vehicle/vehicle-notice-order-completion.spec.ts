@@ -3,6 +3,7 @@ import { ConflictException } from '@nestjs/common';
 import {
   assertNoticeTaskTitleKept,
   completeNoticesForOrder,
+  releaseNoticesForCancelledOrder,
   releaseNoticesForDeletedTask,
 } from './vehicle-notice-order-completion.js';
 import { noticeTaskTitle } from './vehicle-notice-task-title.js';
@@ -16,6 +17,7 @@ const notice = (id: string, extRef = 'CAMP-1') => ({
   body: null,
   status: VehicleNoticeStatus.OPEN,
   external_ref: extRef,
+  due_date: null,
   resolved_at: null,
   resolved_workshop_order_id: 'order-1',
 });
@@ -165,5 +167,35 @@ describe('assertNoticeTaskTitleKept', () => {
         next,
       ),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('releaseNoticesForCancelledOrder', () => {
+  it('releases every planned notice of the order and audits each, tenant scoped', async () => {
+    const tx = buildTx([notice('n-1'), notice('n-2', 'OTHER')], []);
+
+    await releaseNoticesForCancelledOrder(tx as never, 'tenant-1', 'order-1');
+
+    expect(tx.vehicleNotice.findMany.mock.calls[0][0].where).toEqual({
+      tenant_id: 'tenant-1',
+      status: VehicleNoticeStatus.OPEN,
+      resolved_workshop_order_id: 'order-1',
+    });
+    expect(tx.vehicleNotice.updateMany.mock.calls.map(([a]) => a)).toEqual(
+      ['n-1', 'n-2'].map((id) => ({
+        where: { id, tenant_id: 'tenant-1', status: VehicleNoticeStatus.OPEN },
+        data: { resolved_workshop_order_id: null },
+      })),
+    );
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes nothing when no notice is planned on the order', async () => {
+    const tx = buildTx([], []);
+
+    await releaseNoticesForCancelledOrder(tx as never, 'tenant-1', 'order-1');
+
+    expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 });

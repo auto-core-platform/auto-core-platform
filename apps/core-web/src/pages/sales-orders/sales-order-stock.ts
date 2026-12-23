@@ -63,7 +63,7 @@ export function useSalesOrderStock(
 
 /** Stock of the line editor: the stored order's site (a new order: the active site), pre-filled from the part search. */
 export function useSalesOrderLineStocks(
-  siteId: string | undefined,
+  siteId: string | null | undefined,
   items: ReadonlyArray<StockLine & { order_item_id?: string }>,
   storedItems: Readonly<Record<string, SalesOrderItem>> = {},
 ) {

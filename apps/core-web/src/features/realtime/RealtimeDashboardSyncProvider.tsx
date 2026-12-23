@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import { consumeLocalSiteSwitch } from '@/api/local-site-switch'
+import { reportTenantMoved } from '@/api/tenant-write-context'
 import { siteKeys } from '@/api/sites'
 import { stockTransferKeys } from '@/api/stock-transfers'
 import { inventoryKeys } from '@/api/inventory'
@@ -198,6 +199,8 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     // data is stale at once. Both reset through the same cancel + clear + loading path as an in-tab switch.
     const onClaimsUpdated = (payload: unknown) => {
       if (!isClaimsUpdatedPayload(payload)) return
+      // A tenant switch: the shell decides, so typed input is not dropped without a notice (AUT-3221).
+      if (payload.activeTenantId) return reportTenantMoved(payload.activeTenantId)
 
       void (async () => {
         const currentUser = firebaseAuth?.currentUser
@@ -217,6 +220,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
 
     const onSiteContextUpdated = (payload: unknown) => {
       if (!isSiteContextUpdatedPayload(payload)) return
+      if (payload.switchedTenantId) return reportTenantMoved(payload.switchedTenantId)
       // Only the tab that switched the site holds its data already; any other tab refetches, even when its session
       // already shows the new site (a null site included).
       if (consumeLocalSiteSwitch(payload.siteId)) return

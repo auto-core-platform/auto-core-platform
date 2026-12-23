@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -62,7 +64,7 @@ async function mockOrder(
     overrides?: Record<string, unknown>
     lines: Line[]
     patches?: Patch[]
-    failPatch?: boolean
+    failPatch?: boolean | (() => boolean)
     events?: string[]
   },
 ) {
@@ -79,13 +81,16 @@ async function mockOrder(
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
     route.fulfill({ json: createMockListResponse([part]) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/parts`), (route) =>
+    route.fulfill({ json: createMockListResponse([part]) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
     if (route.request().method() !== 'PATCH') {
       await route.fulfill({ json: order() })
       return
     }
     events?.push('PATCH')
-    if (failPatch) {
+    if (typeof failPatch === 'function' ? failPatch() : failPatch) {
       await route.fulfill({ status: 500, json: { message: 'boom' } })
       return
     }
@@ -110,8 +115,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByRole('heading', { name: deSales.orders.create.lineItems })).toBeVisible()
-    const price = page.locator('input[type="number"]').nth(1)
-    await expect(price).toHaveValue('80')
+    const price = page.locator('input[inputmode="decimal"]').nth(1)
+    await expect(price).toHaveValue('80,00')
     expect((await price.boundingBox())!.width).toBeGreaterThanOrEqual(80)
 
     const added = page.waitForResponse(isPatch)
@@ -122,7 +127,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', quantity: 1 })
 
     const changed = page.waitForResponse(isPatch)
-    await page.locator('input[type="number"]').first().fill('3')
+    await page.locator('input[inputmode="decimal"]').first().fill('3')
     await changed
     expect(patches[patches.length - 1].items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
     await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
@@ -133,7 +138,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.reload()
-    await expect(page.locator('input[type="number"]').first()).toHaveValue('3')
+    await expect(page.locator('input[inputmode="decimal"]').first()).toHaveValue('3')
     await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
     expect(errors).toEqual([])
   })
@@ -168,7 +173,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
 
     const priced = page.waitForResponse(isPatch)
-    await page.locator('input[type="number"]').nth(1).fill('95')
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('95')
     await priced
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
 
@@ -185,7 +190,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.reload()
     await expect(page.locator('input[id$="-description"]')).toHaveCount(1)
-    await expect(page.locator('input[type="number"]').nth(1)).toHaveValue('95')
+    await expect(page.locator('input[inputmode="decimal"]').nth(1)).toHaveValue('95,00')
     await expect(page.locator('input[value="Bremsbelag"]')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -205,7 +210,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('5')
+    await page.locator('input[inputmode="decimal"]').first().fill('5')
     await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
     await testInfo.attach('sales-order-detail-invoice-confirm-after-edit-de-375', {
       body: await page.screenshot(),
@@ -232,7 +237,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('4')
+    await page.locator('input[inputmode="decimal"]').first().fill('4')
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.createInvoice"]')).click()
     await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.detail.createInvoiceDraftConfirm)
@@ -254,7 +259,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     )
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.locator('input[type="number"]').first().fill('6')
+    await page.locator('input[inputmode="decimal"]').first().fill('6')
     await page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
 
     await expect.poll(() => patches.length).toBe(1)
@@ -271,7 +276,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByTestId('sales-order-locked-notice')).toContainText(deSales.orders.detail.lockedTitle)
-    await expect(page.locator('input[type="number"]')).toHaveCount(0)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(0)
     await expect(page.getByText('Bremsscheibe')).toBeVisible()
     await page.getByRole('button', { name: deSales.orders.detail.lockedAria }).click()
     await expect(page.getByText(deSales.orders.detail.lockedHint).last()).toBeVisible()
@@ -301,5 +306,194 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+const leave = deSales.orders.detail.leave
+const stayLabel = deSales.orders.detail.leave.stay
+const discardLabel = deSales.orders.detail.leave.discard
+const quantityMissing = leave.line.replace('{{line}}', '2').replace('{{reason}}', leave.quantityMissing)
+
+/** Order list and detail with two lines; the order is opened from the list so that browser back has a target. */
+async function openOrderFromList(page: Page, options: { patches: Patch[]; failPatch?: () => boolean }) {
+  const lines = [line('line-1', 'Bremsscheibe', 1, 80), line('line-2', 'Bremsbelag', 2, 30)]
+  await mockOrder(page, { overrides: { status: 'DRAFT' }, lines, ...options })
+  const listed = createMockSalesOrder({ id: ORDER_ID, status: 'DRAFT' })
+  await mockCursorList(page, { path: '/api/sales-orders', rows: [listed] })
+  await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+  await page.getByRole('button', { name: new RegExp(listed.order_number) }).click()
+  await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+}
+
+const clickMenuCustomers = async (page: Page) => {
+  await page.getByRole('button', { name: deNav.phoneNav.more }).click()
+  await page.getByRole('link', { name: deNav.modules.customers }).first().click()
+}
+
+/** A changed price on line 1 and an emptied quantity on line 2: nothing can be saved. */
+async function makeUnsaveable(page: Page) {
+  await page.locator('#line-1-quantity').fill('')
+  await page.locator('#line-0-price').fill('99')
+}
+
+test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
+  test.use({ viewport: PHONE })
+
+  test('menu click with an invalid quantity asks, stay jumps to the field', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await openOrderFromList(page, { patches })
+    await makeUnsaveable(page)
+
+    await clickMenuCustomers(page)
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(leave.title)
+    await expect(dialog).toContainText(quantityMissing)
+    for (const name of [stayLabel, discardLabel]) {
+      expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('sales-order-detail-leave-invalid-menu-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('button', { name: stayLabel }).click()
+    const quantity = page.locator('#line-1-quantity')
+    await expect(quantity).toBeFocused()
+    await expect(quantity).toHaveValue('')
+    // Focused is not visible: the field must sit above the bottom navigation that covers the viewport edge.
+    const field = (await quantity.boundingBox())!
+    const nav = (await page.getByRole('navigation', { name: deNav.phoneNav.aria }).boundingBox())!
+    expect(field.y).toBeGreaterThanOrEqual(0)
+    expect(field.y + field.height).toBeLessThanOrEqual(nav.y)
+    await expect(page.locator('#line-0-price')).toHaveValue('99,00')
+    await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
+    expect(patches).toHaveLength(0)
+    await testInfo.attach('sales-order-detail-leave-stay-focus-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('back arrow asks, discard leaves without saving', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await openOrderFromList(page, { patches })
+    await makeUnsaveable(page)
+
+    await page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
+    await expect(page.getByRole('alertdialog')).toContainText(quantityMissing)
+    await testInfo.attach('sales-order-detail-leave-back-arrow-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: discardLabel }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(patches).toHaveLength(0)
+    expect(errors).toEqual([])
+  })
+
+  test('browser back asks and goes back after discard', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await openOrderFromList(page, { patches })
+    await makeUnsaveable(page)
+
+    await page.goBack()
+    await expect(page.getByRole('alertdialog')).toContainText(quantityMissing)
+    await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
+    await testInfo.attach('sales-order-detail-leave-browser-back-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: discardLabel }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    expect(patches).toHaveLength(0)
+    expect(errors).toEqual([])
+  })
+
+  test('Cmd+K navigation asks', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await openOrderFromList(page, { patches })
+    await makeUnsaveable(page)
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option', { name: new RegExp(deNav.modules.customers) }).first().click()
+    await expect(page.getByRole('alertdialog')).toContainText(quantityMissing)
+    await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
+    await testInfo.attach('sales-order-detail-leave-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('no question without a change, or when the pending change can be saved', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const errors = collectErrors(page)
+    await openOrderFromList(page, { patches })
+
+    await page.getByRole('link', { name: deSales.orders.detail.backAria }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(patches).toHaveLength(0)
+
+    await page.goBack()
+    await page.locator('#line-0-price').fill('99')
+    await page.goBack()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(patches).toHaveLength(1)
+    expect(patches[0].items[0]).toMatchObject({ id: 'line-1', unit_price: 99 })
+    await testInfo.attach('sales-order-detail-leave-no-question-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+
+  test('server error: menu click asks, the input stays and saves again', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    let failing = true
+    await openOrderFromList(page, { patches, failPatch: () => failing })
+    await page.locator('#line-0-price').fill('99')
+
+    await clickMenuCustomers(page)
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(leave.saveFailed)
+    await testInfo.attach('sales-order-detail-leave-save-failed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('button', { name: stayLabel }).click()
+    await expect(page.locator('#line-0-price')).toHaveValue('99,00')
+    const retry = page.getByRole('button', { name: deSales.orders.detail.retrySave })
+    await expect(retry).toBeVisible()
+    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-detail-save-retry-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    failing = false
+    await retry.click()
+    await expect(page.locator('span', { hasText: deCommon.documentSave.saved })).toBeVisible()
+    await expect(retry).toHaveCount(0)
+    expect(patches[patches.length - 1].items[0]).toMatchObject({ id: 'line-1', unit_price: 99 })
+    await testInfo.attach('sales-order-detail-save-retried-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await clickMenuCustomers(page)
+    await expect(page).toHaveURL(/\/customers$/)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })
 })

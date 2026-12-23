@@ -33,7 +33,26 @@ const ORDERS = [
   }),
 ]
 
-async function openBoard(page: Page, path = '/workshop/board') {
+const PARTS_ORDERS = [
+  order('p1', 'WO-2026-0004', 'Pichler', 'W-90UA', { partsStatus: 'WAITING' }),
+  order('p2', 'WO-2026-0075', 'Huber', 'S-77XY', {
+    partsStatus: 'READY',
+    tasks: [
+      {
+        id: 't-p2',
+        title: 'Bremsen',
+        status: 'PAUSED',
+        pauseReason: 'WAITING_PARTS',
+        mechanicId: 'mech-1',
+        lineItems: [],
+      },
+    ],
+  }),
+  order('p3', 'WO-2026-0071', 'Wagner', 'L-5CD', { partsStatus: 'SHORTAGE' }),
+  order('p4', 'WO-2026-0001', 'Mustermann', 'W-12345AB', { partsStatus: 'READY' }),
+]
+
+async function openBoard(page: Page, path = '/workshop/board', orders = ORDERS) {
   const errors = trackErrors(page)
   for (const url of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(url), (route) =>
@@ -51,10 +70,10 @@ async function openBoard(page: Page, path = '/workshop/board') {
     }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: ORDERS }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: orders }) }),
   )
   await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate(path)
-  await expect(page.getByTestId('workshop-order-card-o4')).toBeVisible()
+  await expect(page.getByTestId(`workshop-order-card-${orders[0].id}`)).toBeVisible()
   return errors
 }
 
@@ -133,5 +152,64 @@ test.describe('Workshop board search', () => {
     await expect(card(page, 'o1')).toBeVisible()
     await expect(card(page, 'o1')).not.toHaveAttribute('data-search-match')
     expect(errors).toEqual([])
+  })
+
+  async function expectCardsInOrder(page: Page, column: string, ids: string[]) {
+    const cards = page.getByTestId(column).getByTestId(/^workshop-order-card-/)
+    await expect(cards).toHaveCount(ids.length)
+    for (const [index, id] of ids.entries()) {
+      await expect(cards.nth(index)).toHaveAttribute('data-testid', `workshop-order-card-${id}`)
+    }
+  }
+
+  /** The filter keeps all three parts cases and drops the ready order. */
+  async function expectPartsMatches(page: Page) {
+    await expect(card(page, 'p4')).toHaveCount(0)
+    await expect(page.getByTestId('board-search-result')).toHaveText('3 Treffer')
+  }
+
+  // Tall viewports and lane screenshots: the evidence has to show the count and all three cards.
+  for (const width of [1280, 375]) {
+    test(`WHEN parts waiting is on THEN all three cases show, missing first (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 1600 })
+      const errors = await openBoard(page, '/workshop/board?view=mechanic', PARTS_ORDERS)
+      await page.getByRole('button', { name: search.partsWaiting }).click()
+      // Missing parts first, then paused for parts, then not picked.
+      await expectCardsInOrder(page, 'board-column-mech-1', ['p3', 'p2', 'p1'])
+      await expectPartsMatches(page)
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+      await testInfo.attach(`board-filter-parts-waiting-de-${width}`, {
+        body: await page.getByTestId('board-column-mech-1').screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the status view is filtered THEN "Wartet" holds missing and paused parts, unpicked stay in intake', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1920, height: 1200 })
+    const errors = await openBoard(page, '/workshop/board?view=status&parts=waiting', PARTS_ORDERS)
+    await expectCardsInOrder(page, 'board-column-waiting', ['p3', 'p2'])
+    await expectCardsInOrder(page, 'board-column-intake', ['p1'])
+    await expectPartsMatches(page)
+    await expect(page.getByTestId('board-column-waiting').getByTestId('board-lane-count')).toHaveText('2')
+    expect(errors).toEqual([])
+    await testInfo.attach('board-status-parts-waiting-de-1920', {
+      body: await page.getByTestId('board-column-waiting').screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN all parts are ready THEN the parts filter says "Keine Treffer"', async ({ page }, testInfo) => {
+    const ready = [order('p4', 'WO-2026-0001', 'Mustermann', 'W-12345AB', { partsStatus: 'READY' })]
+    const errors = await openBoard(page, '/workshop/board?view=mechanic', ready)
+    await page.getByRole('button', { name: search.partsWaiting }).click()
+    await expect(page.getByTestId('board-search-result')).toHaveText(search.noMatches)
+    await expect(card(page, 'p4')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('board-filter-parts-waiting-empty-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })

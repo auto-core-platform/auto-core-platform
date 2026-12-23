@@ -8,6 +8,7 @@ import {
 
 type VehicleWithPickerlFields = {
   first_registration_date?: Date | string | null;
+  pickerl_annual?: boolean;
   inspection_records?: PickerlRecordSourceRow[];
   pickerl_barriers?: PickerlBarrierFlags;
 };
@@ -35,7 +36,10 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
   );
   const latestRecord = orderedRecords[orderedRecords.length - 1];
   const base = computePickerlDue(
-    { first_registration_date: vehicle.first_registration_date },
+    {
+      first_registration_date: vehicle.first_registration_date,
+      pickerl_annual: vehicle.pickerl_annual,
+    },
     selection.records,
     onDate,
   );
@@ -50,6 +54,8 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
         : null,
       orderedRecords,
       onDate,
+      null,
+      vehicle.pickerl_annual,
     ),
   };
   return {

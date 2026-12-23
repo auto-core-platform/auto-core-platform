@@ -667,6 +667,57 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       timeStyle: 'short',
     }).format(other.start);
     expect(mail.body).toContain(newTime);
+    // AUT-3791: the requested start survives, and subject and text name it next to the new one.
+    expect(stored.requested_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    const when = (date: Date) =>
+      new Intl.DateTimeFormat('de-AT', {
+        timeZone: 'Europe/Vienna',
+        dateStyle: 'full',
+        timeStyle: 'short',
+      }).format(date);
+    for (const value of [mail.subject, mail.body]) {
+      expect(value).toContain(when(window.start));
+      expect(value).toContain(when(other.start));
+    }
+    expect(mail.body).toContain('nicht möglich');
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/online-booking/requests/history?q=${encodeURIComponent(stored.email)}`,
+      )
+      .set(headers(salesToken))
+      .expect(200);
+    expect(
+      (history.body as { items: Array<{ id: string }> }).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id,
+        slotStartAt: other.start.toISOString(),
+        requestedStartAt: window.start.toISOString(),
+      }),
+    );
+  });
+
+  it('AUT-3791: WHEN the advisor picks the requested time again THEN the ordinary confirmation goes out and no requested start is stored', async () => {
+    const { id, window } = await heldRequest();
+
+    await post(salesToken, `${id}/accept`, {
+      bayId: await createBay(`Same time ${randomUUID()}`),
+      scheduledStartAt: window.start.toISOString(),
+      scheduledEndAt: window.end.toISOString(),
+    }).expect(200);
+
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.requested_start_at).toBeNull();
+    const mail = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    expect(mail.subject).toContain('Terminbestätigung');
+    expect(mail.body).toContain('ist bestätigt');
+    expect(mail.body).not.toContain('nicht möglich');
   });
 
   it('AUT-1887: WHEN the chosen slot is occupied THEN accept answers 409 with the slot-taken code, creates no order and the request stays HELD on its original slot', async () => {
@@ -1446,6 +1497,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     plateNormalized: string,
     status: WorkshopOrderStatus = 'SCHEDULED',
     withStart = true,
+    startAt?: Date,
   ) {
     const customer = await prisma.customer.create({
       data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Mustermann' },
@@ -1461,7 +1513,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         plate_normalized: plateNormalized,
       },
     });
-    const start = nextWindow().start;
+    const start = startAt ?? nextWindow().start;
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -1482,25 +1534,33 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     });
   }
 
-  it('AUT-1890: WHEN the plate has a live order THEN the list names it, and accept without attach still answers 409 VEHICLE_HAS_ACTIVE_ORDER', async () => {
-    const plate = `A${randomUUID().slice(0, 6).toUpperCase()}`;
-    const order = await liveOrderFor(plate);
-    const { id } = await heldRequest({ plateNormalized: plate });
-    const free = await heldRequest();
-
+  /** The `openOrder` of each request as the staff list shows it. */
+  async function listedOpenOrders(): Promise<Map<string, unknown>> {
     const list = await request(app.getHttpServer())
       .get('/api/online-booking/requests')
       .set(headers(salesToken))
       .expect(200);
-    const items = (
-      list.body as { items: Array<{ id: string; openOrder: unknown }> }
-    ).items;
-    expect(items.find((item) => item.id === id)?.openOrder).toEqual({
+    const { items } = list.body as {
+      items: Array<{ id: string; openOrder: unknown }>;
+    };
+    return new Map(items.map((item) => [item.id, item.openOrder]));
+  }
+
+  it('AUT-1890: WHEN the plate has a live order THEN the list names it, and accept without attach still answers 409 VEHICLE_HAS_ACTIVE_ORDER', async () => {
+    const plate = `A${randomUUID().slice(0, 6).toUpperCase()}`;
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+    // AUT-3776: only an order on the requested day blocks a second one.
+    const order = await liveOrderFor(plate, 'SCHEDULED', true, window.start);
+    const free = await heldRequest();
+
+    const openOrders = await listedOpenOrders();
+    expect(openOrders.get(id)).toEqual({
       id: order.id,
       orderNumber: order.order_number,
       scheduledStartAt: order.scheduled_start_at?.toISOString(),
+      separateAllowed: false,
     });
-    expect(items.find((item) => item.id === free.id)?.openOrder).toBeNull();
+    expect(openOrders.get(free.id)).toBeNull();
 
     const res = await post(salesToken, `${id}/accept`, {
       customerId: order.customer_id,
@@ -1511,6 +1571,39 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderId: order.id,
     });
     await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-3776: WHEN the car is in the shop today and the request is for another day THEN the card names the order and accept books a second appointment', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate, 'INTAKE', false);
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+
+    const openOrders = await listedOpenOrders();
+    expect(openOrders.get(id)).toEqual({
+      id: order.id,
+      orderNumber: order.order_number,
+      scheduledStartAt: null,
+      separateAllowed: true,
+    });
+
+    const res = await post(salesToken, `${id}/accept`, {
+      customerId: order.customer_id,
+      vehicleId: order.vehicle_id,
+    }).expect(200);
+    const orders = await prisma.workshopOrder.findMany({
+      where: { tenant_id: tenantId, vehicle_id: order.vehicle_id },
+      select: { id: true, status: true, scheduled_start_at: true },
+    });
+    expect(orders).toHaveLength(2);
+    expect(orders.find((row) => row.id === order.id)?.status).toBe('INTAKE');
+    const second = orders.find(
+      (row) => row.id === (res.body as { orderId: string }).orderId,
+    );
+    expect(second?.status).toBe('SCHEDULED');
+    expect(second?.scheduled_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    await expectStatus(id, 'ACCEPTED');
   });
 
   it('AUT-1890: WHEN an advisor attaches the request to the live order THEN it is ACCEPTED, no second order exists, the wish is in the notes, the hold is released and the mail names the order appointment', async () => {
@@ -1536,9 +1629,14 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const stored = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: order.id, tenant_id: tenantId },
     });
+    const asked = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    // AUT-3778: the name and number differ from the order's customer, so the note carries them.
     expect(stored.notes).toBe(
-      'Existing note\nOnline-Buchungsanfrage: Hour: Brake noise',
+      `Existing note\nOnline-Buchungsanfrage: Hour: Brake noise · Angefragt von Erika Beispiel · ${asked.phone}`,
     );
+    expect(stored.callback_phone).toBe(asked.phone);
     expect(await holdsOnBay(window)).toBe(0);
     // AUT-2713: the order keeps its appointment, the order id is stored on the request, and the unique order link stays empty.
     expect(stored.scheduled_start_at?.toISOString()).toBe(
@@ -1566,7 +1664,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
     });
-    // The mail names the appointment of the existing order, not the requested slot.
+    // AUT-3777: the order's appointment and the type, and the requested slot only as dropped.
     const when = (date: Date | null) =>
       new Intl.DateTimeFormat('de-AT', {
         timeZone: 'Europe/Vienna',
@@ -1576,15 +1674,53 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.scheduled_start_at?.toISOString()).not.toBe(
       window.start.toISOString(),
     );
-    expect(outbox.body).toContain(when(order.scheduled_start_at));
-    expect(outbox.body).not.toContain(when(window.start));
-    expect(outbox.subject).toContain(when(order.scheduled_start_at));
+    expect(outbox.body).toContain(
+      `Wir erledigen Hour bei Ihrem Termin am ${when(order.scheduled_start_at)} mit. Ihr Wunschtermin am ${when(window.start)} entfällt.`,
+    );
+    expect(outbox.subject).not.toContain('Terminbestätigung');
   });
 
-  it('AUT-1890: WHEN the live order has no appointment (INTAKE) THEN attach still confirms by mail, without a time', async () => {
+  it('AUT-3777: WHEN attach also carries another slot THEN the mail still names the slot the customer asked for as dropped', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    const { id, window } = await heldRequest({ plateNormalized: plate });
+    const other = nextWindow();
+
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+      scheduledStartAt: other.start.toISOString(),
+      scheduledEndAt: other.end.toISOString(),
+    }).expect(200);
+    const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    const when = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(window.start);
+    expect(outbox.body).toContain(`Ihr Wunschtermin am ${when} entfällt.`);
+    // AUT-3791: "Erledigt" names only the wish, never the other slot the customer did not ask for.
+    const history = await request(app.getHttpServer())
+      .get(`/api/online-booking/requests/history?q=${plate}`)
+      .set(headers(salesToken))
+      .expect(200);
+    expect(
+      (history.body as { items: Array<{ id: string }> }).items,
+    ).toContainEqual(
+      expect.objectContaining({
+        id,
+        attached: true,
+        slotStartAt: window.start.toISOString(),
+        requestedStartAt: null,
+      }),
+    );
+  });
+
+  it('AUT-1890/AUT-3777: WHEN the live order has no appointment (INTAKE) THEN the mail says the time is still to be agreed and drops the wish', async () => {
     const plate = `F${randomUUID().slice(0, 6).toUpperCase()}`;
     const order = await liveOrderFor(plate, 'INTAKE', false);
-    const { id } = await heldRequest({ plateNormalized: plate });
+    const { id, window } = await heldRequest({ plateNormalized: plate });
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
@@ -1593,8 +1729,13 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
     });
-    expect(outbox.body).toContain('bestehenden Auftrag');
-    expect(outbox.body).not.toMatch(/\d{2}:\d{2}/);
+    expect(outbox.body).toContain('Den Termin stimmen wir mit Ihnen ab.');
+    const wish = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(window.start);
+    expect(outbox.body).toContain(`Ihr Wunschtermin am ${wish} entfällt.`);
     expect(outbox.subject).not.toMatch(/\d{2}:\d{2}/);
   });
 
@@ -1624,6 +1765,106 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       403,
     );
     await expectStatus(id, 'HELD');
+  });
+
+  /** AUT-3778: a returning customer with an old number who books with a new one. */
+  async function returningCustomer(firstName = 'Erika') {
+    const { id } = await heldRequest({ phone: '+43 699 11122233' });
+    const customer = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: firstName,
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+        phone: '0664 7654321',
+      }),
+    });
+    const stored = () =>
+      prisma.customer.findFirstOrThrow({
+        where: { id: customer.id, tenant_id: tenantId },
+      });
+    return { id, customer, stored };
+  }
+
+  const orderDetail = async (orderId: string) =>
+    (
+      await request(app.getHttpServer())
+        .get(`/api/workshop/orders/${orderId}`)
+        .set(headers(salesToken))
+        .expect(200)
+    ).body as {
+      callback_phone: string | null;
+      onlineBookingRequest: { requester: object | null };
+    };
+
+  it('AUT-3778: WHEN a known customer books with a new number THEN the order carries it as callback number and shows the requester, and the customer record stays', async () => {
+    const { id, stored } = await returningCustomer('Petra');
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+
+    const detail = await orderDetail((res.body as { orderId: string }).orderId);
+    expect(detail.callback_phone).toBe('+43 699 11122233');
+    expect(detail.onlineBookingRequest.requester).toEqual({
+      name: 'Erika Beispiel',
+      phone: '+43 699 11122233',
+    });
+    expect((await stored()).phone).toBe('0664 7654321');
+  });
+
+  it('AUT-3778: WHEN the advisor ticks save number THEN the customer phone and its search digits change with an audit entry', async () => {
+    const { id, customer, stored } = await returningCustomer();
+
+    await post(salesToken, `${id}/accept`, {
+      savePhoneToCustomer: true,
+    }).expect(200);
+
+    expect(await stored()).toMatchObject({
+      phone: '+43 699 11122233',
+      phone_digits: '069911122233',
+    });
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Customer',
+        entity_id: customer.id,
+      },
+    });
+    // The audit log masks the number itself.
+    expect(audit).toMatchObject({ action: 'UPDATE' });
+  });
+
+  it('AUT-3778 role matrix: WHEN a mechanic sends save number THEN 403 and the customer phone stays', async () => {
+    const { id, stored } = await returningCustomer();
+
+    await post(techToken, `${id}/accept`, { savePhoneToCustomer: true }).expect(
+      403,
+    );
+
+    expect((await stored()).phone).toBe('0664 7654321');
+    await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-3778: WHEN attaching to an order with a callback number THEN it is kept and the new number is in the note', async () => {
+    const plate = `G${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    await prisma.workshopOrder.updateMany({
+      where: { id: order.id, tenant_id: tenantId },
+      data: { callback_phone: '0660 1112223' },
+    });
+    const { id } = await heldRequest({
+      plateNormalized: plate,
+      phone: '+43 699 11122233',
+    });
+
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(200);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: order.id, tenant_id: tenantId },
+    });
+    expect(stored.callback_phone).toBe('0660 1112223');
+    expect(stored.notes).toContain('+43 699 11122233');
   });
 
   it('Anti-criterion: the decision and expiry services call no mail provider directly', () => {

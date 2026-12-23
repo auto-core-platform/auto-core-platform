@@ -89,6 +89,9 @@ function buildTransactionClient() {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    stockTransferLine: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 }
 
@@ -289,7 +292,10 @@ describe('PartsRequisitionService', () => {
     tx.partsReservation.findMany
       .mockResolvedValueOnce([stagedReservation])
       .mockResolvedValueOnce([
-        { quantity_consumed: new Prisma.Decimal('1.5') },
+        {
+          quantity_consumed: new Prisma.Decimal('1.5'),
+          quantity_staged: new Prisma.Decimal('0'),
+        },
       ]);
     tx.partsReservation.updateMany.mockResolvedValue({ count: 1 });
 

@@ -59,6 +59,7 @@ import {
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
 import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -106,7 +107,11 @@ async function queryTenantCustomers(
     tenant_id: tenantId,
   };
   const [data, total] = await Promise.all([
-    prisma.customer.findMany({ ...params, where }),
+    prisma.customer.findMany({
+      ...params,
+      where,
+      orderBy: withIdTieBreak(params.orderBy),
+    }),
     prisma.customer.count({ where }),
   ]);
   return {

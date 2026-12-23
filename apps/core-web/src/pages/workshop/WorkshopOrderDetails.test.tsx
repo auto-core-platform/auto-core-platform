@@ -719,6 +719,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
@@ -758,6 +759,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenLastCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
           handover: "ALL",
         });
       });
@@ -880,6 +882,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: null,
+          expectedMechanicId: "mech-1",
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianUnassigned);
@@ -1187,7 +1190,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getAllByText("75%")[0]).toBeInTheDocument();
     });
 
-    it("renders fallback dashes when odometer and fuel_level are missing", () => {
+    it("shows Nicht gesetzt when odometer and fuel_level are missing", () => {
       setupDefaultMocks({
         ...baseOrder,
         odometer: undefined,
@@ -1195,8 +1198,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const dashElements = screen.getAllByText(deCommon.placeholders.missing);
-      expect(dashElements.length).toBeGreaterThanOrEqual(2);
+      for (const field of ["odometer", "fuelLevel"]) {
+        expect(screen.getByTestId(`order-intake-value-${field}`)).toHaveTextContent("Nicht gesetzt");
+      }
     });
 
     it("renders VIN and plate as N/A when missing", () => {

@@ -14,17 +14,30 @@ export type PublicBookingAltchaChallenge = Schemas['AltchaChallengeResponseDto']
 export type PublicBookingSubmitBody = Schemas['SubmitBookingRequestDto']
 export type PublicBookingHold = Schemas['BookingHoldResponseDto']
 
+export type PublicBookingFieldIssue = { field: string; code: string }
+
 /** A failed public call. `status` is 0 when the request never reached the server. */
 export class PublicBookingError extends Error {
   readonly status: number
   readonly code: string | null
 
-  constructor(status: number, code: string | null) {
+  /** The fields a 400 rejected (`field_issues`); empty for every other failure. */
+  readonly fieldIssues: PublicBookingFieldIssue[]
+
+  constructor(status: number, code: string | null, fieldIssues: PublicBookingFieldIssue[] = []) {
     super(code ?? `HTTP ${status}`)
     this.name = 'PublicBookingError'
     this.status = status
     this.code = code
+    this.fieldIssues = fieldIssues
   }
+}
+
+function fieldIssuesOf(value: unknown): PublicBookingFieldIssue[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (row): row is PublicBookingFieldIssue => typeof row?.field === 'string' && typeof row?.code === 'string',
+  )
 }
 
 const NO_SIDE_CHANNEL_INIT: RequestInit = {
@@ -47,8 +60,10 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as {
       code?: unknown
+      field_issues?: unknown
     }
-    throw new PublicBookingError(response.status, typeof payload.code === 'string' ? payload.code : null)
+    const code = typeof payload.code === 'string' ? payload.code : null
+    throw new PublicBookingError(response.status, code, fieldIssuesOf(payload.field_issues))
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
