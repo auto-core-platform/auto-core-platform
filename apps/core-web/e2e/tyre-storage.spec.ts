@@ -482,7 +482,7 @@ test.describe('Reifenlager', () => {
         await expect(dialog.getByText(reminder.reasons.HAS_APPOINTMENT.replace('{{date}}', '14.12.2026'))).toBeVisible()
         await expect(dialog.getByText(reminder.reasons.CUSTOMER_BLOCKED)).toBeVisible()
         await expect(dialog.getByText(reminder.reasons.RECENTLY_REMINDED.replace('{{date}}', '09.12.2026'))).toBeVisible()
-        await expect(dialog.getByText(/W-2B \(Kennzeichen/)).toBeVisible()
+        await expect(dialog.getByText('Winterräder W-2B (Kennzeichen W-2B)')).toBeVisible()
         await expectNoPageScroll(page)
         await testInfo.attach(`tyre-reminder-skip-reasons-de-${width}`, {
           body: await page.screenshot(),
