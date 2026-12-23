@@ -1,0 +1,4 @@
+project_id                     = "your-project"
+deployment_environment         = "staging"
+container_image                = "europe-west3-docker.pkg.dev/your-project/your-repo/einvoice-validator:tag"
+core_api_service_account_email = "core-api@your-project.iam.gserviceaccount.com"
