@@ -18,7 +18,7 @@ async function fetchBillingPreview(orderId: string): Promise<WorkshopBillingPrev
  */
 export function useWorkshopBillingPreview(orderId: string, signature: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...workshopKeys.detail(orderId), 'billing-preview', signature],
+    queryKey: workshopKeys.billingPreview(orderId, signature),
     queryFn: () => fetchBillingPreview(orderId),
     enabled: enabled && !!orderId,
     refetchOnMount: 'always',

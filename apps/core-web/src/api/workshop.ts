@@ -77,6 +77,8 @@ export const workshopKeys = {
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  billingPreview: (id: string, signature: string) =>
+    [...workshopKeys.detail(id), 'billing-preview', signature] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
