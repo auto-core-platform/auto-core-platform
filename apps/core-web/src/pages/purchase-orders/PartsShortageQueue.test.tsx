@@ -300,6 +300,32 @@ describe('PartsShortageQueue', () => {
     )
   })
 
+  it('keeps the rows, the vendor and the edited cost when a re-read fails (AUT-2783)', async () => {
+    setShortages({ data: [brakePads] })
+    const view = renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
+
+    setShortages({ data: [brakePads], error: new Error('502') })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument()
+    expect(screen.getByTestId('shortage-row')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveTextContent('Teile Nord')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('45')
+  })
+
+  it('shows the load error when nothing is loaded', () => {
+    setShortages({ error: new Error('502') })
+    renderPage()
+    expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
+  })
+
   describe('free stock and open orders (AUT-2763)', () => {
     const stocked: PartsShortage = {
       ...brakePads,

@@ -34,7 +34,8 @@ export default function PartsShortageQueue() {
           <span className="sr-only">{t('shared.loading')}</span>
           <Skeleton className="h-32 w-full" />
         </div>
-      ) : shortages.error ? (
+      ) : shortages.error && !shortages.data ? (
+        // A failed re-read keeps the loaded list, and with it the vendor, costs and ticks the user entered.
         <Empty>
           <EmptyDescription>{t('shortages.loadFailed')}</EmptyDescription>
         </Empty>
