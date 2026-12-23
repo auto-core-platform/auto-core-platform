@@ -65,6 +65,25 @@ function EmployeeEvidenceSection({ employeeId, visible }: { employeeId: string; 
   )
 }
 
+function EmployeeProductivityDetailSection({
+  employeeId,
+  canEdit,
+  dirty,
+  onDirtyChange,
+}: {
+  employeeId: string
+  canEdit: boolean
+  dirty: boolean
+  onDirtyChange: (dirty: boolean) => void
+}) {
+  const { t } = useTranslation('hr')
+  return (
+    <EmployeeDetailSection id='productivity' title={t('employees.detailSheet.sections.productivity')} dirty={dirty} lazy>
+      <EmployeeProductivitySection key={employeeId} employeeId={employeeId} canEdit={canEdit} onDirtyChange={onDirtyChange} />
+    </EmployeeDetailSection>
+  )
+}
+
 type SectionProps = Omit<EmployeeDetailSheetProps, 'open' | 'onOpenChange' | 'employee'>
 
 function EmployeeDetailSections({
@@ -115,19 +134,12 @@ function EmployeeDetailSections({
         />
       </EmployeeDetailSection>
 
-      <EmployeeDetailSection
-        id='productivity'
-        title={t('employees.detailSheet.sections.productivity')}
+      <EmployeeProductivityDetailSection
+        employeeId={employee.id}
+        canEdit={canEditMaster}
         dirty={dirty.productivity}
-        lazy
-      >
-        <EmployeeProductivitySection
-          key={employee.id}
-          employeeId={employee.id}
-          canEdit={canEditMaster}
-          onDirtyChange={onProductivityDirty}
-        />
-      </EmployeeDetailSection>
+        onDirtyChange={onProductivityDirty}
+      />
 
       <EmployeeDetailSection
         id='schedule'

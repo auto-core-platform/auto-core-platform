@@ -172,6 +172,7 @@ export function useEmployeeProductivity(id: string) {
 export function useSetEmployeeProductivity(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['employees', 'productivity', 'set'],
     mutationFn: (payload: SetEmployeeProductivityPayload) =>
       fetchJsonWithAuth<EmployeeProductivity>(`/api/employees/${id}/productivity`, 'Failed to save productivity', {
         method: 'PUT',

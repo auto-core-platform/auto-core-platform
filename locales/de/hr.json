@@ -186,7 +186,7 @@
     "productivity": {
       "current": "Heute produktiv: {{percent}} %",
       "hintLabel": "Hinweis zum Produktivanteil",
-      "hint": "Nur der produktive Anteil zählt als verfügbare Werkstattzeit. Vorbelegt: Mechaniker 100 %, Lehrling 50 %, sonst 0 %.",
+      "shareHint": "Nur der produktive Anteil zählt als verfügbare Werkstattzeit. Vorbelegt: Mechaniker 100 %, Lehrling 50 %, sonst 0 %.",
       "percent": "Anteil (%)",
       "effectiveFrom": "Gültig ab",
       "save": "Anteil speichern",

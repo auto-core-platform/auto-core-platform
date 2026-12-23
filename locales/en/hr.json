@@ -186,7 +186,7 @@
     "productivity": {
       "current": "Productive today: {{percent}} %",
       "hintLabel": "About the productive share",
-      "hint": "Only the productive share counts as available workshop time. Preset: mechanic 100 %, apprentice 50 %, others 0 %.",
+      "shareHint": "Only the productive share counts as available workshop time. Preset: mechanic 100 %, apprentice 50 %, others 0 %.",
       "percent": "Share (%)",
       "effectiveFrom": "Valid from",
       "save": "Save share",

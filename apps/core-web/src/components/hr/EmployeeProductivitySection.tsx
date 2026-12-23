@@ -50,7 +50,7 @@ export function EmployeeProductivitySection({ employeeId, canEdit, onDirtyChange
         <p className='text-sm font-medium' data-testid='employee-productivity-current'>
           {t('employees.productivity.current', { percent: query.data.currentPercent })}
         </p>
-        <InfoHint label={t('employees.productivity.hintLabel')}>{t('employees.productivity.hint')}</InfoHint>
+        <InfoHint label={t('employees.productivity.hintLabel')}>{t('employees.productivity.shareHint')}</InfoHint>
       </div>
       {canEdit ? (
         <ProductivityForm

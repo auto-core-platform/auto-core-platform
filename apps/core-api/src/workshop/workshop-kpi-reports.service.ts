@@ -20,23 +20,21 @@ import {
   type ProductivityRecord,
   type ProductivityState,
 } from '../employee/employee-productivity.js';
+import {
+  addAvailableMinutes,
+  type AvailabilityTarget,
+} from './workshop-kpi-availability.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
 import {
   dateOnly,
   effectiveEndDate,
-  availableMinutesOnDate,
   formatAsOf,
   siteAsOf,
-  type AsOf,
-  leaveMinutesByEmployeeDate,
-  resolveSchedule,
 } from './workshop-kpi-schedule.js';
 import {
-  attendanceForDay,
   buildAttendanceIndex,
   loadKpiAttendanceEvents,
   type KpiAttendanceEvent,
-  type KpiAttendanceIndex,
 } from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
@@ -52,10 +50,7 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
-import {
-  lastClockedDatesByEmployee,
-  targetDatesFor,
-} from './workshop-kpi-target-dates.js';
+import { lastClockedDatesByEmployee } from './workshop-kpi-target-dates.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
@@ -470,116 +465,16 @@ function unassignedFor(
   return cell;
 }
 
-function addAttendance(
-  accumulator: MetricAccumulator,
-  attendance: KpiAttendanceIndex | null,
-  employeeId: string,
-  date: string,
-  availableMinutes: number,
-  leaveMinutes: number | undefined,
-  productivePercent: number,
-): void {
-  if (!attendance) return;
-  const day = attendanceForDay(
-    attendance,
-    employeeId,
-    date,
-    availableMinutes,
-    leaveMinutes,
-  );
-  accumulator.attendedMinutes += day.attendedMinutes;
-  accumulator.productiveAttendedMinutes +=
-    (day.attendedMinutes * productivePercent) / 100;
-  accumulator.missingAttendanceDays += day.missing ? 1 : 0;
-}
-
-type AvailabilityContext = {
-  buckets: ReportBuckets;
-  data: Pick<
-    ReportData,
-    'employees' | 'schedules' | 'leaveRequests' | 'holidays'
-  >;
-  leaveAllocations: Map<string, number>;
-  attendance: KpiAttendanceIndex | null;
-  asOf: AsOf;
-};
-
-/** One employee day at the report site; true when a productive day has no site in the schedule. */
-function addAvailableDay(
-  context: AvailabilityContext,
-  employee: { id: string; name: string },
-  date: string,
-): boolean {
-  const { buckets, data, asOf } = context;
-  const percent = stateOn(buckets, employee.id, date)?.productive_percent ?? 0;
-  if (percent === 0) return false;
-  const schedule = resolveSchedule(data.schedules, employee.id, date);
-  if (!schedule?.site_id) return true;
-  const siteId = buckets.query.siteId;
-  if (schedule.site_id !== siteId) return false;
-  buckets.reportMechanicIds.add(employee.id);
-  const leaveMinutes = context.leaveAllocations.get(
-    `${employee.id}:${siteId}:${date}`,
-  );
-  const scheduledMinutes = availableMinutesOnDate(
-    employee.name,
-    schedule,
-    date,
-    leaveMinutes,
-    data.holidays,
-    asOf,
-  );
-  const accumulator = bucketFor(
-    buckets,
-    employee.id,
-    periodForDate(buckets.query, date),
-  );
-  if (!accumulator) return false;
-  accumulator.availableMinutes += Math.round(
-    (scheduledMinutes * percent) / 100,
-  );
-  addAttendance(
-    accumulator,
-    context.attendance,
-    employee.id,
-    date,
-    scheduledMinutes,
-    leaveMinutes,
-    percent,
-  );
-  return false;
-}
-
-/** Adds the productive share of scheduled time at the site; returns productive employees without a site on some day. */
-function addAvailableMinutes(
-  buckets: ReportBuckets,
-  data: AvailabilityContext['data'],
-  dates: string[],
-  attendance: KpiAttendanceIndex | null,
-  lastClockedDates: ReadonlyMap<string, string>,
-  asOf: AsOf,
-): Set<string> {
-  const context: AvailabilityContext = {
-    buckets,
-    data,
-    leaveAllocations: leaveMinutesByEmployeeDate(
-      data.leaveRequests,
-      data.schedules,
-    ),
-    attendance,
-    asOf,
+/** Where the availability of one employee day is booked in these buckets. */
+function availabilityTarget(buckets: ReportBuckets): AvailabilityTarget {
+  return {
+    siteId: buckets.query.siteId,
+    reportMechanicIds: buckets.reportMechanicIds,
+    percentOn: (employeeId, date) =>
+      stateOn(buckets, employeeId, date)?.productive_percent ?? 0,
+    accumulatorFor: (employeeId, date) =>
+      bucketFor(buckets, employeeId, periodForDate(buckets.query, date)),
   };
-  const employeesMissingSite = new Set<string>();
-  for (const employee of data.employees) {
-    // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
-    const lastClocked = lastClockedDates.get(employee.id);
-    for (const date of targetDatesFor(employee, dates, lastClocked)) {
-      if (addAvailableDay(context, employee, date)) {
-        employeesMissingSite.add(employee.id);
-      }
-    }
-  }
-  return employeesMissingSite;
 }
 
 function unassignedMechanics(
@@ -1118,7 +1013,7 @@ export class WorkshopKpiReportsService {
       dates,
     );
     const employeesMissingSite = addAvailableMinutes(
-      buckets,
+      availabilityTarget(buckets),
       data,
       availableDates,
       canReadAttendance

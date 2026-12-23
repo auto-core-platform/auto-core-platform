@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "hr.employee.productivity.set",
+      "owningHook": "useSetEmployeeProductivity",
+      "sourceFile": "api/employees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the history (baseline record, role on the date) and today's share; the client cannot predict them."
+    },
+    {
       "operationId": "inventory.item.previewBulkPrice",
       "owningHook": "usePreviewGuardedPriceChanges",
       "sourceFile": "api/inventory-price-operations.ts",
