@@ -22268,6 +22268,8 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description More than 6 h worked with less than 30 minutes break */
+            breakMissing: boolean;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
         };

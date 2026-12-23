@@ -72293,6 +72293,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked with less than 30 minutes break"
+          },
           "incomplete": {
             "type": "boolean",
             "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
@@ -72304,6 +72308,7 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "breakMissing",
           "incomplete"
         ]
       },
