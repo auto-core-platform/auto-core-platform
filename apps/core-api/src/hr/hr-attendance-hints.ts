@@ -52,6 +52,41 @@ export function weekStartOf(day: string): string {
 
 const minutes = (ms: number) => Math.floor(ms / 60000);
 
+type Walk = {
+  days: Map<string, DayTotal>;
+  rests: Rest[];
+  shiftDay: string | null;
+  leftAt: Date | null;
+  timezone: string;
+};
+
+function totalOf(walk: Walk, day: string): DayTotal {
+  const found = walk.days.get(day) ?? { work: 0, breaks: 0 };
+  walk.days.set(day, found);
+  return found;
+}
+
+/** Kommen after Gehen: a long gap starts a new shift (and is a rest), a short one is a break. */
+function comeBack(walk: Walk, at: Date, leftAt: Date): void {
+  const gap = at.getTime() - leftAt.getTime();
+  walk.leftAt = null;
+  if (minutes(gap) < NEW_SHIFT_GAP_MINUTES) {
+    if (walk.shiftDay) totalOf(walk, walk.shiftDay).breaks += gap;
+    return;
+  }
+  const day = formatLocalDate(at, walk.timezone);
+  walk.rests.push({ day, gap: minutes(gap) });
+  if (day === walk.shiftDay) totalOf(walk, day).breaks += gap;
+  walk.shiftDay = day;
+}
+
+/** Length of the interval an event opens; without a following event it runs to now for at most 24 h. */
+function intervalMs(start: Date, next: Date | undefined, now: Date): number {
+  const open = now.getTime() - start.getTime();
+  const end = next ?? (open <= OPEN_INTERVAL_MAX_MS ? now : start);
+  return Math.max(0, end.getTime() - start.getTime());
+}
+
 /**
  * Work and break minutes per local day. A shift belongs to the day it starts on (also over midnight); breaks are
  * PAUSE intervals and the off time between two shifts of the same day.
@@ -64,45 +99,35 @@ function walkShifts(
   const sorted = [...events].sort(
     (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
   );
-  const days = new Map<string, DayTotal>();
-  const rests: Rest[] = [];
-  let shiftDay: string | null = null;
-  let leftAt: Date | null = null;
-  const total = (day: string) => {
-    const found = days.get(day) ?? { work: 0, breaks: 0 };
-    days.set(day, found);
-    return found;
+  const walk: Walk = {
+    days: new Map(),
+    rests: [],
+    shiftDay: null,
+    leftAt: null,
+    timezone,
   };
 
   sorted.forEach((event, index) => {
     if (event.type === AttendanceEventType.CLOCK_OUT) {
-      leftAt = event.occurredAt;
+      walk.leftAt = event.occurredAt;
       return;
     }
-    if (event.type === AttendanceEventType.CLOCK_IN && leftAt) {
-      const gap = event.occurredAt.getTime() - leftAt.getTime();
-      const day = formatLocalDate(event.occurredAt, timezone);
-      if (minutes(gap) >= NEW_SHIFT_GAP_MINUTES) {
-        rests.push({ day, gap: minutes(gap) });
-        if (day === shiftDay) total(day).breaks += gap;
-        shiftDay = day;
-      } else if (shiftDay) {
-        total(shiftDay).breaks += gap;
-      }
-      leftAt = null;
+    if (event.type === AttendanceEventType.CLOCK_IN && walk.leftAt) {
+      comeBack(walk, event.occurredAt, walk.leftAt);
     }
-    shiftDay ??= formatLocalDate(event.occurredAt, timezone);
-    const next = sorted[index + 1]?.occurredAt;
-    const open = now.getTime() - event.occurredAt.getTime();
-    const end = next ?? (open <= OPEN_INTERVAL_MAX_MS ? now : event.occurredAt);
-    const length = Math.max(0, end.getTime() - event.occurredAt.getTime());
+    walk.shiftDay ??= formatLocalDate(event.occurredAt, timezone);
+    const length = intervalMs(
+      event.occurredAt,
+      sorted[index + 1]?.occurredAt,
+      now,
+    );
     if (event.type === AttendanceEventType.CLOCK_IN) {
-      total(shiftDay).work += length;
+      totalOf(walk, walk.shiftDay).work += length;
     } else if (event.type === AttendanceEventType.PAUSE) {
-      total(shiftDay).breaks += length;
+      totalOf(walk, walk.shiftDay).breaks += length;
     }
   });
-  return { days, rests };
+  return { days: walk.days, rests: walk.rests };
 }
 
 function dayHint(
@@ -147,38 +172,52 @@ function checkDay(
   return hints;
 }
 
+/** Recorded work of the `count` weeks up to `weekStart`, per week; `null` when no average is configured. */
+function averageOf(
+  weekStart: string,
+  weekly: ReadonlyMap<string, number>,
+  count: number | null,
+): number | null {
+  if (count === null || count <= 0) return null;
+  let sum = 0;
+  for (let i = 0; i < count; i += 1) {
+    sum += weekly.get(addDays(weekStart, -7 * i)) ?? 0;
+  }
+  return Math.floor(sum / count);
+}
+
+function weekHints(
+  week: AttendanceWeek,
+  rules: AttendanceRuleProfile,
+): AttendanceHint[] {
+  const { weekStart, workMinutes, averageMinutes, averageWeeks } = week;
+  const hints: AttendanceHint[] = [];
+  const weeklyMax = rules.weeklyMaxMinutes;
+  if (weeklyMax !== null && workMinutes > weeklyMax) {
+    hints.push(dayHint('WEEKLY_WORK', weekStart, workMinutes, weeklyMax));
+  }
+  const max = rules.averageMaxMinutes;
+  if (max !== null && averageMinutes !== null && averageMinutes > max) {
+    hints.push(
+      dayHint('AVERAGE_WORK', weekStart, averageMinutes, max, averageWeeks),
+    );
+  }
+  return hints;
+}
+
 function weekSummary(
   weekStart: string,
   weekly: ReadonlyMap<string, number>,
   rules: AttendanceRuleProfile,
 ): { week: AttendanceWeek; hints: AttendanceHint[] } {
-  const work = weekly.get(weekStart) ?? 0;
-  const count = rules.averageWeeks;
-  let average: number | null = null;
-  if (count !== null && count > 0) {
-    let sum = 0;
-    for (let i = 0; i < count; i += 1) {
-      sum += weekly.get(addDays(weekStart, -7 * i)) ?? 0;
-    }
-    average = Math.floor(sum / count);
-  }
-  const hints: AttendanceHint[] = [];
-  if (rules.weeklyMaxMinutes !== null && work > rules.weeklyMaxMinutes) {
-    hints.push(dayHint('WEEKLY_WORK', weekStart, work, rules.weeklyMaxMinutes));
-  }
-  const max = rules.averageMaxMinutes;
-  if (max !== null && average !== null && average > max) {
-    hints.push(dayHint('AVERAGE_WORK', weekStart, average, max, count));
-  }
-  return {
-    week: {
-      weekStart,
-      workMinutes: work,
-      averageMinutes: average,
-      averageWeeks: average === null ? null : count,
-    },
-    hints,
+  const average = averageOf(weekStart, weekly, rules.averageWeeks);
+  const week = {
+    weekStart,
+    workMinutes: weekly.get(weekStart) ?? 0,
+    averageMinutes: average,
+    averageWeeks: average === null ? null : rules.averageWeeks,
   };
+  return { week, hints: weekHints(week, rules) };
 }
 
 /**

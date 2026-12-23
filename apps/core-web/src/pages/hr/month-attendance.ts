@@ -138,28 +138,31 @@ export function withConfiguredShortBreaks(
   })
 }
 
+function shortBreakNote(day: MonthDay, labels: MonthCsvLabels): string {
+  if (!day.breakMissing) return ''
+  const { actualMinutes, limitMinutes } = day.shortBreak ?? { actualMinutes: day.pauseMinutes, limitMinutes: DEFAULT_BREAK_MINUTES }
+  return labels.shortBreak(formatHoursMinutes(actualMinutes), formatHoursMinutes(limitMinutes))
+}
+
+function buildDayCsvRow(name: string, day: MonthDay, labels: MonthCsvLabels): string[] {
+  return [
+    name,
+    day.day,
+    day.firstIn ?? '',
+    day.lastOut ?? '',
+    formatHoursMinutes(day.workMinutes),
+    formatHoursMinutes(day.pauseMinutes),
+    formatHoursMinutes(day.doctorMinutes),
+    day.incomplete ? labels.incomplete : '',
+    shortBreakNote(day, labels),
+  ]
+}
+
 /** CSV rows: header, then per employee every day with times and a closing total row. */
 export function buildMonthCsvRows(rows: readonly MonthEmployeeRow[], labels: MonthCsvLabels): string[][] {
   const out: string[][] = [[...labels.header]]
   for (const row of rows) {
-    for (const day of row.days) {
-      out.push([
-        row.name,
-        day.day,
-        day.firstIn ?? '',
-        day.lastOut ?? '',
-        formatHoursMinutes(day.workMinutes),
-        formatHoursMinutes(day.pauseMinutes),
-        formatHoursMinutes(day.doctorMinutes),
-        day.incomplete ? labels.incomplete : '',
-        day.breakMissing
-          ? labels.shortBreak(
-              formatHoursMinutes(day.shortBreak?.actualMinutes ?? day.pauseMinutes),
-              formatHoursMinutes(day.shortBreak?.limitMinutes ?? DEFAULT_BREAK_MINUTES),
-            )
-          : '',
-      ])
-    }
+    out.push(...row.days.map((day) => buildDayCsvRow(row.name, day, labels)))
     out.push([
       row.name,
       labels.total,

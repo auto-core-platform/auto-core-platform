@@ -39,6 +39,36 @@ function dayStartUtc(day: string, timezone: string): Date {
   return zonedWallClockToUtc(timezone, year, month, date, 0, 0);
 }
 
+/** Omitted profiles stay, `null` removes the stored one (country default). */
+function mergeProfiles(
+  current: unknown,
+  dto: UpdateAttendanceRulesDto,
+): Record<string, unknown> {
+  const stored = { ...((current ?? {}) as Record<string, unknown>) };
+  for (const profile of ['adult', 'youth'] as const) {
+    const value = dto[profile];
+    if (value === null) delete stored[profile];
+    else if (value !== undefined) stored[profile] = { ...value };
+  }
+  return stored;
+}
+
+async function saveYouthDates(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  entries: NonNullable<UpdateAttendanceRulesDto['youthEmployees']>,
+): Promise<void> {
+  for (const { employeeId, youthUntil } of entries) {
+    const { count } = await tx.employee.updateMany({
+      where: { id: employeeId, tenant_id: tenantId },
+      data: {
+        youth_until: youthUntil ? new Date(`${youthUntil}T00:00:00Z`) : null,
+      },
+    });
+    if (count === 0) throw employeeNotFound(employeeId);
+  }
+}
+
 /** AUT-3010: working time limits of the tenant and the hints derived from the punches. Never blocks a punch. */
 @Injectable()
 export class HrAttendanceRulesService {
@@ -99,29 +129,12 @@ export class HrAttendanceRulesService {
         where: { id: tenantId },
         select: { attendance_rules: true },
       });
-      const stored = {
-        ...((tenant?.attendance_rules ?? {}) as Record<string, unknown>),
-      };
-      for (const profile of ['adult', 'youth'] as const) {
-        const value = dto[profile];
-        if (value === null) delete stored[profile];
-        else if (value !== undefined) stored[profile] = { ...value };
-      }
+      const stored = mergeProfiles(tenant?.attendance_rules, dto);
       await tx.tenant.update({
         where: { id: tenantId },
         data: { attendance_rules: stored as Prisma.InputJsonObject },
       });
-      for (const { employeeId, youthUntil } of dto.youthEmployees ?? []) {
-        const { count } = await tx.employee.updateMany({
-          where: { id: employeeId, tenant_id: tenantId },
-          data: {
-            youth_until: youthUntil
-              ? new Date(`${youthUntil}T00:00:00Z`)
-              : null,
-          },
-        });
-        if (count === 0) throw employeeNotFound(employeeId);
-      }
+      await saveYouthDates(tx, tenantId, dto.youthEmployees ?? []);
     });
     return this.getRules();
   }
