@@ -36,6 +36,7 @@ import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChec
 import { BankReturnDebitPanel, ReturnDebitBadge } from './bank-return-debit-panel'
 import type { BankReturnDebitState } from '@/pages/finance/useBankReturnDebit'
 import { BankAllocationList } from './bank-allocation-list'
+import { ForeignCurrencyNotice } from './bank-foreign-currency'
 import { ManualMatchSection } from './bank-manual-match'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -322,8 +323,8 @@ function PartialSummary({ tx, className }: { tx: BankTransactionItem; className?
   return (
     <p className={cn('font-medium tabular-nums text-foreground', className)} data-partial-summary>
       {t('bankReconciliation.partialSummary', {
-        allocated: formatCurrency(Number(tx.allocated_amount)),
-        remaining: formatCurrency(Number(tx.unallocated_amount)),
+        allocated: formatCurrency(Number(tx.allocated_amount), tx.currency),
+        remaining: formatCurrency(Number(tx.unallocated_amount), tx.currency),
       })}
     </p>
   )
@@ -500,9 +501,9 @@ function SelectionSummary({ checks, available }: { checks: BankSuggestionChecks;
   )
 }
 
-function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit'>) {
+function formatSignedAmount(tx: Pick<BankTransactionItem, 'amount' | 'is_credit' | 'currency'>) {
   const amount = Number(tx.amount)
-  return formatCurrency(tx.is_credit ? amount : -amount)
+  return formatCurrency(tx.is_credit ? amount : -amount, tx.currency)
 }
 
 function CollectiveHint({ count }: { count: number | null | undefined }) {
@@ -704,6 +705,7 @@ function IgnoreButton({
 }
 
 function DetailActionFooter({
+  isForeign,
   canIgnore,
   canConfirm,
   isConfirming,
@@ -711,6 +713,8 @@ function DetailActionFooter({
   onConfirm,
   onIgnore,
 }: {
+  /** Nothing can be allocated: no confirm button and no allocation shortcuts. */
+  isForeign: boolean
   canIgnore: boolean
   canConfirm: boolean
   isConfirming: boolean
@@ -722,27 +726,29 @@ function DetailActionFooter({
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 max-lg:sticky max-lg:bottom-0 max-lg:bg-card max-lg:pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between">
-      <ShortcutHints canIgnore={canIgnore} />
+      {isForeign ? null : <ShortcutHints canIgnore={canIgnore} />}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         {canIgnore ? (
           <IgnoreButton isIgnoring={isIgnoring} disabled={isIgnoring || isConfirming} onIgnore={onIgnore} />
         ) : null}
-        <Button
-          className="max-sm:min-h-11"
-          data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirm}
-          disabled={!canConfirm || isConfirming || isIgnoring}
-          onClick={onConfirm}
-        >
-          {isConfirming ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-          )}
-          {isConfirming
-            ? t('bankReconciliation.actions.confirming')
-            : t('bankReconciliation.actions.confirm')}
-        </Button>
+        {isForeign ? null : (
+          <Button
+            className="max-sm:min-h-11"
+            data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirm}
+            disabled={!canConfirm || isConfirming || isIgnoring}
+            onClick={onConfirm}
+          >
+            {isConfirming ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {isConfirming
+              ? t('bankReconciliation.actions.confirming')
+              : t('bankReconciliation.actions.confirm')}
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -788,6 +794,8 @@ export type BankUndoDialogTarget = {
   status: 'MATCHED' | 'IGNORED'
   remitterName: string | null
   amount: string
+  /** Currency of the statement line; Euro when unknown. */
+  currency?: string
   invoiceNumber?: string
   /** Only a recorded transfer that was linked: undo removes the link and keeps the payment (AUT-2913). */
   linked?: boolean
@@ -866,7 +874,7 @@ function matchedUndoCopy(t: FinanceT, target: BankUndoDialogTarget | null, remit
 function useUndoDialogCopy(target: BankUndoDialogTarget | null): UndoCopy {
   const { t } = useTranslation('finance')
   const remitter = target?.remitterName ?? t('bankReconciliation.unknownRemitter')
-  const amount = target ? formatCurrency(Number(target.amount)) : ''
+  const amount = target ? formatCurrency(Number(target.amount), target.currency) : ''
   if (target?.status === 'IGNORED') return ignoredUndoCopy(t, remitter, amount)
   if (target?.allocations) return splitUndoCopy(t, remitter, target.allocations)
   return matchedUndoCopy(t, target, remitter, amount)
@@ -947,6 +955,7 @@ type DetailPaneProps = {
 }
 
 function OpenTransactionPanel({
+  isForeign,
   referenceText,
   canIgnore,
   suggestions,
@@ -976,25 +985,33 @@ function OpenTransactionPanel({
   | 'canUndoTransaction'
   | 'isUndoing'
 > & {
+  isForeign: boolean
   referenceText: string | null | undefined
   canIgnore: boolean
 }) {
   return (
     <>
-      <SuggestionsSection
-        suggestions={suggestions}
-        referenceText={referenceText}
-        isLoading={isLoadingSuggestions}
-        isError={isSuggestionsError}
-        onRetry={onRetrySuggestions}
-        selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
-        onSelect={onSelectSuggestion}
-        checks={checks}
-        availableAmount={availableAmount}
-        onToggle={onToggleSuggestion}
-      />
-      <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
+      {isForeign ? (
+        <ForeignCurrencyNotice />
+      ) : (
+        <>
+          <SuggestionsSection
+            suggestions={suggestions}
+            referenceText={referenceText}
+            isLoading={isLoadingSuggestions}
+            isError={isSuggestionsError}
+            onRetry={onRetrySuggestions}
+            selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
+            onSelect={onSelectSuggestion}
+            checks={checks}
+            availableAmount={availableAmount}
+            onToggle={onToggleSuggestion}
+          />
+          <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
+        </>
+      )}
       <DetailActionFooter
+        isForeign={isForeign}
         canIgnore={canIgnore}
         canConfirm={canConfirm}
         isConfirming={isConfirming}
@@ -1039,6 +1056,7 @@ export function TransactionDetailPane({
         ) : null}
         {returnDebit.isReturnDebit ? (
           <BankReturnDebitPanel
+            currency={transaction.currency}
             state={returnDebit}
             canManage={canManageReturn}
             isIgnoring={pane.isIgnoring}
@@ -1057,6 +1075,7 @@ export function TransactionDetailPane({
         {isOpen ? (
           <OpenTransactionPanel
             {...pane}
+            isForeign={transaction.currency !== 'EUR'}
             referenceText={transaction.reference_text}
             canIgnore={transaction.status === 'UNMATCHED'}
           />

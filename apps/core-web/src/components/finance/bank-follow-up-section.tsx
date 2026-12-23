@@ -81,13 +81,13 @@ function FollowUpRow({ tx, onHandle }: { tx: BankTransactionItem; onHandle: () =
     <li className="space-y-2 rounded-md border p-3 text-sm" data-testid="bank-follow-up-row">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <p className="min-w-0 truncate font-medium">{tx.remitter_name ?? t('bankReconciliation.unknownRemitter')}</p>
-        <p className="tabular-nums">{formatCurrency(Number(tx.amount))}</p>
+        <p className="tabular-nums">{formatCurrency(Number(tx.amount), tx.currency)}</p>
       </div>
       <p className="truncate text-muted-foreground">
         {formatIsoDateOnly(tx.booking_date)} · {tx.bank_ref}
       </p>
       <p className="font-medium text-warning">
-        {t('bankReconciliation.accounting.remainder', { amount: formatCurrency(Number(tx.unallocated_amount)) })}
+        {t('bankReconciliation.accounting.remainder', { amount: formatCurrency(Number(tx.unallocated_amount), tx.currency) })}
       </p>
       <Button variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={onHandle}>
         {t('bankReconciliation.accounting.handled')}

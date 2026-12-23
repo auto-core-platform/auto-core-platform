@@ -54,6 +54,9 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
         count: summary.unmatchedCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
       })}
+      {summary.unmatchedForeignCount > 0
+        ? ` ${t('bankReconciliation.openSummaryForeign', { count: summary.unmatchedForeignCount })}`
+        : null}
     </p>
   )
 }
