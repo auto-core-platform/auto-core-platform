@@ -53,14 +53,14 @@ describe('InlineEdit', () => {
     fireEvent.change(input, { target: { value: 'Neu' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
-    expect(document.activeElement).not.toBe(document.body)
-    expect(document.activeElement?.tagName).toBe('BUTTON')
+    // Focus returns in an effect that can run after the editor is already gone.
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'))
 
     fireEvent.click(screen.getByRole('button'))
     screen.getByRole('textbox', { name: 'Note' }).focus()
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
-    expect(document.activeElement?.tagName).toBe('BUTTON')
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'))
   })
 
   // AUT-1747: a refused save used to be sent twice, because disabling the focused input blurred it while the first save ran.

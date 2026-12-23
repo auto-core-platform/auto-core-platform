@@ -64,6 +64,10 @@ PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
 PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
+// Supplier bank details: unmasked read and change (AUT-3702).
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('vendor.bank.manage');
+}
 
 /** A TECH member, or a socket whose membership is no longer valid (fails closed): the audience of the TECH allowlist. */
 export function isRestrictedRealtimeAccess(

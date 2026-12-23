@@ -114,6 +114,8 @@ for (const width of [375, 1280]) {
       await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
 
       await expect.poll(() => calls.issue).toEqual(['PATCH'])
+      // AUT-3323: this code means "order changed", so the text asks to regenerate, never to reload.
+      expect(deErrors.codes.INVOICE_DRAFT_STALE).toContain('Entwurf neu erzeugen')
       await expect(page.getByText(deErrors.codes.INVOICE_DRAFT_STALE).first()).toBeVisible()
       await page.getByRole('alertdialog').getByRole('button', { name: deCommon.actions.cancel }).click()
       const regenerate = page.getByRole('button', { name: deWorkshop.checkoutSummary.regenerateDraft, exact: true })

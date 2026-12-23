@@ -261,6 +261,27 @@ export function useReleaseSalesOrderPicks() {
     })
 }
 
+export function useCancelSalesOrder() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'cancel'],
+        mutationFn: async ({ orderId, reason }: { orderId: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
+        },
+        // Also after a refusal: the order may have been invoiced or cancelled meanwhile.
+        // Cursor lists never refetch (ADR-0035): write the new status into their rows.
+        onSettled: (_data, _error, { orderId }) => {
+            void syncSalesOrderListStatus(queryClient, orderId)
+        },
+    })
+}
+
 export function useDeleteSalesOrder() {
     const queryClient = useQueryClient()
 
