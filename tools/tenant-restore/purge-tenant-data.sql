@@ -115,6 +115,7 @@ VALUES
   ('customer_consent_unsubscribe_tokens'),
   ('customer_contact_points'),
   ('customer_dunning_blocks'),
+  ('customer_merges'),
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
@@ -355,6 +356,8 @@ VALUES
   ('customer_contact_points', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_merges', 'customers', 'tenant_id,target_customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('customer_merges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'tenant_members', 'tenant_id,author_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customer_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1434,6 +1437,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_extractions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_notes"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_merges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_dunning_blocks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

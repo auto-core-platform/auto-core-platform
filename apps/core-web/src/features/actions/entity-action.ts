@@ -22,6 +22,7 @@ export const ENTITY_ACTION_IDS = {
   customerEditNote: 'customer.editNote',
   customerPinNote: 'customer.pinNote',
   customerDeleteNote: 'customer.deleteNote',
+  customerMerge: 'customer.merge',
   customerCreate: 'customer.create',
   customerNewSalesOrder: 'customer.newSalesOrder',
   customerStartService: 'customer.startService',

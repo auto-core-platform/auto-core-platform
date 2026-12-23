@@ -2409,6 +2409,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerMergeController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerMergeController_merge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{customerId}/notes": {
         parameters: {
             query?: never;
@@ -14374,6 +14406,67 @@ export interface components {
         EraseCustomerDto: {
             /** @description Cancel the open loaner reservations of the customer and erase (AUT-3987). */
             confirmOpenReservations?: boolean;
+        };
+        CustomerMergeMasterDataDto: {
+            id: string;
+            company_name: string | null;
+            title: string | null;
+            first_name: string;
+            last_name: string;
+            title_suffix: string | null;
+            email: string | null;
+            phone: string | null;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+            vat_id: string | null;
+            payment_terms_days: number | null;
+            payment_terms_text: string | null;
+            preferred_language: components["schemas"]["DisplayLanguage"] | null;
+        };
+        CustomerMergeRecordCountsDto: {
+            vehicles: number;
+            workshopOrders: number;
+            salesOrders: number;
+            invoices: number;
+            legacyDocuments: number;
+            tyreSets: number;
+            notes: number;
+        };
+        CustomerMergePartyDto: {
+            customer: components["schemas"]["CustomerMergeMasterDataDto"];
+            counts: components["schemas"]["CustomerMergeRecordCountsDto"];
+        };
+        CustomerMergeFieldSourcesDto: {
+            /** @enum {string} */
+            name?: "source" | "target";
+            /** @enum {string} */
+            email?: "source" | "target";
+            /** @enum {string} */
+            phone?: "source" | "target";
+            /** @enum {string} */
+            address?: "source" | "target";
+            /** @enum {string} */
+            vatId?: "source" | "target";
+            /** @enum {string} */
+            paymentTerms?: "source" | "target";
+            /** @enum {string} */
+            language?: "source" | "target";
+        };
+        CustomerMergePreviewDto: {
+            source: components["schemas"]["CustomerMergePartyDto"];
+            target: components["schemas"]["CustomerMergePartyDto"];
+            defaultFieldSources: components["schemas"]["CustomerMergeFieldSourcesDto"];
+            /** @description Error code that would refuse this merge, if any. */
+            blockedBy: string | null;
+        };
+        MergeCustomerDto: {
+            /** @description The record that stays. */
+            targetCustomerId: string;
+            fieldSources?: components["schemas"]["CustomerMergeFieldSourcesDto"];
+        };
+        CustomerMergeResultDto: {
+            targetCustomerId: string;
         };
         /** @enum {string} */
         CustomerNoteRetentionClass: "OPERATIONAL" | "CLAIMS_3Y";
@@ -30590,6 +30683,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CustomerMergeController_preview: {
+        parameters: {
+            query: {
+                targetCustomerId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergePreviewDto"];
+                };
+            };
+        };
+    };
+    CustomerMergeController_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeCustomerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergeResultDto"];
+                };
             };
         };
     };
