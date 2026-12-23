@@ -54,6 +54,28 @@ describe('FileBillToIndex', () => {
     ]);
   });
 
+  it('keeps every named payer when an external id repeats with another payer', async () => {
+    const repeated = Buffer.from(
+      ['id;payer', 'C-1;P-1', 'C-1;P-2', 'P-1;P-3', 'P-3;'].join('\n'),
+      'utf8',
+    );
+    const result = await new FileBillToIndex().load(
+      input({
+        fileSlices: () =>
+          readImportCsvFileSlices(
+            (start, end) => Promise.resolve(repeated.subarray(start, end + 1)),
+            'repeated-sha',
+            2,
+          ),
+      }),
+      { ...batch, sha256: 'repeated-sha' },
+    );
+
+    // The planner keeps the first C-1 row, so P-1 must still be known, with its own payer.
+    expect([...result.ids]).toEqual(['P-1']);
+    expect(result.billToById.get('P-1')).toBe('P-3');
+  });
+
   it('reads the file once for all batches, and again for another mapping', async () => {
     const index = new FileBillToIndex();
     const fileSlices = jest.fn(input().fileSlices);

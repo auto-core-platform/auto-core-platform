@@ -25,12 +25,16 @@ function createFileBillToCollector(mapping: Record<string, string>) {
   const ids = new Set<string>();
   const billToById = new Map<string, string>();
   const namedBeforeDefined = new Set<string>();
+  /** Every payer any row names; `billToById` only holds the last one of a repeated id. */
+  const namedPayers = new Set<string>();
   return {
+    namedPayers,
     add(slice: ParsedCsv): void {
       for (const row of slice.rows) {
         const { id, billTo } = fileIdPair(slice.headers, row, mapping);
-        if (billTo && !ids.has(billTo)) {
-          namedBeforeDefined.add(billTo);
+        if (billTo) {
+          namedPayers.add(billTo);
+          if (!ids.has(billTo)) namedBeforeDefined.add(billTo);
         }
         if (id) {
           ids.add(id);
@@ -61,8 +65,10 @@ export function collectFileBillToIds(
 }
 
 /** Keeps only what is asked about a named payer, so a cached file stays small. */
-function onlyNamedPayers(all: FileBillToIds): FileBillToIds {
-  const named = new Set(all.billToById.values());
+function onlyNamedPayers(
+  all: FileBillToIds,
+  named: ReadonlySet<string>,
+): FileBillToIds {
   return {
     ids: new Set([...named].filter((id) => all.ids.has(id))),
     billToById: new Map([...all.billToById].filter(([id]) => named.has(id))),
@@ -78,7 +84,7 @@ async function readWholeFile(
   for await (const slice of slices) {
     collector.add(slice);
   }
-  return onlyNamedPayers(collector.result());
+  return onlyNamedPayers(collector.result(), collector.namedPayers);
 }
 
 const CACHED_FILES = 4;
