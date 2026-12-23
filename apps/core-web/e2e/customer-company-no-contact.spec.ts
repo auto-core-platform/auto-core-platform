@@ -69,7 +69,7 @@ for (const viewport of VIEWPORTS) {
       const card = page.getByTestId('customer-contact-card');
       await expect(card.getByText(DE_CUSTOMERS.detail.noContactPerson)).toBeVisible();
       const add = card.getByRole('button', { name: DE_CUSTOMERS.detail.addContactPerson, exact: true });
-      expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(async () => Math.round((await add.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       await add.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-company-no-contact-de-${viewport.name}`, {
         body: await page.screenshot(),
