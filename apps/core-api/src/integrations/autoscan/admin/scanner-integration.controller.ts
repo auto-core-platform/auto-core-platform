@@ -22,6 +22,7 @@ import {
   ScannerIntegrationWithSecretsResponseDto,
   ScannerOptionsResponseDto,
   ScannerRequestLogPageResponseDto,
+  SetScannerEntryBlockedDto,
   UpdateScannerIntegrationDto,
 } from './scanner-integration.dto.js';
 import { ScannerDuplicateWritePageResponseDto } from './scanner-duplicate-writes.dto.js';
@@ -104,6 +105,20 @@ export class ScannerIntegrationController {
     return this.integrations.removeInstallation(id, installationRowId);
   }
 
+  @Patch(':id/installations/:installationRowId')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  setInstallationBlocked(
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('installationRowId', ResourceIdPipe) installationRowId: string,
+    @Body() dto: SetScannerEntryBlockedDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.setInstallationBlocked(
+      id,
+      installationRowId,
+      dto.blocked,
+    );
+  }
+
   @Post(':id/installations/:installationRowId/mappings')
   @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
   addMapping(
@@ -139,6 +154,16 @@ export class ScannerIntegrationController {
     @Param('linkId', ResourceIdPipe) linkId: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.removeUserLink(id, linkId);
+  }
+
+  @Patch(':id/user-links/:linkId')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  setUserLinkBlocked(
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('linkId', ResourceIdPipe) linkId: string,
+    @Body() dto: SetScannerEntryBlockedDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.setUserLinkBlocked(id, linkId, dto.blocked);
   }
 
   /** "Mögliche Doppelbuchungen": flagged scanner writes of the tenant. Read only. */

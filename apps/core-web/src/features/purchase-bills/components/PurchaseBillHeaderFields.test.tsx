@@ -19,15 +19,17 @@ function renderFields(
   dates: { invoiceDate?: string; dueDate?: string } = {},
   requiredErrors: Record<string, string> = {},
 ) {
+  const setDueDate = vi.fn()
   const form = {
     requiredErrors,
+    invalidDates: { report: { invoiceDate: vi.fn(), dueDate: vi.fn() }, invalid: {}, hasInvalid: false },
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),
     invoiceDate: dates.invoiceDate ?? '2026-03-29',
     setInvoiceDate: vi.fn(),
     dueDate: dates.dueDate ?? '2026-04-28',
-    setDueDate: vi.fn(),
+    setDueDate,
     applyVendorChange: vi.fn(),
     lines: [],
     documentTotal: '',
@@ -39,6 +41,7 @@ function renderFields(
       <PurchaseBillHeaderFields form={form} />
     </MemoryRouter>,
   )
+  return { setDueDate }
 }
 
 describe('PurchaseBillHeaderFields duplicate hint (AUT-1524)', () => {
@@ -122,5 +125,19 @@ describe('PurchaseBillHeaderFields required fields (AUT-1546)', () => {
     renderFields()
     expect(screen.getByLabelText(/Lieferanten-Rechnungsnr/)).not.toHaveAttribute('aria-invalid')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('PurchaseBillHeaderFields unreadable due date (AUT-3256)', () => {
+  beforeEach(() => {
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
+  })
+
+  it('holds the calculated due date as typed, so a new bill date does not replace the text', () => {
+    const { setDueDate } = renderFields()
+
+    fireEvent.change(screen.getByLabelText('Fällig am'), { target: { value: '31.11.2026' } })
+
+    expect(setDueDate).toHaveBeenCalledWith('2026-04-28')
   })
 })

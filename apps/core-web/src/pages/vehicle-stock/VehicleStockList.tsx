@@ -1,4 +1,5 @@
-import type { Access } from '@/access/access'
+import { can, type Access } from '@/access/access'
+import { PhotoThumbnail } from '@/features/vehicle-stock/photos/PhotoThumbnail'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -165,13 +166,23 @@ export default function VehicleStockList() {
           <DataTableColumnHeader column={column} title={t('stockList.columns.make')} />
         ),
         cell: ({ row }) => (
-          <span className="flex flex-col items-start">
-            <span className="font-medium">
-              {row.original.make} {row.original.model}
-            </span>
-            {row.original.draft_purchase_id ? (
-              <DraftTitleDetails row={row.original} access={access} deleteAction={deleteDraft} deleteContext={deleteContext} />
+          <span className="flex items-center gap-2">
+            {row.original.cover_photo_id && can(access, 'vehicle_stock.photo.read') ? (
+              <PhotoThumbnail
+                vehicleId={row.original.id}
+                photoId={row.original.cover_photo_id}
+                alt={t('vehiclePhotos.cover')}
+                className="h-9 w-12"
+              />
             ) : null}
+            <span className="flex flex-col items-start">
+              <span className="font-medium">
+                {row.original.make} {row.original.model}
+              </span>
+              {row.original.draft_purchase_id ? (
+                <DraftTitleDetails row={row.original} access={access} deleteAction={deleteDraft} deleteContext={deleteContext} />
+              ) : null}
+            </span>
           </span>
         ),
       },
