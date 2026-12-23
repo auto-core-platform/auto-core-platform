@@ -53,7 +53,7 @@ export function CustomerGdprCard({ customer }: { customer: CustomerDetailRespons
       <CardHeader>
         <div className='flex items-center gap-2'>
           <CardTitle>{t('gdpr.title')}</CardTitle>
-          <InfoHint label={t('gdpr.hintLabel')}>{t('gdpr.hint')}</InfoHint>
+          <InfoHint label={t('gdpr.infoLabel')}>{t('gdpr.infoText')}</InfoHint>
         </div>
       </CardHeader>
       <CardContent className='flex flex-col gap-2'>

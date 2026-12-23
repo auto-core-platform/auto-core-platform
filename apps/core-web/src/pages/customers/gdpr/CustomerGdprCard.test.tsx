@@ -136,7 +136,7 @@ describe('CustomerGdprCard', () => {
 
   it('opens the dialog from the Strg+K link ?action=customer.gdprErase', async () => {
     renderCard('/customers/c1?action=customer.gdprErase')
-    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect((await screen.findByRole('dialog')).textContent).toContain('Daten unwiderruflich löschen')
   })
 })
 

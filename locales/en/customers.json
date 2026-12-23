@@ -514,8 +514,8 @@
   },
   "gdpr": {
     "title": "Data protection",
-    "hintLabel": "About data protection",
-    "hint": "The access report (Art. 15) and data export (Art. 20) download as JSON files. “Erase data” anonymises the customer data; documents are kept because of legal retention duties. Deadline for requests: one month.",
+    "infoLabel": "About data protection",
+    "infoText": "The access report (Art. 15) and data export (Art. 20) download as JSON files. “Erase data” anonymises the customer data; documents are kept because of legal retention duties. Deadline for requests: one month.",
     "access": "Download access report",
     "export": "Export data",
     "erase": "Erase data",
@@ -530,8 +530,7 @@
     "alreadyErased": "Data was already erased",
     "eraseFailed": "Erasure failed",
     "dialog": {
-      "title": "Erase customer data",
-      "description": "This cannot be undone.",
+      "title": "Permanently erase data",
       "loadingInvoices": "Loading open invoices …",
       "invoicesFailed": "Open invoices not loaded",
       "retry": "Reload",

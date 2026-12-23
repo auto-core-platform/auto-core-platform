@@ -514,8 +514,8 @@
   },
   "gdpr": {
     "title": "Datenschutz",
-    "hintLabel": "Hinweis zum Datenschutz",
-    "hint": "Auskunft (Art. 15) und Datenexport (Art. 20) werden als JSON-Datei heruntergeladen. „Daten löschen“ anonymisiert die Kundendaten; Belege bleiben wegen gesetzlicher Aufbewahrungspflichten erhalten. Frist für Anfragen: ein Monat.",
+    "infoLabel": "Hinweis zum Datenschutz",
+    "infoText": "Auskunft (Art. 15) und Datenexport (Art. 20) werden als JSON-Datei heruntergeladen. „Daten löschen“ anonymisiert die Kundendaten; Belege bleiben wegen gesetzlicher Aufbewahrungspflichten erhalten. Frist für Anfragen: ein Monat.",
     "access": "Auskunft herunterladen",
     "export": "Daten exportieren",
     "erase": "Daten löschen",
@@ -530,8 +530,7 @@
     "alreadyErased": "Daten waren bereits gelöscht",
     "eraseFailed": "Löschen fehlgeschlagen",
     "dialog": {
-      "title": "Kundendaten löschen",
-      "description": "Nicht rückgängig zu machen.",
+      "title": "Daten unwiderruflich löschen",
       "loadingInvoices": "Offene Rechnungen werden geladen …",
       "invoicesFailed": "Offene Rechnungen nicht geladen",
       "retry": "Erneut laden",

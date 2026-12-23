@@ -8,7 +8,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -36,11 +35,10 @@ export function CustomerEraseDialog({ customer, onClose }: { customer: CustomerD
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-h-[90dvh] overflow-y-auto'>
+      <DialogContent className='max-h-[90dvh] overflow-y-auto' aria-describedby={undefined}>
         <form onSubmit={(event) => void form.submit(event)} className='space-y-4'>
           <DialogHeader>
             <DialogTitle>{t('gdpr.dialog.title')}</DialogTitle>
-            <DialogDescription>{t('gdpr.dialog.description')}</DialogDescription>
           </DialogHeader>
           <EraseOpenItems summary={summary} orders={getActiveOrders(customer)} />
           <div className='space-y-2'>
