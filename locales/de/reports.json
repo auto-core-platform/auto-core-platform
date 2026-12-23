@@ -160,6 +160,7 @@
     "compare": {
       "label": "Vergleich",
       "previous": "Vorperiode",
+      "month": "Gleicher Zeitraum im Vormonat",
       "year": "Vorjahr",
       "off": "Aus",
       "ppUnit": "Prozentpunkte",
