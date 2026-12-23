@@ -49,7 +49,6 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
-import { useExtraWorkWarning } from "@/features/workshop/use-extra-work-warning";
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId: string; swapOrder?: SwapOrder }) {
   return (
@@ -104,7 +103,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = orderCheckInHrefFor(order, access);
-  useExtraWorkWarning(order);
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const {

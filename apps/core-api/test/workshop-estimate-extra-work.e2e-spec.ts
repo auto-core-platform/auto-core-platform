@@ -2,16 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
-import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
+import {
+  createEstimateTestApp,
+  createOrderWithTask,
+  enableEstimateSend,
+} from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
@@ -24,7 +23,6 @@ import {
   seedTestEmployee,
 } from './tenant-test-utils.js';
 
-const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 const CODE = 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED';
 
 type Line = {
@@ -54,29 +52,14 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
   let techToken: string;
   let customerId: string;
   let mechanicId: string;
-  let previousSendFlag: string | undefined;
-  let previousApprovalBaseUrl: string | undefined;
+  let restoreEstimateSend: () => void;
 
   const api = () => request(app.getHttpServer());
   const admin = () => ({ Authorization: `Bearer ${adminToken}` });
 
   beforeAll(async () => {
-    previousSendFlag = process.env[SEND_FLAG];
-    previousApprovalBaseUrl = process.env.ESTIMATE_APPROVAL_BASE_URL;
-    process.env.ESTIMATE_APPROVAL_BASE_URL = 'https://portal.example.at';
-    process.env[SEND_FLAG] = 'true';
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PdfStorage)
-      .useValue(createInMemoryPdfArchive('e2e-estimate-extra-work-archive'))
-      .overrideProvider(WorkshopEstimatePdfRenderer)
-      .useValue({ render: async () => Buffer.from('%PDF-1.4 stub') })
-      .compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
+    restoreEstimateSend = enableEstimateSend();
+    app = await createEstimateTestApp('e2e-estimate-extra-work-archive');
 
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'aut-3871');
@@ -129,8 +112,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
   });
 
   afterAll(async () => {
-    restoreEnv(SEND_FLAG, previousSendFlag);
-    restoreEnv('ESTIMATE_APPROVAL_BASE_URL', previousApprovalBaseUrl);
+    restoreEstimateSend();
     if (tenantId) {
       await prisma.domainEventConsumerDelivery.deleteMany();
       await cleanupTestTenantGraph(base, tenantId);
@@ -188,34 +170,13 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
 
   /** Version 1 approved over one labor line of `net`. */
   async function approvedOrder(net = 269.9, gross = '323.88') {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        make: 'Skoda',
-        model: 'Octavia',
-        year: 2019,
-        vin: `VIN-EW-${randomUUID()}`,
-        customer_id: customerId,
-      },
+    const { orderId, taskId } = await createOrderWithTask({
+      app,
+      prisma,
+      headers: admin(),
+      tenantId,
+      customerId,
     });
-    const order = await api()
-      .post('/api/workshop/orders')
-      .set(admin())
-      .send({
-        customerId,
-        vehicleId: vehicle.id,
-        odometer: 90000,
-        fuelLevel: 50,
-        notes: 'Inspektion',
-      })
-      .expect(201);
-    const orderId = order.body.id as string;
-    const task = await api()
-      .post(`/api/workshop/orders/${orderId}/tasks`)
-      .set(admin())
-      .send({ title: 'Inspektion' })
-      .expect(201);
-    const taskId = task.body.id as string;
     await replaceLines(orderId, taskId, [labor('LAB-BASE', net)]);
     const created = await api()
       .post(`/api/workshop/orders/${orderId}/estimates`)
@@ -525,11 +486,3 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     expect(seen).toEqual([10, 25]);
   });
 });
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) {
-    delete process.env[name];
-  } else {
-    process.env[name] = value;
-  }
-}
