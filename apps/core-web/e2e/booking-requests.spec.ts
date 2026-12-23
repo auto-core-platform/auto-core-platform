@@ -850,18 +850,77 @@ test.describe('Booking requests (AUT-1153)', () => {
     })
   })
 
-  test('WHEN online booking is off THEN the nav entry is hidden and the page is not found', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: false })
+  test('AUT-3782: WHEN online booking is off THEN only the decided requests show and a Sperrvermerk can be set', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false, role: 'SALES' })
+    const mock = await mockRequests(page)
+    const decided = {
+      id: 'h-1',
+      customerName: 'Lena Huber',
+      email: 'lena@example.com',
+      plate: 'W 777 LH',
+      vehicleLabel: null,
+      appointmentTypeName: 'Service',
+      status: 'REJECTED',
+      reason: 'NO_CAPACITY',
+      slotStartAt: '2026-09-11T09:00:00.000Z',
+      requestedStartAt: null,
+      decidedAt: '2026-09-09T08:00:00.000Z',
+      orderId: null,
+      orderNumber: null,
+      attached: false,
+      decidedByName: 'Anna Berger',
+      anonymized: false,
+    }
+    let held = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [{ ...decided, retentionHold: held }], nextCursor: null, expiredThisWeek: 0 }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/h-1\/retention-hold$/), (route) => {
+      held = (route.request().postDataJSON() as { hold: boolean }).hold
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requestId: 'h-1', retentionHold: held }) })
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      held = false
+      await page.goto('/dashboard')
+      await expect(page.locator('a[href="/workshop/booking-requests"]')).toHaveCount(0)
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-history-card')
+      await expect(card).toContainText('Lena Huber')
+      await expect(page.getByRole('tab', { name: de.tabDone })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: de.tabOpen })).toHaveCount(0)
+      const add = card.getByRole('button', { name: de.holdAdd })
+      if (width === 375) await expectTapTarget(add)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-flag-off-de-${width}`)
+
+      await add.click()
+      await expect(card.getByText(de.holdBadge, { exact: true })).toBeVisible()
+      await expect(card.getByRole('button', { name: de.holdLift })).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `booking-requests-flag-off-hold-set-de-${width}`)
+    }
+    expect(mock.listCalls()).toBe(0)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('WHEN a role without the request permission opens the page with online booking off THEN it is not found', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false, role: 'ACCOUNTING' })
     await mockRequests(page)
 
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })
-      await page.goto('/dashboard')
-      await expect(page.locator('a[href="/workshop/booking-requests"]')).toHaveCount(0)
       await page.goto('/workshop/booking-requests')
       await expect(page.getByRole('heading', { name: deNav.routeTitles.notFound })).toBeVisible()
       await expectNoOverflow(page)
-      await attach(page, testInfo, `booking-requests-flag-off-de-${width}`)
+      await attach(page, testInfo, `booking-requests-flag-off-not-found-de-${width}`)
     }
   })
 

@@ -52,8 +52,8 @@ function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.Rea
   const access = useAccess()
   if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
-  const allowed = sessionQuery.data?.onlineBookingEnabled === true && can(access, 'online_booking.request.read')
-  return allowed ? <>{children}</> : <>{fallback}</>
+  // Not tied to the feature flag: decided requests stay under retention, so their Sperrvermerk must stay reachable.
+  return can(access, 'online_booking.request.read') ? <>{children}</> : <>{fallback}</>
 }
 
 export function AppRoutes() {

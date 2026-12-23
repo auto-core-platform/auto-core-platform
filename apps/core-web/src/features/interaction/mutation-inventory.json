@@ -931,6 +931,20 @@
       "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
     },
     {
+      "operationId": "onlineBooking.approveRetention",
+      "owningHook": "useApproveBookingRetention",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving releases an irreversible deletion; the server enforces OWNER/ADMIN and the card leaves only after it confirms."
+    },
+    {
+      "operationId": "onlineBooking.setRetentionHold",
+      "owningHook": "useSetBookingRetentionHold",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A Sperrvermerk protects data from deletion, so it shows only once the server stored it; an anonymised request answers 404."
+    },
+    {
       "operationId": "onlineBooking.createAppointmentType",
       "owningHook": "useCreateAppointmentType",
       "sourceFile": "api/online-booking.ts",

@@ -6,6 +6,7 @@ import {
   WorkshopBookingRequestStatus,
   type Prisma,
 } from '@prisma/client';
+import { ERASED_BOOKING_EMAIL } from '../custom-fields/customer-erasure-residue.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
@@ -298,7 +299,8 @@ export class OnlineBookingNotificationService {
       return skip('WRONG_STATUS');
     }
     const recipient = row.email.trim();
-    if (!isPlainEmailAddress(recipient)) {
+    // An anonymised request (retention or erasure) has nobody left to write to.
+    if (recipient === ERASED_BOOKING_EMAIL || !isPlainEmailAddress(recipient)) {
       return skip('NO_RECIPIENT');
     }
     return { row, recipient };

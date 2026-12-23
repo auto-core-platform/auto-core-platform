@@ -27,6 +27,7 @@ const PROFILE = {
   minLeadHours: 24,
   holdTtlHours: 24,
   emailDeliveryAvailable: true,
+  retention: { unverifiedDays: 7, decidedDays: 90 },
   appointmentTypes: TYPES,
 }
 const REQUEST_ID = '00000000-0000-4000-8000-0000000000c1'
@@ -573,6 +574,8 @@ test.describe('Public booking page /book/<slug>', () => {
       await expect(notice).toBeVisible()
       await expect(notice).toContainText(PROFILE.workshopName)
       await expect(notice).toContainText('Art. 6 Abs. 1 lit. b DSGVO')
+      await expect(notice).toContainText('löschen wir sie 7 Tage nach Ablauf')
+      await expect(notice).toContainText('90 Tage nach der Entscheidung')
       await expect(page.locator('input[type=checkbox]')).toHaveCount(0)
       await expect(page.getByText(/Newsletter|Marketing-Einwilligung/i)).toHaveCount(0)
       // The submit bar is sticky: at the end of the page it sits in its natural place, below the notice.
