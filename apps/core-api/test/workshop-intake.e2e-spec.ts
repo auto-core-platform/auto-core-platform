@@ -558,6 +558,36 @@ describe('Workshop Intake Module (e2e)', () => {
     },
   );
 
+  it('books a §57a appointment as a SCHEDULED order that carries the inspection task (AUT-3662)', async () => {
+    const plannedVehicleId = await createSpareVehicle('pickerl-planned');
+    const inThreeWeeks = new Date(Date.now() + 21 * 24 * 60 * 60_000);
+    inThreeWeeks.setUTCHours(9, 0, 0, 0);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: plannedVehicleId,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: inThreeWeeks.toISOString(),
+        scheduledEndAt: new Date(
+          inThreeWeeks.getTime() + 60 * 60_000,
+        ).toISOString(),
+        createPickerlTask: true,
+      })
+      .expect(201);
+
+    expect(res.body.status).toBe('SCHEDULED');
+    expect(res.body.tasks).toHaveLength(1);
+    expect(
+      await prisma.workshopInspection.count({
+        where: { tenant_id: tenantId, workshop_order_id: res.body.id },
+      }),
+    ).toBe(1);
+  });
+
   it('creates one §57a order, exposes its checklist, and records Pickerl after completion', async () => {
     await request(app.getHttpServer())
       .post('/api/workshop/orders')
@@ -605,6 +635,7 @@ describe('Workshop Intake Module (e2e)', () => {
           site_id: expect.any(String),
           site_name: expect.any(String),
           is_active_site: true,
+          scheduled_start_at: null,
         },
       }),
     );

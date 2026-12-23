@@ -13328,6 +13328,11 @@ export interface components {
             site_name: string | null;
             /** @description True when the order belongs to the caller's active site. */
             is_active_site: boolean;
+            /**
+             * Format: date-time
+             * @description Planned start; null while the order has no appointment.
+             */
+            scheduled_start_at: string | null;
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
@@ -13601,6 +13606,11 @@ export interface components {
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
             /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
+            /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
              *       20,
@@ -13687,6 +13697,36 @@ export interface components {
             /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
             margin_scheme_legal_note?: string | null;
         };
+        UpdateInvoiceDraftDto: {
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            /** @description Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes. */
+            notes?: string;
+            internalNotes?: string;
+            /**
+             * @description Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it.
+             * @example 2026-11-30
+             */
+            supplyDateFrom?: string | null;
+            /**
+             * @description End of the supply period, YYYY-MM-DD. null or omitted means a single supply date.
+             * @example 2026-11-30
+             */
+            supplyDateTo?: string | null;
+            /**
+             * @description Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default.
+             * @example 2026-12-31
+             */
+            dueDate?: string | null;
+            items: components["schemas"]["CreateInvoiceItemDto"][];
+            /**
+             * Format: date-time
+             * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
+             */
+            expectedUpdatedAt?: string;
+        };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
@@ -13720,6 +13760,11 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
             /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
@@ -13851,6 +13896,11 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
             /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
@@ -29590,7 +29640,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInvoiceDto"];
+                "application/json": components["schemas"]["UpdateInvoiceDraftDto"];
             };
         };
         responses: {

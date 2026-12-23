@@ -5692,7 +5692,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInvoiceDto"
+                "$ref": "#/components/schemas/UpdateInvoiceDraftDto"
               }
             }
           }
@@ -42500,6 +42500,12 @@
             "type": "boolean",
             "description": "True when the order belongs to the caller's active site."
           },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Planned start; null while the order has no appointment."
+          },
           "pickerl_task_id": {
             "type": "string",
             "nullable": true
@@ -42514,7 +42520,8 @@
           "order_number",
           "site_id",
           "site_name",
-          "is_active_site"
+          "is_active_site",
+          "scheduled_start_at"
         ]
       },
       "PickerlDueStatus": {
@@ -43434,6 +43441,11 @@
               }
             ]
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
+          },
           "allowed_tax_rates": {
             "example": [
               20,
@@ -43651,6 +43663,60 @@
           "items"
         ]
       },
+      "UpdateInvoiceDraftDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes."
+          },
+          "internalNotes": {
+            "type": "string"
+          },
+          "supplyDateFrom": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it."
+          },
+          "supplyDateTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31",
+            "description": "Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateInvoiceItemDto"
+            }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          }
+        },
+        "required": [
+          "customerId",
+          "items"
+        ]
+      },
       "CustomerBlockOverrideDto": {
         "type": "object",
         "properties": {
@@ -43764,6 +43830,11 @@
                 "$ref": "#/components/schemas/InvoiceStatus"
               }
             ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
           },
           "allowed_tax_rates": {
             "example": [
@@ -44125,6 +44196,11 @@
                 "$ref": "#/components/schemas/InvoiceStatus"
               }
             ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
           },
           "allowed_tax_rates": {
             "example": [
