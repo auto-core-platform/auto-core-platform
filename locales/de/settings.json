@@ -2463,7 +2463,7 @@
       "noSources": "Legen Sie zuerst unter „Quellsysteme“ eine Quelle an.",
       "manageSources": "Quellsysteme verwalten",
       "templateRequired": "Pflichtfelder: {{fields}}",
-      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT.",
+      "templateAllowedValues": "Typ (Kunde): PRIVATE oder COMPANY (auch PRIVAT, FIRMA). Land: ISO-Code, z. B. AT. Anrede: MR, MS, NEUTRAL, COMPANY. Sperrstufe: NONE, INVOICING, ALL.",
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
     },

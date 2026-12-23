@@ -1607,6 +1607,22 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     expect(failedImportCalls).toEqual([])
   })
 
+  test('AUT-4313: maps the block and salutation headings of the customer template by itself', async ({ page }, testInfo) => {
+    const { getUploadBody } = await openMapping(page, 'Kdnr;Zuname;Anrede;Sperrstufe;Sperrgrund\n100;Demo;MS;ALL;Offen\n')
+
+    await expect(trigger(page, 'Anrede')).toHaveText('Anrede')
+    await expect(trigger(page, 'Sperrstufe')).toHaveText('Sperrstufe')
+    await expect(trigger(page, 'Sperrgrund')).toHaveText('Sperrgrund')
+    await expect(page.getByText(/nicht übernommen/)).toHaveCount(0)
+    await attachAt(page, testInfo, 'data-import-customer-block-mapping-de-375', trigger(page, 'Sperrgrund'))
+
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.dryRun.title })).toBeVisible()
+    const uploaded = getUploadBody()?.toString('utf8')
+    expect(uploaded).toContain('"block_level":"Sperrstufe"')
+    expect(uploaded).toContain('"block_reason":"Sperrgrund"')
+  })
+
   test('shows no notice when every filled column is imported', async ({ page }, testInfo) => {
     await openMapping(page, 'Kdnr;Zuname;Leer\n100;Demo;\n')
 

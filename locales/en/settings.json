@@ -2463,7 +2463,7 @@
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
-      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT. Salutation: MR, MS, NEUTRAL, COMPANY. Block level: NONE, INVOICING, ALL.",
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
