@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import type { SignatureEvidence } from '../src/signature/signature-subject-handler.js';
 import { SignatureSubjectHandlerRegistry } from '../src/signature/signature-subject-handler.js';
 import {
+  cleanupTestTenantGraph,
   createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
