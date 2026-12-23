@@ -115,58 +115,27 @@ function CollapsedFilters({
   )
 }
 
-export function BankTransactionFilterBar({
-  search,
-  onSearchChange,
+/** Quick periods, the two date fields and the account: inline on wide screens, inside "Filter" below. */
+function BankFilterFields({
   period,
   onPeriodChange,
-  hasFilters,
-  periodReversed = false,
-  onClear,
-  accounts = [],
-  account = '',
+  periodReversed,
+  accounts,
+  account,
   onAccountChange,
-  today = new Date(),
-  collapsible = false,
+  today,
 }: {
-  search: string
-  onSearchChange: (value: string) => void
   period: BankPeriod
   onPeriodChange: (period: BankPeriod) => void
-  hasFilters: boolean
-  /** The end lies before the start: explained under "Bis", no request goes out. */
-  periodReversed?: boolean
-  onClear: () => void
-  /** Known receiving accounts; the filter shows only with more than one. */
-  accounts?: readonly string[]
-  account?: string
+  periodReversed: boolean
+  accounts: readonly string[]
+  account: string
   onAccountChange?: (iban: string) => void
-  today?: Date
-  /** Hides period, dates and account behind a "Filter" button. */
-  collapsible?: boolean
+  today: Date
 }) {
   const { t } = useTranslation('finance')
   const activePreset = activeBankPreset(period, today)
-  const activeLabels = useActiveFilterLabels(period, account, today)
-
-  const searchField = (
-    <div className="relative">
-      <Search
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <Input
-        type="search"
-        value={search}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder={t('bankReconciliation.filter.searchPlaceholder')}
-        aria-label={t('bankReconciliation.filter.searchLabel')}
-        className="pl-9"
-        maxLength={200}
-      />
-    </div>
-  )
-  const fields = (
+  return (
     <>
       <div className="flex flex-wrap gap-2">
         {BANK_PERIOD_PRESETS.map((preset) => (
@@ -213,6 +182,69 @@ export function BankTransactionFilterBar({
         <BankAccountFilter accounts={accounts} account={account} onChange={onAccountChange} />
       ) : null}
     </>
+  )
+}
+
+export function BankTransactionFilterBar({
+  search,
+  onSearchChange,
+  period,
+  onPeriodChange,
+  hasFilters,
+  periodReversed = false,
+  onClear,
+  accounts = [],
+  account = '',
+  onAccountChange,
+  today = new Date(),
+  collapsible = false,
+}: {
+  search: string
+  onSearchChange: (value: string) => void
+  period: BankPeriod
+  onPeriodChange: (period: BankPeriod) => void
+  hasFilters: boolean
+  /** The end lies before the start: explained under "Bis", no request goes out. */
+  periodReversed?: boolean
+  onClear: () => void
+  /** Known receiving accounts; the filter shows only with more than one. */
+  accounts?: readonly string[]
+  account?: string
+  onAccountChange?: (iban: string) => void
+  today?: Date
+  /** Hides period, dates and account behind a "Filter" button. */
+  collapsible?: boolean
+}) {
+  const { t } = useTranslation('finance')
+  const activeLabels = useActiveFilterLabels(period, account, today)
+
+  const searchField = (
+    <div className="relative">
+      <Search
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <Input
+        type="search"
+        value={search}
+        onChange={(event) => onSearchChange(event.target.value)}
+        placeholder={t('bankReconciliation.filter.searchPlaceholder')}
+        aria-label={t('bankReconciliation.filter.searchLabel')}
+        className="pl-9"
+        maxLength={200}
+      />
+    </div>
+  )
+  const fields = (
+    <BankFilterFields
+      period={period}
+      onPeriodChange={onPeriodChange}
+      periodReversed={periodReversed}
+      accounts={accounts}
+      account={account}
+      onAccountChange={onAccountChange}
+      today={today}
+    />
   )
   const reset = hasFilters ? (
     <Button type="button" variant="ghost" size="sm" className="max-lg:min-h-11" onClick={onClear}>
