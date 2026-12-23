@@ -49,9 +49,6 @@ async function open(page: Page, { saveStatus = 200, documents = bills() } = {}) 
 
 const actions = (page: Page) => page.locator('[data-action-id="accountingExportReadiness.setCreditorAccount"]');
 const counter = (page: Page, count: number) => page.getByRole('button', { name: new RegExp(`^Kreditorenkonto fehlt ${count}$`) });
-const shot = async (page: Page, testInfo: import('@playwright/test').TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-
 test.describe('Creditor account from the readiness page (AUT-2890)', () => {
   test('WHEN the account is saved in two clicks THEN every bill of the supplier is rechecked and the counter drops', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses, saved } = await open(page);
@@ -62,7 +59,7 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await expect(dialog.getByText('Teile Nord')).toBeVisible();
     await expect(dialog.getByTestId('disabled-reason')).toHaveText('Kreditorennummer eingeben');
     await dialog.getByLabel('Kreditorennr. *').fill('70001');
-    await shot(page, testInfo, 'creditor-account-dialog-de-desktop');
+    await testInfo.attach('creditor-account-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
     await dialog.getByRole('button', { name: 'Speichern' }).click();
 
     await expect(dialog).toBeHidden();
@@ -72,7 +69,7 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     expect(saved).toEqual([{ url: expect.stringContaining('/api/vendors/ven-bosch'), body: { accountNumber: '70001' } }]);
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
-    await shot(page, testInfo, 'creditor-account-saved-de-desktop');
+    await testInfo.attach('creditor-account-saved-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN letters are typed THEN the rule is shown and nothing is saved', async ({ page }, testInfo) => {
@@ -83,7 +80,7 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog.getByRole('alert')).toHaveText('Nur Ziffern, höchstens 9.');
     expect(saved).toEqual([]);
-    await shot(page, testInfo, 'creditor-account-invalid-de-desktop');
+    await testInfo.attach('creditor-account-invalid-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN saving fails THEN the dialog stays with the error and the bills stay blocked', async ({ page }, testInfo) => {
@@ -94,7 +91,7 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await expect(dialog).toBeVisible();
-    await shot(page, testInfo, 'creditor-account-save-error-de-desktop');
+    await testInfo.attach('creditor-account-save-error-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
     await expect(counter(page, 5)).toBeVisible();
   });
@@ -109,14 +106,14 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await expect(actions(page)).toHaveCount(0);
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
-    await shot(page, testInfo, 'creditor-account-no-write-de-desktop');
+    await testInfo.attach('creditor-account-no-write-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN nothing is blocked THEN no action is offered', async ({ page }, testInfo) => {
     await open(page, { documents: [{ id: 'pi-1', number: 'ER-1', kind: 'PURCHASE_INVOICE', ...BOSCH }] });
     await expect(page.getByText('ER-1')).toBeVisible();
     await expect(actions(page)).toHaveCount(0);
-    await shot(page, testInfo, 'creditor-account-nothing-blocked-de-desktop');
+    await testInfo.attach('creditor-account-nothing-blocked-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN Strg+K is used THEN the blocked suppliers are offered', async ({ page }, testInfo) => {
@@ -127,7 +124,7 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await palette.getByText('Kreditorenkonto eintragen').click();
     await palette.getByText('Filter Süd').click();
     await expect(page.getByRole('dialog', { name: 'Kreditorenkonto eintragen' }).getByText('Filter Süd')).toBeVisible();
-    await shot(page, testInfo, 'creditor-account-command-palette-de-desktop');
+    await testInfo.attach('creditor-account-command-palette-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test.describe('phone', () => {
@@ -143,12 +140,12 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
       const save = dialog.getByRole('button', { name: 'Speichern' });
       await input.fill('70001');
       for (const target of [input, save]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await shot(page, testInfo, 'creditor-account-dialog-de-375');
+      await testInfo.attach('creditor-account-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
       await save.tap();
       await expect(counter(page, 2)).toBeVisible();
       expect(failedResponses, 'failed API responses').toEqual([]);
       expect(consoleErrors, 'console errors').toEqual([]);
-      await shot(page, testInfo, 'creditor-account-saved-de-375');
+      await testInfo.attach('creditor-account-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 });
@@ -170,14 +167,22 @@ test.describe('Creditor account rule at the supplier (AUT-2890)', () => {
     }
   }
 
-  for (const { name, width } of [{ name: 'de-desktop', width: 1366 }, { name: 'de-375', width: 375 }]) {
-    test(`WHEN the field's hint is opened at ${width}px THEN it says digits only`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      await mockSupplier(page);
-      await page.goto('/vendors/ven-bosch');
-      await page.getByRole('button', { name: 'Hinweis zur Kreditorennummer' }).click();
-      await expect(page.getByRole('dialog').getByText(RULE)).toBeVisible();
-      await shot(page, testInfo, `creditor-account-rule-at-supplier-${name}`);
-    });
+  async function openRuleHint(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await mockSupplier(page);
+    await page.goto('/vendors/ven-bosch');
+    await page.getByRole('button', { name: 'Hinweis zur Kreditorennummer' }).click();
   }
+
+  test('WHEN the hint at the supplier is opened at 1366px THEN it says digits only', async ({ page }, testInfo) => {
+    await openRuleHint(page, 1366);
+    await expect(page.getByRole('dialog').getByText(RULE)).toBeVisible();
+    await testInfo.attach('creditor-account-rule-at-supplier-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the hint at the supplier is opened at 375px THEN it says digits only', async ({ page }, testInfo) => {
+    await openRuleHint(page, 375);
+    await expect(page.getByRole('dialog').getByText(RULE)).toBeVisible();
+    await testInfo.attach('creditor-account-rule-at-supplier-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });
