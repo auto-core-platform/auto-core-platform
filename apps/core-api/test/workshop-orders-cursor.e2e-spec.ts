@@ -395,9 +395,11 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
           vin: 'WOPICKUPE2E000001',
         },
       });
-      const from = new Date('2026-05-04T22:00:00.000Z');
-      const before = new Date('2026-05-05T22:00:00.000Z');
-      const inside = new Date('2026-05-05T12:00:00.000Z');
+      // Any 24 hour range: the filter is half-open on the stored instants, not tied to "today".
+      const dayMs = 86_400_000;
+      const from = new Date(Date.now());
+      const before = new Date(from.getTime() + dayMs);
+      const inside = new Date(from.getTime() + dayMs / 2);
       const base = {
         tenant_id: tenant.tenantId,
         site_id: siteId,
