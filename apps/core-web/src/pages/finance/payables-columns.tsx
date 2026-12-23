@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { DateCsvValue, DueCsvValues, OpenCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
+import { DueCsvValues, OpenCsvValues, SkontoCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
+import { getPayReason } from '@/pages/purchase-bills/purchase-bill-due'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { PayablesSkontoCell } from './payables-skonto-cell'
 
 function DateCell({ value }: { value: string | null | undefined }) {
   const { t } = useTranslation('common')
@@ -33,11 +35,32 @@ function VendorCell({ bill }: { bill: PurchaseInvoice }) {
   )
 }
 
-/** Columns of the payables list; amounts are the server's open amount, never summed here (AUT-2587). */
-export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
+function ReasonCell({ bill }: { bill: PurchaseInvoice }) {
   const { t } = useTranslation('finance')
-  return useMemo(
-    () => [
+  const reason = getPayReason(bill)
+  if (!reason) return null
+  const date = parseLocalDate(reason.date)
+  const values = { date: date ? formatDate(date) : reason.date }
+  const label = {
+    overdue: () => t('payables.reason.overdue'),
+    due: () => t('payables.reason.due', values),
+    skonto: () => t('payables.reason.skonto', values),
+  }[reason.kind]()
+  return <span data-testid='payable-reason'>{label}</span>
+}
+
+/** Columns of the payables list; amounts are the server's open amount, never summed here (AUT-2587). */
+export function usePayablesColumns(showReason: boolean): ColumnDef<PurchaseInvoice>[] {
+  const { t } = useTranslation('finance')
+  return useMemo(() => {
+    const reasonColumn: ColumnDef<PurchaseInvoice> = {
+      id: 'reason',
+      meta: { mobile: 'additional' },
+      enableSorting: false,
+      header: t('payables.columns.reason'),
+      cell: ({ row }) => <ReasonCell bill={row.original} />,
+    }
+    const columns: ColumnDef<PurchaseInvoice>[] = [
       {
         id: 'vendor',
         meta: { mobile: 'title' },
@@ -93,17 +116,27 @@ export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
       },
       {
         accessorKey: 'skonto_deadline',
-        meta: { mobile: 'additional', csv: { parts: [{ id: 'skonto', header: t('payables.columns.skontoDeadline') }] } },
-        enableSorting: false,
-        header: t('payables.columns.skontoDeadline'),
+        meta: {
+          mobile: 'additional',
+          label: t('payables.columns.skontoDeadline'),
+          csv: {
+            parts: [
+              { id: 'deadline', header: t('payables.columns.skontoDeadline') },
+              { id: 'rate', header: t('payables.columns.skontoRate') },
+              { id: 'amount', header: t('payables.columns.skontoAmount') },
+            ],
+          },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.skontoDeadline')} />,
         cell: ({ row }) => (
           <>
-            <DateCell value={row.original.skonto_deadline} />
-            <DateCsvValue part='skonto' value={row.original.skonto_deadline} />
+            <PayablesSkontoCell bill={row.original} />
+            <SkontoCsvValues bill={row.original} />
           </>
         ),
       },
-    ],
-    [t],
-  )
+    ]
+    if (showReason) columns.splice(3, 0, reasonColumn)
+    return columns
+  }, [t, showReason])
 }

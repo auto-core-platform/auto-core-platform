@@ -3,6 +3,7 @@ import { Star } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/api/api-error'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createAddCurrentListToDashboardAction } from '@/features/actions/page-control-actions'
@@ -23,7 +24,8 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
   const location = useLocation()
   const [open, setOpen] = React.useState(false)
   // The list is only needed for the duplicate hint, so it is requested once the dialog is open.
-  const { widgets, addWidget } = useDashboardWidgets({ load: open })
+  const { widgets, createWidget } = useDashboardWidgets({ load: open })
+  const [pending, setPending] = React.useState(false)
   const href = widgetHrefForList(source.sourceKey, `${location.pathname}${location.search}`)
   const access = useActionAccess()
   const action = React.useMemo(() => createAddCurrentListToDashboardAction(t), [t])
@@ -55,15 +57,17 @@ export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
         source={source}
         href={href}
         existingWidgets={widgets}
+        pending={pending}
         onSubmit={(values) => {
-          addWidget({
-            ...values,
-            sourceKey: source.sourceKey,
-            sourceLabel: t(source.labelKey),
-            href,
-          })
-          toast.success(t('dashboard.widgetAdded'))
-          setOpen(false)
+          setPending(true)
+          createWidget({ ...values, sourceKey: source.sourceKey, sourceLabel: t(source.labelKey), href })
+            .then(() => {
+              toast.success(t('dashboard.widgetAdded'))
+              setOpen(false)
+            })
+            // The dialog stays open with its inputs.
+            .catch((error: unknown) => toast.error(getErrorMessage(error, t('dashboard.widgetSaveFailed'))))
+            .finally(() => setPending(false))
         }}
       />
     </>

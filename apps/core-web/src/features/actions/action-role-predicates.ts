@@ -73,6 +73,11 @@ export function canUpdateCustomer(access: Access | null | undefined): boolean {
   return can(access, 'customer.update')
 }
 
+/** Mirrors backend `CustomerMergeController`: a merge removes one record, so it needs `customer.delete`. */
+export function canMergeCustomers(access: Access | null | undefined): boolean {
+  return can(access, 'customer.delete')
+}
+
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
 export function canCreateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.create')
@@ -335,6 +340,11 @@ export function canReadCustomerConsent(access: Access | null | undefined): boole
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')
+}
+
+/** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
+export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
+  return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
 }
 
 /** Creating an employee follows `employee.create`, independent of leave management. */

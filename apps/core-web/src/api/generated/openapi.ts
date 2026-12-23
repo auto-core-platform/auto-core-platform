@@ -1475,6 +1475,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/consent-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerConsentController_getConsentTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/consent-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerConsentController_recordGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/consent-unsubscribe/{token}": {
         parameters: {
             query?: never;
@@ -2371,6 +2403,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CustomerController_erase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerMergeController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerMergeController_merge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3822,6 +3886,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_createInvoiceFromOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/supplementary-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049) */
+        post: operations["WorkshopController_startSupplementaryBilling"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12177,6 +12258,11 @@ export interface components {
             skonto_deadline?: string | null;
             /** @example 2.00 */
             skonto_percent?: string | null;
+            /**
+             * @description Skonto still to be had while the deadline runs (list rows only); null after a payment.
+             * @example 2.00
+             */
+            skonto_amount?: string | null;
             /** @example 100.00 */
             total_amount: string;
             /**
@@ -12914,6 +13000,41 @@ export interface components {
             signature_request_id?: string | null;
             revision: number;
         };
+        ConsentTextDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            text: string;
+        };
+        ConsentTextsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Null when no privacy declaration is published.
+             */
+            templateVersionId: string | null;
+            textVersion: string | null;
+            texts: components["schemas"]["ConsentTextDto"][];
+        };
+        ConsentGrantPairDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+        };
+        RecordConsentGrantsDto: {
+            /** Format: uuid */
+            controller_legal_entity_id?: string;
+            expected_revision: number;
+            idempotency_key: string;
+            /** Format: uuid */
+            template_version_id: string;
+            grants: components["schemas"]["ConsentGrantPairDto"][];
+        };
+        RecordConsentGrantsResponseDto: {
+            revision: number;
+            recorded: number;
+        };
         /** @enum {string} */
         PushPlatform: "IOS" | "ANDROID" | "DESKTOP";
         PushDeviceDto: {
@@ -13239,6 +13360,11 @@ export interface components {
             site_name: string | null;
             /** @description True when the order belongs to the caller's active site. */
             is_active_site: boolean;
+            /**
+             * Format: date-time
+             * @description Planned start; null while the order has no appointment.
+             */
+            scheduled_start_at: string | null;
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
@@ -13512,6 +13638,11 @@ export interface components {
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
             /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
+            /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
              *       20,
@@ -13598,6 +13729,36 @@ export interface components {
             /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
             margin_scheme_legal_note?: string | null;
         };
+        UpdateInvoiceDraftDto: {
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            /** @description Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes. */
+            notes?: string;
+            internalNotes?: string;
+            /**
+             * @description Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it.
+             * @example 2026-11-30
+             */
+            supplyDateFrom?: string | null;
+            /**
+             * @description End of the supply period, YYYY-MM-DD. null or omitted means a single supply date.
+             * @example 2026-11-30
+             */
+            supplyDateTo?: string | null;
+            /**
+             * @description Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default.
+             * @example 2026-12-31
+             */
+            dueDate?: string | null;
+            items: components["schemas"]["CreateInvoiceItemDto"][];
+            /**
+             * Format: date-time
+             * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
+             */
+            expectedUpdatedAt?: string;
+        };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
@@ -13631,6 +13792,11 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
             /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
@@ -13762,6 +13928,11 @@ export interface components {
             /** @example RE-D-1042 */
             draft_number?: string;
             status: components["schemas"]["InvoiceStatus"];
+            /**
+             * Format: date-time
+             * @description Send back as `expectedUpdatedAt` when saving a draft.
+             */
+            updatedAt?: string;
             /**
              * @description VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.
              * @example [
@@ -14235,6 +14406,67 @@ export interface components {
         EraseCustomerDto: {
             /** @description Cancel the open loaner reservations of the customer and erase (AUT-3987). */
             confirmOpenReservations?: boolean;
+        };
+        CustomerMergeMasterDataDto: {
+            id: string;
+            company_name: string | null;
+            title: string | null;
+            first_name: string;
+            last_name: string;
+            title_suffix: string | null;
+            email: string | null;
+            phone: string | null;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+            vat_id: string | null;
+            payment_terms_days: number | null;
+            payment_terms_text: string | null;
+            preferred_language: components["schemas"]["DisplayLanguage"] | null;
+        };
+        CustomerMergeRecordCountsDto: {
+            vehicles: number;
+            workshopOrders: number;
+            salesOrders: number;
+            invoices: number;
+            legacyDocuments: number;
+            tyreSets: number;
+            notes: number;
+        };
+        CustomerMergePartyDto: {
+            customer: components["schemas"]["CustomerMergeMasterDataDto"];
+            counts: components["schemas"]["CustomerMergeRecordCountsDto"];
+        };
+        CustomerMergeFieldSourcesDto: {
+            /** @enum {string} */
+            name?: "source" | "target";
+            /** @enum {string} */
+            email?: "source" | "target";
+            /** @enum {string} */
+            phone?: "source" | "target";
+            /** @enum {string} */
+            address?: "source" | "target";
+            /** @enum {string} */
+            vatId?: "source" | "target";
+            /** @enum {string} */
+            paymentTerms?: "source" | "target";
+            /** @enum {string} */
+            language?: "source" | "target";
+        };
+        CustomerMergePreviewDto: {
+            source: components["schemas"]["CustomerMergePartyDto"];
+            target: components["schemas"]["CustomerMergePartyDto"];
+            defaultFieldSources: components["schemas"]["CustomerMergeFieldSourcesDto"];
+            /** @description Error code that would refuse this merge, if any. */
+            blockedBy: string | null;
+        };
+        MergeCustomerDto: {
+            /** @description The record that stays. */
+            targetCustomerId: string;
+            fieldSources?: components["schemas"]["CustomerMergeFieldSourcesDto"];
+        };
+        CustomerMergeResultDto: {
+            targetCustomerId: string;
         };
         /** @enum {string} */
         CustomerNoteRetentionClass: "OPERATIONAL" | "CLAIMS_3Y";
@@ -16869,6 +17101,10 @@ export interface components {
             /** @description AUT-3778: name and number of the request when either differs from the order customer. */
             requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
         };
+        WorkshopInvoiceCreditNoteDto: {
+            id: string;
+            credit_number?: string | null;
+        };
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
@@ -16878,6 +17114,13 @@ export interface components {
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /**
+             * Format: date-time
+             * @description AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.
+             */
+            fully_credited_at?: string | null;
+            /** @description AUT-4049: finalized credit notes of this invoice. */
+            creditNotes?: components["schemas"]["WorkshopInvoiceCreditNoteDto"][];
         };
         WorkshopOrderLoanerBookingSummaryDto: {
             id: string;
@@ -16980,6 +17223,10 @@ export interface components {
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
+            /** @description AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out. */
+            billedLineItemIds?: string[];
+            /** @description AUT-4049: raised when a full credit note or a supplementary billing reopened the order. */
+            billing_round?: number;
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
@@ -17103,6 +17350,11 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        SupplementaryBillingResponseDto: {
+            id: string;
+            /** @enum {string} */
+            status: "COMPLETED";
         };
         CreateWorkshopTaskDto: {
             title: string;
@@ -20327,7 +20579,7 @@ export interface components {
         };
         ApplicableLaborPackagesResponseDto: {
             items: components["schemas"]["ApplicableLaborPackageDto"][];
-            /** @description More matches exist; narrow with search. */
+            /** @description More fitting packages exist; load them with offset. */
             hasMore: boolean;
         };
         LaborPackageItemInputDto: {
@@ -23494,6 +23746,8 @@ export interface components {
             /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
             is_current_snapshot: boolean;
             apply_failure_code?: string;
+            /** @description Partially undone imports only: records the last undo run left in place. */
+            undo_open?: number;
         };
         ImportJobListMetaDto: {
             total: number;
@@ -24002,6 +24256,17 @@ export interface components {
             locationId: string;
             binLabel?: string;
             odometer?: number;
+            /** @description Note of the check-out, e.g. a released safety warning. */
+            note?: string;
+            /** @description Measurement of the removed set, recorded with its check-in. */
+            wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /**
+             * @description Weight class for `wheels`; defaults to UP_TO_3500_KG.
+             * @enum {string}
+             */
+            weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
+            /** @description Puts the storage fee for the removed set on workshopOrderId (needs a configured fee). */
+            billStorageFee?: boolean;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
@@ -28798,6 +29063,54 @@ export interface operations {
             };
         };
     };
+    CustomerConsentController_getConsentTexts: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentTextsResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_recordGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordConsentGrantsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordConsentGrantsResponseDto"];
+                };
+            };
+        };
+    };
     PublicCustomerConsentUnsubscribeController_unsubscribe: {
         parameters: {
             query?: never;
@@ -29420,7 +29733,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInvoiceDto"];
+                "application/json": components["schemas"]["UpdateInvoiceDraftDto"];
             };
         };
         responses: {
@@ -30370,6 +30683,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CustomerMergeController_preview: {
+        parameters: {
+            query: {
+                targetCustomerId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergePreviewDto"];
+                };
+            };
+        };
+    };
+    CustomerMergeController_merge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeCustomerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerMergeResultDto"];
+                };
             };
         };
     };
@@ -32911,6 +33272,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
+                readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */
@@ -32987,6 +33350,8 @@ export interface operations {
                 estimateStates?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
+                /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
+                readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */
@@ -33234,6 +33599,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreateDraftInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_startSupplementaryBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
                 };
             };
         };
@@ -38379,7 +38765,9 @@ export interface operations {
     LaborPackageController_applicable: {
         parameters: {
             query: {
-                /** @description Matches code or name. */
+                /** @description Number of fitting packages to skip (next page). */
+                offset?: string;
+                /** @description Every word matches code or name; an exact code comes first. */
                 search?: string;
                 vehicleId: string;
             };

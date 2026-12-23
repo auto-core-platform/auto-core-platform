@@ -6,14 +6,20 @@ import * as purchaseListApi from '@/api/purchase-invoice-list'
 import type { PurchaseInvoice } from '@/api/types'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import PayablesPage from './PayablesPage'
 
 registerGermanUiForTests()
 
 vi.mock('@/api/purchase-invoice-list')
-vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({ VendorCombobox: () => <div data-testid='vendor-filter' /> }))
+vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
+  VendorCombobox: ({ onChange }: { onChange: (vendorId: string) => void }) => (
+    <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')}>vendor</button>
+  ),
+}))
 
 const listState = vi.mocked(purchaseListApi.usePurchaseInvoiceListState)
 const vendor = { id: 'vendor-1', name: 'Teile GmbH' }
@@ -38,10 +44,23 @@ function bill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
   } as PurchaseInvoice
 }
 
-function mockList(bills: PurchaseInvoice[]) {
+/** Calendar day in Europe/Vienna shifted by `offsetDays`. */
+function viennaDay(offsetDays: number): string {
+  const date = new Date(`${formatLocalDateInZone(new Date(), 'Europe/Vienna')}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + offsetDays)
+  return date.toISOString().slice(0, 10)
+}
+
+function skontoCell(overrides: Partial<PurchaseInvoice>) {
+  mockList([bill({ skonto_percent: '2.00', skonto_amount: '60.00', paid_amount: '0.00', ...overrides })])
+  renderPage()
+  return screen.getByTestId('payable-skonto')
+}
+
+function mockList(bills: PurchaseInvoice[], pageCount = 1) {
   listState.mockReturnValue({
     bills,
-    tableProps: { pageCount: 1, isLoading: false },
+    tableProps: { pageCount, isLoading: false, hasUsableData: true },
   } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
 }
 
@@ -132,8 +151,84 @@ describe('PayablesPage (AUT-2587)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
   })
 
+  it.each([
+    ['today', 0, deFinance.payables.skonto.today],
+    ['tomorrow', 1, deFinance.payables.skonto.tomorrow],
+  ])('WHEN the Skonto deadline is %s THEN rate and server amount are shown and the day is named', (urgency, offset, word) => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(offset) })
+    expect(cell).toHaveTextContent(/2\s%.*=\s*.*60,00/)
+    expect(cell).toHaveTextContent(word)
+    expect(cell).toHaveAttribute('data-urgency', urgency)
+    expect(cell).toHaveClass('font-semibold')
+  })
+
+  it.each([7, 8])('WHEN the Skonto deadline is in %i days THEN rate and amount are shown without highlight', (offset) => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(offset) })
+    expect(cell).toHaveTextContent(/2\s%.*=\s*.*60,00/)
+    expect(cell).toHaveAttribute('data-urgency', 'running')
+    expect(cell).not.toHaveClass('font-semibold')
+  })
+
+  it('WHEN the Skonto deadline was yesterday THEN the cell is grey, says expired and shows no amount', () => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(-1), skonto_amount: null })
+    expect(cell).toHaveTextContent(deFinance.payables.skonto.expired)
+    expect(cell).toHaveClass('text-muted-foreground')
+    expect(cell).not.toHaveTextContent('€')
+  })
+
+  it('WHEN a bill with a running deadline is part paid THEN the cell says that no Skonto is left', () => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(5), skonto_amount: null, paid_amount: '40.00' })
+    expect(cell).toHaveTextContent(deFinance.payables.skonto.partPaid)
+    expect(cell).not.toHaveTextContent('€')
+  })
+
+  it('WHEN the phone sort switch is tapped THEN the Skonto sort cycles ascending, descending, default', async () => {
+    mockList([bill()])
+    renderPage()
+    const button = () => screen.getByTestId('payables-sort-skonto')
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sortField=skonto_deadline&sortDirection=asc'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sortField=skonto_deadline&sortDirection=desc'))
+    fireEvent.click(button())
+    await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('skonto_deadline'))
+  })
+
+  it('WHEN a sorted list has several pages THEN the CSV button asks for all of them', () => {
+    const exportAllRows = vi.fn(() => Promise.resolve({ rows: [], capped: false }))
+    listState.mockReturnValue({
+      bills: [bill()],
+      exportAllRows,
+      tableProps: { pageCount: 2, isLoading: false },
+    } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+    expect(exportAllRows).toHaveBeenCalledWith(2000)
+  })
+
+  it('WHEN "pay this week" is tapped THEN the URL carries it, sorted by date again', async () => {
+    mockList([bill()])
+    renderPage('/finance/payables?sortField=vendor_invoice_number&sortDirection=desc')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.payables.filter.payWeek }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=pay_week'))
+    expect(screen.getByTestId('location')).toHaveTextContent('sortField=due_date&sortDirection=asc')
+  })
+
+  it('WHEN "pay this week" is active THEN each row states its reason', () => {
+    mockList([bill({ due_date: '2001-01-31' })])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payable-reason')).toHaveTextContent(deFinance.payables.reason.overdue)
+  })
+
+  it('WHEN another due filter is active THEN there is no reason column', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    expect(screen.queryByTestId('payable-reason')).not.toBeInTheDocument()
+  })
+
   it('WHEN a row of page 2 is clicked THEN the bill carries filter, search, page and list order (AUT-2769)', () => {
-    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })])
+    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })], 2)
     renderPage('/finance/payables?filter_due=skonto&search=ER&page=2')
     fireEvent.click(screen.getByText('ER-100'))
     const { listOrigin } = JSON.parse(screen.getByTestId('location-state').textContent!)
@@ -142,5 +237,26 @@ describe('PayablesPage (AUT-2587)', () => {
       filter_due: 'skonto', search: 'ER', page: '2',
     })
     expect(listOrigin.ids).toEqual(['bill-1', 'bill-2'])
+  })
+
+  it('WHEN page 2 no longer exists (its only bill was paid) THEN the last page is requested', async () => {
+    mockList([bill()], 1)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
+  })
+
+  it.each([
+    ['the due filter', () => fireEvent.click(screen.getByTestId('payables-filter-overdue'))],
+    ['the vendor', () => fireEvent.click(screen.getByTestId('vendor-filter'))],
+    ['the search', () => fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ER' } })],
+  ])('WHEN %s changes on page 2 THEN page 1 is requested', async (_name, change) => {
+    mockList([bill()], 2)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    expect(listState.mock.lastCall![0].page).toBe(2)
+    change()
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('page='))
   })
 })

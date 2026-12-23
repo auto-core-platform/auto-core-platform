@@ -903,6 +903,26 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_MERGE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_MERGE_ERASED": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_MERGE_INVOICE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_MERGE_OPEN_SIGNATURE": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_MERGE_SAME": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -2303,6 +2323,12 @@
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []
+    },
+    "INVOICE_DRAFT_VERSION_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
     },
     "INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
@@ -5558,6 +5584,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5567,6 +5597,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NOT_INVOICED": {
       "public": true,
       "params": []
     },

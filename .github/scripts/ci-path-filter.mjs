@@ -69,6 +69,8 @@ const FRONTEND_EXACT_OR_PREFIX = [
   'apps/core-web/',
   'tools/check-golden-tags',
   'tools/golden-tags',
+  'tools/check-e2e-flake',
+  'tools/e2e-flake',
   '.github/workflows/ui-e2e-full.yaml',
   'tools/i18n-check',
   'tools/verify-build-chunks',
@@ -76,6 +78,7 @@ const FRONTEND_EXACT_OR_PREFIX = [
   'tools/interaction-baselines',
   '.github/scripts/run-ui-smoke',
   '.github/workflows/ui-visual.yaml',
+  '.github/workflows/ui-burn-in.yaml',
   'firebase.json',
   '.firebaserc',
 ]

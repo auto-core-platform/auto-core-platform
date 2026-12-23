@@ -13,6 +13,9 @@
 - With a fixed price the price is distributed over the lines in whole cents (decimal-safe, remainder on a residual line), so the lines sum exactly to the fixed price. Without one, item prices are used.
 - Estimate/invoice rendering groups lines by `package_group_id`; the API exposes `packageVersionId` / `packageGroupId` on line items.
 
+### Package picker
+`GET /api/labor/packages/applicable?vehicleId=&search=&offset=` returns active packages with a version that is valid today and fits the vehicle, 100 per page, ordered by code. Fit is checked before paging, so `hasMore` counts fitting packages only. Every search word must match code or name; a package whose code equals the whole search comes first.
+
 ### Administration
 Settings → Labor → "Labor packages": list, create, add a version, (de)activate. API: `labor/packages` (read: `labor.read`, write: `labor.operation.manage`).
 

@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PurchaseInvoice } from '@/api/types'
-import { DueCsvValues, TotalCsvValues } from './purchase-bill-csv'
+import { DueCsvValues, SkontoCsvValues, TotalCsvValues } from './purchase-bill-csv'
 
 afterEach(cleanup)
 
@@ -30,5 +30,16 @@ describe('purchase bill CSV values (AUT-2771)', () => {
 
   it('writes the due date alone and 0 days for a bill that cannot be overdue', () => {
     expect(values(<DueCsvValues bill={bill({ status: 'PAID' })} />)).toEqual({ due: '09.12.2026', daysOverdue: '0' })
+  })
+
+  it('writes Skonto deadline, rate and a summable amount as separate values (AUT-2766)', () => {
+    const skonto = bill({ skonto_deadline: '2026-12-09T00:00:00.000Z', skonto_percent: '2.00', skonto_amount: '1060.00' })
+    const written = values(<SkontoCsvValues bill={skonto} />)
+    expect(written).toMatchObject({ deadline: '09.12.2026', amount: '1060,00' })
+    expect(written.rate).toMatch(/^2\s?%$/)
+  })
+
+  it('leaves the Skonto values of a bill without Skonto empty (AUT-2766)', () => {
+    expect(values(<SkontoCsvValues bill={bill({ skonto_deadline: null, skonto_percent: null })} />)).toEqual({ deadline: '', rate: '', amount: '' })
   })
 })

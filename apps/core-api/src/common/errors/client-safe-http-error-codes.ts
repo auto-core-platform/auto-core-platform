@@ -15,6 +15,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
+  'WORKSHOP_ORDER_NOT_INVOICED',
   // AUT-3909: intake values are changed on the order; the field shows both.
   'WORKSHOP_ORDER_ODOMETER_LOWER',
   'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
@@ -658,6 +660,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_HAS_ACTIVE_REFERENCES',
   'CUSTOMER_HAS_VEHICLES',
   'CUSTOMER_HAS_VEHICLE_PARTIES',
+  'CUSTOMER_MERGE_CHANGED',
+  'CUSTOMER_MERGE_ERASED',
+  'CUSTOMER_MERGE_INVOICE_CONFLICT',
+  'CUSTOMER_MERGE_OPEN_SIGNATURE',
+  'CUSTOMER_MERGE_SAME',
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
@@ -1258,6 +1265,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_BILL_TO_CHANGED',
   'INVOICE_DISCOUNT_INVALID',
   'INVOICE_DISCOUNT_LINE_NOT_FOUND',
+  // AUT-3323: the draft was saved by someone else.
+  'INVOICE_DRAFT_VERSION_STALE',
   'INVOICE_NOT_DRAFT',
   'INVOICE_SOURCE_OWNERSHIP_CHANGED',
   'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
@@ -1540,6 +1549,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // AUT-2407: the status the order is in when an invoice draft is refused.
   INVOICE_ORDER_NOT_COMPLETED: ['orderStatus'],
+  // AUT-3323: who saved the draft in the meantime.
+  INVOICE_DRAFT_VERSION_STALE: ['changedBy'],
   // Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate.
   ACCOUNTING_MAPPING_INCOMPLETE: ['lineNumber', 'taxRate'],
   // Brand master data (AUT-2149).

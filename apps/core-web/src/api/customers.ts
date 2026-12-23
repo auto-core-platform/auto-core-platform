@@ -32,6 +32,8 @@ export const customerKeys = {
         [...customerKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
+    mergePreview: (id: string, targetId: string | undefined) =>
+        [...customerKeys.detail(id), 'merge-preview', targetId] as const,
     activity: (id: string, types?: readonly string[]) =>
         [...customerKeys.detail(id), 'activity', ...(types && types.length > 0 ? [types.join(',')] : [])] as const,
 }
@@ -201,6 +203,17 @@ const updateCustomerOptimistic = optimisticMutationOptions<unknown, UpdateCustom
     ],
 })
 
+/**
+ * Views outside the customer keys that show the address or its confirmation (AUT-2834). Written out here because
+ * importing their API modules would add them to the startup bundle; the hook's test checks them against the real keys.
+ */
+const EMAIL_CONFIRMATION_VIEW_ROOTS = [
+    ['customer-consent'], // privacy card: send link by e-mail
+    ['workshop', 'order'], // "Fertigmelden"
+    ['workshop', 'search'], // planner: send appointment confirmation
+    ['workshop', 'estimates', 'signature-options'], // estimate signature by e-mail
+]
+
 export function useUpdateCustomer() {
     const queryClient = useQueryClient()
 
@@ -217,8 +230,14 @@ export function useUpdateCustomer() {
         },
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
-            if (!isCustomerUpdateOptimisticEligible(variables)) {
-                queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            if (isCustomerUpdateOptimisticEligible(variables)) return
+            const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            // The save waits for these too, so no view still shows the old confirmation.
+            if ('email' in variables.data || 'contact_email_ok' in variables.data) {
+                return Promise.all([
+                    refreshed,
+                    ...EMAIL_CONFIRMATION_VIEW_ROOTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+                ])
             }
         },
     })

@@ -3,7 +3,7 @@ import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Copy, Download, FileText, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowLeft, Copy, Download, FileText, Merge, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -42,8 +42,8 @@ export function openRecordActionDialog(
 }
 
 type RecordTarget = { id: string }
-/** Customer records may carry the email: without one no email consent can be recorded (AUT-2816). */
-type CustomerEmailTarget = RecordTarget & { email?: string | null }
+/** Customer records may carry email and phone: without both no consent can be recorded (AUT-2816, AUT-2832). */
+type CustomerContactTarget = RecordTarget & { email?: string | null; phone?: string | null }
 type RecordAction = EntityActionDefinition<RecordTarget, RecordActionNavigation>
 
 function dialogAction(
@@ -65,9 +65,9 @@ function dialogAction(
   }
 }
 
-/** Records that carry the email field and have none; records without the field are not judged. */
-function lacksEmail(record: CustomerEmailTarget): boolean {
-  return record.email !== undefined && !record.email?.trim()
+/** Records that carry both contact fields and have neither; records without a field are not judged. */
+function lacksContact({ email, phone }: CustomerContactTarget): boolean {
+  return email !== undefined && phone !== undefined && !email?.trim() && !phone?.trim()
 }
 
 const customerPath = ({ id }: RecordTarget) => APP_ROUTE_PATHS.customerDetail.replace(':id', id)
@@ -140,11 +140,16 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     } satisfies RecordAction,
     grant: {
       ...dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
-      isEnabled: (record: CustomerEmailTarget) => !lacksEmail(record),
+      isEnabled: (record: CustomerContactTarget) => !lacksContact(record),
       whenUnavailable: 'disable',
-      unavailableReason: (record: CustomerEmailTarget) => (lacksEmail(record) ? t('consent.noEmail') : undefined),
-    } as EntityActionDefinition<CustomerEmailTarget, RecordActionNavigation>,
+      unavailableReason: (record: CustomerContactTarget) => (lacksContact(record) ? t('consent.noContact') : undefined),
+    } as EntityActionDefinition<CustomerContactTarget, RecordActionNavigation>,
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
+    merge: {
+      ...dialogAction(ids.customerMerge, t('merge.action'), customerPath, canMergeCustomers, Merge),
+      paletteLabel: t('merge.title'),
+      searchKeywords: t('merge.keywords'),
+    },
   }
 }
 
