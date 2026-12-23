@@ -50,6 +50,8 @@ const HINTS = [
 async function openHints(page: Page, initial: typeof HINTS, seenStatus = 204, sites: unknown[] = []) {
   let open = initial
   await openSupervision(page, [], sites)
+  // With more than one site the sidebar asks for open stock transfers.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill(json({ count: 0 })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
     route.fulfill(json({ data: open, next_cursor: null })),
   )
@@ -113,7 +115,7 @@ test('WHEN marking as seen fails THEN the card stays and an error is shown', asy
   await openHints(page, HINTS.slice(2), 500)
 
   await page.getByTestId('triage-seen-notice-1').click()
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'boom' })
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: COPY.seen.failed })
   // The screenshot is evidence of the message: wait until the fade-in has finished.
   await expect(toast).toHaveCSS('opacity', '1')
   await toast.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
