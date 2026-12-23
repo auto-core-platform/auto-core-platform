@@ -1,8 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
 import { heightOf } from './utils/height-of';
 import { createMockVendor } from './utils/mock-factories';
+import { mockVendorDetailApi } from './utils/vendor-detail-mocks';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import type { MockReadinessDocument } from './utils/accounting-export-readiness-mocks';
 
@@ -134,6 +135,9 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
 
   test('WHEN Strg+K is used THEN the blocked suppliers are offered', async ({ page }, testInfo) => {
     await open(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ contentType: 'application/x-ndjson', body: '' }),
+    );
     await page.keyboard.press('Control+k');
     const palette = page.getByRole('dialog');
     await palette.getByRole('combobox').fill('Kreditorenkonto');
@@ -169,24 +173,10 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
 test.describe('Creditor account rule at the supplier (AUT-2890)', () => {
   const RULE = 'Für den Buchhaltungsexport nur Ziffern (höchstens 9).';
 
-  async function mockSupplier(page: Page) {
-    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    const vendor = { ...createMockVendor({ id: 'ven-bosch', name: 'Teile Nord' }), purchase_orders: [], purchase_invoices: [] };
-    for (const [path, body] of [
-      ['', vendor],
-      ['/articles', []],
-      ['/payables', { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 }],
-      ['/open-orders', { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } }],
-      ['/bank-history', []],
-    ] as const) {
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/ven-bosch${path}`), (route) => route.fulfill(json(body)));
-    }
-  }
-
   async function openRuleHint(page: Page, width: number) {
     await page.setViewportSize({ width, height: 900 });
-    await mockSupplier(page);
-    await page.goto('/vendors/ven-bosch');
+    await mockVendorDetailApi(page, [createMockVendor({ id: 'vendor-nord', name: 'Teile Nord' })], { deleteMode: 'refuse' });
+    await new AutoCorePage(page, 'Teile Nord').navigate('/vendors/vendor-nord');
     await page.getByRole('button', { name: 'Hinweis zur Kreditorennummer' }).click();
   }
 
