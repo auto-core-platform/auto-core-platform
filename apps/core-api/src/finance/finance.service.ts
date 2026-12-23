@@ -567,7 +567,7 @@ export class FinanceService {
     return this.prisma.$transaction(async (tx) => {
       const entityId = await lockAndResolveEntity(tx, tenantId, {
         legalEntityId,
-        siteId: activeSiteId,
+        siteId: activeSite?.id,
       });
       if (!entityId) {
         const tenantRow = await tx.financeSettings.update({
@@ -644,6 +644,7 @@ export class FinanceService {
         lockDate,
         invoicePrefix: undefined,
         nextInvoiceNumber: undefined,
+        creditNotePrefix: undefined,
       });
       if ((await primaryLegalEntityId(tx, tenantId)) !== entityId) {
         await recordEntityLockDateAudit(tx, {
