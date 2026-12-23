@@ -12,6 +12,11 @@ import VehicleStockDetail from './VehicleStockDetail'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
+// The photo panel has its own tests; unmocked, its failed request adds a second alert at an arbitrary moment.
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
