@@ -877,7 +877,7 @@ jobs:
 
       - name: Verify flaky test report script (unit tests)
         if: matrix.shard == 1
-        run: npm run flaky-report:test
+        run: node --test tools/flaky-report.test.mjs
 
       - name: Verify DE/EN locale keys
         if: matrix.shard == 1
