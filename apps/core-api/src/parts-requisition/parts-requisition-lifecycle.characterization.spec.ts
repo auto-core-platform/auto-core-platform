@@ -169,6 +169,8 @@ describe('parts-requisition-lifecycle characterization', () => {
         },
         inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrder: { groupBy: jest.fn().mockResolvedValue([]) },
         site: { findMany: jest.fn().mockResolvedValue([]) },
         stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
       } as any;

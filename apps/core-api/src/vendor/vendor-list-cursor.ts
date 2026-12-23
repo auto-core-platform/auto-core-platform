@@ -56,6 +56,19 @@ export function vendorBrandWhere(
     : undefined;
 }
 
+/** Offset list restriction: {@link vendorBrandWhere} (any of the brands) and every one of `requiredBrandIds` (AUT-2782). */
+export function vendorOffsetBrandWhere(
+  brandIds?: string,
+  requiredBrandIds?: string,
+): Prisma.VendorWhereInput | undefined {
+  const anyOf = vendorBrandWhere(brandIds);
+  const allOf = parseVendorBrandIds(requiredBrandIds).map((id) => ({
+    supportedBrands: { some: { id } },
+  }));
+  if (allOf.length === 0) return anyOf;
+  return { AND: anyOf ? [anyOf, ...allOf] : allOf };
+}
+
 export type VendorCursorQuery = VendorListFilters & {
   sortField?: string;
   sortDirection?: KeysetSortDirection;

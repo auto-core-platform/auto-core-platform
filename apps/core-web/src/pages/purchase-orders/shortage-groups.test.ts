@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PartsShortage } from '@/api/types'
-import type { Vendor } from '@/api/types'
-import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, transferNeededBy, vendorsForBrands } from './shortage-groups'
+import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, carriesAllBrands, lastUsedVendor, suggestedCost, transferNeededBy } from './shortage-groups'
 
 const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopOrderId: 'wo-1',
@@ -30,6 +29,9 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  vendorCosts: [],
+  vendorHistory: [],
+  brandHasVendor: true,
   ...overrides,
 })
 
@@ -88,13 +90,10 @@ describe('stock coverage (AUT-2763)', () => {
 })
 
 describe('vendor matching by article brand (AUT-2757)', () => {
-  const vendor = (id: string, ...brandIds: number[]) =>
-    ({ id, name: id, supportedBrands: brandIds.map((brandId) => ({ id: brandId, name: `b${brandId}` })) }) as unknown as Vendor
-
-  it('keeps vendors that carry all brands; no brand means no constraint', () => {
-    const vendors = [vendor('a', 1), vendor('b', 1, 2), { id: 'c', name: 'c' } as unknown as Vendor]
-    expect(vendorsForBrands(vendors, [1, 2]).map((v) => v.id)).toEqual(['b'])
-    expect(vendorsForBrands(vendors, []).map((v) => v.id)).toEqual(['a', 'b', 'c'])
+  it('accepts vendors that carry all brands; no brand means no constraint', () => {
+    expect(carriesAllBrands([1, 2], [1, 2])).toBe(true)
+    expect(carriesAllBrands([1], [1, 2])).toBe(false)
+    expect(carriesAllBrands([], [])).toBe(true)
   })
 
   it('collects the distinct article brands', () => {
@@ -105,8 +104,9 @@ describe('vendor matching by article brand (AUT-2757)', () => {
   it('blames parts no vendor carries, else all branded parts', () => {
     const bosch = shortage({ workshopTaskLineItemId: 'x', catalogItemBrandId: 1 })
     const vw = shortage({ workshopTaskLineItemId: 'y', catalogItemBrandId: 2 })
-    expect(blockingShortages([vendor('a', 1)], [bosch, vw])).toEqual([vw])
-    expect(blockingShortages([vendor('a', 1), vendor('b', 2)], [bosch, vw])).toEqual([bosch, vw])
+    const unserved = { ...vw, brandHasVendor: false }
+    expect(blockingShortages([bosch, unserved])).toEqual([unserved])
+    expect(blockingShortages([bosch, vw])).toEqual([bosch, vw])
   })
 })
 
@@ -125,5 +125,25 @@ describe('open transfers of a shortage line (AUT-3545)', () => {
     expect(transferNeededBy('2030-03-10T06:00:00.000Z', now)).toBe('2030-03-10')
     expect(transferNeededBy('2030-03-09T08:00:00.000Z', now)).toBe('')
     expect(transferNeededBy(null, now)).toBe('')
+  })
+})
+
+describe('vendor preselection and price (AUT-2782)', () => {
+  const use = (vendorId: string, lastOrderedAt: string, ...brandIds: number[]) => ({ vendorId, vendorName: vendorId, brandIds, lastOrderedAt })
+
+  it('takes the newest order across the lines among the fitting vendors', () => {
+    const lines = [
+      shortage({ vendorHistory: [use('old', '2030-01-01T00:00:00.000Z', 1)] }),
+      shortage({ vendorHistory: [use('wrong-brand', '2030-03-01T00:00:00.000Z', 2), use('new', '2030-02-01T00:00:00.000Z', 1)] }),
+    ]
+    expect(lastUsedVendor(lines, [1])?.id).toBe('new')
+    expect(lastUsedVendor(lines, [3])).toBeNull()
+  })
+
+  it('suggests the vendor price, else the article price, else nothing', () => {
+    const line = shortage({ suggestedUnitCost: '12', vendorCosts: [{ vendorId: 'a', unitCost: '11.9' }] })
+    expect(suggestedCost(line, 'a')).toBe('11.9')
+    expect(suggestedCost(line, 'b')).toBe('12')
+    expect(suggestedCost(shortage({}), 'a')).toBe('')
   })
 })

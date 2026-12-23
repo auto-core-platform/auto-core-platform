@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePartsShortages } from '@/api/parts-requisitions'
-import { useVendors } from '@/api/vendors'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,7 +18,6 @@ export default function PartsShortageQueue() {
     void ensureNamespaceLoaded('finance')
   }, [])
   const shortages = usePartsShortages()
-  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
   const groups = groupShortagesByMake(shortages.data ?? [])
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
   useShortageReservePalette(shortages.data ?? [], startTransfer)
@@ -48,8 +46,6 @@ export default function PartsShortageQueue() {
               <ShortageGroupCard
                 key={shortageGroupKey(group.brandId, group.make)}
                 group={group}
-                vendors={vendors.data?.data ?? []}
-                vendorsLoaded={vendors.isSuccess}
                 onTransfer={startTransfer}
               />
             ))}

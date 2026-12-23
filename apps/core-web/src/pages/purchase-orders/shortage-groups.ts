@@ -1,4 +1,4 @@
-import type { PartsShortage, Vendor } from '@/api/types'
+import type { PartsShortage } from '@/api/types'
 import { parseEuroInput } from '@/lib/euro-input'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
@@ -63,11 +63,9 @@ export function parseUnitCost(raw: string): number | null {
   return parseEuroInput(raw)
 }
 
-const carriesBrand = (vendor: Vendor, brandId: number) => (vendor.supportedBrands ?? []).some((brand) => brand.id === brandId)
-
 /** AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor. */
-export function vendorsForBrands(vendors: Vendor[], brandIds: number[]): Vendor[] {
-  return vendors.filter((vendor) => brandIds.every((id) => carriesBrand(vendor, id)))
+export function carriesAllBrands(vendorBrandIds: number[], requiredBrandIds: number[]) {
+  return requiredBrandIds.every((id) => vendorBrandIds.includes(id))
 }
 
 export function articleBrandIds(shortages: PartsShortage[]): number[] {
@@ -75,8 +73,25 @@ export function articleBrandIds(shortages: PartsShortage[]): number[] {
 }
 
 /** Parts to name when no vendor carries them all: those no vendor carries, else every part with a brand. */
-export function blockingShortages(vendors: Vendor[], shortages: PartsShortage[]): PartsShortage[] {
+export function blockingShortages(shortages: PartsShortage[]): PartsShortage[] {
   const branded = shortages.filter((shortage) => shortage.catalogItemBrandId != null)
-  const unserved = branded.filter((shortage) => !vendors.some((vendor) => carriesBrand(vendor, shortage.catalogItemBrandId ?? -1)))
+  const unserved = branded.filter((shortage) => !shortage.brandHasVendor)
   return unserved.length > 0 ? unserved : branded
+}
+
+export type VendorChoice = { id: string; name: string; brandIds: number[] }
+
+/** AUT-2782: of the fitting vendors, the one the selected parts were last ordered from. */
+export function lastUsedVendor(shortages: PartsShortage[], requiredBrandIds: number[]): VendorChoice | null {
+  const uses = shortages
+    .flatMap((shortage) => shortage.vendorHistory)
+    .filter((use) => carriesAllBrands(use.brandIds, requiredBrandIds))
+    .sort((a, b) => Date.parse(b.lastOrderedAt) - Date.parse(a.lastOrderedAt))
+  return uses.length > 0 ? { id: uses[0].vendorId, name: uses[0].vendorName, brandIds: uses[0].brandIds } : null
+}
+
+/** AUT-2782: the vendor's last price for the part, else the article's cost price. */
+export function suggestedCost(shortage: PartsShortage, vendorId: string): string {
+  const last = shortage.vendorCosts.find((cost) => cost.vendorId === vendorId)
+  return last?.unitCost ?? shortage.suggestedUnitCost ?? ''
 }

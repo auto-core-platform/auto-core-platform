@@ -39,9 +39,14 @@ function buildTransactionClient() {
     },
     brand: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     vendor: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    vendorArticle: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
       findMany: jest.fn(),
@@ -50,6 +55,7 @@ function buildTransactionClient() {
       create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
     purchaseOrderSequence: {
       findFirst: jest.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
@@ -910,6 +916,81 @@ describe('PartsRequisitionService', () => {
       );
     });
 
+    it('adds the last price per vendor and the order history of active vendors, scoped to the tenant (AUT-2782)', async () => {
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          ...shortageLine('2.000')[0],
+          catalog_item: { cost_price: null, brand_id: 7, brand: null },
+        },
+      ]);
+      tx.vendorArticle.findMany.mockResolvedValue([
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('11.90'),
+        },
+        {
+          catalog_item_id: 'catalog-1',
+          vendor_id: 'v-1',
+          last_cost: new Prisma.Decimal('9.00'),
+        },
+      ]);
+      const lastOrderedAt = new Date();
+      tx.purchaseOrder.groupBy.mockResolvedValue([
+        { vendor_id: 'v-gone', _max: { createdAt: lastOrderedAt } },
+        { vendor_id: 'v-1', _max: { createdAt: lastOrderedAt } },
+      ]);
+      tx.vendor.findMany.mockResolvedValue([
+        { id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7 }] },
+      ]);
+
+      const result = await service.getShortages({});
+
+      expect(result.data[0]).toEqual(
+        expect.objectContaining({
+          vendorCosts: [{ vendorId: 'v-1', unitCost: '11.90' }],
+          vendorHistory: [
+            {
+              vendorId: 'v-1',
+              vendorName: 'Teile Nord',
+              brandIds: [7],
+              lastOrderedAt,
+            },
+          ],
+          brandHasVendor: false,
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+      expect(tx.purchaseOrder.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            status: { not: PurchaseOrderStatus.CANCELLED },
+          }),
+        }),
+      );
+      expect(tx.vendor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            is_active: true,
+          }),
+        }),
+      );
+      expect(tx.brand.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: [7] },
+            vendors: { some: { tenant_id: tenantId, is_active: true } },
+          },
+        }),
+      );
+    });
+
     it('skips coverage lookups for lines without a catalog item', async () => {
       tx.workshopTaskLineItem.findMany.mockResolvedValue([
         { ...buildLine(), catalog_item_id: null, parts_reservations: [] },
@@ -926,6 +1007,7 @@ describe('PartsRequisitionService', () => {
       );
       expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
       expect(tx.purchaseOrderItem.findMany).not.toHaveBeenCalled();
+      expect(tx.vendorArticle.findMany).not.toHaveBeenCalled();
     });
   });
 

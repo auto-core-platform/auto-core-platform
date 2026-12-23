@@ -21,6 +21,10 @@ import {
   type ShortageLine,
   ZERO,
 } from './parts-requisition-lifecycle.types.js';
+import {
+  emptyVendorHints,
+  type ShortageVendorHints,
+} from './parts-requisition-lifecycle.vendor-hints.js';
 
 export function toRequisitionResponse(
   requisition: RequisitionDetail,
@@ -131,6 +135,7 @@ export function toShortageResponse(
     otherSites: OtherSiteCoverage[];
     openTransfers: OpenTransferCoverage[];
   } = { otherSites: [], openTransfers: [] },
+  vendorHints: ShortageVendorHints = emptyVendorHints(),
 ): PartsShortageResponseDto | null {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
@@ -172,6 +177,9 @@ export function toShortageResponse(
     scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
     catalogItemId: line.catalog_item_id,
     suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,
+    vendorCosts: vendorHints.vendorCosts,
+    vendorHistory: vendorHints.vendorHistory,
+    brandHasVendor: vendorHints.brandHasVendor,
     freeQuantity: coverage.freeQuantity.toString(),
     reserveLocationId:
       coverage.bins.find((bin) => bin.available.gte(shortageQuantity))

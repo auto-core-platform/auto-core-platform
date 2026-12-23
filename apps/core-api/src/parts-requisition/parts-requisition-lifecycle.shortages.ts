@@ -17,6 +17,7 @@ import {
   OPEN_WORKSHOP_ORDER_STATUSES,
   type ShortageLine,
 } from './parts-requisition-lifecycle.types.js';
+import { loadVendorHints } from './parts-requisition-lifecycle.vendor-hints.js';
 
 export async function fetchShortages(
   prisma: PrismaService | Prisma.TransactionClient,
@@ -121,16 +122,23 @@ export async function fetchShortages(
     ],
   });
 
+  const vendorHints = await loadVendorHints(prisma, tenantId, lines);
+
   const data = lines
     .map((line) => {
       const itemId = line.catalog_item_id ?? '';
-      return toShortageResponse(line as ShortageLine, coverage.get(itemId), {
-        otherSites: transferCoverage.otherSites.get(itemId) ?? [],
-        openTransfers:
-          transferCoverage.transfers.get(
-            transferKey(line.workshop_task.workshop_order.id, itemId),
-          ) ?? [],
-      });
+      return toShortageResponse(
+        line as ShortageLine,
+        coverage.get(itemId),
+        {
+          otherSites: transferCoverage.otherSites.get(itemId) ?? [],
+          openTransfers:
+            transferCoverage.transfers.get(
+              transferKey(line.workshop_task.workshop_order.id, itemId),
+            ) ?? [],
+        },
+        vendorHints(itemId, line.catalog_item?.brand_id ?? null),
+      );
     })
     .filter(
       (shortage): shortage is PartsShortageResponseDto => shortage !== null,
