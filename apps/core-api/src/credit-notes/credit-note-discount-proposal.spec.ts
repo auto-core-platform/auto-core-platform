@@ -153,6 +153,14 @@ describe('credit discount distribution (AUT-2950)', () => {
     },
   );
 
+  it('WHEN a percentage rounds to zero on every line THEN the amount is refused', () => {
+    expect(() => propose('PERCENT', '0.01', [['0.10', '20']])).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ code: 'CREDIT_AMOUNT_INVALID' }),
+      }),
+    );
+  });
+
   it('WHEN more than 100 percent is entered THEN it is refused', () => {
     expect(() => propose('PERCENT', '101')).toThrow(
       expect.objectContaining({

@@ -417,6 +417,37 @@ describe('CreateCreditNoteDialog total discount and combined lines (AUT-2950)', 
     expect(mocks.propose).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['gross', texts.unitGross],
+    ['net', texts.unitNet],
+  ])('WHEN a %s total above 100 is switched to percent THEN no error shows and Create stays enabled', async (_, unit) => {
+    mocks.propose.mockResolvedValue({ ...proposal, discountNet: '105.00', discountGross: '120.00', totalGross: '120.00' })
+    await open()
+    fireEvent.click(screen.getByRole('radio', { name: unit }))
+    fireEvent.change(total(), { target: { value: '120' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+
+    expect(total()).toHaveValue('70,00')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+  })
+
+  it('WHEN a new total is switched before its proposal arrives THEN the lines of the old total are cleared', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+
+    fireEvent.change(total(), { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('radio', { name: texts.unitPercent }))
+
+    expect(total()).toHaveValue('')
+    expect(amountOf('Bremsbeläge')).toHaveValue('')
+    expect(amountOf('Ölfilter')).toHaveValue('')
+  })
+
   it('WHEN the unit is switched before the total could be converted THEN the field says it was cleared', async () => {
     await open()
     fireEvent.change(total(), { target: { value: '22' } })

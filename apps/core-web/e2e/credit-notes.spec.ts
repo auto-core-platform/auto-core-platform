@@ -2130,21 +2130,60 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     });
   }
 
+  /** The one-line invoice plus a wiper blade (net 100) at the given VAT rate. */
+  async function mockTwoLineInvoice(page: Page, secondRate: '10' | '20') {
+    await mockShellApis(page);
+    const second = { ...finalizedInvoice.items[0], id: 'invoice-item-2', description: 'Wiper blade', tax_rate: secondRate };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: { ...finalizedInvoice, items: [...finalizedInvoice.items, second] } }),
+    );
+    const context = createMockInvoiceCreditContext();
+    const secondRemaining = {
+      ...context.remainingLines[0],
+      originalItemId: second.id,
+      originalTax: `${secondRate}.00`,
+      remainingTax: `${secondRate}.00`,
+      remainingGross: `1${secondRate}.00`,
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) });
+        return;
+      }
+      await route.fulfill({ json: { ...context, remainingLines: [...context.remainingLines, secondRemaining] } });
+    });
+    return second;
+  }
+
   test('AUT-2950 WHEN 10 percent is entered and the unit switched THEN lines are filled and the total is converted', async ({ page }, testInfo) => {
     const problems = watchForErrors(page);
-    await mockInvoice(page);
-    await mockProposal(page);
+    const second = await mockTwoLineInvoice(page, '10');
+    // 10 % of 100,00 net on each line: 12,00 gross at 20 % VAT plus 11,00 gross at 10 % VAT.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes/distribution`), (route) =>
+      route.fulfill({
+        json: {
+          lines: [INVOICE_ITEM_ID, second.id].map((originalItemId) => ({ originalItemId, netAmount: '10.00' })),
+          discountNet: '20.00',
+          discountGross: '23.00',
+          eligibleNet: '200.00',
+          totalGross: '23.00',
+        },
+      }),
+    );
     const line = await openAmountMode(page);
+    const secondLine = page.getByRole('dialog').locator(`#credit-line-amount-${second.id}`);
     const total = page.getByLabel(createDialog.totalDiscount, { exact: true });
     await page.getByRole('radio', { name: createDialog.unitPercent, exact: true }).click();
     await total.fill('10');
     await expect(line).toHaveValue('10,00');
-    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('12,00');
+    await expect(secondLine).toHaveValue('10,00');
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('23,00');
     await testInfo.attach('credit-note-total-percent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
     await page.getByRole('radio', { name: createDialog.unitGross }).click();
-    await expect(total).toHaveValue('12,00');
+    await expect(total).toHaveValue('23,00');
     await expect(line).toHaveValue('10,00');
+    await expect(secondLine).toHaveValue('10,00');
     await testInfo.attach('credit-note-total-converted-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     expect(problems).toEqual([]);
   });
@@ -2162,21 +2201,7 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
   });
 
   test('AUT-2950 WHEN one item is returned by quantity and another line reduced THEN one draft carries both', async ({ page }, testInfo) => {
-    await mockShellApis(page);
-    const second = { ...finalizedInvoice.items[0], id: 'invoice-item-2', description: 'Wiper blade' };
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
-      route.fulfill({ json: { ...finalizedInvoice, items: [...finalizedInvoice.items, second] } }),
-    );
-    const context = createMockInvoiceCreditContext();
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), async (route) => {
-      if (route.request().method() === 'POST') {
-        await route.fulfill({ status: 201, json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID }) });
-        return;
-      }
-      await route.fulfill({
-        json: { ...context, remainingLines: [...context.remainingLines, { ...context.remainingLines[0], originalItemId: second.id }] },
-      });
-    });
+    const second = await mockTwoLineInvoice(page, '20');
     await openAmountMode(page);
     const dialog = page.getByRole('dialog');
     await dialog.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`).fill('1');

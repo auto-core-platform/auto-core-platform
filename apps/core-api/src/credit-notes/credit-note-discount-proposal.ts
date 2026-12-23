@@ -159,6 +159,13 @@ export function proposeCreditDiscount(input: {
         .toNumber(),
   });
 
+  if (shares.length === 0) {
+    throw new BadRequestException({
+      code: 'CREDIT_AMOUNT_INVALID',
+      message: 'The discount rounds to zero on every line.',
+    });
+  }
+
   const total = summarize([
     ...byQuantity,
     ...byAmount(shares.map((s) => [s.originalItemId, s.netAmount])),

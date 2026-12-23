@@ -80,11 +80,15 @@ function useDiscountTotal(open: boolean) {
     return request !== null || state.request === null
   }
 
-  /** Converts the shown total; without a proposal to convert from, the field is cleared and says so. */
+  /**
+   * Converts the shown total; without a proposal to convert from, the field is cleared and says so.
+   * Returns false when that drops a total, so the rows filled from an earlier one are stale.
+   */
   const changeUnit = (unit: DiscountUnit, proposal: DiscountProposal | undefined) => {
     const convertible = state.request !== null && proposal !== undefined
-    if (convertible || !state.text) setState({ ...state, unit, cleared: false })
-    else setState({ unit, text: '', request: null, cleared: true })
+    const kept = convertible || !state.text
+    setState(kept ? { ...state, unit, cleared: false } : { unit, text: '', request: null, cleared: true })
+    return kept || state.request === null
   }
 
   const forget = () => setState((current) => ({ ...current, text: '', request: null, cleared: false }))
@@ -102,7 +106,8 @@ function useBlockReason(pending: boolean, errorText: string | null) {
 /** The message at the total field: unusable text first, else what the server refused. */
 function useTotalError(state: DiscountState, error: unknown) {
   const { t } = useTranslation('finance')
-  const input = readDiscountInput(state.text, state.unit)
+  // A usable total needs no check, and its text may be in another unit than the one now shown.
+  const input = state.request ? null : readDiscountInput(state.text, state.unit)
   if (input && 'error' in input) return t(input.error)
   return error ? getErrorMessage(error, t('creditNotes.validation.invalidAmount')) : null
 }
@@ -144,6 +149,10 @@ export function useCreditDiscount(
     if (!total.type(text)) setLines((current) => withShares(current, [], i18n.language))
   }
 
+  const changeUnit = (unit: DiscountUnit) => {
+    if (!total.changeUnit(unit, data)) setLines((current) => withShares(current, [], i18n.language))
+  }
+
   /** A row typed by hand: the total no longer describes the rows. */
   const editLine = (originalItemId: string, patch: Partial<Pick<AmountCreditLine, 'value' | 'quantity'>>) => {
     // A row holds either a reduction or a returned quantity.
@@ -166,7 +175,7 @@ export function useCreditDiscount(
       error: errorText,
       inexactGross: inexactGross(state.request, data),
       type,
-      changeUnit: (unit: DiscountUnit) => total.changeUnit(unit, data),
+      changeUnit,
     },
     blockReason: enabled ? blockReason : null,
   }
