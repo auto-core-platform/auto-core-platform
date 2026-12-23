@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { DE_FINANCE } from "./helpers/de-finance";
+import { trackFlowErrors } from "./helpers/flow-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { createMockPurchaseOrder, createMockVendor, createMockListResponse } from "./utils/mock-factories";
@@ -36,6 +37,9 @@ async function openDialog(page: import("@playwright/test").Page, receiveBodies: 
     receiveBodies.push(route.request().postDataJSON());
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(po) });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockListResponse([vendor])) }),
   );
@@ -112,6 +116,7 @@ for (const { width, height } of VIEWPORTS) {
     });
 
     test("WHEN Alles erhalten is clicked THEN every open remainder is filled and receipt posts them", { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
       const bodies: Array<{ items: Array<{ itemId: string; quantity: number }> }> = [];
       const dialog = await openDialog(page, bodies);
       await dialog.getByRole("button", { name: D.receiveAll }).click();
@@ -130,6 +135,7 @@ for (const { width, height } of VIEWPORTS) {
         { itemId: "i1", quantity: 6 },
         { itemId: "i2", quantity: 1.3 },
       ]);
+      expect(flowErrors).toEqual({ consoleErrors: [], failedResponses: [] });
     });
 
     test("WHEN Rest übernehmen is clicked on one row THEN only that row is filled and touch targets are 44px", async ({ page }, testInfo) => {
@@ -152,6 +158,12 @@ test.describe("AUT-3289: one booking per dialog (de-375)", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("WHEN confirm is double-clicked, the answer is lost and the retry is offline THEN a hint shows and the same key is sent again", async ({ page, context }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    const failedRequests: string[] = [];
+    page.on("requestfailed", (request) => {
+      // ERR_ABORTED is a query the app cancelled itself, not a network error.
+      if (request.failure()?.errorText !== "net::ERR_ABORTED") failedRequests.push(new URL(request.url()).pathname);
+    });
     const dialog = await openDialog(page, []);
     const keys: string[] = [];
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
@@ -185,5 +197,8 @@ test.describe("AUT-3289: one booking per dialog (de-375)", () => {
     expect(keys).toHaveLength(2);
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
     expect(keys[1]).toBe(keys[0]);
+    // Only the deliberately dropped first answer failed.
+    expect(failedRequests).toEqual([`/api/purchase-orders/${PO_ID}/receive`]);
+    expect(flowErrors).toEqual({ consoleErrors: [], failedResponses: [] });
   });
 });
