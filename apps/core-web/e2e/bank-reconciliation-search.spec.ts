@@ -145,6 +145,7 @@ test.describe("Bank reconciliation search, filter and summary (AUT-1327)", () =>
       await page.setViewportSize({ width: 375, height: 800 });
       await page.goto("/finance/bank-reconciliation?q=huber");
       await expect(row(page, "Johanna Huber")).toBeVisible();
+      await page.getByRole("button", { name: "Filter", exact: true }).click();
       for (const target of [
         search(page),
         page.getByRole("button", { name: "Vormonat" }),

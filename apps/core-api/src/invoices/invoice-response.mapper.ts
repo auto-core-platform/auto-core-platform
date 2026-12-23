@@ -75,7 +75,7 @@ type PrivateInvoiceResponseField =
   | 'pdf_storage_bucket'
   | 'pdf_storage_key';
 
-function isReceivableStatus(status: string | undefined): boolean {
+export function isReceivableStatus(status: string | undefined): boolean {
   return status !== InvoiceStatus.DRAFT && status !== InvoiceStatus.CANCELLED;
 }
 

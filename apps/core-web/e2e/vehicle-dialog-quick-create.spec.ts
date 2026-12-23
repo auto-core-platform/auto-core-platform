@@ -69,15 +69,16 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     let posts = 0
     page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/vehicles')) posts += 1 })
 
-    for (const label of [DE_VEHICLES.dialog.make, DE_VEHICLES.dialog.model, DE_VEHICLES.dialog.year]) {
+    for (const label of [DE_VEHICLES.dialog.make, DE_VEHICLES.dialog.model]) {
       await expect(dialog.getByLabel(label, { exact: false }).first()).toHaveAttribute('aria-required', 'true')
     }
-    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('')
+    // AUT-2836: the build year of a new vehicle may stay empty.
+    await expect(dialog.getByLabel(DE_VEHICLES.dialog.year)).toHaveAttribute('aria-required', 'false')
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
 
     await expect(dialog.getByText(DE_VEHICLES.dialog.makeRequired)).toBeVisible()
     await expect(dialog.getByText(DE_VEHICLES.dialog.modelRequired)).toBeVisible()
-    await expect(dialog.getByText(DE_VEHICLES.dialog.yearRequired)).toBeVisible()
+    await expect(dialog.getByText(DE_VEHICLES.dialog.yearRequired)).toHaveCount(0)
     expect(posts).toBe(0)
     await testInfo.attach('aut1764-create-required-errors-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })

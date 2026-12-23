@@ -86,9 +86,14 @@ export type BankPaymentHistoryItem = {
   currency: string
   bookingDate: string | null
   reference: string | null
+  /** Bank transaction of the payment and its current status, for the deep link (AUT-2931). */
+  bankTransactionId?: string | null
+  bankTransactionStatus?: string | null
   /** Transfer recorded by hand without a bank statement (AUT-2640). */
   manual?: boolean
   reversalReason?: string | null
+  /** Who reversed a cash or card payment (AUT-3319). */
+  reversedByName?: string | null
 }
 
 export type SettlementResponse = {

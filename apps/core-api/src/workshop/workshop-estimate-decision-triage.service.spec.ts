@@ -111,6 +111,7 @@ describe('WorkshopEstimateDecisionTriageService', () => {
   it('includes an open order with a decided estimate', async () => {
     const { service } = buildService({
       outboxRows: [buildOutboxRow({ payload: { needs_human_review: false } })],
+      orderStatus: WorkshopOrderStatus.INTAKE,
       waitingCustomerCount: 0,
     });
     const items = await service.listCustomerDecisionTriageCandidates(TENANT, [
@@ -128,6 +129,7 @@ describe('WorkshopEstimateDecisionTriageService', () => {
   it('clears the review-waiting reason when no tasks are waiting on the customer', async () => {
     const { service } = buildService({
       outboxRows: [buildOutboxRow()],
+      orderStatus: WorkshopOrderStatus.INTAKE,
       waitingCustomerCount: 0,
     });
     const items = await service.listCustomerDecisionTriageCandidates(TENANT, [
@@ -147,5 +149,16 @@ describe('WorkshopEstimateDecisionTriageService', () => {
     expect(items[0]?.reason).toBe(
       'CUSTOMER_ESTIMATE_APPROVED_REVIEW_WAITING_TASKS',
     );
+  });
+
+  it('drops an approved decision once the order is in work with nothing waiting', async () => {
+    const { service } = buildService({
+      outboxRows: [buildOutboxRow()],
+      orderStatus: WorkshopOrderStatus.IN_PROGRESS,
+      waitingCustomerCount: 0,
+    });
+    await expect(
+      service.listCustomerDecisionTriageCandidates(TENANT, [SITE]),
+    ).resolves.toEqual([]);
   });
 });

@@ -103,6 +103,41 @@ test.describe('Bank reconciliation referenced invoice (AUT-1317)', () => {
     })
   })
 
+  const NO_ACCESS = {
+    invoiceId: null,
+    invoiceNumber: 'RE-2026-0009',
+    reason: 'NO_SITE_ACCESS',
+    creditNoteNumbers: [],
+  }
+
+  for (const { language, copy, width } of [
+    { language: 'de', copy: deFinance, width: 1280 },
+    { language: 'de', copy: deFinance, width: 375 },
+    { language: 'en', copy: enFinance, width: 1280 },
+  ]) {
+    test(`AUT-2923: invoice of an inaccessible site, hint without link (${language}, ${width})`, async ({
+      page,
+    }, testInfo) => {
+      const errors = watchErrors(page)
+      await page.setViewportSize({ width, height: 812 })
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), language)
+      await open(page, [NO_ACCESS])
+      if (width === 375) await page.getByRole('option').first().click()
+      const notice = page.locator('[data-referenced-invoices]')
+      await notice.scrollIntoViewIfNeeded()
+      await expect(notice).toContainText(
+        copy.bankReconciliation.referenced.reasons.NO_SITE_ACCESS.replace('{{number}}', 'RE-2026-0009'),
+      )
+      await expect(notice).not.toContainText(copy.bankReconciliation.referenced.refundHint)
+      await expect(notice.getByRole('link')).toHaveCount(0)
+      await testInfo.attach(`referenced-invoice-no-site-access-${language}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+
   test('empty state: no notice without referenced invoices', async ({ page }, testInfo) => {
     await open(page, [])
     await expect(page.getByText(deFinance.bankReconciliation.noSuggestions)).toBeVisible()
