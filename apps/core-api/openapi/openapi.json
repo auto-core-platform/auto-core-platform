@@ -38563,6 +38563,16 @@
             "type": "string",
             "example": "100.00"
           },
+          "net_amount": {
+            "type": "string",
+            "example": "83.33",
+            "description": "Net total of the lines (list rows only)."
+          },
+          "tax_amount": {
+            "type": "string",
+            "example": "16.67",
+            "description": "VAT: total minus net (list rows only)."
+          },
           "lines": {
             "type": "array",
             "items": {
