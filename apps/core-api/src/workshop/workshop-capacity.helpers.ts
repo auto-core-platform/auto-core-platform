@@ -6,6 +6,7 @@ import type {
   WorkshopCapacityDayDto,
   WorkshopCapacityHoursSource,
   WorkshopCapacityOccupancyKind,
+  WorkshopCapacityOpenOrdersDto,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
@@ -20,6 +21,7 @@ import { breakMinutes, type EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
+  isoMondayOnOrBefore,
   parseHhMm,
 } from './workshop-planner.time.js';
 import {
@@ -479,6 +481,104 @@ export function toCapacityOrderRows(
       carriedOverFrom,
       tasks: order.tasks,
     }));
+}
+
+/** A scheduled order is open only once overdue; finished orders and holds never are. */
+function isOpenCar(
+  order: CapacitySourceOrder,
+  lastDate: string,
+  today: string,
+): boolean {
+  if (order.onlineHold || isFinishedCapacityStatus(order.status)) return false;
+  return order.status !== 'SCHEDULED' || lastDate < today;
+}
+
+/**
+ * AUT-3826: a car that is still open when the coming week is planned. On the floor
+ * (INTAKE, IN_PROGRESS) or overdue, and without a row in that week's grid, so
+ * nothing is counted twice. A planned end on a closed day or outside the opening
+ * hours gives no row. Finished orders and online holds are no open cars.
+ */
+function toOpenOrderRow(
+  order: CapacitySourceOrder,
+  week: CapacityWindow,
+  countedOn: string,
+): CapacityOrderRow | null {
+  const scheduled = order.scheduled_start_at;
+  const startDate = scheduled
+    ? formatLocalDate(scheduled, week.timezone)
+    : week.today;
+  const dates = occupiedDates(startDate, order, week);
+  if (!isOpenCar(order, dates[dates.length - 1], week.today)) return null;
+  if (toCapacityOrderRows(order, week).length > 0) return null;
+  const { total, source } = plannedHoursOf(order, dates, week);
+  return {
+    orderId: order.id,
+    orderNumber: order.order_number,
+    status: order.status as WorkshopCapacityOrderStatus,
+    occupancyKind: occupancyKindOf(order),
+    bayId: order.bay_id ?? null,
+    mechanicId: order.mechanic_id ?? null,
+    localDate: countedOn,
+    plate: order.vehicle.plate,
+    ...orderLabels(order),
+    plannedLaborHours: total,
+    plannedHoursSource: source,
+    dayIndex: 1,
+    dayCount: 1,
+    scheduledStartAt: scheduled,
+    carriedOverFrom: scheduled ? startDate : null,
+  };
+}
+
+/**
+ * AUT-3826: the "still open from this week" line of the week after the current one
+ * (null for every other week or without such orders). On Saturday and Sunday their
+ * hours also count on the first open day of that week (`countedRows`).
+ */
+export function buildOpenFromThisWeek(
+  orders: CapacitySourceOrder[],
+  week: CapacityWindow,
+): {
+  countedRows: CapacityOrderRow[];
+  openFromThisWeek: WorkshopCapacityOpenOrdersDto | null;
+} {
+  const nextMonday = comingMonday(week.today);
+  const none = { countedRows: [], openFromThisWeek: null };
+  if (week.dates[0] !== nextMonday) return none;
+  const isWeekend = week.today >= addIsoDays(nextMonday, -2);
+  const firstOpenDay = week.dates.find((date) =>
+    openWindowHours(week.hoursFor(date)).greaterThan(ZERO),
+  );
+  const countedOn = isWeekend ? (firstOpenDay ?? null) : null;
+  const rows = orders
+    .map((order) => toOpenOrderRow(order, week, countedOn ?? week.today))
+    .filter((row) => row !== null)
+    .sort(compareOrders);
+  if (rows.length === 0) return none;
+  return {
+    countedRows: countedOn ? rows : [],
+    openFromThisWeek: {
+      totalHours: roundHours(sumHours(rows)),
+      countedOnDate: countedOn,
+      orders: rows.map(toOrderDto),
+    },
+  };
+}
+
+function comingMonday(today: string): string {
+  return addIsoDays(isoMondayOnOrBefore(today), 7);
+}
+
+/**
+ * Earlier starts are only needed when the week shows today (carried over to it)
+ * or is the coming week (AUT-3826: still-open line); others keep the lower bound.
+ */
+export function needsEarlierStarts(
+  dates: readonly string[],
+  today: string,
+): boolean {
+  return dates.includes(today) || dates[0] === comingMonday(today);
 }
 
 /**
