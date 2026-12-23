@@ -29,7 +29,7 @@ import {
   type ImportJobView,
   type SerializedImportJob,
 } from './import-job.serializer.js';
-import { findUndoableJobIds } from './import-undo.helpers.js';
+import { canOfferUndo, findUndoableJobIds } from './import-undo.helpers.js';
 import { findCurrentOpenItemJobIds } from './legacy-open-item-current.js';
 import { ImportJobStore } from './import-job.store.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
@@ -186,10 +186,17 @@ export class ImportService {
     if (!job) {
       throw importJobNotFound();
     }
-    return this.dispatcher.annotateTechnicalErrors(
+    const serialized = await this.dispatcher.annotateTechnicalErrors(
       tenantId,
       this.serializeJob(job, job.totals_json as ImportJobTotals),
     );
+    if (job.status !== ImportJobStatus.FAILED) {
+      return serialized;
+    }
+    return {
+      ...serialized,
+      undoable: await canOfferUndo(this.prisma, tenantId, job),
+    };
   }
 
   async listJobs(query: {

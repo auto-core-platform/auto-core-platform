@@ -1,3 +1,4 @@
+import { auditHistoryHref } from '@/components/settings/audit-entity-target'
 import type { ImportWizardOptions } from './import-wizard-logic'
 import { useImportApply } from './use-import-apply'
 import { useImportCsvFile } from './use-import-csv-file'
@@ -65,7 +66,7 @@ export function useDataImportSettingsTabWorkflow(core: Core) {
       ?.price_jump_threshold_percent ?? configuredThreshold
 
   const auditLogHref = wizard.dryRunJob
-    ? `/settings/audit-logs?auditEntityType=ImportJob&auditEntityId=${encodeURIComponent(wizard.dryRunJob.id)}`
+    ? auditHistoryHref('ImportJob', wizard.dryRunJob.id)
     : '/settings/audit-logs'
 
   const canRunDryRun =

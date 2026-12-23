@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
-import { receivablesKeys } from '@/api/receivables'
 import { invoiceKeys } from '@/api/sales'
 import { invoiceSettlementKeys } from '@/api/useInvoiceSettlement'
-import { postTransfer } from '@/api/useTransferPayments'
+import { postTransfer, useRefreshInvoice } from '@/api/useTransferPayments'
 import { generateId } from '@/lib/id'
 
 export type CreditOffsetCandidate = {
@@ -13,15 +12,6 @@ export type CreditOffsetCandidate = {
   dueDate: string | null
   outstanding: string
   suggestedAmount: string
-}
-
-function useRefreshCredit(invoiceId: string) {
-  const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
-    void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
-    void queryClient.invalidateQueries({ queryKey: receivablesKeys.all })
-  }
 }
 
 /** Open invoices of the same customer that can take the credit of this invoice. */
@@ -42,7 +32,7 @@ export function useCreditOffsetCandidates(invoiceId: string, enabled: boolean) {
 /** Payout of customer credit; one idempotency key per attempt, renewed after success (AUT-2945). */
 export function usePayoutCredit(invoiceId: string) {
   const keyRef = useRef(generateId())
-  const refresh = useRefreshCredit(invoiceId)
+  const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'credit', 'payout'],
     mutationFn: (input: { bookingDate: string; amount: string; reference: string }) =>
@@ -56,7 +46,7 @@ export function usePayoutCredit(invoiceId: string) {
 
 export function useOffsetCredit(invoiceId: string) {
   const keyRef = useRef(generateId())
-  const refresh = useRefreshCredit(invoiceId)
+  const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'credit', 'offset'],
     mutationFn: (input: { bookingDate: string; amount: string; targetInvoiceId: string }) =>
@@ -69,7 +59,7 @@ export function useOffsetCredit(invoiceId: string) {
 }
 
 export function useReverseCreditMovement(invoiceId: string) {
-  const refresh = useRefreshCredit(invoiceId)
+  const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'credit', 'reverse'],
     mutationFn: (input: { paymentId: string; reason: string }) =>

@@ -122,7 +122,7 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
       }
       await expectNoPageScroll(page)
 
-      // The row also carries phone and follow-up now, so click the number: the middle of the row is no longer the row link.
+      // The card also carries phone and follow-up controls, so click the number, which is never a control.
       await page.locator('[data-table-row="true"]').first().getByText('KV-2026-0001').click()
       await expect(page).toHaveURL(/\/workshop\/orders\/order-1#estimate-version-2$/)
     })

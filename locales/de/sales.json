@@ -295,6 +295,8 @@
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
+      "retrySave": "Erneut speichern",
+      "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
       "conflict": {
         "title": "Auftrag wurde geändert",
         "titleBy": "Auftrag wurde von {{name}} geändert",
@@ -318,7 +320,12 @@
         "title": "Änderungen nicht gespeichert",
         "message": "Ihre Positionen sind noch nicht gespeichert.",
         "stay": "Hier bleiben",
-        "discard": "Verwerfen und verlassen"
+        "discard": "Verwerfen und verlassen",
+        "line": "Zeile {{line}}, {{reason}}",
+        "quantityMissing": "Menge fehlt",
+        "priceMissing": "Preis fehlt",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Speichern fehlgeschlagen"
       }
     },
     "create": {
@@ -392,6 +399,11 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto"
+    },
+    "block": {
+      "noNewOrder": "Vollsperre: kein neuer Auftrag",
+      "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
+      "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
     }
   },
   "invoiceEditor": {

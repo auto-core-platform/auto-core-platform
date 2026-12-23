@@ -35,6 +35,7 @@ import {
 import type { CanonicalInspectionResult } from './inspection-exchange.types.js';
 import type { PreviewInspectionImportDto } from './dto/preview-inspection-import.dto.js';
 import type { ApplyInspectionImportDto } from './dto/apply-inspection-import.dto.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 
@@ -629,7 +630,7 @@ export class InspectionExchangeService {
     const [rows, total] = await Promise.all([
       this.prisma.inspectionExchangeImport.findMany({
         where: { tenant_id: tenantId, site_id: siteId, vehicle_id: vehicleId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip,
         take,
       }),

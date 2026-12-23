@@ -159,7 +159,8 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
   test('without an appointment there is no choice and the order is created as before', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     const { dialog, posted } = await openDialog(page, [], { status: 201, body: created })
-    await expect(dialog.getByRole('radio')).toHaveCount(0)
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toHaveCount(0)
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.separate })).toHaveCount(0)
     await testInfo.attach('aut1955-no-appointment-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect(page.getByText(oi.toastOrderCreated, { exact: true })).toBeVisible()

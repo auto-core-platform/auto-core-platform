@@ -26,13 +26,13 @@ function invalidNumberKeys(form: { purchase_price: string; mileage?: string }) {
 
 /**
  * Names the required fields that still block saving ("Zum Speichern fehlen: …") and says whether the form holds
- * input that is not stored: anything typed while the form cannot be saved, or after a failed save.
+ * input that is not stored: anything typed while the form cannot be saved, or for any other reason. A refused save is tracked by
+ * the autosave itself.
  */
 export function usePurchaseRequiredState<F extends PurchaseRequiredForm>(
   form: F,
   emptyForm: F,
   isDraft: boolean,
-  saveStatus: string,
   /** The form is complete but still cannot be saved (invalid value such as a too-late year, or VIN already in stock). */
   blocked: boolean,
 ) {
@@ -47,5 +47,5 @@ export function usePurchaseRequiredState<F extends PurchaseRequiredForm>(
   const typed = (Object.keys(emptyForm) as Array<keyof F>).some(
     (key) => key !== 'seller_type' && form[key] !== emptyForm[key],
   )
-  return { missingHint, hasUnsaved: isDraft && typed && (missing.length > 0 || blocked || saveStatus === 'error') }
+  return { missingHint, hasUnsaved: isDraft && typed && (missing.length > 0 || blocked) }
 }

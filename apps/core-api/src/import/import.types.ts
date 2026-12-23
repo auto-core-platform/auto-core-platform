@@ -90,6 +90,8 @@ export type ImportRowIssue = {
   code: string;
   message: string;
   field?: string;
+  /** Values the web interpolates into the translated text of `code`. */
+  params?: Record<string, string>;
 };
 
 export type NormalizedCustomerRow = {

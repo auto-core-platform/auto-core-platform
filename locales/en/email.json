@@ -28,6 +28,10 @@
       "subject": "Reminder: tyre change for {{setLabel}}",
       "body": "Your tyre set {{setLabel}} (plate {{plate}}) stored with us is due for its seasonal change soon.",
       "bodyNoPlate": "Your tyre set {{setLabel}} stored with us is due for its seasonal change soon.",
+      "subjectMany": "Reminder: tyre change for {{setCount}} tyre sets",
+      "bodyMany": "Your tyre sets stored with us are due for their seasonal change soon:",
+      "setLine": "- {{setLabel}} (plate {{plate}})",
+      "setLineNoPlate": "- {{setLabel}}",
       "booking": "Book your tyre change appointment online: {{bookingUrl}}",
       "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
     },
@@ -98,6 +102,10 @@
         "EXPIRED": "The reservation has expired.",
         "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
       }
+    },
+    "cancelled": {
+      "subject": "Appointment cancelled: {{when}}",
+      "intro": "Your appointment at {{workshop}} has been cancelled."
     },
     "otp": {
       "subject": "Your confirmation code for {{workshop}}",

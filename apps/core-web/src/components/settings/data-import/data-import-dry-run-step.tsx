@@ -66,6 +66,11 @@ export type DataImportDryRunStepProps = {
   onReset?: () => void
 }
 
+/** Customer and vehicle imports record the written record on each row. */
+function marksCreatedRows(status: ImportJob['status'], entityType: ImportEntityTypeUi): boolean {
+  return status === 'FAILED' && (entityType === 'VEHICLE' || entityType === 'CUSTOMER')
+}
+
 function sameCustomerChoice(
   job: ImportJob,
   choice: DataImportDryRunStepProps['sameCustomer'],
@@ -174,6 +179,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
         priceLosses={props.priceLosses}
+        markCreated={marksCreatedRows(job.status, props.entityType)}
         sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />
 

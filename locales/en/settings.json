@@ -212,6 +212,11 @@
         "manual": "Manual lines"
       }
     },
+    "estimateOverrun": {
+      "title": "Estimate",
+      "label": "Ask from extra cost of",
+      "info": "Gross above the approved total. From this value the customer has to agree. New work always needs consent."
+    },
     "jumpDialog": {
       "title": "Skip numbers?",
       "skipped": "{{skipped}} numbers will be skipped.",
@@ -240,6 +245,7 @@
       "assign": "Assign account",
       "updated": "Revenue group saved",
       "updateFailed": "Revenue group could not be saved",
+      "defaultSet": "Default changed",
       "deactivated": "Revenue group deactivated",
       "activated": "Revenue group activated",
       "accountShared": "Same account, other rate: {{names}}"
@@ -257,10 +263,13 @@
       "actions": "Actions",
       "editAria": "Edit {{name}}",
       "deactivateAria": "Deactivate {{name}}",
+      "setDefault": "Set as default",
+      "setDefaultAria": "Set {{name}} as default",
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "openMapping": "Open mapping",
-      "openMappingAria": "Open mapping: {{entity}}"
+      "openMappingAria": "Open mapping: {{entity}}",
+      "deviatingAt": "{{entity}}: differs, profile {{account}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -276,6 +285,16 @@
       "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
       "cancel": "Cancel",
       "confirm": "Deactivate"
+    },
+    "profileSync": {
+      "apply": "Also change the account in the accounting profile: {{names}}",
+      "entity": "{{entity}} (profile {{account}})",
+      "loading": "Loading accounting profiles…",
+      "loadFailed": "Profiles not loaded; they stay unchanged.",
+      "saveFailed": "Group saved, profile not changed: {{names}}",
+      "blocked": "The accounting profile stays unchanged.",
+      "blockedHintLabel": "Accounting profile note",
+      "blockedHint": "Invoices book to the account in the accounting profile. Ask an admin to change it there."
     }
   },
   "brands": {
@@ -1826,6 +1845,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "selfBody": "You are removing yourself. No more access to {{site}}.",
       "role": "Role: {{role}}",
       "confirm": "Remove"
     }
@@ -2645,6 +2665,10 @@
         "accept_other": "Confirm loss rows ({{count}})",
         "acceptedRows": "({{rows}} rows confirmed)",
         "acceptRow": "Confirm loss"
+      },
+      "rowState": {
+        "created": "Created",
+        "notCreated": "Not created"
       }
     },
     "errorReport": {
@@ -2657,7 +2681,9 @@
       "failed": "Import failed",
       "failedReasonFallback": "The import failed. Please try again.",
       "summary": "Status: {{status}}. Created {{created}}, updated {{updated}}, skipped {{skipped}}, errors {{errors}}.",
-      "auditLink": "View audit log for this import job"
+      "auditLink": "View audit log for this import job",
+      "written": "Created: {{created}}, updated: {{updated}}.",
+      "writtenUndoHint": "Undo in history."
     },
     "confirm": {
       "title": "Apply import?",
@@ -3299,9 +3325,14 @@
       "description": "“{{name}}” stops receiving events. This cannot be undone.",
       "confirm": "Revoke"
     },
+    "rotateActiveDialog": {
+      "title": "Old secret still valid",
+      "description": "“{{name}}”: valid until {{until}}. Rotating ends it now.",
+      "confirm": "Invalidate old secret now"
+    },
     "rotateDialog": {
       "title": "Rotate secret?",
-      "description": "A new secret is created for “{{name}}”.",
+      "description": "New secret for “{{name}}”. The old one stays valid for 24 hours.",
       "confirm": "Rotate"
     },
     "toast": {

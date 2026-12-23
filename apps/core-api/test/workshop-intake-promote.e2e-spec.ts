@@ -428,6 +428,44 @@ describe('Workshop intake promote (e2e)', () => {
       expect(await ordersOf()).toBe(before);
     });
 
+    it('AUT-3776: plans a second appointment on another day, but not on the same day', async () => {
+      const { vehicle, scheduled } = await scheduleFor(3);
+      const otherBay = await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Second Appointment Bay ${Date.now()}`,
+          is_active: true,
+          sort_order: 9,
+          site_id: siteId,
+        },
+      });
+      const first = new Date(
+        scheduled.body.scheduledStartAt ?? scheduled.body.scheduled_start_at,
+      );
+      const plan = (start: Date) =>
+        request(app.getHttpServer())
+          .post('/api/workshop/orders')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            customerId,
+            vehicleId: vehicle.id,
+            status: 'SCHEDULED',
+            bayId: otherBay.id,
+            scheduledStartAt: start.toISOString(),
+            scheduledEndAt: new Date(start.getTime() + 60_000).toISOString(),
+            allowPastStart: true,
+          });
+
+      const sameDay = await plan(first).expect(409);
+      expect(sameDay.body).toMatchObject({
+        code: 'VEHICLE_HAS_ACTIVE_ORDER',
+        orderId: scheduled.body.id,
+      });
+      await plan(new Date(first.getTime() + 21 * 24 * 60 * 60 * 1000)).expect(
+        201,
+      );
+    });
+
     it('createSeparate creates a new order and keeps the appointment', async () => {
       const { vehicle, scheduled } = await scheduleFor(3);
       const intake = await request(app.getHttpServer())

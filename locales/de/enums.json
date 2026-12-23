@@ -747,7 +747,13 @@
       "callback_phone": "Rückrufnummer",
       "approval_limit_cents": "Freigabelimit (Cent)",
       "vehicle_handed_over_at": "Fahrzeug übergeben am",
-      "vehicle_handed_over_by": "Fahrzeug übergeben von"
+      "vehicle_handed_over_by": "Fahrzeug übergeben von",
+      "extra_work_answer": "Antwort zur Mehrarbeit",
+      "agreed_by_name": "Zugestimmt von",
+      "agreed_at": "Zugestimmt am",
+      "channel": "Kanal",
+      "amount_gross": "Zugestimmter Betrag",
+      "removed_lines": "Entfernte Positionen"
     },
     "workshoptask": {
       "mechanic_id": "Mechaniker",
@@ -801,5 +807,16 @@
     "VALUE_DATE": "Wertstellungsdatum",
     "AMOUNT": "Betrag",
     "DIRECTION": "Soll/Haben"
+  },
+  "auditValueByField": {
+    "extra_work_answer": {
+      "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzt",
+      "CUSTOMER_AGREED": "Kunde hat zugestimmt"
+    },
+    "channel": {
+      "PHONE": "Telefon",
+      "IN_PERSON": "Persönlich",
+      "EMAIL": "E-Mail"
+    }
   }
 }

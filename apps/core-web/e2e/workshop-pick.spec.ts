@@ -922,6 +922,39 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`shows 2 of 3 and open 1 after the quantity was raised at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const raised = { qty: 3, partExecutionStatus: 'PENDING_PICK' };
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 2, raised);
+      await mockQueueOrders(page, [mockedOrder]);
+      const errors = collectWorkshopFlowErrors(page);
+
+      await page.goto('/workshop/pick-list');
+      await expect(page.getByTestId('pick-queue-progress')).toContainText('2 von 3 bereitgelegt');
+      await testInfo.attach(`aut-4076-pick-queue-raised-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByText(mockedOrder.order_number).first().click();
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await expect(
+        dialog.getByLabel(
+          PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+        ),
+      ).toHaveValue('1');
+      await testInfo.attach(`aut-4076-pick-drawer-raised-open-1-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('should handle 409 conflict with refetch and submit normalized payload on retry', { tag: ['@golden-stock'] }, async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
@@ -1576,6 +1609,119 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         contentType: 'image/png',
       });
     });
+
+    // AUT-4078: a scan counts wherever the cursor is, and Enter in a quantity field never books.
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ] as const) {
+      async function openWithTote(page: Page) {
+        await page.setViewportSize(viewport);
+        const order = await mockTwoLines(page, { id: 'bin-a', code: 'A-01', name: 'Fach 01', parentName: 'Regal A' });
+        const requestBodies: unknown[] = [];
+        await page.route(new RegExp(`.*/api/workshop/orders/${order.id}/pick-parts(\\?.*)?$`), async (route) => {
+          requestBodies.push(route.request().postDataJSON());
+          await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+        });
+        await page.goto('/workshop/pick-list');
+        await page.getByText(order.order_number).first().click();
+        const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+        await dialog.getByRole('combobox').click();
+        await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+        await expectScanFieldFocused(page);
+        // The drawer refocuses the scan field once more shortly after the tote choice; let that pass before typing.
+        await page.waitForTimeout(200);
+        return {
+          dialog,
+          requestBodies,
+          filter: dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ }),
+          pads: dialog.getByRole('spinbutton', { name: /WB-1034-BOS/ }),
+        };
+      }
+
+      /** Types like a person, then pauses so that a following scan is a burst of its own. */
+      async function typeQuantity(page: Page, field: ReturnType<Page['getByRole']>, value: string) {
+        await field.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type(value);
+        await page.waitForTimeout(200);
+      }
+
+      test(`Enter in a quantity field books nothing and returns to the scan field at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await page.keyboard.press('Enter');
+
+        await expectScanFieldFocused(page);
+        await expect(filter).toHaveValue('1');
+        await expect(dialog).toBeVisible();
+        expect(requestBodies).toEqual([]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+        await testInfo.attach(`pick-drawer-enter-no-booking-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+
+      test(`a scan into a quantity field counts the part and keeps the typed quantity at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter, pads } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await page.keyboard.type('WB-1034-BOS', { delay: 2 });
+        await page.keyboard.press('Enter');
+
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('WB-1034-BOS: 1 von 1');
+        await expect(filter).toHaveValue('1');
+        await expect(pads).toHaveValue('1');
+        await expectScanFieldFocused(page);
+        expect(requestBodies).toEqual([]);
+        await pads.scrollIntoViewIfNeeded();
+        await testInfo.attach(`pick-drawer-scan-in-quantity-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+
+        // Ctrl/Cmd+Enter books exactly what is shown.
+        await page.keyboard.press('ControlOrMeta+Enter');
+        await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+        expect(requestBodies).toEqual([
+          {
+            destinationLocationId: 'loc-tote-001',
+            items: [
+              { workshopTaskLineItemId: 'line-1', quantity: 1 },
+              { workshopTaskLineItemId: 'line-2', quantity: 1 },
+            ],
+          },
+        ]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+      });
+
+      test(`a wrong EAN scanned into a quantity field leaves the quantities alone at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter, pads } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await page.keyboard.type('4006381333931', { delay: 2 });
+        await page.keyboard.press('Enter');
+
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: nicht benötigt, nichts gebucht');
+        await expect(filter).toHaveValue('1');
+        await expect(pads).toHaveValue('1');
+        await expectScanFieldFocused(page);
+        expect(requestBodies).toEqual([]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+        await testInfo.attach(`pick-drawer-scan-unknown-in-quantity-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
   });
 
   // AUT-2307: a line with Fehlmenge is prefilled with the bookable quantity and confirms in one request.

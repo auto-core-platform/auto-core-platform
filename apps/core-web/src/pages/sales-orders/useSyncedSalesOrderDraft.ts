@@ -54,6 +54,7 @@ export function useSyncedSalesOrderDraft(
   /** Set while the merged form waits for the user; holds the rejection so later saves fail the same way. */
   const heldRef = useRef<{ error: unknown } | null>(null)
   const markSavedRef = useRef<(values: SalesOrderForm) => void>(() => undefined)
+  const adoptContentRef = useRef<() => void>(() => undefined)
   const [conflict, setConflict] = useState<SalesOrderConflict | null>(null)
 
   /** Puts the server's lines into the form as the saved state. */
@@ -64,6 +65,7 @@ export function useSyncedSalesOrderDraft(
       markSavedRef.current({ ...form.getValues(), items: latest.lines })
       if (!sameSalesOrderLines(formLines, form.getValues('items'))) {
         applySalesOrderLines(form, { insert, move, remove }, formLines)
+        adoptContentRef.current()
       }
     },
     [form, insert, move, remove],
@@ -110,9 +112,10 @@ export function useSyncedSalesOrderDraft(
   )
 
   const draft = useSalesOrderDraft(form, toPayload, order.id, wrapUpdate)
-  const { markSaved, hasUnsavedEntries, flush } = draft
+  const { markSaved, adoptContent, hasUnsavedEntries, flush } = draft
   useEffect(() => {
     markSavedRef.current = markSaved
+    adoptContentRef.current = adoptContent
   })
 
   // Another person's newer version appears by itself, as long as the user has nothing unsaved.
