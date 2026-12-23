@@ -64,6 +64,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   const nameInputRef = React.useRef<HTMLInputElement>(null)
   // Set by the first input after opening. Texts or the widget list can still load then; that must not reset the form.
   const editedRef = React.useRef(false)
+  const nameTypedRef = React.useRef(false)
 
   const categoricalFields = React.useMemo(() => groupableFields(source), [source])
   const numericFields = React.useMemo(
@@ -100,7 +101,10 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   )
 
   React.useEffect(() => {
-    if (!open) editedRef.current = false
+    if (!open) {
+      editedRef.current = false
+      nameTypedRef.current = false
+    }
     if (!open || editedRef.current) return
     setNameInvalid(false)
     if (widget) {
@@ -118,6 +122,12 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setMetricField(numericFields[0]?.key ?? '')
     setName(builtInNameFor('list', 'count', ''))
   }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
+
+  // A suggested name nobody typed over keeps following late texts and data, also after another field was changed.
+  React.useEffect(() => {
+    if (!open || widget || !editedRef.current || nameTypedRef.current) return
+    setName(builtInNameFor(displayType, metricCalculation, groupByField))
+  }, [open, widget, builtInNameFor, displayType, metricCalculation, groupByField])
 
   const isDuplicate = hasIdenticalWidget(
     isEdit ? undefined : href,
@@ -141,6 +151,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
           inputRef={nameInputRef}
           onChange={(value) => {
             editedRef.current = true
+            nameTypedRef.current = true
             setName(value)
             setNameInvalid(false)
           }}

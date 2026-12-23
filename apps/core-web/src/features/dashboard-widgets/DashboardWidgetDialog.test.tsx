@@ -62,6 +62,24 @@ describe('DashboardWidgetDialog input while data still loads', () => {
     expect(nameField()).toHaveValue(suggestion)
   })
 
+  it('WHEN only the display type was changed THEN the suggested name still follows late data', () => {
+    const choose = (option: string) => {
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Anzeigeart' }), { key: 'Enter' })
+      fireEvent.keyDown(screen.getByRole('option', { name: option }), { key: 'Enter' })
+    }
+    const { rerender } = render(dialog(true, '/customers'))
+    choose('Kennzahl')
+
+    rerender(dialog(true, '/customers?search=klaus'))
+    expect(screen.getByRole('combobox', { name: 'Anzeigeart' })).toHaveTextContent('Kennzahl')
+    expect(nameField().value).toContain('klaus')
+
+    const metricName = nameField().value
+    choose('Liste')
+    expect(nameField().value).not.toBe(metricName)
+    expect(nameField().value).toContain('klaus')
+  })
+
   it('WHEN nothing was typed yet THEN the suggestion still follows the list filter', () => {
     const { rerender } = render(dialog(true, '/customers'))
     rerender(dialog(true, '/customers?search=klaus'))
