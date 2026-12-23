@@ -206,10 +206,12 @@ export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
   fuelIn!: number;
 
   @ApiPropertyOptional({
+    maxLength: 5000,
     description: 'Omit to keep the text, send an empty string to clear it.',
   })
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   damageNotesIn?: string;
 
   @ApiProperty({ maxLength: 500, description: 'Why the return is corrected.' })

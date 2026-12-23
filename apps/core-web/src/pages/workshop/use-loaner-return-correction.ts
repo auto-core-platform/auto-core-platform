@@ -10,6 +10,11 @@ import { useLoanerReturnJump } from './use-loaner-return-jump'
 
 const ODOMETER_REJECTIONS = ['LOANER_ODOMETER_IN_INVALID', 'LOANER_CORRECTION_ABOVE_NEXT_HANDOVER', 'LOANER_ODOMETER_TOO_LARGE']
 
+/** Only an edited damage text is sent, so an older long one never blocks the correction of other values. */
+function changedDamageNotes(booking: LoanerBooking, value: string) {
+  return value.trim() === (booking.damageNotesIn ?? '').trim() ? undefined : value.trim()
+}
+
 const text = (value: number | null | undefined) => (value == null ? '' : String(value))
 
 /** A changed reading that is implausible for the loan duration needs the confirmation again. */
@@ -48,7 +53,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
         data: {
           odometerIn: Number(odometer),
           fuelIn: Number(fuel),
-          damageNotesIn: damageNotes.trim(),
+          damageNotesIn: changedDamageNotes(booking, damageNotes),
           newDamages: toDamagePayload(damageDrafts),
           reason: reason.trim(),
           confirmOdometerJump: jump.confirmed || undefined,

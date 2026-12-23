@@ -59202,6 +59202,7 @@
           },
           "damageNotesIn": {
             "type": "string",
+            "maxLength": 5000,
             "description": "Omit to keep the text, send an empty string to clear it."
           },
           "reason": {
