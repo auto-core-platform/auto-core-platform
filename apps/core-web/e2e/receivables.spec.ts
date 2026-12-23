@@ -772,6 +772,7 @@ test.describe('Receivables search (AUT-2932)', () => {
 
   test('WHEN a paid invoice number is searched THEN the list says nothing matches', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
     await mockReceivables(page)
     await page.goto('/finance/receivables?search=RE-2026-0017')
     await expect(searchBox(page)).toHaveValue('RE-2026-0017')
@@ -779,5 +780,6 @@ test.describe('Receivables search (AUT-2932)', () => {
     await empty.scrollIntoViewIfNeeded()
     await expect(empty).toBeVisible()
     await attach(page, testInfo, 'receivables-search-empty-de-375')
+    expect(errors).toEqual([])
   })
 })

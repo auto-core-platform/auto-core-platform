@@ -277,12 +277,16 @@ describe('ReceivablesPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('search=Muster')
     fireEvent.click(within(screen.getByRole('group', { name: t.filters.region })).getByRole('button', { name: t.filters.reset }))
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('search='))
-    expect(box).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
   })
 
-  it('AUT-2932 says that nothing matches the search', async () => {
-    vi.mocked(fetchCursorListPage).mockResolvedValue(listPage([]) as never)
-    renderPage('/finance/receivables?search=RE-9999')
-    expect(await screen.findByText(t.emptyFiltered)).toBeInTheDocument()
+  it('AUT-2932 reset drops text that has not reached the URL yet', async () => {
+    renderPage('/finance/receivables?overdueOnly=true')
+    await screen.findByText('RE-a')
+    fireEvent.change(screen.getByRole('searchbox', { name: t.filters.search }), { target: { value: 'Muster' } })
+    fireEvent.click(within(screen.getByRole('group', { name: t.filters.region })).getByRole('button', { name: t.filters.reset }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByTestId('location')).not.toHaveTextContent('search=')
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
   })
 })

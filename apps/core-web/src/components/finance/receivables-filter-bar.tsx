@@ -46,10 +46,16 @@ function MinOutstandingField({ value, onChange }: { value: string | undefined; o
 
 export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props) {
   const { t } = useTranslation('finance')
+  // A reset remounts the search box, so text that is still waiting for its pause is dropped too.
+  const [resets, setResets] = useState(0)
+  const reset = () => {
+    setResets(resets + 1)
+    onChange({})
+  }
   const patch = (next: Partial<ReceivablesFilter>) => onChange({ ...filter, ...next })
   return (
     <div role='group' aria-label={t('receivables.filters.region')} className='flex flex-wrap items-start gap-2'>
-      <ReceivablesSearchField value={filter.search ?? ''} onChange={onSearchChange} />
+      <ReceivablesSearchField key={resets} value={filter.search ?? ''} onChange={onSearchChange} />
       <Button
         type='button'
         variant={filter.overdueOnly ? 'default' : 'outline'}
@@ -102,7 +108,7 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
         <span className='inline-flex min-h-11 items-center rounded-md border px-3 text-sm'>{t('receivables.filters.customerActive')}</span>
       ) : null}
       {hasReceivablesFilter(filter) ? (
-        <Button type='button' variant='ghost' className='min-h-11' onClick={() => onChange({})}>
+        <Button type='button' variant='ghost' className='min-h-11' onClick={reset}>
           {t('receivables.filters.reset')}
         </Button>
       ) : null}
