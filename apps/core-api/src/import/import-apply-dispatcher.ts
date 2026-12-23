@@ -301,7 +301,7 @@ export class ImportApplyDispatcher {
     actorUserId: string,
   ): Promise<SerializedImportJob> {
     const { jobStore, audit, prisma, serialize, orchestration } = this.deps;
-    const rows = await jobStore.findPriceJumpRows(tenantId, jobId);
+    const rows = await jobStore.findRowsNeedingAcceptance(tenantId, jobId);
     await handler.prepareApply({
       tenantId,
       job,

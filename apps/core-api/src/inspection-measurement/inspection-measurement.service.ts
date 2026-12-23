@@ -45,6 +45,7 @@ import {
 import type { CanonicalBrakeMeasurement } from './inspection-measurement.types.js';
 import type { PreviewMeasurementImportDto } from './dto/preview-measurement-import.dto.js';
 import type { ApplyMeasurementImportDto } from './dto/apply-measurement-import.dto.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const STALE_MS = 24 * 60 * 60 * 1000;
@@ -527,7 +528,7 @@ export class InspectionMeasurementService {
     const [rows, total] = await Promise.all([
       this.prisma.inspectionMeasurementImport.findMany({
         where: { tenant_id: tenantId, workshop_order_id: orderId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip,
         take: cappedLimit,
       }),

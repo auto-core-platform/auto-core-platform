@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetCheckInRevisionLock } from './check-in-revision-lock'
+import { createCheckInSendTurn } from './check-in-send'
 import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
 
 const deleteWorkshopCheckInMedia = vi.fn()
@@ -19,6 +19,7 @@ function setup(queuedUploadIds: string[], serverMediaIds: string[]) {
     serverMedia: serverMediaIds.map((id) => ({ id })),
     removeQueuedPhoto: vi.fn().mockResolvedValue(undefined),
     flushDraft: vi.fn().mockResolvedValue(undefined),
+    sendTurn: createCheckInSendTurn(),
     refetchRevision: vi.fn().mockResolvedValue(7),
     onRemoved: vi.fn().mockResolvedValue(undefined),
   }
@@ -29,7 +30,6 @@ function setup(queuedUploadIds: string[], serverMediaIds: string[]) {
 describe('AUT-3908: useCheckInPhotoRemoval', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    resetCheckInRevisionLock()
     deleteWorkshopCheckInMedia.mockResolvedValue({ revision: 8 })
   })
 

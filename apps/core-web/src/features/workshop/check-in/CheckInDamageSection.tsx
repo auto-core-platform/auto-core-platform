@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -18,10 +17,9 @@ import {
   type CheckInDamageType,
   type CheckInZoneId,
 } from './check-in-zones'
+import { CheckInAddMarkerButton } from './CheckInAddMarkerButton'
 import { CheckInVehicleSketch } from './CheckInVehicleSketch'
 import type { CheckInDamageEditor } from './useCheckInDamageEditor'
-
-const REASON_ID = 'check-in-add-marker-reason'
 
 type Props = {
   editor: CheckInDamageEditor
@@ -29,10 +27,11 @@ type Props = {
   readOnly: boolean
 }
 
-function DamageForm({ editor, readOnly }: Omit<Props, 'markers'>) {
+type FormProps = Omit<Props, 'markers'> & { isCapturing: boolean }
+
+function DamageForm({ editor, readOnly, isCapturing }: FormProps) {
   const { t } = useTranslation('workshop')
   const { form, reason } = editor
-  const shownReason = readOnly ? null : reason
   return (
     <div className="space-y-3">
       <Label htmlFor="check-in-zone" className={REQUIRED_LABEL_CLASS}>
@@ -81,18 +80,16 @@ function DamageForm({ editor, readOnly }: Omit<Props, 'markers'>) {
         value={form.note}
         onChange={(event) => editor.update({ note: event.target.value })}
       />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          data-action-exempt="ui-state"
-          type="button"
-          className="min-h-11"
-          disabled={readOnly || Boolean(reason)}
-          aria-describedby={disabledReasonDescribedBy(REASON_ID, shownReason)}
-          onClick={editor.save}
-          data-testid="check-in-add-marker"
-        >
-          {form.editingId ? t('checkIn.damage.save') : t('checkIn.actions.addDamageMarker')}
-        </Button>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="space-y-1">
+          <CheckInAddMarkerButton
+            readOnly={readOnly}
+            isCapturing={isCapturing}
+            missingChoice={reason}
+            label={form.editingId ? t('checkIn.damage.save') : t('checkIn.actions.addDamageMarker')}
+            onAdd={editor.save}
+          />
+        </div>
         {form.editingId && (
           <Button
             data-action-exempt="ui-state"
@@ -105,7 +102,6 @@ function DamageForm({ editor, readOnly }: Omit<Props, 'markers'>) {
           </Button>
         )}
       </div>
-      <DisabledReason id={REASON_ID} reason={shownReason} />
     </div>
   )
 }
@@ -163,7 +159,7 @@ function DamageList({ editor, markers, readOnly }: Props) {
   )
 }
 
-export function CheckInDamageSection({ editor, markers, readOnly }: Props) {
+export function CheckInDamageSection({ editor, markers, readOnly, isCapturing }: Props & { isCapturing: boolean }) {
   const { t } = useTranslation('workshop')
   return (
     <section aria-labelledby="check-in-damage-heading" className="space-y-4">
@@ -177,7 +173,7 @@ export function CheckInDamageSection({ editor, markers, readOnly }: Props) {
           disabled={readOnly}
           onZoneSelect={(zoneId) => editor.update({ zoneId })}
         />
-        <DamageForm editor={editor} readOnly={readOnly} />
+        <DamageForm editor={editor} readOnly={readOnly} isCapturing={isCapturing} />
         <DamageList editor={editor} markers={markers} readOnly={readOnly} />
       </div>
     </section>

@@ -66,10 +66,11 @@ for (const width of [1280, 375]) {
   test(`WHEN the schedule changed in the hire year THEN the pro rata note shows the share of the annual allowance (${width}px)`, async ({
     page,
   }, testInfo) => {
-    // Hired 1 July, 5 days booked before the switch: 4174 entitled minutes, but 6 of 12 months are 11.8 days.
+    // German entity, hired 1 July, 5 days booked before the switch: 4174 entitled minutes, but 6 of 12 months are 11.8 days.
     const { sheet } = await openLeaveSection(page, width, {
       hiredOn: '2026-07-01',
       entitledLeaveMinutes: 4174,
+      leaveEntitlementMonths: 6,
       remainingLeaveMinutes: 1624,
     })
 

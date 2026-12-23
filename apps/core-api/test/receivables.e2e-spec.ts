@@ -716,4 +716,80 @@ describe('Receivables API (e2e)', () => {
     expect(await outstanding()).toBe('120.00');
     await fixture.enable(false);
   });
+
+  it('AUT-2932 search by number, customer name and outstanding amount narrows list, customers, summary and CSV', async () => {
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'COMPANY',
+        company_name: 'Suchbar Autohaus KG',
+        first_name: 'Susi',
+        last_name: 'Sucher',
+      },
+    });
+    const first = await createInvoice({
+      gross: 1889.28,
+      number: 'RE-SEARCH-0017',
+      customerId: customer.id,
+    });
+    await createInvoice({
+      gross: 50,
+      number: 'RE-SEARCH-0018',
+      customerId: customer.id,
+    });
+    const found = async (search: string) =>
+      numbers(await rows({ search })).sort();
+
+    expect(await found('re-search-0017')).toEqual(['RE-SEARCH-0017']);
+    expect(await found('suchbar autohaus')).toEqual([
+      'RE-SEARCH-0017',
+      'RE-SEARCH-0018',
+    ]);
+    expect(await found('1.889,28')).toEqual(['RE-SEARCH-0017']);
+    expect(await found('1889.28')).toEqual(['RE-SEARCH-0017']);
+    expect(await found('erika privat 0017')).toEqual([]);
+    expect(await found('gibt-es-nicht')).toEqual([]);
+
+    const query = { search: '1.889,28' };
+    const list = (await get('', query).expect(200)).body;
+    expect(list.meta.totalCount).toBe(1);
+    expect((await get('/summary', query).expect(200)).body).toMatchObject({
+      totalOutstanding: '1889.28',
+      invoiceCount: 1,
+    });
+    expect((await get('/customers', query).expect(200)).body.data).toEqual([
+      expect.objectContaining({
+        customerId: customer.id,
+        openTotal: '1889.28',
+        invoiceCount: 1,
+      }),
+    ]);
+    const csv = (await get('/export.csv', query).expect(200)).text;
+    expect(csv).toContain('RE-SEARCH-0017');
+    expect(csv).not.toContain('RE-SEARCH-0018');
+
+    // Paid: the amount search follows the outstanding amount, not the gross amount.
+    await pay(first.id, 889.28);
+    expect(await found('1.889,28')).toEqual([]);
+    expect(await found('1.000,00')).toContain('RE-SEARCH-0017');
+  });
+
+  it('AUT-2932 search stays inside the tenant, binds the cursor and refuses over-long text and roles without permission', async () => {
+    await createInvoice({ fx: otherFixture, number: 'RE-SEARCH-FOREIGN' });
+    expect(await rows({ search: 'RE-SEARCH-FOREIGN' })).toEqual([]);
+    expect(
+      (await get('/summary', { search: 'RE-SEARCH-FOREIGN' }).expect(200)).body
+        .invoiceCount,
+    ).toBe(0);
+    const page = (await get('', { search: 'RE-SEARCH', limit: 1 }).expect(200))
+      .body;
+    expect(page.meta.nextCursor).toEqual(expect.any(String));
+    await get('', {
+      search: 'RE-RCV',
+      limit: 1,
+      cursor: page.meta.nextCursor,
+    }).expect(400);
+    await get('', { search: 'x'.repeat(201) }).expect(400);
+    await get('', { search: 'RE-SEARCH' }, sales).expect(403);
+  });
 });

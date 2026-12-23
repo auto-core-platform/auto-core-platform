@@ -40,6 +40,8 @@ export interface GenerateAndDownloadPdfBlobOptions {
   timeoutMs?: number
   timeoutErrorMessage?: string
   errorFallbackMessage?: string
+  /** Download the stored file when it exists and request generation only when it is missing. */
+  readFirst?: boolean
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -85,7 +87,11 @@ async function tryFetchPdfAttempt(
     throw new Error(failedMessage)
   }
 
-  const response = await fetchPdf()
+  return readPdfResponse(await fetchPdf())
+}
+
+/** The blob, `null` while no PDF exists yet, or the thrown HTTP error. */
+async function readPdfResponse(response: Response): Promise<Blob | null> {
   if (response.ok) {
     return response.blob()
   }
@@ -151,6 +157,20 @@ export async function pollUntilPdfBlob(
 export async function generateAndDownloadPdfBlob(
   options: GenerateAndDownloadPdfBlobOptions,
 ): Promise<Blob> {
+  const fetchPdf = () =>
+    fetchWithAuth(options.getUrl, {
+      headers: { Accept: 'application/pdf' },
+      cache: 'no-store',
+      signal: options.signal,
+    })
+
+  if (options.readFirst) {
+    const existing = await readPdfResponse(await fetchPdf())
+    if (existing) {
+      return existing
+    }
+  }
+
   const response = await fetchWithAuth(options.postUrl, {
     method: 'POST',
     signal: options.signal,
@@ -166,13 +186,6 @@ export async function generateAndDownloadPdfBlob(
   const body = (await response.json().catch(() => ({}))) as {
     mode?: 'cached' | 'enqueued' | 'generated'
   }
-
-  const fetchPdf = () =>
-    fetchWithAuth(options.getUrl, {
-      headers: { Accept: 'application/pdf' },
-      cache: 'no-store',
-      signal: options.signal,
-    })
 
   if (body.mode === 'cached') {
     const getResponse = await fetchPdf()

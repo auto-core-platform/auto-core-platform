@@ -3,11 +3,7 @@ import { toast } from 'sonner'
 import { deleteWorkshopCheckInMedia } from '@/api/workshop-check-in'
 import { describeWorkshopCheckInError } from './check-in-errors'
 import { wasCheckInPhotoSent } from './check-in-offline-photo-queue'
-import {
-  currentCheckInRevision,
-  noteCheckInRevision,
-  runWithCheckInRevision,
-} from './check-in-revision-lock'
+import type { CheckInSendTurn } from './check-in-send'
 
 type Options = {
   orderId: string
@@ -16,6 +12,8 @@ type Options = {
   removeQueuedPhoto: (mediaId: string) => Promise<void>
   /** Saves pending draft edits, so the delete runs against the latest revision. */
   flushDraft: () => Promise<unknown>
+  /** Shared with draft saves and uploads, which move the revision too. */
+  sendTurn: CheckInSendTurn
   refetchRevision: () => Promise<number | undefined>
   onRemoved: (mediaId: string) => Promise<void>
 }
@@ -36,17 +34,18 @@ export function useCheckInPhotoRemoval(options: Options) {
     Boolean(optionsRef.current.serverMedia?.some((item) => item.id === mediaId))
 
   /**
-   * The delete holds the revision lock, so no queued photo is sent between reading the revision and the delete.
-   * The draft is saved before, because that save takes the same lock.
+   * The delete takes a send turn, so no queued photo is sent between reading the revision and the delete.
+   * The draft is saved before, because that save takes a turn too.
    */
   const deleteOnServer = async (mediaId: string) => {
     await optionsRef.current.flushDraft()
-    return runWithCheckInRevision(optionsRef.current.orderId, async () => {
-      const { orderId, refetchRevision } = optionsRef.current
+    const { orderId, sendTurn, refetchRevision } = optionsRef.current
+    return sendTurn.run(async () => {
       const known = await refetchRevision()
       if (known === undefined) return false
-      const deleted = await deleteWorkshopCheckInMedia(orderId, mediaId, currentCheckInRevision(orderId, known))
-      if (deleted) noteCheckInRevision(orderId, deleted.revision)
+      const from = sendTurn.revision(known)
+      const deleted = await deleteWorkshopCheckInMedia(orderId, mediaId, from)
+      if (deleted) sendTurn.noteRevision(from)
       await refetchRevision()
       return true
     })

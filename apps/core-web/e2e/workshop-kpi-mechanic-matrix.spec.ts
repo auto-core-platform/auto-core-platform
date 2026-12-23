@@ -174,6 +174,51 @@ test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
     await testInfo.attach('aut1981-kpi-matrix-csv-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
+  test('WHEN a credit note makes figures negative THEN all three CSV files carry calculable numbers (AUT-3941)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const errors = collectBrowserErrors(page)
+    const negative = { sold_hours: '-5.00', labor_net_revenue: '-500.00', effective_hourly_rate: '-67.42' }
+    const weekly = matrixReport()
+    const ranged = {
+      ...seeded.report,
+      data: [{ ...cell('=Grok Bot', 'm-grok', '2026-W44', 40, 30, 28), ...negative }],
+      totals: { ...seeded.report.totals, ...negative, labor_net_revenue: '22195.20' },
+      parts_turnover: { ...seeded.report.parts_turnover, issued_cost: '-500.00', average_stock_value: '22195.20' },
+    }
+    await mockApi(page, { ...weekly, data: [{ ...weekly.data[0], ...negative }] })
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/reports\/workshop-kpis(\/mechanics)?(\?.*)?$/), (route) =>
+      new URL(route.request().url()).searchParams.get('period') === 'week' ? route.fallback() : route.fulfill({ json: ranged }),
+    )
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+
+    async function exportCsv(item: string, attachment: string) {
+      await page.getByRole('button', { name: 'CSV exportieren' }).click()
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: item }).click()])
+      const body = await readFile((await download.path()) as string)
+      await testInfo.attach(attachment, { body, contentType: 'text/csv' })
+      return body.toString('utf8')
+    }
+
+    await expect(page.getByRole('button', { name: 'CSV exportieren' })).toBeEnabled()
+    const work = await exportCsv('Arbeitsleistung (CSV)', 'aut3941-kpi-work-csv-de')
+    expect(work).toContain(';-5,00;-500,00;')
+    expect(work).toContain(';22195,20;')
+    expect(work).toContain(';-67,42;')
+    expect(work).toContain("\r\n'=Grok Bot;")
+    const stock = await exportCsv('Lager (CSV)', 'aut3941-kpi-stock-csv-de')
+    expect(stock).toContain('\r\n-500,00;22195,20;')
+
+    await choose(page, 'Perioden', 'Woche')
+    await choose(page, 'Kennzahl', 'Fakturierte Std.')
+    await expect(page.getByTestId('kpi-matrix')).toBeVisible()
+    const matrix = await exportCsv('Arbeitsleistung (CSV)', 'aut3941-kpi-matrix-csv-de')
+    expect(matrix).toContain('Grok Bot;-5,00;')
+
+    for (const file of [work.replace("'=Grok Bot", ''), stock, matrix]) expect(file).not.toContain("'")
+    expect(errors).toEqual([])
+    await testInfo.attach('aut3941-kpi-negative-figures-exported-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
   test('WHEN the stock export is chosen THEN the file has only stock columns and its own name', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     const errors = collectBrowserErrors(page)

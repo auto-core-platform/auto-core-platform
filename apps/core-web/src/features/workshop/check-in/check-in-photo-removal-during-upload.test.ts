@@ -5,7 +5,7 @@ import {
   removeQueuedCheckInPhoto,
   resetCheckInPhotoQueueProcessorLocks,
 } from './check-in-offline-photo-queue'
-import { sendAtCurrentRevision } from './check-in-revision-lock'
+import { createCheckInSendTurn } from './check-in-send'
 import { useCheckInPhotoRemoval } from './useCheckInPhotoRemoval'
 
 /** A server that refuses a stale `expected_revision`, like the real one. */
@@ -74,7 +74,9 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
   it('saves the draft between uploads without a conflict', async () => {
     const onUploadConflict = vi.fn()
     const screenRevision = server.revision
+    const sendTurn = createCheckInSendTurn()
     const pass = processCheckInPhotoQueue({
+      sendTurn,
       scope: { userId: 'u', tenantId: 't', siteId: 's', orderId: 'order-1', checkInId: 'c' },
       getExpectedRevision: () => screenRevision,
       onRevisionChange: vi.fn(),
@@ -84,9 +86,10 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
       onUploadConflict,
     })
     await uploadStarted
-    const save = sendAtCurrentRevision('order-1', () => screenRevision, async (revision) => {
-      bump(revision)
-      return { revision: server.revision }
+    const save = sendTurn.run(async () => {
+      const from = sendTurn.revision(screenRevision)
+      bump(from)
+      sendTurn.noteRevision(from)
     })
     releaseUpload()
     await Promise.all([save, pass])
@@ -99,7 +102,9 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
     const onUploadConflict = vi.fn()
     // The screen's revision stays at the value of the last render, as it does between refetches.
     const screenRevision = server.revision
+    const sendTurn = createCheckInSendTurn()
     const pass = processCheckInPhotoQueue({
+      sendTurn,
       scope: { userId: 'u', tenantId: 't', siteId: 's', orderId: 'order-1', checkInId: 'c' },
       getExpectedRevision: () => screenRevision,
       onRevisionChange: vi.fn(),
@@ -116,6 +121,7 @@ describe('AUT-3908: removing a sent photo while others upload', () => {
         serverMedia: [{ id: 'a' }],
         removeQueuedPhoto: removeQueuedCheckInPhoto,
         flushDraft: async () => undefined,
+        sendTurn,
         refetchRevision: async () => server.revision,
         onRemoved: async () => undefined,
       }),

@@ -103,7 +103,10 @@ describe('AUT-3908: removing a queued check-in photo', () => {
     })
     await processCheckInPhotoQueue(context)
 
-    // Only the "uploading" mark from before the request was written.
-    expect(upsertQueuedPhoto).toHaveBeenCalledTimes(1)
+    // Only the "uploading" marks from before the request were written.
+    expect(upsertQueuedPhoto.mock.calls.map(([written]) => (written as { status: string }).status)).toEqual([
+      'uploading',
+      'uploading',
+    ])
   })
 })

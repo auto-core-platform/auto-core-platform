@@ -10,7 +10,10 @@ import { describeWorkshopCheckInError } from './check-in-errors'
 import type { CheckInDraftPatch, CheckInDraftSnapshot } from './check-in-draft'
 import { CheckInDamageSection } from './CheckInDamageSection'
 import { CheckInPhotoGallery } from './CheckInPhotoGallery'
+import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
+import { withoutRejected } from './check-in-queued-photos'
 import { useCheckInDamageEditor } from './useCheckInDamageEditor'
+import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -30,6 +33,8 @@ type Props = {
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
   pendingUploadIds: string[]
   onRetryUploads: () => void
+  /** Photos the API refused for good, and how to discard them. */
+  rejected: { photos: CheckInQueuedPhotoRecord[]; onRemove: () => void }
 }
 
 export function CheckInConditionStep({
@@ -48,11 +53,12 @@ export function CheckInConditionStep({
   onQueuePhoto,
   pendingUploadIds,
   onRetryUploads,
+  rejected,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const damage = useCheckInDamageEditor({ markers: draft.damage_markers, onPatch })
+  const damage = useCheckInDamageEditor({ markers: draft.damage_markers, onPatch, rejected })
   const previewUrlsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -74,8 +80,9 @@ export function CheckInConditionStep({
       const preview = URL.createObjectURL(file)
       previewUrlsRef.current.add(preview)
       onRegisterPreview(clientUploadId, preview)
-      damage.selectPhoto(clientUploadId)
       await onQueuePhoto(file, clientUploadId)
+      // Selected only once it is queued, so a marker never points at a photo nobody holds.
+      damage.selectPhoto(clientUploadId)
       onMediaUploaded({
         id: clientUploadId,
         purpose: 'CHECK_IN',
@@ -106,6 +113,8 @@ export function CheckInConditionStep({
       damage.dropPhoto(mediaId)
     }
   }
+
+  const allMedia = withoutRejected(media, (item) => item.id, rejected.photos)
 
   return (
     <div className="space-y-8" data-testid="check-in-step-condition">
@@ -154,9 +163,14 @@ export function CheckInConditionStep({
             />
           </div>
         )}
+        <CheckInRejectedPhotos
+          orderId={orderId}
+          photos={rejected.photos}
+          onRemove={damage.removeRejected}
+        />
         <CheckInPhotoGallery
           orderId={orderId}
-          media={media}
+          media={allMedia}
           localPreviewUrls={localPreviewUrls}
           pendingUploadIds={pendingUploadIds}
           selectedMediaIds={damage.form.mediaIds}
@@ -171,6 +185,7 @@ export function CheckInConditionStep({
         editor={damage}
         markers={draft.damage_markers}
         readOnly={readOnly}
+        isCapturing={isCapturing}
       />
     </div>
   )

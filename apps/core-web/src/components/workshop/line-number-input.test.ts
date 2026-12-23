@@ -40,9 +40,37 @@ describe('validateLineNumber caps (AUT-2495)', () => {
 
   it.each([
     ['price', '99999999,99', 99_999_999.99],
-    ['qty', '9999999.999', 9_999_999.999],
+    ['qty', '9999999,999', 9_999_999.999],
     ['hours', '99999999.99', 99_999_999.99],
   ] as const)('%s %s at the maximum is accepted', (kind, raw, value) => {
     expect(validateLineNumber(kind, raw)).toEqual({ ok: true, value })
+  })
+})
+
+describe('validateLineNumber reads the thousands dot the same in every field (AUT-4052)', () => {
+  for (const kind of ['qty', 'price', 'hours'] as const) {
+    it.each([
+      ['1.200', 1200],
+      ['1 200', 1200],
+      ['1.200,5', 1200.5],
+      ['0,5', 0.5],
+      ['1,25', 1.25],
+      ['1.25', 1.25],
+      ['1.2', 1.2],
+    ])(`${kind} reads %j as %d`, (raw, value) => {
+      expect(validateLineNumber(kind, raw)).toEqual({ ok: true, value })
+    })
+
+    it.each(['1234.500', '01.200', '1,200.50', '1.20.000', '1 2'])(`${kind} refuses the unclear %j`, (raw) => {
+      expect(validateLineNumber(kind, raw)).toEqual({ ok: false, error: 'notANumber' })
+    })
+  }
+
+  it.each([
+    ['qty', '0.500', { ok: true, value: 0.5 }],
+    ['price', '0.500', { ok: false, error: 'tooManyDecimals' }],
+    ['hours', '0.500', { ok: false, error: 'tooManyDecimals' }],
+  ] as const)('%s %j has a leading zero, so the dot is a decimal point', (kind, raw, result) => {
+    expect(validateLineNumber(kind, raw)).toEqual(result)
   })
 })

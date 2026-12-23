@@ -15,7 +15,7 @@ function useEditorWithDraft() {
       const changes = typeof patch === 'function' ? patch(draft) : patch
       return changes?.damage_markers ?? current
     })
-  return { markers, editor: useCheckInDamageEditor({ markers, onPatch }) }
+  return { markers, editor: useCheckInDamageEditor({ markers, onPatch, rejected: { photos: [], onRemove: vi.fn() } }) }
 }
 
 describe('AUT-3908: damage editor and a pending photo removal', () => {
@@ -35,7 +35,8 @@ describe('AUT-3908: damage editor and a pending photo removal', () => {
   it('never saves a removed photo', () => {
     const { result } = renderHook(useEditorWithDraft)
     act(() => result.current.editor.dropPhoto('photo-a'))
-    act(() => result.current.editor.update({ zoneId: 'ROOF', damageType: 'DENT', mediaIds: ['photo-a'] }))
+    act(() => result.current.editor.update({ zoneId: 'ROOF', damageType: 'DENT' }))
+    act(() => result.current.editor.selectPhoto('photo-a'))
     act(() => result.current.editor.save())
     expect(result.current.markers[0].media_ids).toEqual([])
   })

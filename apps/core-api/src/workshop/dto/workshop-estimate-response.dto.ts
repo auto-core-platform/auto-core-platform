@@ -198,6 +198,13 @@ export class WorkshopEstimateResponseDto {
 
   @ApiProperty({
     type: String,
+    description:
+      'Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874).',
+  })
+  live_total_gross!: string;
+
+  @ApiProperty({
+    type: String,
     nullable: true,
     description:
       'Gross total of the order now, priced like the approved version. Null while no version is approved.',

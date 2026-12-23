@@ -37,7 +37,7 @@ test.describe('Full-stack Strg+K for ACCOUNTING (AUT-2941)', () => {
     await gotoWithReadySession(page, '/dashboard')
     const { invoiceNumber, invoiceId } = await finalizeSalesInvoiceFromOrder(page, order)
     await createAndFinalizeCreditNote(page, invoiceId, invoiceNumber)
-    const creditNoteNumber = /CN-\d{4}-\d+/.exec(await page.locator('body').innerText())?.[0]
+    const creditNoteNumber = /GS-\d{4}-\d+/.exec(await page.locator('body').innerText())?.[0]
     expect(creditNoteNumber).toBeTruthy()
 
     // From here on the browser is the ACCOUNTING member.

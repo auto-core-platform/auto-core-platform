@@ -60,7 +60,14 @@ describe('vendor actions per role (AUT-1827)', () => {
   const vendor = { id: 'vendor-1', name: 'Nordteile' }
   const detailActions = [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill]
 
-  it.each(['ACCOUNTING', 'DEMO', 'TECH'] as const)('offers %s no vendor create, delete or detail action', (role) => {
+  it('offers ACCOUNTING vendor create and a new bill, but no delete or purchase order (AUT-3257)', () => {
+    const access = accessForRole('ACCOUNTING')
+    expect(filterEntityActions([list.create], access, {}).map((a) => a.id)).toEqual(['vendor.create'])
+    expect(filterEntityActions([list.remove], access, vendor)).toEqual([])
+    expect(filterEntityActions(detailActions, access, vendor)).toEqual([detail.newPurchaseBill])
+  })
+
+  it.each(['DEMO', 'TECH'] as const)('offers %s no vendor create, delete or detail action', (role) => {
     expect(filterEntityActions([list.create], accessForRole(role), {})).toEqual([])
     expect(filterEntityActions([list.remove], accessForRole(role), vendor)).toEqual([])
     expect(filterEntityActions(detailActions, accessForRole(role), vendor)).toEqual([])
@@ -93,7 +100,15 @@ describe('purchase order actions per role (AUT-1554)', () => {
   const po = poRecord({ status: 'DRAFT', unbilledCount: 1 })
   const detailActions = [detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.edit, detail.deleteItem, detail.remove]
 
-  it.each(['ACCOUNTING', 'DEMO', 'TECH'] as const)('offers %s no purchase order action', (role) => {
+  // ACCOUNTING holds purchase.invoice.create (AUT-3257) but no purchase.order.read, so it never opens an order.
+  it('offers ACCOUNTING only the bill from a purchase order', () => {
+    const access = accessForRole('ACCOUNTING')
+    expect(filterEntityActions([list.create], access, {})).toEqual([])
+    expect(filterEntityActions([list.remove], access, po)).toEqual([])
+    expect(filterEntityActions(detailActions, access, po)).toEqual([detail.createBill])
+  })
+
+  it.each(['DEMO', 'TECH'] as const)('offers %s no purchase order action', (role) => {
     expect(filterEntityActions([list.create], accessForRole(role), {})).toEqual([])
     expect(filterEntityActions([list.remove], accessForRole(role), po)).toEqual([])
     expect(filterEntityActions(detailActions, accessForRole(role), po)).toEqual([])

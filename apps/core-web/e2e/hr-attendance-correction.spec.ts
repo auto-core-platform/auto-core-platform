@@ -139,6 +139,8 @@ for (const viewport of [
       expect(sent).toMatchObject({ employeeId: EMPLOYEE_ID, type: 'CLOCK_OUT', note: 'Freitag vergessen auszustempeln' })
       expect((sent as unknown as Record<string, unknown>).occurredAt).toBe(atVienna(yesterday, '16:30'))
 
+      // The open dialog keeps the focus, so a date typed before it closes never reaches the day field.
+      await expect(dialog).toBeHidden()
       await page.getByLabel('Anwesenheitstag').fill(yesterday)
       await expect(page.getByText('Freitag vergessen auszustempeln')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Korrigieren' }).first()).toBeVisible()
@@ -393,6 +395,64 @@ for (const viewport of [
       await expect(page.getByText('15:00').first()).toBeVisible()
       await attach(page, testInfo, `attendance-shift-added-before-later-de-${w}`)
       expect(problems).toEqual([])
+    })
+
+    test('AUT-3005 WHEN the manager enters 22:00–06:00 THEN next day and duration show and Gehen is saved on the next day', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const start = isoOffset(-3)
+      const end = isoOffset(-2)
+      const events: Row[] = []
+      await mockHr(page, events)
+      let sent: Record<string, unknown> | null = null
+      await page.route(/\/api\/hr\/attendance\/shift$/, async (route) => {
+        sent = route.request().postDataJSON() as Record<string, unknown>
+        events.push(row({ id: 'night-in', type: 'CLOCK_IN', source: 'MANAGER', occurredAt: String(sent.clockInAt) }))
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0] }, 201))
+      })
+      await openClock(page)
+
+      await page.getByTestId('attendance-add-shift').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      await dialog.getByLabel('Datum').fill(start)
+      await dialog.getByLabel('Kommen').fill('22:00')
+      await dialog.getByLabel('Gehen').fill('06:00')
+      await dialog.getByLabel('Notiz').fill('Pannendienst')
+      const [, month, day] = end.split('-')
+      await expect(dialog.getByTestId('attendance-shift-next-day')).toHaveText(`+1 Tag (${day}.${month}.)`)
+      await expect(dialog.getByTestId('attendance-shift-duration')).toHaveText(/^Dauer [789]:00 h$/)
+      await expect(dialog.getByRole('button', { name: 'Nachtragen' })).toBeEnabled()
+      if (w === 375) await expectNoPageScroll(page)
+      await attach(page, testInfo, `attendance-night-shift-next-day-de-${w}`)
+
+      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
+      await expect.poll(() => sent).toMatchObject({ clockInAt: atVienna(start, '22:00'), clockOutAt: atVienna(end, '06:00') })
+      await expect(dialog).toHaveCount(0)
+      expect(problems).toEqual([])
+    })
+
+    test('AUT-3005 WHEN Kommen and Gehen are equal or Gehen lies in the future THEN the shift stays blocked', async ({ page }, testInfo) => {
+      const today = isoOffset(0)
+      await mockHr(page, [])
+      await page.clock.setFixedTime(new Date(atVienna(today, '12:00')))
+      await openClock(page)
+
+      await page.getByTestId('attendance-add-shift').click()
+      const dialog = page.getByTestId('attendance-entry-dialog')
+      const submit = dialog.getByRole('button', { name: 'Nachtragen' })
+      await dialog.getByLabel('Datum').fill(isoOffset(-1))
+      await dialog.getByLabel('Kommen').fill('08:00')
+      await dialog.getByLabel('Gehen').fill('08:00')
+      await dialog.getByLabel('Notiz').fill('Test')
+      await expect(dialog.getByTestId('attendance-shift-blocker')).toHaveText('Gehen muss nach Kommen liegen.')
+      await expect(submit).toBeDisabled()
+      await attach(page, testInfo, `attendance-shift-equal-times-blocked-de-${w}`)
+
+      await dialog.getByLabel('Datum').fill(today)
+      await dialog.getByLabel('Kommen').fill('22:00')
+      await dialog.getByLabel('Gehen').fill('06:00')
+      await expect(dialog.getByTestId('attendance-shift-blocker')).toHaveText('Gehen liegt in der Zukunft.')
+      await expect(submit).toBeDisabled()
+      await attach(page, testInfo, `attendance-shift-future-blocked-de-${w}`)
     })
 
     test('AUT-2399 WHEN a Kommen+Gehen pair is cancelled with three following shifts THEN both entries are cancelled and the following shifts stay', async ({ page }, testInfo) => {

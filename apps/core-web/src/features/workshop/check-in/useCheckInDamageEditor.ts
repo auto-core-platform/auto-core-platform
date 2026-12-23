@@ -5,12 +5,12 @@ import { generateId } from '@/lib/id'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import type { CheckInDraftPatch } from './check-in-draft'
 import type { CheckInDamageType, CheckInZoneId } from './check-in-zones'
+import { useDamagePhotoSelection } from './useDamagePhotoSelection'
 
 type DamageForm = {
   zoneId: CheckInZoneId | null
   damageType: CheckInDamageType | null
   note: string
-  mediaIds: string[]
   editingId: string | null
 }
 
@@ -18,7 +18,6 @@ const EMPTY_FORM: DamageForm = {
   zoneId: null,
   damageType: null,
   note: '',
-  mediaIds: [],
   editingId: null,
 }
 
@@ -34,9 +33,11 @@ function missingChoiceKey(form: DamageForm) {
 export function useCheckInDamageEditor({
   markers,
   onPatch,
+  rejected,
 }: {
   markers: CheckInDamageMarker[]
   onPatch: (patch: CheckInDraftPatch) => void
+  rejected: Parameters<typeof useDamagePhotoSelection>[0]
 }) {
   const { t } = useTranslation('workshop')
   const [form, setForm] = useState<DamageForm>(EMPTY_FORM)
@@ -45,7 +46,12 @@ export function useCheckInDamageEditor({
   const update = (changes: Partial<DamageForm>) =>
     setForm((previous) => ({ ...previous, ...changes }))
 
-  const reset = () => setForm(EMPTY_FORM)
+  const selection = useDamagePhotoSelection(rejected)
+
+  const reset = () => {
+    setForm(EMPTY_FORM)
+    selection.clear()
+  }
 
   const save = () => {
     const { zoneId, damageType, editingId } = form
@@ -55,7 +61,7 @@ export function useCheckInDamageEditor({
       zone_id: zoneId,
       type: damageType,
       note: form.note.trim(),
-      media_ids: form.mediaIds.filter((id) => !removedPhotoIdsRef.current.has(id)),
+      media_ids: selection.selectedIds.filter((id) => !removedPhotoIdsRef.current.has(id)),
     }
     onPatch((draft) => ({
       damage_markers: editingId
@@ -65,14 +71,15 @@ export function useCheckInDamageEditor({
     reset()
   }
 
-  const edit = (marker: CheckInDamageMarker) =>
+  const edit = (marker: CheckInDamageMarker) => {
+    selection.replace(marker.media_ids)
     setForm({
       zoneId: marker.zone_id as CheckInZoneId,
       damageType: marker.type as CheckInDamageType,
       note: marker.note,
-      mediaIds: marker.media_ids,
       editingId: marker.id,
     })
+  }
 
   const restore = (marker: CheckInDamageMarker, index: number) =>
     onPatch((draft) => {
@@ -97,31 +104,10 @@ export function useCheckInDamageEditor({
     )
   }
 
-  const togglePhoto = (mediaId: string) =>
-    setForm((previous) => ({
-      ...previous,
-      mediaIds: previous.mediaIds.includes(mediaId)
-        ? previous.mediaIds.filter((id) => id !== mediaId)
-        : [...previous.mediaIds, mediaId],
-    }))
-
-  const selectPhoto = (mediaId: string) =>
-    setForm((previous) =>
-      previous.mediaIds.includes(mediaId)
-        ? previous
-        : { ...previous, mediaIds: [...previous.mediaIds, mediaId] },
-    )
-
-  const deselectPhoto = (mediaId: string) =>
-    setForm((previous) => ({
-      ...previous,
-      mediaIds: previous.mediaIds.filter((id) => id !== mediaId),
-    }))
-
   /** A deleted photo leaves the form and every damage marker, also one saved while the delete ran. */
   const dropPhoto = (mediaId: string) => {
     removedPhotoIdsRef.current.add(mediaId)
-    deselectPhoto(mediaId)
+    selection.deselect(mediaId)
     onPatch((draft) => {
       if (!draft.damage_markers.some((marker) => marker.media_ids.includes(mediaId))) return null
       return {
@@ -136,16 +122,17 @@ export function useCheckInDamageEditor({
   const reasonKey = missingChoiceKey(form)
 
   return {
-    form,
+    form: { ...form, mediaIds: selection.selectedIds },
     reason: reasonKey ? t(reasonKey) : null,
     update,
     reset,
     save,
     edit,
     remove,
-    togglePhoto,
-    selectPhoto,
-    deselectPhoto,
+    togglePhoto: selection.toggle,
+    selectPhoto: selection.select,
+    deselectPhoto: selection.deselect,
+    removeRejected: selection.removeRejected,
     dropPhoto,
   }
 }

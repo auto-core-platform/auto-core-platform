@@ -784,6 +784,27 @@ describe('work order page actions in the palette (AUT-703)', () => {
   })
 })
 
+describe('booking request palette context (AUT-3776)', () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])('with separateAllowed %s the separate appointment is offered: %s', (separateAllowed, offered) => {
+    const navigate = vi.fn()
+    const bookingRequest = { id: 'req-1', customerName: 'Erika', plate: 'W 123 AB', openOrder: { separateAllowed } }
+    const section = buildPaletteContextSection(
+      { entity: 'booking_request', id: '' },
+      accessForRole('SALES'),
+      '',
+      { bookingRequests: [bookingRequest as never] },
+      translations,
+      { workshop: { navigate, generatePdf: {} as never, t: translations.workshop } } as never,
+    )
+    const ids = section?.items.map((item) => item.id) ?? []
+    expect(ids).toContain(ENTITY_ACTION_IDS.bookingRequestAccept)
+    expect(ids.includes(ENTITY_ACTION_IDS.bookingRequestAcceptSeparate)).toBe(offered)
+  })
+})
+
 describe('loaner booking protocol print in Cmd+K', () => {
   const booking = {
     id: 'booking-print-1',
@@ -964,6 +985,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     id: 'est-1',
     workshop_order_id: 'order-est-1',
     estimate_number: 'KV-2026-0001',
+    live_total_gross: '216.00',
     year: 2026,
     created_at: '2026-10-10T08:00:00.000Z',
     versions: [

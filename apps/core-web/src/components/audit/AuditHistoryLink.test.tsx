@@ -33,7 +33,7 @@ describe('AuditHistoryLink', () => {
     renderLink()
     expect(screen.getByRole('link', { name: deCommon.actions.auditHistory })).toHaveAttribute(
       'href',
-      '/settings/audit-logs?auditEntityType=Invoice&auditEntityId=inv-1',
+      '/settings/audit-logs?filter_entityType=Invoice&filter_entityId=inv-1',
     )
   })
 
