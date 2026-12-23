@@ -641,6 +641,28 @@ test.describe('Reifenlager', () => {
     })
   }
 
+  test('AUT-4164: WHEN a known set is stored again THEN its last rim type is preselected', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const checkIns = await mockBinCheckIn(page, { occupied: false })
+    // Endpoints the shared mock leaves open would show up as flow errors.
+    for (const [path, body] of [['/api/me/sites', []], ['/api/saved-views', []], ['/api/tyre-sets/settings', {}], ['/api/tyre-sets/by-vehicle/veh-1', { data: [] }]] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+    }
+    const dialog = await openReEinlagernWithBin(page, 'R-07')
+    const rim = dialog.getByRole('group', { name: DE_INVENTORY.tyreStorage.detail.recorded.rim })
+    await expect(rim.getByRole('radio', { name: DE_INVENTORY.tyreStorage.detail.rimType.ALLOY })).toBeChecked()
+    await rim.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4164-reeinlagern-known-rim-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog).toBeHidden()
+    // Nothing was picked, so the API keeps the stored value.
+    expect(checkIns).toHaveLength(1)
+    expect(checkIns[0]).not.toHaveProperty('rimType')
+    expect(flowErrors).toEqual([])
+  })
+
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
     let checkedIn = false
@@ -1604,6 +1626,36 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       expect(created[0].body.wheels).toContainEqual(expect.objectContaining({ position: 'FL', treadMiddleMm: 4.5, season: 'WINTER' }))
       expect(checkIns).toEqual([])
       await testInfo.attach(`aut-1130-einlagern-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`AUT-4164: WHEN a new set is stored THEN no rim is preselected and one tap on Alufelge is sent with it (${viewport.width})`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await page.setViewportSize(viewport)
+      const { created } = await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      await pickCustomerAndSeason(page, dialog)
+      await einlagernStep(page, 'measurement').click()
+      await fillEinlagernTreads(page)
+      await einlagernStep(page, 'storage').click()
+      await dialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
+      await page.getByRole('option', { name: /QA1130R-R01/ }).click()
+
+      const rim = dialog.getByRole('group', { name: DE_INVENTORY.tyreStorage.detail.recorded.rim })
+      await expect(rim.getByRole('radio', { checked: true })).toHaveCount(0)
+      const alloy = rim.getByText(DE_INVENTORY.tyreStorage.detail.rimType.ALLOY)
+      await alloy.click()
+      await expect(rim.getByRole('radio', { name: DE_INVENTORY.tyreStorage.detail.rimType.ALLOY })).toBeChecked()
+      expect((await alloy.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await expectNoPageScroll(page)
+      await rim.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-4164-einlagern-new-set-alloy-picked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+      await expect(page.getByText(EINLAGERN.success)).toBeVisible()
+      expect(created[0].body).toMatchObject({ rimType: 'ALLOY' })
+      expect(flowErrors).toEqual([])
     })
   }
 

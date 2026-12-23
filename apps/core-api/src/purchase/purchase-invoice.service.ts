@@ -32,6 +32,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
+  PURCHASE_INVOICE_LIST_LINES,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -779,6 +780,7 @@ export class PurchaseInvoiceService {
     const include = {
       vendor: true,
       payments: { where: { cancelled_at: null } },
+      lines: PURCHASE_INVOICE_LIST_LINES,
     };
 
     const [data, total] = orderBy

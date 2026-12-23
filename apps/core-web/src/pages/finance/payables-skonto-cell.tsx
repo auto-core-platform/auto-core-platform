@@ -37,17 +37,17 @@ export function PayablesSkontoCell({ bill }: { bill: PurchaseInvoice }) {
         urgency === 'expired' && 'text-muted-foreground',
       )}
     >
-      <span data-csv-part='deadline'>{formatDate(deadline)}</span>
+      <span>{formatDate(deadline)}</span>
       {bill.skonto_percent ? (
         <>
           <span aria-hidden='true'>·</span>
-          <span data-csv-part='rate'>{formatPercent(Number(bill.skonto_percent), { maximumFractionDigits: 2 })}</span>
+          <span>{formatPercent(Number(bill.skonto_percent), { maximumFractionDigits: 2 })}</span>
         </>
       ) : null}
       {bill.skonto_amount ? (
         <>
           <span aria-hidden='true'>=</span>
-          <span data-csv-part='amount'>{formatCurrency(bill.skonto_amount)}</span>
+          <span>{formatCurrency(bill.skonto_amount)}</span>
         </>
       ) : null}
       {urgency === 'expired' || partPaid ? <span aria-hidden='true'>·</span> : null}

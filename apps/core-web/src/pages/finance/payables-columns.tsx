@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { DueCsvValues, OpenCsvValues, SkontoCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { PayablesSkontoCell } from './payables-skonto-cell'
@@ -17,7 +19,10 @@ function DateCell({ value }: { value: string | null | undefined }) {
 
 function VendorCell({ bill }: { bill: PurchaseInvoice }) {
   const { t } = useTranslation('common')
+  const isPhone = useIsMobile()
   if (!bill.vendor) return <span>{t('placeholders.missing')}</span>
+  // On a phone the name sits right above the bill number: as a link it caught taps meant for the bill (AUT-2770).
+  if (isPhone) return <span>{bill.vendor.name}</span>
   return (
     <Link
       to={`/vendors/${bill.vendor.id}`}
@@ -49,23 +54,41 @@ export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
       },
       {
         accessorKey: 'due_date',
-        meta: { mobile: 'details' },
+        meta: {
+          mobile: 'details',
+          csv: {
+            parts: [
+              { id: 'due', header: t('payables.columns.dueDate') },
+              { id: 'daysOverdue', header: t('receivables.columns.daysOverdue') },
+            ],
+          },
+        },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.dueDate')} />,
         cell: ({ row }) => (
           <div className='flex flex-col items-start gap-1'>
             <DateCell value={row.original.due_date} />
             <PurchaseBillDueBadge bill={row.original} />
+            <DueCsvValues bill={row.original} />
           </div>
         ),
       },
       {
         accessorKey: 'open_amount',
-        meta: { mobile: 'trailing' },
+        meta: {
+          mobile: 'trailing',
+          csv: {
+            parts: [
+              { id: 'open', header: t('payables.columns.openAmount') },
+              { id: 'currency', header: t('legacyOpenItems.csv.currency') },
+            ],
+          },
+        },
         enableSorting: false,
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.openAmount')} />,
         cell: ({ row }) => (
           <div className='text-right font-medium' data-testid='payable-open-amount'>
             {formatCurrency(row.original.open_amount)}
+            <OpenCsvValues bill={row.original} />
           </div>
         ),
       },
@@ -83,7 +106,12 @@ export function usePayablesColumns(): ColumnDef<PurchaseInvoice>[] {
           },
         },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.skontoDeadline')} />,
-        cell: ({ row }) => <PayablesSkontoCell bill={row.original} />,
+        cell: ({ row }) => (
+          <>
+            <PayablesSkontoCell bill={row.original} />
+            <SkontoCsvValues bill={row.original} />
+          </>
+        ),
       },
     ],
     [t],

@@ -19,6 +19,7 @@ describe('skonto_amount of a list row (AUT-2766)', () => {
     skonto_percent: '2.00',
     skonto_deadline: day(0),
     payments: [],
+    lines: [],
   };
 
   it.each([
