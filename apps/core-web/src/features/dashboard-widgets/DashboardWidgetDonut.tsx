@@ -28,8 +28,10 @@ function donutGroups(data: WidgetData, source: DashboardWidgetTableSource, field
   if (data.aggregate) {
     for (const group of data.aggregate.groups) counts.set(group.status, group.count)
   } else {
+    // A field may show another row value than it filters by (the customer's full name, AUT-2858).
+    const valueKey = source.fields.find((entry) => entry.key === field)?.valueKey ?? field
     for (const row of data.rows) {
-      const raw = stringifyValue(getValueByPath(row, field))
+      const raw = stringifyValue(getValueByPath(row, valueKey))
       counts.set(raw, (counts.get(raw) ?? 0) + 1)
     }
   }

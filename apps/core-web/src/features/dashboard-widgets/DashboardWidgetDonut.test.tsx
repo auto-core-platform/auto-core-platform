@@ -138,4 +138,16 @@ describe('donut widget legend (AUT-2864)', () => {
     rerender(card('type'))
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
+
+  it('WHEN two customers share a last name THEN the "Kunde" chart keeps them apart and filters by the full name', () => {
+    const widget: DashboardWidget = { id: 'w', name: 'W', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders', href: '/workshop/orders', displayType: 'donut', groupByField: 'customer.last_name', createdAt: '2026-10-01T00:00:00.000Z' }
+    const rows = [{ customer_name: 'Johanna Huber' }, { customer_name: 'Karl Huber' }]
+    render(
+      <MemoryRouter>
+        <WidgetDonutBody widget={widget} source={dashboardWidgetSourcesByKey['workshop-orders']} data={{ rows, total: 2, fetchedCount: 2, hasClientFilters: false, unsupportedFilters: [] }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Karl Huber 1' })).toHaveAttribute('href', '/workshop/orders?filter_customer.last_name=Karl+Huber')
+    expect(screen.getByRole('link', { name: 'Johanna Huber 1' })).toBeInTheDocument()
+  })
 })

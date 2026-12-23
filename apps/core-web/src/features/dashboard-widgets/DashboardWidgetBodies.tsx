@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { WidgetDonutBody } from '@/features/dashboard-widgets/DashboardWidgetDonut'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
@@ -8,7 +9,7 @@ import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersB
 import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
 import { aggregateSum } from '@/features/dashboard-widgets/widget-aggregate'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
-import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime, formatNumber, normalizeForSearch } from '@/lib/format'
 
 type WidgetBodyProps = {
   widget: DashboardWidget
@@ -31,12 +32,21 @@ function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSourc
   })
 }
 
-function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], noPreviewLabel: string): string {
+function formatPreviewValue(row: unknown, source: DashboardWidgetTableSource, fieldKey: string, t: TFunction<'common'>): string {
+  const text = formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey)
+  const format = source.previewFormats?.[fieldKey]
+  if (!text || !format) return text
+  if (format === 'dateTime') return formatDateTime(text)
+  if (format === 'dueDate') return t('dashboard.dueOn', { date: formatDate(text) })
+  return t('dashboard.openAmount', { amount: formatCurrency(Number(text)) })
+}
+
+function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], t: TFunction<'common'>): string {
   const text = fieldKeys
-    .map((fieldKey) => formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey))
+    .map((fieldKey) => formatPreviewValue(row, source, fieldKey, t))
     .filter(Boolean)
     .join(' · ')
-  return text || noPreviewLabel
+  return text || t('dashboard.noPreviewData')
 }
 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
@@ -48,19 +58,19 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
     <>
       <ul className="space-y-2">
         {shownRows.map((row, index) => {
-          const text = renderListPreviewRow(row, source, fieldKeys, t('dashboard.noPreviewData'))
+          const text = renderListPreviewRow(row, source, fieldKeys, t)
           const href = source.detailHref?.(row) ?? null
           return (
             <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
               {href ? (
                 <Link
                   to={href}
-                  className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center rounded-sm py-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {text}
                 </Link>
               ) : (
-                <span className="block pb-2">{text}</span>
+                <span className="block pb-2 [overflow-wrap:anywhere]">{text}</span>
               )}
             </li>
           )

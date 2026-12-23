@@ -168,6 +168,8 @@
       "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "dueOn": "due {{date}}",
+    "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "donutOther": "Other ({{count}})",

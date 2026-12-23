@@ -9355,6 +9355,54 @@
         ]
       }
     },
+    "/api/finance/accounting-export-readiness/drafts": {
+      "get": {
+        "operationId": "AccountingExportReadinessController_drafts",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingExportDraftCountsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportReadiness"
+        ]
+      }
+    },
     "/api/finance/accounting-export-readiness": {
       "get": {
         "operationId": "AccountingExportReadinessController_readiness",
@@ -47987,6 +48035,18 @@
           "invoice_prefix": {
             "type": "string"
           },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "Absent without legal entity."
+          },
+          "next_credit_note_number": {
+            "type": "number",
+            "description": "Next credit note number of a prefix with {YYYY}."
+          },
+          "next_credit_note_number_without_year": {
+            "type": "number",
+            "description": "Next credit note number of a prefix without {YYYY}."
+          },
           "next_sales_order_number": {
             "type": "number"
           },
@@ -48085,6 +48145,10 @@
           },
           "invoice_prefix": {
             "type": "string"
+          },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "AUT-2948: credit note number prefix of the legal entity."
           },
           "bank_reconciliation_enabled": {
             "type": "boolean"
@@ -49549,6 +49613,21 @@
           "documentManifest",
           "leftOutDocuments",
           "siteIds"
+        ]
+      },
+      "AccountingExportDraftCountsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoices": {
+            "type": "number"
+          },
+          "creditNotes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purchaseInvoices",
+          "creditNotes"
         ]
       },
       "AccountingExportReadinessProfileGapDto": {
@@ -72214,6 +72293,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked with less than 30 minutes break"
+          },
           "incomplete": {
             "type": "boolean",
             "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
@@ -72225,6 +72308,7 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "breakMissing",
           "incomplete"
         ]
       },
