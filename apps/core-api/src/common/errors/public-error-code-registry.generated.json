@@ -1716,6 +1716,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_EAN_EXCEL_NOTATION": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_EMPTY_FILE": {
       "public": true,
       "params": []
@@ -1830,6 +1834,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_JOB_UNDO_FAILED": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LABOR_CODE_CONFLICT": {
       "public": true,
       "params": []
@@ -1910,7 +1918,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PRICE_BELOW_COST": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PRICE_NO_MARKUP": {
       "public": true,
       "params": []
     },
@@ -1928,6 +1948,10 @@
       "params": []
     },
     "IMPORT_ROW_STALE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_RRP_UNREADABLE": {
       "public": true,
       "params": []
     },
@@ -2104,6 +2128,10 @@
       "params": []
     },
     "IMPORT_YEAR_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_ZERO_COST": {
       "public": true,
       "params": []
     },
@@ -3097,6 +3125,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_DAY_FULL": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []
@@ -3955,6 +3987,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_INVOICED_MEANWHILE": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": [
@@ -4074,6 +4110,10 @@
         "orderNumber",
         "scheduledStartAt"
       ]
+    },
+    "SCHEDULED_ORDER_TEXT_CHANGED": {
+      "public": true,
+      "params": []
     },
     "SCHEDULE_START_IN_PAST": {
       "public": true,
@@ -4645,6 +4685,10 @@
       "params": []
     },
     "TYRE_OUTBOUND_ORDER_NOT_BOOKED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
       "public": true,
       "params": []
     },

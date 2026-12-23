@@ -1249,6 +1249,8 @@ model Site {
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
+  /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
+  is_default                     Boolean                               @default(false)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -6279,7 +6281,8 @@ model TyreSet {
   label                String
   season               TyreSeason
   tyre_count           Int                         @default(4)
-  rim_type             TyreRimType                 @default(NONE)
+  /// Null: nobody said (AUT-4164). NONE means tyres only.
+  rim_type             TyreRimType?
   brand                String?
   model                String?
   dimension            String?

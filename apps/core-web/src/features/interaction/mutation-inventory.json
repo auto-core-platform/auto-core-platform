@@ -862,6 +862,13 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.completeManually",
+      "owningHook": "useCompleteAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server claims the pending manual-only proposal, records person and time and writes the audit entry; a decided or expired proposal is refused."
+    },
+    {
       "operationId": "agentProposal.batchApply",
       "owningHook": "useBatchApplyAgentProposals",
       "sourceFile": "api/agent-proposals.ts",
@@ -909,6 +916,13 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
+    },
+    {
+      "operationId": "tyreOutbound.assign",
+      "owningHook": "useAssignTyreOutboundSet",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
     },
     {
       "operationId": "tyreStorage.swapSets",

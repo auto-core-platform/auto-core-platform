@@ -18,6 +18,7 @@ import {
   suggestedLeaveRaiseMinutes,
 } from '../hr/hr-leave.entitlement.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findSettingsSite } from '../site/settings-site.js';
 import {
   accountDisplayName,
   EmployeeAccount,
@@ -45,10 +46,7 @@ export class EmployeeLeaveService {
   }
 
   async getCurrentLocalDateString(tenantId: string): Promise<string> {
-    const settings = await this.prisma.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+    const settings = await findSettingsSite(this.prisma, tenantId);
     return formatLocalDate(new Date(), settings?.timezone ?? DEFAULT_TIME_ZONE);
   }
 

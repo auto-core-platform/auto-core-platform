@@ -39,6 +39,7 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
 export const ORDER_INVOICE_SUMMARY_SELECT = {
   id: true,
   invoice_number: true,
+  draft_number: true,
   status: true,
   cost_bearer: true,
 } as const;
@@ -46,6 +47,7 @@ export const ORDER_INVOICE_SUMMARY_SELECT = {
 export type WorkshopOrderInvoiceSummary = {
   id: string;
   invoice_number: string | null;
+  draft_number?: string;
   status?: InvoiceStatus;
   cost_bearer?: CostBearer;
 };
