@@ -189,6 +189,8 @@ try {
       'test',
       '-c',
       'playwright.fullstack.config.ts',
+      // For example --shard=1/2 in CI.
+      ...process.argv.slice(2),
     ],
     {
       cwd: webRoot,
