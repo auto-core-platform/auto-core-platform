@@ -65,9 +65,7 @@ function creditShapedSnapshot(
     schema_version: 2,
     document_kind: 'CREDIT_NOTE',
     date,
-    tax_mode: margin
-      ? InvoiceTaxMode.MARGIN_SCHEME
-      : InvoiceTaxMode.STANDARD,
+    tax_mode: margin ? InvoiceTaxMode.MARGIN_SCHEME : InvoiceTaxMode.STANDARD,
     ...(margin ? { margin: { margin_tax: margin.tax } } : {}),
     original_document: { number: writeOff.invoice.invoice_number ?? '' },
     items: lines.map((line, index) => ({

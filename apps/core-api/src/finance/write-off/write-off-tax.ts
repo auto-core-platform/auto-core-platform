@@ -1,5 +1,4 @@
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
-import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
@@ -72,7 +71,7 @@ function openBuckets(
 ): Bucket[] {
   const credited = invoice.credit_notes.flatMap((creditNote) =>
     isCreditNoteSnapshotV2(creditNote.snapshot)
-      ? (creditNote.snapshot as CreditNoteSnapshotV2).tax_breakdown
+      ? creditNote.snapshot.tax_breakdown
       : [],
   );
   return snapshot.tax_breakdown

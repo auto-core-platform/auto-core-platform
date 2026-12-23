@@ -229,7 +229,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       .split('\r\n')
       .slice(2)
       .map((row) => row.split(';'));
-    expect(dataRows.map((fields) => [fields[7], fields[8], fields[13]])).toEqual([
+    expect(
+      dataRows.map((fields) => [fields[7], fields[8], fields[13]]),
+    ).toEqual([
       ['3200', '19', '"ER LR-2026-001 IG"'],
       ['3200', '94', '"ER LR-2026-001 RC"'],
       ['3551', '', '"ER LR-2026-001 DL"'],
@@ -257,11 +259,36 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         {
           invoice: bill({
             lines: [
-              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
-              lineWithExportRate('l-2', '50.00', PurchaseTaxCode.INTRA_COMMUNITY, 7),
-              lineWithExportRate('l-3', '80.00', PurchaseTaxCode.REVERSE_CHARGE, 19),
-              lineWithExportRate('l-4', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
-              lineWithExportRate('l-5', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null),
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '50.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                7,
+              ),
+              lineWithExportRate(
+                'l-3',
+                '80.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                19,
+              ),
+              lineWithExportRate(
+                'l-4',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
+              lineWithExportRate(
+                'l-5',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
             ],
           }),
           legalEntityId: 'le-1',
@@ -271,7 +298,12 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       );
       expect(candidate.blockers).toEqual([]);
       expect(
-        candidate.rows.map((row) => [row.taxCode, row.revenueAccount, row.buKey, row.net]),
+        candidate.rows.map((row) => [
+          row.taxCode,
+          row.revenueAccount,
+          row.buKey,
+          row.net,
+        ]),
       ).toEqual([
         ['INTRA_COMMUNITY', '3200', '19', '100.00'],
         ['INTRA_COMMUNITY', '3200', '18', '50.00'],
@@ -295,8 +327,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         {
           invoice: bill({
             lines: [
-              lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19),
-              lineWithExportRate('l-2', '30.00', PurchaseTaxCode.REVERSE_CHARGE, 7),
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
             ],
           }),
           legalEntityId: 'le-1',
@@ -309,14 +351,24 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     });
 
     it('blocks the bill in readiness and export preview (not left out) when a DATEV key is cleared or Drittland account is empty', () => {
-      const rulesWithClearedIg = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        purchaseExpenseAccount: '3200',
-        datev: { purchaseTaxKeys: { intraCommunity19: null } },
-      });
+      const rulesWithClearedIg = allocationRulesForProfile(
+        'ACP-DATEV-DE-EUR-1',
+        {
+          purchaseExpenseAccount: '3200',
+          datev: { purchaseTaxKeys: { intraCommunity19: null } },
+        },
+      );
       const igCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [lineWithExportRate('l-1', '100.00', PurchaseTaxCode.INTRA_COMMUNITY, 19)],
+            lines: [
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,
@@ -334,7 +386,14 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const drittlandCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [lineWithExportRate('l-2', '40.00', PurchaseTaxCode.THIRD_COUNTRY, null)],
+            lines: [
+              lineWithExportRate(
+                'l-2',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,
@@ -419,7 +478,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       const rzlCandidate = buildPurchaseInvoiceCandidate(
         {
           invoice: bill({
-            lines: [line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY)],
+            lines: [
+              line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            ],
           }),
           legalEntityId: 'le-1',
           siteId: null,

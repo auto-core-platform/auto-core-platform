@@ -13,6 +13,13 @@ import { teardownTestApp } from './test-lifecycle.js';
 const UNIT_PRICE = 1068.8;
 const PAID = 2513.82;
 
+async function startBankSuite(label: string, countryIso?: 'DE') {
+  const suite = await setupAccountingInvoiceSuite(label, countryIso);
+  const bank = await bankFixture(suite.tenantPrisma, suite.tenant.tenantId);
+  await bank.enable(true);
+  return { suite, bank };
+}
+
 function caseApi(
   context: () => {
     suite: AccountingInvoiceSuite;
@@ -67,9 +74,7 @@ describe('Bank reconciliation write-off (AUT-2915, e2e)', () => {
   let tech: string;
 
   beforeAll(async () => {
-    suite = await setupAccountingInvoiceSuite('bank-write-off');
-    bank = await bankFixture(suite.tenantPrisma, suite.tenant.tenantId);
-    await bank.enable(true);
+    ({ suite, bank } = await startBankSuite('bank-write-off'));
     tech = await createRoleBearer(
       suite.app,
       suite.prisma,
@@ -206,9 +211,7 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
   let bank: Awaited<ReturnType<typeof bankFixture>>;
 
   beforeAll(async () => {
-    suite = await setupAccountingInvoiceSuite('bank-write-off-de', 'DE');
-    bank = await bankFixture(suite.tenantPrisma, suite.tenant.tenantId);
-    await bank.enable(true);
+    ({ suite, bank } = await startBankSuite('bank-write-off-de', 'DE'));
     await suite.tenantPrisma.legalEntityAccountingProfile.updateMany({
       where: { tenant_id: suite.tenant.tenantId },
       data: { is_enabled: true },
@@ -244,12 +247,7 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
       'get',
       `/finance/accounting-exports/${run.body.id}/download`,
     )
-      .buffer(true)
-      .parse((response, done) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => done(null, Buffer.concat(chunks)));
-      })
+      .responseType('blob')
       .expect(200);
     return (file.body as Buffer).toString('latin1');
   }

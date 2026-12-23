@@ -75,7 +75,9 @@ import {
 } from './bank-recorded-transfers.js';
 import {
   planWriteOffs,
+  balanceAfterWriteOff,
   recordWriteOff,
+  writeOffRequests,
   reverseWriteOffs,
   type PlannedWriteOff,
 } from './bank-write-off.js';
@@ -617,18 +619,7 @@ export class BankAllocationService {
     const writeOffs = await planWriteOffs(tx, {
       tenantId: access.tenantId,
       transferRest: unallocatedAmount(transfer, [...context.payments, ...plan]),
-      requests: plan.flatMap(({ invoice, amount, balance, writeOff }) =>
-        writeOff
-          ? [
-              {
-                invoiceId: invoice.id,
-                reason: writeOff,
-                gross: invoice.total_gross,
-                rest: balance.minus(amount),
-              },
-            ]
-          : [],
-      ),
+      requests: writeOffRequests(plan),
     });
 
     const created = [];
@@ -638,21 +629,16 @@ export class BankAllocationService {
         throw bankSettlementPending();
       }
       const writeOff = writeOffs.get(line.invoice.id);
-      created.push(
-        await this.createPayment(context, command, {
-          ...line,
-          balance: writeOff
-            ? line.balance.minus(writeOff.amount)
-            : line.balance,
-        }),
-      );
-      if (writeOff) {
-        await recordWriteOff(tx, {
-          payment: created.at(-1)!,
-          bookingDate: transfer.booking_date,
-          writeOff,
-        });
-      }
+      const payment = await this.createPayment(context, command, {
+        ...line,
+        balance: balanceAfterWriteOff(line.balance, writeOff),
+      });
+      await recordWriteOff(tx, {
+        payment,
+        bookingDate: transfer.booking_date,
+        writeOff,
+      });
+      created.push(payment);
     }
 
     return this.commitAction(

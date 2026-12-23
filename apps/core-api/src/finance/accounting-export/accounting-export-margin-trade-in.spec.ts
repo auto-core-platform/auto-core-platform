@@ -119,6 +119,7 @@ function load(
     creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+    invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
     legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
   return loadAccountingExportCandidates(

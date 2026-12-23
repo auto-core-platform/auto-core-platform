@@ -69,6 +69,23 @@ function toMoneyDecimal(value: DecimalInput): Prisma.Decimal {
   return new Prisma.Decimal(value).toDecimalPlaces(2);
 }
 
+/** Standing write-offs; rows loaded without the relation have none, every reader of real invoices selects it. */
+function sumWriteOffs(
+  invoice: InvoiceBalanceInput,
+  excludePaymentId: string | undefined,
+): Prisma.Decimal {
+  return (invoice.write_offs ?? [])
+    .filter(
+      (writeOff) =>
+        !writeOff.reversed_on &&
+        !(excludePaymentId && writeOff.payment_id === excludePaymentId),
+    )
+    .reduce(
+      (sum, writeOff) => sum.plus(toMoneyDecimal(writeOff.amount)),
+      new Prisma.Decimal(0),
+    );
+}
+
 export function computeInvoiceBalance(
   invoice: InvoiceBalanceInput,
   options?: { excludePaymentId?: string },
@@ -98,16 +115,7 @@ export function computeInvoiceBalance(
   paid = paid.toDecimalPlaces(2);
   pending = pending.toDecimalPlaces(2);
 
-  let writtenOff = new Prisma.Decimal(0);
-  // Rows loaded without the relation have nothing written off; every reader of real invoices selects it.
-  for (const writeOff of invoice.write_offs ?? []) {
-    const excluded =
-      options?.excludePaymentId &&
-      writeOff.payment_id === options.excludePaymentId;
-    if (!writeOff.reversed_on && !excluded) {
-      writtenOff = writtenOff.plus(toMoneyDecimal(writeOff.amount));
-    }
-  }
+  const writtenOff = sumWriteOffs(invoice, options?.excludePaymentId);
 
   const signedBalance = gross
     .minus(credited)

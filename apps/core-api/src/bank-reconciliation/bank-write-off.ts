@@ -86,11 +86,48 @@ export async function planWriteOffs(
   return planned;
 }
 
+type AllocationLine = {
+  invoice: { id: string; total_gross: Prisma.Decimal };
+  amount: Prisma.Decimal;
+  balance: Prisma.Decimal;
+  writeOff?: InvoiceWriteOffReason | null;
+};
+
+/** The write-offs asked for by the lines of one allocation plan. */
+export function writeOffRequests(lines: AllocationLine[]): WriteOffRequest[] {
+  return lines.flatMap(({ invoice, amount, balance, writeOff }) =>
+    writeOff
+      ? [
+          {
+            invoiceId: invoice.id,
+            reason: writeOff,
+            gross: invoice.total_gross,
+            rest: balance.minus(amount),
+          },
+        ]
+      : [],
+  );
+}
+
+/** The balance the payment has to cover: a written-off rest is no longer owed. */
+export function balanceAfterWriteOff(
+  balance: Prisma.Decimal,
+  writeOff: PlannedWriteOff | undefined,
+): Prisma.Decimal {
+  return writeOff ? balance.minus(writeOff.amount) : balance;
+}
+
+/** Stores the planned write-off with its payment; does nothing for a payment without one. */
 export async function recordWriteOff(
   tx: Prisma.TransactionClient,
-  input: { payment: Payment; bookingDate: Date; writeOff: PlannedWriteOff },
+  input: {
+    payment: Payment;
+    bookingDate: Date;
+    writeOff: PlannedWriteOff | undefined;
+  },
 ): Promise<void> {
   const { payment, bookingDate, writeOff } = input;
+  if (!writeOff) return;
   await tx.invoiceWriteOff.create({
     data: {
       tenant_id: payment.tenant_id,
@@ -102,7 +139,7 @@ export async function recordWriteOff(
       amount: writeOff.amount,
       net: writeOff.net,
       tax: writeOff.tax,
-      tax_lines: writeOff.lines as unknown as Prisma.InputJsonValue,
+      tax_lines: writeOff.lines,
       booked_on: bookingDate,
       created_by_user_id: payment.recorded_by_user_id,
     },

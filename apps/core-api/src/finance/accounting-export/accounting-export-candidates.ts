@@ -745,65 +745,65 @@ export async function loadAccountingExportCandidates(
     purchaseCandidates,
     writeOffs,
   ] = await Promise.all([
-      prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          date: dateFilter,
-          status: {
-            in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+    prisma.invoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        date: dateFilter,
+        status: {
+          in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+        },
+      },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
+      orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        status: 'FINALIZED',
+        date: dateFilter,
+      },
+      include: { items: true },
+      orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: authorizedSiteIds
+          ? { in: [...authorizedSiteIds] }
+          : { not: '' },
+        type: TransactionType.ADJUSTMENT,
+        cost_basis: { not: null },
+        createdAt: dateFilter,
+        location: {
+          site: {
+            legal_entity_id: legalEntityId,
           },
         },
-        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
-        orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
-        },
-        include: { items: true },
-        orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.inventoryTransaction.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: authorizedSiteIds
-            ? { in: [...authorizedSiteIds] }
-            : { not: '' },
-          type: TransactionType.ADJUSTMENT,
-          cost_basis: { not: null },
-          createdAt: dateFilter,
-          location: {
-            site: {
-              legal_entity_id: legalEntityId,
-            },
-          },
-        },
-        include: {
-          item: { select: { sku: true, name: true } },
-          reversed_by: { select: { id: true } },
-        },
-        orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
-      }),
-      loadPurchaseInvoiceCandidates(
-        prisma,
-        tenantId,
-        legalEntityId,
-        dateFrom,
-        dateTo,
-        rules,
-      ),
-      loadWriteOffExportEntries(
-        prisma,
-        tenantId,
-        legalEntityId,
-        dateFrom,
-        dateTo,
-      ),
-    ]);
+      },
+      include: {
+        item: { select: { sku: true, name: true } },
+        reversed_by: { select: { id: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
+    }),
+    loadPurchaseInvoiceCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
+    loadWriteOffExportEntries(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    ),
+  ]);
 
   const invoiceCandidates = invoices
     .map(orderItemsBySnapshot)

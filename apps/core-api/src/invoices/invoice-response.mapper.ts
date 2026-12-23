@@ -268,7 +268,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
         total_gross: invoice.total_gross!,
         credit_notes: _creditNotes,
         payments: _payments,
-        write_offs: _writeOffs ?? [],
+        write_offs: _writeOffs,
       })
     : undefined;
 
