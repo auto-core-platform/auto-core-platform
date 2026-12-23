@@ -21,6 +21,7 @@ export type DashboardWidgetTemplate = Pick<
 export type EmployeeRole = components['schemas']['EmployeeResponseDto']['role']
 
 const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
+const READY_HREF = '/workshop/orders?filter_status=pickup'
 
 /** Role defaults in display order. A role gets exactly the templates whose read permission it holds. */
 export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
@@ -38,7 +39,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
-    href: '/workshop/orders?filter_statuses=COMPLETED',
+    href: READY_HREF,
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -129,6 +130,20 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     metricCalculation: 'count',
   },
 ]
+
+/** The link of `workshopReady` widgets stored before AUT-2849: it also counted cars already handed over. */
+const LEGACY_READY_HREF = '/workshop/orders?filter_statuses=COMPLETED'
+/** The template key, and the DE/EN titles the edit dialog stored as the name. The API repairs the link on edit. */
+const LEGACY_READY_NAMES: readonly string[] = ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup']
+
+/**
+ * Role defaults are stored with their link, so an old stored one is read with today's. The server keeps the template
+ * key or title as `name`; a link the member saved under an own name stays as it is.
+ */
+export function withCurrentTemplateHref<T extends Pick<DashboardWidget, 'name' | 'href'>>(widget: T): T {
+  if (!LEGACY_READY_NAMES.includes(widget.name) || widget.href !== LEGACY_READY_HREF) return widget
+  return { ...widget, href: READY_HREF }
+}
 
 /** The allowed templates of the member's function, else the general ones. */
 function templatesFor(access: Access, employeeRole: EmployeeRole | undefined): DashboardWidgetTemplate[] {

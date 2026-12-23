@@ -10,7 +10,7 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { generateId } from '@/lib/id'
 import { i18n } from '@/lib/i18n'
-import { defaultsRejectedKey } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsRejectedKey, withCurrentTemplateHref } from '@/features/dashboard-widgets/default-widget-templates'
 import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
@@ -289,8 +289,10 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   /** Edits in place on the server: the widget keeps its id, link and slot. */
   const updateWidget = React.useCallback(
     (id: string, changes: DashboardWidgetChanges) => {
-      const original = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
-      if (!original) return
+      const stored = (queryClient.getQueryData<DashboardWidgetsListResponseDto>(queryKey)?.data ?? []).find((widget) => widget.id === id)
+      if (!stored) return
+      // A new name must not bring an outdated template link back (AUT-2849).
+      const original = withCurrentTemplateHref(stored)
       const updated = { ...original, ...changes }
       patchList((list) => list.map((widget) => (widget.id === id ? updated : widget)))
       if (!tenantId) return
@@ -354,7 +356,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     })
   }, [loaded, tenantId, userKey, storageKey, queryClient, queryKey])
 
-  const widgets = React.useMemo(() => query.data?.data ?? [], [query.data])
+  const widgets = React.useMemo(() => (query.data?.data ?? []).map(withCurrentTemplateHref), [query.data])
   const defaultsOffered = tenantId ? query.data?.defaultsOffered : undefined
   const employeeRole = query.data?.employeeRole
   const reload = React.useCallback(() => void query.refetch(), [query])

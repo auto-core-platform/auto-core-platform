@@ -56,6 +56,18 @@ function isInAppHref(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//');
 }
 
+/**
+ * The "ready for pickup" role default used to link to all COMPLETED orders (AUT-2849). It is recognised by its
+ * stored name (template key, or the DE/EN title the edit dialog saved), so an edit must repair the link before
+ * the name changes.
+ */
+const OUTDATED_READY_WIDGET = {
+  source_key: 'workshop-orders',
+  href: '/workshop/orders?filter_statuses=COMPLETED',
+  name: { in: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'] },
+};
+const READY_WIDGET_HREF = '/workshop/orders?filter_status=pickup';
+
 function invalidWidget(): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'DASHBOARD_WIDGET_INVALID',
@@ -234,7 +246,7 @@ export class DashboardWidgetsService {
     }
   }
 
-  /** Edits the display of one widget; the id, the link and the position stay as they are. */
+  /** Edits the display of one widget; the id and the position stay, and the link unless it is outdated. */
   async update(
     id: string,
     dto: UpdateDashboardWidgetDto,
@@ -245,6 +257,15 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
+      await tx.dashboardWidget.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          user_id: userId,
+          ...OUTDATED_READY_WIDGET,
+        },
+        data: { href: READY_WIDGET_HREF },
+      });
       const { count } = await tx.dashboardWidget.updateMany({
         where: { id, tenant_id: tenantId, user_id: userId },
         data: {
