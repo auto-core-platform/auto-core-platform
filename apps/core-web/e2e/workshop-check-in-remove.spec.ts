@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { readFile } from 'node:fs/promises'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -51,6 +51,7 @@ async function mockCheckIn(page: Page, options: MockOptions = {}) {
     route.fulfill(json({ data: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(base), (route) => route.fulfill(json(order)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill(json(order.vehicle)))
   await page.route(AutoCorePage.apiRouteMatcher(`${base}/check-in`), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { damage_markers?: Marker[] }
@@ -100,7 +101,7 @@ for (const width of [375, 768]) {
     test('a damage needs area and type, can be edited, removed and restored', async ({ page }, testInfo) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
-      // Unmocked app-shell requests fail here by design, so network errors are checked for the check-in only.
+      // Network errors are checked for the check-in requests only.
       page.on('console', (message) => {
         if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
       })
