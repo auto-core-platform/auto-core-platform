@@ -180,9 +180,12 @@ Helpers in `e2e/utils` for the usual causes:
 | Compare positions of several elements | `settledBoxes(page, { a, b })` |
 | Scroll to an element that a late response can replace | `revealSettled(locator)` |
 | Click, reload or `goto` away while an error tracker listens (cancelled requests count as failed) | `const requestsSettled = trackRequests(page)` at the start, `await requestsSettled()` before leaving |
+| Table row on desktop, card on a phone | `if (await isTableRow(page, name))`, not `if (await row.count())`: right after opening the page neither is there yet |
 | A limit on the page's own computing time | `toBeLessThan(1_000 * CPU_SLOWDOWN)` from `cpu-slowdown.ts`: exact in normal runs, 3x in the burn-in |
 
-A row under the mouse loads its detail in advance: mock `/api/<list>/<id>` too. `?action=create` leaves the URL as soon as the
+A row under the mouse loads its detail in advance: `mockCursorList` answers that with the row; without it mock `/api/<list>/<id>` too.
+`AutoCorePage.navigate` answers the side sections of `/workshop/orders/<id>` and `/customers/<id>` as empty
+(`e2e/utils/detail-page-defaults.ts`); a mock in the spec wins. `?action=create` leaves the URL as soon as the
 sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` after it.
 
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. The check
