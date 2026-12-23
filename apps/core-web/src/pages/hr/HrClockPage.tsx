@@ -18,6 +18,7 @@ import {
   type HrClockResponse,
   type HrMeResponse,
   useHrAttendance,
+  useHrAttendanceDayTotals,
   useHrAttendanceSummary,
   useHrEmployeeClock,
   useHrMe,
@@ -31,6 +32,7 @@ import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
+import { useHistoryReveal } from '@/components/hr/useHistoryReveal'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
@@ -368,6 +370,13 @@ function AttendanceDetailSection({
   )
 }
 
+/** The day list, the totals and the summary change the height around the history while they load. */
+function useDayLayoutLoading(day: string, employeeId: string): boolean {
+  const { isLoading: totalsLoading } = useHrAttendanceDayTotals(day, day)
+  const { isLoading: summaryLoading } = useHrAttendanceSummary(day, employeeId)
+  return totalsLoading || summaryLoading
+}
+
 function ManagerAttendanceSection({
   t,
 
@@ -388,6 +397,21 @@ function ManagerAttendanceSection({
     toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
   }, [attendanceError, t])
 
+  const dayLayoutLoading = useDayLayoutLoading(selectedDay, selectedEmployeeId)
+  const { headingRef, historyRef, reveal } = useHistoryReveal({
+    employeeId: selectedEmployeeId,
+    day: selectedDay,
+    ready: !isAttendanceLoading && !dayLayoutLoading,
+  })
+  const reviewEntry = (employeeId: string, day: string, eventId: string) => {
+    selectEmployeeAndDay(employeeId, day)
+    reveal({ employeeId, day, eventId })
+  }
+  const showHistory = (employeeId: string) => {
+    onSelectEmployee(employeeId)
+    reveal({ employeeId, day: selectedDay })
+  }
+
   const inactiveSuffix = t('clock.inactiveSuffix')
   const dayStaff = useMemo(
     () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
@@ -407,21 +431,13 @@ function ManagerAttendanceSection({
         today={today}
         timezone={timezone}
         employeeNames={employeeNames}
-        onReview={selectEmployeeAndDay}
+        onReview={reviewEntry}
       />
-
-      {employeeNames.get(selectedEmployeeId) ? (
-        <h3 className='text-base font-semibold' data-testid='attendance-employee-heading'>
-          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
-        </h3>
-      ) : null}
 
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
         <DayStepper id='attendance-day' value={selectedDay} today={today} onChange={setSelectedDay} />
       </div>
-
-      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
 
       {attendanceError ? (
         <Alert variant='destructive'>
@@ -439,19 +455,29 @@ function ManagerAttendanceSection({
         isLoading={isAttendanceLoading}
         hasError={Boolean(attendanceError)}
         selectedEmployeeId={selectedEmployeeId}
-        onSelectEmployee={onSelectEmployee}
+        onSelectEmployee={showHistory}
       />
 
-      <AttendanceDetailSection
-        t={t}
-        employeeNames={employeeNames}
-        selectedEmployeeId={selectedEmployeeId}
-        selectedDay={selectedDay}
-        timezone={timezone}
-        dayEvents={selectedEmployeeEvents}
-        isLoading={isAttendanceLoading}
-        onAction={setEntryTarget}
-      />
+      {employeeNames.get(selectedEmployeeId) ? (
+        <h3 ref={headingRef} tabIndex={-1} className='scroll-mt-16 text-base font-semibold' data-testid='attendance-employee-heading'>
+          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
+        </h3>
+      ) : null}
+
+      <SelectedDaySummary day={selectedDay} employeeId={selectedEmployeeId} timezone={timezone} t={t} />
+
+      <div ref={historyRef} className='space-y-4 [&_[data-review-target]]:scroll-mb-24 [&_[data-review-target]]:bg-primary/15'>
+        <AttendanceDetailSection
+          t={t}
+          employeeNames={employeeNames}
+          selectedEmployeeId={selectedEmployeeId}
+          selectedDay={selectedDay}
+          timezone={timezone}
+          dayEvents={selectedEmployeeEvents}
+          isLoading={isAttendanceLoading}
+          onAction={setEntryTarget}
+        />
+      </div>
 
       <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} employeeNames={employeeNames} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
     </section>

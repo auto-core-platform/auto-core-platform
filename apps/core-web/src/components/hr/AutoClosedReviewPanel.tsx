@@ -14,7 +14,7 @@ type AutoClosedReviewPanelProps = {
   today: string
   timezone: string
   employeeNames: ReadonlyMap<string, string>
-  onReview: (employeeId: string, day: string) => void
+  onReview: (employeeId: string, day: string, eventId: string) => void
 }
 
 /** Open task for the manager: shifts the auto-close job (open more than 14 hours) closed that nobody has checked or corrected yet. */
@@ -42,7 +42,7 @@ export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview
               <span>
                 {employeeNames.get(event.employeeId) ?? event.employeeId} · {day} · {formatTimeInZone(event.occurredAt, timezone) ?? '—'}
               </span>
-              <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(event.employeeId, day)}>
+              <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(event.employeeId, day, event.id)}>
                 {t('clock.review.open')}
               </Button>
             </li>
