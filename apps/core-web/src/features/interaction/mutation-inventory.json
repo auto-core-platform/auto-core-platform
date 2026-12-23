@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "legacy-open-items.close",
+      "owningHook": "useCloseLegacyOpenItems",
+      "sourceFile": "api/useLegacyOpenItems.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closing a legal entity's legacy stock cannot be undone and the server refuses it when the stock changed, so the views must not empty before the server confirms."
+    },
+    {
       "operationId": "hr.employee.productivity.set",
       "owningHook": "useSetEmployeeProductivity",
       "sourceFile": "api/employees.ts",

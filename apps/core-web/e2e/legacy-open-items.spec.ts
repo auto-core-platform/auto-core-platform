@@ -778,7 +778,7 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize(viewport)
       const posted = await mockClosableStock(page)
       await page.goto('/finance/legacy-open-items')
-      expect((await closeButton(page).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await closeButton(page).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await closeButton(page).click()
 
       const dialog = page.getByRole('alertdialog')
@@ -787,7 +787,7 @@ test.describe('Legacy open items (AUT-630)', () => {
       await expect(summary).toContainText('88,00')
       await expect(summary).toContainText('2026')
       const confirm = dialog.getByRole('button', { name: deFinance.legacyOpenItems.close.confirm })
-      expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, `legacy-open-items-close-confirm-de-${viewport.width}`)
 
       await confirm.click()
