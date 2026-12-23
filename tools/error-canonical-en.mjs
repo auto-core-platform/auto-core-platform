@@ -450,7 +450,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_LABOR_FITMENT_OVERLAP:
     'The years overlap another standard time for this operation, model and engine. Separate the year ranges.',
   IMPORT_MILEAGE_INVALID:
-    'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
+    'The mileage is invalid. Enter whole kilometers from 0 to 5,000,000, such as 125000.',
   IMPORT_MAKE_REQUIRED:
     'The vehicle make is missing. Enter the make for this row.',
   IMPORT_MAPPING_PROFILE_EXISTS:
@@ -1029,6 +1029,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_DRAFT_VERSION_STALE: "The draft was changed in the meantime. Reload it.",
   WORKSHOP_ORDER_NOTHING_NEW_TO_BILL: "Nothing new to invoice. Add a new line for extra parts or hours.",
   WORKSHOP_ORDER_NOT_INVOICED: "Only an invoiced order can be billed additionally.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",

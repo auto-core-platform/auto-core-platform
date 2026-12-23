@@ -2,7 +2,7 @@ import { createCustomerPageActions, useLiftCustomerLegacyRestrictionAction } fro
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +29,10 @@ import { useAccess } from '@/access/use-access'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
 import { CustomerReceivablesCredit } from '@/components/finance/CustomerCreditNotice'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { CustomerMergeDialog } from './merge/CustomerMergeDialog'
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
@@ -37,6 +41,7 @@ export default function CustomerDetail() {
     void ensureNamespaceLoaded('workshop')
   }, [])
   const { id } = useParams<{ id: string }>()
+  const { search } = useLocation()
   const { data: customer, isLoading, error } = useCustomer<CustomerDetailResponse>(id ?? '')
   const customerName = customer ? getCustomerDisplayName(customer) : undefined
   usePageBreadcrumbs({
@@ -60,6 +65,11 @@ export default function CustomerDetail() {
     return <div className='p-8 text-center'>{t('detail.notFound')}</div>
   }
 
+  // The API answers an old link of a merged record with the record it was merged into.
+  if (id && customer.id !== id) {
+    return <Navigate replace to={{ pathname: APP_ROUTE_PATHS.customerDetail.replace(':id', customer.id), search }} />
+  }
+
   return <CustomerDetailContent customer={customer} />
 }
 
@@ -69,7 +79,9 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const showNotes = canReadCustomerNotes(access)
   const navigate = useNavigate()
   const [estimateOpen, setEstimateOpen] = useState(false)
-  const { salesOrder, newEstimate: estimateAction } = createCustomerPageActions(t)
+  const { salesOrder, newEstimate: estimateAction, merge } = createCustomerPageActions(t)
+  const actionNavigation = useRecordActionNavigation()
+  const mergeDialog = useActionDialogParam(ENTITY_ACTION_IDS.customerMerge)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowed(access) && (
     <Button variant='secondary' className='max-sm:min-h-11' asChild>
@@ -125,6 +137,14 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 runContext={{ navigate, openNewEstimate: () => setEstimateOpen(true) }}
                 access={access}
               />
+              <RegistryActionButton
+                variant='outline'
+                className='max-sm:min-h-11'
+                action={merge}
+                record={customer}
+                runContext={actionNavigation}
+                access={access}
+              />
               <AuditHistoryLink record='customer' id={customer.id} />
             </div>
           </div>
@@ -132,6 +152,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       />
 
       <NewEstimateDialog open={estimateOpen} onOpenChange={setEstimateOpen} prefill={{ customerId: customer.id }} />
+
+      {merge.isAllowed(access) ? <CustomerMergeDialog sourceId={customer.id} {...mergeDialog} /> : null}
 
       <CustomerReceivablesCredit customerId={customer.id} />
 

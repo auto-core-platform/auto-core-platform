@@ -5692,7 +5692,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInvoiceDto"
+                "$ref": "#/components/schemas/UpdateInvoiceDraftDto"
               }
             }
           }
@@ -7420,6 +7420,84 @@
         },
         "tags": [
           "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/merge/preview": {
+      "get": {
+        "operationId": "CustomerMergeController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetCustomerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
+        ]
+      }
+    },
+    "/api/customers/{id}/merge": {
+      "post": {
+        "operationId": "CustomerMergeController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergeResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
         ]
       }
     },
@@ -42529,6 +42607,12 @@
             "type": "boolean",
             "description": "True when the order belongs to the caller's active site."
           },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Planned start; null while the order has no appointment."
+          },
           "pickerl_task_id": {
             "type": "string",
             "nullable": true
@@ -42543,7 +42627,8 @@
           "order_number",
           "site_id",
           "site_name",
-          "is_active_site"
+          "is_active_site",
+          "scheduled_start_at"
         ]
       },
       "PickerlDueStatus": {
@@ -43463,6 +43548,11 @@
               }
             ]
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
+          },
           "allowed_tax_rates": {
             "example": [
               20,
@@ -43680,6 +43770,60 @@
           "items"
         ]
       },
+      "UpdateInvoiceDraftDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Customer-visible remark printed on the invoice PDF (plain text). Never copied from order notes."
+          },
+          "internalNotes": {
+            "type": "string"
+          },
+          "supplyDateFrom": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "Supply (service) date or start of the supply period, YYYY-MM-DD. null clears it."
+          },
+          "supplyDateTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-30",
+            "description": "End of the supply period, YYYY-MM-DD. null or omitted means a single supply date."
+          },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31",
+            "description": "Due date, YYYY-MM-DD, must not be before the invoice date. null resets to the payment-terms default."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateInvoiceItemDto"
+            }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          }
+        },
+        "required": [
+          "customerId",
+          "items"
+        ]
+      },
       "CustomerBlockOverrideDto": {
         "type": "object",
         "properties": {
@@ -43793,6 +43937,11 @@
                 "$ref": "#/components/schemas/InvoiceStatus"
               }
             ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
           },
           "allowed_tax_rates": {
             "example": [
@@ -44154,6 +44303,11 @@
                 "$ref": "#/components/schemas/InvoiceStatus"
               }
             ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Send back as `expectedUpdatedAt` when saving a draft."
           },
           "allowed_tax_rates": {
             "example": [
@@ -45851,6 +46005,244 @@
             "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
           }
         }
+      },
+      "CustomerMergeMasterDataDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_language": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayLanguage"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "title",
+          "first_name",
+          "last_name",
+          "title_suffix",
+          "email",
+          "phone",
+          "address_street",
+          "address_zip",
+          "address_city",
+          "vat_id",
+          "payment_terms_days",
+          "payment_terms_text",
+          "preferred_language"
+        ]
+      },
+      "CustomerMergeRecordCountsDto": {
+        "type": "object",
+        "properties": {
+          "vehicles": {
+            "type": "number"
+          },
+          "workshopOrders": {
+            "type": "number"
+          },
+          "salesOrders": {
+            "type": "number"
+          },
+          "invoices": {
+            "type": "number"
+          },
+          "legacyDocuments": {
+            "type": "number"
+          },
+          "tyreSets": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vehicles",
+          "workshopOrders",
+          "salesOrders",
+          "invoices",
+          "legacyDocuments",
+          "tyreSets",
+          "notes"
+        ]
+      },
+      "CustomerMergePartyDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerMergeMasterDataDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CustomerMergeRecordCountsDto"
+          }
+        },
+        "required": [
+          "customer",
+          "counts"
+        ]
+      },
+      "CustomerMergeFieldSourcesDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "vatId": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "paymentTerms": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          }
+        }
+      },
+      "CustomerMergePreviewDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "defaultFieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          },
+          "blockedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code that would refuse this merge, if any."
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "defaultFieldSources",
+          "blockedBy"
+        ]
+      },
+      "MergeCustomerDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string",
+            "description": "The record that stays."
+          },
+          "fieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
+      },
+      "CustomerMergeResultDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
       },
       "CustomerNoteRetentionClass": {
         "type": "string",

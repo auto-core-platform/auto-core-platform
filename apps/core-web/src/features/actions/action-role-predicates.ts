@@ -73,6 +73,11 @@ export function canUpdateCustomer(access: Access | null | undefined): boolean {
   return can(access, 'customer.update')
 }
 
+/** Mirrors backend `CustomerMergeController`: a merge removes one record, so it needs `customer.delete`. */
+export function canMergeCustomers(access: Access | null | undefined): boolean {
+  return can(access, 'customer.delete')
+}
+
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
 export function canCreateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.create')
