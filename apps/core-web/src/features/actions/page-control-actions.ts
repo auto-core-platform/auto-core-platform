@@ -155,6 +155,18 @@ export function createSalesOrderFinishAction(
   )
 }
 
+/** `salesOrder.retrySave`: sends the lines of the order again after a failed save. */
+export function createSalesOrderRetrySaveAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderRetrySave,
+    t('orders.detail.retrySave'),
+    RotateCw,
+    (access) => can(access, 'sales.order.update'),
+  )
+}
+
 /** `salesOrder.saveOwnChanges`: saves the merged lines after another person changed the order. */
 export function createSalesOrderSaveOwnChangesAction(
   t: TFunction<'sales'>,

@@ -6,6 +6,7 @@ import type { RequestContextService } from '../common/services/request-context.s
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { applyCustomerImportRow } from './customer-import.apply.js';
 import { planCustomerDryRun } from './customer-import.dry-run.js';
+import { FileBillToIndex } from './customer-import.file-bill-to.js';
 import { applySameCustomerChoices } from './customer-import.same-customer.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import type { RowByRowApplyRunner } from './import-row-apply.runner.js';
@@ -28,6 +29,7 @@ import type { DryRunRowResult, ImportJobTotals } from './import.types.js';
 export class CustomerImportHandler implements ImportTypeHandler {
   readonly entityType = ImportEntityType.CUSTOMER;
   private readonly logger = new Logger(IMPORT_LOGGER_CONTEXT);
+  private readonly fileBillToIndex = new FileBillToIndex();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -46,7 +48,7 @@ export class CustomerImportHandler implements ImportTypeHandler {
     input: ImportDryRunInput,
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]> {
-    return planCustomerDryRun(this.prisma, input, parsed);
+    return planCustomerDryRun(this.prisma, input, parsed, this.fileBillToIndex);
   }
 
   async finishCreate(input: {
