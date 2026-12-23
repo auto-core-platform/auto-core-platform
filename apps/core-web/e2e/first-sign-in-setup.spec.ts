@@ -31,7 +31,8 @@ async function openWithoutSite(page: Page, options: { setup?: Setup; role?: stri
     route.fulfill(json({ statusCode: 422, code: 'ACTIVE_SITE_REQUIRED', message: 'An active site is required.' }, 422)),
   );
   await mockScopeContextHandshake(page);
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  // Tenant-wide reads answer without a site; the leave menu badge asks for the pending requests.
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/hr/leave/pending']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [] })));
