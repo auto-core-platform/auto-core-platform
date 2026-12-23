@@ -88,7 +88,7 @@ describe('VendorController permissions (AUT-1829)', () => {
   it.each(
     ['ACCOUNTING', 'MECHANIC', 'DEMO', 'TECH'].flatMap((role) =>
       WRITES.filter(
-        (route) => role !== 'ACCOUNTING' || route.handler !== 'update',
+        (route) => role !== 'ACCOUNTING' || route.handler === 'remove',
       ).map((route) => [role, route.handler, route] as const),
     ),
   )('denies %s on %s with 403', async (role, _handler, route) => {
@@ -96,10 +96,10 @@ describe('VendorController permissions (AUT-1829)', () => {
   });
 
   it.each(
-    [...READS, WRITES[1]].map(
+    [...READS, ...WRITES.filter((route) => route.handler !== 'remove')].map(
       (route) => ['ACCOUNTING', route.handler, route] as const,
     ),
-  )('allows %s on %s (AUT-1826)', async (role, _handler, route) => {
+  )('allows %s on %s (AUT-1826, AUT-3257)', async (role, _handler, route) => {
     await expect(canActivate(role, route)).resolves.toBe(true);
   });
 
