@@ -505,6 +505,7 @@ describe('VehicleStockQueryService', () => {
           id: 'v-1',
           tenant_id: tenantId,
           inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
+          reserved_for_customer_id: null,
           stock_status: {
             in: [VehicleStockStatus.IN_STOCK, VehicleStockStatus.RESERVED],
           },

@@ -2020,6 +2020,7 @@
     "emptyAction": "Add loaner vehicle",
     "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
+    "resetSearch": "Reset search",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
     "returnNotice": {
@@ -2805,6 +2806,12 @@
     "licenceCheckedBy": "Yes, checked by {{name}}"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Last reading unavailable",
+      "confirm": "Confirm reading",
+      "confirmPalette": "Confirm odometer",
+      "nextBlocked": "Check the odometer"
+    },
     "flowLabel": "Vehicle check-in",
     "pageTitle": "Check-in {{orderNumber}}",
     "pageTitleFallback": "Vehicle check-in",
@@ -3169,6 +3176,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestAcceptSeparate": "Accept booking request as separate appointment",
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
@@ -3384,6 +3392,7 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "acceptSeparate": "Accept as separate appointment",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
     "slotRequested": "Requested slot",
