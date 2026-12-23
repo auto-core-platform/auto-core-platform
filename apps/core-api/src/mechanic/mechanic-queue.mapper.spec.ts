@@ -198,6 +198,7 @@ describe('mechanic-queue.mapper', () => {
       sequence: 2,
       scheduledDate: null,
       blockedByParts: false,
+      hasPickerlChecklist: false,
       lineItems: [
         {
           id: 'li-2',

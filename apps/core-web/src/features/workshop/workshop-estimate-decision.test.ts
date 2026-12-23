@@ -125,6 +125,9 @@ describe('messageForErrorCode', () => {
     expect(messageForErrorCode(recordDecisionErrorMessages(), 'ESTIMATE_VERSION_SUPERSEDED', 'x')).toContain(
       'durch eine neuere ersetzt',
     )
+    expect(messageForErrorCode(recordDecisionErrorMessages(), 'ESTIMATE_ORDER_CLOSED', 'x')).toContain(
+      'storniert oder abgerechnet',
+    )
     expect(messageForErrorCode(overrunNoticeErrorMessages(), 'UNKNOWN', 'Fallback')).toBe('Fallback')
     expect(messageForErrorCode(overrunNoticeErrorMessages(), undefined, 'Fallback')).toBe('Fallback')
   })

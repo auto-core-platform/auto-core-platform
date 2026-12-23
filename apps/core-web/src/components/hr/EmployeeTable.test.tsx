@@ -55,6 +55,9 @@ const employeeFixture: Employee = {
   remainingLeaveMinutes: HR_TEST_REMAINING_22_MINUTES,
   entitledLeaveMinutes: HR_TEST_ANNUAL_LEAVE_MINUTES,
   averageWorkdayMinutes: HR_TEST_AVG_WORKDAY_MINUTES,
+  leaveCountry: 'AT',
+  leaveEntitlementMonths: 12,
+  leaveRaiseMinutes: null,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',
 }

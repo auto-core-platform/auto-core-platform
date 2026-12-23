@@ -58,6 +58,9 @@ export class PurchaseInvoiceLineResponseDto {
   @ApiProperty({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
   tax_code!: PurchaseTaxCode;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  export_tax_rate?: number | null;
+
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
 }
@@ -200,6 +203,22 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   open_amount!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '83.33',
+    description: 'Net total of the lines (list rows only).',
+  })
+  net_amount?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '16.67',
+    description: 'VAT: total minus net (list rows only).',
+  })
+  tax_amount?: string;
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];

@@ -2,29 +2,29 @@ import type * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { formatIsoDateOnlyLocalized, formatNumber } from '@/lib/format/display'
-import { approxLeaveDays } from '@/lib/hr-leave-minutes'
+import { approxLeaveDays, proratedLeaveMinutes } from '@/lib/hr-leave-minutes'
 
 type ProrationInput = {
   hiredOn?: string | null
   leaveBalanceYear: number
-  entitledLeaveMinutes: number
+  leaveEntitlementMonths: number
+  annualLeaveMinutes: number
   avgMinutes: number
 }
 
 export type LeaveProration =
   | { kind: 'future'; hiredOn: string }
+  | { kind: 'full'; hiredOn: string; year: number }
   | { kind: 'partial'; hiredOn: string; year: number; months: number; minutes: number }
   | null
 
-/** Why the allowance is below the annual one: hire in the balance year (pro rata by full months) or later. */
-export function getLeaveProration({ hiredOn, leaveBalanceYear, entitledLeaveMinutes }: ProrationInput): LeaveProration {
-  const match = hiredOn ? /^(\d{4})-(\d{2})-\d{2}/.exec(hiredOn) : null
-  if (!hiredOn || !match) return null
-  const hireYear = Number(match[1])
+/** Explains the allowance around the hire: full or pro rata in the hire year, or a later start. Months come from the server. */
+export function getLeaveProration({ hiredOn, leaveBalanceYear, leaveEntitlementMonths: months, annualLeaveMinutes }: ProrationInput): LeaveProration {
+  if (!hiredOn) return null
+  const hireYear = Number(hiredOn.slice(0, 4))
   if (hireYear > leaveBalanceYear) return { kind: 'future', hiredOn }
-  const months = 12 - (Number(match[2]) - 1)
-  if (hireYear < leaveBalanceYear || months >= 12) return null
-  return { kind: 'partial', hiredOn, year: hireYear, months, minutes: entitledLeaveMinutes }
+  if (!(months < 12)) return hireYear === leaveBalanceYear ? { kind: 'full', hiredOn, year: leaveBalanceYear } : null
+  return { kind: 'partial', hiredOn, year: leaveBalanceYear, months, minutes: proratedLeaveMinutes(annualLeaveMinutes, months) }
 }
 
 /** One line under the leave figures that explains a pro rata or not yet started allowance. */
@@ -37,6 +37,13 @@ export function EmployeeLeaveProrationNote(props: ProrationInput): React.JSX.Ele
     return (
       <p className='text-xs text-muted-foreground sm:col-span-2' data-testid='employee-leave-proration'>
         {t('employees.detailSheet.entitlementStarts', { date })}
+      </p>
+    )
+  }
+  if (proration.kind === 'full') {
+    return (
+      <p className='text-xs text-muted-foreground sm:col-span-2' data-testid='employee-leave-proration'>
+        {t('employees.detailSheet.entitlementFull', { year: proration.year, date })}
       </p>
     )
   }

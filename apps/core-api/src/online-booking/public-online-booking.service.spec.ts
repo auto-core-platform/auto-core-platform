@@ -38,6 +38,7 @@ describe('PublicOnlineBookingService', () => {
     bay: { findMany: jest.fn(), count: jest.fn() },
     workshopHoliday: { findMany: jest.fn() },
     workshopBookingRequest: { findMany: jest.fn() },
+    workshopOrder: { findMany: jest.fn() },
   };
   const settings = { getSettingsForSite: jest.fn() };
   const planner = { listAvailableSlots: jest.fn() };
@@ -60,6 +61,7 @@ describe('PublicOnlineBookingService', () => {
     prisma.bay.count.mockResolvedValue(2);
     prisma.workshopHoliday.findMany.mockResolvedValue([]);
     prisma.workshopBookingRequest.findMany.mockResolvedValue([]);
+    prisma.workshopOrder.findMany.mockResolvedValue([]);
     planner.listAvailableSlots.mockResolvedValue({
       timezone: 'Europe/Vienna',
       slots: [
@@ -194,6 +196,28 @@ describe('PublicOnlineBookingService', () => {
       ]);
 
       expect(await starts()).toEqual(['2026-12-15T08:00:00.000Z']);
+    });
+
+    it('counts orders created from online requests with the holds, without cancelled ones (AUT-3781)', async () => {
+      capped({ dailyOnlineCap: 2 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z'),
+      ]);
+      prisma.workshopOrder.findMany.mockResolvedValue([
+        booking('2026-12-14T11:00:00.000Z'),
+      ]);
+
+      expect(await starts()).toEqual(['2026-12-15T08:00:00.000Z']);
+      expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+            online_booking_request_id: { not: null },
+            status: { not: 'CANCELLED' },
+          }),
+        }),
+      );
     });
 
     it('keeps a day that the new booking fills exactly', async () => {

@@ -47,6 +47,7 @@ export const inventoryKeys = {
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
+    salesOrderParts: (orderId: string, search: string) => [...inventoryKeys.all, 'sales-order-parts', orderId, search] as const,
     stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
     otherSites: (itemId: string) => [...inventoryKeys.all, 'stock-other-sites', itemId] as const,
     stockAtSite: (siteId: string, itemIds: string[]) => [...inventoryKeys.all, 'stock-at-site', siteId, itemIds] as const,
@@ -68,6 +69,20 @@ function normalizeInventoryResponse(payload: InventoryApiResponse): InventoryRes
             pageCount,
         },
     }
+}
+
+/** Part search of a stored order: stock and bins of the order's site, not the active one (AUT-3362). */
+export function useSalesOrderParts(orderId: string | undefined, search: string) {
+    return useQuery<InventoryResponse>({
+        queryKey: inventoryKeys.salesOrderParts(orderId ?? '', search),
+        enabled: Boolean(orderId),
+        queryFn: async () => {
+            const query = search ? `?${new URLSearchParams({ search }).toString()}` : ''
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/parts${query}`)
+            if (!response.ok) throw new Error('Network response was not ok')
+            return normalizeInventoryResponse((await response.json()) as InventoryApiResponse)
+        },
+    })
 }
 
 export function useInventory(

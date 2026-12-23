@@ -30,6 +30,8 @@ export interface TaskLineItemInput {
   internalCostRate?: number | null
   catalogItemId?: string | null
   partExecutionStatus?: string | null
+  standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
+  standardTimeFitmentId?: string | null
 }
 
 export function buildUiLineItems(
@@ -48,12 +50,30 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    standardTimeSource: item.standardTimeSource ?? null,
+    standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+function newLineFields({
+  type,
+  catalogItemId,
+  standardTimeSource,
+  standardTimeFitmentId,
+}: Pick<
+  TaskLineItemInput,
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId'
+>): Partial<ReplaceWorkshopTaskLineItemPayload> {
+  return {
+    ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
+    ...(standardTimeSource ? { standardTimeSource } : {}),
+    ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
+  }
 }
 
 export function buildApiLineItemsPayload(
@@ -72,6 +92,8 @@ export function buildApiLineItemsPayload(
       actualHours,
       internalCostRate,
       catalogItemId,
+      standardTimeSource,
+      standardTimeFitmentId,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -87,9 +109,12 @@ export function buildApiLineItemsPayload(
 
       if (id && !isClientTempLineItemId(id)) {
         payload.id = id
-      } else if (type === 'PART' && catalogItemId) {
-        // Only new lines send the stock link; saved lines keep theirs on the server.
-        payload.catalogItemId = catalogItemId
+      } else {
+        // Only new lines send these; saved lines keep theirs on the server.
+        Object.assign(
+          payload,
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId }),
+        )
       }
 
       return payload
@@ -104,6 +129,23 @@ function readTaskLineItemsVersion(
   const nextVersion = updatedOrder.tasks?.find((task) => task.id === taskId)
     ?.lineItemsVersion
   return typeof nextVersion === 'number' ? nextVersion : undefined
+}
+
+/**
+ * Returns and issues raise the version outside this hook, so the refetched task can be ahead of the last save.
+ * Not while an override pins the lines: they are older than the refetch, and its version would let them
+ * overwrite what someone else saved in between.
+ */
+function pickExpectedVersion(saved: number | undefined, refetched: number | undefined, linesPinned: boolean): number {
+  if (linesPinned) return saved ?? refetched ?? 0
+  return Math.max(saved ?? 0, refetched ?? 0)
+}
+
+/** Only a stale version (or a 409 without a specific code); coded domain rejections keep their own message. */
+function isVersionConflict(error: unknown): boolean {
+  if (getErrorStatus(error) !== 409) return false
+  const code = getErrorBody(error)?.code
+  return !code || code === 'HTTP_409' || code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
 }
 
 /** A coded error keeps its own translated reason; a bare 400 gets the line-specific text. */
@@ -154,6 +196,7 @@ export function useWorkshopTaskLineItems({
   const handleTaskLineItemsChange = async (
     taskId: string,
     items: TaskLineItemInput[],
+    options?: { returnLocationId?: string },
   ) => {
     if (isLocked || !orderId) return
 
@@ -164,6 +207,8 @@ export function useWorkshopTaskLineItems({
     const currentTask = currentTasks.find((task) => task.id === taskId)
     const previousItems = currentTask?.lineItems ?? []
     const nextItemsForUi = buildUiLineItems(taskId, items)
+    // Read at edit time: it tells which lines the user was looking at.
+    const linesPinned = taskLineItemOverrides[taskId] !== undefined
 
     setTaskLineItemOverrides((previous) => ({
       ...previous,
@@ -174,10 +219,11 @@ export function useWorkshopTaskLineItems({
     setTaskLineItemError(taskId, null)
 
     const saveOperation = async () => {
-      const expectedLineItemsVersion =
-        lineItemsVersionByTaskRef.current[taskId] ??
-        currentTask?.lineItemsVersion ??
-        0
+      const expectedLineItemsVersion = pickExpectedVersion(
+        lineItemsVersionByTaskRef.current[taskId],
+        currentTask?.lineItemsVersion,
+        linesPinned,
+      )
 
       try {
         const updatedOrder = await replaceTaskLineItems.mutateAsync({
@@ -185,6 +231,7 @@ export function useWorkshopTaskLineItems({
           taskId,
           expectedLineItemsVersion,
           items: buildApiLineItemsPayload(items),
+          returnLocationId: options?.returnLocationId,
         })
 
         const nextVersion = readTaskLineItemsVersion(updatedOrder, taskId)
@@ -196,9 +243,7 @@ export function useWorkshopTaskLineItems({
 
         removeTaskLineItemOverride(taskId)
       } catch (error: unknown) {
-        const status = getErrorStatus(error)
-
-        if (status === 409) {
+        if (isVersionConflict(error)) {
           delete lineItemsVersionByTaskRef.current[taskId]
           delete saveChainByTaskRef.current[taskId]
           removeTaskLineItemOverride(taskId)
@@ -209,6 +254,9 @@ export function useWorkshopTaskLineItems({
           throw error
         }
 
+        // The lines pinned below belong to the version just sent, also when no save has succeeded yet.
+        lineItemsVersionByTaskRef.current[taskId] = expectedLineItemsVersion
+
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return
 
         setTaskLineItemOverrides((previous) => ({
@@ -216,7 +264,7 @@ export function useWorkshopTaskLineItems({
           [taskId]: previousItems,
         }))
 
-        const message = lineItemsErrorMessage(error, status)
+        const message = lineItemsErrorMessage(error, getErrorStatus(error))
         setTaskLineItemError(taskId, message, refusedInput(previousItems, items))
         toast.error(message)
       }

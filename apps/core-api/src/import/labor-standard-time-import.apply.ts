@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import {
   ApplyRowStaleError,
+  ImportRowDomainError,
   resolveImportExternalId,
 } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -15,6 +16,11 @@ import {
   recordImportRowEntityId,
 } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
+import {
+  LABOR_FITMENT_OVERLAP_ISSUE,
+  standardTimesOverlap,
+  type StandardTimeQualifier,
+} from './labor-standard-time-overlap.js';
 
 export type StandardTimeApplyContext = {
   tenantId: string;
@@ -47,6 +53,31 @@ function decimalOf(value: unknown): Prisma.Decimal {
   return new Prisma.Decimal(String(value));
 }
 
+/**
+ * Refuses a new time that overlaps a stored one, which another job may have
+ * added since this row was planned. The target itself has no time yet.
+ */
+async function assertNoOverlap(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  operationId: string,
+  qualifier: StandardTimeQualifier,
+): Promise<void> {
+  const stored = await tx.laborFitment.findMany({
+    where: {
+      tenant_id: tenantId,
+      labor_operation_id: operationId,
+      standard_aw: { not: null },
+    },
+  });
+  if (stored.some((other) => standardTimesOverlap(qualifier, other))) {
+    throw new ImportRowDomainError(
+      LABOR_FITMENT_OVERLAP_ISSUE.code,
+      LABOR_FITMENT_OVERLAP_ISSUE.message,
+    );
+  }
+}
+
 async function createFitment(
   tx: Prisma.TransactionClient,
   ctx: StandardTimeApplyContext,
@@ -61,6 +92,12 @@ async function createFitment(
   if (!operation) {
     throw new ApplyRowStaleError();
   }
+  await assertNoOverlap(
+    tx,
+    ctx.tenantId,
+    operation.id,
+    payload as unknown as StandardTimeQualifier,
+  );
   const created = await tx.laborFitment.create({
     data: {
       tenant_id: ctx.tenantId,
@@ -116,6 +153,15 @@ async function updateFitment(
     : null;
   if (!existing) {
     throw new ApplyRowStaleError();
+  }
+  // Changing a time stays possible, so stored overlaps can be corrected.
+  if (existing.standard_aw === null) {
+    await assertNoOverlap(
+      tx,
+      ctx.tenantId,
+      existing.labor_operation_id,
+      existing,
+    );
   }
   const before = snapshot(existing);
   await recordImportRowBeforeSnapshot(

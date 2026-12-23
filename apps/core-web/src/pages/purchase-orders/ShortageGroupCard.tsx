@@ -17,8 +17,11 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
+import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
+import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
-import { articleBrandIds, blockingShortages, isCoveredByStock, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
+import type { StartShortageTransfer } from './use-shortage-transfer'
+import { articleBrandIds, blockingShortages, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -40,7 +43,9 @@ function ShortageRow({
   unitCost,
   onToggle,
   onUnitCost,
+  onTransfer,
 }: {
+  onTransfer: StartShortageTransfer
   shortage: PartsShortage
   selected: boolean
   unitCost: string
@@ -66,6 +71,7 @@ function ShortageRow({
         <div className="font-medium break-words">{label}</div>
         <JobSummary shortage={shortage} />
         <ShortageStockLine shortage={shortage} />
+        <ShortageSources shortage={shortage} onTransfer={onTransfer} />
       </div>
       <ShortageReserveButton shortage={shortage} />
       {shortage.catalogItemId ? null : (
@@ -148,18 +154,19 @@ function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; 
   return state.costsValid ? null : t('shortages.reason.cost')
 }
 
-function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
+function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
   const orderable = group.shortages.filter(isOrderable)
-  // Lines the free stock already covers start unselected, so stock on the shelf is not bought twice (AUT-2763).
-  const [toggled, setToggled] = useState<Set<string>>(new Set())
+  // Lines that free stock (AUT-2763) or an open transfer (AUT-3545) already covers start unselected, so nothing is bought twice.
+  // The user's own choice is kept per line: a refetch may change the default, never what the user ticked or unticked.
+  const [choices, setChoices] = useState<Record<string, boolean>>({})
   const [costs, setCosts] = useState<Record<string, string>>({})
   const [chosenVendorId, setVendorId] = useState('')
 
   const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
-  const isSelected = (shortage: PartsShortage) => !isCoveredByStock(shortage) !== toggled.has(shortage.workshopTaskLineItemId)
+  const isSelected = (shortage: PartsShortage) => choices[shortage.workshopTaskLineItemId] ?? !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage))
   const selected = orderable.filter(isSelected)
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
   const brandIds = articleBrandIds(selected)
@@ -172,6 +179,7 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
   const submit = () => {
     if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
+    onAlreadyOrdered([])
     order.mutate(
       { vehicleMakeBrandId: group.brandId, vendorId, lines },
       {
@@ -180,7 +188,10 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('shortages.orderFailed')))
+          const taken = alreadyOrderedLines(error)
+          onAlreadyOrdered(taken)
+          // The page notice names each existing order with its link, so no toast repeats it.
+          if (taken.length === 0) toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
       },
     )
@@ -200,11 +211,7 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[]) {
     setCost: (shortage: PartsShortage, value: string) =>
       setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
     toggle: (shortage: PartsShortage) =>
-      setToggled((previous) => {
-        const next = new Set(previous)
-        if (!next.delete(shortage.workshopTaskLineItemId)) next.add(shortage.workshopTaskLineItemId)
-        return next
-      }),
+      setChoices((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: !isSelected(shortage) })),
   }
 }
 
@@ -212,13 +219,17 @@ export function ShortageGroupCard({
   group,
   vendors,
   vendorsLoaded,
+  onTransfer,
+  onAlreadyOrdered,
 }: {
+  onTransfer: StartShortageTransfer
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
   group: ShortageGroup
   vendors: Vendor[]
   vendorsLoaded: boolean
 }) {
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group, vendors)
+  const state = useGroupOrder(group, vendors, onAlreadyOrdered)
   const emptyHint =
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
@@ -239,6 +250,7 @@ export function ShortageGroupCard({
               unitCost={state.costOf(shortage)}
               onToggle={() => state.toggle(shortage)}
               onUnitCost={(value) => state.setCost(shortage, value)}
+              onTransfer={onTransfer}
             />
           ))}
         </ul>

@@ -8,9 +8,10 @@ import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/w
 import {
   NO_MECHANIC_ROW_ID,
   buildMechanicRows,
-  isMechanicAwayOn,
+  mechanicAwayDayPartOn,
   plannedHours,
 } from '@/features/workshop/planner/planner-mechanic-rows'
+import type { LeaveDayPart } from '@/features/workshop/planner/planner-away'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -29,32 +30,47 @@ type Props = {
 
 type DayRange = { date: string; from: number; to: number; isClosed: boolean }
 
+function formatAwayLabel(
+  awayDayPart: LeaveDayPart | null,
+  t: ReturnType<typeof useTranslation<'workshop'>>['t'],
+): string | null {
+  if (awayDayPart === 'MORNING' || awayDayPart === 'AFTERNOON') {
+    return t('planner.grid.awayHalfDay', { part: t(`dayPart.${awayDayPart}`) })
+  }
+  return awayDayPart === 'FULL' ? t('planner.grid.awayLabel') : null
+}
+
 function MechanicDayCell({
   rowId,
   day,
   timezone,
   bookings,
-  isAway,
+  allBookings,
+  awayDayPart,
   onShowDay,
 }: {
   rowId: string
   timezone: string
   day: DayRange
   bookings: PlannerBooking[]
-  isAway: boolean
+  /** Unfiltered: a row also owns hours of tasks on other mechanics' bookings. */
+  allBookings: PlannerBooking[]
+  awayDayPart: LeaveDayPart | null
   onShowDay: (date: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const sorted = [...bookings].sort((a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt))
-  const hours = plannedHours(bookings, day.from, day.to)
-  const tone = isAway ? 'bg-muted text-muted-foreground' : day.isClosed ? 'bg-muted/50' : 'bg-card'
+  const hours = plannedHours(allBookings, rowId, day.from, day.to)
+  const isFullAway = awayDayPart === 'FULL'
+  const tone = isFullAway ? 'bg-muted text-muted-foreground' : day.isClosed ? 'bg-muted/50' : 'bg-card'
+  const awayLabel = formatAwayLabel(awayDayPart, t)
   return (
     <div
       data-testid={`planner-mechanic-cell-${rowId}__${day.date}`}
-      data-away={isAway ? 'true' : undefined}
+      data-away={awayDayPart !== null ? 'true' : undefined}
       className={`flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 ${tone}`}
     >
-      {isAway && <p className="px-1 text-xs font-medium">{t('planner.grid.awayLabel')}</p>}
+      {awayLabel && <p className="px-1 text-xs font-medium">{awayLabel}</p>}
       {sorted.map((booking) => (
         <PlannerBookingBlock
           key={booking.orderId}
@@ -118,7 +134,8 @@ export function PlannerMechanicWeekGrid({ dates, timezone, openings, holidays, b
                     Date.parse(booking.scheduledStartAt) < day.to &&
                     Date.parse(booking.scheduledEndAt) > day.from,
                 )}
-                isAway={row.id !== NO_MECHANIC_ROW_ID && isMechanicAwayOn(row.id, day.date, employeesAway)}
+                allBookings={bookings}
+                awayDayPart={row.id !== NO_MECHANIC_ROW_ID ? mechanicAwayDayPartOn(row.id, day.date, employeesAway) : null}
                 onShowDay={onShowDay}
               />
             ))}

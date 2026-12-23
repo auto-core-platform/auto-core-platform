@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
   WorkshopBookingRequestStatus,
+  WorkshopOrderStatus,
   type Prisma,
   type WorkshopHoliday,
   type WorkshopOpeningHour,
@@ -93,6 +94,11 @@ function dayFullError(): ConflictException {
   });
 }
 
+type BookingCountDb = Pick<
+  Prisma.TransactionClient,
+  'workshopBookingRequest' | 'workshopOrder'
+>;
+
 type DayBooking = {
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
@@ -107,46 +113,49 @@ export type OnlineDayRules = {
   durationMinutes: number;
 };
 
-/** An unexpired hold, or an accepted request, counts as an online booking (ADR-0041 §6). */
-function onlineBookingWhere(
-  site: Pick<PublicBookingSite, 'tenantId' | 'siteId'>,
-  now: Date,
-): Prisma.WorkshopBookingRequestWhereInput {
-  return {
-    tenant_id: site.tenantId,
-    site_id: site.siteId,
-    OR: [
-      {
-        status: WorkshopBookingRequestStatus.HELD,
-        hold_expires_at: { gt: now },
-      },
-      { status: WorkshopBookingRequestStatus.ACCEPTED },
-    ],
-  };
-}
-
 function localMidnight(isoDate: string, timeZone: string): Date {
   const { year, month, day } = parseLocalDate(isoDate);
   return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
 }
 
-/** Online bookings starting on the local days `firstDay` to `lastDay`, both included, in one query. */
-function findOnlineBookings(
-  db: Pick<Prisma.TransactionClient, 'workshopBookingRequest'>,
+/**
+ * ADR-0041 §6: the online bookings starting on the local days `firstDay` to `lastDay`, both included, are the
+ * unexpired holds plus the orders created from an online request. An accepted booking counts through its order
+ * (AUT-3781): on the order's current day, not once it is cancelled, and a request added to an existing order never
+ * counts.
+ */
+async function findOnlineBookings(
+  db: BookingCountDb,
   site: Pick<PublicBookingSite, 'tenantId' | 'siteId'>,
   now: Date,
   days: { firstDay: string; lastDay: string; timeZone: string },
 ): Promise<DayBooking[]> {
-  return db.workshopBookingRequest.findMany({
-    where: {
-      ...onlineBookingWhere(site, now),
-      scheduled_start_at: {
-        gte: localMidnight(days.firstDay, days.timeZone),
-        lt: localMidnight(addIsoDays(days.lastDay, 1), days.timeZone),
-      },
+  const scope = {
+    tenant_id: site.tenantId,
+    site_id: site.siteId,
+    scheduled_start_at: {
+      gte: localMidnight(days.firstDay, days.timeZone),
+      lt: localMidnight(addIsoDays(days.lastDay, 1), days.timeZone),
     },
-    select: { scheduled_start_at: true, scheduled_end_at: true },
+  };
+  const select = { scheduled_start_at: true, scheduled_end_at: true } as const;
+  const holds = await db.workshopBookingRequest.findMany({
+    where: {
+      ...scope,
+      status: WorkshopBookingRequestStatus.HELD,
+      hold_expires_at: { gt: now },
+    },
+    select,
   });
+  const orders = await db.workshopOrder.findMany({
+    where: {
+      ...scope,
+      online_booking_request_id: { not: null },
+      status: { not: WorkshopOrderStatus.CANCELLED },
+    },
+    select,
+  });
+  return [...holds, ...orders];
 }
 
 function bookableMinutesOfDay(rules: OnlineDayRules, isoDate: string): number {
@@ -195,7 +204,7 @@ function dayHasOnlineRoom(
 export async function keepSlotsOnDaysWithOnlineRoom<
   T extends { startAt: Date },
 >(
-  db: Pick<Prisma.TransactionClient, 'workshopBookingRequest'>,
+  db: BookingCountDb,
   slots: T[],
   context: OnlineDayRules & {
     site: PublicBookingSite;

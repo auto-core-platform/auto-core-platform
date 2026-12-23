@@ -4,6 +4,7 @@ import { CalendarCheck, Check, CheckCircle2, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,6 +18,7 @@ import { formatDateTime } from '@/lib/format'
 import { formatSlotStart } from './slot-helpers'
 import { useBookingFlow } from './use-booking-flow'
 import type { SlotConflict } from './booking-errors'
+import { useFocusFirstError } from './use-booking-issues'
 
 type BookingFlowProps = { slug: string; profile: PublicBookingProfile }
 type Flow = ReturnType<typeof useBookingFlow>
@@ -141,7 +143,7 @@ function SelectionSummary({ flow, profile }: { flow: Flow; profile: PublicBookin
 function ErrorAlert({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <Alert variant='destructive' role='alert'>
+    <Alert variant='destructive' role='alert' tabIndex={-1} data-booking-error>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
   )
@@ -208,15 +210,24 @@ function SlotSection({ flow, profile, index }: { flow: Flow; profile: PublicBook
   return (
     <StepSection index={index} title={flow.conflict ? t('publicBooking.nextSlots') : t('publicBooking.step.slot')}>
       {flow.conflict && <SlotConflictAlert conflict={flow.conflict} />}
-      <BookingSlotPicker
-        state={flow.slots.state}
-        range={flow.slots.range}
-        now={flow.slots.now}
-        timezone={profile.timezone}
-        selected={flow.slotStart}
-        onSelect={flow.chooseSlot}
-        onRetry={flow.slots.retry}
-      />
+      <div
+        role='group'
+        aria-label={t('publicBooking.step.slot')}
+        tabIndex={-1}
+        className='space-y-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        {...fieldInvalidProps('booking-slot-error', flow.fieldErrors.slot)}
+      >
+        <FieldError id='booking-slot-error' message={flow.fieldErrors.slot} />
+        <BookingSlotPicker
+          state={flow.slots.state}
+          range={flow.slots.range}
+          now={flow.slots.now}
+          timezone={profile.timezone}
+          selected={flow.slotStart}
+          onSelect={flow.chooseSlot}
+          onRetry={flow.slots.retry}
+        />
+      </div>
     </StepSection>
   )
 }
@@ -238,15 +249,19 @@ function CodeActions({ flow }: { flow: Flow }) {
 
 function BookingStepForm({
   busy,
+  attempt,
   onSubmit,
   children,
 }: {
   busy: boolean
+  attempt: number
   onSubmit: () => Promise<void>
   children: ReactNode
 }) {
+  const formRef = useFocusFirstError(attempt)
   return (
     <form
+      ref={formRef}
       noValidate
       className='space-y-6'
       onSubmit={(event) => {
@@ -263,7 +278,7 @@ function BookingStepForm({
 function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
-    <BookingStepForm busy={flow.busy} onSubmit={flow.verify}>
+    <BookingStepForm busy={flow.busy} attempt={flow.attempt} onSubmit={flow.verify}>
       <StepSection index={4} title={t('publicBooking.codeTitle')}>
         <p className='text-sm text-muted-foreground'>
           {t('publicBooking.codeSent', { email: flow.contact.email.trim() })}
@@ -282,8 +297,10 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
             maxLength={6}
             value={flow.code}
             onChange={(event) => flow.setCode(event.target.value.replace(/\D/g, ''))}
-            className='h-14 max-w-56 bg-card text-center font-mono text-2xl tracking-[0.4em] md:text-2xl'
+            className='h-14 max-w-56 bg-card aria-invalid:border-destructive text-center font-mono text-2xl tracking-[0.4em] md:text-2xl'
+            {...fieldInvalidProps('booking-code-error', flow.fieldErrors.code)}
           />
+          <FieldError id='booking-code-error' message={flow.fieldErrors.code} />
         </div>
         <p className='text-sm text-muted-foreground'>{t('publicBooking.codeSpamHint')}</p>
         {flow.resent && (
@@ -308,13 +325,18 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
 function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
   return (
-    <BookingStepForm busy={flow.busy} onSubmit={flow.submit}>
+    <BookingStepForm busy={flow.busy} attempt={flow.attempt} onSubmit={flow.submit}>
       <StepSection index={1} title={t('publicBooking.step.type')}>
-        <BookingTypePicker types={profile.appointmentTypes} value={flow.typeId} onChange={flow.chooseType} />
+        <BookingTypePicker
+          types={profile.appointmentTypes}
+          value={flow.typeId}
+          error={flow.fieldErrors.type}
+          onChange={flow.chooseType}
+        />
       </StepSection>
       <SlotSection flow={flow} profile={profile} index={2} />
       <StepSection index={3} title={t('publicBooking.step.contact')}>
-        <BookingContactFields values={flow.contact} onChange={flow.setContact} />
+        <BookingContactFields values={flow.contact} errors={flow.fieldErrors} onChange={flow.setContact} />
       </StepSection>
       <BookingPrivacyNotice profile={profile} />
       <ErrorAlert message={flow.error} />

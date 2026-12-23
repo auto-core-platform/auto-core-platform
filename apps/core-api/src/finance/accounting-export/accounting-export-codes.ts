@@ -25,6 +25,9 @@ export const ACCOUNTING_EXPORT_BLOCKER_CODES = [
   'EXPORT_AMOUNT_UNWRITABLE',
   'PURCHASE_PROFILE_UNSUPPORTED',
   'PURCHASE_TAX_RATE_UNSUPPORTED',
+  'PURCHASE_EXPORT_TAX_KEY_MISSING',
+  'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
+  'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
 ] as const satisfies readonly AccountingExportBlockerCode[];
 
 // Compile-time guard: a code added to the union in accounting-export.types.ts

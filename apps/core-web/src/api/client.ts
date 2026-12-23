@@ -136,7 +136,7 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
     }
   }
 
-  applyTenantContextHeader(headers, requestInit.method)
+  applyTenantContextHeader(headers)
   throwIfAborted(requestSignal)
 
   const config: RequestInit = {
@@ -147,6 +147,6 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
 
   const response = await fetch(resolvedInput, config).catch(rethrowTimeout)
   void reportIfActiveSiteRequired(response, startedInGeneration)
-  void reportIfTenantContextMismatch(response, startedInGeneration)
+  void reportIfTenantContextMismatch(response, startedInGeneration, requestInit.method)
   return response
 }

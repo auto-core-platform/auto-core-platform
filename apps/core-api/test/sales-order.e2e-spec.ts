@@ -367,6 +367,107 @@ describe('Sales Order Workflow (e2e)', () => {
     });
   });
 
+  describe('order total under concurrent updates (AUT-3356)', () => {
+    const line = (unitPrice: number) => ({
+      catalog_item_id: catalogItemId,
+      description: 'Concurrent part',
+      quantity: 1,
+      unit_price: unitPrice,
+      tax_rate: 20,
+    });
+
+    const createOrder = async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ customer_id: customerId, items: [line(100)] })
+        .expect(201);
+      return res.body.id as string;
+    };
+
+    const patchOrder = (orderId: string, body: object, bearer = authToken) =>
+      request(app.getHttpServer())
+        .patch(`/api/sales-orders/${orderId}`)
+        .set('Authorization', `Bearer ${bearer}`)
+        .send(body);
+
+    const storedTotals = async (orderId: string) => {
+      const order = await prisma.salesOrder.findFirstOrThrow({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      return {
+        order,
+        total: Number(order.total_amount),
+        lineSum: order.items.reduce((sum, item) => sum + Number(item.total), 0),
+      };
+    };
+
+    it('keeps total_amount equal to the line sum after 20 concurrent line, note, status and vehicle changes', async () => {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+        },
+      });
+      const orderId = await createOrder();
+      const changes = Array.from({ length: 5 }, (_, i) => [
+        { items: [line(500 + i)] },
+        { notes: `Note ${i}` },
+        { status: 'CONFIRMED' },
+        { vehicle_id: vehicle.id },
+      ]).flat();
+
+      const results = await Promise.all(
+        changes.map((change) => patchOrder(orderId, change)),
+      );
+
+      results.forEach((res, index) => {
+        // A second confirm may lose the status race with 409; every other change succeeds.
+        const allowed = 'status' in changes[index] ? [200, 409] : [200];
+        expect(allowed).toContain(res.status);
+      });
+      const { order, total, lineSum } = await storedTotals(orderId);
+      expect(lineSum).toBeGreaterThanOrEqual(500);
+      expect(total).toBe(lineSum);
+      expect(order.status).toBe('CONFIRMED');
+      expect(order.vehicle_id).toBe(vehicle.id);
+    });
+
+    it('writes no total on a note or status change', async () => {
+      const orderId = await createOrder();
+      // A marker that no line sum produces: any write of the total would replace it.
+      await prisma.salesOrder.updateMany({
+        where: { id: orderId },
+        data: { total_amount: 999 },
+      });
+
+      await patchOrder(orderId, { notes: 'Only a note' }).expect(200);
+      await patchOrder(orderId, { status: 'CONFIRMED' }).expect(200);
+
+      expect((await storedTotals(orderId)).total).toBe(999);
+    });
+
+    it('404 for another tenant and leaves the order unchanged', async () => {
+      const orderId = await createOrder();
+      const before = await storedTotals(orderId);
+      const otherTenant = await createTestTenant(basePrisma);
+
+      await patchOrder(
+        orderId,
+        { items: [line(1)] },
+        createTestAuthToken(app.get(AuthService), otherTenant),
+      ).expect(404);
+
+      const after = await storedTotals(orderId);
+      expect(after.total).toBe(100);
+      expect(after.order.updatedAt).toEqual(before.order.updatedAt);
+    });
+  });
+
   it('should prevent deleting non-draft orders', async () => {
     // Create order
     const createRes = await request(app.getHttpServer())
@@ -425,5 +526,117 @@ describe('Sales Order Workflow (e2e)', () => {
     const num2 = parseInt(res2.body.order_number.split('-').pop());
 
     expect(Math.abs(num1 - num2)).toBe(1);
+  });
+
+  describe('two people in the same order (AUT-3355)', () => {
+    let colleague: string;
+
+    beforeAll(async () => {
+      colleague = await createMemberBearer(basePrisma, app.get(AuthService), tenant, 'SALES');
+      const user = await basePrisma.user.update({
+        where: { email: `sales-${tenant.tenantId}@example.com` },
+        data: { firstName: 'Berta', lastName: 'Teiledienst' },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: await resolveTestMainSiteId(prisma, tenant.tenantId),
+          user_id: user.id,
+        },
+      });
+    });
+
+    const line = (description: string, unit_price: number, id?: string) => ({
+      ...(id ? { id } : {}),
+      description,
+      quantity: 1,
+      unit_price,
+    });
+
+    const createOrder = async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ customer_id: customerId, items: [line('Bremsscheibe', 100)] })
+        .expect(201);
+      return getOrder(res.body.id as string);
+    };
+
+    const getOrder = async (id: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/sales-orders/${id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200)
+      ).body as {
+        id: string;
+        updatedAt: string;
+        total_amount: string;
+        items: Array<{ id: string; description: string; unit_price: string }>;
+      };
+
+    const patch = (id: string, bearer: string, body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/sales-orders/${id}`)
+        .set('Authorization', bearer)
+        .send(body);
+
+    it('rejects a stale save with SALES_ORDER_STALE and keeps the other line and price', async () => {
+      const loaded = await createOrder();
+      const [first] = loaded.items;
+
+      await patch(loaded.id, colleague, {
+        expectedUpdatedAt: loaded.updatedAt,
+        items: [line('Bremsscheibe', 111, first.id), line('BMW Filter', 12)],
+      }).expect(200);
+
+      const stale = await patch(loaded.id, `Bearer ${authToken}`, {
+        expectedUpdatedAt: loaded.updatedAt,
+        items: [line('Bremsscheibe', 90, first.id)],
+      }).expect(409);
+      expect(stale.body.code).toBe('SALES_ORDER_STALE');
+      expect(JSON.stringify(stale.body)).toContain('Berta Teiledienst');
+
+      const stored = await getOrder(loaded.id);
+      expect(stored.items.map((i) => [i.description, Number(i.unit_price)])).toEqual([
+        ['Bremsscheibe', 111],
+        ['BMW Filter', 12],
+      ]);
+      expect(Number(stored.total_amount)).toBe(123);
+
+      await patch(loaded.id, `Bearer ${authToken}`, {
+        expectedUpdatedAt: stored.updatedAt,
+        items: [line('Bremsscheibe', 90, first.id), line('BMW Filter', 12, stored.items[1].id)],
+      }).expect(200);
+    });
+
+    it('lets exactly one of two parallel saves of the same version through', async () => {
+      const loaded = await createOrder();
+      const [first] = loaded.items;
+      const save = (bearer: string, price: number) =>
+        patch(loaded.id, bearer, {
+          expectedUpdatedAt: loaded.updatedAt,
+          items: [line('Bremsscheibe', price, first.id)],
+        });
+
+      const results = await Promise.all([
+        save(`Bearer ${authToken}`, 90),
+        save(colleague, 110),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    });
+
+    it('does not reveal or change an order of another tenant', async () => {
+      const loaded = await createOrder();
+      const other = await createTestTenant(basePrisma);
+      const foreign = createTestAuthToken(app.get(AuthService), other);
+
+      await patch(loaded.id, `Bearer ${foreign}`, {
+        expectedUpdatedAt: new Date(0).toISOString(),
+        items: [],
+      }).expect(404);
+      expect((await getOrder(loaded.id)).items).toHaveLength(1);
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { WorkshopLineItemType } from '@prisma/client';
 import {
   BadRequestException,
   Injectable,
@@ -117,7 +118,25 @@ export class WorkshopPlannerService {
           site_id: siteId,
           ...plannerOrderFilter(range, query.bayId, now),
         },
-        include: { customer: true, vehicle: true, mechanic: true },
+        include: {
+          customer: true,
+          vehicle: true,
+          mechanic: true,
+          tasks: {
+            where: { tenant_id: tenantId },
+            select: {
+              mechanic_id: true,
+              mechanic: { select: { name: true } },
+              line_items: {
+                where: {
+                  tenant_id: tenantId,
+                  type: WorkshopLineItemType.LABOR,
+                },
+                select: { quantity: true },
+              },
+            },
+          },
+        },
       }),
       // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
       permissions.has('online_booking.request.read')
@@ -160,6 +179,7 @@ export class WorkshopPlannerService {
         employee_id: true,
         start_on: true,
         end_on: true,
+        day_part: true,
         employee: { select: { id: true, name: true } },
       },
       orderBy: [{ start_on: 'asc' }, { employee_id: 'asc' }],

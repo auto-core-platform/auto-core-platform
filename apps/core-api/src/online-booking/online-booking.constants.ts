@@ -123,6 +123,12 @@ export const PENDING_REQUEST_TTL_MS = 15 * 60_000;
 /** ADR-0041 §4.2: the code is valid 10 minutes and may be tried 5 times per request. */
 export const OTP_VALIDITY_MS = 10 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
+/** ADR-0041 §4.1: code mails per normalised email address, platform-wide. */
+export const OTP_MAILS_PER_RECIPIENT_PER_HOUR = 5;
+export const OTP_MAILS_PER_RECIPIENT_PER_DAY = 10;
+/** ADR-0041 §4.1: unverified requests per site (storage bound). Staff are warned before it is full. */
+export const MAX_PENDING_REQUESTS_PER_SITE = 1000;
+export const PENDING_REQUESTS_WARNING_THRESHOLD = 500;
 /** AUT-2331: a new code at most once per 60 s and 3 times per request. */
 export const OTP_RESEND_MIN_INTERVAL_MS = 60_000;
 export const OTP_MAX_RESENDS = 3;

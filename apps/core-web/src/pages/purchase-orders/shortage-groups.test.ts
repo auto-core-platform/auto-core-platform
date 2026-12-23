@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PartsShortage } from '@/api/types'
 import type { Vendor } from '@/api/types'
-import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
+import { articleBrandIds, blockingShortages, canReserveFromStock, groupShortagesByMake, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, transferNeededBy, vendorsForBrands } from './shortage-groups'
 
 const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopOrderId: 'wo-1',
@@ -27,6 +27,9 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   openOrders: [],
   catalogItemBrandId: null,
   catalogItemBrandName: null,
+  catalogItemUnit: 'pcs',
+  otherSiteStock: [],
+  openTransfers: [],
   ...overrides,
 })
 
@@ -104,5 +107,23 @@ describe('vendor matching by article brand (AUT-2757)', () => {
     const vw = shortage({ workshopTaskLineItemId: 'y', catalogItemBrandId: 2 })
     expect(blockingShortages([vendor('a', 1)], [bosch, vw])).toEqual([vw])
     expect(blockingShortages([vendor('a', 1), vendor('b', 2)], [bosch, vw])).toEqual([bosch, vw])
+  })
+})
+
+describe('open transfers of a shortage line (AUT-3545)', () => {
+  const transfer = (quantity: string) => ({ transferId: quantity, transferNumber: 'TR-1', fromSiteName: 'Wien', status: 'REQUESTED' as const, quantity })
+
+  it('covers the line only when the open quantities reach the shortage', () => {
+    expect(isCoveredByTransfer(shortage({ shortageQuantity: '2', openTransfers: [] }))).toBe(false)
+    expect(isCoveredByTransfer(shortage({ shortageQuantity: '2', openTransfers: [transfer('1')] }))).toBe(false)
+    expect(isCoveredByTransfer(shortage({ shortageQuantity: '2', openTransfers: [transfer('1'), transfer('1.000')] }))).toBe(true)
+  })
+
+  it('takes the appointment day in Vienna as needed-by date unless it is past', () => {
+    const now = new Date('2030-03-10T12:00:00.000Z')
+    expect(transferNeededBy('2030-03-12T23:30:00.000Z', now)).toBe('2030-03-13')
+    expect(transferNeededBy('2030-03-10T06:00:00.000Z', now)).toBe('2030-03-10')
+    expect(transferNeededBy('2030-03-09T08:00:00.000Z', now)).toBe('')
+    expect(transferNeededBy(null, now)).toBe('')
   })
 })

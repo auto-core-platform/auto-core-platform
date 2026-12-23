@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import type { Page, Request, Route, TestInfo } from '@playwright/test'
+import type { Locator, Page, Request, Route, TestInfo } from '@playwright/test'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -47,6 +48,7 @@ type MockOptions = {
   slotTakenCount?: number
   verifyError?: { status: number; code: string }
   resendError?: { status: number; code: string }
+  submitError?: { status: number; code: string; field_issues?: Array<{ field: string; code: string }> }
 }
 
 type MockState = {
@@ -113,6 +115,7 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
     }
     if (path === '/requests') {
       state.submitCalls += 1
+      if (options.submitError) return json(route, options.submitError.status, options.submitError)
       return json(route, 202, { requestId: REQUEST_ID })
     }
     if (path === `/requests/${REQUEST_ID}/resend-code`) {
@@ -584,6 +587,162 @@ test.describe('Public booking page /book/<slug>', () => {
       await attach(page, testInfo, `booking-privacy-notice-de-${viewport.label}`)
     })
   }
+
+  /** The field carries `aria-invalid` and is described by the visible text. */
+  async function expectFieldError(page: Page, field: Locator, message: string) {
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(page.getByText(message, { exact: true })).toHaveCount(1)
+  }
+
+  for (const [language, workshop, width, height] of [
+    ['de', deWorkshop, 390, 844],
+    ['en', enWorkshop, 375, 800],
+  ] as const) {
+    test(`AUT-3796: an empty form shows every error at its field and focuses the first one (${language})`, async ({
+      page,
+    }, testInfo) => {
+      if (language === 'en') await useEnglish(page)
+      await page.setViewportSize({ width, height })
+      const state = await mockBookingApi(page)
+      const errors = watchBrowserErrors(page)
+      const copy = workshop.publicBooking
+      await page.goto(`/book/${SLUG}`)
+      await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+      const radio = page.getByRole('radio', { name: /Reifenwechsel/ })
+      await expect(radio).toBeFocused()
+      await expect(radio).toBeInViewport()
+      await expect(page.getByText(copy.validation.type, { exact: true })).toBeInViewport()
+      await expectFieldError(page, page.getByRole('radiogroup'), copy.validation.type)
+      await expectFieldError(page, page.getByRole('group', { name: copy.step.slot, exact: true }), copy.validation.slot)
+      for (const key of ['name', 'email', 'plate'] as const) {
+        await expectFieldError(page, page.getByLabel(copy.fields[key], { exact: true }), copy.validation[key])
+      }
+      await expect(page.locator('[aria-invalid="true"]')).toHaveCount(5)
+      expect(state.submitCalls).toBe(0)
+      await expectNoHorizontalOverflow(page)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `booking-errors-empty-form-${language}-${width}`)
+    })
+  }
+
+  test('AUT-3796: the first remaining error is focused and a corrected field loses its error', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    const submit = page.getByRole('button', { name: copy.submit, exact: true })
+    await submit.click()
+    const name = page.getByLabel(copy.fields.name, { exact: true })
+    await expect(name).toBeFocused()
+    await expect(name).toBeInViewport()
+    await expectFieldError(page, name, copy.validation.name)
+    await attach(page, testInfo, 'booking-errors-name-first-de-390')
+
+    await name.fill('Erika Muster')
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText(copy.validation.name, { exact: true })).toHaveCount(0)
+    await submit.click()
+    await expect(page.getByLabel(copy.fields.email, { exact: true })).toBeFocused()
+  })
+
+  test('AUT-3796: a missing time is focused with its message on screen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+    await expect(page.getByTestId('booking-calendar')).toBeVisible()
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const group = page.getByRole('group', { name: copy.step.slot, exact: true })
+    await expect(group).toBeFocused()
+    await expect(page.getByText(copy.validation.slot, { exact: true })).toBeInViewport()
+    await expectFieldError(page, group, copy.validation.slot)
+    await attach(page, testInfo, 'booking-errors-missing-slot-de-390')
+  })
+
+  test('AUT-3796: the phone "abc" is rejected at the field before anything is sent', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const state = await mockBookingApi(page)
+    const errors = watchBrowserErrors(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    const phone = page.getByLabel(copy.fields.phone, { exact: true })
+    await phone.fill('abc')
+    const submit = page.getByRole('button', { name: copy.submit, exact: true })
+    await submit.click()
+
+    await expect(phone).toBeFocused()
+    await expect(phone).toBeInViewport()
+    await expectFieldError(page, phone, copy.validation.phone)
+    expect(state.submitCalls).toBe(0)
+    await attach(page, testInfo, 'booking-errors-phone-de-390')
+
+    await phone.fill('+43 664 1234567')
+    await submit.click()
+    await expect(page.getByLabel(copy.fields.code, { exact: true })).toBeVisible()
+    expect(state.submitCalls).toBe(1)
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-3796: a field rejected by the server shows its error at that field', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page, {
+      submitError: { status: 400, code: 'VALIDATION_FAILED', field_issues: [{ field: 'email', code: 'invalid_email' }] },
+    })
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const email = page.getByLabel(copy.fields.email, { exact: true })
+    await expect(email).toBeFocused()
+    await expect(email).toBeInViewport()
+    await expectFieldError(page, email, deErrors.issues.invalid_email)
+    await expect(page.getByRole('alert')).toHaveCount(1)
+    await attach(page, testInfo, 'booking-errors-server-field-de-390')
+  })
+
+  test('AUT-3796: a failure without a field is brought on screen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await mockBookingApi(page, { submitError: { status: 429, code: 'UNKNOWN' } })
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveText(copy.errors['429'])
+    await expect(alert).toBeFocused()
+    await expect(alert).toBeInViewport()
+    await attach(page, testInfo, 'booking-errors-general-de-390')
+  })
+
+  test('AUT-3796: a too short code is marked at the code field', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const state = await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await completeBooking(page, copy)
+    const code = page.getByLabel(copy.fields.code, { exact: true })
+    await code.fill('123')
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+
+    await expect(code).toBeFocused()
+    await expectFieldError(page, code, copy.validation.code)
+    expect(state.verifyCalls).toHaveLength(0)
+    await attach(page, testInfo, 'booking-errors-code-de-390')
+  })
 
   test('works without a login and shows no app chrome', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

@@ -89,6 +89,9 @@ describe('employee.helpers', () => {
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
         averageWorkdayMinutes: 480,
+        leaveCountry: 'AT' as const,
+        leaveEntitlementMonths: 12,
+        leaveRaiseMinutes: null,
       };
 
       const result = mapEmployee(raw, leaveSummary);
@@ -104,6 +107,10 @@ describe('employee.helpers', () => {
         loginActive: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
+        leaveServiceFrom: null,
+        leaveCountry: 'AT',
+        leaveEntitlementMonths: 12,
+        leaveRaiseMinutes: null,
         annualLeaveMinutes: 12000,
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,

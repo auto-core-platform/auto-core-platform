@@ -95,7 +95,7 @@ export class AgentProposalService {
       const message =
         error instanceof HttpException ? error.message : 'Apply failed';
       const errorCode =
-        readHttpErrorCode(error) ?? agentProposalReasonCode(message);
+        agentProposalReasonCode(message) ?? readHttpErrorCode(error);
       return {
         id,
         status: 'failed',

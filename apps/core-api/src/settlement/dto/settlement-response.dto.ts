@@ -79,7 +79,7 @@ class BankPaymentHistoryItemDto {
   @ApiProperty({ enum: ['BANK_TRANSFER', 'CASH', 'CARD'] })
   method!: string;
 
-  @ApiProperty({ enum: ['SETTLED', 'REVERSED'] })
+  @ApiProperty({ enum: ['SETTLED', 'SETTLED_EXTERNAL', 'REVERSED'] })
   status!: string;
 
   @ApiProperty()
@@ -124,6 +124,15 @@ export class SettlementResponseDto {
     enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
   })
   rksvMode?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['ACP_COUNTRY', 'ACP_VAT_RATE'],
+    nullable: true,
+    description:
+      "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.",
+  })
+  fiscalisationBlocker?: string | null;
 
   @ApiPropertyOptional({ example: 'Europe/Vienna' })
   siteTimezone?: string;

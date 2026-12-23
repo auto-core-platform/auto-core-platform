@@ -28,6 +28,10 @@
       "subject": "Reminder: tyre change for {{setLabel}}",
       "body": "Your tyre set {{setLabel}} (plate {{plate}}) stored with us is due for its seasonal change soon.",
       "bodyNoPlate": "Your tyre set {{setLabel}} stored with us is due for its seasonal change soon.",
+      "subjectMany": "Reminder: tyre change for {{setCount}} tyre sets",
+      "bodyMany": "Your tyre sets stored with us are due for their seasonal change soon:",
+      "setLine": "- {{setLabel}} (plate {{plate}})",
+      "setLineNoPlate": "- {{setLabel}}",
       "booking": "Book your tyre change appointment online: {{bookingUrl}}",
       "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
     },
@@ -73,13 +77,17 @@
       "subject": "Appointment confirmation {{when}}",
       "intro": "Your appointment at {{workshop}} is confirmed.",
       "when": "Time: {{when}}",
+      "movedSubject": "New time {{when}} instead of {{requested}}",
+      "movedIntro": "Your requested time, {{requested}}, is not available at {{workshop}}. We have reserved {{when}} for you instead.",
       "type": "Type: {{type}}",
       "place": "Address: {{address}}",
       "phone": "Phone: {{phone}}",
       "cancel": "To cancel or change it, call us or reply to this email.",
       "note": "This confirms an appointment, not a repair order.",
       "addedSubject": "Your request at {{workshop}}",
-      "addedIntro": "Your request was added to your existing order at {{workshop}}. We will agree on the time with you."
+      "addedIntro": "Your request was added to your existing order at {{workshop}}. We will agree on the time with you.",
+      "addedToAppointment": "We will take care of {{type}} at your appointment on {{when}}.",
+      "wishDropped": "Your requested time on {{when}} no longer applies."
     },
     "rejected": {
       "subject": "Your appointment request at {{workshop}}",
@@ -94,6 +102,10 @@
         "EXPIRED": "The reservation has expired.",
         "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
       }
+    },
+    "cancelled": {
+      "subject": "Appointment cancelled: {{when}}",
+      "intro": "Your appointment at {{workshop}} has been cancelled."
     },
     "otp": {
       "subject": "Your confirmation code for {{workshop}}",

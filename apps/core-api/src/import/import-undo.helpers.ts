@@ -1,6 +1,9 @@
 import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { SUPPLIER_PRICE_LIST_ENTITY_TYPE } from './import-undo-plan.js';
-import { isDocOrFinancialImport } from './import-undo.guard.js';
+import {
+  isDocOrFinancialImport,
+  isUndoSupportedEntityType,
+} from './import-undo.guard.js';
 
 export type UndoableRowCheckClient = {
   catalogPriceHistory: {
@@ -30,6 +33,36 @@ export type UndoableRowCheckClient = {
 export type UndoableBatchCheckClient = {
   $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T>;
 };
+
+/** Entity types whose apply marks every written row (entity id or before snapshot). */
+const ROW_MARKED_ENTITY_TYPES = new Set<string>(['CUSTOMER', 'VEHICLE']);
+
+/**
+ * Narrows the undo rows of an aborted apply to the ones that were written. The
+ * remaining planned rows never changed anything, so they are not "blocked".
+ */
+export function writtenRowsFilter(job: {
+  entity_type: string;
+  appliedAt: Date | null;
+  failed_at: Date | null;
+}): Prisma.ImportJobRowWhereInput {
+  if (
+    job.appliedAt ||
+    !job.failed_at ||
+    !ROW_MARKED_ENTITY_TYPES.has(job.entity_type)
+  ) {
+    return {};
+  }
+  return {
+    OR: [
+      { action: ImportRowAction.CREATE, entity_id: { not: null } },
+      {
+        action: ImportRowAction.UPDATE,
+        before_snapshot_json: { not: Prisma.AnyNull },
+      },
+    ],
+  };
+}
 
 /**
  * Checks whether this job has at least one applied row that has not yet been undone.
@@ -231,4 +264,16 @@ export function resolveImportUndoBaseline(job: {
     return appliedAt.getTime() >= failedAt.getTime() ? appliedAt : failedAt;
   }
   return appliedAt ?? failedAt ?? job.createdAt;
+}
+
+/** Whether to point the user at the undo: the history offers it and the type supports it. */
+export async function canOfferUndo(
+  prisma: UndoableBatchCheckClient,
+  tenantId: string,
+  job: PageJob,
+): Promise<boolean> {
+  if (!isUndoSupportedEntityType(job.entity_type)) {
+    return false;
+  }
+  return (await findUndoableJobIds(prisma, tenantId, [job])).has(job.id);
 }

@@ -41,7 +41,7 @@ export class ReceiveItemDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Free-stock bin for unlinked or released items. Required when a linked reservation slice was released.',
+      'Free-stock bin for unlinked or released items. Defaults to the general bin of the target warehouse.',
   })
   @IsString()
   @IsOptional()
