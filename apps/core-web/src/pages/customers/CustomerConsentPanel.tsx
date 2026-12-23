@@ -15,6 +15,7 @@ import { ConsentSourceNote } from './privacy/ConsentSourceNote'
 import { CustomerPrivacyCards } from './privacy/CustomerPrivacyCard'
 import { useConsentPrivacyData } from './privacy/use-consent-privacy-data'
 import { ConsentGrantDialog } from './consent-grant-dialog'
+import { toGrantContact, type GrantContact } from './consent-grant-model'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -53,10 +54,8 @@ function useConsentDialogAction(
   })
 }
 
-type ContactData = { email: string | null; phone: string | null }
-
 /** Why granting is blocked: the registry action `grant` owns the rule (page button, Cmd+K and list rows share it). */
-function useGrantBlockedReason(customerId: string, contact: ContactData): string | null {
+function useGrantBlockedReason(customerId: string, contact: GrantContact): string | null {
   const { t } = useTranslation('customers')
   return createCustomerPageActions(t).grant.unavailableReason?.({ id: customerId, ...contact }) ?? null
 }
@@ -88,7 +87,7 @@ function ConsentRecordButtons({
   canRevoke,
 }: {
   customerId: string
-  contact: ContactData
+  contact: GrantContact
   disabled: boolean
   canRevoke: boolean
 }) {
@@ -206,7 +205,7 @@ export function CustomerConsentPanel({
     submitRevoke,
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
-  const contact = { email: contactEmail ?? null, phone: contactPhone ?? null }
+  const contact = toGrantContact(contactEmail, contactPhone)
   const ready = namespaceReady && sitesResolved && !prefsLoading
   const grantBlockedReason = useGrantBlockedReason(customerId, contact)
   useConsentDialogAction(ready, isPending || !preferences, revokeTargets.length > 0, grantBlockedReason !== null, setGrantOpen, setRevokeOpen)

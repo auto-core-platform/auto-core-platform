@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -62,6 +63,7 @@ export class RecordConsentGrantsDto {
   @ApiProperty()
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   expected_revision!: number;
 
   @ApiProperty()

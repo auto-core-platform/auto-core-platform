@@ -6,6 +6,10 @@ export type GrantChannel = (typeof GRANT_CHANNELS)[number]
 export type GrantContact = { email: string | null; phone: string | null }
 export type ConsentText = ConsentTexts['texts'][number]
 
+export function toGrantContact(email: string | null | undefined, phone: string | null | undefined): GrantContact {
+  return { email: email ?? null, phone: phone ?? null }
+}
+
 /** Why a whole channel cannot be granted: the customer has no address or number for it. */
 export function blockedChannels({ email, phone }: GrantContact): { email: GrantChannel[]; phone: GrantChannel[] } {
   return {

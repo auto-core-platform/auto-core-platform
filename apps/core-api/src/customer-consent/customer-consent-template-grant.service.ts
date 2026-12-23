@@ -3,17 +3,13 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import {
-  AuditLogAction,
-  Prisma,
-  type Customer,
-  type CustomerConsent,
-} from '@prisma/client';
+import { Prisma, type Customer } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { readManifest } from '../settings/privacy-declaration/privacy-declaration-manifest.js';
+import { auditConsentCreated } from './customer-consent-audit.js';
 import {
   resolveConsentActorMemberId,
   resolveConsentScope,
@@ -249,30 +245,12 @@ export class CustomerConsentTemplateGrantService {
         retain_until: null,
       },
     });
-    await this.auditCreated(tx, created);
-  }
-
-  private auditCreated(
-    tx: Prisma.TransactionClient,
-    created: CustomerConsent,
-  ): Promise<void> {
-    return this.audit.recordTenantMutation(
-      {
-        entityType: 'CustomerConsent',
-        entityId: created.id,
-        action: AuditLogAction.CREATE,
-        after: {
-          id: created.id,
-          purpose: created.purpose,
-          channel: created.channel,
-          status: created.status,
-          sequence: created.sequence,
-          source: created.source,
-          text_version: created.text_version,
-        },
-        source: 'customer-consent.recordGrants',
-      },
+    await auditConsentCreated(
+      this.audit,
       tx,
+      created,
+      'customer-consent.recordGrants',
+      { text_version: created.text_version },
     );
   }
 

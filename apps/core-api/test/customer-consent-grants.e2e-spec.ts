@@ -3,9 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
 import {
-  cleanupTestTenantGraph,
   createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
@@ -13,7 +11,12 @@ import {
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import {
+  addSalesSiteMembership,
+  createSecretsE2eApp,
+  firstLegalEntityId,
+  teardownTenants,
+} from './helpers/consent-e2e-setup.js';
 
 jest.setTimeout(30000);
 
@@ -65,8 +68,7 @@ describe('Customer consent grants from the template (e2e, AUT-2832)', () => {
   let customerSeq = 0;
 
   beforeAll(async () => {
-    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    app = await createSecretsE2eApp();
     basePrisma = app.get(PrismaService);
     const authService = app.get(AuthService);
     tenantA = await createTestTenant(basePrisma, 'cgrant-a');
@@ -82,24 +84,13 @@ describe('Customer consent grants from the template (e2e, AUT-2832)', () => {
       'ACCOUNTING',
     );
     prisma = createTenantAwarePrisma(basePrisma, tenantA.tenantId);
-    controllerId = (
-      await prisma.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId },
-        select: { id: true },
-      })
-    ).id;
-    const salesUser = await basePrisma.user.findFirstOrThrow({
-      where: { email: `sales-${tenantA.tenantId}@example.com` },
-      select: { id: true },
-    });
-    await prisma.siteMembership.create({
-      data: {
-        tenant_id: tenantA.tenantId,
-        user_id: salesUser.id,
-        site_id: await resolveTestMainSiteId(basePrisma, tenantA.tenantId),
-        is_active: true,
-      },
-    });
+    controllerId = await firstLegalEntityId(prisma, tenantA.tenantId);
+    await addSalesSiteMembership(
+      basePrisma,
+      prisma,
+      tenantA.tenantId,
+      await resolveTestMainSiteId(basePrisma, tenantA.tenantId),
+    );
     const template = await prisma.privacyDeclarationTemplate.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -129,10 +120,7 @@ describe('Customer consent grants from the template (e2e, AUT-2832)', () => {
   });
 
   afterAll(async () => {
-    for (const tenant of [tenantA, tenantB]) {
-      await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
-    }
-    await teardownTestApp(app, basePrisma);
+    await teardownTenants(app, basePrisma, [tenantA, tenantB]);
   });
 
   async function newCustomer(
