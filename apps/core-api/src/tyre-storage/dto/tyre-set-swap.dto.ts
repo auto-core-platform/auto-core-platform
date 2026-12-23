@@ -16,7 +16,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TyreRimType, TyreSeason, TyreVehicleWeightClass } from '@prisma/client';
+import {
+  TyreRimType,
+  TyreSeason,
+  TyreVehicleWeightClass,
+} from '@prisma/client';
 import { CHECK_IN_MAX_ODOMETER } from '../../workshop/workshop-check-in.rules.js';
 import { CreateTyreWheelDto } from '../../tyre-measurement/tyre-measurement.dto.js';
 
