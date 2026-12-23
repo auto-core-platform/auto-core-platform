@@ -448,6 +448,7 @@ export async function updateExistingStockVehicleHelper(
   if (flipped.count === 0) {
     throw vinInStockException(params.existing.id);
   }
+  await recordPreviousOwnerHelper(params);
   // Dealer stock has no owner: the previous owner's OWNER party ends with the stock intake.
   await setOwnerInTx(
     params.tx,
@@ -456,6 +457,23 @@ export async function updateExistingStockVehicleHelper(
     null,
     VehicleRecordSource.MANUAL,
   );
+}
+
+/** Keeps the main contact the intake is about to clear, for a later cancellation (AUT-3576). */
+async function recordPreviousOwnerHelper({
+  tx,
+  tenantId,
+  existing,
+  purchase,
+}: UpdateStockVehicleParams): Promise<void> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: existing.id, tenant_id: tenantId },
+    select: { customer_id: true },
+  });
+  await tx.vehiclePurchase.updateMany({
+    where: { id: purchase.id, tenant_id: tenantId, site_id: purchase.site_id },
+    data: { previous_owner_customer_id: vehicle?.customer_id ?? null },
+  });
 }
 
 export interface ExecuteDraftUpdateParams {

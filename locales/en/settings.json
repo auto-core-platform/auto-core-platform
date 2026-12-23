@@ -2641,6 +2641,10 @@
       "purged": {
         "title": "Import data purged",
         "description": "The rows for this import have been purged. Please upload the file again."
+      },
+      "rowState": {
+        "created": "Created",
+        "notCreated": "Not created"
       }
     },
     "errorReport": {
@@ -2653,7 +2657,9 @@
       "failed": "Import failed",
       "failedReasonFallback": "The import failed. Please try again.",
       "summary": "Status: {{status}}. Created {{created}}, updated {{updated}}, skipped {{skipped}}, errors {{errors}}.",
-      "auditLink": "View audit log for this import job"
+      "auditLink": "View audit log for this import job",
+      "written": "Created: {{created}}, updated: {{updated}}.",
+      "writtenUndoHint": "Undo in history."
     },
     "confirm": {
       "title": "Apply import?",
