@@ -133,7 +133,7 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
   });
 
   afterAll(async () => {
-    setLoanerNowForTests();
+    setLoanerNowForTests(undefined);
     await teardownTestApp(app);
   });
 
