@@ -183,6 +183,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Register all API mocks **before** calling `corePage.navigate()`.
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
+- [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.
 - [ ] Add a row to the `modules` array in `core-workflows.spec.ts`.

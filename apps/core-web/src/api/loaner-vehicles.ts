@@ -38,6 +38,7 @@ export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoaner
 export type ReturnLoanerBookingPayload = components['schemas']['ReturnLoanerBookingDto']
 
 export type LoanerDamage = components['schemas']['LoanerDamageResponseDto']
+export type LoanerBookingDamages = components['schemas']['LoanerBookingDamagesResponseDto']
 export type LoanerDamageInput = components['schemas']['LoanerDamageInputDto']
 
 export type LoanerReturnCostPreview = components['schemas']['LoanerReturnCostPreviewDto']
@@ -59,6 +60,7 @@ export const loanerKeys = {
     [...loanerKeys.all, 'booking-history', loanerVehicleId] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
   damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
+  bookingDamages: (bookingId: string) => [...loanerKeys.all, 'booking-damages', bookingId] as const,
   damagePhoto: (vehicleId: string, damageId: string) =>
     [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
   lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
@@ -188,6 +190,20 @@ export function useLoanerVehicleDamages(vehicleId: string | null | undefined) {
       return fetchJsonWithAuth(
         `/api/workshop/loaner-vehicles/${vehicleId}/damages`,
         "Failed to fetch loaner damages",
+      );
+    },
+  });
+}
+
+/** Damages printed on one booking's protocol: known at hand-over, and new at return. */
+export function useLoanerBookingDamages(bookingId: string) {
+  return useQuery<LoanerBookingDamages>({
+    queryKey: loanerKeys.bookingDamages(bookingId),
+    enabled: Boolean(bookingId),
+    queryFn: async () => {
+      return fetchJsonWithAuth(
+        `${LOANER_BOOKINGS_API}/${bookingId}/damages`,
+        "Failed to fetch loaner booking damages",
       );
     },
   });

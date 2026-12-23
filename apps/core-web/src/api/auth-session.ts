@@ -6,6 +6,7 @@ import { firebaseAuth } from '@/lib/firebase'
 import { getE2ETestToken, isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 import { resolveE2ETestTokenIdentity } from '@/auth/e2e-test-token-user'
 import { isMechanicPath } from '@/lib/shell-paths'
+import { reportTenantMoved } from './tenant-write-context'
 import { createHttpError } from '@/lib/error-utils'
 import { TENANT_INACTIVE_CODE } from '@/auth/tenant-inactive-session-error'
 
@@ -69,7 +70,8 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
         : 'ADMIN'
 
   const siteOverride = window.localStorage.getItem('e2e-active-site-id')?.trim()
-  const activeSiteId = siteOverride ? siteOverride : e2eAuthSession.activeSiteId
+  // 'none' is a session without a site (AUT-3224: first sign-in).
+  const activeSiteId = siteOverride === 'none' ? null : siteOverride || e2eAuthSession.activeSiteId
   const customFieldsEnabled =
     window.localStorage.getItem('e2e-custom-fields-enabled') === 'true'
   const onlineBookingEnabled =
@@ -104,8 +106,15 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
       ? ('SUPER_ADMIN' as const)
       : undefined
 
+  // A switch made in "another tab" (AUT-3221): the next session read names the second tenant of `e2e-two-tenants`.
+  const activeTenant =
+    window.localStorage.getItem('e2e-active-tenant') === 'e2e-tenant-two-id'
+      ? { id: 'e2e-tenant-two-id', name: 'Autohaus Zwei', slug: 'e2e-tenant-two' }
+      : e2eAuthSession.activeTenant
+
   return {
     ...e2eAuthSession,
+    activeTenant,
     effectiveCapabilities: pickerlDisabled
       ? { nova: true, pickerl57a: false, kaufvertragAt: true, willhabenExport: true }
       : e2eAuthSession.effectiveCapabilities,
@@ -143,30 +152,45 @@ function getCurrentUserKey(explicitUserKey?: string | null) {
   );
 }
 
+/**
+ * AUT-3221: a refetched session that names another tenant must not rename a page that still holds the data of the
+ * first one. The cached session stays, and the shell decides how to reload, until the client session is reset.
+ */
+export function keepShownTenant(shown: AuthSession | undefined, next: AuthSession): AuthSession {
+  if (!shown || shown.activeTenant?.id === next.activeTenant?.id) return next
+  reportTenantMoved(next.activeTenant.id)
+  return shown
+}
+
 export function useAuthSession(userKey?: string | null, enabled = true) {
+  const queryClient = useQueryClient()
   const resolvedUserKey = getCurrentUserKey(userKey)
 
   return useQuery<AuthSession>({
     queryKey: authSessionKeys.user(resolvedUserKey),
     enabled: enabled && Boolean(resolvedUserKey),
-    queryFn: async ({ signal }) => {
-      if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
-        if (window.localStorage.getItem('e2e-no-membership') === 'tenant-inactive') {
-          // Mirrors GET /api/auth/me for a member whose tenant was deactivated (AUT-1505).
-          throw createHttpError(TENANT_INACTIVE_CODE, 401, { code: TENANT_INACTIVE_CODE })
+    queryFn: async ({ signal, queryKey }) => {
+      const read = async (): Promise<AuthSession> => {
+        if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
+          if (window.localStorage.getItem('e2e-no-membership') === 'tenant-inactive') {
+            // Mirrors GET /api/auth/me for a member whose tenant was deactivated (AUT-1505).
+            throw createHttpError(TENANT_INACTIVE_CODE, 401, { code: TENANT_INACTIVE_CODE })
+          }
+          if (window.localStorage.getItem('e2e-no-membership') === 'true') {
+            // Mirrors GET /api/auth/me for a user whose tenant memberships are all inactive.
+            throw Object.assign(new Error('No tenant membership found for authenticated user.'), { status: 401 })
+          }
+          return getE2EAuthSession()
         }
-        if (window.localStorage.getItem('e2e-no-membership') === 'true') {
-          // Mirrors GET /api/auth/me for a user whose tenant memberships are all inactive.
-          throw Object.assign(new Error('No tenant membership found for authenticated user.'), { status: 401 })
-        }
-        return getE2EAuthSession()
-      }
 
-      return fetchJsonWithAuth<AuthSession>(
-        "/api/auth/me",
-        "Failed to fetch auth session",
-        { signal },
-      );
+        return fetchJsonWithAuth<AuthSession>(
+          "/api/auth/me",
+          "Failed to fetch auth session",
+          { signal },
+        );
+      }
+      const next = await read()
+      return keepShownTenant(queryClient.getQueryData<AuthSession>(queryKey), next)
     },
   });
 }

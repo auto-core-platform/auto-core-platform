@@ -1,17 +1,38 @@
-import { toApiDecimalString } from '@/lib/decimal-input'
+import { parseEuroToCents } from '@/lib/euro-input'
 
 export const TRANSFER_REFERENCE_MAX_LENGTH = 140
 
 export type TransferFormValues = { date: string; amount: string; reference: string }
-export type TransferBlocker = 'date' | 'amount' | 'reference'
+export type TransferBlocker = 'date' | 'amount' | 'amountFormat' | 'amountTooHigh' | 'reference'
 
-const AMOUNT_PATTERN = /^\d{1,8}(\.\d{1,2})?$/
+/** The API takes at most 8 digits before the decimal point. */
+const MAX_AMOUNT_CENTS = 9_999_999_999
+const EURO_SIGN = /^€|€$/g
 
-/** Amount as the API string (`60.00` from `60,5`), or null when it is not a positive money value. */
+/** Cents of a typed amount ("1.200,00", "€ 100", "60.5"), or null when the format is not recognised. */
+function readAmountCents(input: string): number | null {
+  const cents = parseEuroToCents(input.trim().replace(EURO_SIGN, ''))
+  return cents === null || cents > MAX_AMOUNT_CENTS ? null : cents
+}
+
+/** Amount as the API string (`1200.00` from `1.200`), or null when it is not a positive money value. */
 export function parseTransferAmount(input: string): string | null {
-  const dotted = toApiDecimalString(input)
-  if (!AMOUNT_PATTERN.test(dotted) || Number(dotted) <= 0) return null
-  return Number(dotted).toFixed(2)
+  const cents = readAmountCents(input)
+  return cents ? (cents / 100).toFixed(2) : null
+}
+
+/** Prefill of the amount field: the open rest with a decimal comma, empty when it is unknown. */
+export function transferAmountPrefill(outstanding: number | undefined): string {
+  return outstanding === undefined ? '' : outstanding.toFixed(2).replace('.', ',')
+}
+
+/** Why the typed amount cannot be booked: missing, unreadable or above the open rest. */
+export function amountBlocker(input: string, outstanding: number | undefined): TransferBlocker | null {
+  if (!input.trim()) return 'amount'
+  const cents = readAmountCents(input)
+  if (cents === null) return 'amountFormat'
+  if (cents === 0) return 'amount'
+  return outstanding !== undefined && cents / 100 > outstanding ? 'amountTooHigh' : null
 }
 
 /** First field that blocks the submit; null when the transfer may be recorded. */
@@ -21,8 +42,8 @@ export function transferBlocker(
   outstanding: number | undefined,
 ): TransferBlocker | null {
   if (!values.date || values.date > today) return 'date'
-  const amount = parseTransferAmount(values.amount)
-  if (amount === null || (outstanding !== undefined && Number(amount) > outstanding)) return 'amount'
+  const amount = amountBlocker(values.amount, outstanding)
+  if (amount) return amount
   const reference = values.reference.trim()
   return reference.length === 0 || reference.length > TRANSFER_REFERENCE_MAX_LENGTH ? 'reference' : null
 }

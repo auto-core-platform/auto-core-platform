@@ -40,3 +40,25 @@ export function parseEuroInput(raw: string): number | null {
   const cents = parseEuroToCents(raw)
   return cents === null ? null : cents / 100
 }
+
+const ENGLISH_AMOUNT = /^(\d{1,3}(,\d{3})+|\d+)(\.\d{0,2})?$/
+
+/**
+ * Amount typed in the format of the UI language. German reads as `parseEuroInput` ("1.500" = 1500);
+ * English reads "1,500.50" = 1500.5 and rejects German writing instead of misreading it.
+ */
+export function parseLocalizedAmount(raw: string, language: string): number | null {
+  if (!language.startsWith('en')) return parseEuroInput(raw)
+  const text = raw.replace(/\s/g, '')
+  return ENGLISH_AMOUNT.test(text) ? parseEuroInput(text.replace(/,/g, '')) : null
+}
+
+/** Whole number typed as "1200" or "1.200" (= 1200), or null when malformed. */
+export function parseIntegerInput(raw: string): number | null {
+  return parseEuroInteger(raw.trim())
+}
+
+/** Number behind a whole-number field: 0 when empty, NaN when unreadable. */
+export function readInteger(text: string): number {
+  return text.trim() ? (parseIntegerInput(text) ?? Number.NaN) : 0
+}

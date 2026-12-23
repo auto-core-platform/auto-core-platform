@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { toastLeaveRecalc } from '@/components/settings/holiday-leave-recalc-toast'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import {
@@ -43,11 +44,13 @@ function useCopyAction(kind: CopySiteSetupKind, onHoursCopied?: (settings: Works
         const copied = await hours.mutateAsync(sourceSiteId)
         onHoursCopied?.(copied)
         toast.success(t('copyFromSite.toast.hoursCopied', { site: siteName }))
+        toastLeaveRecalc(t, copied.leaveRecalc)
       } else {
         const result = await holidays.mutateAsync(sourceSiteId)
         toast.success(
           t('copyFromSite.toast.holidaysCopied', { copied: result.copied, skipped: result.skipped, site: siteName }),
         )
+        toastLeaveRecalc(t, result)
       }
       return true
     } catch (error: unknown) {

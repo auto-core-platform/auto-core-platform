@@ -193,6 +193,24 @@ describe('Agent proposals per role (e2e)', () => {
     expect(res.body.status).toBe('REJECTED');
   });
 
+  // AUT-2793: decision.document_sort fails inside the claim transaction, the unknown type before it.
+  it.each([
+    ['decision.document_sort', 'AGENT_PROPOSAL_PAYLOAD_INVALID'],
+    ['discount.grant', 'AGENT_PROPOSAL_ACTION_UNAVAILABLE'],
+  ])('a failed %s approval keeps reason code and decider in the list', async (actionType, code) => {
+    const id = await seedProposal({ actionType });
+    await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${id}/approve`)
+      .set('Authorization', bearer.ADMIN);
+
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-proposals')
+      .query({ ids: id })
+      .set('Authorization', bearer.ADMIN);
+    expect(res.body.data[0]).toMatchObject({ status: 'FAILED', reason_code: code });
+    expect(res.body.data[0].decided_by).toEqual(expect.any(String));
+  });
+
   it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on list, approve and reject', async (role) => {
     const list = await request(app.getHttpServer())
       .get('/api/agent-proposals')

@@ -121,12 +121,13 @@ export function parseGermanNumber(
   return isNegative ? -num : num;
 }
 
-const MAX_VEHICLE_MILEAGE = 2147483647;
+/** Upper bound of a believable odometer reading, well inside the integer column. */
+const MAX_PLAUSIBLE_MILEAGE_KM = 5_000_000;
 
 /**
  * Whole kilometers for the vehicle import: plain digits or groups of three
  * split by dot or space, with an optional "km" suffix.
- * Decimals, negative values and anything else are null.
+ * Decimals, negative values, more than 5,000,000 and anything else are null.
  */
 export function parseVehicleMileage(raw: string): number | null {
   const digits = raw
@@ -137,5 +138,5 @@ export function parseVehicleMileage(raw: string): number | null {
     return null;
   }
   const value = Number(digits.replace(/[. ]/g, ''));
-  return value <= MAX_VEHICLE_MILEAGE ? value : null;
+  return value <= MAX_PLAUSIBLE_MILEAGE_KM ? value : null;
 }

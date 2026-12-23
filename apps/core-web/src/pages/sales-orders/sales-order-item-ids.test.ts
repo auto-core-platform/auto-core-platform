@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachSavedItemIds } from './sales-order-item-ids'
+import { attachSavedItemIds, payloadKey } from './sales-order-item-ids'
 
 const row = (description: string, extra = {}) => ({
   description,
@@ -29,5 +29,13 @@ describe('attachSavedItemIds', () => {
     const saved = [row('A'), row('B')]
     const current = [row('B')]
     expect(attachSavedItemIds(saved, current, [{ id: 'i1' }, { id: 'i2' }])).toEqual([])
+  })
+})
+
+describe('payloadKey', () => {
+  it('ignores key order and still tells different content apart (AUT-3361)', () => {
+    const stored = payloadKey({ items: [{ quantity: 1, id: 'i1' }] })
+    expect(payloadKey({ items: [{ id: 'i1', quantity: 1 }] })).toBe(stored)
+    expect(payloadKey({ items: [{ id: 'i1', quantity: 2 }] })).not.toBe(stored)
   })
 })

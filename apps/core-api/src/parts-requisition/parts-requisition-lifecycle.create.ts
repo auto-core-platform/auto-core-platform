@@ -24,6 +24,10 @@ import {
   lockRequisitionTasks,
 } from './parts-requisition-lifecycle.locking.js';
 import {
+  assertSelectionsFit,
+  type RequisitionSelection,
+} from './parts-requisition-lifecycle.already-ordered.js';
+import {
   loadRequisitionResponse,
   toReservationResponse,
 } from './parts-requisition-lifecycle.mappers.js';
@@ -232,6 +236,7 @@ export async function executeCreateRequisitionSheet(
 
   const lineById = new Map(lines.map((line) => [line.id, line]));
   const reservationsByLine = groupReservationsByLine(reservations);
+  const selections: RequisitionSelection[] = [];
 
   for (const item of dto.items) {
     const line = lineById.get(item.workshopTaskLineItemId);
@@ -248,12 +253,16 @@ export async function executeCreateRequisitionSheet(
         'Selected workshop part line belongs to a different vehicle make.',
       );
     }
-    assertLineAllocationFits(
-      line.quantity,
-      reservationsByLine.get(line.id) ?? [],
-      new Prisma.Decimal(item.quantity),
-    );
+    selections.push({
+      lineId: line.id,
+      itemNo: line.item_no || line.description,
+      workshopOrderNumber: line.workshop_task.workshop_order.order_number,
+      lineQuantity: line.quantity,
+      reservations: reservationsByLine.get(line.id) ?? [],
+      quantity: new Prisma.Decimal(item.quantity),
+    });
   }
+  await assertSelectionsFit(tx, tenantId, selections);
 
   const requisition = await tx.partsRequisition.create({
     data: {

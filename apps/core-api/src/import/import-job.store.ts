@@ -45,6 +45,7 @@ import {
   lockForApply as lockForApplyTx,
   lockForBackgroundApply as lockForBackgroundApplyTx,
 } from './import-job.store.apply-lock.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export type CreateDryRunJobInput = {
   tenantId: string;
@@ -88,7 +89,7 @@ export class ImportJobStore {
     return Promise.all([
       this.prisma.importJob.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip,
         take,
       }),
@@ -560,6 +561,7 @@ export class ImportJobStore {
     options: ImportJobOptionsWithWorker,
     dryRunTotals: ImportJobTotals,
     applySequenceOrderKey: ImportApplySequenceOrderKey,
+    onDryRunLocked?: (tx: Prisma.TransactionClient) => Promise<void>,
   ) {
     return lockForBackgroundApplyTx(
       this.prisma,
@@ -568,6 +570,7 @@ export class ImportJobStore {
       options,
       dryRunTotals,
       applySequenceOrderKey,
+      onDryRunLocked,
     );
   }
 }

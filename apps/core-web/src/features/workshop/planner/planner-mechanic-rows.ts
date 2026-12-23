@@ -1,5 +1,5 @@
 import type { PlannerBooking } from '@/api/workshop'
-import type { PlannerEmployeeAway } from './planner-away'
+import { combineDayParts, type LeaveDayPart, type PlannerEmployeeAway } from './planner-away'
 
 export const NO_MECHANIC_ROW_ID = 'none'
 
@@ -20,24 +20,41 @@ export function buildMechanicRows(mechanics: MechanicLike[], bookings: PlannerBo
   const rows = new Map<string, PlannerMechanicRow>()
   for (const mechanic of mechanics) rows.set(mechanic.id, { id: mechanic.id, name: mechanic.name })
   for (const booking of bookings) {
-    if (booking.mechanicId && !rows.has(booking.mechanicId)) {
-      rows.set(booking.mechanicId, { id: booking.mechanicId, name: booking.mechanicName ?? null })
+    for (const { mechanicId, mechanicName } of [booking, ...(booking.mechanicShares ?? [])]) {
+      if (mechanicId && !rows.has(mechanicId)) rows.set(mechanicId, { id: mechanicId, name: mechanicName ?? null })
     }
   }
   return [...rows.values()]
 }
 
-export function isMechanicAwayOn(mechanicId: string, date: string, employeesAway: PlannerEmployeeAway[]): boolean {
-  return employeesAway.some((away) => away.employeeId === mechanicId && away.startOn <= date && away.endOn >= date)
+export function mechanicAwayDayPartOn(
+  mechanicId: string,
+  date: string,
+  employeesAway: PlannerEmployeeAway[],
+): LeaveDayPart | null {
+  const parts = employeesAway
+    .filter((away) => away.employeeId === mechanicId && away.startOn <= date && away.endOn >= date)
+    .map((away): LeaveDayPart => away.dayPart ?? 'FULL')
+  return parts.length === 0 ? null : combineDayParts(parts)
 }
 
-/** Hours of the real bookings in [fromMs, toMs); floor occupancy has an invented time window and is not counted. */
-export function plannedHours(bookings: PlannerBooking[], fromMs: number, toMs: number): number {
+export function isMechanicAwayOn(mechanicId: string, date: string, employeesAway: PlannerEmployeeAway[]): boolean {
+  return mechanicAwayDayPartOn(mechanicId, date, employeesAway) !== null
+}
+
+/** The part of a booking's hours that belongs to a row: the task mechanic's share, else all to the order mechanic. */
+function rowShare(booking: PlannerBooking, rowId: string): number {
+  if (!booking.mechanicShares) return (booking.mechanicId ?? NO_MECHANIC_ROW_ID) === rowId ? 1 : 0
+  return booking.mechanicShares.find((entry) => (entry.mechanicId ?? NO_MECHANIC_ROW_ID) === rowId)?.share ?? 0
+}
+
+/** A row's hours of the real bookings in [fromMs, toMs); floor occupancy has an invented time window and is not counted. */
+export function plannedHours(bookings: PlannerBooking[], rowId: string, fromMs: number, toMs: number): number {
   const ms = bookings.reduce((sum, booking) => {
     if (booking.occupancyKind !== 'BOOKING') return sum
     const start = Math.max(Date.parse(booking.scheduledStartAt), fromMs)
     const end = Math.min(Date.parse(booking.scheduledEndAt), toMs)
-    return sum + Math.max(0, end - start)
+    return sum + Math.max(0, end - start) * rowShare(booking, rowId)
   }, 0)
   return Math.round((ms / 3_600_000) * 10) / 10
 }

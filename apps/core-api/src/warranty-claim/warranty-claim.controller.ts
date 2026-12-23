@@ -1,8 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
+  Headers,
+  HttpCode,
   HttpException,
   Logger,
   Param,
@@ -14,6 +17,8 @@ import {
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
+  ApiHeader,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiProduces,
   ApiTags,
@@ -21,6 +26,10 @@ import {
 import * as Sentry from '@sentry/node';
 import type { Readable } from 'node:stream';
 import { PdfWorker } from '../common/pdf/index.js';
+import {
+  CustomerCreateIdempotencyService,
+  IDEMPOTENCY_KEY_HEADER,
+} from '../customer/customer-create-idempotency.service.js';
 import { WorkshopPdfGenerationResponseDto } from '../workshop/dto/workshop-pdf-generation-response.dto.js';
 import {
   CreateWarrantyClaimDto,
@@ -31,6 +40,8 @@ import {
 } from './dto/warranty-claim.dto.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimService } from './warranty-claim.service.js';
+
+const CREATE_IDEMPOTENCY_SCOPE = 'warranty-claims.create';
 
 interface WarrantyClaimPdfPayload {
   filename: string;
@@ -93,6 +104,7 @@ export class WarrantyClaimController {
   constructor(
     private readonly claims: WarrantyClaimService,
     private readonly pdf: WarrantyClaimPdfService,
+    private readonly createIdempotency: CustomerCreateIdempotencyService,
   ) {}
 
   @Get()
@@ -105,12 +117,21 @@ export class WarrantyClaimController {
   }
 
   @Post()
+  @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: false })
   @ApiCreatedResponse({ type: WarrantyClaimResponseDto })
   create(
     @Param('orderId', ResourceIdPipe) orderId: string,
     @Body() dto: CreateWarrantyClaimDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.claims.create(orderId, dto);
+    return this.createIdempotency.run(
+      idempotencyKey,
+      { orderId, dto },
+      () => this.claims.create(orderId, dto),
+      (claim) => claim.id,
+      (claimId) => this.claims.get(orderId, claimId),
+      CREATE_IDEMPOTENCY_SCOPE,
+    );
   }
 
   @Get(':claimId')
@@ -130,6 +151,16 @@ export class WarrantyClaimController {
     @Body() dto: UpdateWarrantyClaimDto,
   ) {
     return this.claims.update(orderId, claimId, dto);
+  }
+
+  @Delete(':claimId')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  delete(
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Param('claimId', ResourceIdPipe) claimId: string,
+  ): Promise<void> {
+    return this.claims.delete(orderId, claimId);
   }
 
   @Post(':claimId/pdf')

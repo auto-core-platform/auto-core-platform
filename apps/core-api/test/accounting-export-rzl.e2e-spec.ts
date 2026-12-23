@@ -22,6 +22,7 @@ import {
 } from './accounting-export-test-utils.js';
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
 
 describe('RZL accounting export (e2e)', () => {
   let app: INestApplication;
@@ -252,7 +253,6 @@ describe('RZL accounting export (e2e)', () => {
     await tenantPrisma.invoice.updateMany({
       where: { id: invoiceRes.body.id },
       data: {
-        date: new Date(`${invoiceDate}T12:00:00.000Z`),
         site_id: atSiteId,
         legal_entity_id: atEntityId,
       },
@@ -267,6 +267,7 @@ describe('RZL accounting export (e2e)', () => {
         `AT invoice finalize failed (${finalized.status}): ${JSON.stringify(finalized.body)}`,
       );
     }
+    await backdateIssuedInvoice(tenantPrisma, invoiceRes.body.id, invoiceDate);
     return finalized.body;
   }
 

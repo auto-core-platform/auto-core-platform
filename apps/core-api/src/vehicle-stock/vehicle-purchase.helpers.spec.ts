@@ -32,6 +32,8 @@ import {
   assertStockDataOverwriteConfirmed,
   validateRetargetingLot,
 } from './vehicle-purchase.helpers.js';
+import { createGlobalValidationPipe } from '../common/validation.pipe.js';
+import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
 describe('vehicle-purchase.helpers', () => {
   describe('ACTIVE_STOCK_STATUSES', () => {
@@ -94,6 +96,37 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.vin).toBeNull();
     });
 
+    it('clears optional vehicle details sent as null', () => {
+      const cleared = {
+        plate: null,
+        color: null,
+        mileage: null,
+        key_number: null,
+        registration_certificate_no: null,
+        first_registration_date: null,
+        fuel_type: null,
+        power_kw: null,
+      };
+
+      expect(prepareDraftUpdateData(cleared)).toMatchObject(cleared);
+    });
+
+    it('keeps those nulls through request validation', async () => {
+      const body = {
+        plate: null,
+        mileage: null,
+        first_registration_date: null,
+        power_kw: null,
+      };
+
+      const dto: unknown = await createGlobalValidationPipe().transform(body, {
+        type: 'body',
+        metatype: PatchVehiclePurchaseDto,
+      });
+
+      expect(dto).toMatchObject(body);
+    });
+
     it('leaves undefined fields as undefined', () => {
       const data = prepareDraftUpdateData({});
 
@@ -102,6 +135,7 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.customer_id).toBeUndefined();
       expect(data.vin).toBeUndefined();
       expect(data.purchase_price).toBeUndefined();
+      expect(data.first_registration_date).toBeUndefined();
     });
   });
 
@@ -404,9 +438,18 @@ describe('vehicle-purchase.helpers', () => {
     });
   });
 
+  /** A known vehicle without owner, parties or open orders. */
+  function noWarnings() {
+    return {
+      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+  }
+
   describe('updateExistingStockVehicleHelper', () => {
     it('throws ConflictException when updateMany returns count 0', async () => {
       const tx = {
+        ...noWarnings(),
         brand: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
@@ -458,6 +501,7 @@ describe('vehicle-purchase.helpers', () => {
 
     it('rejects a differing year without the explicit flag and writes nothing', async () => {
       const tx = {
+        ...noWarnings(),
         vehicle: { updateMany: jest.fn() },
       } as any;
 

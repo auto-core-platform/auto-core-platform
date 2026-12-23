@@ -44,7 +44,7 @@ function readMappedMileage(
   if (mileage === null) {
     issues.push({
       code: 'IMPORT_MILEAGE_INVALID',
-      message: 'mileage must be a whole number of kilometers, 0 or more',
+      message: 'mileage must be a whole number of kilometers from 0 to 5000000',
       field: 'mileage',
     });
   }

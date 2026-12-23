@@ -172,6 +172,38 @@ export async function readWorkerCsvBatchFromRanges(
   };
 }
 
+const FILE_SLICE_ROWS = 10_000;
+
+/** The whole upload as consecutive slices, so a large file is never parsed into memory at once. */
+export async function* readImportCsvFileSlices(
+  readRange: (start: number, end: number) => Promise<Buffer>,
+  fileSha256: string,
+  sliceRows = FILE_SLICE_ROWS,
+): AsyncGenerator<ParsedCsv> {
+  const worker: ImportJobWorkerState = {
+    phase: 'dry_run',
+    lease_token: 'range',
+    lease_until: '',
+    processed_rows: 0,
+    started_at: '',
+  };
+  for (;;) {
+    const slice = await readWorkerCsvBatchFromRanges(
+      readRange,
+      worker,
+      sliceRows,
+      fileSha256,
+    );
+    if (!slice || slice.rows.length === 0) return;
+    yield slice;
+    if (slice.rows.length < sliceRows) return;
+    worker.processed_rows += slice.rows.length;
+    worker.csv_next_byte = slice.nextByteOffset;
+    worker.csv_headers = slice.headers;
+    worker.csv_delimiter = slice.delimiter;
+  }
+}
+
 export function readCsvSliceByRange(
   readRange: (start: number, end: number) => Promise<Buffer>,
   skipDataRows: number,

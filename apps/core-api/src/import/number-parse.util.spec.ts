@@ -67,7 +67,7 @@ describe('parseVehicleMileage', () => {
     ['125 000 KM', 125000],
     ['1.250.000', 1250000],
     ['0', 0],
-    ['2147483647', 2147483647],
+    ['5.000.000', 5_000_000],
   ])('reads %j as %d', (raw, expected) => {
     expect(parseVehicleMileage(raw)).toBe(expected);
   });
@@ -83,7 +83,8 @@ describe('parseVehicleMileage', () => {
     '125.000 000',
     'km',
     '125.000 mi',
-    '2147483648',
+    '5000001',
+    '9999999999',
   ])('rejects %j', (raw) => {
     expect(parseVehicleMileage(raw)).toBeNull();
   });

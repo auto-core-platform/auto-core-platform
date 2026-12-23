@@ -631,7 +631,13 @@ describe('Workshop Intake Module (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/api/mechanic/tasks/${taskId}/checklist`)
       .set('Authorization', `Bearer ${techAuthToken}`)
-      .send({ items: [{ id: checklist.body.items[0].id, passed: true }] })
+      // AUT-3190: completion needs a verdict on every point.
+      .send({
+        items: checklist.body.items.map((item: { id: string }) => ({
+          id: item.id,
+          passed: true,
+        })),
+      })
       .expect(200);
 
     await request(app.getHttpServer())
@@ -1084,6 +1090,37 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(created.body.customer.first_name).toBe('Susanne');
     expect(created.body.customer.id).not.toBe(owner.id);
     expect(created.body.customer.email).toBeNull();
+  });
+
+  it('/api/workshop/register (POST) - AUT-4016: parallel identical requests create one customer and one vehicle', async () => {
+    const post = registerPoster({
+      plate: 'W-4016AB',
+      make: 'VW',
+      model: 'Polo',
+      year: 2020,
+      firstName: 'Doris',
+      lastName: 'Doppelklick',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
+    });
+
+    const responses = await Promise.all([post({}), post({}), post({})]);
+
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409, 409]);
+    for (const res of responses.filter((r) => r.status === 409)) {
+      expect(res.body.code).toBe('VEHICLE_ALREADY_EXISTS');
+    }
+    expect(
+      await prisma.customer.count({
+        where: { tenant_id: tenantId, last_name: 'Doppelklick' },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.vehicle.count({
+        where: { tenant_id: tenantId, plate_normalized: 'W4016AB' },
+      }),
+    ).toBe(1);
   });
 
   it('/api/workshop/register (POST) - AUT-1945: same phone in another spelling needs an explicit choice', async () => {

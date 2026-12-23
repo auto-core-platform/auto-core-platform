@@ -96,11 +96,13 @@ export async function discardTenantInvoiceDraft(
   targetInvoiceId: string,
 ) {
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
+  const authorizedSiteIds = await deps.siteContext.listAuthorizedSiteIds();
   return runInvoiceTenantTransaction(
     deps.prisma,
     deps.tenantContext,
     (transactionClient, scopedTenantId) =>
       executeDiscardDraftInvoice(transactionClient, {
+        authorizedSiteIds,
         tenantId: scopedTenantId,
         invoiceId: targetInvoiceId,
       }),

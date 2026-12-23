@@ -25,8 +25,8 @@ export const purchaseInvoiceKeys = {
     cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
-    duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
-        [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
+    /** Which bill is being checked first, what else is known about it last: the hint keeps its result by the first part. */
+    duplicateCheck: (bill: string, details: string) => [...purchaseInvoiceKeys.all, 'duplicate-check', bill, details] as const,
     taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
@@ -189,6 +189,9 @@ export function useUpdatePurchaseInvoice() {
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {
+            // A save on leave ends with no view of the bill. A form copies the cached bill once, so the old
+            // one must not be shown again; the PATCH answer lacks vendor and payments and cannot replace it.
+            queryClient.removeQueries({ queryKey: purchaseInvoiceKeys.detail(data.id), type: 'inactive' })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },

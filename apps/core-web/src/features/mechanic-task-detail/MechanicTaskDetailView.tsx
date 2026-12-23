@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
-import { PICKERL_TASK_TITLE } from "@/features/workshop/pickerl.constants";
 import { DiagnosticsSection } from "./components/DiagnosticsSection";
 import { LaborItemsCard } from "./components/LaborItemsCard";
 import { MediaSection } from "./components/MediaSection";
 import { PartsSection } from "./components/PartsSection";
-import { CompleteTaskDialog } from "./components/CompleteTaskDialog";
+import { TaskCompleteDialog } from "./components/ChecklistCompleteTaskDialog";
+import { hasInspectionChecklist } from "./completion-gate";
 import { PauseTaskDialog } from "./components/PauseTaskDialog";
 import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
@@ -63,7 +63,7 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     refetch,
     runningTask: task.runningTask,
-    cancelPendingSave: diagnostics.cancelPendingSave,
+    flushPendingNotes: diagnostics.flushPendingNotes,
     onCompleted: notesDraft.clear,
   });
   const partRequest = useRequestPartForm(task.taskId);
@@ -87,6 +87,8 @@ export function MechanicTaskDetailView({
     onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
+
+  const hasChecklist = hasInspectionChecklist(task);
 
   const laborItems = task.lineItems.filter(
     (lineItem) => lineItem.type === "LABOR",
@@ -121,7 +123,7 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
-      {task.taskTitle === PICKERL_TASK_TITLE && (
+      {hasChecklist && (
         <MechanicTaskInspectionChecklist
           taskId={task.taskId}
           readOnly={capabilities.isDone}
@@ -165,6 +167,7 @@ export function MechanicTaskDetailView({
         saveState={diagnostics.saveState}
         disabled={capabilities.isDone}
         onNotesChange={diagnostics.handleNotesChange}
+        onRetrySave={() => void diagnostics.flushPendingNotes()}
         voiceNoteState={voiceNote.voiceNoteState}
         voiceDraftValue={voiceNote.voiceDraftValue}
         voiceNoteError={voiceNote.voiceNoteError}
@@ -213,9 +216,7 @@ export function MechanicTaskDetailView({
         selectedReason={lifecycle.selectedSwitchReason}
         runningTask={task.runningTask}
         retrying={lifecycle.switchRetrying}
-        pending={
-          lifecycle.switchTask.isPending || lifecycle.startTask.isPending
-        }
+        pending={lifecycle.pending.switch}
         onOpenChange={lifecycle.setSwitchDialogOpen}
         onSelectReason={lifecycle.setSelectedSwitchReason}
         onConfirm={() => void lifecycle.handleSwitchConfirm()}
@@ -223,21 +224,31 @@ export function MechanicTaskDetailView({
 
       <ClockInStartDialog
         open={lifecycle.clockInStartOpen}
-        pending={lifecycle.startTask.isPending}
+        pending={lifecycle.pending.start}
+        savingNotes={lifecycle.savingNotes}
         onOpenChange={lifecycle.setClockInStartOpen}
         onConfirm={() => void lifecycle.handleClockInStart()}
       />
 
-      <CompleteTaskDialog
+      <TaskCompleteDialog
+        hasChecklist={hasChecklist}
         open={lifecycle.completeDialogOpen}
-        pending={lifecycle.completeTask.isPending}
+        pending={lifecycle.pending.complete}
+        savingNotes={lifecycle.savingNotes}
         onOpenChange={lifecycle.setCompleteDialogOpen}
         onConfirm={() => void lifecycle.handleComplete()}
+        taskId={task.taskId}
+        notesValue={diagnostics.notesValue}
+        sentText={submitFinding.sentText}
+        reportPending={submitFinding.submitFindingPending}
+        uploading={mediaUpload.uploadState === "uploading"}
+        onReport={(text) => void submitFinding.reportText(text)}
       />
 
       <PauseTaskDialog
         open={lifecycle.pauseDialogOpen}
-        pending={lifecycle.pauseTask.isPending}
+        pending={lifecycle.pending.pause}
+        savingNotes={lifecycle.savingNotes}
         onOpenChange={lifecycle.setPauseDialogOpen}
         onConfirm={(reason, note) => void lifecycle.handlePauseConfirm(reason, note)}
       />

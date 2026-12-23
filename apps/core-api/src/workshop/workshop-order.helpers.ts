@@ -1,7 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
   InvoiceStatus,
+  PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderPurpose,
@@ -70,6 +72,9 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     createdAt: Date;
     message: string | null;
     vehicle_label: string | null;
+    customer_name: string;
+    phone: string | null;
+    email_normalized: string;
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
@@ -133,8 +138,34 @@ export function assertOrderEditable(order: {
 type LineWithReservations = {
   parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;
+    location_id?: string | null;
+    location?: { id: string; name: string; code: string | null } | null;
+    quantity_received?: Prisma.Decimal;
+    purchase_order_item_id?: string | null;
+    detached_at?: Date | null;
   })[];
 };
+
+/** AUT-3125: still on order for this line; removing the line detaches it from the purchase order. */
+function onOrderQuantityField(line: LineWithReservations) {
+  const onOrder = (line.parts_reservations ?? []).reduce(
+    (sum, reservation) =>
+      reservation.purchase_order_item_id &&
+      !reservation.detached_at &&
+      reservation.status !== PartsReservationStatus.FULFILLED
+        ? sum.add(
+            Prisma.Decimal.max(
+              new Prisma.Decimal(reservation.quantity).sub(
+                reservation.quantity_received ?? 0,
+              ),
+              0,
+            ),
+          )
+        : sum,
+    new Prisma.Decimal(0),
+  );
+  return onOrder.gt(0) ? { onOrderQty: onOrder.toNumber() } : {};
+}
 
 type LineWithCatalogItem = {
   catalog_item?: { ean: string | null; unit: string } | null;
@@ -170,15 +201,41 @@ function blocksCompletionField(
   };
 }
 
-/** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
+function formatOriginLocationLabel(
+  location: { name: string; code: string | null } | null | undefined,
+): string | null {
+  if (!location) return null;
+  return location.code ? `${location.code} — ${location.name}` : location.name;
+}
+
+/** AUT-2041 / AUT-3125: picked, staged, consumed quantities and origin bin when reservations were loaded. */
 function pickedQuantityField(line: LineWithReservations) {
   if (!line.parts_reservations) return {};
-  const picked = line.parts_reservations.reduce(
-    (sum, reservation) =>
-      sum.add(reservation.quantity_staged).add(reservation.quantity_consumed),
-    new Prisma.Decimal(0),
-  );
-  return { pickedQty: picked.toNumber() };
+  let picked = new Prisma.Decimal(0);
+  let staged = new Prisma.Decimal(0);
+  let consumed = new Prisma.Decimal(0);
+  let returnLocationId: string | null = null;
+  let returnLocationLabel: string | null = null;
+
+  for (const reservation of line.parts_reservations) {
+    const resStaged = new Prisma.Decimal(reservation.quantity_staged);
+    const resConsumed = new Prisma.Decimal(reservation.quantity_consumed);
+    picked = picked.add(resStaged).add(resConsumed);
+    staged = staged.add(resStaged);
+    consumed = consumed.add(resConsumed);
+    if (!returnLocationId && resStaged.gt(0) && reservation.location_id) {
+      returnLocationId = reservation.location_id;
+      returnLocationLabel = formatOriginLocationLabel(reservation.location);
+    }
+  }
+
+  return {
+    pickedQty: picked.toNumber(),
+    stagedQty: staged.toNumber(),
+    consumedQty: consumed.toNumber(),
+    returnLocationId,
+    returnLocationLabel,
+  };
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
@@ -191,6 +248,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
           appointmentTypeName: online_booking_request.appointment_type.name,
           message: online_booking_request.message,
           vehicleLabel: online_booking_request.vehicle_label,
+          requester: deviatingRequester(online_booking_request, order.customer),
         }
       : null,
     invoice: pickCustomerInvoice(order.invoices),
@@ -216,6 +274,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
+            ...onOrderQuantityField(line as LineWithReservations),
             ...blocksCompletionField(
               line as Parameters<typeof blocksCompletionField>[0],
             ),
@@ -231,6 +290,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:
