@@ -110,7 +110,10 @@ export function serverBillTotals(
 ): BillTotals | null {
   if (!invoice || invoice.total_amount == null || !Number.isFinite(Number(invoice.total_amount))) return null
   const grand = toCents(invoice.total_amount)
-  const net = (invoice.lines ?? []).reduce((sum, line) => sum + toCents(Number(line.quantity) * Number(line.unit_price)), 0)
+  const net = (invoice.lines ?? []).reduce(
+    (sum, line) => sum + netCents({ quantity: Number(line.quantity), unitCost: Number(line.unit_price) }),
+    0,
+  )
   return { subtotal: net / 100, taxTotal: (grand - net) / 100, grandTotal: grand / 100 }
 }
 

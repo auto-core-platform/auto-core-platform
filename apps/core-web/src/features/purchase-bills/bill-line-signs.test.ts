@@ -4,9 +4,11 @@ import {
   discountTaxGroups,
   isTotalNotPositive,
   lineQuantityIssue,
+  netCents,
   parseLineQuantity,
   signedLineErrorKey,
 } from './bill-line-signs'
+import { serverBillTotals } from './bill-utils'
 import type { BillLine } from './types'
 
 const line = (over: Partial<BillLine> = {}): BillLine => ({
@@ -50,6 +52,21 @@ describe('lineQuantityIssue (AUT-3263)', () => {
   })
 })
 
+describe('netCents rounds once, half away from zero (AUT-3263)', () => {
+  it.each([
+    [0.333, 15.09, 502],
+    [-0.5, 10.01, -501],
+    [0.5, 10.01, 501],
+  ])('%d x %d is %d cents', (quantity, unitCost, cents) => {
+    expect(netCents({ quantity, unitCost })).toBe(cents)
+  })
+
+  it('gives the header net of a saved bill the same cents', () => {
+    const totals = serverBillTotals({ total_amount: '-6.01', lines: [{ quantity: '-0.5', unit_price: '10.01' }] })
+    expect(totals).toEqual({ subtotal: -5.01, taxTotal: -1, grandTotal: -6.01 })
+  })
+})
+
 describe('total must stay above 0 (AUT-3263)', () => {
   it('blocks a bill that minus lines bring to 0 or below', () => {
     const lines = [line(), line({ quantity: -1 })]
@@ -76,6 +93,16 @@ describe('buildDiscountLine (AUT-3263)', () => {
       issue: null,
       line: { quantity: -1, unitCost: 2, taxRate: 10, taxCode: 'DOMESTIC' },
     })
+  })
+
+  it('counts an unset export rate as 19 % for IG and RC, and keeps 7 % apart (AUT-3263)', () => {
+    const ig = { taxRate: 0, taxCode: 'INTRA_COMMUNITY' } as const
+    const mixed = [line({ ...ig, exportTaxRate: 19 }), line(ig), line({ ...ig, exportTaxRate: 7 })]
+    expect(discountTaxGroups(mixed).map((group) => [group.exportTaxRate, group.baseCents])).toEqual([
+      [19, 20000],
+      [7, 10000],
+    ])
+    expect(discountTaxGroups([line(), line({ exportTaxRate: 19 })])).toHaveLength(1)
   })
 
   it('takes a typed amount', () => {

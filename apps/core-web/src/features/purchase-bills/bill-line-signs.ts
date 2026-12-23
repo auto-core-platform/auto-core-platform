@@ -51,8 +51,9 @@ function roundAwayFromZero(value: number): number {
   return Math.sign(value) * Math.round(Math.abs(value))
 }
 
+/** Line net like the server: exact product of quantity (3 decimals) and price (2 decimals), rounded once. */
 export function netCents(line: Pick<BillLine, 'quantity' | 'unitCost'>): number {
-  return roundAwayFromZero(Math.round(line.quantity * line.unitCost * 10000) / 100)
+  return roundAwayFromZero((Math.round(line.quantity * 1000) * Math.round(line.unitCost * 100)) / 1000)
 }
 
 /** True when minus lines bring a fully priced bill to 0 or below; the server rejects that. */
@@ -79,12 +80,18 @@ export interface DiscountTaxGroup {
   baseCents: number
 }
 
+/** IG and RC lines without a reference rate are stored with 19 %; other tax codes have none. */
+function effectiveExportTaxRate({ taxCode, exportTaxRate }: BillLine): 19 | 7 | undefined {
+  return taxCode === 'INTRA_COMMUNITY' || taxCode === 'REVERSE_CHARGE' ? (exportTaxRate ?? 19) : undefined
+}
+
 export function discountTaxGroups(lines: BillLine[]): DiscountTaxGroup[] {
   const groups = new Map<string, DiscountTaxGroup>()
   for (const line of lines) {
     const cents = netCents(line)
     if (cents <= 0) continue
-    const { taxRate, taxCode, exportTaxRate } = line
+    const { taxRate, taxCode } = line
+    const exportTaxRate = effectiveExportTaxRate(line)
     const key = `${taxRate}|${taxCode}|${exportTaxRate ?? ''}`
     const group = groups.get(key) ?? { key, taxRate, taxCode, exportTaxRate, baseCents: 0 }
     groups.set(key, { ...group, baseCents: group.baseCents + cents })

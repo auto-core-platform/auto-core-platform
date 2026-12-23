@@ -25,8 +25,13 @@ export function PurchaseBillDiscountDialog({ form, onClose }: { form: PurchaseBi
   const result = buildDiscountLine(form.lines, group, mode, text)
   const reason = result.issue ? t(`purchaseBills.form.discount.issue.${result.issue}`) : null
 
-  const groupLabel = (entry: DiscountTaxGroup) =>
-    entry.taxCode === 'DOMESTIC' ? `${entry.taxRate} %` : t(`purchaseBills.taxCode.${entry.taxCode}`)
+  const groupLabel = (entry: DiscountTaxGroup) => {
+    if (entry.taxCode === 'DOMESTIC') return `${entry.taxRate} %`
+    const label = t(`purchaseBills.taxCode.${entry.taxCode}`)
+    // The export rate only tells two groups apart when 19 % and 7 % both occur.
+    const mixed = groups.some((other) => other !== entry && other.taxCode === entry.taxCode)
+    return mixed && entry.exportTaxRate ? `${label} · ${entry.exportTaxRate} %` : label
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
