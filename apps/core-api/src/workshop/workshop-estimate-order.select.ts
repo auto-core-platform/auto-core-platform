@@ -26,6 +26,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,
           package_version_id: true,

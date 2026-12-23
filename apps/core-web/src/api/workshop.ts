@@ -1032,6 +1032,8 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   catalogItemId?: string | null
   standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
   standardTimeFitmentId?: string
+  taxRate?: number
+  taxReason?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

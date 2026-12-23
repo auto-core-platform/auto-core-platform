@@ -1431,6 +1431,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         customer_id: string;
         tenant_id: string;
         site_id: string | null;
+        total_gross: string;
       }> = {},
     ) {
       return {
@@ -1915,10 +1916,95 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
     });
 
+    function aggregate(query: Record<string, string> = {}) {
+      return request(app.getHttpServer())
+        .get('/api/sales/invoices/aggregate')
+        .query(query)
+        .set('Authorization', `Bearer ${authToken}`)
+        .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
+        .expect(200);
+    }
+
+    it('WHEN more than 25 invoices are overdue THEN the aggregate equals the SQL sum of all of them and ignores other tenants (AUT-2850)', async () => {
+      const overdue = {
+        status: InvoiceStatus.ISSUED,
+        due_date: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      };
+      await prisma.invoice.createMany({
+        data: Array.from({ length: 45 }, (_, index) =>
+          invoiceRow({
+            ...overdue,
+            invoice_number: `SUM-${index}`,
+            total_gross: `${1000 + index}.37`,
+          }),
+        ),
+      });
+      await prisma.invoice.createMany({
+        data: [
+          invoiceRow({ invoice_number: 'SUM-DRAFT', status: InvoiceStatus.DRAFT }),
+          invoiceRow({ invoice_number: 'SUM-PAID', status: InvoiceStatus.PAID }),
+        ],
+      });
+      const otherPrisma = createTenantAwarePrisma(
+        app.get(PrismaService),
+        otherTenantId,
+      );
+      const other = await otherPrisma.customer.create({
+        data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Fremd' },
+      });
+      await otherPrisma.invoice.create({
+        data: invoiceRow({
+          ...overdue,
+          tenant_id: otherTenantId,
+          site_id: null,
+          customer_id: other.id,
+          invoice_number: 'SUM-OTHER',
+          total_gross: '99999.00',
+        }),
+      });
+      const [sql] = await app.get(PrismaService).$queryRaw<
+        Array<{ sum: { toFixed(digits: number): string } }>
+      >`SELECT SUM(total_gross) AS sum FROM invoices
+        WHERE tenant_id = ${tenantId} AND status = 'ISSUED' AND due_date < CURRENT_DATE`;
+
+      const overdueTotals = await aggregate({ status: 'OVERDUE' });
+      const all = await aggregate();
+
+      expect(overdueTotals.body).toMatchObject({
+        count: 45,
+        total_gross: sql.sum.toFixed(2),
+        outstanding_amount: sql.sum.toFixed(2),
+        scopeContextDigest: listContext.scopeContextDigest,
+      });
+      expect(all.body.count).toBe(47);
+      expect(
+        all.body.groups.map((group: { status: string; count: number }) => [
+          group.status,
+          group.count,
+        ]),
+      ).toEqual([
+        ['DRAFT', 1],
+        ['ISSUED', 45],
+        ['PAID', 1],
+      ]);
+    });
+
+    it('WHEN nothing matches THEN the aggregate is zero without groups (AUT-2850)', async () => {
+      const res = await aggregate({ status: 'OVERDUE' });
+
+      expect(res.body).toMatchObject({
+        count: 0,
+        total_gross: '0.00',
+        outstanding_amount: '0.00',
+        groups: [],
+      });
+    });
+
     // Scenario 3: a role without invoice access.
     it.each([
       ['invoice cursor list', '/api/sales/invoices', { pagination: 'cursor', limit: '10' }],
       ['invoice capped-count', '/api/sales/invoices/capped-count', {}],
+      ['invoice aggregate', '/api/sales/invoices/aggregate', {}],
     ])(
       'WHEN TECH role calls the %s THEN the API returns 403',
       async (_label, path, query) => {
