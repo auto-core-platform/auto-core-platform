@@ -40,7 +40,7 @@ describe('AgentSupervisionTriageService', () => {
     supervisionTriageAck: { findMany: jest.Mock; createMany: jest.Mock };
     loanerBooking: { findMany: jest.Mock };
     workshopOrder: { findMany: jest.Mock };
-    laborEntry: { findMany: jest.Mock };
+    workshopTask: { findMany: jest.Mock };
   };
 
   beforeEach(() => {
@@ -74,7 +74,7 @@ describe('AgentSupervisionTriageService', () => {
       },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     service = new AgentSupervisionTriageService(
@@ -298,8 +298,11 @@ describe('AgentSupervisionTriageService', () => {
     mockProposalReads.listCustomerWaitingTriageCandidates.mockResolvedValue([
       waiting,
     ]);
-    mockPrisma.laborEntry.findMany.mockResolvedValue([
-      { id: 'wait-1', workshop_task_id: 'task-1' },
+    mockPrisma.workshopTask.findMany.mockResolvedValue([
+      {
+        id: 'task-1',
+        waiting_customer_since: new Date('2026-01-01T08:00:00.000Z'),
+      },
     ]);
     await service.markSeen({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' });
     const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
@@ -315,8 +318,11 @@ describe('AgentSupervisionTriageService', () => {
     mockProposalReads.listCustomerWaitingTriageCandidates.mockResolvedValue([
       waiting,
     ]);
-    mockPrisma.laborEntry.findMany.mockResolvedValue([
-      { id: 'wait-2', workshop_task_id: 'task-1' },
+    mockPrisma.workshopTask.findMany.mockResolvedValue([
+      {
+        id: 'task-1',
+        waiting_customer_since: new Date('2026-01-02T08:00:00.000Z'),
+      },
     ]);
 
     const again = await service.listTriage({ limit: 20 });

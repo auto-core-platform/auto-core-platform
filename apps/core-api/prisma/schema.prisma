@@ -6523,6 +6523,8 @@ model WorkshopTask {
   title          String
   status         WorkshopTaskStatus @default(NOT_STARTED)
   mechanic_notes String?
+  /// AUT-2796: last time the task entered WAITING_CUSTOMER; set by a DB trigger, never by the app.
+  waiting_customer_since DateTime?
 
   /// AUT-640: default cost bearer of the task's lines (a line can override it).
   cost_bearer       CostBearer     @default(CUSTOMER)

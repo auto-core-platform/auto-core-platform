@@ -1,10 +1,9 @@
-import { LaborPauseReason } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SupervisionTriageCandidate } from './agent-supervision-triage-order.js';
 
 /**
- * The latest customer wait of each waiting task: the id of the labor entry that
- * paused it for the customer. Unrelated task edits do not change it.
+ * The current customer wait of each waiting task: when it entered that status,
+ * whoever set it (mechanic or office). Unrelated task edits do not change it.
  */
 async function loadWaitOccurrences(
   prisma: PrismaService,
@@ -15,17 +14,16 @@ async function loadWaitOccurrences(
     .filter((item) => item.kind === 'CUSTOMER_WAITING')
     .map((item) => item.entity_id);
   if (ids.length === 0) return new Map();
-  const entries = await prisma.laborEntry.findMany({
-    where: {
-      tenant_id: tenantId,
-      workshop_task_id: { in: ids },
-      pause_reason: LaborPauseReason.WAITING_CUSTOMER,
-    },
-    orderBy: { ended_at: 'desc' },
-    distinct: ['workshop_task_id'],
-    select: { id: true, workshop_task_id: true },
+  const tasks = await prisma.workshopTask.findMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+    select: { id: true, waiting_customer_since: true },
   });
-  return new Map(entries.map((entry) => [entry.workshop_task_id, entry.id]));
+  return new Map(
+    tasks.map((task) => [
+      task.id,
+      task.waiting_customer_since?.toISOString() ?? '',
+    ]),
+  );
 }
 
 /**
