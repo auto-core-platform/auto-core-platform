@@ -16,6 +16,8 @@ tags:
 
 ## Status
 
+> Accepted amendment — [ADR-0055](2026-12-22-unified-typst-pdf-pipeline.md) replaces browser rendering and HTML previews with Typst 0.15.1 and runs synchronous, unarchived renders in `core-api`. Dispatch, authorization and immutable archive rules stand.
+
 **Accepted** — 2026-04-12 (Retroactive documentation of existing system)
 
 ## Context

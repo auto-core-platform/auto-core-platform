@@ -194,6 +194,8 @@ The following are the **accepted policy baseline** from [ADR-0023](internal/01-A
 | CreditNote | No | DRAFT may transition to VOID without a number. FINALIZED and VOID are retained; no hard-delete endpoint. |
 | CreditNoteItem | Draft-parent edits only | Draft line replacement allowed; finalized/void lines retained. No independent deletion endpoint. |
 | CreditNoteSequence | No | Numbering integrity record; never reset/recycle consumed numbers or delete through ordinary APIs. |
+| E-invoice original, hybrid, inbound receipt and validation evidence (proposed under [ADR-0054](internal/01-ADR/2026-12-22-structured-e-invoicing.md)) | No ordinary delete | Retain exact generations, digests, reports and owner links under the approved retention schedule and legal holds. Cancellation, customer erasure and purchase draft deletion cannot cascade into evidence. Restrict expiry to an audited retention job after hold and deadline checks. |
+| E-invoice private staging (proposed) | Verified cleanup only | Keep the sole copy during failure, retries or quarantine. Remove only the staging copy after generation-specific reads confirm SHA-256, the complete required artifact set and durable evidence. An upload acknowledgement or age alone is insufficient. |
 | LegalEntityAccountingProfile | No after use | Versioned updates; no ordinary delete endpoint once used. Frozen document/run allocations survive profile changes. |
 | AccountingExport | No | Retain exact bytes, manifest, frozen profile, checksum and actor/time. No ordinary delete endpoint or short TTL. |
 
