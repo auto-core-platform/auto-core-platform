@@ -29,6 +29,7 @@ import {
   EFFECTIVE_ATTENDANCE_WHERE,
   findCancelPartner,
   findSequenceViolation,
+  findShiftSpans,
   loadAttendanceTimezone,
   loadSequenceWindow,
   reviewFlaggedIds,
@@ -108,6 +109,106 @@ export class HrAttendanceCorrectionService {
       assertNotInFuture(occurredAt);
     }
     return this.apply(eventId, reason, { type: dto.type, occurredAt }, null);
+  }
+
+  /**
+   * AUT-3012 "Stimmt so": marks every flagged entry of the shift of `eventId` as checked (who, when), so it leaves the
+   * review list. Type, time, source and note stay unchanged; confirming again writes nothing.
+   */
+  async confirmReview(eventId: string): Promise<PunchResponseDto> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+
+    const employeeId = await runSerializableWithRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const original = await this.loadOriginal(tx, tenantId, eventId);
+          await this.confirmShift(tx, original, userId);
+          return original.employee_id;
+        },
+        { isolationLevel: 'Serializable' },
+      ),
+    );
+
+    const [last, event] = await Promise.all([
+      this.prisma.attendanceEvent.findFirst({
+        where: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          ...EFFECTIVE_ATTENDANCE_WHERE,
+        },
+        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.attendanceEvent.findFirstOrThrow({
+        where: { id: eventId, tenant_id: tenantId },
+        include: ATTENDANCE_CORRECTIONS_INCLUDE,
+      }),
+    ]);
+    return {
+      state: deriveAttendanceState(last?.type),
+      event: mapAttendanceEvent(event),
+    };
+  }
+
+  /** A long shift flags its Kommen and its Gehen, so both are confirmed together. */
+  private async confirmShift(
+    tx: Prisma.TransactionClient,
+    original: AttendanceEvent,
+    userId: string | null,
+  ): Promise<void> {
+    const { tenant_id: tenantId } = original;
+    const window = await loadSequenceWindow(
+      tx,
+      tenantId,
+      original.employee_id,
+      original.occurred_at,
+    );
+    const span = findShiftSpans(window).find(
+      ({ start, end }) =>
+        start.occurredAt <= original.occurred_at &&
+        original.occurred_at <= end.occurredAt,
+    );
+    const rows = await tx.attendanceEvent.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: {
+          in: span ? [span.start.id!, span.end.id!] : [original.id],
+        },
+      },
+      include: ATTENDANCE_CORRECTIONS_INCLUDE,
+    });
+    const longShift = reviewFlaggedIds(window);
+    const open = rows.filter(
+      (row) => mapAttendanceEvent(row, longShift.has(row.id)).needsReview,
+    );
+    const confirmedAt = new Date();
+    for (const row of open) {
+      await tx.attendanceEvent.update({
+        where: { id: row.id, tenant_id: tenantId },
+        data: {
+          review_confirmed_at: confirmedAt,
+          review_confirmed_by_user_id: userId,
+        },
+      });
+      await this.audit.recordTenantMutation(
+        {
+          entityType: 'AttendanceEvent',
+          entityId: row.id,
+          action: AuditLogAction.UPDATE,
+          source: 'ATTENDANCE_REVIEW_CONFIRM',
+          before: { review_confirmed_at: null },
+          after: {
+            review_confirmed_at: confirmedAt.toISOString(),
+            review_confirmed_by_user_id: userId,
+            employee_id: row.employee_id,
+            type: row.type,
+            occurred_at: row.occurred_at.toISOString(),
+          },
+        },
+        tx,
+      );
+    }
   }
 
   private async apply(

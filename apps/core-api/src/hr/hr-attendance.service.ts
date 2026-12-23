@@ -115,6 +115,7 @@ export function mapAttendanceEvent(
     voidedAt: voidMarker?.createdAt ?? null,
     needsReview:
       !voidMarker &&
+      !event.review_confirmed_at &&
       ((event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
         corrections.length === 0) ||
         longShift),

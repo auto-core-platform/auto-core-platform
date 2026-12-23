@@ -25302,6 +25302,37 @@
         ]
       }
     },
+    "/api/hr/attendance/{eventId}/confirm-review": {
+      "post": {
+        "operationId": "HrController_confirmAttendanceReview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/me/leave": {
       "get": {
         "operationId": "HrController_getMyLeave",
