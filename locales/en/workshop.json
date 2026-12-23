@@ -949,6 +949,7 @@
         "staging": "Picking"
       },
       "progress": {
+        "quantity": "{{picked}} of {{required}} staged",
         "done": "{{done}}/{{total}} staged",
         "shortage": "Shortage",
         "tote": "Tote {{code}}",

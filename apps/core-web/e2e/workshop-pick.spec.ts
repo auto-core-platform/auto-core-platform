@@ -922,6 +922,39 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`shows 2 of 3 and open 1 after the quantity was raised at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const raised = { qty: 3, partExecutionStatus: 'PENDING_PICK' };
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 2, raised);
+      await mockQueueOrders(page, [mockedOrder]);
+      const errors = collectWorkshopFlowErrors(page);
+
+      await page.goto('/workshop/pick-list');
+      await expect(page.getByTestId('pick-queue-progress')).toContainText('2 von 3 bereitgelegt');
+      await testInfo.attach(`aut-4076-pick-queue-raised-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByText(mockedOrder.order_number).first().click();
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await expect(
+        dialog.getByLabel(
+          PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+        ),
+      ).toHaveValue('1');
+      await testInfo.attach(`aut-4076-pick-drawer-raised-open-1-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('should handle 409 conflict with refetch and submit normalized payload on retry', { tag: ['@golden-stock'] }, async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
