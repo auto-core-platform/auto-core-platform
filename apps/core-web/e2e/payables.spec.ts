@@ -71,7 +71,13 @@ for (const width of [375, 1280]) {
       const rows = rowLocator(page, width)
       await expect(rows).toHaveCount(2)
       const overdue = rows.filter({ hasText: 'ER-OVERDUE' })
-      await expect(overdue.getByRole('link', { name: 'Teile GmbH' })).toHaveAttribute('href', '/vendors/v-pay')
+      // Phone cards name the vendor as plain text, so a tap near it opens the bill (AUT-2770).
+      if (width < 768) {
+        await expect(overdue).toContainText('Teile GmbH')
+        await expect(overdue.getByRole('link')).toHaveCount(0)
+      } else {
+        await expect(overdue.getByRole('link', { name: 'Teile GmbH' })).toHaveAttribute('href', '/vendors/v-pay')
+      }
       await expect(overdue.getByTestId('payable-open-amount')).toContainText('55,55')
       await expect(rows.filter({ hasText: 'ER-SKONTO' })).toContainText('200,00')
       await expect(rows.filter({ hasText: 'ER-SKONTO' })).toContainText(viennaDay(3).split('-').reverse().join('.'))
@@ -120,6 +126,40 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('Verbindlichkeiten phone card tap (AUT-2770)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  const openList = async (page: Page) => {
+    await mockPage(page)
+    await new AutoCorePage(page, t.title).navigate('/finance/payables')
+    const card = rowLocator(page, 390).filter({ hasText: 'ER-SKONTO' })
+    await expect(card).toBeVisible()
+    return card
+  }
+
+  for (const percent of [15, 50, 85]) {
+    test(`a tap at ${percent}% of the card height opens the bill`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const card = await openList(page)
+      const box = (await card.boundingBox())!
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + (box.height * percent) / 100)
+      await expect(page).toHaveURL(/\/purchase-bills\/pay-skonto$/)
+      expect(errors).toEqual([])
+      await attach(testInfo, `payables-card-tap-${percent}-de-390`, page)
+    })
+  }
+
+  test('a tap on the bill number opens the bill, never the vendor', async ({ page }, testInfo) => {
+    const card = await openList(page)
+    await attach(testInfo, 'payables-card-vendor-text-de-390', page)
+    const number = (await card.getByText('ER-SKONTO').boundingBox())!
+    // The upper edge of the number is where the vendor link used to reach down to.
+    await page.touchscreen.tap(number.x + number.width / 2, number.y + 2)
+    await expect(page).toHaveURL(/\/purchase-bills\/pay-skonto$/)
+    await attach(testInfo, 'payables-card-tap-number-de-390', page)
+  })
+})
 
 test('Cmd+K "Verbindlichkeiten" opens the page', async ({ page }, testInfo) => {
   await mockPage(page)
