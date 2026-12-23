@@ -5,9 +5,6 @@ import { useRecordCommunicationEvent, type useCustomerCommunicationPreferences }
 import { getErrorMessage } from '@/lib/error-utils'
 import { grantedRevokeTargets, selectedRevokeTargets, toggleDeselected } from './consent-revoke'
 
-/** Current consent text version; set by the system, never chosen by the user. */
-const CONSENT_TEXT_VERSION = 'mkt-v1'
-
 type Preferences = ReturnType<typeof useCustomerCommunicationPreferences>['data']
 
 function failureMessage(error: unknown, fallback: string) {
@@ -16,41 +13,11 @@ function failureMessage(error: unknown, fallback: string) {
 
 /** Grant and revoke dialogs of the consent panel: their form state and the recorded events. */
 export function useCustomerConsentActions(customerId: string, contactEmail: string | null | undefined, preferences: Preferences) {
-  const { t, i18n } = useTranslation('customers')
+  const { t } = useTranslation('customers')
   const recordEvent = useRecordCommunicationEvent(customerId)
   const [grantOpen, setGrantOpen] = useState(false)
   const [revokeOpen, setRevokeOpenState] = useState(false)
   const [deselected, setDeselected] = useState<ReadonlySet<string>>(new Set())
-  const [purpose, setPurpose] = useState('NEWSLETTER')
-  const [textSnapshot, setTextSnapshot] = useState('')
-
-  const submitGrant = async () => {
-    if (!preferences || !textSnapshot.trim()) {
-      toast.error(t('consent.textRequired'))
-      return
-    }
-    try {
-      await recordEvent.mutateAsync({
-        controller_legal_entity_id: preferences.controller_legal_entity_id,
-        expected_revision: preferences.revision,
-        idempotency_key: `grant-${purpose}-${Date.now()}`,
-        channel: 'EMAIL',
-        purpose,
-        status: 'GRANTED',
-        basis: 'CONSENT',
-        source: 'PROFILE',
-        contact_address: contactEmail ?? undefined,
-        text_version: CONSENT_TEXT_VERSION,
-        text_language: i18n.language.slice(0, 2),
-        text_snapshot: textSnapshot.trim(),
-      })
-      toast.success(t('consent.saved'))
-      setGrantOpen(false)
-      setTextSnapshot('')
-    } catch (error: unknown) {
-      toast.error(failureMessage(error, t('consent.failed')))
-    }
-  }
 
   const revokeTargets = grantedRevokeTargets(preferences?.preferences)
   const selectedTargets = selectedRevokeTargets(revokeTargets, deselected)
@@ -93,12 +60,7 @@ export function useCustomerConsentActions(customerId: string, contactEmail: stri
     revokeTargets,
     selectedTargets,
     toggleRevokeTarget: (key: string) => setDeselected((current) => toggleDeselected(current, key)),
-    purpose,
-    setPurpose,
-    textSnapshot,
-    setTextSnapshot,
     isPending: recordEvent.isPending,
-    submitGrant,
     submitRevoke,
   }
 }

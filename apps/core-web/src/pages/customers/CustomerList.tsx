@@ -11,6 +11,7 @@ import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { canCreateCustomer } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -199,7 +200,7 @@ export default function CustomerList() {
       />
 
       <CustomerDialog
-        open={isDialogOpen}
+        open={isDialogOpen && canCreateCustomer(access)}
         onOpenChange={setIsDialogOpen}
         withOpen
       />

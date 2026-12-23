@@ -59,7 +59,7 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
 
     for (const id of [ids.customerPrivacyTablet, ids.customerPrivacyLinkEmail, ids.customerPrivacyLinkHandout]) {
       expect(find(id).isEnabled(noTemplate)).toBe(false)
-      expect(find(id).unavailableReason?.(noTemplate)).toBe('privacy.reasons.noTemplate')
+      expect(find(id).unavailableReason?.(noTemplate)).toBe('privacy.reasons.noTemplate.PRIVATE')
     }
   })
 

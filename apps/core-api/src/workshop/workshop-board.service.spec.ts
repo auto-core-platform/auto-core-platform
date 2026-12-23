@@ -191,6 +191,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     // AUT-3738: the invoice does not decide whether the car is still here.
     expect(where.invoices).toBeUndefined();
+    // AUT-4049: without the credit mark a credited invoice would still read as open.
+    expect(findMany.mock.calls[1][0].select.invoices.select).toEqual({
+      status: true,
+      fully_credited_at: true,
+    });
   });
 
   it('returns the promised pickup of an open order, null when none was promised (AUT-3739)', async () => {

@@ -89,7 +89,7 @@ function newState(overrides: Partial<State> = {}): State {
   }
 }
 
-type Mocks = { revoked?: boolean; language?: 'de' | 'en' }
+type Mocks = { revoked?: boolean; language?: 'de' | 'en'; customerType?: 'PRIVATE' | 'COMPANY' }
 
 async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
   const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
@@ -104,7 +104,7 @@ async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
       {
         controllerLegalEntityId: LE_ID,
         controllerName: 'Demo GmbH',
-        customerType: 'PRIVATE',
+        customerType: mocks.customerType ?? 'PRIVATE',
         currentVersion: state.currentVersion,
         newVersionOpen: state.newVersionOpen,
         receipts: state.receipts,
@@ -280,11 +280,55 @@ test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () =
         for (const label of [P.actions.tablet, P.actions.linkEmail, P.actions.handout]) {
           const button = card.getByRole('button', { name: label })
           await expect(button).toBeDisabled()
-          await expect(button).toHaveAccessibleDescription(P.reasons.noTemplate)
+          await expect(button).toHaveAccessibleDescription(P.reasons.noTemplate.PRIVATE)
         }
-        await expect(card.getByText(P.reasons.noTemplate)).toHaveCount(1)
-        await expect(card.getByText(P.reasons.noTemplate)).toBeVisible()
-        await shot(page, card, testInfo, `privacy-no-template-de-${viewport.width}`)
+        await expect(card.getByText(P.reasons.noTemplate.PRIVATE)).toHaveCount(1)
+        await expect(card.getByText(P.reasons.noTemplate.PRIVATE)).toBeVisible()
+        await testInfo.attach(`privacy-no-template-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
+      })
+
+      test('WHEN the business template is missing THEN an admin gets the reason and a link to the settings', async ({ page }, testInfo) => {
+        const card = await openConsent(page, newState({ currentVersion: null }), viewport, { customerType: 'COMPANY' })
+        await expect(card.getByText(P.reasons.noTemplate.COMPANY)).toHaveCount(1)
+        const link = card.getByRole('link', { name: P.template.setUp })
+        await expect(link).toHaveAttribute('href', '/settings/autosign')
+        expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        await expect(card.getByText(P.template.askAdmin)).toHaveCount(0)
+        await testInfo.attach(`privacy-no-business-template-admin-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
+      })
+
+      test('WHEN the business template is missing THEN a service advisor reads "Administrator fragen" and gets no link', async ({ page }, testInfo) => {
+        await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+        const card = await openConsent(page, newState({ currentVersion: null }), viewport, { customerType: 'COMPANY' })
+        await expect(card.getByText(P.reasons.noTemplate.COMPANY)).toHaveCount(1)
+        await expect(card.getByText(P.reasons.noTemplate.COMPANY)).toBeVisible()
+        await expect(card.getByText(P.template.askAdmin)).toBeVisible()
+        await expect(card.getByRole('link', { name: P.template.setUp })).toHaveCount(0)
+        await testInfo.attach(`privacy-no-business-template-advisor-de-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
+      })
+
+      test('WHEN autosign is not used THEN there is no privacy declaration card', async ({ page }, testInfo) => {
+        await mockNoLegacyDocuments(page)
+        await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
+        await page.setViewportSize(viewport)
+        await mockCustomerPage(page, newState())
+        await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations$`)), (r) => r.fulfill(json({ controllers: [] })))
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
+        await expect(page.getByTestId('consent-preferences-matrix')).toBeVisible()
+        await expect(page.getByTestId('customer-privacy-card')).toHaveCount(0)
+        await testInfo.attach(`privacy-no-autosign-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+
+      test('WHEN the UI is English THEN the missing business template is explained in English', async ({ page }, testInfo) => {
+        await mockNoLegacyDocuments(page)
+        await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+        await page.setViewportSize(viewport)
+        await mockCustomerPage(page, newState({ currentVersion: null }), { customerType: 'COMPANY' })
+        await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
+        const card = page.getByTestId('customer-privacy-card')
+        await expect(card.getByText(enCustomers.privacy.reasons.noTemplate.COMPANY)).toBeVisible()
+        await expect(card.getByRole('link', { name: enCustomers.privacy.template.setUp })).toBeVisible()
+        await testInfo.attach(`privacy-no-business-template-en-${viewport.width}`, { body: await card.screenshot(), contentType: 'image/png' })
       })
 
       test('anti-criteria: the notice is shown as information, nothing is pre-selected', async ({ page }, testInfo) => {

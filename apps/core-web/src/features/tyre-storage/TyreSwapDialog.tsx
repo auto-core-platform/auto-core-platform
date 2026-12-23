@@ -122,6 +122,7 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
           </DialogFooter>
         </form>
       </DialogContent>
+      {swap.confirmDialog}
     </Dialog>
   )
 }

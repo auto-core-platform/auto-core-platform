@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { formatInvoiceNumber } from '@/lib/format'
+import { billingNoticeInvoices } from './billing-notice-invoices'
 
 /** Number, status and link per invoice. */
 export function InvoiceLinks({ invoices, showBearer }: { invoices: WorkshopInvoiceSummary[]; showBearer: boolean }) {
@@ -33,7 +34,9 @@ export function InvoiceLinks({ invoices, showBearer }: { invoices: WorkshopInvoi
 export function OrderInvoices({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const invoices = order.invoices ?? []
+  // AUT-4049: what the billing notice lists is not repeated here.
+  const noticed = new Set(billingNoticeInvoices(order).map((invoice) => invoice.id))
+  const invoices = (order.invoices ?? []).filter((invoice) => !noticed.has(invoice.id))
   if (invoices.length === 0 || !canOpenBackOfficeDetail(access)) return null
   return (
     <section aria-labelledby="order-invoices-title" className="rounded-xl border p-4" data-testid="order-invoices">

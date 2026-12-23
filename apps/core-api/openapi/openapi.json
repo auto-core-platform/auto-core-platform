@@ -4540,6 +4540,84 @@
         ]
       }
     },
+    "/api/customers/{id}/consent-texts": {
+      "get": {
+        "operationId": "CustomerConsentController_getConsentTexts",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentTextsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/customers/{id}/consent-grants": {
+      "post": {
+        "operationId": "CustomerConsentController_recordGrants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordConsentGrantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordConsentGrantsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
     "/api/public/consent-unsubscribe/{token}": {
       "post": {
         "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
@@ -12514,6 +12592,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/supplementary-billing": {
+      "post": {
+        "operationId": "WorkshopController_startSupplementaryBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementaryBillingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks": {
       "post": {
         "operationId": "WorkshopController_createTask",
@@ -19886,6 +19995,15 @@
             }
           },
           {
+            "name": "actionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types; only these are returned",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "agentId",
             "required": false,
             "in": "query",
@@ -19926,6 +20044,15 @@
             "required": false,
             "in": "query",
             "description": "Filter by entity type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeActionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types to leave out",
             "schema": {
               "type": "string"
             }
@@ -21238,10 +21365,19 @@
         "operationId": "LaborPackageController_applicable",
         "parameters": [
           {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of fitting packages to skip (next page).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Matches code or name.",
+            "description": "Every word matches code or name; an exact code comes first.",
             "schema": {
               "type": "string"
             }
@@ -28912,6 +29048,18 @@
               "minimum": 1,
               "type": "number"
             }
+          },
+          {
+            "name": "priceCheck",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "BELOW_COST",
+                "NO_MARKUP"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -33072,6 +33220,29 @@
           }
         },
         "summary": "Deterministic read-only supervision triage inbox",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
+    "/api/agent-supervision/summary": {
+      "get": {
+        "description": "Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.",
+        "operationId": "AgentSupervisionController_getSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSupervisionTriageSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open supervision entries of the active site",
         "tags": [
           "Agent Supervision"
         ]
@@ -39234,6 +39405,13 @@
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
           },
+          "suggestedVendorIds": {
+            "description": "Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "catalogItemBrandId": {
             "type": "number",
             "nullable": true,
@@ -39303,6 +39481,7 @@
           "scheduledStartAt",
           "catalogItemId",
           "suggestedUnitCost",
+          "suggestedVendorIds",
           "catalogItemBrandId",
           "catalogItemBrandName",
           "freeQuantity",
@@ -39501,14 +39680,14 @@
       "OrderRequisitionShortagesDto": {
         "type": "object",
         "properties": {
-          "vehicleMakeBrandId": {
-            "type": "number",
-            "description": "Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.",
-            "example": 1
-          },
           "vendorId": {
             "type": "string",
             "format": "uuid"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open draft purchase order of the same vendor and active site to extend. Omit to create a new order."
           },
           "items": {
             "type": "array",
@@ -41068,6 +41247,142 @@
           "occurred_at",
           "source",
           "revision"
+        ]
+      },
+      "ConsentTextDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "ConsentTextsResponseDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null when no privacy declaration is published."
+          },
+          "textVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentTextDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "textVersion",
+          "texts"
+        ]
+      },
+      "ConsentGrantPairDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "channel"
+        ]
+      },
+      "RecordConsentGrantsDto": {
+        "type": "object",
+        "properties": {
+          "controller_legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "number"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentGrantPairDto"
+            }
+          }
+        },
+        "required": [
+          "expected_revision",
+          "idempotency_key",
+          "template_version_id",
+          "grants"
+        ]
+      },
+      "RecordConsentGrantsResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "recorded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "revision",
+          "recorded"
         ]
       },
       "PushPlatform": {
@@ -51612,7 +51927,8 @@
           },
           "bookedHours": {
             "type": "number",
-            "example": 6.5
+            "example": 6.5,
+            "description": "Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours."
           },
           "freeHours": {
             "type": "number",
@@ -51620,7 +51936,12 @@
           },
           "isOverbooked": {
             "type": "boolean",
-            "description": "True when booked hours exceed capacity."
+            "description": "True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time."
+          },
+          "overloadHours": {
+            "type": "number",
+            "example": 0,
+            "description": "Labor hours that do not fit; 0 when not overbooked."
           },
           "orders": {
             "type": "array",
@@ -51635,6 +51956,7 @@
           "bookedHours",
           "freeHours",
           "isOverbooked",
+          "overloadHours",
           "orders"
         ]
       },
@@ -51691,7 +52013,8 @@
           },
           "bookedHours": {
             "type": "number",
-            "example": 6.5
+            "example": 6.5,
+            "description": "Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours."
           },
           "freeHours": {
             "type": "number",
@@ -51699,7 +52022,12 @@
           },
           "isOverbooked": {
             "type": "boolean",
-            "description": "True when booked hours exceed capacity."
+            "description": "True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time."
+          },
+          "overloadHours": {
+            "type": "number",
+            "example": 0,
+            "description": "Labor hours that do not fit; 0 when not overbooked."
           },
           "orders": {
             "type": "array",
@@ -51731,6 +52059,7 @@
           "bookedHours",
           "freeHours",
           "isOverbooked",
+          "overloadHours",
           "orders",
           "absence"
         ]
@@ -53672,6 +54001,14 @@
           "notes": {
             "type": "string"
           },
+          "expectedReportedIssue": {
+            "type": "string",
+            "description": "Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED."
+          },
+          "expectedNotes": {
+            "type": "string",
+            "description": "Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue."
+          },
           "overrideCustomerBlock": {
             "type": "boolean"
           },
@@ -54118,6 +54455,21 @@
           "requester"
         ]
       },
+      "WorkshopInvoiceCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "credit_number": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -54150,6 +54502,19 @@
               "GOODWILL",
               "INTERNAL"
             ]
+          },
+          "fully_credited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again."
+          },
+          "creditNotes": {
+            "description": "AUT-4049: finalized credit notes of this invoice.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopInvoiceCreditNoteDto"
+            }
           }
         },
         "required": [
@@ -54531,6 +54896,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
             }
+          },
+          "billedLineItemIds": {
+            "description": "AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "billing_round": {
+            "type": "number",
+            "description": "AUT-4049: raised when a full credit note or a supplementary billing reopened the order."
           },
           "loanerBooking": {
             "nullable": true,
@@ -54967,6 +55343,24 @@
             "description": "Staff message added to the cancellation email."
           }
         }
+      },
+      "SupplementaryBillingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
       },
       "CreateWorkshopTaskDto": {
         "type": "object",
@@ -61014,6 +61408,15 @@
               }
             ]
           },
+          "stand": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "DONE"
+            ],
+            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS."
+          },
           "work_order": {
             "nullable": true,
             "type": "object",
@@ -61042,6 +61445,7 @@
           "vehicle",
           "customer",
           "follow_up",
+          "stand",
           "work_order",
           "phone_consent_allowed"
         ]
@@ -63499,6 +63903,39 @@
           "amount_eur"
         ]
       },
+      "AgentProposalEstimateImpactDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "APPROVED"
+            ],
+            "description": "SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate."
+          },
+          "estimate_gross": {
+            "type": "string",
+            "example": "502.08",
+            "description": "Gross total of the estimate the customer has."
+          },
+          "new_gross": {
+            "type": "string",
+            "example": "723.24",
+            "description": "Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out)."
+          },
+          "over_threshold": {
+            "type": "boolean",
+            "description": "True when the new total exceeds an approved estimate by the overrun threshold."
+          }
+        },
+        "required": [
+          "status",
+          "estimate_gross",
+          "new_gross",
+          "over_threshold"
+        ]
+      },
       "AgentProposalWorkshopOrderSummaryDto": {
         "type": "object",
         "properties": {
@@ -63551,6 +63988,16 @@
           "is_locked": {
             "type": "boolean",
             "description": "True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected."
+          },
+          "estimate_impact": {
+            "nullable": true,
+            "description": "Set on list and detail reads with open line proposals when the customer has a sent or approved estimate.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalEstimateImpactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -63707,6 +64154,10 @@
                 "$ref": "#/components/schemas/AgentProposalWorkshopOrderSummaryDto"
               }
             ]
+          },
+          "duplicates_order_line": {
+            "type": "boolean",
+            "description": "True on list and detail reads when the order already holds a line with the same description or item number."
           },
           "subject_context": {
             "nullable": true,
@@ -64112,6 +64563,54 @@
           "rule_version"
         ]
       },
+      "AgentActionSubjectRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "Order number, customer name or vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AgentActionSubjectDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          }
+        }
+      },
       "AgentActionLogResponseDto": {
         "type": "object",
         "properties": {
@@ -64208,6 +64707,16 @@
           "revertedByLogId": {
             "type": "object",
             "nullable": true
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Order, customer or vehicle of the row (list endpoint only)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectDto"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -65665,7 +66174,7 @@
           },
           "hasMore": {
             "type": "boolean",
-            "description": "More matches exist; narrow with search."
+            "description": "More fitting packages exist; load them with offset."
           }
         },
         "required": [
@@ -74672,6 +75181,12 @@
           "flagged_jumps": {
             "type": "number"
           },
+          "price_below_cost": {
+            "type": "number"
+          },
+          "price_no_markup": {
+            "type": "number"
+          },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
@@ -75492,6 +76007,10 @@
           },
           "apply_failure_code": {
             "type": "string"
+          },
+          "undo_open": {
+            "type": "number",
+            "description": "Partially undone imports only: records the last undo run left in place."
           }
         },
         "required": [
@@ -75649,6 +76168,33 @@
           "blocked"
         ]
       },
+      "ImportUndoPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "currentCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "currentRetail": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousRetail": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentCost",
+          "currentRetail",
+          "previousCost",
+          "previousRetail"
+        ]
+      },
       "ImportUndoRowPreviewDto": {
         "type": "object",
         "properties": {
@@ -75688,6 +76234,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "priceChange": {
+            "description": "Supplier price lists only: prices now and after the undo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportUndoPriceChangeDto"
+              }
+            ]
           }
         },
         "required": [
@@ -75779,6 +76333,22 @@
               1,
               2,
               5
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "accept_all_price_losses": {
+            "type": "boolean",
+            "description": "Accept all rows priced below cost or without markup (price list and part imports)",
+            "example": true
+          },
+          "accepted_loss_row_numbers": {
+            "description": "Specific row numbers where a loss price is accepted",
+            "example": [
+              3,
+              4
             ],
             "type": "array",
             "items": {
@@ -76834,10 +77404,19 @@
           "setSource": {
             "type": "string",
             "enum": [
+              "ASSIGNED",
               "ORDER_LINK",
               "SEASON",
               "ALL_STORED"
             ]
+          },
+          "needsSetChoice": {
+            "type": "boolean",
+            "description": "Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified."
+          },
+          "setAssignable": {
+            "type": "boolean",
+            "description": "The order accepts an outgoing set assignment (customer job)."
           },
           "prepared": {
             "type": "boolean"
@@ -76857,6 +77436,8 @@
           "season",
           "dotWarning",
           "setSource",
+          "needsSetChoice",
+          "setAssignable",
           "prepared"
         ]
       },
@@ -77267,6 +77848,10 @@
                 "$ref": "#/components/schemas/TyreRimType"
               }
             ]
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
           }
         },
         "required": [
@@ -77375,6 +77960,10 @@
           },
           "workshopOrderId": {
             "type": "string"
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Check-out only: hands out this set although another one is assigned to workshopOrderId."
           },
           "employeeId": {
             "type": "string"
@@ -80903,6 +81492,23 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AgentSupervisionTriageSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Open inbox entries of the active site."
+          },
+          "expires_today_count": {
+            "type": "number",
+            "description": "Pending proposals among them that expire today (Europe/Vienna)."
+          }
+        },
+        "required": [
+          "count",
+          "expires_today_count"
         ]
       },
       "DecisionShadowSuggestionDto": {

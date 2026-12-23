@@ -57,7 +57,7 @@ const canRead = (access: Access | null | undefined) => can(access, 'customer.con
 
 /** Why a new signature request cannot be created now; `undefined` when it can. */
 function createBlockedReason(record: CustomerPrivacyRecord, t: TFunction<'customers'>): string | undefined {
-  if (!record.state.currentVersion) return t('privacy.reasons.noTemplate')
+  if (!record.state.currentVersion) return t(`privacy.reasons.noTemplate.${record.state.customerType}`)
   if (record.options?.connection === 'NONE') return t('privacy.reasons.noConnection')
   if (record.options?.connection === 'PAUSED') return t('privacy.reasons.paused')
   return undefined

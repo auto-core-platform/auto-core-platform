@@ -13,17 +13,37 @@ export const FOLLOW_UP_STAND_OPTIONS = ['ACTIVE', 'OPEN', 'IN_PROGRESS', 'DONE',
 
 type FollowUp = VehicleGewaehrleistungDueRow['follow_up']
 type WorkOrder = VehicleGewaehrleistungDueRow['work_order']
+type Stand = VehicleGewaehrleistungDueRow['stand']
 
 const day = (value: string) => formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
 
-/** "Stand" of one case: open without an entry, otherwise the stand of the latest entry (result, who, when, note). */
-export function FollowUpStandCell({ followUp, workOrder }: { followUp: FollowUp; workOrder: WorkOrder }) {
+/** Badge of a warranty case, whose stand the API decides: an agreed appointment that nobody booked is flagged (AUT-3663). */
+function CaseStandBadge({ stand, followUp }: { stand: Stand; followUp: FollowUp }) {
   const { t } = useTranslation('vehicles')
   const labels = useFollowUpLabels()
+  const missing = stand !== 'DONE' && followUp?.outcome === 'APPOINTMENT_BOOKED'
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <StatusBadge status={stand} label={labels.caseStand(stand, followUp?.outcome)} />
+      {missing ? <span className="font-medium text-destructive">{t('followUp.appointmentMissing')}</span> : null}
+    </div>
+  )
+}
+
+/** Badge of a case without a derived stand (estimate list): the stand of the latest entry, open without one. */
+function EntryStandBadge({ followUp }: { followUp: FollowUp }) {
+  const labels = useFollowUpLabels()
   const stand = followUp?.status ?? 'OPEN'
+  return <StatusBadge status={stand} label={labels.stand(stand)} />
+}
+
+/** "Stand" of one case, then the latest entry (result, who, when, note) and the work order. */
+export function FollowUpStandCell({ stand, followUp, workOrder }: { stand?: Stand; followUp: FollowUp; workOrder: WorkOrder }) {
+  const { t } = useTranslation('vehicles')
+  const labels = useFollowUpLabels()
   return (
     <div className="space-y-1 text-sm">
-      <StatusBadge status={stand} label={labels.stand(stand)} />
+      {stand ? <CaseStandBadge stand={stand} followUp={followUp} /> : <EntryStandBadge followUp={followUp} />}
       {followUp ? (
         <>
           <p>
@@ -77,7 +97,7 @@ export function FollowUpStandFilter({ value, onChange }: StandFilterProps) {
   )
 }
 
-type FollowUpRow = { followUp: FollowUp; workOrder: WorkOrder }
+type FollowUpRow = { stand: Stand; followUp: FollowUp; workOrder: WorkOrder }
 
 /** "Stand" column (full-width line on phones) with, given the permission, the button that opens the dialog. */
 export function buildFollowUpColumns<TRow extends FollowUpRow>({
@@ -97,7 +117,7 @@ export function buildFollowUpColumns<TRow extends FollowUpRow>({
     header: () => t('followUp.columns.stand'),
     cell: ({ row }) => (
       <div className="space-y-2">
-        <FollowUpStandCell followUp={row.original.followUp} workOrder={row.original.workOrder} />
+        <FollowUpStandCell stand={row.original.stand} followUp={row.original.followUp} workOrder={row.original.workOrder} />
         {canFollowUp ? (
           <div role="presentation" onClick={(event) => event.stopPropagation()}>
             <Button

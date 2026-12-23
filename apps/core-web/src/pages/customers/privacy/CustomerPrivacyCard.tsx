@@ -23,6 +23,7 @@ import { executeEntityAction, findEntityActionById } from '@/features/actions/en
 import { toast } from 'sonner'
 import { formatDateTime } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
+import { PrivacyTemplateNotice } from './PrivacyTemplateNotice'
 import { describePrivacyAttempt, notAppliedFields, notAppliedReason, privacyCardStatus, type PrivacyCardStatus } from './privacy-declaration-view'
 import { useCustomerPrivacyHandlers } from './use-customer-privacy-handlers'
 
@@ -194,6 +195,7 @@ function CustomerPrivacyCardBody({ customerId, state, options, access, handlesAc
           <RegistryActionRow {...rowProps} ids={SIGN_ACTIONS} />
           <RegistryActionRow {...rowProps} ids={REQUEST_ACTIONS} />
         </div>
+        <PrivacyTemplateNotice state={state} access={access} />
         <SignatureTabletDialog
           open={handlers.tabletOpen}
           options={options}

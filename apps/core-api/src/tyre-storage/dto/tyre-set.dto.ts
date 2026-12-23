@@ -322,6 +322,14 @@ export class TyreSetLocationActionDto {
   @IsUUID()
   workshopOrderId?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Check-out only: hands out this set although another one is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

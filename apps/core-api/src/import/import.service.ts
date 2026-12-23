@@ -53,6 +53,7 @@ import {
 } from './import-file.storage.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { IMPORT_LOGGER_CONTEXT } from './import.constants.js';
+import type { ImportPriceCheck } from './import-price-check.js';
 import { buildTemplateCsv } from './import.templates.js';
 import type { ImportJobOptions, ImportJobTotals } from './import.types.js';
 import { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
@@ -64,13 +65,22 @@ import { deleteImportJobUpload } from './import-upload-delete.util.js';
 function buildRowsWhere(
   tenantId: string,
   jobId: string,
-  query: { action?: ImportRowAction; hasErrors?: boolean },
+  query: {
+    action?: ImportRowAction;
+    hasErrors?: boolean;
+    priceCheck?: ImportPriceCheck;
+  },
 ): Prisma.ImportJobRowWhereInput {
   return {
     tenant_id: tenantId,
     import_job_id: jobId,
     ...(query.action ? { action: query.action } : {}),
     ...(query.hasErrors === true ? { action: ImportRowAction.ERROR } : {}),
+    ...(query.priceCheck
+      ? {
+          normalized_json: { path: ['price_check'], equals: query.priceCheck },
+        }
+      : {}),
   };
 }
 
@@ -238,6 +248,7 @@ export class ImportService {
       limit?: number;
       action?: ImportRowAction;
       hasErrors?: boolean;
+      priceCheck?: ImportPriceCheck;
     },
   ) {
     assertTenantAdmin(this.tenantContext);

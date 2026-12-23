@@ -1,5 +1,6 @@
 import {
   buildImportErrorReportCsv,
+  serializeImportJobListItem,
   serializeImportJob,
 } from './import-job.serializer.js';
 
@@ -146,6 +147,40 @@ describe('import error CSV', () => {
     expect(csv).toBe(
       '2;;;;Source ID;Die externe Nummer fehlt. Bitte ergänzen Sie die Nummer in dieser Zeile.;IMPORT_EXTERNAL_ID_REQUIRED\r\n',
     );
+  });
+});
+
+describe('import job list item undo_open', () => {
+  const list = (status: 'APPLIED' | 'PARTIALLY_UNDONE', options: object) =>
+    serializeImportJobListItem({
+      id: 'job-1',
+      entity_type: 'VEHICLE',
+      source_system: 'synthetic_erp',
+      file_name: 'vehicles.csv',
+      status,
+      options_json: options,
+      totals_json: {},
+      created_by: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      appliedAt: null,
+    });
+
+  it('reports the open records of a partially undone job', () => {
+    expect(list('PARTIALLY_UNDONE', { undo: { blocked: 2 } })).toHaveProperty(
+      'undo_open',
+      2,
+    );
+  });
+
+  it.each([
+    [
+      'an applied job after a fully blocked run',
+      'APPLIED' as const,
+      { undo: { blocked: 2 } },
+    ],
+    ['a released claim without an outcome', 'PARTIALLY_UNDONE' as const, {}],
+  ])('omits the count for %s', (_label, status, options) => {
+    expect(list(status, options)).not.toHaveProperty('undo_open');
   });
 });
 
