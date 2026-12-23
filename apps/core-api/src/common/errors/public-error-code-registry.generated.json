@@ -5083,6 +5083,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PHOTO_BUSY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_HEIC_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5092,6 +5100,10 @@
       "params": []
     },
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_UNREADABLE": {
       "public": true,
       "params": []
     },
