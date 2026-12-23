@@ -15,6 +15,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  // AUT-3909: intake values are changed on the order; the field shows both.
+  'WORKSHOP_ORDER_ODOMETER_LOWER',
+  'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
@@ -690,6 +693,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_APPROVAL_EXPIRED',
   'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
+  'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
   // Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes.
@@ -1671,6 +1675,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-3220: the tenant the user works in now; the web notice names it.
   TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
+  WORKSHOP_ORDER_ODOMETER_LOWER: ['lastOdometer'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
