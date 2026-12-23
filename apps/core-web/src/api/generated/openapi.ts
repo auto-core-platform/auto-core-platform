@@ -6867,6 +6867,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{vehicleId}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a recall or campaign to a vehicle */
+        post: operations["VehicleNoticeController_createCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/{vehicleId}/notices/{noticeId}": {
         parameters: {
             query?: never;
@@ -13266,6 +13283,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13384,6 +13403,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -13493,6 +13514,8 @@ export interface components {
             date: string;
             /** Format: date-time */
             due_date: string;
+            /** @description True when the due date was set by hand; otherwise it is computed from the issue day. */
+            due_date_manual?: boolean;
             /**
              * @description Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.
              * @example 2026-11-30T00:00:00.000Z
@@ -15270,6 +15293,11 @@ export interface components {
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Version of the order; send it back as `expectedUpdatedAt`.
+             */
+            updatedAt?: string;
         };
         SalesOrderPaginatedResponseDto: {
             data: components["schemas"]["SalesOrderResponseDto"][];
@@ -15311,6 +15339,11 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /**
+             * Format: date-time
+             * @description updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE.
+             */
+            expectedUpdatedAt?: string;
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -15659,7 +15692,7 @@ export interface components {
             /** @example 9.5 */
             capacityHours: number;
             /**
-             * @description Planned hours of all active orders that day, including orders without a bay.
+             * @description Planned hours of all open and finished orders that day, including orders without a bay. Cancelled orders do not count.
              * @example 6.5
              */
             bookedHours: number;
@@ -15716,7 +15749,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /**
              * @description ONLINE_HOLD: a verified online request holds the bay (orderId is the request id, orderNumber empty).
              * @enum {string}
@@ -15817,11 +15850,11 @@ export interface components {
             days: components["schemas"]["WorkshopCapacityDayDto"][];
             totals: components["schemas"]["WorkshopCapacityTotalsDto"];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
-            /** @description Active orders without a bay, one cell per day (no capacity of their own). */
+            /** @description Open and finished orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
             /** @description One row per mechanic of the site: hours from the work schedule, leave as absence. */
             mechanics: components["schemas"]["WorkshopCapacityMechanicDto"][];
-            /** @description Active orders without a mechanic, one cell per day (no capacity of their own). */
+            /** @description Open and finished orders without a mechanic, one cell per day (no capacity of their own). */
             unassignedMechanic: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
@@ -16275,11 +16308,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @enum {string} */
+        BoardInvoiceState: "NONE" | "DRAFT" | "OPEN" | "PAID";
         BoardCompletedOrderDto: {
             id: string;
             orderNumber: string;
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            invoiceState: components["schemas"]["BoardInvoiceState"];
             /**
              * Format: date-time
              * @description Last order update, used as the completion time.
@@ -16293,7 +16331,7 @@ export interface components {
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
-            /** @description Completed orders without a live invoice (ready for pickup); not assignable. */
+            /** @description Finished orders not handed over yet (ready for pickup); not assignable. */
             completed: components["schemas"]["BoardCompletedOrderDto"][];
         };
         AssignBoardDto: {
@@ -16466,12 +16504,18 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        WorkshopOrderBookingRequesterDto: {
+            name: string;
+            phone: string | null;
+        };
         WorkshopOrderOnlineBookingRequestDto: {
             /** Format: date-time */
             receivedAt: string;
             appointmentTypeName: string;
             message: string | null;
             vehicleLabel: string | null;
+            /** @description AUT-3778: name and number of the request when either differs from the order customer. */
+            requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
         };
         WorkshopInvoiceSummaryDto: {
             id: string;
@@ -16653,8 +16697,14 @@ export interface components {
             /** @enum {string} */
             resolutionSource: "origin" | "default" | "none";
         };
+        CancelWorkshopOrderCustomerNoticeDto: {
+            /** @description Address the confirmation was sent to. */
+            email: string;
+        };
         CancelWorkshopOrderPreviewResponseDto: {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+            /** @description Set when the order has a confirmed online booking and a future appointment. */
+            customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -16670,6 +16720,10 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            /** @description Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written. */
+            notifyCustomer?: boolean;
+            /** @description Staff message added to the cancellation email. */
+            customerMessage?: string;
         };
         CreateWorkshopTaskDto: {
             title: string;
@@ -20123,6 +20177,23 @@ export interface components {
             missing?: string[];
             candidates?: Record<string, never>[];
         };
+        VehicleExpectedValuesDto: {
+            make?: string;
+            model?: string;
+            year?: number;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
+            first_registration_date?: string | null;
+            co2_wltp_g_km?: number | null;
+            co2_nedc_g_km?: number | null;
+            typenschein_no?: string | null;
+            nova_class?: string | null;
+            emission_class?: string | null;
+            pickerl_annual?: boolean;
+            /** Format: uuid */
+            customer_id?: string | null;
+        };
         UpdateVehicleDto: {
             /**
              * Format: date
@@ -20157,6 +20228,7 @@ export interface components {
              * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
              */
             owner_valid_from?: string;
+            expected_values?: components["schemas"]["VehicleExpectedValuesDto"];
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -20374,6 +20446,14 @@ export interface components {
             type: components["schemas"]["VehicleNoticeManualType"];
             title: string;
             body?: string | null;
+        };
+        CreateVehicleCampaignDto: {
+            type: components["schemas"]["VehicleActionNoticeType"];
+            /** @description Campaign code of the manufacturer, once per vehicle. */
+            external_ref: string;
+            title: string;
+            /** Format: date */
+            due_date?: string | null;
         };
         UpdateVehicleNoticeDto: {
             title?: string;
@@ -22902,7 +22982,7 @@ export interface components {
              */
             accepted_row_numbers?: number[];
             /**
-             * @description Customer import rows to merge into the customer that already holds their email
+             * @description Customer or vendor import rows to merge into the record that already holds their email
              * @example [
              *       3
              *     ]
@@ -24144,6 +24224,8 @@ export interface components {
             vehicleLabel: string | null;
             appointmentTypeName: string;
             slotStartAt: string | null;
+            /** @description The start the customer asked for, when staff accepted with another one. */
+            requestedStartAt: string | null;
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED" | "EXPIRED";
             /** @enum {string|null} */
@@ -24174,6 +24256,8 @@ export interface components {
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
+            /** @description AUT-3778: overwrite the existing customer's phone with the requested one. Needs customer.update; ignored when attaching or creating a customer. */
+            savePhoneToCustomer?: boolean;
             /**
              * Format: uuid
              * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
@@ -38398,6 +38482,52 @@ export interface operations {
             };
             /** @description Role may not modify notices */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_createCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCampaignDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not create campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code already assigned to the vehicle */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

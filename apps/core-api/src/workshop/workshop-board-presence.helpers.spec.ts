@@ -168,6 +168,39 @@ describe('loadBoardPresence (AUT-1868)', () => {
     });
   });
 
+  it('AUT-3751: neither reads nor returns the kind of leave, for any caller', async () => {
+    for (const canReadAttendance of [true, false]) {
+      const prisma = build(
+        [],
+        [
+          {
+            employee_id: 'sick',
+            end_on: new Date('2026-12-12T00:00:00Z'),
+            leave_type: 'SICK',
+          },
+        ],
+      );
+      const result = await loadBoardPresence(
+        prisma as never,
+        't',
+        ['sick'],
+        today,
+        canReadAttendance,
+      );
+      expect(prisma.leaveRequest.findMany.mock.calls[0][0].select).toEqual({
+        employee_id: true,
+        end_on: true,
+        day_part: true,
+      });
+      expect(result.get('sick')).toEqual({
+        presenceStatus: BoardPresenceStatus.ON_LEAVE,
+        presentSince: null,
+        leaveUntil: '2026-12-12',
+        leaveDayPart: 'FULL',
+      });
+    }
+  });
+
   it('skips queries without mechanics', async () => {
     const prisma = build([], []);
     expect(

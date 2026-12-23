@@ -141,7 +141,7 @@ export async function executeIssueInvoice(
     tx,
     tenantId,
     initialInvoice,
-    initialInvoice.date,
+    null,
   );
   await snapshotCommit.lockInvoiceRow(tx, tenantId, invoiceId);
 

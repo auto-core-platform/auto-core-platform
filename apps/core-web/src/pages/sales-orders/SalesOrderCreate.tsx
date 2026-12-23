@@ -324,7 +324,9 @@ export function SalesOrderLinesCard({
   const discountTotal = calculateOrderDiscount(items)
 
   const [stock, setStock] = useState<Record<string, number>>({})
-  const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
+  const [addedSkus, setSkus] = useState<Record<string, string>>({})
+  // Stored part numbers follow the order: another person's new line brings its own.
+  const skus = { ...initialSkus, ...addedSkus }
 
   const addItem = (item: InventoryItem) => {
     setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))

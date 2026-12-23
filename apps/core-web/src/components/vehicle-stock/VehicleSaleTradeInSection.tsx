@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import {
   useRemoveVehicleSaleTradeIn,
   useUpsertVehicleSaleTradeIn,
@@ -211,6 +212,9 @@ export function VehicleSaleTradeInSection({
   const handleFieldChange = (field: keyof TradeInDraft) => (event: ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [field]: event.target.value }))
 
+  const handleNumberChange = (field: keyof TradeInDraft) => (value: string) =>
+    setDraft((current) => ({ ...current, [field]: value }))
+
   const validationMessage = result.status === 'invalid' ? result.message : null
   const invalidField = result.status === 'invalid' ? result.field : null
   const fieldErrorProps = (field: TradeInField) => ({
@@ -240,14 +244,12 @@ export function VehicleSaleTradeInSection({
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.allowanceLabel')}</span>
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
+          <NumberField
+            kind="amount"
             disabled={!canEdit}
             {...fieldErrorProps('allowance')}
             value={draft.allowance}
-            onChange={handleFieldChange('allowance')}
+            onValueChange={handleNumberChange('allowance')}
           />
         </label>
         <label className="space-y-1 text-sm">
@@ -264,17 +266,16 @@ export function VehicleSaleTradeInSection({
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.year')}</span>
-          <Input type="number" disabled={!canEdit} {...fieldErrorProps('year')} value={draft.year} onChange={handleFieldChange('year')} />
+          <NumberField kind="year" disabled={!canEdit} {...fieldErrorProps('year')} value={draft.year} onValueChange={handleNumberChange('year')} />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.mileage')}</span>
-          <Input
-            type="number"
-            min={0}
+          <NumberField
+            kind="integer"
             disabled={!canEdit}
             {...fieldErrorProps('mileage')}
             value={draft.mileage}
-            onChange={handleFieldChange('mileage')}
+            onValueChange={handleNumberChange('mileage')}
           />
         </label>
         <label className="space-y-1 text-sm">
