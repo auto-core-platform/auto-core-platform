@@ -14,6 +14,7 @@ import { attachPickerlDue } from '../src/vehicle/pickerl/attach-pickerl-due.js';
 import { computePickerlDue } from '../src/vehicle/pickerl/compute-pickerl-due.js';
 import { monthIndex } from '../src/vehicle/pickerl/pickerl-due-buckets.js';
 import { parseYearMonthString } from '../src/vehicle/pickerl/pickerl-date.util.js';
+import { KFG42_EFFECTIVE_DATE } from '../src/vehicle/pickerl/pickerl-rule-sets.js';
 import { VehiclePickerlBarrierService } from '../src/vehicle/vehicle-pickerl-barrier.service.js';
 import { VehiclePickerlDueService } from '../src/vehicle/vehicle-pickerl-due.service.js';
 import {
@@ -572,10 +573,9 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     expect(hit.total).toBe(1);
   });
 
-  it.each(['2027-05-18', '2027-05-19', '2028-01-31'])(
+  it.each(fixtureClocks)(
     'stores the computed due month of every vehicle on %s, per tenant (AUT-4238)',
-    async (day) => {
-      const onDate = new Date(`${day}T12:00:00.000Z`);
+    async (onDate) => {
       for (const tenant of [tenantId, otherTenantId]) {
         const vehicles = await runWithTenantContext(tenant, () =>
           prisma.vehicle.findMany({
@@ -592,7 +592,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
           // UNKNOWN has no due month; manual ambiguity picks between records of one day.
           if (!dueMonth || vehicle.pickerl_forced_unknown) return [];
           const stored =
-            onDate >= new Date('2027-05-19T00:00:00.000Z')
+            onDate >= new Date(KFG42_EFFECTIVE_DATE)
               ? vehicle.pickerl_due_idx_kfg42
               : vehicle.pickerl_due_idx_legacy;
           return stored === monthIndex(parseYearMonthString(dueMonth))
