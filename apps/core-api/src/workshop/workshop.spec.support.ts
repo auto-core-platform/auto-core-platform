@@ -104,6 +104,7 @@ export const mockPrisma = {
   },
   employee: {
     findFirst: jest.fn(),
+    findMany: jest.fn(),
   },
   tyreSet: {
     findMany: jest.fn(),
