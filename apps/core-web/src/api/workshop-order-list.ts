@@ -5,7 +5,13 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useScopeContextDigest, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { useCursorList, type CappedListCount } from './cursor-list'
 import { fetchCursorListCount } from './cursor-list-fetch'
-import { allViewWorkshopOrderQuery, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
+import {
+  allViewWorkshopOrderQuery,
+  resolveWorkshopOrderDays,
+  resolveWorkshopOrderQuickFilter,
+  WORKSHOP_ORDER_EXACT_FILTER_MAP,
+  type WorkshopOrderQuickFilter,
+} from './workshop-order-filters'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -77,10 +83,15 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
 }
 
 /**
- * AUT-4021: how many orders the "all" view holds for the current search; asked only while `enabled` (an empty
- * narrowed view). Undefined while loading or when the request fails: the list then keeps its plain empty state.
+ * AUT-4021: how many orders the "all" view holds for the current search; asked only while a narrowed view has
+ * loaded empty. Undefined while loading or when the request fails: the list then keeps its plain empty state.
  */
-export function useWorkshopOrderAllViewCount(rawQueryParams: DataTableQueryParams, enabled: boolean) {
+export function useWorkshopOrderAllViewCount(
+  rawQueryParams: DataTableQueryParams,
+  view: WorkshopOrderQuickFilter | undefined,
+  list: { orders: WorkshopOrder[] | undefined; tableProps: { isFetching: boolean } },
+) {
+  const enabled = view !== 'all' && list.orders?.length === 0 && !list.tableProps.isFetching
   const filters = workshopOrderListFilters(allViewWorkshopOrderQuery(rawQueryParams))
   const digest = useScopeContextDigest()
   const ready = useScopeContextReady()

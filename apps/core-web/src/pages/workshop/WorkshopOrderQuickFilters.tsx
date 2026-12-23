@@ -10,6 +10,7 @@ import {
   type WorkshopOrderQuickFilter,
 } from '@/api/workshop-order-filters'
 import type { CappedListCount } from '@/api/cursor-list'
+import { useWorkshopOrderAllViewCount } from '@/api/workshop-order-list'
 import { StatusQuickFilterToggle } from '@/components/data-table/data-table-status-quick-filters'
 import type { DataTableEmptyState } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -83,15 +84,17 @@ export function useWorkshopOrderQuickFilter(
   queryParams: DataTableQueryParams,
   setColumnFilters: SetColumnFilters,
   t: TFunction<'workshop'>,
+  list: Parameters<typeof useWorkshopOrderAllViewCount>[2],
 ) {
   const active = activeWorkshopOrderQuickFilter(queryParams.filters)
+  const allViewCount = useWorkshopOrderAllViewCount(queryParams, active, list)
   const select = (key: WorkshopOrderQuickFilter) =>
     setColumnFilters((previous) => {
       const others = previous.filter((filter) => filter.id !== 'status' && !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.id))
       return key === DEFAULT_WORKSHOP_ORDER_QUICK_FILTER ? others : [...others, { id: 'status', value: key }]
     })
   /** No empty state while the list failed: the table shows its error instead. */
-  const emptyState = (isError: boolean, createAction: ReactNode, allViewCount?: CappedListCount) => {
+  const emptyState = (isError: boolean, createAction: ReactNode) => {
     if (isError) return undefined
     if (active === 'all') return { message: t('orders.list.empty'), action: createAction }
     if (allViewCount?.count) return elsewhereEmptyState(t, active, allViewCount, () => select('all'))

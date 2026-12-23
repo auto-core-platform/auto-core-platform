@@ -12,7 +12,7 @@ import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIn
 import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { useWorkshopOrderAllViewCount, useWorkshopOrderListState } from '@/api/workshop-order-list'
+import { useWorkshopOrderListState } from '@/api/workshop-order-list'
 import { workshopKeys } from '@/api/workshop'
 import { DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS } from '@/features/dashboard-widgets/sources'
 import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
@@ -94,15 +94,11 @@ export default function WorkshopOrderList() {
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useWorkshopOrderListState(queryParams)
-  const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t)
+  const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
   const { openCreate, dialogProps } = useOrderCreateDialog()
-  const allViewCount = useWorkshopOrderAllViewCount(
-    queryParams,
-    quick.active !== 'all' && list.orders?.length === 0 && !list.tableProps.isFetching,
-  )
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
   const rowBehaviour = useWorkshopOrderListRowBehaviour(
     t,
@@ -128,7 +124,7 @@ export default function WorkshopOrderList() {
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
-        emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />, allViewCount)}
+        emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />
