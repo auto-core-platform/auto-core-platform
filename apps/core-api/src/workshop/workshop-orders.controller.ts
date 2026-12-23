@@ -123,6 +123,7 @@ export class WorkshopOrdersController {
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      readyForPickup: query.readyForPickup,
       matchExactNumber: query.matchExactNumber,
     });
   }

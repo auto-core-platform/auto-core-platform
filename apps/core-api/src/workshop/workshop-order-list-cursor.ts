@@ -28,6 +28,7 @@ export type WorkshopOrderCursorQuery = {
   pickupBefore?: string;
   estimateStates?: string;
   waitingTasks?: string;
+  readyForPickup?: string;
   matchExactNumber?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
@@ -84,6 +85,7 @@ export function workshopOrderListFilterContext(
     pickupBefore: query.pickupBefore ?? '',
     estimateStates: query.estimateStates ?? '',
     waitingTasks: query.waitingTasks ?? '',
+    readyForPickup: query.readyForPickup ?? '',
     matchExactNumber: query.matchExactNumber ?? '',
   };
 }

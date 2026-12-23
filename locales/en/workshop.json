@@ -1098,6 +1098,7 @@
         "open": "Open",
         "today": "Due today",
         "waiting": "Waiting (parts/customer)",
+        "pickup": "Ready for pickup",
         "ready": "Done – not invoiced",
         "all": "All"
       },

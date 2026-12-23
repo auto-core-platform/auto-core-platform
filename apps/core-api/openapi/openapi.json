@@ -11973,6 +11973,18 @@
             }
           },
           {
+            "name": "readyForPickup",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "scheduledBefore",
             "required": false,
             "in": "query",
@@ -12150,6 +12162,18 @@
             "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "readyForPickup",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {

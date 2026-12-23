@@ -74,6 +74,15 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     enum: ['true'],
     description:
+      'AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  readyForPickup?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
       'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.',
   })
   @IsOptional()

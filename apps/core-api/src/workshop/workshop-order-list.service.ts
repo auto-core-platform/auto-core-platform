@@ -88,6 +88,7 @@ export class WorkshopOrderListService {
       | 'pickupBefore'
       | 'estimateStates'
       | 'waitingTasks'
+      | 'readyForPickup'
       | 'matchExactNumber'
     >,
     scopeContextHeader: string | undefined,

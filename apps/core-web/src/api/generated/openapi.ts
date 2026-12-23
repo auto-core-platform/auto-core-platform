@@ -33069,6 +33069,8 @@ export interface operations {
                 pickupBefore?: string;
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
                 pickupFrom?: string;
+                /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
+                readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */
@@ -33149,6 +33151,8 @@ export interface operations {
                 pickupBefore?: string;
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
                 pickupFrom?: string;
+                /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
+                readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */
