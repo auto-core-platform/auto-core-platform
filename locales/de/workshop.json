@@ -865,6 +865,9 @@
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",
       "later": "Später",
+      "before": "Alt: {{slot}}",
+      "after": "Neu: {{slot}}",
+      "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",

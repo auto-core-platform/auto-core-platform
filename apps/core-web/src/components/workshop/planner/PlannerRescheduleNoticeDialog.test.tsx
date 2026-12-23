@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { PlannerRescheduleNoticeDialog } from './PlannerRescheduleNoticeDialog'
+import type { RescheduleNoticeTarget } from './planner-reschedule-notice'
 
 const mutateAsync = vi.fn()
 vi.mock('@/api/workshop-reschedule-notice', () => ({
@@ -13,10 +14,10 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const target = { orderId: 'order-1', orderNumber: 'WO-2026-0010', customerName: 'Susi Sorglos' }
 
-function renderDialog(onClose = vi.fn(), client = new QueryClient()) {
+function renderDialog(onClose = vi.fn(), client = new QueryClient(), shown: RescheduleNoticeTarget = target) {
   render(
     <QueryClientProvider client={client}>
-      <PlannerRescheduleNoticeDialog target={target} onClose={onClose} />
+      <PlannerRescheduleNoticeDialog target={shown} onClose={onClose} />
     </QueryClientProvider>,
   )
   return onClose
@@ -95,5 +96,38 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
 
     expect(onClose).toHaveBeenCalled()
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  const movedTarget = (undo: () => Promise<string | null>): RescheduleNoticeTarget => ({
+    ...target,
+    move: { previousLabel: 'Bay 1, old slot', nextLabel: 'Bay 2, new slot', undo, announce: vi.fn() },
+  })
+
+  it('AUT-4120: names old and new appointment and takes the move back without informing the customer', async () => {
+    const undo = vi.fn().mockResolvedValue(null)
+    const onClose = renderDialog(vi.fn(), new QueryClient(), movedTarget(undo))
+
+    expect(screen.getByTestId('planner-reschedule-notice-move')).toHaveTextContent(/Bay 1, old slot.*Bay 2, new slot/)
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-undo'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4120: stays open with the reason when the undo is refused', async () => {
+    const onClose = renderDialog(vi.fn(), new QueryClient(), movedTarget(vi.fn().mockResolvedValue('Slot is taken')))
+
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-undo'))
+
+    expect(await screen.findByTestId('planner-reschedule-notice-error')).toHaveTextContent('Slot is taken')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4120: offers no undo when the dialog was opened without a move', () => {
+    renderDialog()
+
+    expect(screen.queryByTestId('planner-reschedule-notice-undo')).toBeNull()
+    expect(screen.queryByTestId('planner-reschedule-notice-move')).toBeNull()
   })
 })

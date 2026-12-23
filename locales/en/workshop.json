@@ -865,6 +865,9 @@
       "phone": "I'll call",
       "notNeeded": "Not needed",
       "later": "Later",
+      "before": "Old: {{slot}}",
+      "after": "New: {{slot}}",
+      "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
         "EMAIL": "Email to the customer is being sent",
