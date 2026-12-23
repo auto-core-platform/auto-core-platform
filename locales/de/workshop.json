@@ -1197,6 +1197,8 @@
       "splitOff": "Getrennte Abrechnung ist aus: Der Kunde zahlt.",
       "billed": "Schon abgerechnet, nicht mehr änderbar.",
       "switched": "Zahlt jetzt: {{payer}}",
+      "payerInvoiced": "{{payer}}: Rechnung schon ausgestellt.",
+      "ownBearer": "Position mit eigenem Kostenträger, nicht umstellbar.",
       "switchFailed": "Kostenträger konnte nicht geändert werden",
       "warningTitle": "Antrag und Kostenträger prüfen",
       "issueOpen": "Antrag offen, zahlt: {{payer}}",

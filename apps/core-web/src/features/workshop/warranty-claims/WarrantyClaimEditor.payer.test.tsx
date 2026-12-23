@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { WorkshopOrder } from "@/api/types";
+import type { WorkshopOrder, WorkshopTask } from "@/api/types";
 import deEnums from "../../../../../../locales/de/enums.json";
 import { deWorkshop } from "@/test/de-workshop";
 import {
@@ -9,6 +9,7 @@ import {
   jsonResponse,
   payloadOf,
   renderEditor,
+  tasks,
   toastMock,
   useEditorMocks,
 } from "./WarrantyClaimEditor.testUtils";
@@ -76,6 +77,61 @@ describe("WarrantyClaimEditor: who pays after the decision (AUT-4204)", () => {
 
     expect(await screen.findByText(billing.billed)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
+  const customerIssued = [
+    { id: "inv-c", status: "ISSUED", cost_bearer: "CUSTOMER" },
+    { id: "inv-g", status: "DRAFT", cost_bearer: "GOODWILL" },
+  ] as WorkshopOrder["invoices"];
+  const invoicedReason = (name: string) => billing.payerInvoiced.replace("{{payer}}", name);
+  const tasksWith = (taskBearer: string, lineBearer?: string) =>
+    tasks.map((task) => ({
+      ...task,
+      cost_bearer: taskBearer,
+      lineItems: task.lineItems?.map((line) =>
+        line.id === "item-labor" && lineBearer ? { ...line, costBearer: lineBearer } : line,
+      ),
+    })) as WorkshopTask[];
+
+  it("does not offer an already invoiced customer after a rejection", async () => {
+    mockApi();
+    renderEditor(claimFixture({ type: "KULANZ", status: "REJECTED", decisionOutcome: "REJECTED" }), {
+      orderTasks: tasksWith("GOODWILL"),
+      invoices: customerIssued,
+    });
+
+    expect(await screen.findByText(invoicedReason(bearer.CUSTOMER))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: bearer.CUSTOMER })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: bearer.INTERNAL })).toBeInTheDocument();
+  });
+
+  it("does not offer an already invoiced warranty payer on approval", async () => {
+    mockApi();
+    renderEditor(approved(), {
+      invoices: [{ id: "inv-w", status: "ISSUED", cost_bearer: "WARRANTY" }] as WorkshopOrder["invoices"],
+    });
+
+    expect(await screen.findByText(invoicedReason(bearer.WARRANTY))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
+  it("shows a reason instead of the button for a claimed line with its own payer", async () => {
+    mockApi();
+    renderEditor(approved(), { orderTasks: tasksWith("CUSTOMER", "CUSTOMER") });
+
+    expect(await screen.findByText(billing.ownBearer)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
+  it("marks only the real payer of a line with its own payer after a rejection", async () => {
+    mockApi();
+    renderEditor(claimFixture({ status: "REJECTED", decisionOutcome: "REJECTED" }), {
+      orderTasks: tasksWith("CUSTOMER", "CUSTOMER"),
+    });
+
+    expect(await screen.findByRole("button", { name: bearer.CUSTOMER })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: bearer.INTERNAL })).not.toBeInTheDocument();
+    expect(screen.getByText(billing.ownBearer)).toBeInTheDocument();
   });
 
   it("says that the customer pays while split invoicing is off", async () => {

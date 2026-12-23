@@ -172,6 +172,26 @@ export function tasksToSwitch(tasks: readonly ClaimedTask[], payer: CostBearer):
   return tasks.filter((task) => task.lines.some((line) => !line.hasOwnBearer && line.payer !== payer))
 }
 
+/** True when every claimed line is billed to `payer` as things stand. */
+export function isPaidBy(tasks: readonly ClaimedTask[], payer: CostBearer): boolean {
+  return tasks.every((task) => task.lines.every((line) => line.payer === payer))
+}
+
+/**
+ * Why the claimed lines cannot all be moved to `payer`, or null. An issued invoice of that payer takes no more
+ * lines, so they would never be billed. A line with its own bearer does not follow its task.
+ */
+export function payerBlock(
+  invoices: BillingInvoices,
+  tasks: readonly ClaimedTask[],
+  payer: CostBearer,
+): 'invoiced' | 'ownBearer' | null {
+  if (isPaidBy(tasks, payer)) return null
+  if (invoicedBearers(invoices).has(payer)) return 'invoiced'
+  const stuck = tasks.some((task) => task.lines.some((line) => line.hasOwnBearer && line.payer !== payer))
+  return stuck ? 'ownBearer' : null
+}
+
 export function isAlreadyBilled(invoices: BillingInvoices, tasks: readonly ClaimedTask[]): boolean {
   const invoiced = invoicedBearers(invoices)
   return tasks.some((task) => task.lines.some((line) => invoiced.has(line.payer)))

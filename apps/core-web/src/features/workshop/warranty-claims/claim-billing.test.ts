@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { WarrantyClaim, WorkshopOrder, WorkshopTask } from '@/api/types'
-import { claimedTasks, claimOutcome, findClaimBillingIssues, payerOptions, tasksToSwitch } from './claim-billing'
+import {
+  claimedTasks,
+  claimOutcome,
+  findClaimBillingIssues,
+  payerBlock,
+  payerOptions,
+  tasksToSwitch,
+} from './claim-billing'
 
 function task(id: string, costBearer: string, lines: Array<Record<string, unknown>>): WorkshopTask {
   return {
@@ -112,6 +119,23 @@ describe('payer prompt data (AUT-4204)', () => {
     expect(tasksToSwitch(claimed, 'CUSTOMER')).toEqual([])
     // A line with its own bearer does not follow the task.
     expect(tasksToSwitch(claimedTasks(claim({ lineIds: ['own'] }), [mixed], true), 'WARRANTY')).toEqual([])
+  })
+
+  it('refuses a payer whose invoice has left the draft state', () => {
+    const claimed = claimedTasks(claim({}), [pumpTask('GOODWILL')], true)
+    const invoices = [
+      { id: 'inv-c', status: 'ISSUED', cost_bearer: 'CUSTOMER' },
+      { id: 'inv-g', status: 'DRAFT', cost_bearer: 'GOODWILL' },
+    ] as WorkshopOrder['invoices']
+    expect(payerBlock(invoices, claimed, 'CUSTOMER')).toBe('invoiced')
+    expect(payerBlock(invoices, claimed, 'INTERNAL')).toBeNull()
+    expect(payerBlock(invoices, claimed, 'GOODWILL')).toBeNull()
+  })
+
+  it('refuses a payer that a line with its own bearer cannot reach', () => {
+    const claimed = claimedTasks(claim({ lineIds: ['pump', 'own'] }), [mixed], true)
+    expect(payerBlock(undefined, claimed, 'WARRANTY')).toBe('ownBearer')
+    expect(payerBlock(undefined, claimedTasks(claim({ lineIds: ['own'] }), [mixed], true), 'INTERNAL')).toBeNull()
   })
 
   it('offers the claim bearer on approval and the alternatives on rejection', () => {

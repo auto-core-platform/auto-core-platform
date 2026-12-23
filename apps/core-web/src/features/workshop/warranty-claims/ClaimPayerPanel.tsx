@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { WarrantyClaim } from '@/api/types'
 import { PAYER_ACTIONS, warrantyClaimActionId } from '@/features/actions/warranty-claim-actions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { payerOptions, tasksToSwitch, type ClaimedTask } from './claim-billing'
+import { isPaidBy, payerOptions, type ClaimedTask } from './claim-billing'
 import type { useClaimPayer } from './use-claim-payer'
 import type { WarrantyClaimActionButtonProps } from './use-warranty-claim-actions'
 import { formatEur } from './warranty-claim-form'
@@ -37,12 +37,14 @@ function ClaimedTaskRow({ task }: { task: ClaimedTask }) {
 /** AUT-4204: after the decision, shows who pays the claimed tasks and offers the matching payer. */
 export function ClaimPayerPanel({ claim, payer, buttonProps }: ClaimPayerPanelProps) {
   const { t } = useTranslation(['workshop', 'enums'])
-  const { outcome, claimed, blockedReason, isSaving } = payer
+  const { outcome, claimed, blockedReason, payerBlockedReason, isSaving } = payer
   if (!outcome || claimed.length === 0) return null
 
   const isApproved = outcome === 'APPROVED'
   const options = payerOptions(claim.type, outcome)
   const matches = isApproved && claimed.every((task) => task.lines.every((line) => options.includes(line.payer)))
+  const offered = options.filter((option) => !payerBlockedReason(option))
+  const reasons = [...new Set(options.flatMap((option) => payerBlockedReason(option) ?? []))]
 
   return (
     <section
@@ -60,10 +62,17 @@ export function ClaimPayerPanel({ claim, payer, buttonProps }: ClaimPayerPanelPr
       </ul>
       {matches && <p className="text-muted-foreground">{t('workshop:warranty.billing.matches')}</p>}
       {!matches && blockedReason && <p className="text-warning">{blockedReason}</p>}
-      {!matches && !blockedReason && (
+      {!matches &&
+        !blockedReason &&
+        reasons.map((reason) => (
+          <p key={reason} className="text-warning">
+            {reason}
+          </p>
+        ))}
+      {!matches && !blockedReason && offered.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {options.map((option) => {
-            const current = tasksToSwitch(claimed, option).length === 0
+          {offered.map((option) => {
+            const current = isPaidBy(claimed, option)
             return (
               <RegistryActionByIdButton
                 key={option}

@@ -6,7 +6,7 @@ import { useFinanceSettings } from '@/api/useFinance'
 import { useUpdateWorkshopTask } from '@/api/workshop'
 import type { WarrantyClaimPageHandlers } from '@/features/actions/warranty-claim-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { claimedTasks, isAlreadyBilled, tasksToSwitch } from './claim-billing'
+import { claimedTasks, isAlreadyBilled, payerBlock, tasksToSwitch } from './claim-billing'
 
 type UseClaimPayerOptions = {
   orderId: string
@@ -32,6 +32,14 @@ export function useClaimPayer({ orderId, claim, tasks, invoices }: UseClaimPayer
     return split ? undefined : t('workshop:warranty.billing.splitOff')
   }
 
+  const payerBlockedReason = (payer: CostBearer, lines: typeof claimed) => {
+    const block = payerBlock(invoices, lines, payer)
+    if (block === 'invoiced') {
+      return t('workshop:warranty.billing.payerInvoiced', { payer: t(`enums:costBearer.${payer}`) })
+    }
+    return block === 'ownBearer' ? t('workshop:warranty.billing.ownBearer') : undefined
+  }
+
   const choose = async (payer: CostBearer) => {
     // Cmd+K can run this before the settings have arrived, so they are awaited here.
     const data = settings.data ?? (await settings.refetch()).data
@@ -41,7 +49,7 @@ export function useClaimPayer({ orderId, claim, tasks, invoices }: UseClaimPayer
     }
     const split = data.split_invoicing_enabled === true
     const current = claimedTasks(claim, tasks, split)
-    const blocked = blockedReasonFor(split, current)
+    const blocked = blockedReasonFor(split, current) ?? payerBlockedReason(payer, current)
     if (blocked) {
       toast.error(blocked)
       return
@@ -73,6 +81,7 @@ export function useClaimPayer({ orderId, claim, tasks, invoices }: UseClaimPayer
     outcome: settings.data ? outcome : null,
     claimed,
     blockedReason: blockedReasonFor(splitEnabled, claimed),
+    payerBlockedReason: (option: CostBearer) => payerBlockedReason(option, claimed),
     isSaving: updateTask.isPending,
     handlers,
   }

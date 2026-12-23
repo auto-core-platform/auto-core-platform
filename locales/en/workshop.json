@@ -1197,6 +1197,8 @@
       "splitOff": "Split invoicing is off: the customer pays.",
       "billed": "Already billed, cannot change.",
       "switched": "Now paid by: {{payer}}",
+      "payerInvoiced": "{{payer}}: already invoiced.",
+      "ownBearer": "A line has its own payer, cannot switch.",
       "switchFailed": "Could not change the payer",
       "warningTitle": "Check claim and payer",
       "issueOpen": "Claim open, paid by: {{payer}}",
