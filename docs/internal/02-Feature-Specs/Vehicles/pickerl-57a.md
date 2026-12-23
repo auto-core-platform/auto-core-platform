@@ -44,7 +44,8 @@ Retrieval date for WKO URLs: **2026-10-02**. The rule engine implements these ta
 | `m1-kfg42-tolerance` | From **2027-05-19**: tolerance **−4 / +0** months | Same WKO page |
 | `transition-2027-tolerance` | Due months **Jan–Oct 2027**: legacy **−1/+4** capped at end of **November 2027** (§132 Abs 37 Z 3 on WKO page) | Same WKO page |
 | `annual-vehicles` | Vehicles flagged `pickerl_annual` (AUT-3664): first due **Erstzulassung + 1 year**, then every year; **−3 / +0** months until 2027-05-18, **−4 / +0** from 2027-05-19; no 2027 transition. Without any record `OVERDUE` for 12 months, then `UNKNOWN` | [§57a Abs. 3 KFG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=57a); not reviewed by a lawyer |
-| `austauschplakette-punching` | Punching hint: **Erstzulassung + 4 years** without periodic inspection on file; else **last inspection + 2 years** | Same WKO page (§4) |
+| `austauschplakette-punching` | Punching hint: **Erstzulassung + 4 years** without a record; else **last inspection + 2 years**, at the latest **Erstzulassung + 10 years** (AUT-4238). Shown only if it runs longer than the old plaque, is not over, the plaque was issued before 2027-05-19, and no heavy defect (uncleared negative result) is open | Same WKO page (§4); [§ 132 Abs. 37 KFG](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=132&FassungVom=2027-05-19) |
+| `m1-kfg42-inspected` | Next plaque for an inspection from 2027-05-19 (AUT-4238): **+2 years**, at the latest **Erstzulassung + 10 years**, then yearly. The number of recorded inspections does not matter. The stored due month stays the old plaque's | [§ 57a Abs. 3 KFG ab 19.05.2027](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=57a&FassungVom=2027-05-19); not reviewed by a lawyer |
 
 ## Vehicle classes
 
