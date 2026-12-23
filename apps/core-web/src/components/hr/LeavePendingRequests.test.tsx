@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/hr', () => mocks)
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 

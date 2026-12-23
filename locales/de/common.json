@@ -125,6 +125,10 @@
       "countUnavailable": "Anzahl nicht verfügbar"
     }
   },
+  "siteScope": {
+    "all": "Alle Standorte",
+    "mine": "Meine Standorte"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
