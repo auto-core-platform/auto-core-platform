@@ -13,6 +13,7 @@ export function loanerFleetEmptyState(t: TFunction<'workshop'>, fleetError: bool
   if (fleetError) return undefined
   return {
     message: t('loaner.empty'),
+    resetLabel: t('loaner.resetSearch'),
     action: (
       <RegistryActionByIdButton
         {...buttonProps}

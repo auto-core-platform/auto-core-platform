@@ -294,7 +294,7 @@ export function ApprovalsTab({
 
       {/* Reject reason dialog */}
       <RejectProposalDialog
-        open={Boolean(rejectingProposal)}
+        proposal={rejectingProposal}
         onOpenChange={(open) => !open && setRejectingProposal(null)}
         onConfirm={handleConfirmReject}
         isPending={rejectMutation.isPending}

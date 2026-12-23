@@ -49,6 +49,7 @@ export function checkInMissingFields(input: {
 
 export type CheckInFooterReason =
   | { kind: 'next'; count: number }
+  | { kind: 'odometer' }
   | { kind: 'complete'; fields: CheckInMissingField[] }
   | { kind: 'offline' }
 
@@ -59,7 +60,9 @@ export function checkInFooterReason(input: {
   reviewing: boolean
   missingFields: CheckInMissingField[]
   online: boolean
+  odometerPending?: boolean
 }): CheckInFooterReason | null {
+  if (input.odometerPending) return { kind: 'odometer' }
   if (input.nextBlockedByChecklist) return { kind: 'next', count: input.requiredChecksOpen }
   if (!input.reviewing) return null
   if (!input.online) return { kind: 'offline' }

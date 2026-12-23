@@ -4,10 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MarginRulePreview } from "@/api/types";
 import * as marginRulesApi from "@/api/margin-rules";
-import {
-  MarginRulePreviewCard,
-  parseDecimalInput,
-} from "./MarginRulePreviewCard";
+import { MarginRulePreviewCard } from "./MarginRulePreviewCard";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/api/margin-rules", () => ({ usePreviewMarginRule: vi.fn() }));
@@ -41,10 +38,51 @@ describe("MarginRulePreviewCard", () => {
   });
   afterEach(cleanup);
 
-  it("parses comma and dot decimals", () => {
-    expect(parseDecimalInput("12,35")).toBe(12.35);
-    expect(parseDecimalInput("")).toBeNull();
-    expect(parseDecimalInput("abc")).toBeNull();
+  it("reads thousand dots in cost and RRP (AUT-3494)", () => {
+    renderCard();
+    fireEvent.change(screen.getByLabelText(copy.cost), {
+      target: { value: "1.200" },
+    });
+    fireEvent.change(screen.getByLabelText(copy.rrp), {
+      target: { value: "1.200,50" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    expect(mutate).toHaveBeenCalledWith(
+      { cost: 1200, rrp: 1200.5 },
+      expect.any(Object),
+    );
+  });
+
+  it("drops the empty-cost message once the cost is edited", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    fireEvent.change(screen.getByLabelText(copy.cost), {
+      target: { value: "abc" },
+    });
+    expect(screen.queryByText(copy.costInvalid)).not.toBeInTheDocument();
+  });
+
+  it("keeps the empty-cost message when the field is only left", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    fireEvent.blur(screen.getByLabelText(copy.cost));
+    expect(screen.getByText(copy.costInvalid)).toBeInTheDocument();
+  });
+
+  it("flags an unreadable RRP instead of dropping it", () => {
+    renderCard();
+    fireEvent.change(screen.getByLabelText(copy.cost), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText(copy.rrp), {
+      target: { value: "abc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: copy.submit }));
+    expect(screen.getByLabelText(copy.rrp)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it("sends the sample cost to the server", () => {

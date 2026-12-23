@@ -62,3 +62,11 @@ describe('checkInFooterReason', () => {
     expect(checkInFooterReason({ ...base, online: false })).toBeNull()
   })
 })
+
+describe('checkInFooterReason with unsaved km (AUT-3903)', () => {
+  it('names the km field while its text is not saved', () => {
+    expect(
+      checkInFooterReason({ nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: false, missingFields: [], odometerPending: true, online: false }),
+    ).toEqual({ kind: 'odometer' })
+  })
+})

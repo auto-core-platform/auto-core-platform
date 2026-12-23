@@ -249,6 +249,7 @@ describe('PurchaseReceiptService', () => {
       quantity: new Decimal(4),
       parts_reservations: staged.map((quantity_staged) => ({
         quantity_staged: new Decimal(quantity_staged),
+        quantity_consumed: new Decimal(0),
       })),
     },
   ];

@@ -26,6 +26,7 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
+import { sharedTaskPercent } from './shared-task-discount'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -337,7 +338,7 @@ export function CheckoutSummary({
                 </TableRow>
               )}
               {groupedCheckoutTasks.map(({ task, lines, netTotal }) => {
-                const taskDiscountPercent = taskDiscountOverrides[task.id] ?? ''
+                const taskDiscountPercent = taskDiscountOverrides[task.id] ?? sharedTaskPercent(lines)
                 const isExpanded = expandedTaskGroups[task.id] === true
                 return (
                   <Fragment key={task.id}>

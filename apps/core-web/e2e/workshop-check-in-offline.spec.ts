@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -91,13 +90,13 @@ test.describe('AUT-558: check-in offline draft', () => {
     await corePage.navigate(`/workshop/orders/${ORDER_ID}/check-in`)
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
 
-    const odometer = page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer })
+    const odometer = page.locator('#check-in-odometer')
     await odometer.fill('120500')
     await page.waitForTimeout(500)
 
     await page.reload()
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
-    await expect(odometer).toHaveValue('120500')
+    await expect(odometer).toHaveValue('120.500')
 
     serverReachable = true
     await context.setOffline(true)
@@ -201,6 +200,10 @@ test.describe('AUT-3901: check-in without network', () => {
       route.fulfill(json(200, { data: [] })),
     )
 
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/last-odometer'), (route) =>
+      route.fulfill(json(200, { odometer: null, recordedAt: null, orderNumber: null, source: null })),
+    )
+
     const errors: string[] = []
     await corePage.navigate(`/workshop/orders/${ORDER_ID}/check-in`)
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
@@ -217,7 +220,7 @@ test.describe('AUT-3901: check-in without network', () => {
     await context.setOffline(true)
     await expect(page.getByTestId('check-in-next')).toHaveAttribute('aria-disabled', 'true')
     await passAll.click()
-    await page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer }).fill('120500')
+    await page.locator('#check-in-odometer').fill('120500')
     await page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.keyCount }).fill('2')
     await page.getByTestId('check-in-next').click()
     await expect(page.getByTestId('check-in-step-condition')).toBeVisible({ timeout: 1000 })

@@ -223,6 +223,7 @@
     },
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
+    "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -798,7 +799,8 @@
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
         "window": "Ende muss nach dem Beginn liegen",
-        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen"
+        "collision": "Arbeitsplatz belegt: anderen Zeitraum wählen",
+        "checking": "Prüfung läuft noch"
       },
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
@@ -828,7 +830,13 @@
       "durationMinutes": "{{minutes}} min",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
       "unknownBayDescription": "Nicht an {{site}}. Anderen wählen oder Standort wechseln.",
-      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen."
+      "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen.",
+      "slotCheck": {
+        "loading": "Abwesenheit und Belegung werden geprüft …",
+        "error": "Abwesenheit und Belegung nicht geprüft.",
+        "tooLong": "Zeitraum zu lang: Abwesenheit und Belegung nicht geprüft.",
+        "retry": "Erneut prüfen"
+      }
     },
     "tyre": {
       "urgent": "Dringend",
@@ -865,6 +873,9 @@
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",
       "later": "Später",
+      "before": "Alt: {{slot}}",
+      "after": "Neu: {{slot}}",
+      "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",
@@ -949,6 +960,7 @@
         "staging": "Kommissionierung"
       },
       "progress": {
+        "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
@@ -1085,7 +1097,12 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
-      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
+      "emptyOpenElsewhere_one": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
+      "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
+      "showAll": "Alle anzeigen"
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1161,6 +1178,11 @@
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
       "closeClaim": "Antrag schließen",
+      "deleteDraft": "Entwurf löschen",
+      "deleteTitle": "Diesen Entwurf löschen?",
+      "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
+      "draftDeleted": "Entwurf gelöscht",
+      "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
       "claimTypeAria": "Antragstyp",
       "complaint": "Beanstandung",
@@ -1229,6 +1251,24 @@
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
+    "intakeValues": {
+      "edit": "Ändern",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "saveAnyway": "Trotzdem speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "invalid": "Ungültiger Wert",
+      "lower": "Kleiner als zuletzt ({{reading}})",
+      "history": {
+        "title": "Änderungsverlauf",
+        "empty": "Noch keine Änderungen",
+        "loading": "Lädt …",
+        "loadFailed": "Verlauf nicht geladen",
+        "retry": "Erneut laden",
+        "unknown": "Unbekannt"
+      }
+    },
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -1342,6 +1382,12 @@
     "sendEmail": "Per E-Mail senden",
     "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
+    "amount": "Version {{version}} · {{amount}} brutto",
+    "blocked": {
+      "invalidField": "Ungültiges Feld in den Positionen.",
+      "saving": "Positionen werden gespeichert…",
+      "goToField": "Zum Feld"
+    },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -1351,6 +1397,7 @@
       "ESTIMATE_EMAIL_INCOMPLETE": "Die Angaben für die E-Mail sind unvollständig. Bitte prüfen Sie Kunde und Fahrzeug.",
       "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Der Freigabe-Link kann derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
       "ESTIMATE_SEND_DISABLED": "Der Versand an Kunden ist derzeit deaktiviert.",
+      "ESTIMATE_TOTAL_CHANGED": "Die Summe hat sich geändert. Bitte Betrag prüfen und erneut senden.",
       "ESTIMATE_NOT_DRAFT": "Diese Version ist kein Entwurf mehr und kann nicht gesendet werden.",
       "ESTIMATE_NO_LINES": "Der Kostenvoranschlag braucht mindestens eine Arbeits- oder Teilezeile.",
       "ESTIMATE_CUSTOMER_REQUIRED": "Dem Auftrag ist noch kein Kunde zugeordnet.",
@@ -1860,6 +1907,7 @@
         "ESTIMATE_REACTION_MISMATCH": "Die Reaktion des Kunden passt nicht zur gewählten Entscheidung.",
         "ESTIMATE_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
         "ESTIMATE_DECISION_TIME_INVALID": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
+        "ESTIMATE_ORDER_CLOSED": "Der Auftrag ist storniert oder abgerechnet. Eine Entscheidung ist nicht mehr möglich.",
         "ESTIMATE_DECISION_CONFLICT": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
         "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
@@ -2009,6 +2057,7 @@
     "emptyAction": "Ersatzfahrzeug anlegen",
     "empty": "Noch keine Ersatzfahrzeuge vorhanden.",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
+    "resetSearch": "Suche zurücksetzen",
     "rowAria": "Ersatzfahrzeug {{name}}",
     "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
     "returnNotice": {
@@ -2409,7 +2458,23 @@
       "notANumber": "Zahl eingeben, z. B. 2,5",
       "tooManyDecimals": "Zu viele Nachkommastellen",
       "tooLarge": "Wert zu hoch"
-    }
+    },
+    "timeChoice": {
+      "several": "Zeit wählen",
+      "title": {
+        "SEVERAL_TIMES": "Mehrere Zeiten – bitte wählen",
+        "ENGINE_CODE_MISSING": "Motorcode fehlt – Zeit wählen"
+      },
+      "general": "Allgemeine Zeit",
+      "fromYear": "ab {{year}}",
+      "toYear": "bis {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Zeit: Fahrzeug",
+      "GENERAL": "Zeit: allgemein",
+      "CHOSEN": "Zeit: gewählt"
+    },
+    "addNeedsTime": "Erst eine Zeit wählen"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -2529,12 +2594,19 @@
     "waitingToStart": "Wartet auf Arbeitsbeginn"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Rabatt nicht gespeichert",
+      "body": "Beim Verlassen geht der Rabatt verloren.",
+      "stay": "Bleiben",
+      "discard": "Rabatt verwerfen"
+    },
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
     "toast": {
+      "discountSaveFailed": "Rabatt konnte nicht gespeichert werden",
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",
@@ -2560,8 +2632,11 @@
       "loading": "Ersatzwagen werden geladen…",
       "loadError": "Ersatzwagen konnten nicht geladen werden",
       "empty": "Keine Ersatzwagen vorhanden",
-      "listAria": "Ersatzwagen heute",
-      "today": "Heute",
+      "listAria": "Ersatzwagen",
+      "from": "Von",
+      "to": "Bis",
+      "fromTime": "Von Uhrzeit",
+      "toTime": "Bis Uhrzeit",
       "free": "Frei",
       "occupied": "Belegt",
       "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
@@ -2775,7 +2850,7 @@
     "odometer": "Kilometerstand",
     "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
-    "damageNotes": "Schäden / Notizen",
+    "damageNotes": "Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
     "signatureReturn": "Unterschrift Kunde (Rückgabe)",
     "bookingNotes": "Buchungsnotizen",
@@ -2791,9 +2866,21 @@
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
-    "licenceCheckedBy": "Ja, geprüft von {{name}}"
+    "licenceCheckedBy": "Ja, geprüft von {{name}}",
+    "knownDamages": "Bekannte Schäden",
+    "noKnownDamages": "Keine Schäden bekannt",
+    "newAtReturn": "Neu bei Rückgabe",
+    "noNewDamages": "Keine neuen Schäden",
+    "photos": "Schadensfotos",
+    "photoLoading": "Foto wird geladen …"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Letzter Stand nicht verfügbar",
+      "confirm": "Stand bestätigen",
+      "confirmPalette": "Kilometerstand bestätigen",
+      "nextBlocked": "Kilometerstand prüfen"
+    },
     "flowLabel": "Fahrzeugannahme",
     "pageTitle": "Annahme {{orderNumber}}",
     "pageTitleFallback": "Fahrzeugannahme",
@@ -3002,6 +3089,7 @@
       "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
       }
     },
@@ -3134,6 +3222,7 @@
     "warrantyApprove": "Genehmigung des Garantieantrags erfassen",
     "warrantyReject": "Ablehnung des Garantieantrags erfassen",
     "warrantyClose": "Garantieantrag schließen",
+    "warrantyDelete": "Garantieantrag-Entwurf löschen",
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",
@@ -3159,6 +3248,7 @@
     "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestAcceptSeparate": "Buchungsanfrage als eigenen Termin annehmen",
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
@@ -3374,6 +3464,7 @@
     "existingOrder": "Offener Auftrag {{orderNumber}}",
     "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
     "attach": "Zum Auftrag hinzufügen",
+    "acceptSeparate": "Als eigenen Termin annehmen",
     "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
     "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
     "slotRequested": "Wunschtermin",
@@ -3580,6 +3671,7 @@
     }
   },
   "handover": {
+    "nextStep": "Nächster Schritt",
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",
@@ -3716,5 +3808,37 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "extraWork": {
+    "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",
+    "declined": "Kunde hat die letzte Version abgelehnt",
+    "approved": "Freigegeben (brutto)",
+    "current": "Auftrag jetzt (brutto)",
+    "question": "Was wird verrechnet?",
+    "hintLabel": "Hinweis zur Mehrarbeit",
+    "info": "Abgelehnte Arbeit wird nie verrechnet, außer der Kunde hat danach zugestimmt. Neue Arbeiten brauchen immer eine Zustimmung. Wer den Kunden nicht sofort informiert, verliert den Anspruch auf die Mehrkosten.",
+    "modes": {
+      "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzen",
+      "CUSTOMER_AGREED": "Kunde wurde informiert und hat zugestimmt"
+    },
+    "name": "Name",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "channel": "Kanal",
+    "channels": {
+      "PHONE": "Telefon",
+      "IN_PERSON": "Persönlich",
+      "EMAIL": "E-Mail"
+    },
+    "amount": "Betrag (brutto, €)",
+    "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "failed": "Speichern fehlgeschlagen",
+    "warning": {
+      "overThreshold": "{{amount}} über der Freigabe",
+      "newWork": "Neue Arbeit ohne Zustimmung",
+      "action": "Kunden jetzt informieren"
+    }
   }
 }
