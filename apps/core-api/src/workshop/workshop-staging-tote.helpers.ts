@@ -3,11 +3,15 @@ import { LocationType, WorkshopOrderStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
-/** Statuses of a workshop order that keep its staging tote occupied. */
+/**
+ * Statuses of a workshop order that keep its staging tote occupied. A cancelled order only still has a tote
+ * while its box waits to go back to stock (AUT-4079).
+ */
 export const TOTE_OCCUPYING_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
+  WorkshopOrderStatus.CANCELLED,
 ];
 
 export const STAGING_TOTE_OCCUPIED_CODE = 'STAGING_TOTE_OCCUPIED';

@@ -12,6 +12,7 @@ import {
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
+  WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -33,6 +34,10 @@ import {
   pickToteMismatchError,
 } from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import {
+  isOrderPickableNow,
+  PICK_WRITE_ORDER_STATUSES,
+} from './workshop-pick-window.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
@@ -46,7 +51,6 @@ import {
   calculateStagedQuantitiesByLine,
   findFullyStagedLineIds,
   loadAndLockPickContext,
-  PICK_ELIGIBLE_ORDER_STATUSES,
   resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
 import type {
@@ -311,6 +315,36 @@ export class WorkshopPickPartsService {
     return suggestFreeTote(totes)?.id ?? null;
   }
 
+  /**
+   * "Zurück ins Lager" for a cancelled order: the box is empty again, so the order lets go of its tote.
+   * Stock was already booked back by the cancel. Repeating it is harmless.
+   */
+  async confirmBoxReturned(orderId: string) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Returning a staged box');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      select: { status: true },
+    });
+    if (!order) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    if (order.status !== WorkshopOrderStatus.CANCELLED) {
+      throw pickOrderNotEligibleError(order.status);
+    }
+    await this.prisma.workshopOrder.updateMany({
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopOrderStatus.CANCELLED,
+      },
+      data: { staging_location_id: null },
+    });
+    return { orderId };
+  }
+
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
     return this.executePick(
       orderId,
@@ -446,6 +480,7 @@ export class WorkshopPickPartsService {
         id: true,
         site_id: true,
         status: true,
+        scheduled_start_at: true,
         staging_location_id: true,
       },
     });
@@ -456,7 +491,7 @@ export class WorkshopPickPartsService {
     if (order.site_id !== siteId) {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
-    if (!PICK_ELIGIBLE_ORDER_STATUSES.includes(order.status)) {
+    if (!(await isOrderPickableNow(db, tenantId, siteId, order))) {
       throw pickOrderNotEligibleError(order.status);
     }
     if (
@@ -540,7 +575,8 @@ export class WorkshopPickPartsService {
         tenant_id: tenantId,
         id: orderId,
         site_id: siteId,
-        status: { in: PICK_ELIGIBLE_ORDER_STATUSES },
+        // The day window was checked before the pick; a reschedule in between only turns the row into "Zurück ins Lager".
+        status: { in: PICK_WRITE_ORDER_STATUSES },
         OR: [
           { staging_location_id: null },
           { staging_location_id: destinationLocationId },

@@ -4,7 +4,9 @@ import type {
 } from '@/api/types'
 import { i18n } from '@/lib/i18n'
 
+// SCHEDULED: planned up to the next working day (AUT-4079); the server decides the day window.
 export const PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES = new Set<WorkshopOrderStatus>([
+  'SCHEDULED',
   'INTAKE',
   'IN_PROGRESS',
 ])

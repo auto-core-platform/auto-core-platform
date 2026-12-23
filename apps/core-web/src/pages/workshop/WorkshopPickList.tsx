@@ -1,5 +1,6 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useMemo, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
@@ -21,6 +22,11 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { workshopPickBoxReturnedActionId } from '@/features/actions/workshop-pick-box-actions'
+import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
+import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
+import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
 
 interface WorkshopPickQueueRow {
   id: string
@@ -32,6 +38,8 @@ interface WorkshopPickQueueRow {
   neededFrom: string | null
   stagingProgress: PickStagingProgress
   stagingLocationId: string | null
+  stage: 'PLANNED' | 'RETURN' | null
+  cancelled: boolean
   pickProgress: { open: number; total: number }
 }
 
@@ -55,7 +63,10 @@ export default function WorkshopPickList() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, isLoading } = useWorkshopPickList(queryParams)
+  const { setPagination } = tableState
+  const [when, setWhen] = usePickQueueWhen(() => setPagination((current) => ({ ...current, pageIndex: 0 })))
+  const { data: responseData, isLoading } = useWorkshopPickList(queryParams, when)
+  const navigate = useNavigate()
 
   const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
   const { data: shortages } = useWorkshopPickShortages(pageOrderIds, can(access, 'workshop.parts.pick'))
@@ -74,10 +85,18 @@ export default function WorkshopPickList() {
         neededFrom: getPickNeededFrom(order),
         stagingProgress: getPickStagingProgress(order),
         stagingLocationId: order.stagingLocationId ?? null,
+        stage: order.pick_stage ?? null,
+        cancelled: order.status === 'CANCELLED',
         pickProgress: getPickProgress(order),
       }
     })
   }, [responseData])
+
+  const cancelledBoxes = useMemo(
+    () => rows.filter((row) => row.cancelled).map((row) => ({ orderId: row.id, orderNo: row.orderNo })),
+    [rows],
+  )
+  const boxReturn = usePickBoxReturn(cancelledBoxes)
 
   const columns: ColumnDef<WorkshopPickQueueRow>[] = [
     {
@@ -112,6 +131,21 @@ export default function WorkshopPickList() {
           hasShortage={shortageIds.has(row.original.id)}
           progress={row.original.stagingProgress}
           stagingLocationId={row.original.stagingLocationId}
+          stage={row.original.stage}
+          returnButton={
+            row.original.cancelled ? (
+              <RegistryActionByIdButton
+                definitions={[boxReturn.action]}
+                actionId={workshopPickBoxReturnedActionId(row.original.id)}
+                record={{}}
+                runContext={{ boxReturned: (orderId: string) => void boxReturn.boxReturned(orderId) }}
+                access={access}
+                label={t('pick.queue.stage.confirmReturn')}
+                loading={boxReturn.isPending}
+                className='min-h-11'
+              />
+            ) : undefined
+          }
         />
       ),
     },
@@ -194,6 +228,8 @@ export default function WorkshopPickList() {
 
       <WorkshopPartRequestsPanel />
 
+      <PickQueueWhenFilter value={when} onChange={setWhen} />
+
       <DataTable
         columns={columns}
         data={rows}
@@ -205,6 +241,11 @@ export default function WorkshopPickList() {
           // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
           onRowClick: canPick
             ? (row) => {
+                // A box to put back is handled on the order itself (return the staged parts there).
+                if (row.stage === 'RETURN') {
+                  navigate(`/workshop/orders/${row.id}`)
+                  return
+                }
                 setActiveOrderId(row.id)
                 setIsDrawerOpen(true)
               }

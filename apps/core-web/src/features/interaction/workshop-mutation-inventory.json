@@ -66,6 +66,12 @@
       "serverConfirmedReason": "Releasing an ordered part detaches purchase-order reservations; the server decides what is still unreceived."
     },
     {
+      "operationId": "workshop.pick-box.returned",
+      "owningHook": "useConfirmPickBoxReturned",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Frees a shared staging tote; the server decides whether the order still holds it."
+    },
+    {
       "operationId": "workshop.part-request.assign",
       "owningHook": "useAssignWorkshopPartRequest",
       "classification": "server-confirmed",

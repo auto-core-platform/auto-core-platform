@@ -137,6 +137,7 @@ export class WorkshopOrdersController {
       sortField: query.sortField,
       sortDirection: query.sortDirection,
       pickState: query.pickState,
+      when: query.when,
     });
   }
 
