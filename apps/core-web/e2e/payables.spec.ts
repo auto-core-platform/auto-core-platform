@@ -226,14 +226,34 @@ for (const width of [390, 1280]) {
     })
 
     test('"Zum Dashboard hinzufügen" adds the filtered payables list', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockPage(page, SUM_ROWS)
+      const saved: Array<Record<string, unknown>> = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => {
+        const isPost = route.request().method() === 'POST'
+        if (isPost) saved.push({ ...route.request().postDataJSON(), createdAt: new Date().toISOString() })
+        return route.fulfill({ status: isPost ? 201 : 200, contentType: 'application/json', body: JSON.stringify(isPost ? saved.at(-1) : { data: saved }) })
+      })
       await open(page, '/finance/payables?filter_due=overdue')
+      // The list writes its default sort into the URL shortly after load; the widget stores that URL.
+      await expect(page).toHaveURL(/sortField=due_date/)
       await page.getByRole('button', { name: deCommon.dashboard.addToDashboard }).click()
       const dialog = page.getByRole('dialog')
+      const created = page.waitForResponse((response) => response.url().endsWith('/api/dashboard-widgets') && response.request().method() === 'POST')
       await dialog.getByRole('button', { name: deCommon.dashboard.addToDashboard }).click()
+      expect((await created).status()).toBe(201)
 
+      expect(saved).toEqual([
+        expect.objectContaining({
+          sourceKey: 'purchase-bills',
+          href: '/purchase-bills?sortField=due_date&sortDirection=asc&filter_due=overdue&filter_status=POSTED',
+        }),
+      ])
+      await expect(dialog).toBeHidden()
       await expect(page.getByText(deCommon.dashboard.widgetAdded)).toBeVisible()
-      await attach(testInfo, `payables-add-to-dashboard-de-${width}`, page)
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`payables-add-to-dashboard-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
   })
 }
