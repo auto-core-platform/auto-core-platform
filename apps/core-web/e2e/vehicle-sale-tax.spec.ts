@@ -15,9 +15,6 @@ const WIDTHS = [1280, 375]
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-const attach = async (page: Page, info: import('@playwright/test').TestInfo, name: string) =>
-  info.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-
 const vehicle = {
   id: VEHICLE_ID, year: 2024, make: 'Volkswagen', model: 'Golf', vin: null, plate: null, color: null,
   stock_status: 'IN_STOCK', inventory_role: 'USED', mileage: null, cost_basis: '12400.00',
@@ -93,7 +90,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('disabled-reason')).toHaveText(p.tax.reasonBasis)
       await expect(receive).toBeDisabled()
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `purchase-tax-case-missing-de-${width}`)
+      await testInfo.attach(`purchase-tax-case-missing-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await page.getByLabel(new RegExp(`^${p.tax.basis}`)).selectOption('EU_TAX_FREE')
       await expect(page.getByTestId('disabled-reason')).toHaveText(p.tax.reasonInvoice)
@@ -101,7 +98,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('purchase-sale-scheme')).toContainText(tax.standard)
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await expect(receive).toBeEnabled()
-      await attach(page, testInfo, `purchase-tax-eu-standard-de-${width}`)
+      await testInfo.attach(`purchase-tax-eu-standard-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
 
@@ -117,7 +114,7 @@ for (const width of WIDTHS) {
       await expect(page.getByTestId('sale-preview-margin-vat')).toHaveCount(0)
       await expect(page.getByRole('button', { name: s.waiver.apply })).toHaveCount(0)
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `sale-standard-net-vat-gross-de-${width}`)
+      await testInfo.attach(`sale-standard-net-vat-gross-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 
     test('WHEN the margin scheme is waived THEN a warning asks first and the sale turns standard', async ({ page }, testInfo) => {
@@ -127,14 +124,14 @@ for (const width of WIDTHS) {
       await page.getByRole('button', { name: s.waiver.apply }).click()
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText(s.waiver.warning)
-      await attach(page, testInfo, `sale-margin-waiver-dialog-de-${width}`)
+      await testInfo.attach(`sale-margin-waiver-dialog-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(calls).toEqual([])
       await dialog.getByRole('button', { name: s.waiver.confirm }).click()
 
       await expect(page.getByRole('button', { name: s.waiver.revert })).toBeVisible()
       await expect(page.getByTestId('sale-preview-net')).toContainText('13.000,00')
       expect(calls).toEqual([{ waived: true }])
-      await attach(page, testInfo, `sale-margin-waived-de-${width}`)
+      await testInfo.attach(`sale-margin-waived-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 
     test('WHEN the purchase has no tax case THEN invoicing is disabled and links to the purchase', async ({ page }, testInfo) => {
@@ -145,7 +142,7 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('button', { name: s.finalizeInvoice })).toBeDisabled()
       await expect(page.getByRole('link', { name: s.taxUnconfirmedLink })).toHaveAttribute('href', '/vehicle-stock/purchases/purchase-1')
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `sale-tax-unconfirmed-de-${width}`)
+      await testInfo.attach(`sale-tax-unconfirmed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
 
     test('WHEN old stock has no tax case THEN the purchase page saves it', async ({ page }, testInfo) => {
@@ -170,7 +167,7 @@ for (const width of WIDTHS) {
       await expect(confirm).toBeDisabled()
       await page.getByLabel(new RegExp(`^${p.tax.basis}`)).selectOption('DEALER_MARGIN')
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `purchase-tax-confirm-old-stock-de-${width}`)
+      await testInfo.attach(`purchase-tax-confirm-old-stock-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       await confirm.click()
 
       await expect(confirm).toHaveCount(0)
@@ -188,7 +185,7 @@ test('WHEN the waiver is refused THEN the error is shown and the sale stays marg
 
   await expect(page.getByText('Dieses Fahrzeug ist nicht differenzbesteuert.')).toBeVisible()
   await expect(page.getByTestId('sale-preview-margin-vat')).toBeVisible()
-  await attach(page, testInfo, 'sale-margin-waiver-refused-de-1280')
+  await testInfo.attach('sale-margin-waiver-refused-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
 test('WHEN a demo car is in stock THEN "Verkaufen" is enabled', async ({ page }, testInfo) => {
@@ -199,7 +196,7 @@ test('WHEN a demo car is in stock THEN "Verkaufen" is enabled', async ({ page },
   await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
 
   await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.sell })).toBeEnabled()
-  await attach(page, testInfo, 'demo-detail-sell-enabled-de-1280')
+  await testInfo.attach('demo-detail-sell-enabled-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
 const totals = (count: number, margin: string, net: string) => ({
@@ -225,6 +222,6 @@ for (const [state, margin, standard] of [
     await expect(list.getByRole('listitem')).toHaveCount(2)
     await expect(list).toContainText(tax.margin)
     await expect(list).toContainText(tax.standard)
-    await attach(page, testInfo, `report-tax-type-totals-${state}-de-1280`)
+    await testInfo.attach(`report-tax-type-totals-${state}-de-1280`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 }
