@@ -106,11 +106,15 @@ describe('Labor operation import with a large catalog (e2e)', () => {
         (id, tenant_id, code, description, standard_aw, hourly_rate, make_brand_id, "updatedAt")
       SELECT gen_random_uuid(), ${tenantId}, 'EX-M' || n, 'Make operation ' || n, 1, 80, ${brand.id}::int, now()
       FROM generate_series(1, 100) AS n`;
+    // Fresh statistics: foreign key checks and cleanup must not scan the tenant per row.
+    await suite.basePrisma.$executeRaw`ANALYZE labor_operations`;
     await suite.basePrisma.$executeRaw`
       INSERT INTO labor_fitments
         (id, tenant_id, labor_operation_id, make, model, "updatedAt")
       SELECT gen_random_uuid(), tenant_id, id, 'Synthetic', 'Model One', now()
-      FROM labor_operations WHERE tenant_id = ${tenantId}`;
+      FROM labor_operations
+      WHERE tenant_id = ${tenantId}
+        AND code IN (SELECT 'CAT-' || n FROM generate_series(1, 500) AS n)`;
     await suite.basePrisma.$executeRaw`
       INSERT INTO external_id_mappings
         (id, tenant_id, entity_type, source_system, external_id, entity_id, first_seen_import_job_id)
@@ -242,6 +246,7 @@ describe('Labor package import with a large catalog (e2e)', () => {
       INSERT INTO labor_packages (id, tenant_id, code, name, "updatedAt")
       SELECT gen_random_uuid(), ${tenantId}, 'PKG-' || n, 'Package ' || n, now()
       FROM generate_series(1, ${CATALOG_SIZE}::int) AS n`;
+    await suite.basePrisma.$executeRaw`ANALYZE labor_packages`;
     await suite.basePrisma.$executeRaw`
       INSERT INTO labor_package_versions
         (id, tenant_id, package_id, version, valid_from, "updatedAt")
