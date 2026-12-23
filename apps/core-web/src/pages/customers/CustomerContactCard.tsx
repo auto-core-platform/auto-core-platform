@@ -20,6 +20,7 @@ import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlock
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNeeded'
 import { CustomerBillToField } from './CustomerBillToField'
+import { CustomerEmailConfirmation } from './CustomerEmailConfirmation'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 import { describeAddressFieldError } from './customer-address-error'
@@ -182,6 +183,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               emptyText={t('detail.empty.email')}
               ariaLabel={t('detail.aria.email')}
             />
+            <CustomerEmailConfirmation key={customer.id} customer={customer} />
           </div>
         </div>
         <div className='flex items-center gap-2'>

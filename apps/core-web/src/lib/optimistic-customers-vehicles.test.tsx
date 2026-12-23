@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
 import { customerKeys, useUpdateCustomer } from '@/api/customers'
+import { workshopKeys } from '@/api/workshop'
 import { usePatchVehicleStock, vehicleStockKeys } from '@/api/vehicle-stock'
 import { useUpdateVehicle, vehicleKeys } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -230,6 +231,21 @@ describe('server-confirmed edits never patch the cache', () => {
       email: 'old@example.test',
       contact_email_ok: true,
     })
+  })
+
+  it.each([
+    { name: 'e-mail confirmation', data: { contact_email_ok: true } },
+    { name: 'e-mail address', data: { email: 'new@example.test' } },
+  ])('refreshes the order detail before a customer $name save resolves (AUT-2834)', async ({ data }) => {
+    const client = seed(editCases[0]!)
+    client.setQueryData(workshopKeys.detail('wo-1'), { id: 'wo-1' })
+    const { result } = renderHook(() => useUpdateCustomer(), { wrapper: withClient(client) })
+
+    act(() => void result.current.mutateAsync({ id: 'rec-1', data }))
+    await settle()
+    await respond('/api/customers/rec-1', 200)
+
+    expect(client.getQueryState(workshopKeys.detail('wo-1'))?.isInvalidated).toBe(true)
   })
 
   it.each([

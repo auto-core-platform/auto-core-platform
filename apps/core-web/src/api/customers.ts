@@ -12,6 +12,7 @@ import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
+import { workshopKeys } from './workshop'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -217,8 +218,11 @@ export function useUpdateCustomer() {
         },
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
-            if (!isCustomerUpdateOptimisticEligible(variables)) {
-                queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            if (isCustomerUpdateOptimisticEligible(variables)) return
+            const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
+            // "Fertigmelden" reads address and confirmation from the order detail (AUT-2834); the save waits for both.
+            if ('email' in variables.data || 'contact_email_ok' in variables.data) {
+                return Promise.all([refreshed, queryClient.invalidateQueries({ queryKey: workshopKeys.details() })])
             }
         },
     })
