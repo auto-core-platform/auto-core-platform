@@ -40,10 +40,8 @@ import type {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
-import {
-  fleetListHolderFilter,
-  lockLoanerFleetRow,
-} from './loaner-fleet-holder.js';
+import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
   listLoanerVehicleDamages,
@@ -1640,7 +1638,7 @@ export class LoanerVehiclesService {
     tenantId: string,
     vehicleId: string,
   ): Promise<void> {
-    await lockLoanerFleetRow(tx, tenantId, vehicleId);
+    await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
     const current = await tx.vehicle.findFirst({
       where: { tenant_id: tenantId, id: vehicleId },
       select: { customer_id: true },

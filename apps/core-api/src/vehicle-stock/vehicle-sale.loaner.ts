@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
-import { lockLoanerFleetRow } from '../loaner-vehicles/loaner-fleet-holder.js';
 import { formatLoanerPeriodBound } from '../loaner-vehicles/loaner.errors.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 
 export const VEHICLE_SALE_ON_LOAN = 'VEHICLE_SALE_ON_LOAN';
 
@@ -11,7 +11,8 @@ export async function assertVehicleNotOnLoan(
   tenantId: string,
   vehicleId: string,
 ): Promise<void> {
-  await lockLoanerFleetRow(tx, tenantId, vehicleId);
+  // Same row lock as the hand-over, so a loan cannot start while the car is invoiced.
+  await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
   const loan = await tx.loanerBooking.findFirst({
     where: {
       tenant_id: tenantId,

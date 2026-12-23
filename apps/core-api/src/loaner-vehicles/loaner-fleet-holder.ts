@@ -21,12 +21,3 @@ export function fleetListHolderFilter(
     ],
   };
 }
-
-/** Row lock shared by hand-over and vehicle sale, so a loan cannot start while the car is invoiced. */
-export async function lockLoanerFleetRow(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  vehicleId: string,
-): Promise<void> {
-  await tx.$queryRaw`SELECT "id" FROM "loaner_vehicles" WHERE "tenant_id" = ${tenantId} AND "vehicle_id" = ${vehicleId} FOR UPDATE`;
-}

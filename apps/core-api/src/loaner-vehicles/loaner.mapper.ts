@@ -155,8 +155,7 @@ export function mapLoanerVehicle(
       : {}),
     // Sold or reassigned to a customer: retired from the fleet once it is no longer out (AUT-3982).
     active:
-      row.active &&
-      (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),
+      row.active && (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),
     prepareAfterReturn: row.prepare_after_return,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

@@ -21,6 +21,15 @@ export type VehicleSaleConfirmInput = {
   loanerReservations?: readonly VehicleLoanerBooking[]
 }
 
+function loanerReservationLines(t: TFunction<'vehicleStock'>, reservations: readonly VehicleLoanerBooking[] = []): string[] {
+  return reservations.map((booking) =>
+    t('sale.confirm.loanerReservation', {
+      name: loanerCustomerName(booking),
+      from: formatDateTime(booking.planned_from),
+    }),
+  )
+}
+
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
 export function buildVehicleSaleConfirmSummary(
   t: TFunction<'vehicleStock'>,
@@ -54,14 +63,7 @@ export function buildVehicleSaleConfirmSummary(
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
   }
-  for (const booking of input.loanerReservations ?? []) {
-    lines.push(
-      t('sale.confirm.loanerReservation', {
-        name: loanerCustomerName(booking),
-        from: formatDateTime(booking.planned_from),
-      }),
-    )
-  }
+  lines.push(...loanerReservationLines(t, input.loanerReservations))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')
 }
