@@ -452,6 +452,7 @@
   "IMPORT_JOB_EXPIRED": "Der Testlauf ist abgelaufen. Bitte laden Sie die Datei erneut hoch und führen Sie den Testlauf erneut aus.",
   "IMPORT_JOB_NOT_FOUND": "Der Import wurde nicht gefunden. Bitte öffnen Sie einen vorhandenen Import oder laden Sie die Datei erneut hoch.",
   "IMPORT_JOB_PURGED": "Die zwischengespeicherten Zeilen dieses Imports wurden gelöscht. Bitte laden Sie die Datei erneut hoch und führen Sie den Testlauf erneut aus.",
+  "IMPORT_JOB_UNDO_FAILED": "Der Import konnte nicht rückgängig gemacht werden. Es wurde nichts geändert.",
   "IMPORT_JOB_STALE": "Der Testlauf ist nicht mehr aktuell. Bitte führen Sie ihn erneut aus.",
   "IMPORT_LABOR_CODE_CONFLICT": "Die externe Nummer und der Arbeitscode gehören zu verschiedenen Arbeitsvorgängen. Bitte prüfen Sie beide Werte.",
   "IMPORT_LABOR_CODE_OTHER_MAKE": "Der Arbeitscode gehört bereits zu einer anderen Marke.",

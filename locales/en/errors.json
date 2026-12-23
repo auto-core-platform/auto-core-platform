@@ -443,6 +443,7 @@
     "IMPORT_JOB_NOT_UNDOABLE": "This import cannot be undone.",
     "IMPORT_JOB_PURGED": "The prepared import data was deleted. Upload the file again and run the dry-run again.",
     "IMPORT_JOB_STALE": "The dry-run is no longer current. Run it again.",
+    "IMPORT_JOB_UNDO_FAILED": "The import could not be undone. Nothing was changed.",
     "IMPORT_LABOR_CODE_CONFLICT": "The external ID and labor code refer to different labor operations. Check both values.",
     "IMPORT_LABOR_CODE_OTHER_MAKE": "The labor code already belongs to another make.",
     "IMPORT_LABOR_CODE_REQUIRED": "The labor code is missing. Enter a code for this row.",
