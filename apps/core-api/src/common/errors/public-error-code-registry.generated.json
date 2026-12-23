@@ -862,6 +862,19 @@
         "existingCustomerName"
       ]
     },
+    "CUSTOMER_ERASE_LOANER_OUT": {
+      "public": true,
+      "params": [
+        "plates",
+        "reservations"
+      ]
+    },
+    "CUSTOMER_ERASE_OPEN_RESERVATIONS": {
+      "public": true,
+      "params": [
+        "reservations"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -1896,6 +1909,15 @@
     "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": {
       "public": true,
       "params": []
+    },
+    "IMPORT_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": [
+        "row",
+        "sku",
+        "unit",
+        "quantity"
+      ]
     },
     "IMPORT_ROW_LIMIT_EXCEEDED": {
       "public": true,
@@ -4540,6 +4562,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_ALREADY_BILLED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_FEE_CHECK_IN_ONLY": {
       "public": true,
       "params": []
@@ -5327,6 +5353,23 @@
       "params": []
     },
     "WORKSHOP_DURATION_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_CONSENT_TIME": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "approvedGross",
+        "currentGross",
+        "declined"
+      ]
+    },
+    "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
       "public": true,
       "params": []
     },

@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { requestExtraWork } from '@/features/workshop/extra-work'
 import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { runAfterSave } from '@/components/document-save/runAfterSave'
 import { i18n } from '@/lib/i18n'
@@ -65,10 +66,14 @@ export function createWorkshopCheckoutEventHandlers(params: {
   }
   issueOverride?: CustomerBlockOverridePayload
   clearIssueOverride?: () => void
+  /** Rebuilds the draft once extra work that stopped the issue is settled (AUT-3871). */
+  regenerateDraft?: () => Promise<void>
   setExpandedTaskGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
   onReopenTask?: (taskId: string) => void
+  /** AUT-4046: stores the discounts after the next render. */
+  requestDiscountSave: () => void
 }) {
   const handleCheckoutAction = () => {
     if (params.isInvoicedWithLinkedInvoice && params.activeInvoiceId) {
@@ -91,6 +96,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       gate && {
         reason: reason || undefined,
         onNotApproved: (estimateNumber) => void gate.request({ orderId, estimateNumber, resume }),
+        retry: () => void createDraft(''),
       },
     )
     if (id) params.setCheckoutInvoiceIdOverride(id)
@@ -112,6 +118,12 @@ export function createWorkshopCheckoutEventHandlers(params: {
       override: override ?? params.issueOverride,
       onCustomerIncomplete: params.setIssueMissingFields,
       onNumberTaken: params.setIssueNumberTaken,
+      onExtraWork: (conflict) => {
+        const orderId = params.orderId
+        if (!orderId) return
+        params.setIsIssueConfirmOpen(false)
+        void requestExtraWork({ orderId, conflict, resume: () => void params.regenerateDraft?.() })
+      },
     })
     if (issued) params.clearIssueOverride?.()
     return issued
@@ -189,6 +201,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
         params.discountSeedFromInvoice,
       ),
     )
+    params.requestDiscountSave()
   }
 
   const handleLineDiscountValueChange = (rowKey: string, value: string) => {
@@ -251,6 +264,7 @@ export function buildWorkshopCheckoutChrome(params: {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
   issueBlocked?: boolean
   overrideKey?: string
+  onCommitDiscounts?: () => void
 }): { footerProps: CheckoutFooterProps } {
   const footerProps = buildCheckoutFooterProps({
     isCheckoutOpen: params.isCheckoutOpen,
@@ -285,6 +299,7 @@ export function buildWorkshopCheckoutChrome(params: {
     onIssueOverrideChange: params.onIssueOverrideChange,
     issueBlocked: params.issueBlocked,
     overrideKey: params.overrideKey,
+    onCommitDiscounts: params.onCommitDiscounts,
     onReopenTask: params.handlers.handleReopenTask,
     fixedTotals: fixedInvoiceTotals(params.fetchedInvoice),
   })

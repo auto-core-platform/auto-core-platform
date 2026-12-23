@@ -81,6 +81,9 @@ export function AllPagesCsvButton<TData extends object>({
   const session = useRef(0)
   const exportKey = JSON.stringify([table.getState().columnFilters, table.getState().globalFilter, table.getState().sorting, exportAllRows])
   useEffect(() => {
+    // The dropped export never reaches its `finally`, so the button is freed here (AUT-4023).
+    setIsExporting(false)
+    setExported(null)
     const current = session
     return () => {
       current.current += 1

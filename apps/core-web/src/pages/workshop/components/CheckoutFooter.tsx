@@ -36,9 +36,13 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   fixedTotals?: CheckoutFixedTotals | null;
   /** Set while the VAT rates could not be loaded (AUT-4343). */
   onRetryVatRates?: () => void;
+  /** AUT-4046: a discount field was left; store it on the draft. */
+  onCommitDiscounts?: () => void;
 }
 
-type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
+type FooterSummaryProps = CheckoutSummaryProps &
+  CheckoutActionBindingProps &
+  Pick<CheckoutFooterProps, 'onCommitDiscounts'>
 
 /** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
 function footerTotalLines(
@@ -110,7 +114,10 @@ function CheckoutPanel({
         onOpenTask={summaryProps.onReopenTask}
         actionBinding={summaryProps.actionBinding}
       />
-      <CheckoutSummary {...summaryProps} />
+      {/* Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts. */}
+      <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
+        <CheckoutSummary {...summaryProps} />
+      </div>
     </div>
   )
 }

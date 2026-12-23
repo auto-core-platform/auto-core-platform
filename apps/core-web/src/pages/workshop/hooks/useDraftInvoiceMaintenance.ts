@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
 import { useDiscardDraftInvoice, useRegenerateDraftInvoice } from '@/api/invoices'
+import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** The invoice the checkout works on: the order's, or the draft just created before the order refetch links it. */
@@ -28,13 +29,22 @@ function useDraftInvoiceMaintenance(
 
   const handleRegenerateDraft = useCallback(async () => {
     if (!invoiceId) return
-    try {
-      await regenerateAsync(invoiceId)
-      toast.success(t('checkout.toast.draftRegenerated'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('checkout.toast.draftRegenerateFailed')))
+    const run = async (): Promise<void> => {
+      try {
+        await regenerateAsync(invoiceId)
+        toast.success(t('checkout.toast.draftRegenerated'))
+      } catch (error: unknown) {
+        // AUT-3871: declined or unconfirmed extra work is asked about first, then the draft is rebuilt.
+        const conflict = orderId ? extraWorkConflictOf(error) : null
+        if (orderId && conflict) {
+          void requestExtraWork({ orderId, conflict, resume: () => void run() })
+          return
+        }
+        toast.error(getErrorMessage(error, t('checkout.toast.draftRegenerateFailed')))
+      }
     }
-  }, [invoiceId, regenerateAsync, t])
+    await run()
+  }, [invoiceId, orderId, regenerateAsync, t])
 
   const handleDiscardDraft = useCallback(async () => {
     if (!invoiceId) return

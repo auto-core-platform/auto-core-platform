@@ -440,6 +440,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.resolveExtraWork': op(
+    'workshop.overrun.notify',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopEstimateController.requestPdf': op(
     'workshop.estimate.pdf.generate',
     BACK_OFFICE,
@@ -645,6 +651,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'LoanerDriverRecordsController.list': op(
+    'loaner.driver_record.read',
+    ADMINS,
+    'tenant',
+  ),
+  'LoanerDriverRecordsController.setHold': op(
+    'loaner.driver_record.update',
+    ADMINS,
+    'tenant',
   ),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
@@ -878,6 +894,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.create': op('tyre.set.create', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'TyreStorageController.swap': op(
+    ['tyre.set.check_out', 'tyre.set.check_in', 'tyre.set.create'],
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.update': op('tyre.set.update', BACK_OFFICE, 'site'),
   'TyreStorageController.remove': op('tyre.set.delete', BACK_OFFICE, 'site', [
     'business_state',
