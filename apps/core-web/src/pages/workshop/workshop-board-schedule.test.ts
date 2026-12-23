@@ -25,6 +25,14 @@ describe('workshop-board-schedule', () => {
     expect(delay).toEqual({ kind: 'overdue', minutes: 30 })
   })
 
+  it.each(['COMPLETED', 'INVOICED'] as const)('never flags a %s order, however long ago its plan ended', (status) => {
+    const delay = getBoardScheduleDelay(
+      { status, scheduledStartAt: '2026-10-23T07:00:00.000Z', scheduledEndAt: '2026-10-23T09:00:00.000Z' },
+      NOW,
+    )
+    expect(delay).toBeNull()
+  })
+
   it('flags start missed for accepted (INTAKE) orders without end passed', () => {
     const delay = getBoardScheduleDelay(
       { status: 'INTAKE', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: null },

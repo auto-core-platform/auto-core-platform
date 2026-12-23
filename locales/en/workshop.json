@@ -865,6 +865,9 @@
       "phone": "I'll call",
       "notNeeded": "Not needed",
       "later": "Later",
+      "before": "Old: {{slot}}",
+      "after": "New: {{slot}}",
+      "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
         "EMAIL": "Email to the customer is being sent",
@@ -949,6 +952,7 @@
         "staging": "Picking"
       },
       "progress": {
+        "quantity": "{{picked}} of {{required}} staged",
         "done": "{{done}}/{{total}} staged",
         "shortage": "Shortage",
         "tote": "Tote {{code}}",
@@ -1229,6 +1233,24 @@
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
+    "intakeValues": {
+      "edit": "Change",
+      "add": "Add",
+      "save": "Save",
+      "saveAnyway": "Save anyway",
+      "clear": "Remove",
+      "saveFailed": "Saving failed",
+      "invalid": "Invalid value",
+      "lower": "Below the last reading ({{reading}})",
+      "history": {
+        "title": "Change history",
+        "empty": "No changes yet",
+        "loading": "Loading …",
+        "loadFailed": "History not loaded",
+        "retry": "Reload",
+        "unknown": "Unknown"
+      }
+    },
     "times": {
       "edit": "Change time",
       "invalid": "End must be after start",
@@ -2538,12 +2560,19 @@
     "waitingToStart": "Waiting for work to start"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Discount not saved",
+      "body": "Leaving loses the discount.",
+      "stay": "Stay",
+      "discard": "Discard discount"
+    },
     "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
     "toast": {
+      "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",
@@ -2569,8 +2598,11 @@
       "loading": "Loading loaners…",
       "loadError": "Could not load loaners",
       "empty": "No loaners available",
-      "listAria": "Loaners today",
-      "today": "Today",
+      "listAria": "Loaner cars",
+      "from": "From",
+      "to": "Until",
+      "fromTime": "From time",
+      "toTime": "Until time",
       "free": "Free",
       "occupied": "Booked",
       "pickHint": "Pick a free loaner, otherwise none is booked.",
@@ -3740,5 +3772,37 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "extraWork": {
+    "title": "Extra work not confirmed (estimate {{number}})",
+    "declined": "The customer declined the latest version",
+    "approved": "Approved (gross)",
+    "current": "Order now (gross)",
+    "question": "What gets invoiced?",
+    "hintLabel": "About extra work",
+    "info": "Declined work is never invoiced unless the customer agreed afterwards. New work always needs consent. Without telling the customer at once, the claim to the extra cost is lost.",
+    "modes": {
+      "LIMIT_TO_APPROVED": "Limit to the approved amount",
+      "CUSTOMER_AGREED": "Customer was informed and agreed"
+    },
+    "name": "Name",
+    "date": "Date",
+    "time": "Time",
+    "channel": "Channel",
+    "channels": {
+      "PHONE": "Phone",
+      "IN_PERSON": "In person",
+      "EMAIL": "Email"
+    },
+    "amount": "Amount (gross, €)",
+    "fieldsMissing": "Fill in name, date, time and amount",
+    "cancel": "Cancel",
+    "confirm": "Apply",
+    "failed": "Saving failed",
+    "warning": {
+      "overThreshold": "{{amount}} above approval",
+      "newWork": "New work without consent",
+      "action": "Inform the customer now"
+    }
   }
 }

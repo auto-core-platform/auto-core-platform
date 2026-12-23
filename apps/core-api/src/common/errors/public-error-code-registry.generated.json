@@ -862,6 +862,19 @@
         "existingCustomerName"
       ]
     },
+    "CUSTOMER_ERASE_LOANER_OUT": {
+      "public": true,
+      "params": [
+        "plates",
+        "reservations"
+      ]
+    },
+    "CUSTOMER_ERASE_OPEN_RESERVATIONS": {
+      "public": true,
+      "params": [
+        "reservations"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -4540,6 +4553,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_ALREADY_BILLED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_FEE_CHECK_IN_ONLY": {
       "public": true,
       "params": []
@@ -5330,6 +5347,23 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ESTIMATE_CONSENT_TIME": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "approvedGross",
+        "currentGross",
+        "declined"
+      ]
+    },
+    "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [
@@ -5439,6 +5473,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5454,6 +5492,12 @@
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_ODOMETER_LOWER": {
+      "public": true,
+      "params": [
+        "lastOdometer"
+      ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,

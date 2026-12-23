@@ -865,6 +865,9 @@
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",
       "later": "Später",
+      "before": "Alt: {{slot}}",
+      "after": "Neu: {{slot}}",
+      "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",
@@ -949,6 +952,7 @@
         "staging": "Kommissionierung"
       },
       "progress": {
+        "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
@@ -1229,6 +1233,24 @@
     },
     "callbackPhone": "Rückruf unter",
     "approvalLimit": "Freigabegrenze ohne Rückruf",
+    "intakeValues": {
+      "edit": "Ändern",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "saveAnyway": "Trotzdem speichern",
+      "clear": "Entfernen",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "invalid": "Ungültiger Wert",
+      "lower": "Kleiner als zuletzt ({{reading}})",
+      "history": {
+        "title": "Änderungsverlauf",
+        "empty": "Noch keine Änderungen",
+        "loading": "Lädt …",
+        "loadFailed": "Verlauf nicht geladen",
+        "retry": "Erneut laden",
+        "unknown": "Unbekannt"
+      }
+    },
     "times": {
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
@@ -2538,12 +2560,19 @@
     "waitingToStart": "Wartet auf Arbeitsbeginn"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Rabatt nicht gespeichert",
+      "body": "Beim Verlassen geht der Rabatt verloren.",
+      "stay": "Bleiben",
+      "discard": "Rabatt verwerfen"
+    },
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
     "toast": {
+      "discountSaveFailed": "Rabatt konnte nicht gespeichert werden",
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",
@@ -2569,8 +2598,11 @@
       "loading": "Ersatzwagen werden geladen…",
       "loadError": "Ersatzwagen konnten nicht geladen werden",
       "empty": "Keine Ersatzwagen vorhanden",
-      "listAria": "Ersatzwagen heute",
-      "today": "Heute",
+      "listAria": "Ersatzwagen",
+      "from": "Von",
+      "to": "Bis",
+      "fromTime": "Von Uhrzeit",
+      "toTime": "Bis Uhrzeit",
       "free": "Frei",
       "occupied": "Belegt",
       "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
@@ -3740,5 +3772,37 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "extraWork": {
+    "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",
+    "declined": "Kunde hat die letzte Version abgelehnt",
+    "approved": "Freigegeben (brutto)",
+    "current": "Auftrag jetzt (brutto)",
+    "question": "Was wird verrechnet?",
+    "hintLabel": "Hinweis zur Mehrarbeit",
+    "info": "Abgelehnte Arbeit wird nie verrechnet, außer der Kunde hat danach zugestimmt. Neue Arbeiten brauchen immer eine Zustimmung. Wer den Kunden nicht sofort informiert, verliert den Anspruch auf die Mehrkosten.",
+    "modes": {
+      "LIMIT_TO_APPROVED": "Auf den freigegebenen Betrag begrenzen",
+      "CUSTOMER_AGREED": "Kunde wurde informiert und hat zugestimmt"
+    },
+    "name": "Name",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "channel": "Kanal",
+    "channels": {
+      "PHONE": "Telefon",
+      "IN_PERSON": "Persönlich",
+      "EMAIL": "E-Mail"
+    },
+    "amount": "Betrag (brutto, €)",
+    "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "failed": "Speichern fehlgeschlagen",
+    "warning": {
+      "overThreshold": "{{amount}} über der Freigabe",
+      "newWork": "Neue Arbeit ohne Zustimmung",
+      "action": "Kunden jetzt informieren"
+    }
   }
 }

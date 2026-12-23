@@ -152,7 +152,7 @@ describe('EmployeeService', () => {
 
     expect(mockPrisma.employee.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', is_active: true },
-      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       skip: 0,
       take: 25,
     });

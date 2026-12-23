@@ -2719,7 +2719,8 @@ describe('Tyre storage (e2e)', () => {
         .set('Authorization', bearer())
         .send({})
         .expect(200);
-      await checkIn(true).expect(409);
+      const second = await checkIn(true).expect(409);
+      expect(second.body.code).toBe('TYRE_FEE_ALREADY_BILLED');
       expect(await feeLines()).toHaveLength(1);
       // Back in storage without a second fee: the set stays billed for this season.
       await checkIn(false).expect(200);
@@ -2730,6 +2731,75 @@ describe('Tyre storage (e2e)', () => {
         .get(TyreStorageClock)
         .setOverride(new Date(today.getTime() + 200 * 86_400_000));
       expect(await feeOpenIds()).toContain(setId);
+    });
+
+    it('AUT-4158: a save from before the fee gets the version conflict and keeps the fee line', async () => {
+      expect(
+        (
+          await putFee({
+            storageFeeCents: 3900,
+            storageFeeDescription: 'Einlagerung',
+          })
+        ).status,
+      ).toBe(200);
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+          odometer: 100,
+          fuel_level: 50,
+          tasks: { create: { tenant_id: tenantId, title: 'Radwechsel' } },
+        },
+        include: { tasks: true },
+      });
+      const task = order.tasks[0];
+      await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', bearer())
+        .send({
+          customerId,
+          vehicleId,
+          label: 'Stale editor set',
+          season: 'WINTER',
+          locationId: storageLocationId,
+          workshopOrderId: order.id,
+          billStorageFee: true,
+        })
+        .expect(201);
+      const saveLines = (expectedLineItemsVersion: number) =>
+        request(app.getHttpServer())
+          .patch(
+            `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`,
+          )
+          .set('Authorization', bearer())
+          .send({
+            expectedLineItemsVersion,
+            items: [
+              {
+                type: 'LABOR',
+                itemNo: 'AW',
+                description: 'Radwechsel',
+                qty: 1,
+                unitPrice: 20,
+              },
+            ],
+          });
+
+      const stale = await saveLines(0).expect(409);
+      expect(stale.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+      expect(
+        await tenantPrisma.workshopTaskLineItem.findMany({
+          where: { tenant_id: tenantId, workshop_task_id: task.id },
+          select: { item_no: true },
+        }),
+      ).toEqual([{ item_no: 'EINL' }]);
+      const after = await tenantPrisma.workshopTask.findFirstOrThrow({
+        where: { id: task.id, tenant_id: tenantId },
+        select: { line_items_version: true },
+      });
+      expect(after.line_items_version).toBe(1);
     });
 
     it('refuses to bill without a fee setting or an order (422) and writes nothing', async () => {

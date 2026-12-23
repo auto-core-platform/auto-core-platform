@@ -18,6 +18,7 @@ import {
 } from './workshop-estimate-lines.helpers.js';
 import {
   computeWorkshopEstimateOverrun,
+  DEFAULT_OVERRUN_THRESHOLD_PCT,
   type WorkshopEstimateOverrunWarning,
 } from './workshop-estimate-overrun.helpers.js';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
@@ -35,8 +36,6 @@ import {
   expireDueEstimateVersions,
   isDueForExpiry,
 } from './workshop-estimate-version-expiry.js';
-
-const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
 type ObservedOverrun = Awaited<
   ReturnType<WorkshopEstimateOverrunService['observe']>

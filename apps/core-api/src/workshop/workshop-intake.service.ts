@@ -35,6 +35,7 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
   executePickList,
@@ -197,6 +198,10 @@ export class WorkshopIntakeService {
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
     return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
+  }
+
+  async intakeChanges(id: string) {
+    return loadIntakeValueChanges(this.getServices(), id);
   }
 
   async findOne(id: string) {

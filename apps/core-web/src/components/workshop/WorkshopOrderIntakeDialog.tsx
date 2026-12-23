@@ -151,7 +151,6 @@ export function WorkshopOrderIntakeDialog({
   )
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
-  const loaner = useIntakeLoaner()
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
   // The callback number is prefilled from the customer the order will belong to (AUT-1962).
   const commitmentCustomerId = pickerlMode
@@ -161,6 +160,7 @@ export function WorkshopOrderIntakeDialog({
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
+  const loaner = useIntakeLoaner(commitments, decision)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
