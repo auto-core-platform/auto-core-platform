@@ -12,10 +12,11 @@ export const partsShortageKeys = {
 }
 
 /** Open part lines of workshop orders that no reservation covers yet, for parts staff. */
-export function usePartsShortages(enabled = true) {
+export function usePartsShortages(enabled = true, refetchInterval?: number) {
   return useQuery<PartsShortage[]>({
     queryKey: partsShortageKeys.all,
     enabled,
+    refetchInterval,
     queryFn: async () => {
       const response = await fetchWithAuth(`${REQUISITIONS_API}/shortages`)
       if (!response.ok) {

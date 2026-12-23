@@ -283,6 +283,35 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     expect((await shortages(fixture.authToken)).otherSiteStock).toEqual([]);
   });
 
+  it('counts only open lines of the own tenant and active site for the menu number (AUT-2783)', async () => {
+    const { prisma, lineId } = fixture;
+    const otherTenant = await createReservationFixture('parts-count-other');
+    createdTenants.push(otherTenant.tenant);
+    await createOtherSiteBin(fixture);
+    const otherSite = await prisma.site.findFirstOrThrow({
+      where: { name: 'Other site' },
+    });
+    const count = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${fixture.authToken}`)
+        .expect(200);
+      expect(response.body.meta.total).toBe(response.body.data.length);
+      return response.body.data.map(
+        (row: { workshopTaskLineItemId: string }) =>
+          row.workshopTaskLineItemId,
+      );
+    };
+
+    expect(await count()).toEqual([lineId]);
+
+    await prisma.workshopOrder.update({
+      where: { id: fixture.orderId },
+      data: { site_id: otherSite.id },
+    });
+    expect(await count()).toEqual([]);
+  });
+
   it('lists a free-text line without status, assigns an article and orders it', async () => {
     const freeText = await createReservationFixture('parts-free-text');
     createdTenants.push(freeText.tenant);

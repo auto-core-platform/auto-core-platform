@@ -115,6 +115,7 @@ export function getGlobalSearchQuickActionSections(
       icon: PackageSearch,
       label: i18n.t('nav:globalSearch.quickActions.orderShortages.label'),
       description: i18n.t('nav:globalSearch.quickActions.orderShortages.description'),
+      keywords: i18n.t('nav:navKeywords.partsDemand'),
       isAllowed: (access?: Access | null) => Boolean(access && canAny(access, ['parts.requisition.purchase'])),
     },
     {
