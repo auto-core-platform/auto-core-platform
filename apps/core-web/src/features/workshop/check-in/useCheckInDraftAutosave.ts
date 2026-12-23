@@ -21,7 +21,6 @@ import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
 import {
   createCheckInSendTurn,
-  isUnanswered,
   sendCheckInDraft,
   type CheckInSendTurn,
   type UnansweredDraft,
@@ -73,28 +72,19 @@ async function persistAfterFailure(persist: PersistDraft, snapshot: CheckInDraft
   }
 }
 
-/**
- * Marks the snapshot as on its way, so the hydration can tell its own write from a correction. It stays marked
- * when no answer came: the server may hold it (AUT-3901).
- */
+/** Marks the snapshot as on its way, so the hydration can tell its own write from a correction. */
 async function sendTracked<T>(
   inFlightRef: MutableRefObject<CheckInDraftSnapshot | null>,
   snapshot: CheckInDraftSnapshot,
   send: () => Promise<T>,
 ): Promise<T> {
-  const settle = () => {
+  inFlightRef.current = snapshot
+  try {
+    return await send()
+  } finally {
     if (inFlightRef.current === snapshot) {
       inFlightRef.current = null
     }
-  }
-  inFlightRef.current = snapshot
-  try {
-    const result = await send()
-    settle()
-    return result
-  } catch (error: unknown) {
-    if (!isUnanswered(error)) settle()
-    throw error
   }
 }
 
@@ -211,10 +201,17 @@ export function useCheckInDraftAutosave({
     )
   }, [])
 
-  /** The server took `sent`; a draft with links it could not take yet stays unsent on top of it. */
+  /**
+   * The server took `sent`. A draft with links it could not take yet, or one that a newer draft replaced while it
+   * was on its way (`superseded`), leaves something unsent on top of it.
+   */
   const rememberSaved = useCallback(
-    async (snapshot: CheckInDraftSnapshot, sent: CheckInDraftSnapshot, revision: number) => {
+    async (snapshot: CheckInDraftSnapshot, sent: CheckInDraftSnapshot, revision: number, superseded: boolean) => {
       acknowledgeSave({ revisionRef, lastSavedRef, seenValuesRef }, revision, sent)
+      if (superseded) {
+        unsentRef.current = { baseRevision: revision }
+        return
+      }
       if (sent !== snapshot) {
         unsentRef.current = { baseRevision: revision }
         await persistDraftLocallyRef.current?.(snapshot, true, true, revision)
@@ -253,10 +250,10 @@ export function useCheckInDraftAutosave({
           await persistDraftLocallyRef.current?.(snapshot, true, true, unsentRef.current.baseRevision)
           return
         }
-        if (result === 'superseded' || signal.aborted) {
+        if (result === 'superseded') {
           return
         }
-        await rememberSaved(snapshot, sent, result.revision)
+        await rememberSaved(snapshot, sent, result.revision, signal.aborted)
       } catch (error: unknown) {
         await persistAfterFailure(persistDraftLocallyRef.current, snapshot, unsentRef.current?.baseRevision)
         throw error
@@ -343,6 +340,7 @@ export function useCheckInDraftAutosave({
     draftRef,
     seenValuesRef,
     inFlightRef,
+    unansweredRef,
     onValuesConflict,
     onValuesMerged,
   })

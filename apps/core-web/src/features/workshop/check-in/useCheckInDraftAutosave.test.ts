@@ -377,4 +377,63 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
     expect(onRevisionConflict).not.toHaveBeenCalled()
     expect(result.current.draft?.odometer).toBe(88300)
   })
+
+  /** Types the km and starts the save without waiting for its answer. */
+  async function typeKm(hook: Awaited<ReturnType<typeof openDraft>>, odometer: number) {
+    act(() => hook.result.current.patchDraft({ odometer }))
+    let flushed: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      flushed = hook.result.current.flushBeforeNavigate()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    return { flushed }
+  }
+
+  const sentKm = () => sentBodies().map((body) => body.odometer)
+
+  it.each([
+    ['two lost saves with different km', 88200, 88300],
+    ['the km set back to the original after a lost save', 88200, 88000],
+  ])('keeps the draft without a conflict: %s', async (_name, first, second) => {
+    const hook = await openDraft()
+    mutateAsync.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await typeKm(hook, first)
+    await typeKm(hook, second)
+    expect(sentKm()).toEqual([first, second])
+    // The server holds the first save; the record is refetched before the retry.
+    hook.rerender({ record: { ...baseRecord, revision: 2, odometer: first } })
+
+    expect(hook.onRevisionConflict).not.toHaveBeenCalled()
+    expect(hook.result.current.draft?.odometer).toBe(second)
+  })
+
+  it('takes over a superseded save that succeeded and leaves the newer km unsaved on top', async () => {
+    const hook = await openDraft()
+    const answers: Array<() => void> = []
+    mutateAsync.mockImplementation(
+      ({ body }) =>
+        new Promise((resolve) => {
+          answers.push(() => resolve({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
+        }),
+    )
+
+    const first = await typeKm(hook, 88200)
+    const second = await typeKm(hook, 88300)
+    await act(async () => {
+      answers[0]()
+      await first.flushed
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    // The first save's record arrives while the newer one is still running.
+    hook.rerender({ record: { ...baseRecord, revision: 2, odometer: 88200 } })
+    expect(hook.onRevisionConflict).not.toHaveBeenCalled()
+    expect(hook.result.current.draft?.odometer).toBe(88300)
+
+    await act(async () => {
+      answers[1]()
+      await second.flushed
+    })
+    expect(sentBodies().at(-1)).toMatchObject({ odometer: 88300, expected_revision: 2 })
+  })
 })

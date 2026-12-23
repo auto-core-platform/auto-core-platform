@@ -140,6 +140,7 @@ export function reconcileVehicleValues({
   seen,
   draft,
   inFlight,
+  unanswered = [],
 }: {
   server: CheckInVehicleValues
   /** What the server held when the draft last agreed with it. */
@@ -147,12 +148,14 @@ export function reconcileVehicleValues({
   draft: CheckInVehicleValues
   /** The snapshot currently being saved: finding it on the server is our own write. */
   inFlight: CheckInVehicleValues | null
+  /** Snapshots sent without an answer: the server may hold any of them (AUT-3901). */
+  unanswered?: CheckInVehicleValues[]
 }): { taken: Partial<CheckInVehicleValues>; conflict: boolean } {
   const taken: Partial<CheckInVehicleValues> = {}
   let conflict = false
   for (const field of ['odometer', 'fuel_level'] as const) {
     const value = server[field]
-    if (value === seen[field] || value === inFlight?.[field]) continue
+    if (value === seen[field] || [inFlight, ...unanswered].some((own) => own?.[field] === value)) continue
     if (draft[field] === seen[field] || draft[field] === value) taken[field] = value
     else conflict = true
   }
