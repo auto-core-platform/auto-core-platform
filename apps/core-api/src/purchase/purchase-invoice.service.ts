@@ -13,6 +13,7 @@ import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
+import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
@@ -757,22 +758,10 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const ALLOWED_SORT_BY = [
-      'vendor_invoice_number',
-      'status',
-      'invoice_date',
-      'due_date',
-      'total_amount',
-      'createdAt',
-    ];
-
-    if (!ALLOWED_SORT_BY.includes(sortBy)) {
-      throw new BadRequestException(
-        `Invalid sortBy field: ${sortBy}. Allowed: ${ALLOWED_SORT_BY.join(', ')}`,
-      );
-    }
-
-    const normalizedOrder = order === 'desc' ? 'desc' : 'asc';
+    const orderBy = purchaseInvoiceOffsetOrderBy(
+      sortBy,
+      order === 'desc' ? 'desc' : 'asc',
+    );
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -789,7 +778,7 @@ export class PurchaseInvoiceService {
           vendor: true,
           payments: { where: { cancelled_at: null } },
         },
-        orderBy: { [sortBy]: normalizedOrder },
+        orderBy,
         skip,
         take: pageSize,
       }),

@@ -1159,6 +1159,7 @@
     "hr.self.clock.read",
     "hr.self.leave.read",
     "hr.self.read",
+    "invoice.pdf.generate",
     "invoice.read",
     "invoice.read.all_sites",
     "invoice.settlement.read",
