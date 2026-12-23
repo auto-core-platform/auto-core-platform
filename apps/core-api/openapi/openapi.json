@@ -53297,7 +53297,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "customerId": {
             "type": "string"
@@ -53336,8 +53337,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleListItemDto": {
@@ -68414,7 +68414,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "engine_code": {
             "type": "string",
@@ -68441,8 +68442,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleValuationResponseDto": {
