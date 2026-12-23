@@ -3,6 +3,13 @@
     "description": "Agent supervision active: proposed agent actions require supervisor approval before execution. “Human Only” actions must be performed manually.",
     "infoAria": "Show supervision mode note"
   },
+  "summary": {
+    "waiting_one": "{{count}} entry awaits a decision",
+    "waiting_other": "{{count}} entries await a decision",
+    "none": "No open entries",
+    "expiresToday_one": "{{count}} expires today",
+    "expiresToday_other": "{{count}} expire today"
+  },
   "header": {
     "title": "Agent Supervision"
   },
@@ -96,6 +103,15 @@
     "triageLoadError": "Could not load the supervision inbox. Retry or check your site access.",
     "proposalsLoadError": "Could not load pending proposal details. Other inbox items are still shown below.",
     "triagePageLoadError": "Could not load the next page of the supervision inbox.",
+    "impact": {
+      "sent": "Estimate {{estimate}} awaits customer · new {{next}} ({{delta}})",
+      "approved": "Estimate {{estimate}} approved · new {{next}} ({{delta}})",
+      "overThreshold": "Overrun: inform customer",
+      "duplicate": "Same line already on the order",
+      "newVersion": "Create new estimate version",
+      "notify": "Inform customer",
+      "followUp": "{{order}}: update estimate"
+    },
     "openRecord": "Open record",
     "opensInNewTab": "opens in new tab",
     "dueAt": "Due",

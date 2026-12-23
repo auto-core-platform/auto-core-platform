@@ -85,7 +85,6 @@ export function ApprovalsTab({
     refetch: refetchProposals,
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
 
-  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
   const localize = useReasonLocalizer()
 
@@ -93,6 +92,7 @@ export function ApprovalsTab({
     () => proposalsData?.data ?? [],
     [proposalsData?.data],
   )
+  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal(proposals)
   useProposalDecisionPalette(proposals, handleApprove, setRejectingProposal, handleComplete)
   const proposalById = useMemo(
     () => new Map(proposals.map((proposal) => [proposal.id, proposal])),
