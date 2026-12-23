@@ -1,6 +1,6 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { useFieldArray, useForm } from 'react-hook-form'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applySalesOrderLines } from './sales-order-apply-lines'
 import type { SalesOrderForm, SalesOrderItemForm } from './sales-order-form'
 
@@ -48,5 +48,48 @@ describe('applySalesOrderLines (AUT-3355)', () => {
 
     expect(items).toEqual(next)
     expect(after.slice(0, 3)).toEqual(before)
+  })
+})
+
+describe('applySalesOrderLines: the focused field', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  /** Applies the lines with a focused field and holds back the next frame until it is called. */
+  function applyWithFocusedField() {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    let run = () => {}
+    function Field() {
+      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'c', notes: '', items: current } })
+      const rows = useFieldArray({ control: form.control, name: 'items' })
+      run = () => applySalesOrderLines(form, rows, current)
+      return <input aria-label="price" defaultValue="111" />
+    }
+    render(<Field />)
+    const field = screen.getByLabelText<HTMLInputElement>('price')
+    field.focus()
+    act(() => run())
+    return { field, nextFrame: () => frames.forEach((frame) => frame(0)) }
+  }
+
+  it('WHEN the user types before the next frame THEN the text is not selected', () => {
+    const { field, nextFrame } = applyWithFocusedField()
+
+    fireEvent.input(field, { target: { value: '9,,' } })
+    nextFrame()
+
+    expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
+  })
+
+  it("WHEN the other person's value arrives in the field THEN it is selected", () => {
+    const { field, nextFrame } = applyWithFocusedField()
+
+    field.value = '12,00'
+    nextFrame()
+
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 5])
   })
 })

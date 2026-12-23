@@ -66,7 +66,13 @@ export function applySalesOrderLines(
   updateRows(form, rows, next)
   form.reset(form.getValues(), { keepValues: true })
   if (!input || !before) return
+  let typedSince = false
+  const onInput = () => {
+    typedSince = true
+  }
+  input.addEventListener('input', onInput)
   requestAnimationFrame(() => {
+    input.removeEventListener('input', onInput)
     if (!input.isConnected) return
     // Moving a row in the page can drop the focus; taking it back must not select the typed text.
     if (document.activeElement !== input) {
@@ -74,6 +80,7 @@ export function applySalesOrderLines(
       input.setSelectionRange(before.start, before.end)
     }
     // The other person's value arrived in this field: selected, so typing replaces it as after a tap.
-    if (input.value !== before.value) input.select()
+    // Not for text typed since then: the next key would replace it.
+    if (!typedSince && input.value !== before.value) input.select()
   })
 }
