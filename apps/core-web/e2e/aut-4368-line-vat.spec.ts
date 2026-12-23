@@ -85,6 +85,8 @@ for (const width of [375, 1280]) {
       const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-4368', status: 'COMPLETED', tasks: [task] })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (r) => r.fulfill(json(order)))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (r) => r.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (r) => r.fulfill(json(null)))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}`), (r) => r.fulfill(json(order.vehicle)))
       await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/drafts'), (r) =>
         r.fulfill({
           status: 400,

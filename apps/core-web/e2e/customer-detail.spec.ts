@@ -23,6 +23,10 @@ test.beforeEach(async ({ page }) => {
   await ensureDefaultScopeContextHandshake(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
+  // The invoices tab loads the customer's ledger rows.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25, totalCount: 0 } } }),
+  );
   await mockNoLegacyDocuments(page);
 });
 
