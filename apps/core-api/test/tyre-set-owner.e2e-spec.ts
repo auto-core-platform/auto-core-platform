@@ -168,7 +168,8 @@ describe('Tyre set owner after a holder change (e2e)', () => {
     await setRole('TECH');
     try {
       const row = await prepareRow(foreign);
-      expect(row.otherOwner).toMatchObject({ previousOwner: true });
+      expect(row.otherOwner).toEqual({ previousOwner: true });
+      expect(JSON.stringify(row)).not.toContain('Seller');
       expect(JSON.stringify(row)).not.toMatch(/@|\+43|phone|email/i);
     } finally {
       await setRole('OWNER');
@@ -208,6 +209,22 @@ describe('Tyre set owner after a holder change (e2e)', () => {
       previousOwnerName: 'Seller Test',
       newOwnerName: 'Buyer Test',
     });
+    await setRole('TECH');
+    try {
+      const read = await http()
+        .get(`/api/tyre-sets/${id}`)
+        .set(bearer())
+        .expect(200);
+      const change = read.body.events.find(
+        (event: { eventType: string }) => event.eventType === 'OWNER_CHANGED',
+      );
+      expect(change).toBeDefined();
+      expect(change).not.toHaveProperty('previousOwnerName');
+      expect(change).not.toHaveProperty('newOwnerName');
+      expect(JSON.stringify(read.body)).not.toMatch(/Seller|Buyer/);
+    } finally {
+      await setRole('OWNER');
+    }
     await checkOut(id, { workshopOrderId: orderId }).expect(200);
   });
 

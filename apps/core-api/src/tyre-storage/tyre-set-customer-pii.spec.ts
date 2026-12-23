@@ -163,6 +163,14 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
   });
 
   describe('TyreStorageService', () => {
+    const ownerChange = {
+      id: 'event-1',
+      event_type: 'OWNER_CHANGED',
+      occurred_at: new Date('2029-12-01T00:00:00Z'),
+      from_customer_id: 'cust-0',
+      to_customer_id: 'cust-1',
+    };
+
     function build(
       role: string,
       resolver?: PermissionResolver,
@@ -170,7 +178,7 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
     ) {
       const prisma = {
         tyreSet: {
-          findFirst: jest.fn().mockResolvedValue(row()),
+          findFirst: jest.fn().mockResolvedValue(rows[0]),
           findMany: jest.fn().mockResolvedValue(rows),
           count: jest.fn().mockResolvedValue(1),
         },
@@ -187,6 +195,12 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
         user: { findUnique: jest.fn().mockResolvedValue({ locale: 'de' }) },
         site: { findUnique: jest.fn().mockResolvedValue(null) },
         workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'cust-0', first_name: 'Vor', last_name: 'Besitzer' },
+            { id: 'cust-1', first_name: 'Test', last_name: 'Kunde' },
+          ]),
+        },
       } as never;
       return new TyreStorageService(
         prisma,
@@ -212,6 +226,21 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
         customerPhone: '+43 660 0000000',
         customerEmail: 'kunde@example.test',
       });
+    });
+
+    it('findOne names both owners of an owner change for readers only', async () => {
+      const changed = [{ ...row(), events: [ownerChange] }];
+      const reader = await build('SALES', undefined, changed).findOne('set-1');
+      expect(reader.events?.[0]).toMatchObject({
+        previousOwnerName: 'Vor Besitzer',
+        newOwnerName: 'Test Kunde',
+      });
+      const tech = await build('TECH', undefined, changed).findOne('set-1');
+      expect(tech.events?.[0]).toMatchObject({ eventType: 'OWNER_CHANGED' });
+      expect(tech.events?.[0]).not.toHaveProperty('previousOwnerName');
+      expect(tech.events?.[0]).not.toHaveProperty('newOwnerName');
+      expect(JSON.stringify(tech)).not.toContain('Vor Besitzer');
+      expectNoPii(tech);
     });
 
     it('findOne for a custom role without customer.read omits the fields', async () => {
