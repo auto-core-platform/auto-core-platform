@@ -19,6 +19,7 @@ export const CORE_API_CRON_JOB_NAMES = [
   'notification-outbox-recovery',
   'notification-outbox-body-purge',
   'online-booking-request-expiry',
+  'online-booking-request-retention',
   'push-device-cleanup',
   'registration-intake-byte-purge',
   'registration-intake-expiry',

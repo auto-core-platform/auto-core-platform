@@ -1,6 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { heightOf } from './utils/height-of'
+import { trackRequests } from './utils/settled-requests'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -786,7 +788,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       const slot = dialog.getByTestId('booking-request-slots').getByRole('radio')
       await expect(dialog.getByTestId('booking-request-slots')).toContainText('Bühne 2')
       await expectNoOverflow(page)
-      if (width === 375) expect((await slot.locator('xpath=ancestor::label').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      if (width === 375) await expect.poll(heightOf(slot.locator('xpath=ancestor::label'))).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, `booking-requests-reschedule-slots-de-${width}`)
 
       await slot.check()
@@ -850,18 +852,77 @@ test.describe('Booking requests (AUT-1153)', () => {
     })
   })
 
-  test('WHEN online booking is off THEN the nav entry is hidden and the page is not found', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: false })
+  test('AUT-3782: WHEN online booking is off THEN only the decided requests show and a Sperrvermerk can be set', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false, role: 'SALES' })
+    const mock = await mockRequests(page)
+    const decided = {
+      id: 'h-1',
+      customerName: 'Lena Huber',
+      email: 'lena@example.com',
+      plate: 'W 777 LH',
+      vehicleLabel: null,
+      appointmentTypeName: 'Service',
+      status: 'REJECTED',
+      reason: 'NO_CAPACITY',
+      slotStartAt: '2026-09-11T09:00:00.000Z',
+      requestedStartAt: null,
+      decidedAt: '2026-09-09T08:00:00.000Z',
+      orderId: null,
+      orderNumber: null,
+      attached: false,
+      decidedByName: 'Anna Berger',
+      anonymized: false,
+    }
+    let held = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [{ ...decided, retentionHold: held }], nextCursor: null, expiredThisWeek: 0 }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/h-1\/retention-hold$/), (route) => {
+      held = (route.request().postDataJSON() as { hold: boolean }).hold
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ requestId: 'h-1', retentionHold: held }) })
+    })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      held = false
+      await page.goto('/dashboard')
+      await expect(page.locator('a[href="/workshop/booking-requests"]')).toHaveCount(0)
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-history-card')
+      await expect(card).toContainText('Lena Huber')
+      await expect(page.getByRole('tab', { name: de.tabDone })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: de.tabOpen })).toHaveCount(0)
+      const add = card.getByRole('button', { name: de.holdAdd })
+      if (width === 375) await expectTapTarget(add)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-flag-off-de-${width}`)
+
+      await add.click()
+      await expect(card.getByText(de.holdBadge, { exact: true })).toBeVisible()
+      await expect(card.getByRole('button', { name: de.holdLift })).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `booking-requests-flag-off-hold-set-de-${width}`)
+    }
+    expect(mock.listCalls()).toBe(0)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('WHEN a role without the request permission opens the page with online booking off THEN it is not found', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false, role: 'ACCOUNTING' })
     await mockRequests(page)
 
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })
-      await page.goto('/dashboard')
-      await expect(page.locator('a[href="/workshop/booking-requests"]')).toHaveCount(0)
       await page.goto('/workshop/booking-requests')
       await expect(page.getByRole('heading', { name: deNav.routeTitles.notFound })).toBeVisible()
       await expectNoOverflow(page)
-      await attach(page, testInfo, `booking-requests-flag-off-de-${width}`)
+      await attach(page, testInfo, `booking-requests-flag-off-not-found-de-${width}`)
     }
   })
 
@@ -876,7 +937,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       await page.goto('/workshop/booking-requests')
       await expect(page.getByTestId('booking-request-card')).toHaveCount(2)
       const search = page.getByTestId('booking-requests-open-search')
-      if (width === 375) expect((await search.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      if (width === 375) await expect.poll(heightOf(search)).toBeGreaterThanOrEqual(44)
       await search.fill('il4wd1')
       await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
       await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')
@@ -897,6 +958,7 @@ test.describe('Booking requests (AUT-1153)', () => {
   test('WHEN Cmd+K finds an open request by plate THEN the hit opens the filtered page', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const errors = collectFlowErrors(page, BOOKING_FLOW_API)
+    const requestsSettled = trackRequests(page)
     await mockRequests(page, { items: [{ ...REQUEST, id: 'req-2', customerName: 'Anna Alpin', plate: 'IL-4WD1' }] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
       route.fulfill({
@@ -911,16 +973,21 @@ test.describe('Booking requests (AUT-1153)', () => {
 
     await test.step('Cmd+K reaches the booking requests page', async () => {
       for (const { width, height } of SIZES) {
+        await requestsSettled()
         await page.setViewportSize({ width, height })
         await page.goto('/dashboard')
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         await page.keyboard.press('ControlOrMeta+k')
         const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
         await expect(input).toBeVisible()
+        // Leaving the palette while the search still runs would cancel it.
+        const searched = page.waitForResponse(/\/api\/search\/stream/)
         await input.fill(deNav.modules.workshopBookingRequests)
+        await (await searched).finished()
         const option = page.getByRole('option', { name: new RegExp(deNav.modules.workshopBookingRequests) })
         await expect(option.first()).toBeVisible()
         await attach(page, testInfo, `booking-requests-cmdk-de-${width}`)
+        await requestsSettled()
         await option.first().click()
         await expect(page).toHaveURL(/\/workshop\/booking-requests/)
         await expect(page.getByTestId('booking-request-card')).toBeVisible()
@@ -929,6 +996,7 @@ test.describe('Booking requests (AUT-1153)', () => {
 
     await test.step('Cmd+K plate hit opens the filtered page', async () => {
       for (const { width, height } of SIZES) {
+        await requestsSettled()
         await page.setViewportSize({ width, height })
         await page.goto('/dashboard')
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
@@ -939,6 +1007,7 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expect(option).toBeVisible()
         await expect(page.getByText(deNav.globalSearch.groups.bookingRequest).first()).toBeVisible()
         await attach(page, testInfo, `booking-requests-cmdk-hit-de-${width}`)
+        await requestsSettled()
         await option.click()
         await expect(page).toHaveURL(/\/workshop\/booking-requests\?q=IL-4WD1/)
         await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')
@@ -953,6 +1022,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockRequests(page)
     const errors = collectFlowErrors(page, BOOKING_FLOW_API)
+    const requestsSettled = trackRequests(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-erika'), (route) =>
       route.fulfill({
         status: 200,
@@ -962,6 +1032,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     )
 
     for (const { width, height } of SIZES) {
+      await requestsSettled()
       await page.setViewportSize({ width, height })
       await page.goto('/customers/cust-erika')
       const hint = page.getByTestId('open-booking-requests-hint')
@@ -971,6 +1042,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-customer-hint-de-${width}`)
 
+      await requestsSettled()
       await hint.getByRole('link', { name: de.accept }).click()
       await expect(page).toHaveURL(/\/workshop\/booking-requests/)
       await expect(page.getByRole('dialog')).toBeVisible()

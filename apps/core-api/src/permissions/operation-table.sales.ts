@@ -209,6 +209,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  // AUT-3319: admins only; a sales member's payment grant (AUT-3326) collects but never reverses.
+  'SettlementController.reverseExternalSettlement': op(
+    'fiscal_receipt.cancel',
+    ADMINS,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.recordTransferPayment': op(
     'invoice.transfer.record',
     ADMINS_ACCOUNTING,
