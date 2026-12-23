@@ -87,6 +87,7 @@ VALUES
   ('customers'),
   ('document_brand_assets'),
   ('employee_leave_balances'),
+  ('employee_productivity'),
   ('inspection_catalogue_entries'),
   ('inspection_template_items'),
   ('labor_operations'),
@@ -396,6 +397,8 @@ VALUES
   ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('employee_productivity', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('employee_productivity', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_work_schedule_days', 'employee_work_schedules', 'tenant_id,schedule_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('employee_work_schedule_days', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_work_schedules', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1494,6 +1497,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_template_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_catalogue_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."employee_productivity"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employee_leave_balances"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

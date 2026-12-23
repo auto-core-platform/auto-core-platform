@@ -404,6 +404,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseBillRemoveLine: 'purchaseBill.removeLine',
   salesOrderFinishCreate: 'salesOrder.finishCreate',
   salesOrderRemoveLine: 'salesOrder.removeLine',
+  salesOrderRetrySave: 'salesOrder.retrySave',
   salesOrderSaveOwnChanges: 'salesOrder.saveOwnChanges',
   agentProposalApprove: 'agentProposal.approve',
   agentProposalReject: 'agentProposal.reject',
