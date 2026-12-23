@@ -1,11 +1,14 @@
 -- AUT-4159: remember which work order line carries a set's storage fee.
 ALTER TABLE "tyre_sets" ADD COLUMN "storage_fee_line_item_id" TEXT;
 
-CREATE INDEX "tyre_sets_storage_fee_line_item_id_idx" ON "tyre_sets"("storage_fee_line_item_id");
+CREATE INDEX "tyre_sets_tenant_id_storage_fee_line_item_id_idx" ON "tyre_sets"("tenant_id", "storage_fee_line_item_id");
 
-ALTER TABLE "tyre_sets" ADD CONSTRAINT "tyre_sets_storage_fee_line_item_id_fkey"
-  FOREIGN KEY ("storage_fee_line_item_id") REFERENCES "workshop_task_line_items"("id")
-  ON DELETE SET NULL ON UPDATE CASCADE;
+CREATE UNIQUE INDEX "workshop_task_line_items_tenant_id_id_key" ON "workshop_task_line_items"("tenant_id", "id");
+
+-- Postgres 15 column-list ON DELETE SET NULL (Prisma onDelete: SetNull cannot emit the column list; SQL is authoritative)
+ALTER TABLE "tyre_sets" ADD CONSTRAINT "tyre_sets_tenant_id_storage_fee_line_item_id_fkey"
+  FOREIGN KEY ("tenant_id", "storage_fee_line_item_id") REFERENCES "workshop_task_line_items"("tenant_id", "id")
+  ON DELETE SET NULL ("storage_fee_line_item_id") ON UPDATE CASCADE;
 
 -- Already billed sets: the fee line was written right after the check-in event that names the order.
 -- Sets whose line no longer exists stay unlinked, so their fee is open again.

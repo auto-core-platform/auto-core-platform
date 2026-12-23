@@ -48,6 +48,10 @@ function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: str
   return appointment ? `${selectedOrder.order_number} · ${formatDate(appointment)}` : selectedOrder.order_number
 }
 
+function TriggerLabel({ label, muted }: { label: string; muted: boolean }) {
+  return <span className={cn('truncate', muted && 'text-muted-foreground')}>{label}</span>
+}
+
 function useBayNameMap() {
   const { data } = useBays()
   return useMemo(() => {
@@ -210,8 +214,6 @@ export function WorkshopOrderPicker({
 
   const selectedOrder = orders.find((order) => order.id === value)
   const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'), fallbackLabel)
-  const hasSelection = Boolean(value)
-
   return (
     <div className="flex min-w-0 items-center gap-1">
       <Popover open={open} onOpenChange={setOpen}>
@@ -227,9 +229,7 @@ export function WorkshopOrderPicker({
             disabled={disabled}
             className="min-h-11 min-w-0 flex-1 justify-between font-normal"
           >
-            <span className={cn('truncate', !hasSelection && 'text-muted-foreground')}>
-              {triggerLabel}
-            </span>
+            <TriggerLabel label={triggerLabel} muted={!value} />
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
