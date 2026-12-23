@@ -169,6 +169,7 @@ the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in t
 |---|---|
 | `e2e-flake/no-one-off-geometry`: `expect((await x.boundingBox())?.height)` | `await expect.poll(async () => Math.round((await x.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)`, or all checks in `expect(async () => { ... }).toPass()` |
 | `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
+| `e2e-flake/no-one-off-branch`: `if (await row.count())` or `(await x.isVisible()) ? a : b` before the page has shown anything | `isTableRow(page, name)`, or `await expect(a.or(b).first()).toBeVisible()` first, or choose by the viewport width |
 | `e2e-flake/strict-test-import`: `test` from `@playwright/test` in a spec | Import from `./fixtures/test`, see "Writing a new spec" |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
