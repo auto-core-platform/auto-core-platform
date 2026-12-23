@@ -60,6 +60,20 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'published_at',
     'retired_at',
   ],
+  /** AUT-3987: notes and damage texts can name the driver; the log keeps state, times and readings. */
+  LoanerBooking: [
+    'status',
+    'planned_from',
+    'planned_to',
+    'handed_over_at',
+    'returned_at',
+    'odometer_out',
+    'odometer_in',
+    'fuel_out',
+    'fuel_in',
+    'driver_licence_checked',
+    ...TIMESTAMPS,
+  ],
   /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
   Customer: [
     'type',
@@ -103,6 +117,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'is_owner',
     'is_demo',
     'authorization_version',
+    'can_collect_payment',
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
@@ -203,7 +218,6 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PartsRequisition',
   'PartsRequisitionLine',
   'LoanerVehicle',
-  'LoanerBooking',
   'StockTransfer',
   // other entity types written through recordTenantMutation, the import writer and the import undo
   'AccountingExport',

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { executeCreateDraftInvoice } from './useWorkshopCheckout.logic'
+import { executeCreateDraftInvoice, executeIssueInvoiceWithDiscounts } from './useWorkshopCheckout.logic'
+import { requestExtraWork } from '@/features/workshop/extra-work'
 import type { Invoice } from '@/api/types'
+
+vi.mock('@/features/workshop/extra-work', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/workshop/extra-work')>()),
+  requestExtraWork: vi.fn(),
+}))
 
 const refusal = {
   response: {
@@ -35,5 +41,55 @@ describe('executeCreateDraftInvoice estimate gate (AUT-2023)', () => {
       orderId: 'order-1',
       estimateOverrideReason: 'Kunde mündlich einverstanden',
     })
+  })
+
+  it('asks how to settle unconfirmed extra work and repeats the draft afterwards (AUT-3871)', async () => {
+    const mutateAsync = vi.fn().mockRejectedValue({
+      response: {
+        status: 409,
+        data: { code: 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED', approvedGross: '323.88', currentGross: '611.88' },
+      },
+    })
+    const retry = vi.fn()
+
+    const id = await executeCreateDraftInvoice('order-1', { mutateAsync }, { onNotApproved: vi.fn(), retry })
+
+    expect(id).toBeNull()
+    const [request] = vi.mocked(requestExtraWork).mock.calls[0]
+    expect(request.conflict.currentGross).toBe('611.88')
+    request.resume()
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('executeIssueInvoiceWithDiscounts extra work (AUT-3871)', () => {
+  it('asks about the extra work instead of showing an error toast', async () => {
+    const onExtraWork = vi.fn()
+
+    const issued = await executeIssueInvoiceWithDiscounts({
+      activeInvoiceId: 'inv-1',
+      fetchedInvoice: null,
+      lineDiscountOverrides: {},
+      checkoutLineRowByRowKey: new Map(),
+      updateInvoiceDiscount: { mutateAsync: vi.fn() },
+      issueInvoice: {
+        mutateAsync: vi.fn().mockRejectedValue({
+          response: {
+            status: 409,
+            data: {
+              code: 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED',
+              estimateNumber: 'KV-2026-0004',
+              approvedGross: '323.88',
+              currentGross: '611.88',
+              declined: 'false',
+            },
+          },
+        }),
+      },
+      onExtraWork,
+    })
+
+    expect(issued).toBe(false)
+    expect(onExtraWork).toHaveBeenCalledWith(expect.objectContaining({ currentGross: '611.88' }))
   })
 })

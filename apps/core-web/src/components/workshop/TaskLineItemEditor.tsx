@@ -16,7 +16,9 @@ import {
   sumLineItems,
 } from './task-line-item-edits'
 import { useLineItemUpdates } from './useLineItemUpdates'
+import { useStagedLineRemove } from './useStagedLineRemove'
 import { LineNumberInput } from './LineNumberInput'
+import { formatLineNumberText } from './line-number-input'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
@@ -30,7 +32,12 @@ import type {
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
+import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { partBlockerLabel } from '@/features/workshop/part-blockers'
+import { runPartLineAction } from '@/features/workshop/run-part-line-action'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -69,6 +76,11 @@ export interface TaskLineItem {
   /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
   partExecutionStatus?: string | null
   blocksCompletion?: boolean
+  stagedQty?: number
+  consumedQty?: number
+  returnLocationId?: string | null
+  returnLocationLabel?: string | null
+  onOrderQty?: number
 }
 
 export interface TaskLineItemEditorProps {
@@ -78,7 +90,7 @@ export interface TaskLineItemEditorProps {
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
-  onLineItemsChange: (items: TaskLineItem[]) => void
+  onLineItemsChange: (items: TaskLineItem[], options?: { returnLocationId?: string }) => void
 }
 
 interface StagedLineItemDraft {
@@ -129,13 +141,46 @@ function getEfficiencyBadgeClass(ratio: number) {
   return 'border-warning/30 bg-warning/15 text-warning'
 }
 
-/** Next step of a part that blocks completing the task (issue, cancel the request, pick). */
-function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
-  if (readOnly || item.type !== 'PART' || !item.blocksCompletion) return null
+function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
+  const { t } = useTranslation('workshop')
+  const undoIssue = useUndoIssueWorkshopPartLine()
+  const label = partBlockerLabel(item)
   return (
-    <div className='text-xs'>
-      <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+    <div className='mt-1'>
+      <Button
+        type='button'
+        variant='outline'
+        className='min-h-11 text-xs'
+        disabled={undoIssue.isPending}
+        data-action-id={ENTITY_ACTION_IDS.workshopPartLineUndoIssue}
+        aria-label={t('partBlockers.undoIssueAria', { label })}
+        onClick={() =>
+          void runPartLineAction(
+            () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: item.id }),
+            t('partBlockers.undone'),
+            t('partBlockers.undoFailed'),
+          )
+        }
+      >
+        {t('partBlockers.undoIssue')}
+      </Button>
     </div>
+  )
+}
+
+/** Next step of a part that blocks completing the task (issue, return, cancel, pick) or undoing a consumed part. */
+function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
+  if (readOnly || item.type !== 'PART') return null
+  // A partly issued line is not CONSUMED yet, but it can only be reduced or removed after undoing the issue.
+  return (
+    <>
+      {(item.consumedQty ?? 0) > 0 && <ConsumedPartUndoButton item={item} orderId={orderId} taskId={taskId} />}
+      {item.blocksCompletion && (
+        <div className='text-xs'>
+          <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -321,6 +366,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
               onCommit={(hours) => updateLaborActualHours(item.id, hours)}
               serverError={lineError.fieldError(item.id, 'actualHours')}
               refusedValue={lineError.refusedValue(item.id, 'actualHours')}
+              onRevert={lineError.dismiss}
             />
           </div>
         )}
@@ -374,6 +420,7 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
             serverError={lineError.fieldError(item.id, 'qty')}
             refusedValue={lineError.refusedValue(item.id, 'qty')}
+            onRevert={lineError.dismiss}
           />
         </motion.div>
       )}
@@ -471,6 +518,7 @@ function TaskLineItemRow({
             onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
             serverError={lineError.fieldError(item.id, 'unitPrice')}
             refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
+            onRevert={lineError.dismiss}
           />
         )}
       </TableCell>
@@ -490,6 +538,15 @@ function TaskLineItemRow({
       )}
     </TableRow>
   )
+}
+
+function resolveAddDisabledReason(
+  isStagedLaborMetadataLoading: boolean,
+  stagedLineItem: StagedLineItemDraft | null,
+  tw: TFunction<'workshop'>,
+): string | null {
+  if (isStagedLaborMetadataLoading) return tw('taskLineEditor.loadingLaborMeta')
+  return stagedLineItem ? null : tw('taskLineEditor.addNeedsItem')
 }
 
 export function TaskLineItemEditor({
@@ -597,7 +654,7 @@ export function TaskLineItemEditor({
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(String(operation.standardHours))
+    resetQty(formatLineNumberText(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -684,6 +741,8 @@ export function TaskLineItemEditor({
 
   const { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem } =
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
+  const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
+    useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
 
   const normalizedSearchQuery = searchQuery.trim()
   const showSuggestions = !stagedLineItem && normalizedSearchQuery.length >= 2
@@ -693,15 +752,8 @@ export function TaskLineItemEditor({
     debouncedSearchQuery === normalizedSearchQuery &&
     !isSearchingCatalog &&
     hasResults
-  const isStagedLaborMetadataLoading = isStagedLaborLoading(
-    stagedLineItem,
-    isFetchingStagedLaborOperation,
-  )
-  const addDisabledReason = isStagedLaborMetadataLoading
-    ? tw('taskLineEditor.loadingLaborMeta')
-    : stagedLineItem
-      ? null
-      : tw('taskLineEditor.addNeedsItem')
+  const isStagedLaborMetadataLoading = isStagedLaborLoading(stagedLineItem, isFetchingStagedLaborOperation)
+  const addDisabledReason = resolveAddDisabledReason(isStagedLaborMetadataLoading, stagedLineItem, tw)
   const visibleLineItems = withoutCancelledLineItems(lineItems)
   const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
   const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
@@ -807,7 +859,7 @@ export function TaskLineItemEditor({
                   taskId={taskId}
                   lineError={lineError}
                   tw={tw}
-                  removeLineItem={removeLineItem}
+                  removeLineItem={handleRemoveLineItem}
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
@@ -849,6 +901,8 @@ export function TaskLineItemEditor({
           <div className='mt-1 text-sm font-semibold text-primary'>{formatCurrency(taskTotal)}</div>
         </div>
       </div>
+
+      <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
     </div>
   )
 }

@@ -140,6 +140,18 @@ export async function releaseNoticesForDeletedTask(
   }
 }
 
+/** A cancelled order will never do the work: its planned notices are open again (AUT-3659). */
+export async function releaseNoticesForCancelledOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  const planned = await plannedNotices(tx, tenantId, orderId);
+  for (const notice of planned) {
+    await unplanNotice(tx, tenantId, notice);
+  }
+}
+
 /** The campaign task is matched to its notice by title, so that title stays while the notice is planned. */
 export async function assertNoticeTaskTitleKept(
   tx: Prisma.TransactionClient,

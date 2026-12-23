@@ -152,7 +152,7 @@ describe('EmployeeService', () => {
 
     expect(mockPrisma.employee.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', is_active: true },
-      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       skip: 0,
       take: 25,
     });
@@ -581,7 +581,11 @@ describe('EmployeeService', () => {
         allowance_minutes: 15450,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: 15450 },
+      update: {
+        allowance_minutes: {
+          increment: 15450 - baseEmployee.annual_leave_minutes,
+        },
+      },
     });
   });
 
@@ -615,7 +619,11 @@ describe('EmployeeService', () => {
         allowance_minutes: 15450,
         carryover_minutes: 0,
       },
-      update: { allowance_minutes: 15450 },
+      update: {
+        allowance_minutes: {
+          increment: 15450 - baseEmployee.annual_leave_minutes,
+        },
+      },
     });
   });
 

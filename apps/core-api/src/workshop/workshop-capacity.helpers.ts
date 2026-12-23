@@ -1,5 +1,6 @@
 import { Prisma, type BayKind } from '@prisma/client';
 import type {
+  WorkshopCapacityAbsentMechanicDto,
   WorkshopCapacityBayDto,
   WorkshopCapacityCellDto,
   WorkshopCapacityDayDto,
@@ -9,6 +10,7 @@ import type {
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
+import { isFinishedCapacityStatus } from './workshop-capacity.finished.js';
 import { breakMinutes, type EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
@@ -62,7 +64,7 @@ export type CapacityBayInput = {
 };
 export type CapacityDayInput = { date: string; hours: EffectiveHours };
 
-/** An active workshop order as read by the service (tenant- and site-filtered). */
+/** A capacity-relevant workshop order as read by the service (tenant- and site-filtered). */
 export type CapacitySourceOrder = {
   id: string;
   order_number: string;
@@ -80,6 +82,8 @@ export type CapacitySourceOrder = {
   mechanic?: { name: string } | null;
   /** AUT-2515: a verified online request that holds the bay (no order behind it). */
   onlineHold?: boolean;
+  /** AUT-3827: site-local day a finished order was completed, when known. */
+  completedOn?: string | null;
   /** LABOR line items only; the query filters the type. */
   tasks: { title?: string; line_items: { quantity: Prisma.Decimal }[] }[];
 };
@@ -105,6 +109,8 @@ export type CapacityDayStaffing = {
   presentMechanicCount: number;
   /** Names of mechanics on booked leave that day. */
   absentMechanicNames: string[];
+  /** Mechanics on booked leave that day with their day part. */
+  absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
 };
 
 /** Staffing by site-local date; undefined means no mechanics are known (bay window applies). */
@@ -144,12 +150,16 @@ function staffingFigures(
   staffing: CapacityDayStaffing | undefined,
 ): Pick<
   WorkshopCapacityDayDto,
-  'mechanicCount' | 'presentMechanicCount' | 'absentMechanicNames'
+  | 'mechanicCount'
+  | 'presentMechanicCount'
+  | 'absentMechanicNames'
+  | 'absentMechanics'
 > {
   return {
     mechanicCount: staffing?.mechanicCount ?? null,
     presentMechanicCount: staffing?.presentMechanicCount ?? null,
     absentMechanicNames: staffing?.absentMechanicNames ?? [],
+    absentMechanics: staffing?.absentMechanics ?? [],
   };
 }
 
@@ -377,17 +387,24 @@ export function toCapacityOrderRows(
   // Active orders whose planned day has passed (still on the floor, or overdue)
   // are carried over to today while the shown week contains it.
   const scheduled = order.scheduled_start_at;
+  // AUT-3827: a finished walk-in counts on its completion day.
   const startDate = scheduled
     ? formatLocalDate(scheduled, week.timezone)
-    : week.today;
+    : unscheduledDay(order, week.today);
+  if (startDate === null) {
+    return [];
+  }
   const dates = occupiedDates(startDate, order, week);
   const { total, source, perDay } = plannedHoursOf(order, dates, week);
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
-    !order.onlineHold &&
+    staysOnToday(order, week.today) &&
     dates[dates.length - 1] < week.today &&
     week.dates.includes(week.today);
+  // A finished order has nothing left to be overdue or occupied with.
+  const carriedOverFrom =
+    carriedOver && !isFinishedCapacityStatus(order.status) ? startDate : null;
   const shares = carriedOver
     ? [{ date: week.today, hours: total }]
     : (perDay ?? spreadAcrossDays(total, dates, week));
@@ -409,8 +426,29 @@ export function toCapacityOrderRows(
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
-      carriedOverFrom: carriedOver ? startDate : null,
+      carriedOverFrom,
     }));
+}
+
+/** Day of an order without a planned start: today while open, else the completion day. */
+function unscheduledDay(
+  order: CapacitySourceOrder,
+  today: string,
+): string | null {
+  return isFinishedCapacityStatus(order.status)
+    ? (order.completedOn ?? null)
+    : today;
+}
+
+/**
+ * Whether an order with only past planned days shows on today. Finishing such
+ * an order today keeps it there, so completing never frees hours (AUT-3827).
+ */
+function staysOnToday(order: CapacitySourceOrder, today: string): boolean {
+  if (order.onlineHold) {
+    return false;
+  }
+  return !isFinishedCapacityStatus(order.status) || order.completedOn === today;
 }
 
 function occupancyKindOf(

@@ -156,6 +156,7 @@ Finalizing a Sales Order (transitioning to `COMPLETED`) issues a command to `led
 
 - ADR-0002: Ledger-Based Inventory — `SALE`-type transactions for stock deduction
 - ADR-0003: Fiscal Lock Date — invoice date validated on `DRAFT → FINALIZED`
+- AUT-3315: the invoice date is the day of issuing (no back-dating). The due date counts from that day unless set by hand; the supply date stays on the draft day.
 - ADR-0004: Invoice Snapshotting — `InvoiceItem` fields snapshotted from `SalesOrderItem`
 - ADR-0005: Deletion Policy — Draft-only deletion for SalesOrder, Forbidden for Invoice
 - ADR-0006: Form Auto-Save — debounced auto-save for SalesOrder editing

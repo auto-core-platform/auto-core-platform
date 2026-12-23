@@ -1,5 +1,5 @@
 import type { PlannerBooking } from '@/api/workshop'
-import type { PlannerEmployeeAway } from './planner-away'
+import { combineDayParts, type LeaveDayPart, type PlannerEmployeeAway } from './planner-away'
 
 export const NO_MECHANIC_ROW_ID = 'none'
 
@@ -27,8 +27,19 @@ export function buildMechanicRows(mechanics: MechanicLike[], bookings: PlannerBo
   return [...rows.values()]
 }
 
+export function mechanicAwayDayPartOn(
+  mechanicId: string,
+  date: string,
+  employeesAway: PlannerEmployeeAway[],
+): LeaveDayPart | null {
+  const parts = employeesAway
+    .filter((away) => away.employeeId === mechanicId && away.startOn <= date && away.endOn >= date)
+    .map((away): LeaveDayPart => away.dayPart ?? 'FULL')
+  return parts.length === 0 ? null : combineDayParts(parts)
+}
+
 export function isMechanicAwayOn(mechanicId: string, date: string, employeesAway: PlannerEmployeeAway[]): boolean {
-  return employeesAway.some((away) => away.employeeId === mechanicId && away.startOn <= date && away.endOn >= date)
+  return mechanicAwayDayPartOn(mechanicId, date, employeesAway) !== null
 }
 
 /** Hours of the real bookings in [fromMs, toMs); floor occupancy has an invented time window and is not counted. */

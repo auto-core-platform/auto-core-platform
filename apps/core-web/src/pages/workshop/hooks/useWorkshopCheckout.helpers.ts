@@ -1,4 +1,6 @@
 import { toast } from 'sonner'
+import { requestExtraWork } from '@/features/workshop/extra-work'
+import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { runAfterSave } from '@/components/document-save/runAfterSave'
 import { i18n } from '@/lib/i18n'
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
@@ -29,6 +31,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
   setIssueMissingFields: (fields: MissingCustomerField[]) => void
+  setIssueNumberTaken: (notice: InvoiceNumberTakenNotice | null) => void
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -63,6 +66,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
   }
   issueOverride?: CustomerBlockOverridePayload
   clearIssueOverride?: () => void
+  /** Rebuilds the draft once extra work that stopped the issue is settled (AUT-3871). */
+  regenerateDraft?: () => Promise<void>
   setExpandedTaskGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
@@ -89,6 +94,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       gate && {
         reason: reason || undefined,
         onNotApproved: (estimateNumber) => void gate.request({ orderId, estimateNumber, resume }),
+        retry: () => void createDraft(''),
       },
     )
     if (id) params.setCheckoutInvoiceIdOverride(id)
@@ -109,6 +115,13 @@ export function createWorkshopCheckoutEventHandlers(params: {
       issueInvoice: params.issueInvoice,
       override: override ?? params.issueOverride,
       onCustomerIncomplete: params.setIssueMissingFields,
+      onNumberTaken: params.setIssueNumberTaken,
+      onExtraWork: (conflict) => {
+        const orderId = params.orderId
+        if (!orderId) return
+        params.setIsIssueConfirmOpen(false)
+        void requestExtraWork({ orderId, conflict, resume: () => void params.regenerateDraft?.() })
+      },
     })
     if (issued) params.clearIssueOverride?.()
     return issued
@@ -140,6 +153,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
     // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
     params.setIsIssueConfirming(true)
     params.setIssueMissingFields([])
+    params.setIssueNumberTaken(null)
     try {
       const issued = await handleIssueInvoiceInCheckout()
       if (issued) params.setIsIssueConfirmOpen(false)
@@ -150,6 +164,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
 
   const cancelIssueInvoice = () => {
     params.setIssueMissingFields([])
+    params.setIssueNumberTaken(null)
     params.setIsIssueConfirmOpen(false)
   }
 

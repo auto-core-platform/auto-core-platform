@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { applyImportNumberFormat } from './import-number-format.js';
 import * as Sentry from '@sentry/node';
 import { ImportJobStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -373,7 +374,7 @@ export class ImportWorkerOrchestration {
               rowNoOffset: startOffset + 1,
             },
           },
-          parsedBatch,
+          applyImportNumberFormat(parsedBatch, mapping, options),
         );
         const processed = startOffset + rows.length;
         const mergedTotals = mergeDryRunBatchTotals(totals, rows, processed);

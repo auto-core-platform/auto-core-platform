@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { LoanerDamageInputDto } from './dto/loaner-damage.dto.js';
 import {
   findLoanerDamagePhoto,
+  listLoanerBookingDamages,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -160,5 +161,45 @@ describe('LoanerDamageInputDto', () => {
         photoDataUrl: 'data:text/html;base64,PHNjcmlwdD4=',
       }),
     ).toEqual(['photoDataUrl']);
+  });
+});
+
+describe('listLoanerBookingDamages', () => {
+  const scope = { tenant_id: 't1', loaner_vehicle_id: 'v1' };
+
+  async function wheresFor(handedOverAt: Date | null) {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await listLoanerBookingDamages(
+      { loanerVehicleDamage: { findMany } } as never,
+      't1',
+      { id: 'b1', loaner_vehicle_id: 'v1', handed_over_at: handedOverAt },
+    );
+    // Each list reads the rows first, then asks which of them have a photo.
+    return findMany.mock.calls
+      .map(([args]) => args)
+      .filter((args) => args.orderBy);
+  }
+
+  it('limits the hand-over list to this hand-over and earlier loans, without a row limit', async () => {
+    const handedOverAt = new Date();
+    const [atHandover, newAtReturn] = await wheresFor(handedOverAt);
+    expect(atHandover.where).toEqual({
+      ...scope,
+      OR: [
+        { booking_id: 'b1', phase: 'HANDOVER' },
+        { booking: { handed_over_at: { lt: handedOverAt } } },
+      ],
+    });
+    expect(newAtReturn.where).toEqual({
+      ...scope,
+      booking_id: 'b1',
+      phase: 'RETURN',
+    });
+    expect(atHandover.take).toBeUndefined();
+  });
+
+  it('shows everything known before the car is handed over', async () => {
+    const [atHandover] = await wheresFor(null);
+    expect(atHandover.where).toEqual(scope);
   });
 });

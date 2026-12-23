@@ -213,6 +213,34 @@ describe('AccountingExportSettingsPanel', () => {
     expect(await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT)).toBeInTheDocument()
   })
 
+  it('AUT-2885: names the missing settings fields once per blocker and shows the assumed 19 % notice', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      assumedTaxRateBillNumbers: ['ER-1', 'ER-2'],
+      blockers: [
+        { code: 'PURCHASE_EXPORT_TAX_KEY_MISSING', message: 'key', documentId: 'pi-1' },
+        { code: 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING', message: 'account', documentId: 'pi-1' },
+      ],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByText(deErrors.codes.PURCHASE_EXPORT_TAX_KEY_MISSING)).toBeInTheDocument()
+    expect(screen.getByText(deErrors.codes.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING)).toBeInTheDocument()
+    expect(deErrors.codes.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING).toContain('Aufwandskonto Drittland')
+    expect(screen.getByTestId('accounting-export-assumed-tax-rate')).toHaveTextContent(
+      '2 IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: ER-1, ER-2',
+    )
+  })
+
   const leftOutDocuments = [
     {
       id: 'inv-9',

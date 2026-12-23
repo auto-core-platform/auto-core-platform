@@ -128,6 +128,7 @@ VALUES
   ('inventory_valuations'),
   ('labor_fitments'),
   ('labor_package_versions'),
+  ('leave_notices'),
   ('parts_requisition_lines'),
   ('privacy_declaration_template_versions'),
   ('purchase_orders'),
@@ -202,6 +203,7 @@ VALUES
   ('workshop_estimates'),
   ('inspection_measurement_imports'),
   ('invoices'),
+  ('loaner_driver_records'),
   ('loaner_vehicle_damages'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
@@ -555,6 +557,9 @@ VALUES
   ('labor_price_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'landing_demo_access_requests', 'access_request_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('leave_notices', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('leave_notices', 'leave_requests', 'tenant_id,leave_request_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('leave_notices', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('leave_requests', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('leave_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legacy_document_lines', 'legacy_documents', 'tenant_id,legacy_document_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -580,6 +585,8 @@ VALUES
   ('loaner_bookings', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('loaner_driver_records', 'loaner_bookings', 'tenant_id,loaner_booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('loaner_driver_records', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -653,6 +660,7 @@ VALUES
   ('purchase_receipts', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_receipts', 'users', 'received_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('purchase_receipts', 'users', 'reversed_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('push_devices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_devices', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1244,6 +1252,8 @@ DELETE FROM public."registration_intake_byte_purges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_vehicle_damages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_driver_records"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_imports"
@@ -1391,6 +1401,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."privacy_declaration_template_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_requisition_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."leave_notices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

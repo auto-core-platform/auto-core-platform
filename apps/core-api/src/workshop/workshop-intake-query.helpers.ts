@@ -12,6 +12,10 @@ import {
   ORDER_INVOICE_SUMMARY_SELECT,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
+import {
+  applyStagedReturnBins,
+  type DefaultLocationsLookup,
+} from './workshop-parts-return-location.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -28,6 +32,7 @@ import {
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -91,6 +96,9 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
       createdAt: true,
       message: true,
       vehicle_label: true,
+      customer_name: true,
+      phone: true,
+      email_normalized: true,
       appointment_type: { select: { name: true } },
     },
   },
@@ -142,6 +150,11 @@ export function buildOrderDetailInclude(tenantId: string) {
                 quantity_staged: true,
                 quantity_consumed: true,
                 quantity_returned: true,
+                quantity_received: true,
+                purchase_order_item_id: true,
+                detached_at: true,
+                location_id: true,
+                location: { select: { id: true, name: true, code: true } },
               },
             },
           },
@@ -370,9 +383,9 @@ export function buildWorkshopOrderListWhere(
   };
 }
 
-export function buildWorkshopOrderOrderBy(
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
+function workshopOrderSortKey(
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
 ): Prisma.WorkshopOrderOrderByWithRelationInput {
   switch (sortField) {
     case 'status':
@@ -389,6 +402,13 @@ export function buildWorkshopOrderOrderBy(
     default:
       return { createdAt: sortDirection };
   }
+}
+
+export function buildWorkshopOrderOrderBy(
+  sortField?: string,
+  sortDirection: 'asc' | 'desc' = 'desc',
+): Prisma.WorkshopOrderOrderByWithRelationInput[] {
+  return withIdTieBreak(workshopOrderSortKey(sortField, sortDirection));
 }
 
 export function buildVehicleSearchWhere(
@@ -526,6 +546,7 @@ export async function executeFindOneWorkshopOrder(
   tenantId: string,
   siteId: string,
   id: string,
+  defaultLocations?: DefaultLocationsLookup,
 ) {
   const order = await prisma.workshopOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
@@ -539,6 +560,14 @@ export async function executeFindOneWorkshopOrder(
   if (!order) {
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
+
+  await applyStagedReturnBins({
+    db: prisma,
+    tenantId,
+    siteId,
+    defaultLocations,
+    tasks: order.tasks,
+  });
 
   // AUT-2035: the peek answers the phone question from this one read (mechanic, KVA-Stand).
   return mapWorkshopOrderListRow(order);

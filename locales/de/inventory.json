@@ -223,8 +223,7 @@
     "siteQuantity": "{{site}}: {{count}} Stk.",
     "request": "Umlagerung anfordern",
     "requestAria": "Umlagerung aus {{site}} anfordern",
-    "failed": "Bestand anderer Standorte nicht ladbar",
-    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+    "failed": "Bestand anderer Standorte nicht ladbar"
   },
   "moveStock": {
     "action": "Umlagern",
@@ -537,7 +536,9 @@
       "surplus_other": "Mehr ({{count}} Pos.)",
       "shortage_one": "Minder ({{count}} Pos.)",
       "shortage_other": "Minder ({{count}} Pos.)",
-      "topDeviations": "Größte Abweichungen"
+      "topDeviations": "Größte Abweichungen",
+      "postingAction": "Wird gebucht…",
+      "postingProgress": "Differenzen werden gebucht…"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -572,7 +573,8 @@
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "finishFailed": "Fertigmeldung fehlgeschlagen.",
-      "postFailed": "Inventur konnte nicht gebucht werden.",
+      "postFailed": "Buchung abgebrochen, nichts wurde gebucht. Bitte erneut versuchen.",
+      "postOutcomeUnknown": "Buchungsstatus unklar. Inventur neu laden und prüfen.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
@@ -690,10 +692,24 @@
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
+      "split": {
+        "part": "{{qty}} aus {{code}}",
+        "start": "Aufteilen",
+        "add": "Fach hinzufügen",
+        "single": "Nur ein Fach",
+        "remove": "Fach {{number}} entfernen",
+        "binLabel": "Lagerplatz {{number}}",
+        "qtyLabel": "Menge Fach {{number}}",
+        "assigned": "{{assigned}} von {{requested}} zugeteilt",
+        "pickBin": "Fach wählen",
+        "shipBlocked": "Fächer prüfen: {{assigned}} von {{requested}} zugeteilt"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
       "receiveQtyRequired": "Menge fehlt",
+      "shipBlockedBin": "Quell-Lagerplatz wählen",
+      "shipBlockedNothingApproved": "Keine Menge freigegeben",
       "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
@@ -711,6 +727,7 @@
       "switchSiteAction": "Zu {{site}} wechseln",
       "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
+        "reasonRequired": "Grund eingeben",
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reason": "Grund",
@@ -722,6 +739,7 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Grund wählen",
         "title": "Nicht empfangene Ware zurückbuchen?",
         "effect": "Die Ware gilt danach als zurück im Quelllager.",
         "hintLabel": "Hinweis zur Rückbuchung",
@@ -753,6 +771,7 @@
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "qtyInvalid": "Menge prüfen",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
       },
       "availability": {
@@ -995,6 +1014,7 @@
       "binLabel": "Lagerplatz-Bezeichnung",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Geplanter Wechsel",
       "success": "Reifensatz gespeichert",
       "failed": "Reifensatz konnte nicht gespeichert werden"
     },
@@ -1268,6 +1288,7 @@
     "negative": "Menge nicht negativ",
     "zero": "Menge darf nicht 0 sein",
     "notWhole": "Nur ganze Stück",
+    "aboveRequested": "Höchstens {{max}}",
     "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

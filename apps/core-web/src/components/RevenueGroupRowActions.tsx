@@ -199,3 +199,34 @@ export function RevenueGroupRowActions({ group }: { group: RevenueGroup }) {
         </div>
     )
 }
+
+/** Makes an active group the default for new articles; `fallback` shows when that is not possible. */
+export function SetDefaultRevenueGroupButton({ group, fallback = null }: { group: RevenueGroup; fallback?: React.ReactNode }) {
+    const { t } = useTranslation('settings')
+    const access = useAccess()
+    const mutation = useUpdateRevenueGroup()
+
+    if (!group.is_active || !can(access, 'finance.revenue_group.update')) return fallback
+
+    const setDefault = async () => {
+        try {
+            await mutation.mutateAsync({ id: group.id, is_default: true })
+            toast.success(t('revenueGroups.toast.defaultSet'))
+        } catch (caught: unknown) {
+            toast.error(getErrorMessage(caught, t('revenueGroups.toast.updateFailed')))
+        }
+    }
+
+    return (
+        <Button
+            variant="outline"
+            size="sm"
+            className="min-h-11"
+            aria-label={t('revenueGroups.table.setDefaultAria', { name: group.name })}
+            disabled={mutation.isPending}
+            onClick={setDefault}
+        >
+            {t('revenueGroups.table.setDefault')}
+        </Button>
+    )
+}

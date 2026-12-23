@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   mockPrisma,
@@ -48,6 +49,10 @@ describe('WorkshopSettingsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopSettingsService,
+        {
+          provide: WorkshopHolidayChangeHooks,
+          useValue: { notify: jest.fn() },
+        },
         workshopPrismaProvider,
         workshopTenantProvider,
         workshopSiteProvider,

@@ -306,6 +306,7 @@ describe('WorkshopKpiReportsService', () => {
               tasks: [
                 {
                   mechanic_id: null,
+                  labor_entries: [],
                   line_items: [
                     {
                       id: 'wl-labor',
@@ -346,6 +347,7 @@ describe('WorkshopKpiReportsService', () => {
               tasks: [
                 {
                   mechanic_id: null,
+                  labor_entries: [],
                   line_items: [
                     {
                       id: 'wl-labor-2',
@@ -486,7 +488,9 @@ describe('WorkshopKpiReportsService', () => {
           id: `order-${id}`,
           order_number: `A-${id}`,
           mechanic_id: mechanicId,
-          tasks: [{ mechanic_id: null, line_items: [labor] }],
+          tasks: [
+            { mechanic_id: null, labor_entries: [], line_items: [labor] },
+          ],
         },
         items: [invoiceItem('2.00', '20.00', '40.00', labor.id)],
       };
@@ -1144,6 +1148,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: null,
+                labor_entries: [],
                 line_items: [
                   line('LABOR', 'Diagnosis', '2.00'),
                   line('PART', 'Filter', '1.00', 'part-1'),
@@ -1172,6 +1177,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: null,
+                labor_entries: [],
                 line_items: [line('LABOR', 'Flat rate', '0.50')],
               },
             ],
@@ -1390,6 +1396,14 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
               where: { tenant_id: 'tenant-1' },
               select: {
                 mechanic_id: true,
+                labor_entries: {
+                  where: { tenant_id: 'tenant-1', ended_at: { not: null } },
+                  select: {
+                    employee_id: true,
+                    started_at: true,
+                    ended_at: true,
+                  },
+                },
                 line_items: {
                   where: { tenant_id: 'tenant-1' },
                   select: { id: true, type: true, quantity: true },
@@ -1623,19 +1637,30 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: 'm1',
+                labor_entries: [],
                 line_items: [line('LABOR', 'Brake job', '3.40')],
               },
             ],
           },
           items: [
-            invoiceItem('3.40', '100.00', '340.00', lineId('LABOR', 'Brake job')),
+            invoiceItem(
+              '3.40',
+              '100.00',
+              '340.00',
+              lineId('LABOR', 'Brake job'),
+            ),
           ],
         },
       ],
     });
 
     const report = await service.getReport(
-      { siteId: 'site-1', from: '2026-03-02', to: '2026-03-02', groupBy: 'mechanic' },
+      {
+        siteId: 'site-1',
+        from: '2026-03-02',
+        to: '2026-03-02',
+        groupBy: 'mechanic',
+      },
       { mechanicDetail: true },
     );
 
@@ -1699,6 +1724,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: null,
+                labor_entries: [],
                 line_items: [
                   line('LABOR', 'Brake job', '3.00'),
                   line('PART', 'Pads', '2.00', 'part-1'),
@@ -1707,6 +1733,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
               },
               {
                 mechanic_id: 'm2',
+                labor_entries: [],
                 line_items: [
                   line('LABOR', 'Brake job', '1.00'),
                   line('LABOR', 'Mixed', '8.00', 'part-2'),
@@ -1714,6 +1741,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
               },
               {
                 mechanic_id: 'outsider',
+                labor_entries: [],
                 line_items: [line('LABOR', 'Wash', '5.00')],
               },
             ],
@@ -1752,14 +1780,17 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: 'm1',
+                labor_entries: [],
                 line_items: [line('PART', 'Clip', '1.00', 'part-3')],
               },
               {
                 mechanic_id: 'm2',
+                labor_entries: [],
                 line_items: [line('PART', 'Clip', '2.00', 'part-3')],
               },
               {
                 mechanic_id: null,
+                labor_entries: [],
                 line_items: [line('LABOR', 'Labor fee', '1.00')],
               },
             ],
@@ -1975,11 +2006,13 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
             tasks: [
               {
                 mechanic_id: null,
+                labor_entries: [],
                 line_items: [line('LABOR', 'Mixed', '2.00', 'part-1')],
               },
               // Zero labor hours: the mechanic is listed with a zero share.
               {
                 mechanic_id: 't1',
+                labor_entries: [],
                 line_items: [line('PART', 'Mixed', '3.00', 'part-1')],
               },
             ],
@@ -2148,6 +2181,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         tasks: [
           {
             mechanic_id: null,
+            labor_entries: [],
             line_items: [
               line('LABOR', 'Brake job', '2.00'),
               line('PART', 'Pads', '1.00', 'part-1'),
@@ -2211,6 +2245,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
               tasks: [
                 {
                   mechanic_id: 'm1',
+                  labor_entries: [],
                   line_items: [line('LABOR', 'Brake job', '2.00')],
                 },
               ],
@@ -2272,10 +2307,30 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     };
 
     it.each([
-      ['early morning: today adds nothing (= up to yesterday)', '2026-12-09T04:30:00Z', '48.00', '2026-12-09T04:30'],
-      ['midday: today counts the elapsed part of the workday', '2026-12-09T12:00:00Z', '52.00', '2026-12-09T12:00'],
-      ['after work end: today counts fully', '2026-12-09T18:00:00Z', '56.00', '2026-12-09T18:00'],
-      ['start of month: the first day is prorated, not full', '2026-12-01T10:00:00Z', '2.00', '2026-12-01T10:00'],
+      [
+        'early morning: today adds nothing (= up to yesterday)',
+        '2026-12-09T04:30:00Z',
+        '48.00',
+        '2026-12-09T04:30',
+      ],
+      [
+        'midday: today counts the elapsed part of the workday',
+        '2026-12-09T12:00:00Z',
+        '52.00',
+        '2026-12-09T12:00',
+      ],
+      [
+        'after work end: today counts fully',
+        '2026-12-09T18:00:00Z',
+        '56.00',
+        '2026-12-09T18:00',
+      ],
+      [
+        'start of month: the first day is prorated, not full',
+        '2026-12-01T10:00:00Z',
+        '2.00',
+        '2026-12-01T10:00',
+      ],
     ])('%s', async (_name, now, availableHours, effectiveAt) => {
       const report = await monthReport(now);
 
@@ -2333,6 +2388,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     tasks: [
       {
         mechanic_id: null,
+        labor_entries: [],
         line_items: [
           line('LABOR', 'Service', '3.00'),
           line('PART', 'Oil filter', '1.00', 'part-1'),
@@ -2503,24 +2559,25 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     );
   });
 
-  it('WHEN a credit note is dated on the last day of a Vienna range THEN the range ends at the next Vienna day start so the noon-stamped credit note is included', async () => {
-    const { prisma, service } = reportService({
-      ...base,
-      site: { id: 'site-1', timezone: 'Europe/Vienna' },
-    });
+  it.each([
+    ['winter time', '2026-01-01', '2026-01-31', '2026-02-01'],
+    ['summer time', '2026-07-01', '2026-07-31', '2026-08-01'],
+  ])(
+    'WHEN the range is queried in Vienna %s THEN credit notes are filtered by its first and last calendar day',
+    async (_season, from, to, dayAfter) => {
+      const { prisma, service } = reportService({
+        ...base,
+        site: { id: 'site-1', timezone: 'Europe/Vienna' },
+      });
 
-    await service.getReport(query, { mechanicDetail: true });
+      await service.getReport({ ...query, from, to }, { mechanicDetail: true });
 
-    const where = prisma.creditNote.findMany.mock.calls[0][0].where;
-    const creditNoteOnLastDay = new Date('2026-01-31T12:00:00.000Z');
-    expect(where.date.gte.getTime()).toBeLessThanOrEqual(
-      creditNoteOnLastDay.getTime(),
-    );
-    expect(where.date.lt).toEqual(new Date('2026-01-31T23:00:00.000Z'));
-    expect(where.date.lt.getTime()).toBeGreaterThan(
-      creditNoteOnLastDay.getTime(),
-    );
-  });
+      expect(prisma.creditNote.findMany.mock.calls[0][0].where.date).toEqual({
+        gte: new Date(`${from}T00:00:00.000Z`),
+        lt: new Date(`${dayAfter}T00:00:00.000Z`),
+      });
+    },
+  );
 
   it('counts no order when a partial credit and a FULL remainder add up to the invoice', async () => {
     const { service } = reportService({
@@ -2647,10 +2704,12 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       tasks: [
         {
           mechanic_id: 'employee-1',
+          labor_entries: [],
           line_items: [line('LABOR', 'Service', '2.00')],
         },
         {
           mechanic_id: 'employee-2',
+          labor_entries: [],
           line_items: [line('LABOR', 'Service', '1.00')],
         },
       ],
@@ -2721,6 +2780,7 @@ describe('WorkshopKpiReportsService.getReport line classification', () => {
     tasks: [
       {
         mechanic_id: null,
+        labor_entries: [],
         line_items: [
           line('LABOR', 'Timing belt labor', '3.50'),
           line('PART', 'Timing belt kit', '1.00', 'part-1'),
@@ -3296,5 +3356,227 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       expect(report.data.length).toBeGreaterThan(0);
       expect(report.data.every((row) => row.mechanic_name === null)).toBe(true);
     });
+  });
+});
+
+describe('WorkshopKpiReportsService.getReport split by clocked time (AUT-3942)', () => {
+  const query = {
+    siteId: 'site-1',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    groupBy: 'mechanic' as const,
+  };
+  const employees = [
+    { id: 'florian', name: 'Florian', is_active: true },
+    { id: 'lukas', name: 'Lukas', is_active: true },
+    { id: 'stefan', name: 'Stefan', is_active: true },
+  ];
+  const clocked = (employeeId: string, hours: number) => ({
+    employee_id: employeeId,
+    started_at: new Date('2026-01-05T08:00:00.000Z'),
+    ended_at: new Date(Date.parse('2026-01-05T08:00:00.000Z') + hours * 3.6e6),
+  });
+
+  /** One invoiced 4 h labor task assigned to Lukas, with the given clocked entries. */
+  function billedTask(
+    entries: Array<ReturnType<typeof clocked>>,
+    net = '400.00',
+    creditedNet?: string,
+  ) {
+    const order = {
+      id: 'order-1',
+      mechanic_id: 'lukas',
+      tasks: [
+        {
+          mechanic_id: null,
+          labor_entries: entries,
+          line_items: [line('LABOR', 'Service', '4.00')],
+        },
+      ],
+    };
+    const items = [
+      {
+        id: 'item-labor',
+        ...invoiceItem('4.00', '100.00', net, lineId('LABOR', 'Service')),
+      },
+    ];
+    const invoice = {
+      id: 'invoice-1',
+      date: new Date('2026-01-06T10:00:00.000Z'),
+      total_net: new Prisma.Decimal(net),
+      workshop_order: order,
+      items,
+    };
+    const creditNotes = creditedNet
+      ? [
+          {
+            id: 'credit-1',
+            date: new Date('2026-01-10T00:00:00.000Z'),
+            total_net: new Prisma.Decimal(creditedNet),
+            original_invoice: {
+              id: 'invoice-1',
+              total_net: invoice.total_net,
+              workshop_order: order,
+              items,
+            },
+            items: [
+              {
+                original_invoice_item_id: 'item-labor',
+                quantity: new Prisma.Decimal('4.00')
+                  .mul(creditedNet)
+                  .dividedBy(net),
+                snapshot: { net: creditedNet },
+              },
+            ],
+          },
+        ]
+      : [];
+    return reportService({
+      employees,
+      closedEntries: entries,
+      invoices: [invoice],
+      creditNotes,
+    });
+  }
+
+  async function rows(
+    fixture: ReturnType<typeof billedTask>,
+  ): Promise<Record<string, Array<string | null>>> {
+    const report = await fixture.service.getReport(query, {
+      mechanicDetail: true,
+    });
+    return Object.fromEntries(
+      report.data.map((row) => [
+        row.mechanic_id,
+        [row.sold_hours, row.labor_net_revenue, row.productivity_percent],
+      ]),
+    );
+  }
+
+  it('WHEN Florian clocks 3 h and Lukas 1 h THEN 3.00 h and 1.00 h are invoiced, 100 % each', async () => {
+    await expect(
+      rows(billedTask([clocked('florian', 3), clocked('lukas', 1)])),
+    ).resolves.toEqual({
+      florian: ['3.00', '300.00', '100.00'],
+      lukas: ['1.00', '100.00', '100.00'],
+    });
+  });
+
+  it('WHEN only a borrowed mechanic clocks THEN hours and revenue follow him, not the assignee', async () => {
+    await expect(rows(billedTask([clocked('stefan', 4)]))).resolves.toEqual({
+      stefan: ['4.00', '400.00', '100.00'],
+    });
+  });
+
+  it('WHEN nobody clocked THEN the assigned mechanic keeps hours and revenue', async () => {
+    await expect(rows(billedTask([]))).resolves.toEqual({
+      lukas: ['4.00', '400.00', null],
+    });
+  });
+
+  it('WHEN only a non-mechanic clocked THEN the assignment applies', async () => {
+    const result = await rows(billedTask([clocked('office', 2)]));
+    expect(result).toEqual({ lukas: ['4.00', '400.00', null] });
+  });
+
+  it('WHEN a clocked entry is corrected later THEN the next report splits again', async () => {
+    const entries = [clocked('florian', 3), clocked('lukas', 1)];
+    const fixture = billedTask(entries);
+    await rows(fixture);
+
+    entries[0].ended_at = clocked('florian', 1).ended_at;
+
+    await expect(rows(fixture)).resolves.toMatchObject({
+      florian: ['2.00', '200.00', '200.00'],
+      lukas: ['2.00', '200.00', '200.00'],
+    });
+  });
+
+  it.each([
+    ['without a credit note', undefined, '100.00'],
+    ['after a partial credit note', '50.00', '50.00'],
+    ['after a full credit note', '100.00', '0.00'],
+  ])(
+    'WHEN three equal shares do not divide THEN the order sum stays exact to the cent %s',
+    async (_label, credited, expected) => {
+      const result = await rows(
+        billedTask(
+          [clocked('florian', 1), clocked('lukas', 1), clocked('stefan', 1)],
+          '100.00',
+          credited,
+        ),
+      );
+      let cents = 0;
+      for (const [, revenue] of Object.values(result)) {
+        cents += Math.round(Number(revenue) * 100);
+      }
+      expect((cents / 100).toFixed(2)).toBe(expected);
+    },
+  );
+
+  it('loads clocked entries of the invoiced tasks within the tenant only', async () => {
+    const fixture = billedTask([]);
+    await rows(fixture);
+    for (const delegate of [
+      fixture.prisma.invoice,
+      fixture.prisma.creditNote,
+    ]) {
+      expect(JSON.stringify(delegate.findMany.mock.calls[0])).toContain(
+        '"labor_entries":{"where":{"tenant_id":"tenant-1"',
+      );
+    }
+  });
+
+  /** Fixed 200.00 fee on a task without labor lines, assigned to Lukas. */
+  function billedFee(entries: Array<ReturnType<typeof clocked>>) {
+    return reportService({
+      employees,
+      closedEntries: entries,
+      invoices: [
+        {
+          id: 'invoice-1',
+          date: new Date('2026-01-06T10:00:00.000Z'),
+          total_net: new Prisma.Decimal('200.00'),
+          workshop_order: {
+            id: 'order-1',
+            mechanic_id: 'lukas',
+            tasks: [
+              {
+                mechanic_id: 'lukas',
+                labor_entries: entries,
+                line_items: [line('FEE', 'Flat rate', '1.00')],
+              },
+            ],
+          },
+          items: [
+            invoiceItem('1.00', '200.00', '200.00', lineId('FEE', 'Flat rate')),
+          ],
+        },
+      ],
+    });
+  }
+
+  async function feeRows(fixture: ReturnType<typeof billedFee>) {
+    const report = await fixture.service.getReport(query, {
+      mechanicDetail: true,
+    });
+    return report.data
+      .filter((row) => row.closed_orders > 0)
+      .map((row) => [row.mechanic_id, row.fees_net_revenue, row.sold_hours]);
+  }
+
+  it('WHEN an order has no labor lines THEN revenue follows clocked time and no hours are sold', async () => {
+    await expect(
+      feeRows(billedFee([clocked('lukas', 3), clocked('florian', 1)])),
+    ).resolves.toEqual([
+      ['florian', '50.00', '0.00'],
+      ['lukas', '150.00', '0.00'],
+    ]);
+  });
+
+  it('WHEN an order has no labor lines and nobody clocked THEN the assignee gets the revenue', async () => {
+    await expect(feeRows(billedFee([]))).resolves.toEqual([
+      ['lukas', '200.00', '0.00'],
+    ]);
   });
 });

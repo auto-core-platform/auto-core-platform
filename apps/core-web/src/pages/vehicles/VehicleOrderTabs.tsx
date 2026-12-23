@@ -25,28 +25,35 @@ import {
   type VehicleInvoiceSummary,
   type VehicleWorkshopOrderSummary,
 } from './vehicle-detail-model'
+import { useVehicleHistory } from './useVehicleHistory'
+import { HistoryCount, HistoryLoadMore } from './VehicleHistoryControls'
 
 type RecordTableProps = {
   headers: string[]
   emptyText: string
   isEmpty: boolean
   mobileItems?: ReactNode
+  /** Above and below the rows, e.g. the history total and "load more". */
+  header?: ReactNode
+  footer?: ReactNode
   children: ReactNode
 }
 
 /** Card with a table whose last column is right-aligned and an empty-state row (card list on phones). */
-function RecordTable({ headers, emptyText, isEmpty, mobileItems, children }: RecordTableProps) {
+function RecordTable({ headers, emptyText, isEmpty, mobileItems, header, footer, children }: RecordTableProps) {
   const isMobile = useIsMobile()
 
   if (isMobile && mobileItems !== undefined) {
     return (
       <Card>
         <CardContent className='p-0'>
+          {header}
           {isEmpty ? (
             <p className='py-4 text-center text-sm text-muted-foreground'>{emptyText}</p>
           ) : (
             <ul className='divide-y divide-border'>{mobileItems}</ul>
           )}
+          {footer}
         </CardContent>
       </Card>
     )
@@ -55,6 +62,7 @@ function RecordTable({ headers, emptyText, isEmpty, mobileItems, children }: Rec
   return (
     <Card>
       <CardContent className='p-0'>
+        {header}
         <Table>
           <TableHeader>
             <TableRow>
@@ -76,6 +84,7 @@ function RecordTable({ headers, emptyText, isEmpty, mobileItems, children }: Rec
             )}
           </TableBody>
         </Table>
+        {footer}
       </CardContent>
     </Card>
   )
@@ -192,8 +201,9 @@ function ServiceOrderTableRow({ order }: { order: VehicleWorkshopOrderSummary })
 export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
   const activeOrders = getActiveOrders(vehicle)
-  const invoices = vehicle.invoices ?? []
-  const workshopOrders = vehicle.workshop_orders ?? []
+  const history = useVehicleHistory(vehicle)
+  const invoices = history.invoices.rows
+  const workshopOrders = history.workshopOrders.rows
 
   return (
     <Tabs defaultValue='orders'>
@@ -248,6 +258,8 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
             t('detail.tables.status'),
             t('detail.tables.total'),
           ]}
+          header={<HistoryCount kind='invoices' history={history.invoices} />}
+          footer={<HistoryLoadMore kind='invoices' history={history.invoices} />}
           emptyText={t('detail.tables.noInvoices')}
           isEmpty={invoices.length === 0}
           mobileItems={invoices.map((invoice) => (
@@ -276,6 +288,8 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
             t('detail.tables.status'),
             t('detail.tables.total'),
           ]}
+          header={<HistoryCount kind='orders' history={history.workshopOrders} />}
+          footer={<HistoryLoadMore kind='orders' history={history.workshopOrders} />}
           emptyText={t('detail.tables.noServiceOrders')}
           isEmpty={workshopOrders.length === 0}
           mobileItems={workshopOrders.map((order) => (

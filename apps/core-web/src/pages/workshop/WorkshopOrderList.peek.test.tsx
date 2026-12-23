@@ -178,7 +178,7 @@ describe('WorkshopOrderList peek sheet', () => {
     fireEvent.keyDown(assign, { key: 'ArrowRight' })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Max Mechaniker' }))
 
-    expect(assignBoard).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-1' })
+    expect(assignBoard).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-1', expectedMechanicId: null })
   })
 
   it('uses full-width sheet classes on small screens', async () => {

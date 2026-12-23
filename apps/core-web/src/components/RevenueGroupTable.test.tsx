@@ -6,7 +6,10 @@ import type { RevenueGroup } from '@/api/types'
 import deSettings from '../../../../locales/de/settings.json'
 
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('@/components/RevenueGroupRowActions', () => ({ RevenueGroupRowActions: () => null }))
+vi.mock('@/components/RevenueGroupRowActions', () => ({
+  RevenueGroupRowActions: () => null,
+  SetDefaultRevenueGroupButton: () => null,
+}))
 
 const group = (id: number, tax_rate: number): RevenueGroup => ({
   id,
