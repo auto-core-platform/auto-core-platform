@@ -198,9 +198,10 @@ function useMonthData(from: string, to: string) {
 }
 
 /** The two payroll files: one line per person and day, and the month totals per person (AUT-3015). */
-function MonthExportButtons({ rows, month, today, disabled }: { rows: MonthEmployeeRow[]; month: string; today: string; disabled: boolean }) {
+function MonthExportButtons({ rows, month, today, unavailable }: { rows: MonthEmployeeRow[]; month: string; today: string; unavailable: boolean }) {
   const { t } = useTranslation('hr')
   const { labels, dayHeader, totalsHeader } = useMonthExportLabels()
+  const disabled = unavailable || !rows.some((row) => row.days.some(hasRecord))
   return (
     <div className='flex flex-wrap gap-2'>
       <Button type='button' variant='outline' className='min-h-11' disabled={disabled} onClick={() => downloadCsv(serializeCsv(buildMonthDayCsvRows(rows, dayHeader, today, labels)), getMonthCsvFileName(month))} data-testid='month-attendance-export'>
@@ -255,7 +256,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
-          <MonthExportButtons rows={rows} month={month} today={today} disabled={isLoading || Boolean(error) || !rows.some((row) => row.days.some(hasRecord))} />
+          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error)} />
         </div>
       </div>
 
@@ -264,18 +265,18 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
           <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
           <AlertDescription>{getErrorMessage(error, t('clock.toast.loadAttendanceFailed'))}</AlertDescription>
         </Alert>
-      ) : null}
-
-      {error ? null : <DataTable
-        columns={columns}
-        data={pagedRows}
-        pageCount={pageCount}
-        isLoading={isLoading}
-        hideSearch
-        enableCsvExport={false}
-        setPagination={setPagination}
-        {...tableState}
-      />}
+      ) : (
+        <DataTable
+          columns={columns}
+          data={pagedRows}
+          pageCount={pageCount}
+          isLoading={isLoading}
+          hideSearch
+          enableCsvExport={false}
+          setPagination={setPagination}
+          {...tableState}
+          />
+      )}
       <MonthDaysDialog row={rows.find((row) => row.employeeId === daysOf) ?? null} today={today} onClose={() => setDaysOf(null)} />
     </section>
   )

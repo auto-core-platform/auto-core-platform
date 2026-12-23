@@ -11,6 +11,10 @@ import {
   seedTestEmployee,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import {
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from '../src/workshop/workshop-planner.time.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 function utcDateOnly(daysFromToday: number): string {
@@ -323,13 +327,23 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
     it('TECH receives 403 on GET /api/hr/attendance/calendar (AUT-3015)', async () => {
       await request(app.getHttpServer())
-        .get('/api/hr/attendance/calendar?from=2025-12-01&to=2025-12-31')
+        .get(
+          `/api/hr/attendance/calendar?from=${utcDateOnly(-30)}&to=${utcDateOnly(-1)}`,
+        )
         .set('Authorization', `Bearer ${techAuthToken}`)
         .expect(403);
     });
 
     it('OWNER gets absences, holidays and night minutes of the own tenant only (AUT-3015)', async () => {
-      // Historical fixture month (December 2025, Vienna = UTC+1); nothing here is compared with today.
+      // A Monday and Tuesday at least 60 days back: the clocks never change on these days.
+      const back = new Date(`${utcDateOnly(-60)}T00:00:00Z`).getUTCDay();
+      const monday = -60 - ((back + 6) % 7);
+      const holidayDay = utcDateOnly(monday);
+      const sickDay = utcDateOnly(monday + 1);
+      const viennaAt = (day: string, hour: number) => {
+        const { year, month, day: date } = parseLocalDate(day);
+        return zonedWallClockToUtc('Europe/Vienna', year, month, date, hour, 0);
+      };
       const employeeId = await runWithTenantContext(tenantId, async () => {
         const employee = await seedTestEmployee(basePrisma, {
           tenantId,
@@ -342,15 +356,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
             tenant_id: tenantId,
             site_id: siteId,
             name: 'Mariä Empfängnis',
-            observed_on: new Date('2025-12-08T00:00:00Z'),
+            observed_on: new Date(`${holidayDay}T00:00:00Z`),
           },
         });
         await basePrisma.leaveRequest.create({
           data: {
             tenant_id: tenantId,
             employee_id: employee.id,
-            start_on: new Date('2025-12-09T00:00:00Z'),
-            end_on: new Date('2025-12-09T00:00:00Z'),
+            start_on: new Date(`${sickDay}T00:00:00Z`),
+            end_on: new Date(`${sickDay}T00:00:00Z`),
             leave_type: 'SICK',
             minutes_charged: 462,
             note: 'Diagnose',
@@ -358,21 +372,21 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
         await basePrisma.attendanceEvent.createMany({
           data: [
-            ['CLOCK_IN', '2025-12-08T21:00:00Z'],
-            ['CLOCK_OUT', '2025-12-09T06:00:00Z'],
-          ].map(([type, at]) => ({
+            { type: 'CLOCK_IN' as const, at: viennaAt(holidayDay, 22) },
+            { type: 'CLOCK_OUT' as const, at: viennaAt(sickDay, 7) },
+          ].map(({ type, at }) => ({
             tenant_id: tenantId,
             employee_id: employee.id,
-            type: type as 'CLOCK_IN' | 'CLOCK_OUT',
+            type,
             source: 'MANAGER' as const,
-            occurred_at: new Date(at),
+            occurred_at: at,
           })),
         });
         return employee.id;
       });
       const get = (path: string) =>
         request(app.getHttpServer())
-          .get(`/api/hr/attendance/${path}?from=2025-12-08&to=2025-12-09`)
+          .get(`/api/hr/attendance/${path}?from=${holidayDay}&to=${sickDay}`)
           .set('Authorization', `Bearer ${ownerAuthToken}`)
           .expect(200);
 
@@ -384,8 +398,8 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }>;
       const own = calendar.filter((row) => row.employeeId === employeeId);
       expect(own).toMatchObject([
-        { day: '2025-12-08', holidayName: 'Mariä Empfängnis', absences: [] },
-        { day: '2025-12-09', absences: [{ type: 'SICK', minutes: 462 }] },
+        { day: holidayDay, holidayName: 'Mariä Empfängnis', absences: [] },
+        { day: sickDay, absences: [{ type: 'SICK', minutes: 462 }] },
       ]);
       expect(JSON.stringify(calendar)).not.toContain('Diagnose');
       expect(calendar.map((row) => row.employeeId)).not.toContain(
@@ -396,8 +410,8 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         employeeId: string;
       }>;
       expect(totals.filter((row) => row.employeeId === employeeId)).toEqual([
-        expect.objectContaining({ day: '2025-12-08', nightMinutes: 120 }),
-        expect.objectContaining({ day: '2025-12-09', nightMinutes: 360 }),
+        expect.objectContaining({ day: holidayDay, nightMinutes: 120 }),
+        expect.objectContaining({ day: sickDay, nightMinutes: 360 }),
       ]);
     });
 
