@@ -49,6 +49,18 @@ describe('chunk-load-recovery', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('does not reload without network and keeps the attempt for later', () => {
+    const reload = vi.spyOn(chunkLoadRecovery.chunkLoadRecoveryActions, 'reloadPage').mockImplementation(() => {})
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    expect(chunkLoadRecovery.tryReloadForStaleChunk('vite_preload')).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+
+    online.mockReturnValue(true)
+    expect(chunkLoadRecovery.tryReloadForStaleChunk('vite_preload')).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('allows reload after the cooldown window elapses', () => {
     const reload = vi.spyOn(chunkLoadRecovery.chunkLoadRecoveryActions, 'reloadPage').mockImplementation(() => {})
     const now = Date.now()

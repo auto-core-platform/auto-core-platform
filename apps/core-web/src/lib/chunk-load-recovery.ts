@@ -82,6 +82,11 @@ export function tryReloadForStaleChunk(reason: ChunkLoadRecoveryMechanism): bool
     return false
   }
 
+  // Without network the reload itself fails and leaves an empty page instead of the one the user is working on.
+  if (navigator.onLine === false) {
+    return false
+  }
+
   if (!canReloadForStaleChunk()) {
     return false
   }
