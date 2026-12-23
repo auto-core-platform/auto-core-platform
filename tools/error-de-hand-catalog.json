@@ -1288,6 +1288,7 @@
   "WORKSHOP_ORDER_ODOMETER_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
   "INVOICE_NOT_DRAFT": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
   "CREDIT_NOTE_STALE": "Die Gutschrift wurde zwischenzeitlich geändert. Bitte neu laden.",
+  "SHORTAGE_ALREADY_ORDERED": "{{itemNo}} für {{workshopOrderNumber}} ist schon bestellt ({{orderNumber}}). Eigene Bestellung nicht angelegt.",
   "VENDOR_BRAND_NOT_SUPPORTED": "Der Lieferant {{vendorName}} liefert die Marke {{brandName}} nicht (Teil {{itemNo}}). Bitte anderen Lieferanten wählen.",
   "BANK_ALLOCATION_INVALID_AMOUNT": "Der Betrag muss größer als 0 sein.",
   "BANK_ALLOCATION_EXCEEDS_BALANCE": "Der Betrag übersteigt den offenen Saldo der Rechnung.",
