@@ -779,11 +779,35 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED": {
       "public": true,
       "params": []
     },

@@ -11,6 +11,8 @@ import {
   CreditNotesController,
   InvoiceCreditNotesController,
 } from './credit-notes.controller.js';
+import { CreditNoteReversalController } from './credit-note-reversal.controller.js';
+import { CreditNoteReversalService } from './credit-note-reversal.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 
 @Module({
@@ -21,11 +23,16 @@ import { CreditNotesService } from './credit-notes.service.js';
     DomainEventStoreModule,
     ScopeContextModule,
   ],
-  controllers: [CreditNotesController, InvoiceCreditNotesController],
+  controllers: [
+    CreditNotesController,
+    InvoiceCreditNotesController,
+    CreditNoteReversalController,
+  ],
   providers: [
     CreditNotesService,
     CreditNoteListService,
     CreditNotePdfService,
+    CreditNoteReversalService,
     InvoicePdfRenderer,
   ],
   exports: [CreditNotesService],

@@ -55,7 +55,11 @@ function resolveLocalizedInvoiceFooterTitlePrefix(
   }
   const { t } = ctx;
   if (isCreditNoteSnapshot(snapshot)) {
-    return t('invoice.creditTitle');
+    return t(
+      snapshot.reversed_credit_note
+        ? 'invoice.creditReversalTitle'
+        : 'invoice.creditTitle',
+    );
   }
   if (isDachRechnungSnapshot(snapshot)) {
     return t('invoice.title');

@@ -1,0 +1,113 @@
+import {
+  InvoiceStatus,
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  VehicleSaleStatus,
+  type CreditNote,
+  type Invoice,
+} from '@prisma/client';
+
+export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
+  CREDIT_NOTE_NOT_REVERSIBLE: 'Only an issued credit note can be reversed.',
+  CREDIT_NOTE_ALREADY_REVERSED: 'This credit note has already been reversed.',
+  CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED:
+    'The vehicle of this sale has been taken back into stock.',
+  CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD:
+    'The vehicle of this sale has been sold again.',
+  CREDIT_NOTE_REVERSAL_ORDER_REBILLED:
+    'The workshop order has been billed again since this credit note.',
+} as const;
+
+export type CreditNoteReversalBlockCode =
+  keyof typeof CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES;
+
+async function findVehicleBlock(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  vehicleSaleId: string,
+): Promise<CreditNoteReversalBlockCode | null> {
+  const sale = await db.vehicleSale.findFirst({
+    where: { id: vehicleSaleId, tenant_id: tenantId, site_id: siteId },
+    select: { status: true, vehicle_id: true },
+  });
+  if (sale?.status !== VehicleSaleStatus.REVERSED) return null;
+  const resold = await db.vehicleSale.count({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      vehicle_id: sale.vehicle_id,
+      status: VehicleSaleStatus.INVOICED,
+    },
+  });
+  return resold > 0
+    ? 'CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD'
+    : 'CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED';
+}
+
+/** A later invoice of the reopened order would bill the same work twice. */
+async function isOrderRebilled(
+  db: Prisma.TransactionClient,
+  invoice: Invoice,
+): Promise<boolean> {
+  if (!invoice.workshop_order_id || !invoice.fully_credited_at) return false;
+  const later = await db.invoice.count({
+    where: {
+      tenant_id: invoice.tenant_id,
+      workshop_order_id: invoice.workshop_order_id,
+      billing_round: { gt: invoice.billing_round },
+      status: { not: InvoiceStatus.CANCELLED },
+    },
+  });
+  return later > 0;
+}
+
+export async function findCreditNoteReversalBlock(
+  db: Prisma.TransactionClient,
+  creditNote: Pick<CreditNote, 'status'>,
+  invoice: Invoice,
+): Promise<CreditNoteReversalBlockCode | null> {
+  if (creditNote.status === 'REVERSED') return 'CREDIT_NOTE_ALREADY_REVERSED';
+  if (creditNote.status !== 'FINALIZED') return 'CREDIT_NOTE_NOT_REVERSIBLE';
+  if (invoice.vehicle_sale_id) {
+    const vehicle = await findVehicleBlock(
+      db,
+      invoice.tenant_id,
+      invoice.site_id!,
+      invoice.vehicle_sale_id,
+    );
+    if (vehicle) return vehicle;
+  }
+  return (await isOrderRebilled(db, invoice))
+    ? 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED'
+    : null;
+}
+
+/**
+ * Money of this credit note that already left the account: payouts and offsets of the invoice's
+ * customer credit (negative payment rows), at most the credit note's gross. Open again after a reversal.
+ */
+export async function sumPaidOutCredit(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  creditGross: Prisma.Decimal,
+): Promise<Prisma.Decimal> {
+  const result = await db.payment.aggregate({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      method: {
+        in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+      },
+      status: {
+        in: [PaymentStatus.SETTLED, PaymentStatus.SETTLED_EXTERNAL],
+      },
+      amount: { lt: 0 },
+    },
+    _sum: { amount: true },
+  });
+  const paidOut = new Prisma.Decimal(result._sum.amount ?? 0).abs();
+  return Prisma.Decimal.min(paidOut, creditGross.abs());
+}

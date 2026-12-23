@@ -45,7 +45,7 @@ export const FILTERABLE_REASON_CODES = (
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'CREDIT_NOTE_REVERSAL', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
 
 type Period = { dateFrom: string; dateTo: string }
 

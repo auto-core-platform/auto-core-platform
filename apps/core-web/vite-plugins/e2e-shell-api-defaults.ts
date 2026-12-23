@@ -17,8 +17,14 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
 const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 
+/** The reversal status loads on every issued credit note: its path carries the id. */
+const CREDIT_NOTE_REVERSAL_PATH = /^\/api\/credit-notes\/[^/]+\/reversal$/
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (CREDIT_NOTE_REVERSAL_PATH.test(path)) {
+    return { body: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false } }
+  }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 

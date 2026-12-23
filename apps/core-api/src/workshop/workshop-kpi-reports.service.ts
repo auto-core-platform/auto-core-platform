@@ -305,6 +305,98 @@ function workshopOrderSelect(tenantId: string) {
   } satisfies Prisma.WorkshopOrderDefaultArgs;
 }
 
+function kpiCreditNoteSelect(tenantId: string) {
+  return {
+    id: true,
+    status: true,
+    date: true,
+    reversal_date: true,
+    total_net: true,
+    original_invoice: {
+      select: {
+        id: true,
+        total_net: true,
+        workshop_order: workshopOrderSelect(tenantId),
+        items: {
+          where: { tenant_id: tenantId },
+          select: invoiceItemSelect,
+        },
+      },
+    },
+    items: {
+      where: { tenant_id: tenantId },
+      select: {
+        original_invoice_item_id: true,
+        quantity: true,
+        snapshot: true,
+      },
+    },
+  } satisfies Prisma.CreditNoteSelect;
+}
+
+type KpiCreditNote = Prisma.CreditNoteGetPayload<{
+  select: ReturnType<typeof kpiCreditNoteSelect>;
+}>;
+
+/**
+ * Credit notes of workshop invoices dated in the range, plus for every "Storno der Gutschrift" dated
+ * in it (AUT-2954) the reversed note again with all amounts negated, on the reversal's day.
+ */
+async function loadKpiCreditNotes(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  days: { gte: Date; lt: Date },
+): Promise<KpiCreditNote[]> {
+  const load = (dated: Prisma.CreditNoteWhereInput) =>
+    prisma.creditNote.findMany({
+      where: {
+        ...dated,
+        tenant_id: tenantId,
+        site_id: siteId,
+        original_invoice: {
+          is: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            workshop_order_id: { not: null },
+            workshop_order: {
+              is: { tenant_id: tenantId, site_id: siteId },
+            },
+          },
+        },
+      },
+      select: kpiCreditNoteSelect(tenantId),
+    });
+  const [credits, reversals] = await Promise.all([
+    load({
+      status: {
+        in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
+      },
+      date: days,
+    }),
+    load({ status: CreditNoteStatus.REVERSED, reversal_date: days }),
+  ]);
+  return [...credits, ...reversals.map(negateKpiCreditNote)];
+}
+
+function negateKpiCreditNote(credit: KpiCreditNote): KpiCreditNote {
+  return {
+    ...credit,
+    date: credit.reversal_date!,
+    total_net: credit.total_net.neg(),
+    items: credit.items.map((item) => {
+      const snapshot = item.snapshot as { net?: string | number } | null;
+      return {
+        ...item,
+        quantity: item.quantity.neg(),
+        snapshot: {
+          net: new Prisma.Decimal(snapshot?.net ?? 0).neg().toFixed(2),
+        },
+      };
+    }),
+  };
+}
+
 type ReportData = Awaited<
   ReturnType<WorkshopKpiReportsService['loadReportData']>
 >;
@@ -829,7 +921,8 @@ function fullCreditDates(
     invoices.map((invoice) => [invoice.id, invoice.total_net]),
   );
   const byInvoice = new Map<string, ReportCreditNote[]>();
-  for (const credit of creditNotes) {
+  // A reversed credit note (AUT-2954) does not take the order out of the count.
+  for (const credit of creditNotes.filter((c) => c.status !== 'REVERSED')) {
     const id = credit.original_invoice.id;
     if (!invoiceNet.has(id)) continue;
     byInvoice.set(id, [...(byInvoice.get(id) ?? []), credit]);
@@ -1231,51 +1324,10 @@ export class WorkshopKpiReportsService {
           },
         },
       }),
-      this.prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: query.siteId,
-          status: CreditNoteStatus.FINALIZED,
-          // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
-          date: {
-            gte: dateOnly(query.from),
-            lt: dateOnly(this.nextDate(query.to)),
-          },
-          original_invoice: {
-            is: {
-              tenant_id: tenantId,
-              site_id: query.siteId,
-              workshop_order_id: { not: null },
-              workshop_order: {
-                is: { tenant_id: tenantId, site_id: query.siteId },
-              },
-            },
-          },
-        },
-        select: {
-          id: true,
-          date: true,
-          total_net: true,
-          original_invoice: {
-            select: {
-              id: true,
-              total_net: true,
-              workshop_order: workshopOrderSelect(tenantId),
-              items: {
-                where: { tenant_id: tenantId },
-                select: invoiceItemSelect,
-              },
-            },
-          },
-          items: {
-            where: { tenant_id: tenantId },
-            select: {
-              original_invoice_item_id: true,
-              quantity: true,
-              snapshot: true,
-            },
-          },
-        },
+      // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
+      loadKpiCreditNotes(this.prisma, tenantId, query.siteId, {
+        gte: dateOnly(query.from),
+        lt: dateOnly(this.nextDate(query.to)),
       }),
       canReadAttendance
         ? loadKpiAttendanceEvents(this.prisma, tenantId, rangeStart, rangeEnd)

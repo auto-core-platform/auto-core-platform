@@ -102,7 +102,7 @@ export function createCreditNotePrintAction(
     shortcutKey: 'p',
     isAllowed: canPrintCreditNote,
     isEnabled: (record) =>
-      record.status === 'FINALIZED' &&
+      (record.status === 'FINALIZED' || record.status === 'REVERSED') &&
       (record.canGenerate || Boolean(record.pdfGeneratedAt)),
     run: runPrintCreditNote,
   }

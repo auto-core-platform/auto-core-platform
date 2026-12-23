@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { workshopOrderNotInvoiced } from '../common/errors/invoice-state-errors.js';
 import { appendWorkshopOrderStatusChangedIfSited } from './workshop-domain-event.helpers.js';
@@ -66,6 +66,71 @@ export async function releaseFullyCreditedInvoice(
       data: { billing_round: { increment: 1 } },
     });
   }
+}
+
+/**
+ * AUT-2954: undoes the release above when the credit note is reversed: the invoice counts again and
+ * its order returns to the invoice's billing round. The caller has refused an order billed again since.
+ */
+export async function restoreReversedCreditInvoice(
+  tx: Prisma.TransactionClient,
+  domainEventStore: DomainEventStoreService,
+  params: {
+    tenantId: string;
+    invoiceId: string;
+    orderId: string;
+    siteId: string;
+    billingRound: number;
+  },
+): Promise<void> {
+  const { tenantId, invoiceId, orderId, siteId, billingRound } = params;
+  await tx.invoice.updateMany({
+    where: { id: invoiceId, tenant_id: tenantId },
+    data: { fully_credited_at: null },
+  });
+  // Another invoice of this round is still fully credited: the order stays open for it.
+  const stillCredited = await tx.invoice.count({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      billing_round: billingRound,
+      fully_credited_at: { not: null },
+    },
+  });
+  if (stillCredited > 0) return;
+  await tx.workshopOrder.updateMany({
+    where: {
+      id: orderId,
+      tenant_id: tenantId,
+      billing_round: { gt: billingRound },
+    },
+    data: { billing_round: billingRound },
+  });
+  // A draft of the other cost bearer keeps the order waiting for it.
+  const drafts = await tx.invoice.count({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: InvoiceStatus.DRAFT,
+    },
+  });
+  if (drafts > 0) return;
+  const restored = await tx.workshopOrder.updateMany({
+    where: {
+      id: orderId,
+      tenant_id: tenantId,
+      status: WorkshopOrderStatus.COMPLETED,
+    },
+    data: { status: WorkshopOrderStatus.INVOICED },
+  });
+  if (restored.count === 0) return;
+  await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
+    tenantId,
+    siteId,
+    orderId,
+    fromStatus: WorkshopOrderStatus.COMPLETED,
+    toStatus: WorkshopOrderStatus.INVOICED,
+  });
 }
 
 /** AUT-4049: reopens an invoiced order so that new lines can be billed as an additional invoice. */

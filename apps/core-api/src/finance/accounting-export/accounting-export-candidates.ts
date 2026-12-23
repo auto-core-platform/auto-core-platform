@@ -688,6 +688,110 @@ function withDocumentRounding(
   };
 }
 
+type ExportCreditNote = {
+  id: string;
+  credit_number: string | null;
+  date: Date;
+  site_id: string;
+  snapshot: unknown;
+  reversal_number: string | null;
+  reversal_date: Date | null;
+  reversal_snapshot: unknown;
+};
+
+function buildCreditCandidate(
+  creditNote: ExportCreditNote,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(creditNote, rules);
+  const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
+
+  return withDocumentRounding(
+    withRowAmountBlocker(
+      withRowTextBlocker(
+        {
+          id: creditNote.id,
+          kind: 'CREDIT_NOTE' as const,
+          number: creditNote.credit_number,
+          date: creditNote.date.toISOString().slice(0, 10),
+          siteId: creditNote.site_id,
+          snapshotHash: computeSnapshotHash(creditNote.snapshot),
+          rows,
+          blockers,
+          ...documentFacts(creditNote.snapshot, -1),
+        },
+        rules,
+      ),
+      rules,
+    ),
+    creditNote.snapshot,
+    rules,
+  );
+}
+
+/**
+ * The credit notes dated in the period, and the "Storno der Gutschrift" documents (AUT-2954) dated in
+ * it: a reversal books the credit note's frozen rows on the opposite side, in its own month.
+ */
+function buildCreditNoteCandidates(
+  creditNotes: ExportCreditNote[],
+  dateFrom: Date,
+  dateTo: Date,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate[] {
+  const { gte, lt } = buildExportDocumentDateFilter(dateFrom, dateTo);
+  const inPeriod = (date: Date) => date >= gte && date < lt;
+  return creditNotes.flatMap((creditNote) => {
+    const candidate = buildCreditCandidate(creditNote, rules);
+    const { reversal_date: reversalDate } = creditNote;
+    return [
+      ...(inPeriod(creditNote.date) ? [candidate] : []),
+      ...(reversalDate && inPeriod(reversalDate)
+        ? [toReversalCandidate(candidate, creditNote, reversalDate)]
+        : []),
+    ];
+  });
+}
+
+function toReversalCandidate(
+  credit: AccountingExportCandidate,
+  creditNote: ExportCreditNote,
+  reversalDate: Date,
+): AccountingExportCandidate {
+  const id = `${creditNote.id}:reversal`;
+  const number = creditNote.reversal_number!;
+  const date = reversalDate.toISOString().slice(0, 10);
+  const kind = 'CREDIT_NOTE_REVERSAL' as const;
+  return {
+    ...credit,
+    id,
+    kind,
+    number,
+    date,
+    snapshotHash: computeSnapshotHash(creditNote.reversal_snapshot),
+    ...documentFacts(creditNote.reversal_snapshot, 1),
+    rows: credit.rows.map((row) => ({
+      ...row,
+      documentId: id,
+      documentKind: kind,
+      documentNumber: number,
+      documentDate: date,
+      polarity: REVERSE_BOOKING_POLARITY[row.polarity],
+      bookingText:
+        `Storno ${creditNote.credit_number} zu ${row.originalInvoiceNumber}`.slice(
+          0,
+          60,
+        ),
+    })),
+    blockers: credit.blockers.map((blocker) => ({
+      ...blocker,
+      documentId: id,
+      documentKind: kind,
+      documentNumber: number,
+    })),
+  };
+}
+
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -716,8 +820,10 @@ export async function loadAccountingExportCandidates(
         where: {
           tenant_id: tenantId,
           legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
+          OR: [
+            { status: { in: ['FINALIZED', 'REVERSED'] }, date: dateFilter },
+            { status: 'REVERSED', reversal_date: dateFilter },
+          ],
         },
         include: { items: true },
         orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
@@ -786,32 +892,12 @@ export async function loadAccountingExportCandidates(
       );
     });
 
-  const creditCandidates = creditNotes.map((creditNote) => {
-    const blockers = collectBlockersForCreditNote(creditNote, rules);
-    const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
-
-    return withDocumentRounding(
-      withRowAmountBlocker(
-        withRowTextBlocker(
-          {
-            id: creditNote.id,
-            kind: 'CREDIT_NOTE' as const,
-            number: creditNote.credit_number,
-            date: creditNote.date.toISOString().slice(0, 10),
-            siteId: creditNote.site_id,
-            snapshotHash: computeSnapshotHash(creditNote.snapshot),
-            rows,
-            blockers,
-            ...documentFacts(creditNote.snapshot, -1),
-          },
-          rules,
-        ),
-        rules,
-      ),
-      creditNote.snapshot,
-      rules,
-    );
-  });
+  const creditCandidates = buildCreditNoteCandidates(
+    creditNotes,
+    dateFrom,
+    dateTo,
+    rules,
+  );
 
   // Acknowledged overlap re-exports the full period. Do not drop adjustments
   // already listed in a completed manifest (AUT-1102).

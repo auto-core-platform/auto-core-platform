@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { creditNoteStatusLabel } from '@/pages/finance/credit-note-status-label'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 
 export function RelatedCreditNotesCard({ creditContext }: { creditContext?: InvoiceCreditContextResponseDto }) {
   const { t } = useTranslation('sales')
+  const { t: tFinance } = useTranslation('finance')
 
   if (!creditContext || creditContext.creditNotes.length === 0) return null
 
@@ -37,7 +39,7 @@ export function RelatedCreditNotesCard({ creditContext }: { creditContext?: Invo
               <div className="text-sm font-medium">
                 {formatCurrency(Number(creditNote.totalGross))}
               </div>
-              <StatusBadge status={creditNote.status} />
+              <StatusBadge status={creditNote.status} label={creditNoteStatusLabel(tFinance, creditNote.status)} />
             </div>
           </div>
         ))}

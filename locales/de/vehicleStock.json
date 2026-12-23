@@ -522,7 +522,8 @@
     "sortDefault": "Standardreihenfolge",
     "sortHighest": "{{column}}: höchste zuerst",
     "sortLowest": "{{column}}: niedrigste zuerst",
-    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}"
+    "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
+    "creditReversalRow": "Storno {{credit}} zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

@@ -226,6 +226,9 @@ export class VehicleStockMarginReportRowDto {
   credit_note_id!: string | null;
   @ApiProperty({ type: String, nullable: true }) credit_note_number!:
     string | null;
+  /** AUT-2954: the plus row of a "Storno der Gutschrift"; credit_note_number is its number. */
+  @ApiProperty({ type: Boolean, required: false })
+  credit_note_reversal?: boolean;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:
     string | null;

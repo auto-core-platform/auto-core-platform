@@ -828,7 +828,13 @@ function reportService(fixture: ReportFixture) {
     },
     invoice: { findMany: jest.fn().mockResolvedValue(fixture.invoices ?? []) },
     creditNote: {
-      findMany: jest.fn().mockResolvedValue(fixture.creditNotes ?? []),
+      // AUT-2954: the second query asks for reversals dated in the period; the fixtures have none.
+      findMany: jest.fn(
+        ({ where }: { where: { date?: unknown; reversal_date?: unknown } }) =>
+          Promise.resolve(
+            where.reversal_date ? [] : (fixture.creditNotes ?? []),
+          ),
+      ),
     },
     attendanceEvent: {
       findMany: jest.fn().mockResolvedValue(fixture.attendanceEvents ?? []),
@@ -1002,7 +1008,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
           status: 'COMPLETED',
-          invoices: { none: { tenant_id: 'tenant-1', fully_credited_at: null } },
+          invoices: {
+            none: { tenant_id: 'tenant-1', fully_credited_at: null },
+          },
           updatedAt: { lt: new Date('2026-02-01T00:00:00.000Z') },
         }),
       }),
@@ -2712,7 +2720,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     expect(report.totals.labor_net_revenue).toBe('200.00');
   });
 
-  it('queries only finalized credit notes of the site with tenant scope', async () => {
+  it('queries only issued credit notes of the site with tenant scope', async () => {
     const { prisma, service } = reportService(base);
 
     await service.getReport(query, { mechanicDetail: true });
@@ -2722,7 +2730,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
         where: {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
-          status: 'FINALIZED',
+          status: { in: ['FINALIZED', 'REVERSED'] },
           date: {
             gte: new Date('2026-01-01T00:00:00.000Z'),
             lt: new Date('2026-02-01T00:00:00.000Z'),

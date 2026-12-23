@@ -43,6 +43,8 @@ export type RevenueCreditNoteRow = {
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
   snapshot: unknown;
+  /** AUT-2954: the "Storno der Gutschrift" in its own month: the same amounts, added back. */
+  reversal?: boolean;
   original_invoice: {
     workshop_order_id: string | null;
     vehicle_sale_id: string | null;
@@ -276,14 +278,15 @@ function applyCreditNote(
 ): void {
   const source = classifyRevenueSource(creditNote.original_invoice);
   const bearer = creditNote.original_invoice.cost_bearer ?? CostBearer.CUSTOMER;
+  const book = creditNote.reversal ? addToMap : subtractFromMap;
 
   if (creditNote.original_invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
     const document = marginCreditNoteDocumentAmounts(creditNote);
-    subtractFromMap(bySource, source, document);
-    subtractFromMap(byBearer, bearer, document);
+    book(bySource, source, document);
+    book(byBearer, bearer, document);
     const primaryGroup =
       creditNote.items[0]?.original_invoice_item.revenue_group_id ?? null;
-    subtractFromMap(byGroup, primaryGroup, document);
+    book(byGroup, primaryGroup, document);
     return;
   }
 
@@ -291,10 +294,10 @@ function applyCreditNote(
   for (const item of creditNote.items) {
     const line = readCreditLineAmounts(item.snapshot) ?? emptyAmounts();
     document = addAmounts(document, line);
-    subtractFromMap(byGroup, item.original_invoice_item.revenue_group_id, line);
+    book(byGroup, item.original_invoice_item.revenue_group_id, line);
   }
-  subtractFromMap(bySource, source, document);
-  subtractFromMap(byBearer, bearer, document);
+  book(bySource, source, document);
+  book(byBearer, bearer, document);
 }
 
 function mapToBearerRows(

@@ -141,8 +141,11 @@ export function buildBmdNtcsBookingFields(
   if (row.documentKind === 'STOCK_ADJUSTMENT') {
     return buildBmdStockAdjustmentFields(row);
   }
-  const isCredit = row.documentKind === 'CREDIT_NOTE';
-  const expectedPolarity = isCredit ? 'H' : 'S';
+  // A reversal (AUT-2954) debits again, on the open item of the original invoice.
+  const isCredit =
+    row.documentKind === 'CREDIT_NOTE' ||
+    row.documentKind === 'CREDIT_NOTE_REVERSAL';
+  const expectedPolarity = row.documentKind === 'CREDIT_NOTE' ? 'H' : 'S';
   if (row.polarity !== expectedPolarity) {
     throw new Error(
       `BMD row polarity ${row.polarity} does not match ${row.documentKind}`,

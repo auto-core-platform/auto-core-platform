@@ -262,6 +262,8 @@ export const ENTITY_ACTION_IDS = {
   creditNotePrint: 'creditNote.print',
   creditNoteFinalize: 'creditNote.finalize',
   creditNoteVoid: 'creditNote.void',
+  creditNoteReverse: 'creditNote.reverse',
+  creditNoteReversalPdf: 'creditNote.reversalPdf',
   vehicleSaleReverse: 'vehicleSale.reverse',
   invoiceCreateFromOrder: 'invoice.createFromOrder',
   invoiceDownloadPdf: 'invoice.downloadPdf',

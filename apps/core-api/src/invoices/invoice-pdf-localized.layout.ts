@@ -30,7 +30,11 @@ function localizedHeader(
   t: TFunction,
 ): string {
   const title = isCreditNoteSnapshot(snapshot)
-    ? t('invoice.creditTitle')
+    ? t(
+        snapshot.reversed_credit_note
+          ? 'invoice.creditReversalTitle'
+          : 'invoice.creditTitle',
+      )
     : t('invoice.title');
   const original = isCreditNoteSnapshot(snapshot)
     ? snapshot.original_document?.number
@@ -250,6 +254,18 @@ function localizedTotalsSection(
   `;
 }
 
+function reversedCreditNoteLine(
+  snapshot: InvoiceSnapshot,
+  escapeHtml: EscapeHtml,
+  formatDate: FormatDate,
+  t: TFunction,
+): string {
+  const reversed = snapshot.reversed_credit_note;
+  if (!reversed) return '';
+  const value = `${reversed.number} (${formatDate(`${reversed.date}T00:00:00.000Z`)})`;
+  return `<div><strong>${escapeHtml(t('invoice.reversedCreditNoteLabel'))}:</strong> ${escapeHtml(value)}</div>`;
+}
+
 function localizedCreditNoteOriginalReferenceSection(
   snapshot: InvoiceSnapshot,
   escapeHtml: EscapeHtml,
@@ -266,6 +282,7 @@ function localizedCreditNoteOriginalReferenceSection(
   return `
     <div class="section" style="margin-bottom: 18px; padding: 12px 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
       <div class="section-title">${escapeHtml(t('invoice.creditReferenceTitle'))}</div>
+      ${reversedCreditNoteLine(snapshot, escapeHtml, formatDate, t)}
       <div><strong>${escapeHtml(t('invoice.originalNumberLabel'))}:</strong> ${escapeHtml(original.number)}</div>
       <div><strong>${escapeHtml(t('invoice.originalDateLabel'))}:</strong> ${escapeHtml(originalDate)}</div>
       <div><strong>${escapeHtml(t('invoice.originalReasonLabel'))}:</strong> ${escapeHtml(original.reason)}</div>

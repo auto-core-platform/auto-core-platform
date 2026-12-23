@@ -1,5 +1,6 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
+import { createCreditNoteReversalPdfAction, createCreditNoteReverseAction } from './credit-note-reversal-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
@@ -394,6 +395,8 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      createCreditNoteReverseAction(passthroughT as TFunction<'finance'>, { eligible: true, warnings: [] }),
+      createCreditNoteReversalPdfAction(passthroughT as TFunction<'finance'>, true),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
     ]
 

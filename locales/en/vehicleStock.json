@@ -522,7 +522,8 @@
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
     "sortLowest": "{{column}}: lowest first",
-    "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
+    "creditNoteRow": "Credit note {{credit}} for {{invoice}}",
+    "creditReversalRow": "Reversal {{credit}} for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",
