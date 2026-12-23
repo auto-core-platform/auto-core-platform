@@ -1,14 +1,15 @@
 import { viennaToday } from '@/lib/remaining-days'
+import { fetchWidgetAggregate, type WidgetAggregate } from '@/features/dashboard-widgets/widget-aggregate'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
-  activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
+  WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
 } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
@@ -43,6 +44,8 @@ type WidgetSourceDefinition = {
    * this capped-count path, which takes the same `status` and `search` as the list request.
    */
   cappedCountPath?: string
+  /** Totals over every match (AUT-2850): takes the same `status` and `search` as the list request. */
+  aggregatePath?: string
 }
 
 /**
@@ -59,7 +62,8 @@ function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQuer
 function explicitWorkshopOrderHref(href: string): string {
   const url = new URL(href, 'http://localhost')
   const filters = parseDataTableQueryParams(url.searchParams).filters
-  if (activeWorkshopOrderQuickFilter(filters) !== 'open' || filters.some((filter) => filter.field === 'status')) return href
+  const saysSo = filters.some((filter) => filter.field === 'status' || WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  if (saysSo) return href
   url.searchParams.set('filter_status', 'open')
   return `${url.pathname}${url.search}`
 }
@@ -130,6 +134,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     serverFilterFields: ['status'],
     clientFilterFields: ['invoice_number', 'customer.last_name'],
     cappedCountPath: '/api/sales/invoices/capped-count',
+    aggregatePath: '/api/sales/invoices/aggregate',
     buildApiUrl: (queryParams) => {
       const params = new URLSearchParams({ pagination: 'cursor', limit: '25' })
       setStatusAndSearch(params, queryParams)
@@ -276,7 +281,7 @@ function extractTotal(payload: unknown, rowCount: number): number {
 }
 
 /** What one widget request returns: the fetched page of rows and the total number of matches on the server. */
-export type WidgetRowsResult = { rows: unknown[]; total: number }
+export type WidgetRowsResult = { rows: unknown[]; total: number; aggregate?: WidgetAggregate }
 
 export function resolveWidgetSourceByPath(pathname: string): WidgetSourceDefinition | null {
   return widgetSourceDefinitions.find((source) => pathname.startsWith(source.pathPrefix)) ?? null
@@ -284,6 +289,8 @@ export function resolveWidgetSourceByPath(pathname: string): WidgetSourceDefinit
 
 export type WidgetRequest = {
   apiUrl: string
+  /** The server totals of the same filter; absent when the source has none or the widget narrows rows on the client. */
+  aggregateUrl?: string
   /** Query params parsed from the widget href; they are applied on the client over the fetched rows (no search the API already applied). */
   queryParams: DataTableQueryParams
   /**
@@ -327,34 +334,51 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
   ]
 
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
+  const apiUrl = source.buildApiUrl(queryForDashboard, url.searchParams, today)
+  const hasClientFilters = clientFilters.length > 0 || hasClientOnlySearch
   return {
-    apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams, today),
+    apiUrl,
+    aggregateUrl: !hasClientFilters && unsupportedFilters.length === 0 ? aggregateUrlFor(source, apiUrl) : undefined,
     scoped: source.cappedCountPath !== undefined,
     // A search the API request carries is applied by the server only (same words/synonyms/typos as the list).
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
-    hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
+    hasClientOnlyFilters: hasClientFilters,
     unsupportedFilters,
     alsoMatch: source.clientFilterAlsoMatch,
   }
 }
 
-/** One cursor page and the capped count of the same filter, both read under the active scope context. */
-async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
+/** The `status` and `search` of the list request, which count and aggregate paths take as well. */
+function filterQuery(apiUrl: string): string {
   const { searchParams } = new URL(apiUrl, 'http://localhost')
-  const countParams = new URLSearchParams()
+  const params = new URLSearchParams()
   for (const key of ['status', 'search']) {
     const value = searchParams.get(key)
-    if (value) countParams.set(key, value)
+    if (value) params.set(key, value)
   }
-  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${countParams.toString()}`, signal, scopeDigest)
+  return params.toString()
+}
+
+function aggregateUrlFor(source: WidgetSourceDefinition, apiUrl: string): string | undefined {
+  return source.aggregatePath ? `${source.aggregatePath}?${filterQuery(apiUrl)}` : undefined
+}
+
+/** One cursor page and the capped count of the same filter, both read under the active scope context. */
+async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
+  const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${filterQuery(apiUrl)}`, signal, scopeDigest)
   return { rows, total: Math.max(count, rows.length) }
 }
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
 export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?: { signal: AbortSignal; digest?: string }): Promise<WidgetRowsResult> {
-  const countPath = widgetSourceDefinitions.find((source) => source.key === sourceKey)?.cappedCountPath
-  if (countPath) {
-    const page = await fetchScopedWidgetRows(apiUrl, countPath, scope?.signal ?? new AbortController().signal, scope?.digest)
+  const { cappedCountPath, aggregatePath } = widgetSourceDefinitions.find((source) => source.key === sourceKey) ?? {}
+  const signal = scope?.signal ?? new AbortController().signal
+  if (aggregatePath && apiUrl.startsWith(`${aggregatePath}?`)) {
+    const aggregate = await fetchWidgetAggregate(apiUrl, signal, scope?.digest)
+    return { rows: [], total: aggregate.count, aggregate }
+  }
+  if (cappedCountPath) {
+    const page = await fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
     return { ...page, rows: normalizeWidgetRows(sourceKey, page.rows) }
   }
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".

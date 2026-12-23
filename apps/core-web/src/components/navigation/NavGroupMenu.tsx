@@ -22,6 +22,10 @@ const LeavePendingNavBadge = lazy(() =>
   import('./LeavePendingNavBadge').then((m) => ({ default: m.LeavePendingNavBadge })),
 )
 
+const PartsDemandNavBadge = lazy(() =>
+  import('./PartsDemandNavBadge').then((m) => ({ default: m.PartsDemandNavBadge })),
+)
+
 /**
  * Heading style of a group. The shadcn label colour is a 70% tint that falls below the 4.5:1 contrast
  * minimum on the light sidebar, so headings use the full foreground colour. Icon mode hides them.
@@ -115,6 +119,13 @@ function navItemBadge(itemId: string, activeSiteId: string | null): ReactNode {
   if (itemId === 'stock-transfers' && activeSiteId) return <StockTransferNavBadge activeSiteId={activeSiteId} />
   if (itemId === 'agent-supervision') return <AgentSupervisionNavBadge />
   if (itemId === 'workshop-booking-requests') return <BookingRequestsNavBadge />
+  if (itemId === 'parts-demand') {
+    return (
+      <Suspense fallback={null}>
+        <PartsDemandNavBadge />
+      </Suspense>
+    )
+  }
   if (itemId === 'hr') {
     return (
       <Suspense fallback={null}>

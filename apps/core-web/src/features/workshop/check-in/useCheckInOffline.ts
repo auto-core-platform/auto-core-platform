@@ -9,6 +9,7 @@ import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
 } from './check-in-offline-photo-queue'
+import { downscaleCheckInPhoto } from './check-in-photo-downscale'
 import {
   evaluateCheckInOfflineQuota,
   isQuotaExceededError,
@@ -22,6 +23,7 @@ import {
 import {
   clearQueuedPhotosForScope,
   deleteCheckInOfflineDraft,
+  deleteQueuedPhoto,
   isCheckInOfflineDraftExpired,
   listAllQueuedPhotos,
   listQueuedPhotosForScope,
@@ -59,6 +61,7 @@ type Options = {
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
   onUploadConflict?: () => void
   sendTurn?: CheckInSendTurn
+  onPhotoRejected?: () => void
 }
 
 /** An unsent draft keeps the revision it was typed on, not the latest one seen. */
@@ -79,6 +82,7 @@ export function useCheckInOffline({
   onPhotoUploaded,
   onUploadConflict,
   sendTurn,
+  onPhotoRejected,
 }: Options) {
   const sessionQuery = useAuthSession()
   const [localSaveStatus, setLocalSaveStatus] =
@@ -221,8 +225,12 @@ export function useCheckInOffline({
         setQueuePaused(true)
         onUploadConflictRef.current?.()
       },
+      onRejected: () => {
+        void refreshQueuedPhotos()
+        onPhotoRejected?.()
+      },
     }
-  }, [refreshQueuedPhotos, scope, sendTurn])
+  }, [onPhotoRejected, refreshQueuedPhotos, scope, sendTurn])
 
   useEffect(() => {
     if (!scope) {
@@ -339,11 +347,20 @@ export function useCheckInOffline({
     [scope],
   )
 
+  const removePhotos = useCallback(
+    async (clientUploadIds: string[]) => {
+      await Promise.all(clientUploadIds.map(deleteQueuedPhoto))
+      await refreshQueuedPhotos()
+    },
+    [refreshQueuedPhotos],
+  )
+
   const enqueuePhoto = useCallback(
-    async (file: File, clientUploadId: string) => {
+    async (original: File, clientUploadId: string) => {
       if (!scope || readOnly) {
         throw new Error('offline_scope_missing')
       }
+      const file = await downscaleCheckInPhoto(original)
 
       const scopePhotos = await listQueuedPhotosForScope(scope)
       const allPhotos = await listAllQueuedPhotos()
@@ -475,6 +492,7 @@ export function useCheckInOffline({
     markDraftSynced,
     enqueuePhoto,
     pendingPhotoIds,
+    removePhotos,
     queuedPhotos,
     retryFailedUploads,
     discardLocalDraft,

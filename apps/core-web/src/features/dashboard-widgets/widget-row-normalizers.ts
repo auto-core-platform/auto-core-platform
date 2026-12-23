@@ -15,6 +15,13 @@ function flattenPickerlDueRow(row: unknown): unknown {
   }
 }
 
+/** `GET /api/vehicle-stock/gewaehrleistung-due` nests make and model; the list shows them as one text, also without a plate. */
+function withVehicleLabel(row: unknown): unknown {
+  const vehicle = (row as { vehicle?: Partial<VehicleRow> | null } | null)?.vehicle
+  if (!vehicle) return row
+  return { ...(row as object), vehicle: { ...vehicle, label: [vehicle.make, vehicle.model].filter(Boolean).join(' ') } }
+}
+
 /** Adds `customer_name` (company, otherwise first and last name), as the lists show the customer. */
 function withCustomerName(customerOf: (row: object) => CustomerNameParts | null | undefined) {
   return (row: unknown): unknown =>
@@ -29,7 +36,7 @@ const ROW_MAPPERS: Record<string, (row: unknown) => unknown> = {
   'workshop-orders': withNestedCustomerName,
   invoices: withNestedCustomerName,
   'sales-orders': withNestedCustomerName,
-  'gewaehrleistung-due': withNestedCustomerName,
+  'gewaehrleistung-due': (row) => withNestedCustomerName(withVehicleLabel(row)),
 }
 
 /** Maps the rows of sources whose API shape differs from the fields the widget source reads. */

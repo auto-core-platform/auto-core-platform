@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useUpdateWorkshopOrder, useWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -100,15 +99,15 @@ export function usePlannerSheetLabels(
 
 type ScheduleValues = { bayId: string; mechanicId: string | null; startAt: string; endAt: string }
 
-/** Saves bay, times and (only if the advisor changed it) the mechanic on the existing order, then opens it. */
+/** Saves bay, times and (only if the advisor changed it) the mechanic on the existing order. */
 export function useScheduleExistingOrder(
   orderMechanicId: string | null,
-  onDone: () => void,
+  /** Closes the sheet and leaves for the saved order or the page it was planned from. */
+  onDone: (orderId: string) => void,
   /** Gets the reason of a failed save (null when a new save starts), so the sheet can show it inline. */
   onError: (message: string | null) => void,
 ) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   const updateOrder = useUpdateWorkshopOrder()
   const schedule = async (orderId: string, values: ScheduleValues) => {
     onError(null)
@@ -121,8 +120,7 @@ export function useScheduleExistingOrder(
         scheduledEndAt: values.endAt,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
-      onDone()
-      navigate(`/workshop/orders/${orderId}`)
+      onDone(orderId)
     } catch (caught) {
       onError(getErrorMessage(caught, t('planner.createSheet.toastCreateFailed')))
     }
