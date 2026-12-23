@@ -11,6 +11,8 @@ export type MatchCandidate = {
   /** EUR with 2 decimals. */
   outstandingAmount: string;
   reasons: readonly MatchReason[];
+  /** Sum of the reason weights, as ranked in the single suggestions. */
+  score: number;
 };
 
 export type AssessedMatch = {
@@ -29,7 +31,7 @@ function has(candidate: MatchCandidate, codes: readonly string[]) {
 
 /**
  * Unambiguous means: the reference names the invoice, the amount is exactly its open amount, and no
- * other invoice is equally good (number and amount too).
+ * other invoice is equally good (number and amount too, or a score as high, AUT-2917).
  */
 export function assessMatches(
   candidates: readonly MatchCandidate[],
@@ -41,7 +43,9 @@ export function assessMatches(
       has(candidate, AMOUNT_EVIDENCE),
   );
   const [best] = strong;
-  return strong.length === 1 && has(best, [BANK_MATCH_REASON.AMOUNT_EXACT])
+  return strong.length === 1 &&
+    has(best, [BANK_MATCH_REASON.AMOUNT_EXACT]) &&
+    candidates.every((other) => other === best || other.score < best.score)
     ? { quality: 'UNAMBIGUOUS', match: best }
     : { quality: 'REVIEW', match: null };
 }

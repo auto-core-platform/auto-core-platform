@@ -97,19 +97,22 @@ export function pickAskingPrice(
 }
 
 /**
- * Calculated gross profit at the asking price: net price minus cost basis. Under margin
- * taxation the VAT only applies to the margin (gross - cost - margin VAT).
+ * Calculated gross profit at the asking price: net price minus cost basis. Under margin taxation the VAT
+ * is due on the asking price minus the purchase price only (AUT-3568); without a purchase price there is
+ * no profit figure.
  */
 export function calculateAskingProfit(
   askingGross: Prisma.Decimal,
   costBasis: Prisma.Decimal,
+  purchasePrice: Prisma.Decimal | null,
   marginTaxed: boolean,
   vatRatePercent: Prisma.Decimal,
-): Prisma.Decimal {
+): Prisma.Decimal | null {
   if (marginTaxed) {
+    if (purchasePrice === null) return null;
     return askingGross
       .sub(costBasis)
-      .sub(marginVatGross(askingGross, costBasis, vatRatePercent));
+      .sub(marginVatGross(askingGross, purchasePrice, vatRatePercent));
   }
   const net = askingGross
     .div(vatRatePercent.add(100).div(100))

@@ -238,6 +238,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
+  'CustomerPrivacyNoticeReceipt',
   'DocumentBrandAsset',
   'FollowUpEntry',
   'INVENTORY_COUNT',

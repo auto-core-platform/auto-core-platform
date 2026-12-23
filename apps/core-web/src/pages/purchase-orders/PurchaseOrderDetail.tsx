@@ -73,6 +73,7 @@ import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { guardDateSave } from "@/components/ui/date-guard";
 
 function receiveBlockedReason(
   t: TFunction<"finance">,
@@ -530,7 +531,7 @@ function ReceiveGoodsDialog({
             <SubmitButtonPending
               pending={receiveGoods.isPending}
               label={t("actions.confirmReceipt")}
-              onClick={handleSubmit}
+              onClick={guardDateSave(handleSubmit)}
               disabled={locations.isLoading || blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",

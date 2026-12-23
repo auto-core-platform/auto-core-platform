@@ -1788,6 +1788,8 @@
       "acceptedEmpty": "Nothing accepted yet.",
       "loading": "Loading appointments…",
       "loadError": "Could not load appointments.",
+      "truncated": "Not all appointments without a bay fit in this list.",
+      "allOrders": "All orders",
       "state": {
         "expected": "Expected",
         "overdue": "Overdue",
@@ -3598,6 +3600,9 @@
     "templates": {
       "workshopToday": "Planned today",
       "workshopReady": "Ready for pickup",
+      "workshopPickupToday": "Pickup promised today",
+      "workshopEstimatePending": "Estimate awaiting reply",
+      "workshopWaiting": "Waiting (parts/customer)",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",

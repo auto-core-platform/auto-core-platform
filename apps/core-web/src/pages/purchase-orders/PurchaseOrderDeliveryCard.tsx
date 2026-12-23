@@ -27,6 +27,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED' && po.status !== 'CANCELLED'
 
   // The field reports only complete dates (typed or picked) or an empty value; a cleared field is saved on blur.
+  // The blur asks the input's text, not `value`: a short date is completed in that same blur, and unreadable text stays.
   const [value, setValue] = useState(day)
   useEffect(() => setValue(day), [day, failedSaves])
   const commit = (next: string) => {
@@ -65,7 +66,7 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {editable ? (
-            <div className="w-44" onBlur={() => value === '' && commit('')}>
+            <div className="w-44" onBlur={(event) => event.target instanceof HTMLInputElement && event.target.value === '' && commit('')}>
               <DateField
                 id="purchase-order-delivery-date"
                 className="w-auto"

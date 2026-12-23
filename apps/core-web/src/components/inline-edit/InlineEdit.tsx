@@ -183,7 +183,8 @@ function useInlineEditSession({
     if (!isEditing) return
     requestAnimationFrame(() => {
       const node = activeEditorNode(mode, inputRef, textareaRef)
-      if (!node) return
+      // Already focused by the user: moving the caret now would drop a selection the next key should replace.
+      if (!node || node === document.activeElement) return
       node.focus()
       const length = node.value.length
       node.setSelectionRange(length, length)

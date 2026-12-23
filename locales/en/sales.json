@@ -207,6 +207,7 @@
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
+        "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
       }

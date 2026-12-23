@@ -209,6 +209,7 @@ export class BankMatchOverviewService {
           customerName,
           outstandingAmount: balance.toFixed(2),
           reasons,
+          score,
         });
       }
     }
@@ -265,6 +266,7 @@ export class BankMatchOverviewService {
         customerName: invoice.vendorName,
         outstandingAmount: payableOpen(invoice).toFixed(2),
         reasons: match.reasons,
+        score: match.score,
       }));
     });
   }

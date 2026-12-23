@@ -28,7 +28,7 @@ for (const width of [375, 1280]) {
 
     await expect(hireDate).toBeFocused()
     expect(await hireDate.evaluate((input: HTMLInputElement) => input.validationMessage)).toBe(
-      'Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.',
+      'Datum gibt es nicht',
     )
     expect(posts).toEqual([])
     await expect(dialog.getByRole('heading', { name: 'Mitarbeiter anlegen' })).toBeVisible()

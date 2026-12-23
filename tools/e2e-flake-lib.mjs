@@ -51,13 +51,13 @@ export function toBaselineJson(findings) {
   return `${JSON.stringify(sortedObject(rules, (files) => sortedObject(files, (snippets) => sortedObject(snippets))), null, 1)}\n`
 }
 
-/** Findings beyond the baseline count of their source text. With equal text, the later lines count as new. */
-export function newFindings(findings, baseline) {
+/** Findings beyond the highest baseline count of their source text. With equal text, the later lines count as new. */
+export function newFindings(findings, ...baselines) {
   const used = new Map()
   return findings.filter(({ rule, file, snippet }) => {
     const key = JSON.stringify([rule, file, snippet])
     used.set(key, (used.get(key) ?? 0) + 1)
-    return used.get(key) > (baseline[rule]?.[file]?.[snippet] ?? 0)
+    return used.get(key) > Math.max(...baselines.map((baseline) => baseline[rule]?.[file]?.[snippet] ?? 0))
   })
 }
 
