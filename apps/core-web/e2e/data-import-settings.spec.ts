@@ -364,11 +364,11 @@ test.describe('Data import settings wizard', () => {
     expect(getApplyCount()).toBe(1)
   })
 
-  test('AUT-4313: the dry run names filled columns that are not imported and a kept block (375px)', async ({ page }, testInfo) => {
+  test('AUT-4313: the dry run names unimported columns, a kept block and a missing block reason (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await installSettingsShellMocks(page)
     await installImportMocks(page, {
-      job: createMockImportJob({ totals: { rows: 1, create: 0, update: 1, skip: 0, error: 0 } }),
+      job: createMockImportJob({ totals: { rows: 2, create: 0, update: 1, skip: 0, error: 1 } }),
       rows: [
         {
           row_no: 1,
@@ -380,6 +380,14 @@ test.describe('Data import settings wizard', () => {
             { code: 'IMPORT_CUSTOMER_BLOCK_KEPT', field: 'block_level', message: 'Block kept' },
             { code: 'IMPORT_COLUMN_NOT_IMPORTED', params: { columns: 'Fax' }, message: 'Not imported' },
           ],
+        },
+        {
+          row_no: 2,
+          external_id: '101',
+          action: 'ERROR',
+          entity_id: null,
+          errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'block_reason', message: 'block_reason is required' }],
+          warnings: [],
         },
       ],
     })
@@ -398,8 +406,10 @@ test.describe('Data import settings wizard', () => {
     const kept = page.getByText(deErrors.codes.IMPORT_CUSTOMER_BLOCK_KEPT)
     await expect(kept).toContainText(deEnums.importField.customer.block_level)
     await expect(kept).toContainText(deErrors.codes.IMPORT_COLUMN_NOT_IMPORTED.replace('{{columns}}', 'Fax'))
-    await kept.scrollIntoViewIfNeeded()
-    await testInfo.attach('import-dry-run-column-not-imported-de-375', {
+    const missingReason = page.getByText(deEnums.importField.customer.block_reason)
+    await expect(missingReason).toContainText(deErrors.codes.IMPORT_VALUE_REQUIRED)
+    await missingReason.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('import-dry-run-customer-issues-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
