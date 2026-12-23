@@ -126,6 +126,25 @@ export function instalmentOverdueState(
   };
 }
 
+/** Overdue money: the overdue instalments, or the whole remaining amount of an overdue item without open instalments. */
+function overdueCents(
+  overdue: boolean,
+  remaining: string,
+  instalments: Instalment[],
+  overdueInstalments: Instalment[],
+): bigint {
+  if (!overdue) {
+    return 0n;
+  }
+  if (instalments.length === 0) {
+    return parseMoneyToCents(remaining);
+  }
+  return overdueInstalments.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
+}
+
 export function toLegacyOpenItemView(
   row: LegacyOpenItemRow,
   today: string,
@@ -145,12 +164,11 @@ export function toLegacyOpenItemView(
       )
     : instalments;
   const state = instalmentOverdueState(deciding, today);
-  const overdueCents = receivable
-    ? state.overdue.reduce(
-        (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
-        0n,
-      )
-    : 0n;
+  const overdue = isOpenItemOverdue(
+    state.overdue[0]?.due_date ?? (deciding.length ? null : due),
+    remaining,
+    today,
+  );
   return {
     id: row.id,
     customer_id: row.customer_id,
@@ -162,11 +180,7 @@ export function toLegacyOpenItemView(
     currency: row.currency,
     original_amount: money(row.gross_total),
     remaining_amount: remaining,
-    overdue: isOpenItemOverdue(
-      state.overdue[0]?.due_date ?? (deciding.length ? null : due),
-      remaining,
-      today,
-    ),
+    overdue,
     next_due_date: deciding.length ? state.next : due,
     instalments: instalments.map((entry) => ({
       ...entry,
@@ -176,7 +190,9 @@ export function toLegacyOpenItemView(
         entry.due_date < today,
     })),
     overdue_instalment_count: receivable ? state.overdue.length : 0,
-    overdue_amount: formatMoneyFromCents(overdueCents),
+    overdue_amount: formatMoneyFromCents(
+      overdueCents(overdue, remaining, deciding, state.overdue),
+    ),
   };
 }
 
