@@ -1,11 +1,31 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
-import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { useLegacyOpenItemCustomerSummary, type LegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
 import { badgeVariants } from '@/components/ui/badge'
 import { formatDateShort } from '@/lib/format'
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { cn, formatCurrency } from '@/lib/utils'
+
+/** Red only while the customer owes money overdue; a credit or a zero balance with open items reads as "to offset". */
+function badgeContent(t: TFunction<'customers'>, summary: LegacyOpenItemCustomerSummary) {
+  const { overdue_count, debit_count, net_open_amount, currency } = summary
+  const balance = Number(net_open_amount)
+  if (balance < 0) {
+    const amount = formatCurrency(-balance, currency)
+    const label = debit_count > 0 ? t('detail.legacyCreditToOffset', { amount, count: debit_count }) : t('detail.legacyCredit', { amount })
+    return { label, variant: 'secondary' as const }
+  }
+  if (balance === 0 && debit_count > 0) {
+    return { label: t('detail.legacyBalancedToOffset', { count: debit_count }), variant: 'secondary' as const }
+  }
+  const amount = t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })
+  if (balance > 0 && overdue_count > 0) {
+    return { label: `${amount} ${t('detail.legacyOpenItemsOverdue', { overdue: overdue_count })}`, variant: 'destructive' as const }
+  }
+  return { label: amount, variant: 'secondary' as const }
+}
 
 /** Net open amount of the legacy system for one customer, linking to the customer-filtered list; hidden without read access (they get OverdueInvoicesHint). */
 export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
@@ -15,20 +35,17 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
   if (!summary.data || summary.data.count === 0) {
     return null
   }
-  const { count, overdue_count, as_of, net_open_amount, currency } = summary.data
+  const { count, overdue_count, as_of } = summary.data
   const detail = t('detail.legacyOpenItemsDetail', { count, overdue: overdue_count, date: formatDateShort(as_of) })
-  const amount = t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })
+  const { label, variant } = badgeContent(t, summary.data)
   return (
     <Link
       to={`/finance/legacy-open-items?customerId=${encodeURIComponent(customerId)}`}
       title={detail}
-      className={cn(badgeVariants({ variant: overdue_count > 0 ? 'destructive' : 'secondary' }), 'min-h-11 max-w-full whitespace-nowrap')}
+      className={cn(badgeVariants({ variant }), 'min-h-11 max-w-full whitespace-normal')}
       data-testid='legacy-open-items-badge'
     >
-      <span>
-        {amount}
-        {overdue_count > 0 ? ` ${t('detail.legacyOpenItemsOverdue', { overdue: overdue_count })}` : ''}
-      </span>
+      <span>{label}</span>
       <span className='sr-only' data-testid='legacy-open-items-badge-detail'>
         {detail}
       </span>

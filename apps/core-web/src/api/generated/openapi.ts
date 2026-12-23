@@ -15532,6 +15532,8 @@ export interface components {
             customer_id: string;
             as_of: string | null;
             count: number;
+            /** @description Items with a positive remaining amount */
+            debit_count: number;
             overdue_count: number;
             net_open_amount: string;
             currency: string;

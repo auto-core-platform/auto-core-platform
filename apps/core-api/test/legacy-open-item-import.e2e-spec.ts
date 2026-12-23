@@ -524,7 +524,9 @@ describe('Legacy open item import (e2e)', () => {
         remaining_amount: amount,
         payload_json: {},
         payload_sha256: 'b'.repeat(64),
-        retain_until: new Date(Date.UTC(new Date().getUTCFullYear() + 8, 11, 31)),
+        retain_until: new Date(
+          Date.UTC(new Date().getUTCFullYear() + 8, 11, 31),
+        ),
         import_job_id: jobA.id,
         migration_run_id: runA.id,
       })),
@@ -1030,6 +1032,40 @@ describe('Legacy open item import (e2e)', () => {
       }
       await get(flagPath(customerIds.C001), tech).expect(403);
     });
+
+    it.each([
+      { balance: 'credit', payment: '-500.00', net: '-485.00', flag: false },
+      { balance: 'zero', payment: '-15.00', net: '0.00', flag: false },
+      { balance: 'debt', payment: '-5.00', net: '10.00', flag: true },
+    ])(
+      'nets overdue items against payments: $balance balance gives flag $flag',
+      async ({ payment, net, flag }) => {
+        await importSnapshot([
+          item({ original_amount: '15.00', remaining_amount: '15.00' }),
+          item({
+            external_id: 'OI006',
+            doc_type: 'CREDIT_MEMO',
+            doc_no: 'OLD-PAY',
+            due_date: '',
+            original_amount: payment,
+            remaining_amount: payment,
+          }),
+        ]);
+        const sales = await tokenForRole('SALES');
+        expect(
+          (await get(flagPath(customerIds.C001), sales).expect(200)).body,
+        ).toEqual({ customer_id: customerIds.C001, has_overdue: flag });
+        expect(
+          (await get(`/customers/${customerIds.C001}/summary`).expect(200))
+            .body,
+        ).toMatchObject({
+          count: 2,
+          debit_count: 1,
+          overdue_count: 1,
+          net_open_amount: net,
+        });
+      },
+    );
 
     it('counts an overdue open ACP invoice, but no draft, future or paid one', async () => {
       const sales = await tokenForRole('SALES');
