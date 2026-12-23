@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
@@ -19,7 +19,7 @@ const ENTITY = createMockLegalEntity({ id: 'legal-entity-at-2896', name: 'Beispi
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function openProfile(page: Page, settingsTab: string, options: { reject?: boolean } = {}) {
-  const patches: Array<{ serializerParams?: { purchaseExpenseAccount?: string | null } }> = []
+  const patches: Array<{ chart?: string; serializerParams?: { purchaseExpenseAccount?: string | null } }> = []
   let profile = createMockAccountingProfile({
     legal_entity_id: ENTITY.id,
     profile_code: 'ACP-RZL-AT-EUR-1',
@@ -58,6 +58,8 @@ async function openProfile(page: Page, settingsTab: string, options: { reject?: 
     profile = { ...profile, version: profile.version + 1, serializer_params: body.serializerParams ?? {} }
     return route.fulfill(json(profile))
   })
+  // The tests run the autosave debounce forward instead of waiting for it.
+  await page.clock.install()
   await new AutoCorePage(page, settingsTab).navigate('/settings/finance?subtab=accounting-export')
   return patches
 }
@@ -85,8 +87,8 @@ for (const { lang, texts, common, tab } of LANGUAGES) {
         await expect(input).toHaveAttribute('aria-invalid', 'true')
         await expect(input).toHaveAccessibleDescription(message)
       }
-      // Longer than the autosave debounce: a request would have left by now.
-      await page.waitForTimeout(1500)
+      // Past the autosave debounce.
+      await page.clock.runFor(1500)
       expect(patches).toEqual([])
       await expect(page.getByText(message)).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
@@ -105,7 +107,9 @@ for (const { lang, texts, common, tab } of LANGUAGES) {
 
       await input.fill('1200')
       await expect(input).not.toHaveAttribute('aria-invalid', 'true')
-      await expect.poll(() => patches.at(-1)?.serializerParams?.purchaseExpenseAccount).toBe('1200')
+      await page.clock.runFor(1500)
+      // The valid value is the first and only request, so no invalid one left before it.
+      await expect.poll(() => patches.map((patch) => patch.serializerParams?.purchaseExpenseAccount)).toEqual(['1200'])
       expect(errors).toEqual([])
     })
   }
@@ -162,8 +166,12 @@ for (const width of [1280, 375]) {
       await input.evaluate((element) => element.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`${name}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     }
-    // Longer than the autosave debounce: a request would have left by now.
-    await page.waitForTimeout(1500)
+    // Past the autosave debounce.
+    await page.clock.runFor(1500)
     expect(patches).toEqual([])
+    // A valid chart still saves and is the first request, so none with an invalid value left before it.
+    await fields[0].input.fill('EA')
+    await page.clock.runFor(1500)
+    await expect.poll(() => patches.map((patch) => patch.chart)).toEqual(['EA'])
   })
 }
