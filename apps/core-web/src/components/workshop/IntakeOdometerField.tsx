@@ -8,6 +8,12 @@ import { parseOdometer } from '@/features/tyre-storage/odometer-input'
 import type { LastKnownOdometerResponse } from '@/api/workshop'
 import type { OdometerWarning } from '@/features/workshop/odometer-plausibility'
 
+const PROBLEM_KEYS = {
+  negative: 'orderIntake.odometerNegative',
+  too_large: 'orderIntake.odometerTooLarge',
+  format: 'orderIntake.odometerInvalid',
+} as const
+
 function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   const { t } = useTranslation('workshop')
   if (last.odometer == null) return null
@@ -18,34 +24,39 @@ function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   return <p className="text-xs text-muted-foreground" data-testid="odometer-last-known">{text}</p>
 }
 
-export function IntakeOdometerField({ value, onChange, last, warning, confirmed }: {
+export function IntakeOdometerField({ value, onChange, last, warning, confirmed, id = 'order-intake-odometer', disabled, className }: {
   value: string
   onChange: (value: string) => void
   last: LastKnownOdometerResponse | undefined
   warning: OdometerWarning | null
   confirmed: boolean
+  id?: string
+  disabled?: boolean
+  className?: string
 }) {
   const { t } = useTranslation('workshop')
   const parsed = parseOdometer(value)
   const invalid = !parsed.valid
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="order-intake-odometer" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
+      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
       <Input
-        id="order-intake-odometer"
+        id={id}
+        disabled={disabled}
+        className={className}
         aria-required
         type="text"
         inputMode="numeric"
         autoComplete="off"
         aria-invalid={invalid}
-        aria-describedby={invalid ? 'order-intake-odometer-error' : undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
       {last ? <LastKnownLine last={last} /> : null}
       {invalid ? (
-        <span id="order-intake-odometer-error" className="text-destructive text-xs">
-          {t(parsed.problem === 'negative' ? 'orderIntake.odometerNegative' : parsed.problem === 'too_large' ? 'orderIntake.odometerTooLarge' : 'orderIntake.odometerInvalid')}
+        <span id={`${id}-error`} className="text-destructive text-xs">
+          {t(PROBLEM_KEYS[parsed.problem ?? 'format'])}
         </span>
       ) : null}
       {warning ? (

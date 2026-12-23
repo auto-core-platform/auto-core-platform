@@ -13,7 +13,7 @@ import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { downloadCsv, serializeCsv } from '@/lib/csv'
+import { csvDecimal, downloadCsv, serializeCsv } from '@/lib/csv'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
@@ -90,19 +90,21 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     row.period,
     row.period_start,
     row.period_end,
-    row.available_hours,
-    row.clocked_hours,
-    row.sold_hours,
-    row.labor_net_revenue,
-    row.parts_net_revenue,
-    row.fees_net_revenue,
-    row.utilisation_percent ?? '',
-    row.productivity_percent ?? '',
-    String(row.closed_orders),
-    row.average_net_revenue_per_order ?? '',
-    row.effective_hourly_rate ?? '',
-    row.revenue_per_clocked_hour ?? '',
-    String(row.open_labor_entry_count),
+    ...[
+      row.available_hours,
+      row.clocked_hours,
+      row.sold_hours,
+      row.labor_net_revenue,
+      row.parts_net_revenue,
+      row.fees_net_revenue,
+      row.utilisation_percent,
+      row.productivity_percent,
+      row.closed_orders,
+      row.average_net_revenue_per_order,
+      row.effective_hourly_rate,
+      row.revenue_per_clocked_hour,
+      row.open_labor_entry_count,
+    ].map(csvDecimal),
   ])
   return serializeCsv([headers, ...workRows])
 }
@@ -117,7 +119,7 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
       t('workshopKpi.csv.headers.turnover'),
       t('workshopKpi.csv.headers.unvaluedStockItems'),
     ],
-    [turnover.issued_cost, turnover.average_stock_value ?? '', turnover.turnover ?? '', String(turnover.unvalued_stock_item_count)],
+    [turnover.issued_cost, turnover.average_stock_value, turnover.turnover, turnover.unvalued_stock_item_count].map(csvDecimal),
   ]
   const slowMoverBlock = [
     [
@@ -130,8 +132,8 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
     ...turnover.slow_movers.map((part) => [
       part.sku,
       part.name,
-      part.quantity_on_hand,
-      part.stock_value ?? '',
+      csvDecimal(part.quantity_on_hand),
+      csvDecimal(part.stock_value),
       part.days_since_last_issue === null ? t('workshopKpi.never') : String(part.days_since_last_issue),
     ]),
   ]
@@ -142,7 +144,7 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
 export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric: KpiMatrixMetric, t: ReportsTranslate): string {
   const matrix = buildKpiMatrix(report)
   const total = t('workshopKpi.matrix.total')
-  const value = (sums: Parameters<typeof matrixMetricValue>[0]) => matrixMetricValue(sums, metric) ?? ''
+  const value = (sums: Parameters<typeof matrixMetricValue>[0]) => csvDecimal(matrixMetricValue(sums, metric))
   return serializeCsv([
     [t('workshopKpi.laborPerformance.columns.mechanic'), ...matrix.periods, total],
     ...matrix.lines.map((line) => [
@@ -153,7 +155,7 @@ export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric:
       }),
       value(line.sums),
     ]),
-    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, sold: 0 })), value(matrix.grand)],
+    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, productive: 0, sold: 0 })), value(matrix.grand)],
   ])
 }
 

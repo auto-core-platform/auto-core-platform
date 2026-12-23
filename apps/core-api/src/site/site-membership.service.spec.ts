@@ -50,6 +50,7 @@ function createPrismaMock() {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
     },
+    $executeRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   mock.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
@@ -199,6 +200,21 @@ describe('SiteMembershipService', () => {
   });
 
   describe('removeSiteMembership', () => {
+    it('refuses to remove the own last site and deletes nothing', async () => {
+      prisma.site.findFirst.mockResolvedValue({ id: 'site-1' });
+      prisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-1' });
+      prisma.tenantMember.findFirst.mockResolvedValue({
+        role: 'ADMIN',
+        user: { firebaseUid: adminUser.userId },
+      });
+      prisma.siteMembership.findMany.mockResolvedValue([{ site_id: 'site-1' }]);
+
+      await expect(
+        service.removeSiteMembership('site-1', 'user-1'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.siteMembership.delete).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException if membership does not exist', async () => {
       prisma.site.findFirst.mockResolvedValue({
         id: 'site-1',

@@ -21,6 +21,7 @@ describe('WarrantyClaimController', () => {
     controller = new WarrantyClaimController(
       {} as unknown as WarrantyClaimService,
       pdfService as never,
+      {} as never,
     );
   });
 

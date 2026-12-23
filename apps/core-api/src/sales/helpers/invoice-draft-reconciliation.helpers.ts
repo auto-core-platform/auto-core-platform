@@ -1,8 +1,30 @@
 import { INVOICE_ITEM_LINE_ORDER } from './document-line-order.js';
 import { NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import { lockInvoiceRowForUpdate } from '../../invoices/invoice-snapshot-commit.service.js';
 import type { FormattedInvoiceItem } from './invoice-line-items.helpers.js';
+import { invoiceNotDraft } from '../../common/errors/invoice-state-errors.js';
 import { draftUpdateRefusal } from './invoice-draft-staleness-check.helpers.js';
+
+/**
+ * AUT-3317: locks the invoice row until commit and reads it again. Everything a draft save is computed from comes
+ * from this read, so a concurrent issue or draft change runs either before or after it, never in between.
+ */
+export async function lockDraftInvoice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+) {
+  await lockInvoiceRowForUpdate(tx, tenantId, invoiceId);
+  const draft = await tx.invoice.findFirst({
+    where: { id: invoiceId, tenant_id: tenantId },
+    include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
+  });
+  if (draft?.status !== InvoiceStatus.DRAFT) {
+    throw invoiceNotDraft();
+  }
+  return draft;
+}
 
 export async function reconcileDraftInvoiceItems(
   tx: Prisma.TransactionClient,

@@ -290,6 +290,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

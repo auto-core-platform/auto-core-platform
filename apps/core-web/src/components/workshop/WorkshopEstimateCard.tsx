@@ -17,6 +17,9 @@ import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
+import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
+import { focusInvalidLineField, useHasInvalidLineField } from '@/features/workshop/invalid-line-fields'
+import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
@@ -504,21 +507,29 @@ function SendVersionButton({
     }),
     [onSend, runContext],
   )
+  // AUT-3874: an invalid line field keeps the old value on the server, so nothing may be sent.
+  const invalidField = useHasInvalidLineField()
   if (!visible.isDraft || !visible.isLatest || visible.orderClosed) return null
+  const reason = invalidField ? t('estimateSend.blocked.invalidField') : null
+  const reasonId = 'estimate-card-send-blocked-reason'
   return (
-    <RegistryActionByIdButton
-      definitions={actions}
-      actionId={ENTITY_ACTION_IDS.workOrderSendEstimate}
-      record={actionRecord}
-      runContext={rowContext}
-      access={access}
-      size='sm'
-      variant='outline'
-      whenUnavailable='disable'
-      disabled={busy}
-      className={estimatePhoneButton}
-      title={canSend ? undefined : t('estimateCard.sendDisabledTitle')}
-    />
+    <div className='flex min-w-0 max-w-full flex-col items-start gap-1'>
+      <RegistryActionByIdButton
+        definitions={actions}
+        actionId={ENTITY_ACTION_IDS.workOrderSendEstimate}
+        record={actionRecord}
+        runContext={rowContext}
+        access={access}
+        size='sm'
+        variant='outline'
+        whenUnavailable='disable'
+        disabled={busy || invalidField}
+        aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+        className={estimatePhoneButton}
+        title={canSend ? undefined : t('estimateCard.sendDisabledTitle')}
+      />
+      <EstimateSendBlockedReason id={reasonId} reason={reason} onJump={focusInvalidLineField} />
+    </div>
   )
 }
 
@@ -1133,7 +1144,8 @@ function useEstimateCardHandlers({
     }
     const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
     if (!target) return
-    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature })
+    const expectedTotalGross = estimate?.live_total_gross
+    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
     createdRevision.current = null
     setSendTarget(null)
     if (channel === 'AUTOSIGN') {
@@ -1359,6 +1371,8 @@ export function WorkshopEstimateCard({
         customer={customer}
         workshopOrderId={orderId}
         isSending={isSending}
+        totalGross={estimate?.live_total_gross}
+        totalRefreshing={estimateQuery.isFetching}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}
       />

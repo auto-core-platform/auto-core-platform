@@ -22,8 +22,10 @@ import {
   type BoardScheduleDelay,
   formatBoardScheduleWindow,
   getBoardScheduleDelay,
+  isFinishedBoardOrder,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { BoardDoneSince } from './BoardDoneSince'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
@@ -203,7 +205,9 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   const nowMs = useNowMinute()
   const windowLabel = formatBoardScheduleWindow(order, nowMs)
   const delay = getBoardScheduleDelay(order, nowMs)
-  if (!windowLabel && !delay) return null
+  // The board has no completion stamp; the last order update is the closest one, as in the pickup section.
+  const doneAt = isFinishedBoardOrder(order.status) ? order.updatedAt : null
+  if (!windowLabel && !delay && !doneAt) return null
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -217,6 +221,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
         </span>
       ) : null}
       {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
 }

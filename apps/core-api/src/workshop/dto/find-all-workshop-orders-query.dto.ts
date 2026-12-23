@@ -54,6 +54,15 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @IsOptional()
   @IsIn(['true'])
   waitingTasks?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  matchExactNumber?: 'true';
 }
 
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {

@@ -14,12 +14,19 @@ import { DataTableSuggestionContext, DataTableSuggestions } from './data-table-s
 export type { DataTablePendingRowMeta } from './data-table-loading'
 export { isDataTablePendingRow } from './data-table-loading'
 
-export type DataTableEmptyState = { message: string; action?: ReactNode }
+export type DataTableEmptyState = {
+  message: string
+  action?: ReactNode
+  /** Show this even while a search or filter is active, instead of the "no matches" message and reset button. */
+  whenFiltered?: boolean
+  /** Label of the reset button under "no matches"; defaults to "Reset filters". */
+  resetLabel?: string
+}
 
 interface DataTableEmptyRowProps {
   colSpan: number
   fallbackMessage: string
-  /** Shown only while no search or filter is active; a filtered-empty table says there are no results. */
+  /** Without `whenFiltered` shown only while no search or filter is active; a filtered-empty table says there are no results. */
   emptyState?: DataTableEmptyState
   columnFilters: ColumnFiltersState
   globalFilter?: string
@@ -34,15 +41,32 @@ function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFil
   return typeof fromColumn === 'string' ? fromColumn : (globalFilter ?? '')
 }
 
+/** A page's empty state applies to an unfiltered table (or always with `whenFiltered`); otherwise reset is offered. */
+function resolveEmptyRow(emptyState: DataTableEmptyState | undefined, isFiltered: boolean, isDefaultMessage: boolean) {
+  const shown = isFiltered && !emptyState?.whenFiltered ? undefined : emptyState
+  return { shown, offersReset: isFiltered && !shown && isDefaultMessage }
+}
+
+function DataTableFilterReset({ label, onReset }: { label?: string; onReset: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <EmptyContent>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
+        {label ?? t('dataTable.resetFilters')}
+      </Button>
+    </EmptyContent>
+  )
+}
+
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
   const { t } = useTranslation('common')
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
-  const shown = isFiltered ? undefined : emptyState
   const suggestions = useContext(DataTableSuggestionContext)
   const term = searchTermOf(suggestions?.searchColumn, columnFilters, globalFilter)
   const shownTerm = term.trim()
   // A page that sets its own `emptyStateMessage` (and reset) keeps its copy; only the default gets the term and reset button.
   const isDefaultMessage = fallbackMessage === t('dataTable.noResults')
+  const { shown, offersReset } = resolveEmptyRow(emptyState, isFiltered, isDefaultMessage)
   const message = shown?.message ?? (isFiltered && isDefaultMessage && shownTerm ? t('dataTable.noMatches', { term: shownTerm }) : fallbackMessage)
 
   return (
@@ -56,12 +80,8 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
             <EmptyTitle className="break-words">{message}</EmptyTitle>
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
-          {isFiltered && isDefaultMessage && onReset ? (
-            <EmptyContent>
-              <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
-                {t('dataTable.resetFilters')}
-              </Button>
-            </EmptyContent>
+          {offersReset && onReset ? (
+            <DataTableFilterReset label={emptyState?.resetLabel} onReset={onReset} />
           ) : null}
           {suggestions?.type && term && onApplySearch ? (
             <DataTableSuggestions term={term} onApplySearch={onApplySearch} />

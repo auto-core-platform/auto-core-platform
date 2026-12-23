@@ -9,6 +9,7 @@ export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
 export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
   accepted: 'online_booking.accepted',
   rejected: 'online_booking.rejected',
+  cancelled: 'online_booking.cancelled',
   otp: 'online_booking.otp',
 } as const;
 
@@ -67,6 +68,17 @@ export type OnlineBookingRejectedEmailInput = {
   workshop: WorkshopFacts;
   reason: OnlineBookingRejectionReason;
   /** Staff message to the customer (AUT-1888); trimmed, single block. */
+  note?: string;
+};
+
+export type OnlineBookingCancelledEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  appointmentTypeName: string;
+  startAt: Date;
+  timeZone: string;
+  /** Staff message to the customer (AUT-3784). */
   note?: string;
 };
 
@@ -260,6 +272,37 @@ export function renderOnlineBookingRejectedEmail(
     [
       t('onlineBooking.rejected.intro'),
       t(`onlineBooking.rejected.reason.${input.reason}`),
+      ...(note ? [note] : []),
+      phone
+        ? t('onlineBooking.rejected.contact', {
+            phone: singleLine('phone', phone),
+          })
+        : t('onlineBooking.rejected.contactNoPhone'),
+    ],
+  );
+}
+
+/** The workshop cancelled a confirmed appointment (AUT-3784). No prices, no marketing, no links. */
+export function renderOnlineBookingCancelledEmail(
+  input: OnlineBookingCancelledEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const phone = input.workshop.phone?.trim();
+  const note = input.note?.trim();
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.cancelled,
+    t('onlineBooking.cancelled.subject', { when }),
+    [
+      t('onlineBooking.cancelled.intro', { workshop }),
+      [
+        t('onlineBooking.accepted.when', { when }),
+        t('onlineBooking.accepted.type', {
+          type: singleLine('appointmentType', input.appointmentTypeName),
+        }),
+      ].join('\n'),
       ...(note ? [note] : []),
       phone
         ? t('onlineBooking.rejected.contact', {
