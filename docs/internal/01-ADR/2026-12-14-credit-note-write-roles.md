@@ -31,3 +31,7 @@ Creating, editing, finalizing, voiding and generating the PDF of a credit note w
 ## Consequences
 
 The web UI follows via the generated permission fixtures (`canManageCreditNotes`). Role-matrix tests cover the service gate, the accounting write guard and the UI predicate.
+
+## Addendum — 2026-12-23 (AUT-2952)
+
+Product decision: SALES may **request** a credit note (`credit_note.request`: OWNER, ADMIN, SALES). A request is no document: no number, no effect on open items. Turning it into a draft or rejecting it needs `credit_note.create`, so the write roles above are unchanged.

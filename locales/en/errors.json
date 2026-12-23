@@ -192,6 +192,8 @@
     "CREDIT_LINE_KIND_INVALID": "Send either a quantity or a net amount for a credit line.",
     "CREDIT_MOVEMENT_NOT_REVERSIBLE": "This booking cannot be reversed.",
     "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
+    "CREDIT_NOTE_REQUEST_NOT_FOUND": "Credit note request not found.",
+    "CREDIT_NOTE_REQUEST_NOT_OPEN": "This credit note request has already been decided.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Credit notes are only possible for issued invoices.",
     "CREDIT_NOTE_STALE": "The credit note was changed in the meantime. Reload it.",
     "CREDIT_NOT_AVAILABLE": "This invoice has no credit.",

@@ -99,6 +99,7 @@ const DEFINITIONS = [
     'Gutschrift-PDF erzeugen',
     'Generate credit note PDF',
   ],
+  ['credit_note.request', 'Gutschrift anfordern', 'Request credit note'],
   ['credit_note.read', 'Gutschriften ansehen', 'View credit notes'],
   ['credit_note.void', 'Gutschrift stornieren', 'Void credit note'],
   ['customer.consent.read', 'Einwilligungen ansehen', 'View consents'],

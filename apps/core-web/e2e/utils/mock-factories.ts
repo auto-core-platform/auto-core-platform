@@ -1030,6 +1030,7 @@ export const createMockInvoiceCreditContext = (
     },
   ],
   coverageStatus: overrides.coverageStatus ?? 'NONE',
+  requests: [],
 });
 
 export const createMockListResponse = <T>(items: T[], total = items.length) => {

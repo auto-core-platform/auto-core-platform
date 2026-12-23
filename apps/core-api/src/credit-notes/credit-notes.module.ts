@@ -6,6 +6,8 @@ import { DocumentBrandingModule } from '../document-branding/document-branding.m
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CreditNoteListService } from './credit-note-list.service.js';
+import { CreditNoteRequestsController } from './credit-note-requests.controller.js';
+import { CreditNoteRequestsService } from './credit-note-requests.service.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import {
   CreditNotesController,
@@ -21,9 +23,14 @@ import { CreditNotesService } from './credit-notes.service.js';
     DomainEventStoreModule,
     ScopeContextModule,
   ],
-  controllers: [CreditNotesController, InvoiceCreditNotesController],
+  controllers: [
+    CreditNotesController,
+    InvoiceCreditNotesController,
+    CreditNoteRequestsController,
+  ],
   providers: [
     CreditNotesService,
+    CreditNoteRequestsService,
     CreditNoteListService,
     CreditNotePdfService,
     InvoicePdfRenderer,

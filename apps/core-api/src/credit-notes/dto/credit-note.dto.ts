@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CreditNoteRequestResponseDto } from './credit-note-request-response.dto.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 
 export class CreditNotePartialLineDto {
@@ -303,4 +304,8 @@ export class InvoiceCreditContextResponseDto {
 
   @ApiProperty({ enum: ['NONE', 'PARTIALLY_CREDITED', 'FULLY_CREDITED'] })
   coverageStatus!: 'NONE' | 'PARTIALLY_CREDITED' | 'FULLY_CREDITED';
+
+  /** AUT-2952: all credit note requests of the invoice, newest first. */
+  @ApiProperty({ type: () => [CreditNoteRequestResponseDto] })
+  requests!: CreditNoteRequestResponseDto[];
 }

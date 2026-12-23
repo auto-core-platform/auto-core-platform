@@ -561,7 +561,7 @@ test.describe('Credit notes UI', () => {
       );
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      const action = page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote });
+      const action = page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote, exact: true });
       if (scenario.visible) {
         await expect(action).toBeVisible();
       } else {
