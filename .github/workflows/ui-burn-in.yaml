@@ -1,0 +1,137 @@
+name: UI Burn-in
+
+# Runs the UI specs a pull request adds or changes 10 times each, without retries, on a page with a slowed down CPU, to find
+# flaky tests before they reach the merge queue. Advisory: failing tests never fail the job, and it is not a required check.
+# Its own workflow instead of a job in build.yaml: that workflow also runs in the merge queue and on main and carries the
+# required gates, and the path filter here means no run at all when no UI spec changed.
+on:
+  pull_request:
+    branches:
+      - main
+      - 'feat/*'
+      - 'feature/*'
+    paths:
+      - 'apps/core-web/e2e/**/*.spec.ts'
+      - '!apps/core-web/e2e/visual/**'
+      - '!apps/core-web/e2e/perf/**'
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: 'Specs to burn in, space separated (e2e/foo.spec.ts e2e/bar.spec.ts)'
+        type: string
+        required: true
+
+concurrency:
+  group: ui-burn-in-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: UI Burn-in Plan (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      specs: ${{ steps.plan.outputs.specs }}
+      left_out: ${{ steps.plan.outputs.left_out }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Full history: the changed files are compared with the merge base.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: List changed UI specs
+        # Same list as the UI smoke job in build.yaml.
+        if: github.event_name == 'pull_request'
+        id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node .github/scripts/ci-path-filter.mjs
+
+      - name: Pick the specs that fit into one job
+        id: plan
+        env:
+          # A name typed by hand must exist. On a pull request an unknown name is a deleted spec.
+          BURN_IN_REJECT_UNKNOWN: ${{ github.event_name == 'workflow_dispatch' }}
+          BURN_IN_CHANGED_SPECS: ${{ inputs.specs || steps.filter.outputs.ui_smoke_changed_specs }}
+        run: node apps/core-web/scripts/run-burn-in.mjs plan
+
+  burn-in:
+    # The orchestrator treats a failed check as red CI unless its name ends in "(advisory)".
+    name: UI Burn-in (advisory)
+    needs: [plan]
+    if: needs.plan.outputs.specs != ''
+    runs-on: ubuntu-latest
+    # Playwright stops after 15 minutes (globalTimeout in playwright.burn-in.config.ts); the rest is setup and upload.
+    timeout-minutes: 25
+    # Keep the tag equal to build.yaml and the playwright version in package-lock.json (check-playwright-docker-version.spec.ts).
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
+      - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Build the app
+        run: |
+          npm run build:e2e --workspace=core-web
+          npm run build:pwa --workspace=core-web
+
+      - name: Run the changed UI specs 10 times
+        id: burn-in
+        # The switch: remove this line to make failing tests fail the job. See apps/core-web/e2e/README.md.
+        continue-on-error: true
+        env:
+          BURN_IN_SPECS: ${{ needs.plan.outputs.specs }}
+          BURN_IN_LEFT_OUT: ${{ needs.plan.outputs.left_out }}
+        run: npm run test:e2e:burn-in --workspace=core-web
+
+      - name: Upload the burn-in report
+        if: ${{ !cancelled() }}
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-burn-in-report
+          path: |
+            apps/core-web/playwright-report
+            apps/core-web/burn-in-results.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Link the report
+        if: ${{ !cancelled() && steps.burn-in.outcome == 'failure' }}
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          echo "Playwright report: [ui-burn-in-report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::The UI burn-in failed (advisory). See the job summary and $ARTIFACT_URL"
