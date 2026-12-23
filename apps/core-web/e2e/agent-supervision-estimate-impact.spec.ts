@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { ORDER_ID, agentProposal, openSupervision, watchErrors, type ProposalFixture } from './helpers/agent-proposals'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
@@ -99,9 +99,6 @@ async function mockOrderPage(page: Page) {
   return { revisions }
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
-
 const notice = (page: Page) => page.getByTestId(`estimate-impact-${ORDER_ID}`)
 
 test.describe('Agent supervision shows what an approval does to the estimate (AUT-2802)', () => {
@@ -116,7 +113,7 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
       await expect(page.getByTestId('duplicate-line-22222222-2222-4222-8222-222222222222')).toHaveText('Gleiche Position schon im Auftrag')
       await expect(page.getByTestId('duplicate-line-11111111-1111-4111-8111-111111111111')).toHaveCount(0)
       await expectNoPageScroll(page)
-      await attach(page, testInfo, `estimate-impact-sent-de-${width}`)
+      await testInfo.attach(`estimate-impact-sent-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
@@ -131,7 +128,7 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
       const action = followUp.getByRole('button', { name: 'Neue KVA-Version erstellen' })
       await expect(action).toBeVisible()
       expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
-      await attach(page, testInfo, `estimate-follow-up-toast-de-${width}`)
+      await testInfo.attach(`estimate-follow-up-toast-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
       expect(errors).toEqual([])
       // The order page loads more than this flow mocks: from here on only script errors count.
       const pageErrors: string[] = []
@@ -140,7 +137,7 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
       await action.click()
       await expect(page).toHaveURL(new RegExp(`/work(shop/)?.*${ORDER_ID}`))
       await expect.poll(() => orderPage.revisions).toEqual(['POST'])
-      await attach(page, testInfo, `estimate-follow-up-new-version-de-${width}`)
+      await testInfo.attach(`estimate-follow-up-new-version-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
       expect(pageErrors).toEqual([])
     })
   }
@@ -152,11 +149,11 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
 
     await expect(notice(page)).toContainText(/KVA €\s502,08 bestätigt · neu €\s723,24/)
     await expect(notice(page)).toContainText('Überschreitung: Kunden informieren')
-    await attach(page, testInfo, 'estimate-impact-approved-overrun-de-375')
+    await testInfo.attach('estimate-impact-approved-overrun-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     await page.getByTestId(`approve-group-${ORDER_ID}`).click()
     await expect(page.getByRole('button', { name: 'Kunden informieren' })).toBeVisible()
-    await attach(page, testInfo, 'estimate-follow-up-inform-customer-de-375')
+    await testInfo.attach('estimate-follow-up-inform-customer-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -170,7 +167,7 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
     await page.getByTestId(`approve-group-${ORDER_ID}`).click()
     await expect(page.getByText('2 genehmigt, 0 fehlgeschlagen')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Neue KVA-Version erstellen' })).toHaveCount(0)
-    await attach(page, testInfo, 'estimate-impact-none-de-1280')
+    await testInfo.attach('estimate-impact-none-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })
