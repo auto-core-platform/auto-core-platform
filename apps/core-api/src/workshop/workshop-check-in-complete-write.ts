@@ -182,3 +182,33 @@ export async function writeFrozenCheckIn(
   }
   return { outcome: 'written', completed };
 }
+
+/**
+ * AUT-3904: the signed km and fuel apply to the order (both writes are audit-logged with old and new value).
+ * The vehicle record only moves up: the Annahme has no explicit confirmation for a lower reading.
+ */
+export async function applySignedVehicleValues(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    vehicleId: string;
+    signed: FrozenCheckInRow;
+  },
+): Promise<void> {
+  const { tenantId, siteId, orderId, vehicleId } = params;
+  const { odometer, fuel_level } = requireCheckInVehicleValues(params.signed);
+  await tx.workshopOrder.updateMany({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    data: { odometer, fuel_level },
+  });
+  await tx.vehicle.updateMany({
+    where: {
+      id: vehicleId,
+      tenant_id: tenantId,
+      OR: [{ mileage: null }, { mileage: { lt: odometer } }],
+    },
+    data: { mileage: odometer },
+  });
+}

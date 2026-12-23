@@ -37,20 +37,24 @@ export function useAcceptFlow() {
   const accept = useAcceptBookingRequest()
   const [acceptId, setAcceptId] = useState<string | null>(null)
   const [reschedule, setReschedule] = useState(false)
+  // AUT-3776: book a second appointment although the plate has a live order.
+  const [separate, setSeparate] = useState(false)
   const [slot, setSlot] = useState<RescheduleSlot | null>(null)
   // AUT-2330: a plate held by another customer keeps the dialog open and names the owner; the choice is retried with the vehicle.
   const [ownerConflict, setOwnerConflict] = useState<{ vehicle: OwnerConflictVehicle; selection: AcceptBookingRequestPayload } | null>(null)
 
-  const open = (id: string, withSlot: boolean) => {
+  const open = (id: string, mode: { reschedule?: boolean; separate?: boolean } = {}) => {
     setOwnerConflict(null)
     setSlot(null)
-    setReschedule(withSlot)
+    setReschedule(mode.reschedule === true)
+    setSeparate(mode.separate === true)
     setAcceptId(id)
   }
   const close = () => {
     setOwnerConflict(null)
     setAcceptId(null)
     setReschedule(false)
+    setSeparate(false)
     setSlot(null)
   }
   // The dialog sends the chosen customer and vehicle; the slot is added when another one was picked.
@@ -108,13 +112,15 @@ export function useAcceptFlow() {
   return {
     acceptId,
     reschedule,
+    separate,
     slot,
     pending: accept.isPending,
     ownerConflict: ownerConflict?.vehicle ?? null,
     useConflictVehicle,
     setSlot,
-    openAccept: (id: string) => open(id, false),
-    openReschedule: (id: string) => open(id, true),
+    openAccept: (id: string) => open(id),
+    openSeparate: (id: string) => open(id, { separate: true }),
+    openReschedule: (id: string) => open(id, { reschedule: true }),
     close,
     confirm,
   }

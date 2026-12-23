@@ -18,8 +18,16 @@ export type UseTaskLifecycleOptions = {
 }
 
 const ESTIMATE_NOT_APPROVED = 'WORKSHOP_ESTIMATE_NOT_APPROVED'
+const EXTRA_WORK_UNCONFIRMED = 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED'
 export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
 const LABOR_ENTRY_ALREADY_OPEN = 'LABOR_ENTRY_ALREADY_OPEN'
+/** A retry cannot succeed with these: the completion dialog closes so the hint shows. */
+const COMPLETE_DEAD_ENDS: ReadonlySet<string> = new Set([
+  'MECHANIC_TASK_PARTS_OPEN',
+  ESTIMATE_NOT_APPROVED,
+  EXTRA_WORK_UNCONFIRMED,
+  'TASK_ALREADY_COMPLETED',
+])
 
 export interface ExecuteTaskStartParams {
   taskId: string
@@ -150,8 +158,7 @@ export async function executeTaskComplete({
             i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleteFailed', { ns: 'workshop' }),
           ),
     )
-    // A retry cannot succeed while parts are open or the estimate is not approved: close the dialog so the hint shows.
-    if (code === 'MECHANIC_TASK_PARTS_OPEN' || code === ESTIMATE_NOT_APPROVED || code === 'TASK_ALREADY_COMPLETED') onFailure?.()
+    if (COMPLETE_DEAD_ENDS.has(code ?? '')) onFailure?.()
     await refetch?.()
   }
 }

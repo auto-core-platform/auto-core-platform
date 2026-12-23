@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -62,6 +62,18 @@ function trackProblems(page: Page) {
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
+/** The widget grid is on screen and none of its cards is loading any more. */
+async function widgetsLoaded(page: Page) {
+  const grid = page.locator('.dashboard-widgets-grid')
+  await expect(grid).toBeVisible()
+  await expect(grid.getByText(DE_COMMON.dashboard.loadingWidget)).toHaveCount(0)
+}
+
+/** Polls the height: the cards are replaced once when the stored widgets arrive, so a one-off read can hit a removed node. */
+async function expectTouchTarget(locator: Locator) {
+  await expect.poll(async () => (await locator.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+}
+
 type StoredWidget = Record<string, unknown> & { id: string; createdAt: string }
 
 /**
@@ -72,6 +84,8 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
   let stored: StoredWidget[] = widgets
   let defaultsOffered = initialOffered
   const defaultsCalls: Array<{ widgets: Array<{ name: string }> }> = []
+  let defaultsAnswered = false
+  let storedWidgetsServed = false
   await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -96,7 +110,11 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
       defaultsOffered = true
       const base = Date.now() - created.length
       stored = created.map((widget, index) => ({ ...widget, id: `server-${index}`, createdAt: new Date(base + index).toISOString() }) as StoredWidget)
+      // The page shows the templates at once and swaps them for the stored ones (new ids, new cards) after this answer.
+      // Answering while the first cards still load would cancel their reads, which `trackProblems` reports as failed.
+      if (created.length > 0) await widgetsLoaded(page)
       await route.fulfill(json({ created: created.length }))
+      defaultsAnswered = true
       return
     }
     if (request.method() === 'POST') {
@@ -106,9 +124,11 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
       return
     }
     const data = [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    const isRefetch = defaultsAnswered
     await route.fulfill(json({ data, defaultsOffered }))
+    if (isRefetch) storedWidgetsServed = true
   })
-  return defaultsCalls
+  return { defaultsCalls, storedWidgetsServed: () => storedWidgetsServed }
 }
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
@@ -164,7 +184,7 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
   const invoiceRequests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoices, filterRows: filterInvoices })
-  const defaultsCalls = await mockWidgetStore(page, store)
+  const { defaultsCalls, storedWidgetsServed } = await mockWidgetStore(page, store)
   await mockCursorList(page, { path: GW_DUE_PATH, rows: GW_ROWS })
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
@@ -173,7 +193,7 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
   const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
-  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls })
+  return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed })
 }
 
 /** An empty dashboard whose defaults were already offered: the source picker is its primary action. */
@@ -203,6 +223,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await grid.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-role-defaults-de-desktop')
 
+    // Leaving while another widget still loads cancels its read.
+    await expect.poll(requests.storedWidgetsServed).toBe(true)
     await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today/)
     await expect(page.getByText('WA-1')).toBeVisible()
@@ -216,12 +238,13 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
   test('AUT-2339: first visit offers the templates once, in template order', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
-    const { defaultsCalls } = await mockDashboard(page)
+    const { defaultsCalls, storedWidgetsServed } = await mockDashboard(page)
     await page.goto('/dashboard')
 
     const grid = page.locator('.dashboard-widgets-grid')
     await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
     await expect.poll(() => defaultsCalls.length).toBe(1)
+    await expect.poll(storedWidgetsServed).toBe(true)
     expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
     // The refetch shows the server order, not the order the requests happened to finish in.
     expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue])
@@ -255,12 +278,13 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
   test('defaults are usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
-    await mockDashboard(page)
+    const { storedWidgetsServed } = await mockDashboard(page)
     await page.goto('/dashboard')
 
     const title = page.locator('.dashboard-widgets-grid').getByRole('button', { name: TEMPLATES.workshopToday, exact: true })
     await expect(title).toBeVisible()
-    expect((await title.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(storedWidgetsServed).toBe(true)
+    await expectTouchTarget(title)
     await title.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-role-defaults-de-375')
   })
@@ -393,6 +417,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       expect(invoiceRequests.count.some((url) => url.searchParams.get('status') === 'OVERDUE')).toBe(true)
       await grid.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-desktop')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
 
       await grid.getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true }).click()
       await expect(page).toHaveURL(/\/sales\/invoices\?filter_status=OVERDUE/)
@@ -401,19 +426,20 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     test('finance widgets are usable at 375px with 44px targets', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 800 })
-      await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS })
+      const { storedWidgetsServed } = await mockDashboard(page, { role: 'ACCOUNTING', invoices: INVOICE_ROWS })
       await page.goto('/dashboard')
 
       const title = page.locator('.dashboard-widgets-grid').getByRole('button', { name: TEMPLATES.invoicesOverdue, exact: true })
       await expect(title).toBeVisible()
-      expect((await title.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(storedWidgetsServed).toBe(true)
+      await expectTouchTarget(title)
       await title.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-accounting-finance-widgets-de-375')
     })
 
     test('no invoices: the overdue widget shows a real zero, no error', async ({ page }, testInfo) => {
       const problems = trackProblems(page)
-      await mockDashboard(page, { role: 'ACCOUNTING' })
+      const { storedWidgetsServed } = await mockDashboard(page, { role: 'ACCOUNTING' })
       await page.goto('/dashboard')
 
       const grid = page.locator('.dashboard-widgets-grid')
@@ -421,6 +447,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(card.getByText('0', { exact: true })).toBeVisible()
       await grid.scrollIntoViewIfNeeded()
       await attach(page, testInfo, 'dashboard-accounting-no-invoices-de-desktop')
+      await expect.poll(storedWidgetsServed).toBe(true)
       expect(problems).toEqual([])
     })
 

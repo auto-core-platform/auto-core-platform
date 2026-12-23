@@ -3,8 +3,10 @@ import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import {
   findLiveOrderForVehicle,
+  LIVE_ORDER_STATUSES,
   pickClosestScheduledOrder,
 } from './workshop-intake-query.helpers.js';
+import { parseScheduleInstant } from './workshop-schedule-instant.js';
 import { formatLocalDate } from './workshop-planner.time.js';
 
 /**
@@ -119,7 +121,7 @@ export async function findScheduledOrdersForVehicle(
   });
 }
 
-async function resolveSiteTimeZone(
+export async function resolveSiteTimeZone(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
@@ -187,4 +189,112 @@ export async function resolveScheduledOrderTarget(
     throw scheduledOrderDecisionRequiredConflict(closest);
   }
   return closest;
+}
+
+export interface LiveOrderDays {
+  status: WorkshopOrderStatus;
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+}
+
+export interface AppointmentWindow {
+  start: Date;
+  end: Date;
+}
+
+/**
+ * The site-local days a window covers. An end at midnight does not reach into the next day.
+ */
+function localDays(start: Date, end: Date, timeZone: string): [string, string] {
+  const last = new Date(Math.max(start.getTime(), end.getTime() - 1));
+  return [formatLocalDate(start, timeZone), formatLocalDate(last, timeZone)];
+}
+
+/**
+ * AUT-3776: whether a live order takes up one of the days of a new appointment. A started order also takes up today
+ * (the car is in the shop), and everything between today and its planned window. An appointment without a start
+ * counts as today, as in `resolveScheduledOrderTarget`.
+ */
+export function liveOrderSharesDay(
+  order: LiveOrderDays,
+  window: AppointmentWindow,
+  timeZone: string,
+  now: Date = new Date(),
+): boolean {
+  const start = order.scheduled_start_at ?? now;
+  let [first, last] = localDays(
+    start,
+    order.scheduled_end_at ?? start,
+    timeZone,
+  );
+  if (order.status !== WorkshopOrderStatus.SCHEDULED) {
+    const today = formatLocalDate(now, timeZone);
+    first = today < first ? today : first;
+    last = today > last ? today : last;
+  }
+  const [from, to] = localDays(window.start, window.end, timeZone);
+  return first <= to && from <= last;
+}
+
+/**
+ * The window as the booking will store it (`parseScheduleInstant`, AUT-2514); null when a value is unparsable.
+ */
+function parseAppointmentWindow(
+  startRaw: string,
+  endRaw: string,
+): AppointmentWindow | null {
+  const start = parseScheduleInstant(startRaw);
+  const end = parseScheduleInstant(endRaw);
+  const valid = !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime());
+  return valid ? { start, end } : null;
+}
+
+/**
+ * The guard of a planned order (AUT-3776): a vehicle may have a second appointment next to its live order when
+ * they lie on different days. Without a window every live order blocks; an unparsable value is left to the booking
+ * check, which answers with its field error.
+ */
+export async function assertNoLiveOrderOnDays(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  dto: Pick<
+    CreateWorkshopOrderDto,
+    'vehicleId' | 'scheduledStartAt' | 'scheduledEndAt'
+  >,
+): Promise<void> {
+  const orders = await tx.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      vehicle_id: dto.vehicleId,
+      status: { in: LIVE_ORDER_STATUSES },
+    },
+    select: {
+      id: true,
+      order_number: true,
+      status: true,
+      scheduled_start_at: true,
+      scheduled_end_at: true,
+    },
+    orderBy: [{ scheduled_start_at: 'asc' }, { id: 'asc' }],
+  });
+  if (orders.length === 0) {
+    return;
+  }
+  let clash: (typeof orders)[number] | undefined = orders[0];
+  if (dto.scheduledStartAt && dto.scheduledEndAt) {
+    const window = parseAppointmentWindow(
+      dto.scheduledStartAt,
+      dto.scheduledEndAt,
+    );
+    if (!window) {
+      return;
+    }
+    const timeZone = await resolveSiteTimeZone(tx, tenantId, siteId);
+    clash = orders.find((order) => liveOrderSharesDay(order, window, timeZone));
+  }
+  if (clash) {
+    throw vehicleHasActiveOrderConflict(clash);
+  }
 }

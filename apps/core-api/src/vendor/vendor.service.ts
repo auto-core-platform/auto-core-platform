@@ -62,6 +62,7 @@ import {
   toVendorBankChanges,
   type VendorBankChange,
 } from './vendor-bank.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
 const HOLDER_LOOKUP_PAGE_SIZE = 100;
@@ -435,6 +436,7 @@ export class VendorService {
           include: {
             supportedBrands: true,
           },
+          orderBy: withIdTieBreak(params.orderBy),
         }),
         this.prisma.vendor.count({
           where: {

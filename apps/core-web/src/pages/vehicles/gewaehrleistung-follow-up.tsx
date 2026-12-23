@@ -22,7 +22,7 @@ export function FollowUpStandCell({ followUp, workOrder }: { followUp: FollowUp;
   const labels = useFollowUpLabels()
   const stand = followUp?.status ?? 'OPEN'
   return (
-    <div className="space-y-1 text-sm" role="presentation" onClick={(event) => event.stopPropagation()}>
+    <div className="space-y-1 text-sm">
       <StatusBadge status={stand} label={labels.stand(stand)} />
       {followUp ? (
         <>

@@ -47,6 +47,7 @@ import {
 import {
   resolveSettlementAmount,
   assertSettlementInvoiceSlice,
+  fiscalisationBlocker,
 } from './settlement-snapshot.validation.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
@@ -100,7 +101,7 @@ export class SettlementService {
         tenant_id: tenantId,
         id: invoice.legal_entity_id ?? '',
       },
-      select: { rksv_mode: true },
+      select: { rksv_mode: true, country_iso: true },
     });
     const site = await this.prisma.site.findFirst({
       where: { tenant_id: tenantId, id: siteId },
@@ -196,6 +197,10 @@ export class SettlementService {
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
       ).toFixed(2),
+      // AUT-4344: told before anyone types, not only on submit.
+      fiscalisationBlocker: legalEntity
+        ? fiscalisationBlocker(invoice.snapshot, legalEntity)
+        : null,
     };
     if (!bankPayments.length) return settlement;
     return {
@@ -271,7 +276,7 @@ export class SettlementService {
       });
     }
 
-    assertSettlementInvoiceSlice(invoice);
+    assertSettlementInvoiceSlice(invoice, legalEntity);
 
     if (
       legalEntity.rksv_mode === RksvMode.OFF ||

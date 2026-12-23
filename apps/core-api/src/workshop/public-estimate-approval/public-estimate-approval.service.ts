@@ -18,6 +18,7 @@ import {
   type Prisma,
   TyreWheelPosition,
   WorkshopEstimateStatus,
+  type WorkshopOrderStatus,
 } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
@@ -29,6 +30,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { appendEstimateDecisionDomainEvent } from '../workshop-estimate-decision.helpers.js';
 import { runEstimateDecidedConsumerAfterCommit } from '../wake-estimate-decided-consumer.js';
 import { WorkshopEstimateDecidedConsumerService } from '../workshop-estimate-decided-consumer.service.js';
+import {
+  isOrderClosedForDecision,
+  lockOrderAndCheckClosed,
+} from '../workshop-estimate-order-closed.js';
 import { hashApprovalToken } from '../workshop-estimate-approval-token.helpers.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import {
@@ -226,9 +231,17 @@ export class PublicEstimateApprovalService {
     const input = decisionInput(dto);
     const approval = await this.resolve(rawToken, now);
     const version = await this.loadDecidableVersion(approval);
-    await this.prisma.$transaction((tx) =>
-      this.recordDecision(tx, approval, version, input, request, now),
-    );
+    await this.prisma.$transaction(async (tx) => {
+      const closed = await lockOrderAndCheckClosed(
+        tx,
+        approval.tenantId,
+        version.workshop_order_id,
+      );
+      if (closed) {
+        throw this.orderClosed();
+      }
+      await this.recordDecision(tx, approval, version, input, request, now);
+    });
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
@@ -461,11 +474,16 @@ export class PublicEstimateApprovalService {
         tenant_id: row.tenant_id,
         id: row.workshop_estimate_version_id,
       },
-      select: { status: true, valid_until: true },
+      select: {
+        status: true,
+        valid_until: true,
+        estimate: { select: { workshop_order: { select: { status: true } } } },
+      },
     });
     if (!version) {
       throw this.notFound();
     }
+    this.rejectClosedOrder(version);
     await this.rejectEndedVersion(row, version, now);
     const resolved = {
       tokenId: row.id,
@@ -494,6 +512,20 @@ export class PublicEstimateApprovalService {
     }
 
     return { ...resolved, decided: false };
+  }
+
+  /** A version without a recorded answer ends with its order (AUT-3873). Decided versions stay readable. */
+  private rejectClosedOrder(version: {
+    status: WorkshopEstimateStatus;
+    estimate: { workshop_order: { status: WorkshopOrderStatus } };
+  }): void {
+    if (
+      version.status !== WorkshopEstimateStatus.APPROVED &&
+      version.status !== WorkshopEstimateStatus.DECLINED &&
+      isOrderClosedForDecision(version.estimate.workshop_order.status)
+    ) {
+      throw this.orderClosed();
+    }
   }
 
   /**
@@ -567,6 +599,10 @@ export class PublicEstimateApprovalService {
 
   private superseded(): GoneException {
     return new GoneException(ESTIMATE_APPROVAL_ERRORS.superseded);
+  }
+
+  private orderClosed(): GoneException {
+    return new GoneException(ESTIMATE_APPROVAL_ERRORS.orderClosed);
   }
 
   private unavailable(): GoneException {

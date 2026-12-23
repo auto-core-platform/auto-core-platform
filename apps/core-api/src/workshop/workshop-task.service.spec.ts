@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
@@ -52,6 +53,7 @@ describe('WorkshopTaskService', () => {
         workshopTenantProvider,
         workshopVehicleLedgerProvider,
         workshopPositionPlanProvider,
+        { provide: OnlineBookingNotificationService, useValue: {} },
         {
           provide: WorkshopScheduleService,
           useValue: { assertCanBook: jest.fn() },

@@ -1,5 +1,4 @@
 import type { AttendanceEventType } from '@prisma/client';
-import { EmployeeRole } from '@prisma/client';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { summarizeAttendanceDay } from '../hr/hr-attendance-summary.js';
@@ -96,7 +95,7 @@ export function attendanceForDay(
   return { attendedMinutes, missing };
 }
 
-/** Range events plus, per mechanic, the last event before and the first after it (shifts over midnight). */
+/** Range events plus, per employee, the last event before and the first after it (shifts over midnight). */
 /** Shifts are capped at 24 h; the carry-in and following lookups reach this far beyond the range (plus margin). */
 const LOOKAROUND_MS = 3 * 24 * 3_600_000;
 
@@ -108,7 +107,8 @@ export async function loadKpiAttendanceEvents(
 ): Promise<KpiAttendanceEvent[]> {
   const base = {
     tenant_id: tenantId,
-    employee: { is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC } },
+    // No role filter: past weeks must not follow today's role. Days without a productive share are skipped later.
+    employee: { is: { tenant_id: tenantId } },
     ...EFFECTIVE_ATTENDANCE_WHERE,
   };
   const select = { employee_id: true, type: true, occurred_at: true };
