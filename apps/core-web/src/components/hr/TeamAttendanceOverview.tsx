@@ -18,6 +18,7 @@ import {
   type TeamAttendanceFilter,
   type TeamAttendanceRow,
 } from './team-attendance'
+import { shiftReviewLabel } from './shift-review'
 
 const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']
 
@@ -87,8 +88,8 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
           <span id={statusId} className='flex flex-wrap items-center gap-2'>
             <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
             {showLeaveHint ? <StatusBadge status='ON_LEAVE' label={t('clock.team.status.ON_LEAVE')} /> : null}
-            {row.autoClosed ? (
-              <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
+            {row.review ? (
+              <span className='text-sm font-medium text-foreground'>{shiftReviewLabel(t, row.review)}</span>
             ) : null}
           </span>
         </span>

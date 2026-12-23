@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { type AttendanceEvent, useHrAttendance } from '@/api/hr'
+import { useHrAttendance } from '@/api/hr'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { addLocalDays, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
-const LOOKBACK_DAYS = 30
+import { findShiftReviews, shiftReviewLabel } from './shift-review'
 
-type ReviewItem = { event: AttendanceEvent; day: string }
+const LOOKBACK_DAYS = 30
 
 type AutoClosedReviewPanelProps = {
   today: string
@@ -17,18 +17,12 @@ type AutoClosedReviewPanelProps = {
   onReview: (employeeId: string, day: string) => void
 }
 
-/** Open task for the manager: shifts the auto-close job (open more than 14 hours) closed that nobody has checked or corrected yet. */
+/** Open task for the manager: shifts closed by the auto-close job or longer than the review threshold, one line per shift. */
 export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview }: AutoClosedReviewPanelProps) {
   const { t } = useTranslation('hr')
   const { data: events = [] } = useHrAttendance(addLocalDays(today, -LOOKBACK_DAYS), today)
 
-  const items = useMemo<ReviewItem[]>(
-    () => events
-      .filter((event) => event.needsReview && !event.voided)
-      .map((event) => ({ event, day: formatLocalDateInZone(new Date(event.occurredAt), timezone) }))
-      .sort((left, right) => right.event.occurredAt.localeCompare(left.event.occurredAt)),
-    [events, timezone],
-  )
+  const items = useMemo(() => findShiftReviews(events), [events])
 
   if (items.length === 0) return null
 
@@ -37,16 +31,20 @@ export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview
       <AlertTitle>{t('clock.review.title', { count: items.length })}</AlertTitle>
       <AlertDescription className='space-y-2'>
         <ul className='space-y-2'>
-          {items.map(({ event, day }) => (
-            <li key={event.id} className='flex flex-wrap items-center justify-between gap-2'>
-              <span>
-                {employeeNames.get(event.employeeId) ?? event.employeeId} · {day} · {formatTimeInZone(event.occurredAt, timezone) ?? '—'}
-              </span>
-              <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(event.employeeId, day)}>
-                {t('clock.review.open')}
-              </Button>
-            </li>
-          ))}
+          {items.map((item) => {
+            const { anchor } = item
+            const day = formatLocalDateInZone(new Date(anchor.occurredAt), timezone)
+            return (
+              <li key={anchor.id} className='flex flex-wrap items-center justify-between gap-2'>
+                <span>
+                  {employeeNames.get(anchor.employeeId) ?? anchor.employeeId} · {day} · {formatTimeInZone(anchor.occurredAt, timezone) ?? '—'} · {shiftReviewLabel(t, item)}
+                </span>
+                <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onReview(anchor.employeeId, day)}>
+                  {t('clock.review.open')}
+                </Button>
+              </li>
+            )
+          })}
         </ul>
       </AlertDescription>
     </Alert>

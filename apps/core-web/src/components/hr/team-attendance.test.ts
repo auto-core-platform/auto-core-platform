@@ -57,12 +57,23 @@ describe('buildTeamAttendanceRows', () => {
   })
 
   it('flags auto-closed shifts and leave', () => {
-    const events = [ev('1', 'a', 'CLOCK_OUT', '2026-08-23T21:59:00Z', { needsReview: true })]
+    const events = [ev('1', 'a', 'CLOCK_OUT', '2026-08-23T21:59:00Z', { needsReview: true, source: 'AUTO_SHIFT_CLOSE' })]
     const leave = [{ employeeId: 'b', status: 'BOOKED', startOn: '2026-08-23', endOn: '2026-08-23' }] as LeaveRequest[]
     const rows = buildTeamAttendanceRows(people, events, leave, '2026-08-23', [])
 
-    expect(rows[0].autoClosed).toBe(true)
+    expect(rows[0].review).toMatchObject({ reason: 'AUTO' })
     expect(rows[1]).toMatchObject({ status: 'ON_LEAVE', onLeave: true })
+  })
+})
+
+describe('review reason (AUT-3011)', () => {
+  it('calls a self-ended long shift long, not auto-closed', () => {
+    const events = [
+      ev('1', 'a', 'CLOCK_IN', '2026-08-23T04:00:00Z', { needsReview: true }),
+      ev('2', 'a', 'CLOCK_OUT', '2026-08-23T19:00:00Z', { needsReview: true }),
+    ]
+
+    expect(buildTeamAttendanceRows(people, events, [], '2026-08-23', [])[0].review).toMatchObject({ reason: 'LONG', minutes: 900 })
   })
 })
 

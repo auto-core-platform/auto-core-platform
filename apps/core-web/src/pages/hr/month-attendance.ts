@@ -1,4 +1,5 @@
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
+import { findShiftReviews } from '@/components/hr/shift-review'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 export type MonthDay = {
@@ -30,7 +31,13 @@ const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
 const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false }
 
 /** Minutes come from the server day totals (one rule for every view); the UI only adds times and review flags from the events. */
-function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, total: AttendanceDayTotals | undefined): MonthDay {
+function summarizeDay(
+  day: string,
+  events: AttendanceEvent[],
+  timezone: string,
+  total: AttendanceDayTotals | undefined,
+  autoClosedIds: ReadonlySet<string>,
+): MonthDay {
   const sorted = [...events].sort(byTime)
   const first = sorted.find((event) => event.type === 'CLOCK_IN')
   const last = sorted[sorted.length - 1]
@@ -43,8 +50,13 @@ function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, 
     doctorMinutes,
     firstIn: first ? formatTimeInZone(first.occurredAt, timezone) : null,
     lastOut: lastOut ? formatTimeInZone(lastOut.occurredAt, timezone) : null,
-    incomplete: incomplete || sorted.some((event) => event.needsReview),
+    incomplete: incomplete || sorted.some((event) => autoClosedIds.has(event.id)),
   }
+}
+
+/** A long but complete shift is not incomplete; one the auto-close job ended is, until somebody checks it. */
+function autoClosedReviewIds(events: readonly AttendanceEvent[]): Set<string> {
+  return new Set(findShiftReviews(events).filter((review) => review.reason === 'AUTO').flatMap((review) => review.eventIds))
 }
 
 function groupByDay(events: AttendanceEvent[], timezone: string) {
@@ -74,9 +86,10 @@ export function buildMonthRows(
       const own = effective.filter((event) => event.employeeId === employeeId)
       const ownTotals = new Map(totals.filter((total) => total.employeeId === employeeId).map((total) => [total.day, total]))
       const byDay = groupByDay(own, timezone)
+      const autoClosedIds = autoClosedReviewIds(own)
       const days = [...new Set([...byDay.keys(), ...ownTotals.keys()])]
         .sort((left, right) => left.localeCompare(right))
-        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day)))
+        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day), autoClosedIds))
       return {
         employeeId,
         name,

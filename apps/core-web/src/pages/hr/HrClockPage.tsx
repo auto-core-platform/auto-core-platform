@@ -32,6 +32,7 @@ import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AttendanceDaySummary } from '@/components/hr/AttendanceDaySummary'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { shiftReviewNotes } from '@/components/hr/shift-review'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
@@ -161,7 +162,7 @@ type ManagerAttendanceSectionProps = {
   onSelectEmployee: (employeeId: string) => void
 }
 
-function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) {
+function EventNote({ row, reviewLabel, t }: { row: AttendanceTableRow; reviewLabel: string | undefined; t: TFunction<'hr'> }) {
   const { record } = row
   return (
     <span className='flex flex-col gap-1 text-muted-foreground'>
@@ -171,9 +172,9 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
           {t('clock.voided')}{record.voidReason ? `: ${record.voidReason}` : ''}
         </span>
       ) : null}
-      {record.needsReview ? (
+      {reviewLabel ? (
         <span data-testid='attendance-needs-review' className='font-medium text-foreground'>
-          {t('clock.autoClosedReview')}
+          {reviewLabel}
         </span>
       ) : null}
     </span>
@@ -294,6 +295,7 @@ function AttendanceDetailSection({
   )
 
   const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
+  const reviewNotes = useMemo(() => shiftReviewNotes(t, dayEvents), [t, dayEvents])
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
@@ -339,7 +341,7 @@ function AttendanceDetailSection({
         accessorKey: 'note',
         meta: { mobile: 'details' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.note')} />,
-        cell: ({ row }) => <EventNote row={row.original} t={t} />,
+        cell: ({ row }) => <EventNote row={row.original} reviewLabel={reviewNotes.get(row.original.id)} t={t} />,
       },
       {
         id: 'actions',
@@ -347,7 +349,7 @@ function AttendanceDetailSection({
         cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
       },
     ],
-    [t, dayEvents, onAction],
+    [reviewNotes, t, dayEvents, onAction],
   )
 
   return (
