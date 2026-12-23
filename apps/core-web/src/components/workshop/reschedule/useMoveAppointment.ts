@@ -28,13 +28,8 @@ type ReasonInput = {
   loadFailed: boolean
 }
 
-/** Why the move cannot be sent yet (first fixable reason), as key and values; null when it can. */
-function blockedReason({ target, fields, window, invalidInput, check, loadFailed }: ReasonInput) {
-  if (!window || invalidInput) return { key: 'moveAppointment.reason.input' } as const
-  if (isMoveUnchanged(target, fields, window)) return { key: 'moveAppointment.reason.unchanged' } as const
-  if (isMoveStartPast(target, window, new Date())) return { key: 'moveAppointment.reason.past' } as const
-  if (loadFailed) return { key: 'moveAppointment.reason.loadFailed' } as const
-  if (!check) return { key: 'moveAppointment.reason.checking' } as const
+/** What the server would refuse on the target day. */
+function targetDayReason(check: MoveDayCheck) {
   if (check.closed) return { key: 'moveAppointment.reason.closed' } as const
   if (check.bayUnavailable) return { key: 'moveAppointment.reason.selectBay' } as const
   if (check.bayHeld) return { key: 'moveAppointment.reason.bayHeld' } as const
@@ -42,6 +37,15 @@ function blockedReason({ target, fields, window, invalidInput, check, loadFailed
     return { key: 'moveAppointment.reason.bayOccupied', orderNumber: check.bayOrderNumber } as const
   }
   return null
+}
+
+/** Why the move cannot be sent yet (first fixable reason), as key and values; null when it can. */
+function blockedReason({ target, fields, window, invalidInput, check, loadFailed }: ReasonInput) {
+  if (!window || invalidInput) return { key: 'moveAppointment.reason.input' } as const
+  if (isMoveUnchanged(target, fields, window)) return { key: 'moveAppointment.reason.unchanged' } as const
+  if (isMoveStartPast(target, window, new Date())) return { key: 'moveAppointment.reason.past' } as const
+  if (loadFailed) return { key: 'moveAppointment.reason.loadFailed' } as const
+  return check ? targetDayReason(check) : ({ key: 'moveAppointment.reason.checking' } as const)
 }
 
 /** State of the "Termin verschieben" dialog: fields, target-day checks and the server-confirmed save. */
