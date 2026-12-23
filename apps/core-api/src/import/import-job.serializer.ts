@@ -215,6 +215,24 @@ function escapeReportCell(value: string): string {
   return /[;,"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/** Fills the `{{name}}` placeholders of a code's text from the stored issue params. */
+function reportMessage(
+  text: string,
+  params: Prisma.JsonValue | undefined,
+  locale: DisplayLanguage,
+): string {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    return text;
+  }
+  return text.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => {
+    const value = params[name];
+    if (typeof value !== 'string') return placeholder;
+    return name === 'quantity' && locale === 'de'
+      ? value.replace('.', ',')
+      : value;
+  });
+}
+
 function reportIssueCells(
   row: ImportErrorReportRow,
   options: ImportErrorReportOptions,
@@ -240,8 +258,10 @@ function reportIssueCells(
   const codes = issues.map((issue) =>
     typeof issue.code === 'string' ? issue.code : '',
   );
-  const messages = codes.map((code) =>
-    typeof copy.codes[code] === 'string' ? copy.codes[code] : copy.unknownError,
+  const messages = codes.map((code, index) =>
+    typeof copy.codes[code] === 'string'
+      ? reportMessage(copy.codes[code], issues[index].params, options.locale)
+      : copy.unknownError,
   );
   return [
     fields.join(' | '),

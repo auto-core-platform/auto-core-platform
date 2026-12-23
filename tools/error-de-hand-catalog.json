@@ -1173,6 +1173,7 @@
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
   "IMPORT_UNKNOWN_PACKAGE_VERSION": "Die Paketversion wurde nicht gefunden. Bitte importieren Sie zuerst die Paketversionen.",
   "IMPORT_UNKNOWN_LABOR_OPERATION": "Der Arbeitsvorgang wurde nicht gefunden. Bitte prüfen Sie die externe Nummer oder importieren Sie den Arbeitsvorgang zuerst.",
+  "IMPORT_QUANTITY_NOT_WHOLE": "Zeile {{row}}, SKU {{sku}}: Menge {{quantity}} ist keine ganze Zahl, Einheit {{unit}} wird in Stück geführt.",
   "IMPORT_UNKNOWN_PART": "Das Teil wurde nicht gefunden. Bitte prüfen Sie die externe Teilenummer oder importieren Sie das Teil zuerst.",
   "LABOR_PACKAGE_CODE_TAKEN": "Ein Paket mit diesem Code existiert bereits.",
   "LABOR_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets.",

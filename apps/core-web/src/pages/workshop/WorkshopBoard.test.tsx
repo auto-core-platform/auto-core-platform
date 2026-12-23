@@ -526,9 +526,7 @@ describe('WorkshopBoard', () => {
         )
       })
 
-      expect(toast.error).toHaveBeenCalledWith(
-        errorsDe.codes.WORKSHOP_BAY_OCCUPIED.replace('{{orderNumber}}', 'WO-2026-0074'),
-      )
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/von 09:00–11:00 durch WO-2026-0074 belegt/))
       expect(screen.getByTestId('workshop-order-card-order-1')).not.toHaveAttribute('aria-busy', 'true')
     })
   })

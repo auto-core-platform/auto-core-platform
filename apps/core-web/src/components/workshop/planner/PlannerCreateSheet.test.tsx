@@ -27,8 +27,6 @@ function renderSheet(prefill: PlannerCreatePrefill, baysLoading = false) {
           timezone="Europe/Vienna"
           openings={[]}
           holidays={[]}
-          bookings={[]}
-          employeesAway={[]}
         />
       </MemoryRouter>
     </QueryClientProvider>,
