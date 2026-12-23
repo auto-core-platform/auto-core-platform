@@ -7,7 +7,6 @@ import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { trackFlowErrors } from './helpers/flow-errors'
-import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 
 type ImportJobMock = {
   id: string
