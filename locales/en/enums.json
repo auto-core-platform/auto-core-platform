@@ -118,6 +118,7 @@
     "INSPECTED": "Inspected",
     "IMPORT_BASELINE": "Imported",
     "PENDING": "Pending",
+    "PROPOSED": "Proposed",
     "EXECUTED": "Executed",
     "FAILED": "Failed",
     "EXPIRED": "Expired",
