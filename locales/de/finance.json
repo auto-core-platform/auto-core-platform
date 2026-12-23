@@ -1600,7 +1600,8 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -1609,6 +1610,23 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    },
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
     }
   },
   "payables": {
