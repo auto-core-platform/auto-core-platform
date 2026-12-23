@@ -21,13 +21,12 @@ export function mapLoanerDamage(row: DamageListRow, hasPhoto: boolean) {
   };
 }
 
-/** Newest known damages of a fleet vehicle, oldest first, without photos (tenant-scoped). */
-export async function listLoanerVehicleDamages(
+/** Damages matching `where`, oldest first, without photos; `take` keeps only the newest ones. */
+async function findDamages(
   db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
-  tenantId: string,
-  loanerVehicleId: string,
+  where: Prisma.LoanerVehicleDamageWhereInput,
+  take?: number,
 ) {
-  const where = { tenant_id: tenantId, loaner_vehicle_id: loanerVehicleId };
   const rows = await db.loanerVehicleDamage.findMany({
     where,
     select: {
@@ -41,7 +40,7 @@ export async function listLoanerVehicleDamages(
       createdAt: true,
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: LOANER_DAMAGE_LIST_LIMIT,
+    take,
   });
   const withPhoto = await db.loanerVehicleDamage.findMany({
     where: {
@@ -55,6 +54,55 @@ export async function listLoanerVehicleDamages(
   return rows
     .reverse()
     .map((row) => mapLoanerDamage(row, photoIds.has(row.id)));
+}
+
+/** Newest known damages of a fleet vehicle, oldest first, without photos (tenant-scoped). */
+export async function listLoanerVehicleDamages(
+  db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
+  tenantId: string,
+  loanerVehicleId: string,
+) {
+  return findDamages(
+    db,
+    { tenant_id: tenantId, loaner_vehicle_id: loanerVehicleId },
+    LOANER_DAMAGE_LIST_LIMIT,
+  );
+}
+
+/**
+ * AUT-3991: the damages printed on one booking's protocol. `atHandover` is what was known when this
+ * loan started (this hand-over plus every loan handed over earlier), so later loans never change an
+ * old protocol. It goes by hand-over order, not by damage timestamps: a vehicle has only one loan out
+ * at a time. A booking that is not handed over yet shows all damages known today. No list limit: the
+ * protocol must be complete.
+ */
+export async function listLoanerBookingDamages(
+  db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
+  tenantId: string,
+  booking: {
+    id: string;
+    loaner_vehicle_id: string;
+    handed_over_at: Date | null;
+  },
+) {
+  const vehicle = {
+    tenant_id: tenantId,
+    loaner_vehicle_id: booking.loaner_vehicle_id,
+  };
+  const knownAtHandover: Prisma.LoanerVehicleDamageWhereInput =
+    booking.handed_over_at
+      ? {
+          OR: [
+            { booking_id: booking.id, phase: 'HANDOVER' },
+            { booking: { handed_over_at: { lt: booking.handed_over_at } } },
+          ],
+        }
+      : {};
+  const [atHandover, newAtReturn] = await Promise.all([
+    findDamages(db, { ...vehicle, ...knownAtHandover }),
+    findDamages(db, { ...vehicle, booking_id: booking.id, phase: 'RETURN' }),
+  ]);
+  return { atHandover, newAtReturn };
 }
 
 /** Photo of one damage of a fleet vehicle, or null (tenant-scoped). */
