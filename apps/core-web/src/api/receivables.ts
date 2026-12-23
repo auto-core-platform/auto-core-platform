@@ -51,8 +51,8 @@ type RowsPage<TRow> = Awaited<ReturnType<typeof fetchCursorListPage<TRow>>>
 type ListKind = 'invoices' | 'customers'
 
 /** One scoped, cursor-paged list of either tab; the rows of all loaded pages are flattened. */
-function useReceivablesList<TRow>(kind: ListKind, filter: ReceivablesFilter, sort: ReceivablesSort) {
-  const gate = useScopedListGate(true)
+function useReceivablesList<TRow>(kind: ListKind, filter: ReceivablesFilter, sort: ReceivablesSort, enabled = true) {
+  const gate = useScopedListGate(enabled)
   const digest = gate.digest
   const path = kind === 'invoices' ? RECEIVABLES_API : `${RECEIVABLES_API}/customers`
   const queryKey = useMemo(() => receivablesKeys[kind](filter, sort, digest), [kind, filter, sort, digest])
@@ -71,8 +71,8 @@ function useReceivablesList<TRow>(kind: ListKind, filter: ReceivablesFilter, sor
   return { query, rows, queryKey }
 }
 
-export function useReceivableInvoices(filter: ReceivablesFilter, sort: ReceivablesSort) {
-  const list = useReceivablesList<ReceivableRow>('invoices', filter, sort)
+export function useReceivableInvoices(filter: ReceivablesFilter, sort: ReceivablesSort, enabled = true) {
+  const list = useReceivablesList<ReceivableRow>('invoices', filter, sort, enabled)
   const meta: unknown = list.query.data?.pages[0]?.meta
   const totalCount = meta && typeof meta === 'object' && 'totalCount' in meta && typeof meta.totalCount === 'number' ? meta.totalCount : undefined
   return { ...list, totalCount }

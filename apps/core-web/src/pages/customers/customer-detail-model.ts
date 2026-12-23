@@ -83,6 +83,8 @@ export type InvoiceSummary = {
   status: InvoiceStatus
   date: string
   total_gross: string | number
+  due_date?: string | null
+  due_date_manual?: boolean
 }
 
 export type CustomerDetailResponse = Customer & {
