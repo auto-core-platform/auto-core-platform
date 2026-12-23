@@ -1224,7 +1224,11 @@ export class WorkshopKpiReportsService {
           tenant_id: tenantId,
           site_id: query.siteId,
           status: CreditNoteStatus.FINALIZED,
-          date: { gte: rangeStart, lt: rangeEnd },
+          // Calendar date (@db.Date): compare with the queried days, not with site-local instants.
+          date: {
+            gte: dateOnly(query.from),
+            lt: dateOnly(this.nextDate(query.to)),
+          },
           original_invoice: {
             is: {
               tenant_id: tenantId,
