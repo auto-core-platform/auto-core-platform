@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { laborKeys } from './labor'
 import type { components } from './generated/openapi'
@@ -33,16 +33,18 @@ export function useLaborPackages(includeInactive: boolean) {
   })
 }
 
-/** Packages with a version valid today for the vehicle. */
+/** Packages with a version valid today for the vehicle, one page per `fetchNextPage`. */
 export function useApplicableLaborPackages(vehicleId: string | undefined, enabled: boolean, search = '') {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: laborPackageKeys.applicable(vehicleId ?? '', search),
     enabled: enabled && Boolean(vehicleId),
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchJsonWithAuth<{ items: ApplicableLaborPackage[]; hasMore: boolean }>(
-        `${PACKAGES_API}/applicable?vehicleId=${encodeURIComponent(vehicleId ?? '')}${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`,
+        `${PACKAGES_API}/applicable?vehicleId=${encodeURIComponent(vehicleId ?? '')}${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}${pageParam ? `&offset=${pageParam}` : ''}`,
         'Failed to fetch applicable packages',
       ),
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.flatMap((page) => page.items).length : undefined),
   })
 }
 

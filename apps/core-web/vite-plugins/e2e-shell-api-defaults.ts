@@ -10,6 +10,7 @@ import type { Plugin } from 'vite'
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/dashboard-widgets/hidden-cards': { hidden: [] },
+  '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
 }
 

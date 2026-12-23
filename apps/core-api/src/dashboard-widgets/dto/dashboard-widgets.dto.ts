@@ -209,6 +209,7 @@ export const DASHBOARD_FIXED_CARDS = [
   'pickerl',
   'gewaehrleistung',
   'agedStock',
+  'agentSupervision',
   'bookingRequests',
   'leaveRequests',
   'tyrePrepare',

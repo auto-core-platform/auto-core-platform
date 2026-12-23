@@ -7,6 +7,7 @@ import {
 import { fetchWithAuth } from './client'
 import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from './sales'
+import { workshopKeys } from './workshop'
 import { throwHttpError } from '@/lib/error-utils'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -221,6 +222,8 @@ export function useFinalizeCreditNote() {
       queryClient.invalidateQueries({
         queryKey: creditNoteKeys.invoiceContext(creditNote.originalInvoiceId),
       })
+      // AUT-4049: a full credit reopens the workshop order behind the invoice.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
       refreshReceivables(queryClient)
     },
   })

@@ -7,14 +7,15 @@ describe('customer grant-consent action (AUT-2816)', () => {
   const { grant, revoke } = createCustomerPageActions(t)
 
   it.each([
-    { email: null, enabled: false },
-    { email: '  ', enabled: false },
-    { email: 'a@example.com', enabled: true },
-    { email: undefined, enabled: true },
-  ])('WHEN the customer email is $email THEN grant enabled=$enabled for page button, Cmd+K and list rows', ({ email, enabled }) => {
-    const record = { id: 'c-1', email }
+    { email: null, phone: null, enabled: false },
+    { email: '  ', phone: ' ', enabled: false },
+    { email: 'a@example.com', phone: null, enabled: true },
+    { email: null, phone: '+43 660 1', enabled: true },
+    { email: null, phone: undefined, enabled: true },
+  ])('WHEN email is $email and phone is $phone THEN grant enabled=$enabled for page button, Cmd+K and list rows', ({ email, phone, enabled }) => {
+    const record = { id: 'c-1', email, phone }
     expect(grant.isEnabled(record)).toBe(enabled)
-    expect(grant.unavailableReason?.(record)).toBe(enabled ? undefined : 'consent.noEmail')
+    expect(grant.unavailableReason?.(record)).toBe(enabled ? undefined : 'consent.noContact')
     expect(grant.whenUnavailable).toBe('disable')
   })
 

@@ -9,6 +9,7 @@ import {
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { resolveProposalAmountTaxBasis } from '../agent-proposal-tax-basis'
 import type { ProposalGroup } from '../proposal-groups'
+import { EstimateImpactNotice } from './ApprovalsTab.orderImpact'
 import { OrderContext } from './ApprovalsTab.proposalCard'
 import { useFormatMoneyWithTaxBasis } from './ApprovalsTab.proposedLines'
 import type { useBatchApproval } from './use-batch-approval'
@@ -98,6 +99,7 @@ export function ProposalGroupSection({
             {t('approvals.batch.groupTotal', { count: group.proposals.length })}:{' '}
             <span className="font-mono">{formatMoney(sumEur(group), commonBasis(group))}</span>
           </div>
+          <EstimateImpactNotice summary={summary} testId={`estimate-impact-${group.key}`} />
         </div>
         {approvable > 0 ? (
           <RegistryActionByIdButton

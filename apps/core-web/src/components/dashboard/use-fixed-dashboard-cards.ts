@@ -3,6 +3,7 @@ import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useHiddenDashboardCards, type DashboardFixedCard } from '@/api/dashboard-cards'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
+import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 
 /** The fixed cards this member may see at all, in display order. */
 function useAvailableCards(): DashboardFixedCard[] {
@@ -14,6 +15,7 @@ function useAvailableCards(): DashboardFixedCard[] {
     ['pickerl', can(access, 'vehicle.pickerl.read') && selectEffectiveCapabilities(session)?.pickerl57a === true],
     ['gewaehrleistung', can(access, 'vehicle_stock.gewaehrleistung.read')],
     ['agedStock', can(access, 'vehicle_stock.report.read')],
+    ['agentSupervision', isAgentSupervisionEnabled() && can(access, 'agent.supervision.read') && session?.activeSiteId !== null],
     ['leaveRequests', can(access, 'hr.leave.decide')],
     ['tyrePrepare', tyrePrepare],
     ['workshopKpi', can(access, 'report.workshop_kpi.read')],

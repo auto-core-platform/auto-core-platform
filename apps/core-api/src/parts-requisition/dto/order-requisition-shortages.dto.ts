@@ -3,7 +3,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   IsArray,
-  IsInt,
   IsNumber,
   IsOptional,
   IsUUID,
@@ -29,20 +28,18 @@ export class OrderRequisitionShortageItemDto extends PartsRequisitionItemDto {
 }
 
 export class OrderRequisitionShortagesDto {
-  @ApiPropertyOptional({
-    description:
-      'Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.',
-    example: 1,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  vehicleMakeBrandId?: number;
-
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   vendorId!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Open draft purchase order of the same vendor and active site to extend. Omit to create a new order.',
+  })
+  @IsOptional()
+  @IsUUID()
+  purchaseOrderId?: string;
 
   @ApiProperty({ type: [OrderRequisitionShortageItemDto] })
   @IsArray()

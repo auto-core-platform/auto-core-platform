@@ -1,3 +1,4 @@
+import { AgentSupervisionDashboardWidget } from '@/components/dashboard/AgentSupervisionDashboardWidget'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { LeaveRequestsDashboardWidget } from '@/components/hr/LeaveRequestsDashboardWidget'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
@@ -14,6 +15,7 @@ export function DashboardKpiRow() {
       {shown.has('pickerl') && <PickerlDueDashboardWidget />}
       {shown.has('gewaehrleistung') && <GewaehrleistungDueDashboardWidget />}
       {shown.has('agedStock') && <AgedStockDashboardWidget />}
+      {shown.has('agentSupervision') && <AgentSupervisionDashboardWidget />}
       {shown.has('leaveRequests') && <LeaveRequestsDashboardWidget />}
       {shown.has('tyrePrepare') && <TyrePrepareDashboardWidget />}
       {shown.has('workshopKpi') && <WorkshopKpiDashboardWidget />}
