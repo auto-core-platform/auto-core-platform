@@ -5,7 +5,15 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { type AgentActionLog, type Prisma } from '@prisma/client';
+import {
+  type AgentActionLog,
+  type AuditLog,
+  type Prisma,
+} from '@prisma/client';
+import {
+  actorLabel,
+  resolveAuditActors,
+} from '../audit/audit-actor.resolver.js';
 import { AuditQueryBuilder } from '../audit/audit-query.builder.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -207,9 +215,7 @@ export class AgentActionLogService {
 
     return {
       logs: await this.mapWithOnBehalfOfContacts(tenantId, logs),
-      auditEntries: auditRecords.map((record) =>
-        AuditQueryBuilder.mapRecordToDto(record),
-      ),
+      auditEntries: await this.mapWithActorNames(tenantId, auditRecords),
       logsTruncated: fetchedLogs.length > AGENT_TRACE_DETAIL_MAX_LOGS,
       auditEntriesTruncated:
         fetchedAuditRecords.length > AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
@@ -251,6 +257,21 @@ export class AgentActionLogService {
         record.on_behalf_of_user_id
           ? contacts.get(record.on_behalf_of_user_id)
           : undefined,
+      ),
+    );
+  }
+
+  /** Audit rows store only the actor id; one member lookup per trace names them all. */
+  private async mapWithActorNames(tenantId: string, records: AuditLog[]) {
+    const actors = await resolveAuditActors(
+      this.prisma,
+      tenantId,
+      records.map((record) => record.actor_user_id),
+    );
+    return records.map((record) =>
+      AuditQueryBuilder.mapRecordToDto(
+        record,
+        actorLabel(actors.get(record.actor_user_id ?? '')),
       ),
     );
   }

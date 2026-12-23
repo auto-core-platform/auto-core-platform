@@ -39,7 +39,7 @@ export async function markSupplierJobApplied(
   const { tenantId, job, actorUserId, effectiveOptions } = input;
   const { totals, guardedWrite } = apply;
   return ctx.prisma.$transaction(async (tx) => {
-    const { expectedRows, flaggedJumps } = await readImportJobExpectedRowCount(
+    const { expectedRows, carried } = await readImportJobExpectedRowCount(
       tx,
       tenantId,
       job.id,
@@ -49,7 +49,7 @@ export async function markSupplierJobApplied(
       tenantId,
       job.id,
       expectedRows || totals.rows,
-      flaggedJumps,
+      carried,
     );
     const appliedAt = new Date();
     const data = {
