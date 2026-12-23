@@ -6,6 +6,7 @@ import { deErrorCode } from './helpers/de-errors';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
 import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors';
+import { scanWithKeyboard } from './utils/keyboard-scanner';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -138,6 +139,14 @@ async function mockMixedQueue(page: Page) {
       ]),
     }),
   ]);
+}
+
+/**
+ * After a tote is chosen the drawer moves the focus to the scan field. `fill()` types into the focused element, so a
+ * fill that starts earlier can land there instead of in the quantity field.
+ */
+async function expectScanFieldFocused(page: Page): Promise<void> {
+  await expect(page.getByTestId('pick-scan-input')).toBeFocused();
 }
 
 async function mockPickQueueBaseRoutes(
@@ -323,7 +332,7 @@ for (const viewport of [
       await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
       await expect(page.getByText('Auftragszeile wählen, um die Kommissionierung zu öffnen')).toHaveCount(0);
       await expect(page.getByPlaceholder(PICK.queue.searchPlaceholder)).toBeVisible();
-      await expect(page.getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages })).toBeVisible();
       await expect(page.getByRole('link', { name: PICK.queue.manageContainers })).toBeVisible();
       await testInfo.attach(`aut-2629-pick-list-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -481,7 +490,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await page.goto('/workshop/pick-list');
 
       const requests = page.getByRole('link', { name: 'Anforderungen (1)' });
-      const shortages = page.getByRole('link', { name: PICK.queue.orderShortages });
+      const shortages = page.getByRole('main').getByRole('link', { name: PICK.queue.orderShortages });
       const containers = page.getByRole('link', { name: PICK.queue.manageContainers });
       await expect(requests).toBeVisible();
       await expect(shortages).toBeVisible();
@@ -911,6 +920,39 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         destinationLocationId: 'loc-tote-001',
         items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
       });
+    });
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`shows 2 of 3 and open 1 after the quantity was raised at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const raised = { qty: 3, partExecutionStatus: 'PENDING_PICK' };
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 2, raised);
+      await mockQueueOrders(page, [mockedOrder]);
+      const errors = collectWorkshopFlowErrors(page);
+
+      await page.goto('/workshop/pick-list');
+      await expect(page.getByTestId('pick-queue-progress')).toContainText('2 von 3 bereitgelegt');
+      await testInfo.attach(`aut-4076-pick-queue-raised-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByText(mockedOrder.order_number).first().click();
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await expect(
+        dialog.getByLabel(
+          PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+        ),
+      ).toHaveValue('1');
+      await testInfo.attach(`aut-4076-pick-drawer-raised-open-1-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
     });
   }
 
@@ -1568,6 +1610,115 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         contentType: 'image/png',
       });
     });
+
+    // AUT-4078: a scan counts wherever the cursor is, and Enter in a quantity field never books.
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ] as const) {
+      async function openWithTote(page: Page) {
+        await page.setViewportSize(viewport);
+        const order = await mockTwoLines(page, { id: 'bin-a', code: 'A-01', name: 'Fach 01', parentName: 'Regal A' });
+        const requestBodies: unknown[] = [];
+        await page.route(new RegExp(`.*/api/workshop/orders/${order.id}/pick-parts(\\?.*)?$`), async (route) => {
+          requestBodies.push(route.request().postDataJSON());
+          await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+        });
+        await page.goto('/workshop/pick-list');
+        await page.getByText(order.order_number).first().click();
+        const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+        await dialog.getByRole('combobox').click();
+        await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+        await expectScanFieldFocused(page);
+        return {
+          dialog,
+          requestBodies,
+          filter: dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ }),
+          pads: dialog.getByRole('spinbutton', { name: /WB-1034-BOS/ }),
+        };
+      }
+
+      /** Types like a person, then pauses so that a following scan is a burst of its own. */
+      async function typeQuantity(page: Page, field: ReturnType<Page['getByRole']>, value: string) {
+        await field.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type(value);
+        await page.waitForTimeout(200);
+      }
+
+      test(`Enter in a quantity field books nothing and returns to the scan field at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await page.keyboard.press('Enter');
+
+        await expectScanFieldFocused(page);
+        await expect(filter).toHaveValue('1');
+        await expect(dialog).toBeVisible();
+        expect(requestBodies).toEqual([]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+        await testInfo.attach(`pick-drawer-enter-no-booking-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+
+      test(`a scan into a quantity field counts the part and keeps the typed quantity at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter, pads } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await scanWithKeyboard(page, 'WB-1034-BOS');
+
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('WB-1034-BOS: 1 von 1');
+        await expect(filter).toHaveValue('1');
+        await expect(pads).toHaveValue('1');
+        await expectScanFieldFocused(page);
+        expect(requestBodies).toEqual([]);
+        await pads.scrollIntoViewIfNeeded();
+        await testInfo.attach(`pick-drawer-scan-in-quantity-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+
+        // Ctrl/Cmd+Enter books exactly what is shown.
+        await page.keyboard.press('ControlOrMeta+Enter');
+        await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+        expect(requestBodies).toEqual([
+          {
+            destinationLocationId: 'loc-tote-001',
+            items: [
+              { workshopTaskLineItemId: 'line-1', quantity: 1 },
+              { workshopTaskLineItemId: 'line-2', quantity: 1 },
+            ],
+          },
+        ]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+      });
+
+      test(`a wrong EAN scanned into a quantity field leaves the quantities alone at ${viewport.width}px`, async ({ page }, testInfo) => {
+        const flowErrors = trackFlowErrors(page);
+        const { dialog, requestBodies, filter, pads } = await openWithTote(page);
+
+        await typeQuantity(page, filter, '1');
+        await scanWithKeyboard(page, '4006381333931');
+
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: nicht benötigt, nichts gebucht');
+        await expect(filter).toHaveValue('1');
+        await expect(pads).toHaveValue('1');
+        await expectScanFieldFocused(page);
+        expect(requestBodies).toEqual([]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+        expect(flowErrors.failedResponses).toEqual([]);
+        await testInfo.attach(`pick-drawer-scan-unknown-in-quantity-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      });
+    }
   });
 
   // AUT-2307: a line with Fehlmenge is prefilled with the bookable quantity and confirms in one request.
@@ -1632,6 +1783,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
     // "Alles kommissionieren" resets an over-typed value to the bookable quantity, not the open one.
     const quantityInput = dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ });
+    await expectScanFieldFocused(page);
     await quantityInput.fill('39');
     await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
     await expect(quantityInput).toHaveValue('38');
@@ -1723,14 +1875,31 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const { mockedOrder: baseOrder } = await mockPickQueueBaseRoutes(page);
     const mockedOrder = { ...baseOrder, mechanic_name: 'Max Mechaniker' };
     await mockQueueOrders(page, [mockedOrder]);
+    // The order detail reports the line as staged from the pick on: the app reloads it right after the pick answers.
+    let picked = false;
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
-      (route) =>
-        route.fulfill({
+      (route) => {
+        picked = true;
+        return route.fulfill({
           status: 201,
           contentType: 'application/json',
           body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'g', movedLines: [] }),
+        });
+      },
+    );
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...mockedOrder,
+          tasks: mockedOrder.tasks.map((task) => ({
+            ...task,
+            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2 } : line)),
+          })),
         }),
+      }),
     );
 
     await page.goto('/workshop/pick-list');
@@ -1743,20 +1912,6 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
       .click();
 
-    // After the pick the order detail reports the line as staged.
-    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...mockedOrder,
-          tasks: mockedOrder.tasks.map((task) => ({
-            ...task,
-            lineItems: task.lineItems.map((line) => ({ ...line, pickedQty: 2 })),
-          })),
-        }),
-      }),
-    );
     const successToast = page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success });
     await expect(successToast).toBeVisible();
     await successToast.getByRole('button', { name: PICK.drawer.printSlip }).click();
@@ -2102,6 +2257,7 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
       );
       const open = await quantityInput.inputValue();
       await expect(quantityInput).toHaveAttribute('max', open);
+      await expectScanFieldFocused(page);
       await quantityInput.fill('99');
       await page
         .locator('[data-pick-drawer-header="true"]')

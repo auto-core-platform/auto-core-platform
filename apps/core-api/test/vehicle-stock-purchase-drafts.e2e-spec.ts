@@ -105,6 +105,55 @@ describe('Vehicle stock trading (e2e)', () => {
     });
   });
 
+  it('clears optional details of a draft sent as null and keeps omitted ones (AUT-3572)', async () => {
+    const details = {
+      plate: 'W-123TT',
+      color: 'Rot',
+      mileage: 1000,
+      key_number: 'K-1',
+      registration_certificate_no: 'ZB-1',
+      first_registration_date: new Date().toISOString().slice(0, 10),
+      fuel_type: 'DIESEL',
+      power_kw: 110,
+    };
+    const created = await request(app.getHttpServer())
+      .post('/api/vehicle-purchases')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        seller_type: 'VENDOR',
+        vendor_id: vendorId,
+        vin: vin('CLEAR1'),
+        make: 'Volkswagen',
+        model: 'Passat',
+        year: 2016,
+        purchase_price: 8000,
+        ...details,
+      })
+      .expect(201);
+    const url = `/api/vehicle-purchases/${created.body.id}`;
+
+    const kept = await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ make: 'VW' })
+      .expect(200);
+    expect(kept.body).toMatchObject({ plate: 'W-123TT', power_kw: 110 });
+
+    const cleared = Object.fromEntries(
+      Object.keys(details).map((key) => [key, null]),
+    );
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(cleared)
+      .expect(200);
+    const stored = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(stored.body).toMatchObject(cleared);
+  });
+
   it('keeps draft purchases off the default list and lists them under PURCHASE_DRAFT', async () => {
     const draftVin = vin('DRAFT1');
     const createRes = await request(app.getHttpServer())

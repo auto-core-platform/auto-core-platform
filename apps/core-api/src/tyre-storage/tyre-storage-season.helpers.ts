@@ -39,14 +39,14 @@ export function derivePlannedSwapOn(
   }
   if (season === 'WINTER') {
     return nextOnOrAfter(
-      settings.summer_swap_month,
-      settings.summer_swap_day,
+      settings.winter_swap_month,
+      settings.winter_swap_day,
       asOf,
     );
   }
   return nextOnOrAfter(
-    settings.winter_swap_month,
-    settings.winter_swap_day,
+    settings.summer_swap_month,
+    settings.summer_swap_day,
     asOf,
   );
 }

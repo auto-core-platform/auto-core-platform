@@ -41,6 +41,8 @@ model Tenant {
   authorization_epoch       BigInt                       @default(0)
   /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
   roles_shadow_done_at      DateTime?
+  /// AUT-3782: null while retention of booking requests only counts (tenants with data from before the job).
+  booking_retention_approved_at DateTime?                @default(now())
   roles                     TenantRole[]
   roleAssignments           TenantMemberRoleAssignment[]
   /// AUT-547 dedicated tenant for self-service landing demos (isolated from QA seed data).
@@ -85,6 +87,7 @@ model Tenant {
   purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
+  loanerDriverRecords              LoanerDriverRecord[]
   httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -177,8 +180,11 @@ model Tenant {
   workshopHolidays                 WorkshopHoliday[]
   employeeLeaveBalances            EmployeeLeaveBalance[]
   leaveRequests                    LeaveRequest[]
+  supervisionTriageAcks            SupervisionTriageAck[]
+  leaveNotices                     LeaveNotice[]
   attendanceEvents                 AttendanceEvent[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
+  employeeProductivity EmployeeProductivity[]
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
@@ -196,6 +202,7 @@ model Tenant {
   auditLogs                        AuditLog[]
   auditIntegrityCheck              AuditIntegrityCheck?
   customerNotes                    CustomerNote[]
+  customerMerges                   CustomerMerge[]
   invoiceDunningStates             InvoiceDunningState[]
   customerDunningBlocks            CustomerDunningBlock[]
   agentActionLogs                  AgentActionLog[]
@@ -424,6 +431,7 @@ model User {
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
   purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
+  reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
@@ -469,6 +477,8 @@ model TenantMember {
   user                   User             @relation(fields: [user_id], references: [id])
   role                   TenantMemberRole
   is_active              Boolean          @default(true)
+  /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
+  can_collect_payment    Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
@@ -694,6 +704,8 @@ model LegalEntity {
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
   shop_supplies_enabled            Boolean                               @default(false)
+  /// AUT-3987: months driver data of a loan is kept after the return; null = country default (AT 13, DE 12).
+  loaner_driver_retention_months   Int?
   shop_supplies_percent            Decimal?                              @db.Decimal(5, 2)
   shop_supplies_base               ShopSuppliesBase                      @default(BOTH)
   shop_supplies_cap_net            Decimal?                              @db.Decimal(10, 2)
@@ -709,6 +721,7 @@ model LegalEntity {
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
+  purchaseInvoices                 PurchaseInvoice[]
   documentBrandProfile             DocumentBrandProfile?
   documentBrandAssets              DocumentBrandAsset[]
   documentBrandExtractions         DocumentBrandExtraction[]
@@ -888,6 +901,8 @@ model BankStatementImport {
   skipped_zero_count    Int             @default(0)
   rejected_future_count Int             @default(0)
   warnings              Json            @default("[]")
+  /// AUT-2927 pending entries (PDNG) of the file, never imported.
+  skipped_pending_count Int             @default(0)
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
@@ -1240,6 +1255,8 @@ model Site {
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
+  /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
+  is_default                     Boolean                               @default(false)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -1371,7 +1388,7 @@ model FinanceSettings {
   next_stock_transfer_number     Int       @default(1)
   stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
-  estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
+  estimate_overrun_threshold_pct Decimal   @default(10) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)
@@ -1694,6 +1711,8 @@ enum LocationType {
   staging_tote
   vehicle_lot
   in_transit
+  /// AUT-3543: system location for held goods (damaged returns); never sellable.
+  blocked
 }
 
 enum LegalEntityCountry {
@@ -1911,6 +1930,7 @@ enum StockTransferReturnReason {
 enum StockTransferCommandAction {
   RECEIVE
   RETURN
+  ACCEPT_RETURN
 }
 
 model StockTransfer {
@@ -1968,6 +1988,9 @@ model StockTransferLine {
   catalog_item       CatalogItem      @relation(fields: [catalog_item_id], references: [id])
   source_location_id String?
   source_location    StorageLocation? @relation("StockTransferSourceLocation", fields: [tenant_id, from_site_id, source_location_id], references: [tenant_id, site_id, id])
+  /// AUT-3547: set only when the line shipped from several bins: [{locationId, quantity, returnedQty}].
+  /// source_location_id then holds the first of them.
+  source_bins        Json?
   dest_location_id   String?
   dest_location      StorageLocation? @relation("StockTransferDestLocation", fields: [tenant_id, to_site_id, dest_location_id], references: [tenant_id, site_id, id])
   requested_qty      Decimal          @db.Decimal(10, 3)
@@ -1975,6 +1998,12 @@ model StockTransferLine {
   shipped_qty        Decimal          @default(0) @db.Decimal(10, 3)
   received_qty       Decimal          @default(0) @db.Decimal(10, 3)
   returned_qty       Decimal          @default(0) @db.Decimal(10, 3)
+  /// AUT-3543: announced return still travelling to the source site (stays in transit until accepted).
+  returning_qty      Decimal          @default(0) @db.Decimal(10, 3)
+  /// Part of returned_qty that was booked into the blocked location.
+  blocked_qty        Decimal          @default(0) @db.Decimal(10, 3)
+  /// Part found in the parcel instead (WRONG_DELIVERY): part number or free text.
+  wrong_item_note    String?          @db.VarChar(200)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1995,6 +2024,9 @@ model StockTransferCommand {
   request_hash    String
   response_status Int
   response_body   Json
+  /// AUT-3543: who announced a return and with which lines; the announcement books no ledger movement.
+  actor_user_id   String?
+  history_lines   Json?
 
   createdAt DateTime @default(now())
 
@@ -2255,6 +2287,8 @@ model ScannerInstallation {
   /// autoscan InstallationId (guid), asserted by the autoscan Service.
   installation_id  String
   name             String?
+  /// False while an admin has blocked this device: its scans are refused, its log stays.
+  is_active        Boolean                 @default(true)
   created_at       DateTime                @default(now())
   storage_mappings ScannerStorageMapping[]
   request_logs     ScannerRequestLog[]
@@ -2332,6 +2366,8 @@ model ScannerRequestLog {
 
   @@index([tenant_id, created_at])
   @@index([tenant_id, integration_id, created_at])
+  @@index([tenant_id, scanner_installation_id])
+  @@index([tenant_id, user_link_id])
   @@map("scanner_request_logs")
 }
 
@@ -2486,6 +2522,8 @@ model Vendor {
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
   iban                String?
   bic                 String?
+  /// AUT-3702: phone confirmation of the current IBAN; null for a first IBAN.
+  bank_confirmation_id String?
   /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
   phone               String?
   contacts            Json     @default("[]")
@@ -2507,6 +2545,7 @@ model Vendor {
   purchase_invoices PurchaseInvoice[]
   vehicle_purchases VehiclePurchase[]
   vendorArticles    VendorArticle[]
+  bankConfirmations VendorBankConfirmation[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -2625,6 +2664,11 @@ model PurchaseReceipt {
   note                 String?               @db.VarChar(500)
   received_by_user_id  String?
   received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  /// AUT-3287: a reversed receipt stays visible; stock and order were booked back.
+  reversed_at          DateTime?
+  reversed_by_user_id  String?
+  reversed_by_user     User?                 @relation("PurchaseReceiptReversedBy", fields: [reversed_by_user_id], references: [id], onDelete: SetNull)
+  reversal_reason      String?               @db.VarChar(500)
   lines                PurchaseReceiptLine[]
   createdAt            DateTime              @default(now())
 
@@ -2642,6 +2686,11 @@ model PurchaseReceiptLine {
   purchase_order_item_id String
   purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
   quantity               Decimal           @db.Decimal(10, 3)
+  /// The ledger row this line posted (AUT-3287); null on older receipts, which cannot be reversed.
+  ledger_transaction_id  String?
+  /// Over-delivery booked with this line, taken back with it.
+  quantity_over_accepted Decimal           @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal           @default(0) @db.Decimal(10, 3)
 
   @@index([tenant_id, receipt_id])
   @@index([tenant_id, purchase_order_item_id])
@@ -2693,6 +2742,7 @@ enum CustomerConsentSource {
   PROVIDER
   SYSTEM
   SIGNATURE
+  PAPER
 }
 
 enum CustomerContactTransportValidity {
@@ -2793,6 +2843,7 @@ model Customer {
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
   dunning_block              CustomerDunningBlock?
+  merged_sources             CustomerMerge[]
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -2811,6 +2862,24 @@ model Customer {
   @@index([tenant_id, phone_digits])
   @@index([tenant_id, createdAt, id])
   @@map("customers")
+}
+
+/// AUT-2821: remembers which customer record was merged into which, so old links lead to the target.
+model CustomerMerge {
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id])
+  /// The merged record no longer exists, so this is no foreign key.
+  source_customer_id String
+  target_customer_id String
+  target_customer    Customer @relation(fields: [tenant_id, target_customer_id], references: [tenant_id, id], onDelete: Cascade)
+  merged_by_user_id  String?
+  created_at         DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, source_customer_id])
+  @@index([tenant_id, target_customer_id])
+  @@map("customer_merges")
 }
 
 enum CustomerNoteRetentionClass {
@@ -3029,6 +3098,8 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
+  pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
   /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
   pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
   /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
@@ -3443,6 +3514,8 @@ model VehiclePurchase {
   purchase_price              Decimal                        @db.Decimal(12, 2)
   location_id                 String?
   received_at                 DateTime?
+  // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
+  previous_owner_customer_id  String?
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]
@@ -3474,7 +3547,11 @@ model VehicleSale {
   seller_employee_id                   String?
   seller_employee                      Employee?             @relation("VehicleSaleSeller", fields: [tenant_id, seller_employee_id], references: [tenant_id, id], onDelete: Restrict)
   sale_price                           Decimal               @db.Decimal(12, 2)
+  /// AUT-3575: deposit of the vehicle's reservation, frozen at finalize (the reservation itself is cleared).
+  reservation_deposit_snapshot         Decimal?              @db.Decimal(12, 2)
   cost_basis_snapshot                  Decimal?              @db.Decimal(12, 2)
+  /// AUT-3568 Einkaufspreis for the margin VAT, apart from the cost basis; null before `vehicle-margin-v2`.
+  purchase_price_snapshot              Decimal?              @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
   inventory_role_snapshot              VehicleInventoryRole?
@@ -4409,6 +4486,7 @@ enum SalesOrderStatus {
   IN_PROGRESS
   COMPLETED
   INVOICED
+  CANCELLED
 }
 
 model SalesOrder {
@@ -4426,6 +4504,9 @@ model SalesOrder {
   status       SalesOrderStatus @default(DRAFT)
   total_amount Decimal          @db.Decimal(10, 2)
   notes        String?
+
+  cancel_reason String?
+  cancelled_at  DateTime?
 
   items   SalesOrderItem[]
   invoice Invoice?
@@ -4548,6 +4629,10 @@ model Invoice {
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4049: billing round of the workshop order this invoice belongs to.
+  billing_round     Int            @default(0)
+  /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
+  fully_credited_at DateTime?
 
   status   InvoiceStatus @default(DRAFT)
   date     DateTime      @default(now())
@@ -4596,9 +4681,9 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer); a cancelled
-  // invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
-  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id]) // tenant-scoped
+  // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer) and billing round (AUT-4049);
+  // a cancelled invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
+  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id, billing_round], map: "invoices_order_bearer_payer_round_key") // tenant-scoped
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])
@@ -4652,11 +4737,14 @@ model LegalEntityFinanceSettings {
   legal_entity        LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   invoice_prefix      String      @default("RE-{YYYY}-")
   next_invoice_number Int         @default(1)
+  /// AUT-2948: credit note number series of the legal entity.
+  credit_note_prefix  String      @default("GS-{YYYY}-")
   lock_date           DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped
   @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
+  @@unique([tenant_id, credit_note_prefix]) // credit numbers are unique per tenant, too
   @@index([tenant_id])
   @@map("legal_entity_finance_settings")
 }
@@ -4679,6 +4767,8 @@ model InvoiceItem {
   unit_price          Decimal       @db.Decimal(10, 2)
   gross_unit_price    Decimal?      @db.Decimal(10, 2)
   tax_rate            Decimal       @db.Decimal(5, 2)
+  /// AUT-4368: reason for 0 % VAT, taken from the workshop line.
+  tax_reason          String?
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
@@ -4768,10 +4858,12 @@ model CreditNoteSequence {
   id        String @id @default(uuid())
   tenant_id String
   tenant    Tenant @relation(fields: [tenant_id], references: [id])
-  year      Int
-  current   Int    @default(0)
+  /// AUT-2948: one gap-free number series per legal entity.
+  legal_entity_id String
+  year            Int
+  current         Int    @default(0)
 
-  @@unique([tenant_id, year])
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
   @@map("credit_note_sequences")
 }
@@ -4820,6 +4912,9 @@ model PurchaseInvoice {
   cancel_reason                    String?
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+  /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.
+  legal_entity_id                  String?
+  legal_entity                     LegalEntity?          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
 
   /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
   document_storage_bucket String?
@@ -4847,6 +4942,7 @@ model PurchaseInvoice {
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([tenant_id, reverses_invoice_id])
+  @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
@@ -4905,9 +5001,10 @@ model PurchaseInvoiceLine {
   description String
   quantity    Decimal         @db.Decimal(10, 3)
   unit_price  Decimal         @db.Decimal(10, 2)
-  tax_rate    Decimal         @default(20) @db.Decimal(5, 2)
-  tax_code    PurchaseTaxCode @default(DOMESTIC)
-  line_total  Decimal         @db.Decimal(10, 2)
+  tax_rate        Decimal         @default(20) @db.Decimal(5, 2)
+  tax_code        PurchaseTaxCode @default(DOMESTIC)
+  export_tax_rate Decimal?        @db.Decimal(5, 2)
+  line_total      Decimal         @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5028,9 +5125,13 @@ model Employee {
   voiceNoteRateLimits        VoiceNoteRateLimit[]
   hired_on                   DateTime?                   @db.Date
   annual_leave_minutes       Int                         @default(0)
+  /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
+  leave_service_from         DateTime?                   @db.Date
   workSchedules              EmployeeWorkSchedule[]
+  productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
   leaveRequests              LeaveRequest[]
+  leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
   loaner_licence_checks      LoanerBooking[]             @relation("LoanerLicenceCheckedBy")
   inspectorEvidenceRevisions InspectorEvidenceRevision[]
@@ -5045,6 +5146,25 @@ model Employee {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "employees_name_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "employees_phonetic_codes_idx")
   @@map("employees")
+}
+
+/// AUT-3943: productive share of an employee from `effective_from` on; `role` is the role at that time.
+model EmployeeProductivity {
+  id                 String       @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant       @relation(fields: [tenant_id], references: [id])
+  employee_id        String
+  employee           Employee     @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  effective_from     DateTime     @db.Date
+  role               EmployeeRole
+  productive_percent Int
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, employee_id, effective_from])
+  @@index([tenant_id])
+  @@map("employee_productivity")
 }
 
 model EmployeeWorkSchedule {
@@ -5150,12 +5270,66 @@ model LeaveRequest {
   created_by_user_id String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+  notices            LeaveNotice[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, start_on])
   @@index([tenant_id, status])
   @@map("leave_requests")
+}
+
+enum LeaveNoticeScope {
+  EMPLOYEE
+  MANAGER
+}
+
+enum LeaveNoticeKind {
+  APPROVED
+  REJECTED
+  UPDATED
+  CANCELLED_BY_OFFICE
+  CANCELLED_BY_EMPLOYEE
+}
+
+/// AUT-2796: a supervision triage hint marked as seen; hidden while `state_key` stays the same.
+model SupervisionTriageAck {
+  id                      String   @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  kind                    String
+  entity_id               String
+  /// The occurrence that was seen (customer wait, decision reason, loaner due date); a new one shows again.
+  state_key               String
+  acknowledged_by_user_id String
+  createdAt               DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, kind, entity_id, state_key])
+  @@map("supervision_triage_acks")
+}
+
+/// AUT-3086: unread in-app leave decision, change, and cancellation notices for employees and managers.
+model LeaveNotice {
+  id               String           @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  leave_request_id String
+  leave_request    LeaveRequest     @relation(fields: [tenant_id, leave_request_id], references: [tenant_id, id], onDelete: Cascade)
+  employee_id      String
+  employee         Employee         @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  scope            LeaveNoticeScope
+  kind             LeaveNoticeKind
+  start_on         DateTime         @db.Date
+  end_on           DateTime         @db.Date
+  reason           String?
+  read_at          DateTime?
+  createdAt        DateTime         @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, scope, read_at])
+  @@index([tenant_id, employee_id, scope, read_at])
+  @@map("leave_notices")
 }
 
 enum AttendanceEventType {
@@ -5190,6 +5364,10 @@ model AttendanceEvent {
   corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
   corrections       AttendanceEvent[] @relation("AttendanceCorrection")
   voids_original    Boolean           @default(false)
+
+  // AUT-3012: the office confirmed a flagged shift as right; the punch itself (type, time, source, note) stays unchanged.
+  review_confirmed_at         DateTime?
+  review_confirmed_by_user_id String?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5289,6 +5467,8 @@ model WorkshopOrder {
   order_number String
   status       WorkshopOrderStatus  @default(INTAKE)
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
+  /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
+  billing_round Int                 @default(0)
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -5672,6 +5852,8 @@ enum NotificationEventType {
   WORKSHOP_APPOINTMENT_RESCHEDULED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
+  /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.
+  WORKSHOP_APPOINTMENT_CANCELLED
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
   WORKSHOP_PARTS_READY
   /// AUT-2100: season-swap reminder mailed to the customer of a stored tyre set that is due for the swap.
@@ -5684,6 +5866,14 @@ enum NotificationEventType {
   CUSTOMER_PRIVACY_DECLARATION_SIGNATURE_LINK
   /// AUT-2733: the autosign signing link of an estimate, mailed to the customer (and its reminders).
   CUSTOMER_ESTIMATE_SIGNATURE_LINK
+  /// AUT-3086: employee requested leave; in-app notice to managers.
+  LEAVE_REQUEST_CREATED
+  /// AUT-3086: manager approved or rejected a leave request; in-app notice to the employee.
+  LEAVE_REQUEST_DECIDED
+  /// AUT-3086: office updated an employee's leave booking; in-app notice to the employee.
+  LEAVE_REQUEST_UPDATED
+  /// AUT-3086: leave booking cancelled (by office to employee, or approved leave by employee to managers).
+  LEAVE_REQUEST_CANCELLED
 }
 
 enum NotificationChannel {
@@ -5895,6 +6085,7 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  driver_records         LoanerDriverRecord[]
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -5945,6 +6136,44 @@ model LoanerVehicleDamage {
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, booking_id])
   @@map("loaner_vehicle_damages")
+}
+
+enum LoanerDriverHoldReason {
+  OPEN_DAMAGE
+  OPEN_INQUIRY
+  LEGAL_DISPUTE
+}
+
+/// AUT-3987: who drove a loaner, kept after a GDPR erasure for authority inquiries (§ 103 Abs. 2 KFG), then anonymised.
+/// Only name, address, period and plate; no phone, no notes.
+model LoanerDriverRecord {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  loaner_booking_id   String
+  booking             LoanerBooking           @relation(fields: [tenant_id, loaner_booking_id], references: [tenant_id, id], onDelete: Cascade)
+  company_name        String?
+  first_name          String?
+  last_name           String?
+  address_street      String?
+  address_zip         String?
+  address_city        String?
+  address_country     String?
+  plate               String?
+  handed_over_at      DateTime
+  returned_at         DateTime
+  /// A set hold keeps the record beyond the retention period.
+  hold_reason         LoanerDriverHoldReason?
+  hold_set_by_user_id String?
+  hold_set_at         DateTime?
+  anonymised_at       DateTime?
+  createdAt           DateTime                @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, loaner_booking_id])
+  @@index([tenant_id])
+  @@index([tenant_id, returned_at])
+  @@map("loaner_driver_records")
 }
 
 enum TyreSeason {
@@ -6145,7 +6374,8 @@ model TyreSet {
   label                String
   season               TyreSeason
   tyre_count           Int                         @default(4)
-  rim_type             TyreRimType                 @default(NONE)
+  /// Null: nobody said (AUT-4164). NONE means tyres only.
+  rim_type             TyreRimType?
   brand                String?
   model                String?
   dimension            String?
@@ -6360,6 +6590,8 @@ model WorkshopTask {
   title          String
   status         WorkshopTaskStatus @default(NOT_STARTED)
   mechanic_notes String?
+  /// AUT-2796: last time the task entered WAITING_CUSTOMER; set by a DB trigger, never by the app.
+  waiting_customer_since DateTime?
 
   /// AUT-640: default cost bearer of the task's lines (a line can override it).
   cost_bearer       CostBearer     @default(CUSTOMER)
@@ -6417,6 +6649,10 @@ model WorkshopTaskLineItem {
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4368: VAT rate of the line, prefilled by a DB trigger; null only on lines of already invoiced orders.
+  tax_rate                  Decimal?                         @db.Decimal(5, 2)
+  /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
+  tax_reason                String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?
@@ -6431,6 +6667,8 @@ model WorkshopTaskLineItem {
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   standard_aw               Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4329: where the labor time came from; null = not recorded.
+  standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
@@ -6789,6 +7027,8 @@ model LaborEntry {
   @@index([workshop_task_id])
   @@index([employee_id])
   @@index([ended_at], map: "labor_entries_ended_at_idx")
+  // AUT-3189: partial unique index labor_entries_one_open_per_employee_key (tenant_id, employee_id)
+  // WHERE ended_at IS NULL lives in the migration; Prisma cannot express it.
   @@map("labor_entries")
 }
 
@@ -6890,6 +7130,12 @@ model WorkshopCommandPreset {
   @@unique([tenant_id, preset_key, site_id])
   @@index([tenant_id, active])
   @@map("workshop_command_presets")
+}
+
+enum LaborStandardTimeSource {
+  VEHICLE
+  GENERAL
+  CHOSEN
 }
 
 model LaborOperation {
@@ -7356,6 +7602,21 @@ enum MarginRoundingStrategy {
   WHOLE_EURO
 }
 
+/// AUT-3702: who confirmed by phone that a supplier's IBAN changed. Referenced by Vendor.bank_confirmation_id and the audit log.
+model VendorBankConfirmation {
+  id            String   @id @default(uuid())
+  tenant_id     String
+  vendor_id     String
+  vendor        Vendor   @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade)
+  contact_name  String
+  confirmed_on  DateTime @db.Date
+  actor_user_id String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenant_id, vendor_id])
+  @@map("vendor_bank_confirmations")
+}
+
 model VendorArticle {
   id                String      @id @default(uuid())
   tenant_id         String
@@ -7705,6 +7966,8 @@ model CustomFieldDefinition {
   label           String            @db.VarChar(60)
   type            CustomFieldType
   options         Json?
+  /// AUT-3531: removed SELECT options that records still hold (visible, not selectable).
+  retired_options Json?
   purpose         String            @db.VarChar(500)
   personal_data   Boolean           @default(true)
   retention_class String            @default("PARENT_OBJECT") @db.VarChar(64)
@@ -7837,11 +8100,18 @@ model WorkshopBookingRequest {
   otp_hash            String?                             @db.VarChar(64)
   otp_issued_at       DateTime?
   otp_attempts        Int                                 @default(0)
+  /// Resend calls used, whether or not a mail left (ADR-0041 §4.2).
+  otp_resend_count    Int                                 @default(0)
+  /// The recipient cap held back the first code mail (ADR-0041 §4.1). Never shown to anyone.
+  otp_suppressed      Boolean                             @default(false)
   verified_at         DateTime?
   bay_id              String?
   bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
   scheduled_start_at  DateTime?
   scheduled_end_at    DateTime?
+  /// AUT-3791: the start the customer asked for. Set only when staff accepted with another start, which overwrites
+  /// `scheduled_start_at`; null means the requested start was kept.
+  requested_start_at  DateTime?
   /// A hold with hold_expires_at <= now is free whether or not the expiry cron ran (ADR-0041 §6.1).
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.
@@ -7861,6 +8131,10 @@ model WorkshopBookingRequest {
   /// AUT-2713: the live order this request was added to. Plain column, no FK: the order already points at the request,
   /// and a second FK would make the tenant restore order cyclic.
   attached_order_id   String?
+  /// AUT-3782: Sperrvermerk. A held request is neither deleted nor anonymised by retention.
+  retention_hold      Boolean                             @default(false)
+  /// AUT-3782: set when retention removed the personal data.
+  anonymized_at       DateTime?
 
   @@unique([tenant_id, id])
   @@index([attached_order_id])
@@ -8387,6 +8661,7 @@ model PrivacyDeclarationTemplateVersion {
 
 enum CustomerPrivacyNoticeSource {
   SIGNATURE
+  PAPER
 }
 
 /// Proof that a customer received the privacy notice of one template version (Art 13/14 GDPR), written when the
@@ -8407,11 +8682,23 @@ model CustomerPrivacyNoticeReceipt {
   language                   String                            @db.VarChar(8)
   supplied_at                DateTime
   source                     CustomerPrivacyNoticeSource
-  delivery_channel           SignatureRequestChannel
+  /// Null for a paper receipt; CHECK "privacy_notice_receipts_channel_chk" (AUT-2833).
+  delivery_channel           SignatureRequestChannel?
   signature_request_id       String?
   signature_request          SignatureRequest?                 @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_notice_receipts_request_fkey")
   /// { signature_request_id, folder_id, version_id, signed_pdf_sha256, evidence_json_sha256, per-field outcomes as a list of { purpose, channel, outcome } }
   evidence                   Json
+  /// The scan or photo of a paper signature; all set for PAPER, CHECK "privacy_notice_receipts_paper_chk".
+  paper_storage_bucket       String?
+  paper_storage_key          String?
+  paper_sha256               String?
+  paper_filename             String?
+  paper_content_type         String?
+  /// Who recorded the paper signature. A snapshot without FK: the receipt never changes.
+  recorded_by_user_id        String?
+  recorded_by_name           String?
+  /// When the retention purge deleted the scan; the paper_storage_*, filename and content type are null from then on.
+  paper_purged_at            DateTime?
   retain_until               DateTime?
   legal_hold                 Boolean                           @default(false)
   created_at                 DateTime                          @default(now())

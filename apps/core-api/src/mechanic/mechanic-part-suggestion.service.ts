@@ -5,13 +5,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicPartSuggestionDto } from './dto/request-part.dto.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessible } from './mechanic-task-access.js';
+import { NON_SELLABLE_LOCATION_TYPES } from '../inventory/non-sellable-location-types.js';
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_SUGGESTIONS = 8;
 
 /**
  * AUT-1484: catalog suggestions while a mechanic types a part request. Tenant scoped, availability
- * is derived from the active site only, and no prices or quantities leave the server (ADR-0014 §6.3).
+ * is derived from the order's site only, and no prices or quantities leave the server (ADR-0014 §6.3).
  */
 @Injectable()
 export class MechanicPartSuggestionService {
@@ -78,6 +79,7 @@ export class MechanicPartSuggestionService {
         tenant_id: tenantId,
         site_id: siteId ?? '',
         catalog_item_id: { in: items.map((item) => item.id) },
+        location: { type: { notIn: NON_SELLABLE_LOCATION_TYPES } },
       },
       select: {
         catalog_item_id: true,

@@ -10,6 +10,7 @@ import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-propose.service.js';
+import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { AuditModule } from '../audit/audit.module.js';
     InvoicePdfService,
     InvoicePdfRenderer,
     InvoicePreviewService,
+    OrderCostBearerSummaryService,
     InvoiceSnapshotCommitService,
     InvoiceWorkshopDraftProposeService,
   ],

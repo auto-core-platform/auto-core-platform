@@ -19,17 +19,20 @@ function renderFields(
   dates: { invoiceDate?: string; dueDate?: string } = {},
   requiredErrors: Record<string, string> = {},
 ) {
+  const setDueDate = vi.fn()
   const form = {
     requiredErrors,
+    invalidDates: { report: { invoiceDate: vi.fn(), dueDate: vi.fn() }, invalid: {}, hasInvalid: false },
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),
     invoiceDate: dates.invoiceDate ?? '2026-03-29',
     setInvoiceDate: vi.fn(),
     dueDate: dates.dueDate ?? '2026-04-28',
-    setDueDate: vi.fn(),
+    setDueDate,
     applyVendorChange: vi.fn(),
     lines: [],
+    documentTotal: '',
     queueSave: vi.fn(),
     initialData: { id: 'bill-1' },
   } as unknown as PurchaseBillFormModel
@@ -38,11 +41,12 @@ function renderFields(
       <PurchaseBillHeaderFields form={form} />
     </MemoryRouter>,
   )
+  return { setDueDate }
 }
 
 describe('PurchaseBillHeaderFields duplicate hint (AUT-1524)', () => {
   beforeEach(() => {
-    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
   })
 
   it('shows no hint while the number is unique', () => {
@@ -53,24 +57,42 @@ describe('PurchaseBillHeaderFields duplicate hint (AUT-1524)', () => {
 
   it('checks the number on blur and links to the existing bill', () => {
     useDuplicate.mockReturnValue({
-      data: { id: 'bill-9', vendorInvoiceNumber: 'UIA-ER-03' },
+      data: { duplicate: { id: 'bill-9', vendorInvoiceNumber: 'UIA-ER-03' }, similar: null },
     } as ReturnType<typeof useDuplicateBillNumber>)
     renderFields()
     fireEvent.blur(screen.getByLabelText('Lieferanten-Rechnungsnr.'))
-    expect(useDuplicate).toHaveBeenLastCalledWith('vendor-1', 'UIA-ER-03', 'bill-1')
+    expect(useDuplicate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ vendorId: 'vendor-1', vendorInvoiceNumber: 'UIA-ER-03', excludeId: 'bill-1' }),
+    )
     expect(screen.getByTestId('vendor-bill-duplicate-hint')).toBeTruthy()
     expect(screen.getByRole('link').getAttribute('href')).toBe('/purchase-bills/bill-9')
   })
 
+  it('shows date, amount and a new-tab link for a similar bill without marking the field invalid (AUT-3253)', () => {
+    useDuplicate.mockReturnValue({
+      data: {
+        duplicate: null,
+        similar: { id: 'bill-8', vendorInvoiceNumber: 'RE-2026/001', invoiceDate: '2026-03-02T00:00:00.000Z', totalAmount: 120 },
+      },
+    } as ReturnType<typeof useDuplicateBillNumber>)
+    renderFields()
+
+    const hint = screen.getByTestId('vendor-bill-similar-hint')
+    expect(hint).toHaveTextContent(/RE-2026\/001 vom 02\.03\.2026, .*120,00/)
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/purchase-bills/bill-8')
+    expect(screen.getByRole('link').getAttribute('target')).toBe('_blank')
+    expect(screen.getByLabelText(/Lieferanten-Rechnungsnr/)).not.toHaveAttribute('aria-invalid')
+  })
+
   it('does not check before the field was left', () => {
     renderFields()
-    expect(useDuplicate).toHaveBeenLastCalledWith('vendor-1', '', 'bill-1')
+    expect(useDuplicate).toHaveBeenLastCalledWith(expect.objectContaining({ vendorInvoiceNumber: '' }))
   })
 })
 
 describe('PurchaseBillHeaderFields due date hint (AUT-1542)', () => {
   beforeEach(() => {
-    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
   })
 
   it('flags a due date before the bill date at the field', () => {
@@ -89,7 +111,7 @@ describe('PurchaseBillHeaderFields due date hint (AUT-1542)', () => {
 
 describe('PurchaseBillHeaderFields required fields (AUT-1546)', () => {
   beforeEach(() => {
-    useDuplicate.mockReturnValue({ data: null } as ReturnType<typeof useDuplicateBillNumber>)
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
   })
 
   it('marks the number field and shows its error at the field', () => {
@@ -103,5 +125,19 @@ describe('PurchaseBillHeaderFields required fields (AUT-1546)', () => {
     renderFields()
     expect(screen.getByLabelText(/Lieferanten-Rechnungsnr/)).not.toHaveAttribute('aria-invalid')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('PurchaseBillHeaderFields unreadable due date (AUT-3256)', () => {
+  beforeEach(() => {
+    useDuplicate.mockReturnValue({ data: undefined } as ReturnType<typeof useDuplicateBillNumber>)
+  })
+
+  it('holds the calculated due date as typed, so a new bill date does not replace the text', () => {
+    const { setDueDate } = renderFields()
+
+    fireEvent.change(screen.getByLabelText('Fällig am'), { target: { value: '31.11.2026' } })
+
+    expect(setDueDate).toHaveBeenCalledWith('2026-04-28')
   })
 })

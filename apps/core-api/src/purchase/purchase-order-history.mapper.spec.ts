@@ -225,4 +225,52 @@ describe('mapPurchaseOrderHistory', () => {
     );
     expect(events[0]?.afterSent).toBe(false);
   });
+
+  it('gives the reversed quantity the reason of the same request (AUT-3287)', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          id: 'line',
+          request_id: 'req-1',
+          diff: { quantity_received: { before: '4', after: '0' } },
+        }),
+        row({
+          id: 'order',
+          entity_type: 'PurchaseOrder',
+          request_id: 'req-1',
+          diff: {
+            receipt_reversal_reason: { before: null, after: 'Falsche Menge' },
+          },
+        }),
+      ],
+      labels,
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'GOODS_RECEIPT_REVERSED',
+      to: '-4',
+      reason: 'Falsche Menge',
+    });
+  });
+
+  it('maps each corrected receipt field to its own entry', () => {
+    const events = mapPurchaseOrderHistory(
+      [
+        row({
+          entity_type: 'PurchaseOrder',
+          diff: {
+            receipt_delivery_note_number: { before: 'LS-1', after: 'LS-2' },
+            receipt_note: { before: null, after: 'Karton' },
+          },
+        }),
+      ],
+      labels,
+    );
+
+    expect(events.map((e) => [e.type, e.from, e.to])).toEqual([
+      ['RECEIPT_DELIVERY_NOTE_CORRECTED', 'LS-1', 'LS-2'],
+      ['RECEIPT_NOTE_CORRECTED', null, 'Karton'],
+    ]);
+  });
 });

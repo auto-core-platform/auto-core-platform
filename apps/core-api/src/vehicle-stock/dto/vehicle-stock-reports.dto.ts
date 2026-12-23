@@ -214,7 +214,18 @@ export class VehicleStockMarginReportRowDto {
   inventory_role!: VehicleInventoryRole | null;
   @ApiProperty() invoice_id!: string;
   @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
-  @ApiProperty() invoice_date!: string;
+  @ApiProperty({
+    description: 'Invoice date; on a credit note row the credit note date.',
+  })
+  invoice_date!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set on a credit note minus row (negative amounts).',
+  })
+  credit_note_id!: string | null;
+  @ApiProperty({ type: String, nullable: true }) credit_note_number!:
+    string | null;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:
     string | null;

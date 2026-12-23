@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BayKind, TyreSeason, WorkshopOrderStatus } from '@prisma/client';
+import {
+  BayKind,
+  LeaveDayPart,
+  TyreSeason,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
@@ -86,6 +91,9 @@ export class PlannerEmployeeAwayDto {
 
   @ApiProperty()
   leaveId!: string;
+
+  @ApiPropertyOptional({ enum: LeaveDayPart, enumName: 'LeaveDayPart' })
+  dayPart?: LeaveDayPart;
 }
 
 /** AUT-1895: a verified online request that holds a bay for a time window. */
@@ -143,6 +151,17 @@ export class PlannerBookingWarningDto {
   mechanicName!: string;
 }
 
+export class PlannerMechanicShareDto {
+  @ApiProperty({ nullable: true, type: String })
+  mechanicId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  mechanicName!: string | null;
+
+  @ApiProperty({ description: "Fraction of the order's LABOR hours, 0 to 1." })
+  share!: number;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -178,6 +197,13 @@ export class PlannerBookingDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   mechanicName!: string | null;
+
+  @ApiPropertyOptional({
+    type: [PlannerMechanicShareDto],
+    description:
+      'Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else.',
+  })
+  mechanicShares?: PlannerMechanicShareDto[];
 
   @ApiProperty()
   scheduledStartAt!: string;

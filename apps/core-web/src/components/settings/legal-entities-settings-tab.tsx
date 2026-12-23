@@ -7,6 +7,12 @@ import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { LegalEntityBankAccounts } from './legal-entity-bank-accounts'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
+import {
+  buildDatevSerializerParams,
+  DatevPurchaseTaxSettings,
+  toDatevPurchaseTaxFormState,
+  type DatevPurchaseTaxFormValues,
+} from './datev-purchase-tax-settings'
 
 import {
   type AccountingMappingRule,
@@ -47,10 +53,17 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
-import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { guardedNavigation } from '@/lib/navigation-guard'
+import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { useAutoSaveLeaveGuard } from './useAutoSaveLeaveGuard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/i18n'
-import { saveSellerSnapshot } from './legal-entity-seller-save'
+import {
+  adoptServerState,
+  changedFields,
+  createSaveQueue,
+  saveSellerSnapshot,
+} from './legal-entity-seller-save'
 import { getSourceCategoryLabel } from './source-category-label'
 import {
   validateSellerFields,
@@ -119,26 +132,8 @@ function toFormState(entity: LegalEntityRecord): SellerFormState {
   }
 }
 
-const SERVER_NORMALIZED_FIELDS = [
-  ['vatId', 'vat_id'],
-  ['iban', 'iban'],
-  ['bic', 'bic'],
-] as const
-
-/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
-function adoptServerNormalizedIdentifiers(
-  current: SellerFormState,
-  sent: SellerFormState,
-  result: LegalEntityRecord,
-): SellerFormState {
-  const next = { ...current }
-  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
-    if (current[formKey] === sent[formKey]) {
-      next[formKey] = result[recordKey] ?? ''
-    }
-  }
-  return next
-}
+/** The server compacts UID/IBAN/BIC. */
+const SERVER_NORMALIZED_FIELDS = ['vatId', 'iban', 'bic'] as const
 
 function normalizeOptionalFormString(value: string): string | null {
   const trimmed = value.trim()
@@ -161,6 +156,64 @@ function getPaymentTermsDaysError(
     return t('legalEntities.seller.errors.paymentTermsDaysRange')
   }
   return null
+}
+
+/** A queued save must not send an emptied name or unusable payment terms; the other fields still save. */
+function keepSavedRequiredFields(
+  form: SellerFormState,
+  saved: SellerFormState,
+  t: TFunction<'settings'>,
+): SellerFormState {
+  return {
+    ...form,
+    name: form.name.trim() ? form.name : saved.name,
+    paymentTermsDays:
+      getPaymentTermsDaysError(form.paymentTermsDays, t) === null ? form.paymentTermsDays : saved.paymentTermsDays,
+  }
+}
+
+type SellerRequiredField = 'name' | 'paymentTermsDays'
+
+function getSellerRequiredErrors(
+  form: SellerFormState,
+  t: TFunction<'settings'>,
+): Partial<Record<SellerRequiredField, string>> {
+  const errors: Partial<Record<SellerRequiredField, string>> = {}
+  if (form.name.trim() === '') errors.name = t('legalEntities.seller.errors.nameRequired')
+  const paymentTermsDays = getPaymentTermsDaysError(form.paymentTermsDays, t)
+  if (paymentTermsDays) errors.paymentTermsDays = paymentTermsDays
+  return errors
+}
+
+function SellerNameField({
+  value,
+  error,
+  onChange,
+}: {
+  value: string
+  error: string | undefined
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid gap-2 md:col-span-2">
+      <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
+      <Input
+        id="seller-name"
+        aria-required
+        className="max-sm:min-h-11"
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? 'seller-name-error' : undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error ? (
+        <p id="seller-name-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 function buildUpdatePayload(
@@ -261,6 +314,7 @@ type ProfileFormState = {
   purchaseExpenseAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
+  datevPurchaseTax: DatevPurchaseTaxFormValues
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -275,6 +329,7 @@ const ACCOUNT_PARAM_KEYS = [
 function splitAccountParams(params: AccountingSerializerParams) {
   const rest = { ...params }
   delete rest.rzl
+  delete rest.datev
   const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
   for (const key of ACCOUNT_PARAM_KEYS) {
     accounts[key] = params[key] ?? ''
@@ -310,6 +365,7 @@ function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState 
     rzlSteuercodeVat20: profile.serializer_params.rzl?.steuercodes?.vat20 ?? '',
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
+    datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
   }
 }
 
@@ -377,7 +433,11 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
   }
-  if (!isRzl) return base
+  if (!isRzl) {
+    return form.profileCode === DATEV_PROFILE_CODE
+      ? { ...base, datev: buildDatevSerializerParams(form.datevPurchaseTax) }
+      : base
+  }
   const costCenterLength =
     form.rzlCostCenterLength.trim() === ''
       ? null
@@ -891,14 +951,27 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       {form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE' ? (
-        <div className="flex items-center justify-between rounded-md border border-border p-4">
-          <div>
-            <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-md border border-border p-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
+            </div>
+            <Checkbox
+              checked={form.isEnabled}
+              onCheckedChange={(checked) =>
+                updateForm((current) => ({ ...current, isEnabled: checked === true }))
+              }
+            />
           </div>
-          <Checkbox
-            checked={form.isEnabled}
-            onCheckedChange={(checked) =>
-              updateForm((current) => ({ ...current, isEnabled: checked === true }))
+          <DatevPurchaseTaxSettings
+            legalEntityId={entity.id}
+            purchaseExpenseAccount={form.purchaseExpenseAccount}
+            values={form.datevPurchaseTax}
+            onChange={(patch) =>
+              updateForm((current) => ({
+                ...current,
+                datevPurchaseTax: { ...current.datevPurchaseTax, ...patch },
+              }))
             }
           />
         </div>
@@ -1303,67 +1376,96 @@ function LegalEntitySellerForm({
   const updateMutation = useUpdateLegalEntity()
   const [form, setForm] = React.useState<SellerFormState>(() => toFormState(entity))
   const lastSavedFormRef = React.useRef<SellerFormState>(toFormState(entity))
+  /** The form as typed right now: a queued save reads it, not the snapshot from when it was triggered. */
+  const formRef = React.useRef(form)
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const writeForm = React.useCallback((next: SellerFormState) => {
+    formRef.current = next
+    setForm(next)
+  }, [])
   const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
   const serverErrorsRef = React.useRef(serverErrors)
   const updateMutationRef = React.useRef(updateMutation)
-  const previousEntityIdRef = React.useRef(entity.id)
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
     serverErrorsRef.current = serverErrors
   })
 
-  React.useEffect(() => {
-    if (previousEntityIdRef.current === entity.id) {
-      return
-    }
-
-    const nextForm = toFormState(entity)
-    setForm(nextForm)
-    lastSavedFormRef.current = nextForm
-    setServerErrors({})
-    previousEntityIdRef.current = entity.id
-  }, [entity])
+  const [enqueueSave] = React.useState(createSaveQueue)
 
   const saveSellerSettings = React.useCallback(
-    async (snapshot: SellerFormState, signal: AbortSignal) => {
-      const outcome = await saveSellerSnapshot({
-        snapshot,
-        saved: lastSavedFormRef.current,
-        country: entity.country_iso,
-        serverErrors: serverErrorsRef.current,
-        send: (sendable) =>
-          updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
-        onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
-      })
-      if (!outcome || signal.aborted) {
-        return
-      }
-      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
-        outcome.sent,
-        outcome.sent,
-        outcome.result,
-      )
-      setForm((current) =>
-        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
-      )
-      onSaved(outcome.result)
-    },
-    [entity.country_iso, entity.id, onSaved],
+    () =>
+      enqueueSave(async () => {
+        const saved = lastSavedFormRef.current
+        const outcome = await saveSellerSnapshot({
+          snapshot: keepSavedRequiredFields(formRef.current, saved, t),
+          saved,
+          country: entity.country_iso,
+          serverErrors: serverErrorsRef.current,
+          send: async (sendable) => {
+            const changes = changedFields(
+              buildUpdatePayload(entity.id, sendable),
+              buildUpdatePayload(entity.id, saved),
+            )
+            // Only the id left: nothing but surrounding blanks differs.
+            return Object.keys(changes).length > 1 ? updateMutationRef.current.mutateAsync(changes) : null
+          },
+          onServerIssues: (issues) => {
+            // Also in the ref: a leave request waiting for this save reads it before the next render.
+            serverErrorsRef.current = { ...serverErrorsRef.current, ...issues }
+            setServerErrors((current) => ({ ...current, ...issues }))
+          },
+        })
+        if (!outcome?.result) {
+          return
+        }
+        const { sent, result } = outcome
+        const adopt = (current: SellerFormState) =>
+          adoptServerState({
+            current,
+            sent,
+            saved,
+            server: toFormState(result),
+            normalized: SERVER_NORMALIZED_FIELDS,
+          })
+        // Also when a newer save is already waiting: the server has stored this one.
+        lastSavedFormRef.current = adopt(sent)
+        writeForm(adopt(formRef.current))
+        // Also when a newer save is waiting, which may have nothing left to send.
+        if (mountedRef.current) {
+          onSaved(result)
+        }
+      }),
+    [enqueueSave, entity.country_iso, entity.id, onSaved, t, writeForm],
   )
 
-  const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
+  const requiredErrors = getSellerRequiredErrors(form, t)
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, flush, hasPendingSave } = useDebouncedAutoSave<SellerFormState>({
     save: saveSellerSettings,
-    shouldSave: (snapshot) =>
-      snapshot.name.trim().length > 0 &&
-      getPaymentTermsDaysError(snapshot.paymentTermsDays, t) === null,
+    // useAutoSaveLeaveGuard saves or asks before this form goes away (AUT-3390).
+    saveOnLeave: false,
   })
 
   const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
-  const leaveGuard = usePurchaseLeaveGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
+  const hasFieldErrors = Object.keys({ ...fieldErrors, ...requiredErrors }).length > 0
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush,
+    hasPendingSave,
+    saveFailed: saveStatus === 'error',
+    isInputInvalid: () =>
+      Object.keys(validateSellerFields(form, entity.country_iso)).length > 0 ||
+      Object.keys(serverErrorsRef.current).length > 0 ||
+      // An untouched stored gap loses nothing on leaving; a typed one is never saved.
+      (Object.keys(requiredErrors).length > 0 && JSON.stringify(form) !== JSON.stringify(lastSavedFormRef.current)),
+  })
 
   const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
     setServerErrors((current) => {
@@ -1372,11 +1474,9 @@ function LegalEntitySellerForm({
       delete rest[key as SellerValidatedField]
       return rest
     })
-    setForm((current) => {
-      const next = { ...current, [key]: value }
-      triggerAutoSave(next)
-      return next
-    })
+    const next = { ...formRef.current, [key]: value }
+    writeForm(next)
+    triggerAutoSave(next)
   }
 
   const readiness = entity.seller_readiness
@@ -1409,15 +1509,11 @@ function LegalEntitySellerForm({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
-          <Input
-            id="seller-name"
-            aria-required
-            value={form.name}
-            onChange={(event) => updateField('name', event.target.value)}
-          />
-        </div>
+        <SellerNameField
+          value={form.name}
+          error={requiredErrors.name}
+          onChange={(value) => updateField('name', value)}
+        />
 
         <div className="grid gap-2">
           <Label htmlFor="seller-street">{t('legalEntities.seller.fields.street')}</Label>
@@ -1591,14 +1687,14 @@ function LegalEntitySellerForm({
             max={365}
             aria-required
             className="max-sm:min-h-11"
-            aria-invalid={Boolean(paymentTermsDaysError)}
-            aria-describedby={paymentTermsDaysError ? 'seller-payment-days-error' : undefined}
+            aria-invalid={Boolean(requiredErrors.paymentTermsDays)}
+            aria-describedby={requiredErrors.paymentTermsDays ? 'seller-payment-days-error' : undefined}
             value={form.paymentTermsDays}
             onChange={(event) => updateField('paymentTermsDays', event.target.value)}
           />
-          {paymentTermsDaysError ? (
+          {requiredErrors.paymentTermsDays ? (
             <p id="seller-payment-days-error" role="alert" className="text-xs text-destructive">
-              {paymentTermsDaysError}
+              {requiredErrors.paymentTermsDays}
             </p>
           ) : null}
         </div>
@@ -1715,8 +1811,10 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       const created = await createMutation.mutateAsync({ name: name.trim(), countryIso })
       toast.success(t('legalEntities.toast.created'))
       setName('')
-      setSelectedEntity(created)
-      openEntity(created.id, section)
+      guardedNavigation(() => {
+        setSelectedEntity(created)
+        openEntity(created.id, section)
+      })
     } catch (error) {
       if (getErrorCode(error) === 'LEGAL_ENTITY_NAME_TAKEN') {
         setNameError(getErrorMessage(error, t('legalEntities.toast.createFailed')))
@@ -1724,6 +1822,12 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       }
       toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
+  }
+
+  /** Another entity replaces the form, so its waiting input is saved or asked about first. */
+  const switchEntity = (id: string) => {
+    if (id === selectedEntityId) return
+    guardedNavigation(() => openEntity(id, section))
   }
 
   const existingByName = nameError
@@ -1763,7 +1867,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
               setName(value)
               setNameError(null)
             }}
-            onOpenExisting={(id) => openEntity(id, section)}
+            onOpenExisting={switchEntity}
           />
           <div className="grid gap-2">
             <div className="flex items-center gap-1.5">
@@ -1792,7 +1896,7 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
         entities={entities ?? []}
         selectedEntityId={selectedEntityId ?? null}
         isUpdating={updateMutation.isPending}
-        onSelect={(id) => openEntity(id, section)}
+        onSelect={switchEntity}
         onToggleActive={(id, isActive) => {
           const target = (entities ?? []).find((entity) => entity.id === id)
           if (isActive && target) {
@@ -1812,7 +1916,12 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
       ) : null}
 
       {selectedEntity && selectedEntity.id === selectedEntityId ? (
-        <LegalEntityDetail entity={selectedEntity} section={section} onSaved={setSelectedEntity} />
+        <LegalEntityDetail
+          key={selectedEntity.id}
+          entity={selectedEntity}
+          section={section}
+          onSaved={setSelectedEntity}
+        />
       ) : null}
     </div>
   )

@@ -9,6 +9,7 @@ export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
 export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
   accepted: 'online_booking.accepted',
   rejected: 'online_booking.rejected',
+  cancelled: 'online_booking.cancelled',
   otp: 'online_booking.otp',
 } as const;
 
@@ -33,15 +34,33 @@ type WorkshopFacts = {
   replyToEmail: string | null;
 };
 
+/** The request was added to an existing order instead of getting its own appointment. */
+export type AttachedOrderTimes = {
+  /** The order's future appointment; `null` if it has none. */
+  appointmentAt: Date | null;
+  /** The time the customer had asked for, which no longer applies. */
+  wishAt: Date;
+};
+
 export type OnlineBookingAcceptedEmailInput = {
   recipientEmail: string;
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
   appointmentTypeName: string;
-  /** `null`: the request was added to an existing order without a (future) appointment; the mail names no time. */
-  startAt: Date | null;
   timeZone: string;
-};
+} & (
+  | {
+      startAt: Date;
+      /** AUT-3791: the start the customer asked for, when staff booked another one; subject and text then name both. */
+      requestedStartAt?: Date | null;
+      attached?: undefined;
+    }
+  | {
+      startAt?: undefined;
+      requestedStartAt?: undefined;
+      attached: AttachedOrderTimes;
+    }
+);
 
 export type OnlineBookingRejectedEmailInput = {
   recipientEmail: string;
@@ -49,6 +68,17 @@ export type OnlineBookingRejectedEmailInput = {
   workshop: WorkshopFacts;
   reason: OnlineBookingRejectionReason;
   /** Staff message to the customer (AUT-1888); trimmed, single block. */
+  note?: string;
+};
+
+export type OnlineBookingCancelledEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  appointmentTypeName: string;
+  startAt: Date;
+  timeZone: string;
+  /** Staff message to the customer (AUT-3784). */
   note?: string;
 };
 
@@ -112,48 +142,117 @@ function assemble(
   };
 }
 
-/** Appointment facts only: workshop, time, type, contact. No prices, no marketing, no links. */
-export function renderOnlineBookingAcceptedEmail(
+/** AUT-3791: a start other than the requested one is named as such in subject and text. */
+function acceptedHeadline(
   input: OnlineBookingAcceptedEmailInput,
-): EmailDraft {
+  workshop: string,
+  when: string,
+): { subject: string; intro: string } {
   const t = createEmailTranslator(input.locale);
-  const workshop = singleLine('workshop', input.workshop.name);
-  const when = input.startAt
-    ? formatWhen(input.locale, input.startAt, input.timeZone)
-    : null;
-  const facts = [
-    ...(when ? [t('onlineBooking.accepted.when', { when })] : []),
-    t('onlineBooking.accepted.type', {
-      type: singleLine('appointmentType', input.appointmentTypeName),
+  if (!input.requestedStartAt) {
+    return {
+      subject: t('onlineBooking.accepted.subject', { when }),
+      intro: t('onlineBooking.accepted.intro', { workshop }),
+    };
+  }
+  const requested = formatWhen(
+    input.locale,
+    input.requestedStartAt,
+    input.timeZone,
+  );
+  return {
+    subject: t('onlineBooking.accepted.movedSubject', { when, requested }),
+    intro: t('onlineBooking.accepted.movedIntro', {
+      workshop,
+      when,
+      requested,
     }),
-    ...(input.workshop.address
+  };
+}
+
+function contactLines(workshop: WorkshopFacts, locale: DisplayLanguage) {
+  const t = createEmailTranslator(locale);
+  const address = workshop.address?.trim();
+  const phone = workshop.phone?.trim();
+  return [
+    ...(address
       ? [
           t('onlineBooking.accepted.place', {
-            address: singleLine('address', input.workshop.address),
+            address: singleLine('address', address),
           }),
         ]
       : []),
-    ...(input.workshop.phone
+    ...(phone
       ? [
           t('onlineBooking.accepted.phone', {
-            phone: singleLine('phone', input.workshop.phone),
+            phone: singleLine('phone', phone),
           }),
         ]
       : []),
   ];
+}
+
+/** Appointment facts only: workshop, time, type, contact. No prices, no marketing, no links. */
+export function renderOnlineBookingAcceptedEmail(
+  input: OnlineBookingAcceptedEmailInput,
+): EmailDraft {
+  if (input.attached) return renderAttachedEmail(input, input.attached);
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const facts = [
+    t('onlineBooking.accepted.when', { when }),
+    t('onlineBooking.accepted.type', {
+      type: singleLine('appointmentType', input.appointmentTypeName),
+    }),
+    ...contactLines(input.workshop, input.locale),
+  ];
+  const { subject, intro } = acceptedHeadline(input, workshop, when);
+  return assemble(input, ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted, subject, [
+    intro,
+    facts.join('\n'),
+    t('onlineBooking.accepted.cancel'),
+    t('onlineBooking.accepted.note'),
+  ]);
+}
+
+/**
+ * AUT-3777: not an appointment confirmation. Names the order's appointment (if any), the type and the wished time
+ * that is dropped.
+ */
+function renderAttachedEmail(
+  input: OnlineBookingAcceptedEmailInput,
+  { appointmentAt, wishAt }: AttachedOrderTimes,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const type = singleLine('appointmentType', input.appointmentTypeName);
+  const format = (date: Date) => formatWhen(input.locale, date, input.timeZone);
+  const intro = appointmentAt
+    ? t('onlineBooking.accepted.addedToAppointment', {
+        type,
+        when: format(appointmentAt),
+      })
+    : t('onlineBooking.accepted.addedIntro', { workshop });
+  // The order's appointment can be the very time the customer asked for: then nothing is dropped.
+  const dropped = appointmentAt?.getTime() !== wishAt.getTime();
+  const facts = [
+    ...(appointmentAt ? [] : [t('onlineBooking.accepted.type', { type })]),
+    ...contactLines(input.workshop, input.locale),
+  ];
   return assemble(
     input,
     ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
-    when
-      ? t('onlineBooking.accepted.subject', { when })
-      : t('onlineBooking.accepted.addedSubject', { workshop }),
+    t('onlineBooking.accepted.addedSubject', { workshop }),
     [
-      when
-        ? t('onlineBooking.accepted.intro', { workshop })
-        : t('onlineBooking.accepted.addedIntro', { workshop }),
-      facts.join('\n'),
+      [
+        intro,
+        ...(dropped
+          ? [t('onlineBooking.accepted.wishDropped', { when: format(wishAt) })]
+          : []),
+      ].join(' '),
+      ...(facts.length > 0 ? [facts.join('\n')] : []),
       t('onlineBooking.accepted.cancel'),
-      ...(when ? [t('onlineBooking.accepted.note')] : []),
     ],
   );
 }
@@ -183,6 +282,37 @@ export function renderOnlineBookingRejectedEmail(
   );
 }
 
+/** The workshop cancelled a confirmed appointment (AUT-3784). No prices, no marketing, no links. */
+export function renderOnlineBookingCancelledEmail(
+  input: OnlineBookingCancelledEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const phone = input.workshop.phone?.trim();
+  const note = input.note?.trim();
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.cancelled,
+    t('onlineBooking.cancelled.subject', { when }),
+    [
+      t('onlineBooking.cancelled.intro', { workshop }),
+      [
+        t('onlineBooking.accepted.when', { when }),
+        t('onlineBooking.accepted.type', {
+          type: singleLine('appointmentType', input.appointmentTypeName),
+        }),
+      ].join('\n'),
+      ...(note ? [note] : []),
+      phone
+        ? t('onlineBooking.rejected.contact', {
+            phone: singleLine('phone', phone),
+          })
+        : t('onlineBooking.rejected.contactNoPhone'),
+    ],
+  );
+}
+
 /** The code, its validity and the workshop name and contact (address, phone) only. No marketing, no links; the code stays out of logs and payload. */
 export function renderOnlineBookingOtpEmail(
   input: OnlineBookingOtpEmailInput,
@@ -192,24 +322,7 @@ export function renderOnlineBookingOtpEmail(
   }
   const t = createEmailTranslator(input.locale);
   const workshop = singleLine('workshop', input.workshop.name);
-  const address = input.workshop.address?.trim();
-  const phone = input.workshop.phone?.trim();
-  const contact = [
-    ...(address
-      ? [
-          t('onlineBooking.accepted.place', {
-            address: singleLine('address', address),
-          }),
-        ]
-      : []),
-    ...(phone
-      ? [
-          t('onlineBooking.accepted.phone', {
-            phone: singleLine('phone', phone),
-          }),
-        ]
-      : []),
-  ];
+  const contact = contactLines(input.workshop, input.locale);
   return assemble(
     input,
     ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.otp,

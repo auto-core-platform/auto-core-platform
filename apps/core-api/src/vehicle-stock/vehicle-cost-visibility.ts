@@ -35,6 +35,64 @@ export class VehicleCostVisibility {
     const [value, allowed] = await Promise.all([result, this.canRead()]);
     return allowed ? value : omitVehicleCost(value);
   }
+
+  /** Like `project` for a booked cost entry, whose `amount` is itself purchase cost. */
+  async projectCostEntry<P extends Promise<unknown>>(
+    result: P,
+  ): Promise<Awaited<P>> {
+    const [value, allowed] = await Promise.all([result, this.canRead()]);
+    if (allowed) return value;
+    return strip(
+      value,
+      (key) => key === 'amount' || COST_KEYS.has(key),
+    ) as Awaited<P>;
+  }
+
+  /**
+   * Safety net for every other endpoint that embeds vehicle or purchase rows: removes the Einstand unless the caller
+   * holds the permission. A purchase draft keeps its price for callers who record purchases.
+   */
+  async redact<T>(value: T): Promise<T> {
+    if (!hasKey(value, isRawCost(false)) || (await this.canRead())) {
+      return value;
+    }
+    const recordsPurchases = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'vehicle_purchase.create',
+    );
+    return strip(value, isRawCost(recordsPurchases)) as T;
+  }
+}
+
+/** Vehicle and sale columns that hold the Einstand under a name no other domain uses. */
+const EINSTAND_KEYS: ReadonlySet<string> = new Set([
+  'stock_cost_basis',
+  'cost_basis_snapshot',
+  'margin_vat_snapshot',
+  'purchase_price_snapshot',
+]);
+
+type KeyRule = (
+  key: string,
+  owner: Record<string, unknown>,
+  ownerKey: string,
+) => boolean;
+
+/** The margin block of an invoice snapshot (margin scheme) repeats the Einstand and the VAT on the margin. */
+const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
+  'cost_basis',
+  'margin_tax',
+]);
+
+/** `purchase_price` is the vehicle purchase price, except on `trade_in_purchase` (the allowance) and allowed drafts. */
+function isRawCost(keepDraftPrice: boolean): KeyRule {
+  return (key, owner, ownerKey) => {
+    if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
+    if (key !== 'purchase_price') return EINSTAND_KEYS.has(key);
+    if (ownerKey === 'trade_in_purchase') return false;
+    return !(keepDraftPrice && owner.status === 'DRAFT');
+  };
 }
 
 /** Keys that carry purchase cost or margin, wherever they sit in a vehicle-stock response. */
@@ -43,6 +101,8 @@ const COST_KEYS: ReadonlySet<string> = new Set([
   'cost_basis',
   'cost_basis_preview',
   'margin_vat_preview',
+  'purchase_price_preview',
+  'purchase_price_snapshot',
   'cost_basis_snapshot',
   'margin_vat_snapshot',
   'ledger_entries',
@@ -56,21 +116,37 @@ const COST_KEYS: ReadonlySet<string> = new Set([
  * `purchases[].purchase_price` is the vehicle's Einkaufspreis; the trade-in allowance (`trade_in_purchase`) stays.
  */
 export function omitVehicleCost<T>(value: T): T {
-  return strip(value, false) as T;
+  return strip(
+    value,
+    (key, _owner, ownerKey) =>
+      COST_KEYS.has(key) ||
+      (ownerKey === 'purchases' && key === 'purchase_price'),
+  ) as T;
 }
 
-function strip(value: unknown, inPurchases: boolean): unknown {
+/** Copies `value` without the keys `drop` selects; `ownerKey` is the key under which the owning object sits. */
+function strip(value: unknown, drop: KeyRule, ownerKey = ''): unknown {
   if (Array.isArray(value)) {
-    return value.map((item) => strip(item, inPurchases));
+    return value.map((item) => strip(item, drop, ownerKey));
   }
   if (!isPlainObject(value)) return value;
   const out: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value)) {
-    if (COST_KEYS.has(key)) continue;
-    if (inPurchases && key === 'purchase_price') continue;
-    out[key] = strip(child, key === 'purchases');
+    if (drop(key, value, ownerKey)) continue;
+    out[key] = strip(child, drop, key);
   }
   return out;
+}
+
+/** Whether `strip` would remove anything, so that other responses cost no permission lookup. */
+function hasKey(value: unknown, match: KeyRule, ownerKey = ''): boolean {
+  if (Array.isArray(value)) {
+    return value.some((item) => hasKey(item, match, ownerKey));
+  }
+  if (!isPlainObject(value)) return false;
+  return Object.entries(value).some(
+    ([key, child]) => match(key, value, ownerKey) || hasKey(child, match, key),
+  );
 }
 
 /** Class instances (Date, Prisma.Decimal) are values, not containers. */

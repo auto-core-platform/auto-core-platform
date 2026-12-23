@@ -1,6 +1,9 @@
 import { ImportJobStatus, ImportRowAction, Prisma } from '@prisma/client';
 import { SUPPLIER_PRICE_LIST_ENTITY_TYPE } from './import-undo-plan.js';
-import { isDocOrFinancialImport } from './import-undo.guard.js';
+import {
+  isDocOrFinancialImport,
+  isUndoSupportedEntityType,
+} from './import-undo.guard.js';
 
 export type UndoableRowCheckClient = {
   catalogPriceHistory: {
@@ -8,7 +11,7 @@ export type UndoableRowCheckClient = {
       where: {
         tenant_id: string;
         import_job_id: string;
-        old_cost: { not: null };
+        OR: Array<{ old_cost: { not: null } } | { old_retail: { not: null } }>;
       };
       select: { id: true };
     }) => Promise<{ id: string } | null>;
@@ -31,6 +34,36 @@ export type UndoableBatchCheckClient = {
   $queryRaw: <T = unknown>(query: Prisma.Sql) => Promise<T>;
 };
 
+/** Entity types whose apply marks every written row (entity id or before snapshot). */
+const ROW_MARKED_ENTITY_TYPES = new Set<string>(['CUSTOMER', 'VEHICLE']);
+
+/**
+ * Narrows the undo rows of an aborted apply to the ones that were written. The
+ * remaining planned rows never changed anything, so they are not "blocked".
+ */
+export function writtenRowsFilter(job: {
+  entity_type: string;
+  appliedAt: Date | null;
+  failed_at: Date | null;
+}): Prisma.ImportJobRowWhereInput {
+  if (
+    job.appliedAt ||
+    !job.failed_at ||
+    !ROW_MARKED_ENTITY_TYPES.has(job.entity_type)
+  ) {
+    return {};
+  }
+  return {
+    OR: [
+      { action: ImportRowAction.CREATE, entity_id: { not: null } },
+      {
+        action: ImportRowAction.UPDATE,
+        before_snapshot_json: { not: Prisma.AnyNull },
+      },
+    ],
+  };
+}
+
 /**
  * Checks whether this job has at least one applied row that has not yet been undone.
  * Runs one indexed existence query with early exit (never N+1).
@@ -45,11 +78,25 @@ export async function hasUndoableRows(
       where: {
         tenant_id: tenantId,
         import_job_id: job.id,
-        old_cost: { not: null },
+        OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
       },
       select: { id: true },
     });
-    return history !== null;
+    if (history !== null) {
+      return true;
+    }
+    // Articles the import created have no old price but can still be removed.
+    const createdRow = await prisma.importJobRow.findFirst({
+      where: {
+        tenant_id: tenantId,
+        import_job_id: job.id,
+        action: { in: [ImportRowAction.CREATE] },
+        entity_id: { not: null },
+        undone_at: null,
+      },
+      select: { row_no: true },
+    });
+    return createdRow !== null;
   }
   const row = await prisma.importJobRow.findFirst({
     where: {
@@ -137,7 +184,7 @@ function undoableRowJobIdsSql(tenantId: string, jobIds: string[]): Prisma.Sql {
   `;
 }
 
-/** Existence probe per job id: only price changes with a prior cost can be reverted. */
+/** Existence probe per job id: old prices to restore, or created articles to remove. */
 function undoablePriceHistoryJobIdsSql(
   tenantId: string,
   jobIds: string[],
@@ -150,7 +197,15 @@ function undoablePriceHistoryJobIdsSql(
       FROM catalog_price_histories h
       WHERE h.tenant_id = ${tenantId}
         AND h.import_job_id = j.id
-        AND h.old_cost IS NOT NULL
+        AND (h.old_cost IS NOT NULL OR h.old_retail IS NOT NULL)
+    ) OR EXISTS (
+      SELECT 1
+      FROM import_job_rows r
+      WHERE r.tenant_id = ${tenantId}
+        AND r.import_job_id = j.id
+        AND r.action = 'CREATE'::"ImportRowAction"
+        AND r.entity_id IS NOT NULL
+        AND r.undone_at IS NULL
     )
   `;
 }
@@ -231,4 +286,16 @@ export function resolveImportUndoBaseline(job: {
     return appliedAt.getTime() >= failedAt.getTime() ? appliedAt : failedAt;
   }
   return appliedAt ?? failedAt ?? job.createdAt;
+}
+
+/** Whether to point the user at the undo: the history offers it and the type supports it. */
+export async function canOfferUndo(
+  prisma: UndoableBatchCheckClient,
+  tenantId: string,
+  job: PageJob,
+): Promise<boolean> {
+  if (!isUndoSupportedEntityType(job.entity_type)) {
+    return false;
+  }
+  return (await findUndoableJobIds(prisma, tenantId, [job])).has(job.id);
 }

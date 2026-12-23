@@ -18,7 +18,7 @@ type UseSubmitMechanicFindingOptions = {
   /** Latest finding already stored on the server (task detail), if any. */
   serverFinding?: SentFinding | null
   refetchTask?: () => Promise<unknown>
-  flushAndSaveNotes: () => Promise<void>
+  flushAndSaveNotes: (replacement?: string) => Promise<void>
 }
 
 export type SentFinding = { text: string; sentAt: string; status: string }
@@ -31,6 +31,14 @@ function pickCurrentFinding(
   if (!local) return server
   if (!server) return local
   return local.sentAt > server.sentAt ? local : server
+}
+
+function toSentFinding(text: string, response?: { createdAt?: string; status?: string }): SentFinding {
+  return {
+    text,
+    sentAt: response?.createdAt ?? new Date().toISOString(),
+    status: response?.status ?? 'PENDING',
+  }
 }
 
 export function useSubmitMechanicFinding({
@@ -58,17 +66,21 @@ export function useSubmitMechanicFinding({
   const canSubmit =
     !disabled && hasNotes && !uploading && !mutation.isPending && !unchangedSinceSent
 
-  const submit = async () => {
-    if (!canSubmit) return
-    const sentIds = attachedIds
+  const saveNotes = async (replacement?: string): Promise<boolean> => {
     try {
-      await flushAndSaveNotes()
+      await flushAndSaveNotes(replacement)
+      return true
     } catch (error) {
       toast.error(
         getErrorMessage(error, t('mechanic.taskDetail.finding.toast.notesSaveFailed')),
       )
-      return
+      return false
     }
+  }
+
+  const send = async (text: string, replacement?: string) => {
+    const sentIds = attachedIds
+    if (!(await saveNotes(replacement))) return
 
     if (!commandIdRef.current) {
       commandIdRef.current = generateId()
@@ -84,11 +96,7 @@ export function useSubmitMechanicFinding({
         },
       })
       commandIdRef.current = null
-      setSent({
-        text: notesValue.trim(),
-        sentAt: response?.createdAt ?? new Date().toISOString(),
-        status: response?.status ?? 'PENDING',
-      })
+      setSent(toSentFinding(text, response))
       onSent?.(sentIds)
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
       void refetchTask?.()
@@ -99,7 +107,18 @@ export function useSubmitMechanicFinding({
     }
   }
 
+  const submit = async () => {
+    if (canSubmit) await send(notesValue.trim())
+  }
+
+  /** Sends a prepared text (AUT-3190: the defect lines), which first replaces the notes. */
+  const reportText = async (text: string) => {
+    if (!disabled && !uploading && !mutation.isPending) await send(text.trim(), text)
+  }
+
   return {
+    reportText,
+    sentText: current?.text ?? null,
     submitFinding: submit,
     submitFindingPending: mutation.isPending,
     canSubmitFinding: canSubmit,

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
+import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
   calculateOrderSubtotal,
+  EMPTY_LINE_DISCOUNT,
   getLineErrors,
   lineDiscountPayload,
   lineNetAmount,
@@ -40,6 +41,10 @@ import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLin
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
+import { SalesOrderSaveState } from './SalesOrderSaveState'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -117,7 +122,7 @@ function LineRow({
   removal: SalesOrderLineRemoval & { lineKey: string }
   picks?: SalesOrderLinePicks
   allowedRates: readonly number[]
-  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  /** Available stock of the picked part at the order's site; unset for free-text lines. */
   available?: number
   /** Part number of the picked part, shown once under the description. */
   sku?: string
@@ -125,10 +130,11 @@ function LineRow({
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
   const errors = getLineErrors(form.watch(`items.${index}`))
+  const errorText = (key: keyof typeof errors) => (errors[key] ? t(`orders.create.errors.${errors[key]}`) : null)
   const fieldError = (key: keyof typeof errors) =>
     errors[key] ? (
       <p role="alert" className="mt-1 text-xs text-destructive">
-        {t(`orders.create.errors.${errors[key]}`)}
+        {errorText(key)}
       </p>
     ) : null
   const label = description
@@ -171,8 +177,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-quantity`} at={at}>{t('orders.create.columns.qty')}</CardLabel>
-              <Input type="number" min="0.001" step="any" {...field} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" aria-invalid={Boolean(errors.quantity)} />
-              {fieldError('quantity')}
+              <LineDecimalInput {...field} kind="qty" onValueChange={field.onChange} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
             </>
           )}
         />
@@ -184,8 +189,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-price`} at={at}>{t('orders.create.columns.price')}</CardLabel>
-              <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
-              {fieldError('unit_price')}
+              <LineDecimalInput {...field} kind="price" onValueChange={field.onChange} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" error={errorText('unit_price')} />
             </>
           )}
         />
@@ -251,17 +255,19 @@ function LineRow({
             control={form.control}
             name={`items.${index}.line_discount_value`}
             render={({ field }) => (
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                {...field}
-                value={field.value ?? ''}
-                id={`${id}-discount`}
-                className="min-h-11 min-w-0"
-                aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
-                aria-invalid={Boolean(errors.discount)}
-              />
+              <div className="w-full min-w-0">
+                <LineDecimalInput
+                  {...field}
+                  kind="price"
+                  optional
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  id={`${id}-discount`}
+                  className="min-h-11 min-w-0"
+                  aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
+                  aria-invalid={Boolean(errors.discount)}
+                />
+              </div>
             )}
           />
           <FormField
@@ -292,12 +298,15 @@ export function SalesOrderLinesCard({
   lines,
   picks,
   initialSkus,
+  orderId,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
   picks?: SalesOrderLinePicks
   /** Part numbers of stored lines, by catalog item id. */
   initialSkus?: Record<string, string>
+  /** Set for a stored order: the part search shows the stock of that order's site. */
+  orderId?: string
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -319,7 +328,9 @@ export function SalesOrderLinesCard({
   const discountTotal = calculateOrderDiscount(items)
 
   const [stock, setStock] = useState<Record<string, number>>({})
-  const [skus, setSkus] = useState<Record<string, string>>(initialSkus ?? {})
+  const [addedSkus, setSkus] = useState<Record<string, string>>({})
+  // Stored part numbers follow the order: another person's new line brings its own.
+  const skus = { ...initialSkus, ...addedSkus }
 
   const addItem = (item: InventoryItem) => {
     setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
@@ -329,14 +340,13 @@ export function SalesOrderLinesCard({
       description: item.name,
       quantity: 1,
       unit_price: Number(item.price),
-      line_discount_type: 'PERCENTAGE',
-      line_discount_value: '',
+      ...EMPTY_LINE_DISCOUNT,
     })
   }
 
   const addFreeLine = (description: string) =>
     append(
-      { description, quantity: 1, unit_price: 0 },
+      { description, quantity: 1, unit_price: 0, ...EMPTY_LINE_DISCOUNT },
       { focusName: `items.${fields.length}.unit_price` },
     )
 
@@ -344,7 +354,7 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
+        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
@@ -433,7 +443,13 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const block = useSalesOrderCreateBlock(selectedCustomer)
+  const { overridePayload } = block
+  const toPayload = useCallback(
+    (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
+    [overridePayload],
+  )
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -441,7 +457,10 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const finishAction = useSalesOrderFinishAction(handleDone)
+  const finishAction = useSalesOrderFinishAction(() => {
+    // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
+    if (block.release()) void handleDone().finally(block.hold)
+  }, !block.reason)
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -463,7 +482,7 @@ export default function SalesOrderCreate() {
         }
         title={t('orders.create.title')}
         description={t('orders.create.description')}
-        actions={<DocumentSaveIndicator status={saveStatus} />}
+        actions={<SalesOrderSaveState status={saveStatus} canRetry={block.savesByItself} onRetry={() => void flush()} />}
       />
 
       <Form {...form}>
@@ -488,6 +507,7 @@ export default function SalesOrderCreate() {
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
+                            block.reset()
                             field.onChange(customer?.id ?? '')
                             form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
@@ -496,6 +516,7 @@ export default function SalesOrderCreate() {
                       </FormControl>
                     </div>
                     <FormMessage />
+                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
                   </FormItem>
                 )}
               />
@@ -534,15 +555,21 @@ export default function SalesOrderCreate() {
                 {t('shared.cancel')}
               </Link>
             </Button>
-            <RegistryActionButton
-              action={finishAction.action}
-              record={finishAction.record}
-              runContext={finishAction.context}
-              access={finishAction.access}
-              variant="default"
-              size="lg"
-              showIcon={false}
-            />
+            <div className="flex flex-col items-end gap-1">
+              <RegistryActionButton
+                action={finishAction.action}
+                record={finishAction.record}
+                runContext={finishAction.context}
+                access={finishAction.access}
+                variant="default"
+                size="lg"
+                showIcon={false}
+                whenUnavailable="disable"
+                className="max-sm:min-h-11"
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', block.reason)}
+              />
+              <DisabledReason id="sales-order-done-reason" reason={block.reason} />
+            </div>
           </div>
         </form>
       </Form>

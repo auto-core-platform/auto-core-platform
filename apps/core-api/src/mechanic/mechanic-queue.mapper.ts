@@ -87,6 +87,8 @@ export type RawQueueTaskRecord = {
 };
 
 export type RawTaskDetailRecord = {
+  /** Ids of the task's §57a checklists (empty for every other task). */
+  inspections?: Array<{ id: string }>;
   id: string;
   title: string;
   status: WorkshopTaskStatus;
@@ -261,6 +263,7 @@ export function mapToMechanicTaskDetail(
       ? task.scheduled_date.toISOString().split('T')[0]
       : null,
     blockedByParts: blockingLineIds.size > 0,
+    hasPickerlChecklist: Boolean(task.inspections?.length),
     lineItems: task.line_items.map((li) => ({
       id: li.id,
       type: li.type,

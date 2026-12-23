@@ -115,6 +115,7 @@ export function toMcpStockMarginReport(
       model: row.model,
       year: row.year,
       invoice_date: row.invoice_date,
+      credit_note_number: row.credit_note_number,
       sale_price: row.sale_price,
       cost_basis_snapshot: row.cost_basis_snapshot,
       gross_margin_eur: row.gross_margin_eur,

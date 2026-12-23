@@ -113,6 +113,31 @@ export class WriteInventoryCountEntryDto {
   @IsString()
   @MaxLength(100)
   installationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional count timestamp (ISO 8601). Defaults to now; must lie between openedAt and now.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  countedAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Client id of this entry. Sending it again writes no second entry.',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientEntryId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the entry waited on the device. It is refused if the line has a newer count or recount request.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  queued?: boolean;
 }
 
 export class RequestInventoryRecountDto {

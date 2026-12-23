@@ -23,6 +23,7 @@ import {
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
 
 describe('Legal invoicing credit notes (e2e)', () => {
   let app: INestApplication;
@@ -167,7 +168,8 @@ describe('Legal invoicing credit notes (e2e)', () => {
     quantity = 2,
     unitPrice = 50,
     lineCount = 1,
-    invoiceDate = fixtureInvoiceDate,
+    /** null keeps the day of issuing (AUT-3315). */
+    invoiceDate: Date | null = fixtureInvoiceDate,
   ) {
     const orderRes = await request(app.getHttpServer())
       .post('/api/sales-orders')
@@ -189,15 +191,18 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
 
-    await tenantPrisma.invoice.update({
-      where: { id: invoiceRes.body.id },
-      data: { date: invoiceDate },
-    });
-
     const finalized = await request(app.getHttpServer())
       .put(`/api/sales/invoices/${invoiceRes.body.id}/finalize`)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
+
+    if (invoiceDate) {
+      await backdateIssuedInvoice(
+        tenantPrisma,
+        invoiceRes.body.id,
+        invoiceDate.toISOString().slice(0, 10),
+      );
+    }
 
     return finalized.body;
   }
@@ -453,7 +458,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       201,
     );
 
-    expect(first.body.creditNumber).toMatch(/^CN-2026-\d{4}$/);
+    expect(first.body.creditNumber).toMatch(/^GS-2026-\d{4}$/);
 
     const replay = await finalizeCredit(draft.body.id, 'cn-finalize-1').expect(
       201,
@@ -752,7 +757,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T23:59:59.999Z'));
+    await seedTenantLockDate(
+      tenantPrisma,
+      tenant.tenantId,
+      new Date('2026-09-21T23:59:59.999Z'),
+    );
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -778,7 +787,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
   it('AUT-1068: rejects creating a credit note on date-only lock_date (UTC midnight) with FISCAL_PERIOD_LOCKED', async () => {
     const invoice = await finalizeSalesInvoice();
 
-    await seedTenantLockDate(tenantPrisma, tenant.tenantId, new Date('2026-09-21T00:00:00.000Z'));
+    await seedTenantLockDate(
+      tenantPrisma,
+      tenant.tenantId,
+      new Date('2026-09-21T00:00:00.000Z'),
+    );
 
     try {
       const locked = await createDraftCredit(invoice.id, {
@@ -1370,19 +1383,29 @@ describe('Legal invoicing credit notes (e2e)', () => {
       expect(draft.body.totalTax).toBe('50.00');
       expect(draft.body.totalGross).toBe('300.00');
 
-      const finalized = await finalizeCredit(draft.body.id, 'aut-2943-full').expect(201);
+      const finalized = await finalizeCredit(
+        draft.body.id,
+        'aut-2943-full',
+      ).expect(201);
       expect(finalized.body.totalGross).toBe('300.00');
       const negativeLine = finalized.body.items.find(
         (item: { originalInvoiceItemId: string }) =>
           item.originalInvoiceItemId === invoice.items[1].id,
       );
-      expect(negativeLine.snapshot).toMatchObject({ net: '-50.00', gross: '-60.00' });
+      expect(negativeLine.snapshot).toMatchObject({
+        net: '-50.00',
+        gross: '-60.00',
+      });
       const stored = await tenantPrisma.creditNote.findFirstOrThrow({
         where: { id: draft.body.id },
       });
       expect(
-        (stored.snapshot as { total_gross: string; tax_breakdown: { net: string }[] })
-          .total_gross,
+        (
+          stored.snapshot as {
+            total_gross: string;
+            tax_breakdown: { net: string }[];
+          }
+        ).total_gross,
       ).toBe('300.00');
 
       const again = await createDraftCredit(invoice.id, {
@@ -1451,16 +1474,23 @@ describe('Legal invoicing credit notes (e2e)', () => {
         lines: [{ originalItemId: invoice.items[0].id, netAmount: '100.00' }],
       }).expect(201);
       expect(reduction.body.totalGross).toBe('120.00');
-      const first = await finalizeCredit(reduction.body.id, 'aut-2943-red').expect(201);
+      const first = await finalizeCredit(
+        reduction.body.id,
+        'aut-2943-red',
+      ).expect(201);
 
       const rest = await createDraftCredit(invoice.id, {
         date: '2026-09-22',
         reason: 'Rest',
         mode: 'FULL',
       }).expect(201);
-      const closed = await finalizeCredit(rest.body.id, 'aut-2943-rest').expect(201);
+      const closed = await finalizeCredit(rest.body.id, 'aut-2943-rest').expect(
+        201,
+      );
       expect(
-        (Number(first.body.totalGross) + Number(closed.body.totalGross)).toFixed(2),
+        (
+          Number(first.body.totalGross) + Number(closed.body.totalGross)
+        ).toFixed(2),
       ).toBe('300.00');
 
       await createDraftCredit(invoice.id, {
@@ -1514,8 +1544,20 @@ describe('Legal invoicing credit notes (e2e)', () => {
               { ...items[1], tax_rate: '10.00', tax: '-5.00', gross: '-55.00' },
             ],
             tax_breakdown: [
-              { ...bucket, rate: '10.00', net: '-50.00', tax: '-5.00', gross: '-55.00' },
-              { ...bucket, rate: '20.00', net: '300.00', tax: '60.00', gross: '360.00' },
+              {
+                ...bucket,
+                rate: '10.00',
+                net: '-50.00',
+                tax: '-5.00',
+                gross: '-55.00',
+              },
+              {
+                ...bucket,
+                rate: '20.00',
+                net: '300.00',
+                tax: '60.00',
+                gross: '360.00',
+              },
             ],
             total_tax: '55.00',
             total_gross: '305.00',
@@ -1548,7 +1590,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
       }).expect(201);
       await finalizeCredit(other.body.id, 'aut-2943-other').expect(201);
 
-      const blocked = await finalizeCredit(draft.body.id, 'aut-2943-late').expect(409);
+      const blocked = await finalizeCredit(
+        draft.body.id,
+        'aut-2943-late',
+      ).expect(409);
       expect(blocked.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
       const stored = await tenantPrisma.creditNote.findFirstOrThrow({
         where: { id: draft.body.id },
@@ -1852,7 +1897,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
   it('AUT-1068 S1-S3: uses Europe/Vienna calendar for invoice snapshot, CN number year, CN snapshot and CN API at 2027-01-01 00:30 Vienna', async () => {
     const viennaNewYearInstant = new Date('2026-12-31T23:30:00.000Z');
-    const invoice = await finalizeSalesInvoice(2, 50, 1, viennaNewYearInstant);
+    // Issued at that instant: the invoice day is the Vienna day of issuing.
+    const invoice = await withClock(viennaNewYearInstant, () =>
+      finalizeSalesInvoice(2, 50, 1, null),
+    );
 
     const storedInvoice = await tenantPrisma.invoice.findFirstOrThrow({
       where: { id: invoice.id },
@@ -1903,7 +1951,7 @@ describe('Legal invoicing credit notes (e2e)', () => {
       finalizeCredit(draft.body.id, 'aut-1068-midnight-1').expect(201),
     );
 
-    expect(finalized.body.creditNumber).toMatch(/^CN-2027-\d{4}$/);
+    expect(finalized.body.creditNumber).toMatch(/^GS-2027-\d{4}$/);
     expect(finalized.body.date).toBe('2027-01-01');
 
     const readBack = await request(app.getHttpServer())
@@ -1960,8 +2008,8 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .sort();
     expect(new Set(numbers).size).toBe(5);
     const seqValues = numbers.map((num) => {
-      expect(num).toMatch(/^CN-2027-\d{4}$/);
-      return Number(num.slice('CN-2027-'.length));
+      expect(num).toMatch(/^GS-2027-\d{4}$/);
+      return Number(num.slice('GS-2027-'.length));
     });
     for (let i = 1; i < seqValues.length; i += 1) {
       expect(seqValues[i]).toBe(seqValues[i - 1] + 1);

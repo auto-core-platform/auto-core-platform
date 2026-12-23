@@ -4,7 +4,7 @@ import { expectNoPageScroll } from './utils/phone-layout'
 
 /**
  * AUT-1382: /hr/clock shows work, break and doctor time as h:mm per day, the running time while clocked in and a
- * hint when no break was recorded after 6 h. The totals come from the server (mocked here with the 05.12. example:
+ * hint when more than 6 h of work come with less than 30 minutes of break (AUT-3009). The totals come from the server (mocked here with the 05.12. example:
  * 07:20-12:00 and 12:30-17:00 = 9:10 h work, 0:30 h break).
  */
 const ZONE = 'Europe/Vienna'
@@ -44,6 +44,7 @@ async function mockHr(page: Page, options: MockOptions) {
     route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: options.own })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json(options.events ?? [])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => {
     const url = new URL(route.request().url())
@@ -73,11 +74,30 @@ for (const viewport of [
 
       await expect(page.getByTestId('summary-running').first()).toContainText('Läuft seit')
       await expect(page.getByTestId('summary-running').first()).toContainText('6:40 h')
-      await expect(page.getByTestId('summary-break-missing').first()).toContainText('Keine Pause nach 6 h erfasst.')
+      await expect(page.getByTestId('summary-break-missing').first()).toContainText('Pause zu kurz: 0:00 von 0:30 h')
       await revealCentered(page.getByTestId('attendance-day-summary').first())
       await expectNoPageScroll(page)
       await testInfo.attach(`hr-clock-day-summary-running-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+
+    for (const { name, workMinutes, pauseMinutes, breakMissing, hint } of [
+      { name: 'one-minute-break', workMinutes: 600, pauseMinutes: 1, breakMissing: true, hint: 'Pause zu kurz: 0:01 von 0:30 h' },
+      { name: 'break-29-minutes', workMinutes: 600, pauseMinutes: 29, breakMissing: true, hint: 'Pause zu kurz: 0:29 von 0:30 h' },
+      { name: 'break-30-minutes', workMinutes: 600, pauseMinutes: 30, breakMissing: false, hint: null },
+      { name: 'exactly-six-hours', workMinutes: 360, pauseMinutes: 0, breakMissing: false, hint: null },
+    ]) {
+      test(`WHEN the day has ${workMinutes} work and ${pauseMinutes} break minutes THEN ${hint ? 'the short-break hint shows' : 'no hint shows'} (AUT-3009)`, async ({ page }, testInfo) => {
+        const day: Summary = { workMinutes, pauseMinutes, doctorMinutes: 0, runningSince: null, breakMissing }
+        await mockHr(page, { own: day, manager: day })
+        await new AutoCorePage(page, '').navigate('/hr/clock')
+
+        await expect(page.getByTestId('summary-work').first()).toContainText(workMinutes === 600 ? '10:00 h' : '6:00 h')
+        if (hint) await expect(page.getByTestId('summary-break-missing').first()).toHaveText(hint)
+        else await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
+        await revealCentered(page.getByTestId('attendance-day-summary').first())
+        await testInfo.attach(`hr-clock-day-summary-${name}-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
 
     test('WHEN a day has no events THEN all totals are 0:00 h and no hint shows', async ({ page }, testInfo) => {
       await mockHr(page, { own: emptyDay, manager: emptyDay })

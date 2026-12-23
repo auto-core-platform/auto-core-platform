@@ -36,6 +36,7 @@ const {
 }))
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null }) }))
@@ -421,7 +422,7 @@ describe('VehicleSalePage buyer and Gewährleistung fields', () => {
     })
     renderSalePage()
 
-    expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue(12500)
+    expect(screen.getByLabelText(sale.salePriceGross)).toHaveValue('12.500,00')
     expect(screen.getByLabelText(sale.contractDate)).toHaveValue('30.09.2026')
     expect(screen.getByLabelText(sale.handoverDate)).toHaveValue('02.10.2026')
     expect(screen.getByLabelText(sale.warranty.note)).toHaveValue('Ohne Batterie')

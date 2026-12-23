@@ -128,7 +128,7 @@ Architecture: [ADR-0021](../../01-ADR/2026-08-28-vehicle-intelligence-catalog-pr
 - As a **service advisor**, I want to **be told when OEM is down or empty** so that **I know aftermarket results are not OEM**.
 - As a **service advisor**, I want to **add an external part to the job** so that **ACP creates a catalog SKU without fake stock**.
 - As a **service advisor**, I want to **add OEM/Haynes labor with target AW billed at a configured Labor Master rate** so that **the line has a real `quantity` and `unit_price`**.
-- As a **parts clerk**, I want to **see workshop shortages, one order or all orders** so that **I can build a requisition sheet per vehicle make**.
+- As a **parts clerk**, I want to **see workshop shortages, one order or all orders** so that **I can build a requisition sheet per vehicle make and order all sheets of one vendor on one purchase order**.
 - As a **parts clerk**, I want **each reserved unit owned by one workshop line and one PO line** so that **a partial delivery goes to exactly one job tote**.
 - As a **parts clerk**, I want **one workshop line to split across shelf + several PO lines** so that **partial stock and backorders still reserve the right units**.
 - As an **admin**, I want to **map many vehicle makes to one OEM concern** so that **Citroën and Opel use Stellantis, not silent aftermarket**.
@@ -354,6 +354,8 @@ PartsReservation 1 ── 1 PurchaseOrderItem     // M3 lock: never N reservatio
 
 `PartsRequisition`: `tenant_id`, `vehicle_make_brand_id`, `status` (`DRAFT` \| `ORDERED` \| `COMPLETED` \| `CANCELLED`). Clerk sheet is still **per vehicle make** (Peugeot sheet ≠ Citroën sheet), while OEM *search* uses the shared Stellantis concern.
 
+**Ordering bundles across makes (product decision 2026-12-19, AUT-2781):** `POST /api/parts-requisitions/order` accepts lines of any vehicle make, raises one sheet per make and puts every slice on **one** `PurchaseOrder` of the vendor, in one transaction. With `purchaseOrderId` the slices are appended to an open `DRAFT` of the same vendor and active site (409 once it is no longer a draft, 422 for another vendor). The queue groups by vendor by default; the proposal is the vendor last ordered from at the site, then a `VendorArticle` listing, then the vendor carrying most of the open article brands. The per-make view stays available.
+
 Same SKU on the printed PO may appear as two lines (job A, job B). That is intentional so a partial delivery cannot be ambiguous.
 
 **Clerk-confirmed PO cost (M3):** `PurchaseOrderItem.unit_cost` stays **required** (`schema.prisma`). Nullable JIT `CatalogItem.cost_price` / `cost_price_est` is not a source that can be written as 0.
@@ -557,7 +559,7 @@ CANCELLED → * (none)
 
 Partial receive: increment `quantity_received` and `quantity_staged`; stay `ORDERED` until `quantity_received >= quantity`, then `STAGED`. No `RECEIVED` status.
 
-**Receive vs released:** look up the reservation by `purchase_order_item_id`. If `status = CANCELLED` or `detached_at` is set → free-stock path (`locationId` required). If still allocated → tote-transfer to the job (`quantity_staged += qty`).
+**Receive vs released:** look up the reservation by `purchase_order_item_id`. If `status = CANCELLED` or `detached_at` is set → free-stock path (`locationId` optional; without it the chosen warehouse's general bin, AUT-3284). If still allocated → tote-transfer to the job (`quantity_staged += qty`).
 
 ### Requisition header
 
@@ -695,11 +697,12 @@ TECH cannot add billable catalog lines (ADR-0014).
 |--------|-------|-------------|
 | GET | `/api/parts-requisitions/shortages` | Queue: one order or all open orders |
 | POST | `/api/parts-requisitions` | Create/update make-sheet from selected shortages |
+| POST | `/api/parts-requisitions/order` | Sheets per make plus **one** purchase order (or an open draft via `purchaseOrderId`) in one transaction. |
 | POST | `/api/parts-requisitions/:id/create-purchase-order` | **One `PurchaseOrderItem` per reservation.** Body: clerk-confirmed `unitCost` per slice (JSON number `>= 0`, max 2 decimals; **400** if `""` / null / omitted / negative / over-precision; never `@Type(() => Number)`). |
 | POST | `/api/parts-reservations` | On-hand slice: allocate location, increment `quantity_reserved` via ATP |
 | POST | `/api/parts-reservations/:id/release` | Body: `returnLocationId` required when `quantity_staged > 0`. Returns tote **staged** qty only. |
 
-Goods receipt keeps `ReceiveItemDto` (`itemId` = `purchase_order_item.id`, `quantity` as decimal 0.001–…, optional `locationId`). Allocated item (reservation 1:1, not cancelled, `detached_at` null): ignore `locationId` for the free bin — tote-transfer to the job. Released item (`detached_at` set / status `CANCELLED`): `locationId` **required**, `PURCHASE_RECEIPT` into that warehouse bin as free stock. Ledger type: **`PURCHASE_RECEIPT`**. `quantity` must accept `1.5` (see Quantity API boundary).
+Goods receipt keeps `ReceiveItemDto` (`itemId` = `purchase_order_item.id`, `quantity` as decimal 0.001–…, optional `locationId`). Allocated item (reservation 1:1, not cancelled, `detached_at` null): ignore `locationId` for the free bin — tote-transfer to the job. Released item (`detached_at` set / status `CANCELLED`): `locationId` optional (defaults to the general bin of the target warehouse, AUT-3284), `PURCHASE_RECEIPT` into that bin as free stock. Ledger type: **`PURCHASE_RECEIPT`**. `quantity` must accept `1.5` (see Quantity API boundary).
 
 ### Settings
 

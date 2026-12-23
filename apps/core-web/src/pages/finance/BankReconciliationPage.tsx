@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
 import { formatCurrency } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { BankAccountingButton, BankAccountingSheet, useBankAccountingSheet } from '@/components/finance/BankAccountingSheet'
@@ -49,7 +50,7 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
   const { t } = useTranslation('finance')
   if (!summary) return null
   return (
-    <p className="mb-4 text-sm font-medium" data-testid="bank-open-summary">
+    <p className="text-sm font-medium lg:mb-4" data-testid="bank-open-summary">
       {t('bankReconciliation.openSummary', {
         count: summary.unmatchedCount,
         amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
@@ -58,21 +59,50 @@ function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined 
   )
 }
 
+/**
+ * Wide: the toolbar stays above the tabs. Phone and tablet: tabs come first, then the open sum and the
+ * toolbar, with smaller gaps so transactions start higher up.
+ */
+function pageLayout(
+  compact: boolean,
+  toolbar: React.ReactNode,
+  { status, summary, periodReversed }: CompactIntroProps,
+) {
+  if (!compact) {
+    return { page: 'space-y-6', header: 'mb-0', content: 'mt-6', aboveTabs: toolbar, belowTabs: null }
+  }
+  const belowTabs = (
+    <div className="mt-3 space-y-3">
+      {status === 'UNMATCHED' && !periodReversed ? <OpenSummary summary={summary} /> : null}
+      {toolbar}
+    </div>
+  )
+  return { page: 'space-y-3', header: 'mb-3', content: 'mt-3', aboveTabs: null, belowTabs }
+}
+
+type CompactIntroProps = {
+  status: BankTransactionStatus
+  summary: BankTransactionSummary | undefined
+  periodReversed: boolean
+}
+
 type IgnoredKindProps = React.ComponentProps<typeof IgnoredKindFilter>
 
 /** Open sum above the Offen list, kind switch above the Ignoriert list. */
 function TabIntro({
   status,
   summary,
+  summaryShownAbove,
   ignoredKind,
   onIgnoredKindChange,
 }: {
   status: BankTransactionStatus
   summary: BankTransactionSummary | undefined
+  summaryShownAbove: boolean
   ignoredKind: IgnoredKindProps['value']
   onIgnoredKindChange: IgnoredKindProps['onChange']
 }) {
-  if (status === 'UNMATCHED') return <OpenSummary summary={summary} />
+  if (status === 'UNMATCHED') return summaryShownAbove ? null : <OpenSummary summary={summary} />
   if (status === 'IGNORED') return <IgnoredKindFilter value={ignoredKind} onChange={onIgnoredKindChange} />
   return null
 }
@@ -84,7 +114,7 @@ function StatusTabs({ summary }: { summary: BankTransactionSummary | undefined }
       {STATUS_TABS.map((status) => {
         const count = tabCount(summary, status)
         return (
-          <TabsTrigger key={status} value={status} className="max-sm:min-h-11">
+          <TabsTrigger key={status} value={status} className="max-lg:min-h-11">
             {t(TAB_LABEL_KEYS[status])}
             {count === null ? null : <span className="ml-1.5 tabular-nums text-muted-foreground">{count}</span>}
           </TabsTrigger>
@@ -113,10 +143,35 @@ export default function BankReconciliationPage() {
     review.suggestionsQuery.isLoading || (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
   const referencedInvoices = review.suggestionsQuery.data?.referencedInvoices ?? []
 
+  const toolbar = (
+    <>
+      <BankImportStatus collapsible={compact} />
+      <BankTransactionFilterBar
+        collapsible={compact}
+        search={review.filterState.searchDraft}
+        onSearchChange={review.filterState.setSearchDraft}
+        period={review.filterState.filters}
+        onPeriodChange={review.filterState.setPeriod}
+        hasFilters={review.filterState.hasFilters}
+        periodReversed={review.filterState.periodReversed}
+        onClear={review.filterState.clear}
+        accounts={accountIbans}
+        account={review.filterState.filters.iban}
+        onAccountChange={review.filterState.setIban}
+      />
+    </>
+  )
+
+  const layout = pageLayout(compact, toolbar, {
+    status: review.statusFilter,
+    summary: review.summary,
+    periodReversed: review.filterState.periodReversed,
+  })
+
   return (
-    <div className="space-y-6 pb-20 sm:pb-0">
+    <div className={cn('pb-20 sm:pb-0', layout.page)}>
       <PageHeader
-        className="mb-0"
+        className={layout.header}
         title={t('bankReconciliation.title')}
         actions={
           <>
@@ -139,7 +194,7 @@ export default function BankReconciliationPage() {
             <BankAccountingButton enabled={accounting.canExport} summary={review.summary} onOpen={accounting.openAccounting} />
             <Button
               variant="outline"
-              className="max-sm:min-h-11"
+              className="max-lg:min-h-11"
               data-action-id={ENTITY_ACTION_IDS.bankStatementUpload}
               disabled={review.isUploading}
               onClick={triggerUpload}
@@ -160,33 +215,23 @@ export default function BankReconciliationPage() {
         }
       />
 
-      <BankImportStatus />
-      <BankTransactionFilterBar
-        search={review.filterState.searchDraft}
-        onSearchChange={review.filterState.setSearchDraft}
-        period={review.filterState.filters}
-        onPeriodChange={review.filterState.setPeriod}
-        hasFilters={review.filterState.hasFilters}
-        periodReversed={review.filterState.periodReversed}
-        onClear={review.filterState.clear}
-        accounts={accountIbans}
-        account={review.filterState.filters.iban}
-        onAccountChange={review.filterState.setIban}
-      />
+      {layout.aboveTabs}
 
       <Tabs
         value={review.statusFilter}
         onValueChange={(value) => review.setStatusFilter(value as BankTransactionStatus)}
       >
         <StatusTabs summary={review.summary} />
+        {layout.belowTabs}
 
         {STATUS_TABS.map((status) => (
-          <TabsContent key={status} value={status} className="mt-6">
+          <TabsContent key={status} value={status} className={layout.content}>
             {review.statusFilter === status && !review.filterState.periodReversed ? (
               <>
               <TabIntro
                 status={status}
                 summary={review.summary}
+                summaryShownAbove={compact}
                 ignoredKind={review.ignoredKind}
                 onIgnoredKindChange={review.setIgnoredKind}
               />
@@ -234,6 +279,7 @@ export default function BankReconciliationPage() {
                     availableAmount={review.availableAmount}
                     manual={review.manual}
                     canConfirm={review.canConfirm}
+                    tiedCount={review.tiedCount}
                     onConfirm={() => void review.handleConfirm()}
                     onIgnore={review.requestIgnore}
                     onRequestUndo={review.requestUndoConfirmation}

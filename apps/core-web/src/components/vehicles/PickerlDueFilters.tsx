@@ -54,7 +54,7 @@ export function PickerlDueFilters({
   const { t } = useTranslation('vehicles')
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap gap-3" data-list-filter>
       <Select
         value={window ? String(window) : WINDOW_ALL}
         onValueChange={(value) => {

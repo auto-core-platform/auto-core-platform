@@ -44,7 +44,9 @@ export type RealtimeEntityType =
   | "SITE"
   | "CUSTOMER_NOTE"
   | "SIGNATURE_REQUEST"
-  | "ESTIMATE";
+  | "ESTIMATE"
+  | "LEGACY_OPEN_ITEM_SNAPSHOT"
+  | "WORKSHOP_CAPACITY";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 
@@ -55,16 +57,22 @@ export interface EntityUpdatedPayload {
   entityId?: string;
   bulk?: boolean;
   siteId?: string;
+  /** Balance day of a published legacy open items snapshot (AUT-2985). */
+  asOf?: string;
   timestamp: string;
 }
 
 export interface ClaimsUpdatedPayload {
   reason: "membership-updated";
+  /** Set when the user switched tenant (AUT-3221). */
+  activeTenantId?: string;
   timestamp: string;
 }
 
 export interface SiteContextUpdatedPayload {
   siteId: string | null;
+  /** Set when the event comes from a tenant change, not from a site switch (AUT-3221). */
+  switchedTenantId?: string;
   timestamp: string;
 }
 

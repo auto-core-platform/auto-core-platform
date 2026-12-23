@@ -13,6 +13,7 @@ import {
   StockAdjustmentValueSource,
 } from '@prisma/client';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
+import { chunkArray } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
@@ -488,15 +489,21 @@ export class LedgerService {
       };
     });
 
-    const created = await tx.inventoryTransaction.createManyAndReturn({
-      data: transactionsData,
-      select: { id: true, seq: true },
-    });
     const maxSeqByIndex = new Map<number, bigint>();
-    created.forEach((row, index) => {
-      maxSeqByIndex.set(index, row.seq);
-    });
-    return { maxSeqByIndex, ids: created.map((row) => row.id) };
+    const ids: string[] = [];
+    for (const chunk of chunkArray(transactionsData, 1_500)) {
+      const created = await tx.inventoryTransaction.createManyAndReturn({
+        data: chunk,
+        select: { id: true, seq: true },
+      });
+      // `ids` grows in `paramsArray` order, so its length is the chunk offset.
+      const offset = ids.length;
+      created.forEach((row, idx) => {
+        maxSeqByIndex.set(offset + idx, row.seq);
+        ids.push(row.id);
+      });
+    }
+    return { maxSeqByIndex, ids };
   }
 
   /**

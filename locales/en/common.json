@@ -15,9 +15,17 @@
     "open": "Open",
     "retry": "Try again"
   },
+  "discardChanges": {
+    "title": "Discard input?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
   "peek": {
     "openInFull": "Open",
     "moreActions": "More actions"
+  },
+  "invoiceNumber": {
+    "openSettings": "Open number series"
   },
   "documentSave": {
     "saving": "Saving…",
@@ -26,7 +34,10 @@
     "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection.",
     "invalidFields": "Invalid input: {{fields}}",
-    "conflict": "Changed in the meantime – please reload."
+    "conflict": "Changed in the meantime – please reload.",
+    "leaveError": "Change not saved",
+    "leaveInvalid": "Invalid input not saved",
+    "leaveBack": "Back to entry"
   },
   "appVersion": {
     "available": "New version available",
@@ -114,6 +125,10 @@
       "countUnavailable": "Count unavailable"
     }
   },
+  "siteScope": {
+    "all": "All sites",
+    "mine": "My sites"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
@@ -138,9 +153,13 @@
     "nameSearch": "Search “{{term}}”",
     "widgetDuplicateHint": "This widget is already on the dashboard",
     "widgetDuplicateLink": "Open dashboard",
+    "widgetLimitReached": "{{current}} of {{max}} widgets. Remove one first.",
+    "widgetSaving": "Saving widget…",
     "groupByRequired": "Select a Group By field.",
     "sumColumnRequired": "Select a column to sum.",
     "widgetAdded": "Widget added to dashboard.",
+    "widgetAddedToast": "Widget added",
+    "widgetPositionName": "{{name}} (position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -149,6 +168,8 @@
       "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "dueOn": "due {{date}}",
+    "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "editWidgetTitle": "Edit widget",
@@ -173,6 +194,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
@@ -345,6 +368,10 @@
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
     "mechanicBadge": "Mechanic",
+    "mechanicNotices": {
+      "newWork": "New work: {{title}}",
+      "partsReady": "Parts are ready: {{title}}"
+    },
     "loading": "Loading…",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
@@ -494,6 +521,7 @@
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
     "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "nonexistent": "Date does not exist",
     "outOfRange": "The date is outside the allowed range.",
     "previousDay": "Previous day",
     "nextDay": "Next day",
@@ -553,6 +581,7 @@
       "calculateFailed": "NoVA calculation failed"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Legal entity could not be saved",
       "createFailed": "Failed to create bill",
       "postFailed": "Purchase bill could not be posted",
       "updateFailed": "Failed to save bill",
@@ -573,7 +602,9 @@
       "sendFailed": "Purchase order could not be e-mailed",
       "pdfFailed": "Purchase order PDF could not be loaded",
       "updateDeliveryFailed": "Failed to save the delivery date",
-      "cancelFailed": "Failed to cancel PO"
+      "cancelFailed": "Failed to cancel PO",
+      "reverseReceiptFailed": "The goods receipt could not be reversed",
+      "correctReceiptFailed": "The receipt could not be updated"
     },
     "sales": {
       "fetchInvoiceFailed": "Failed to fetch invoice",
@@ -664,6 +695,10 @@
     "booleanNo": "No",
     "saved": "Saved",
     "saveFailed": "Failed to save.",
+    "number": {
+      "invalid": "{{field}}: Enter a number, e.g. 1,200 or 12.5.",
+      "ambiguous": "{{field}}: {{grouped}} or {{decimal}}? Type it that way."
+    },
     "list": {
       "apply": "Apply",
       "operator": "Comparison for {{field}}",
@@ -672,7 +707,8 @@
       "any": "Any",
       "from": "From",
       "to": "To"
-    }
+    },
+    "retiredOption": "{{value}} (no longer selectable)"
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",
@@ -739,5 +775,9 @@
     "overdueOne": "1 day ago",
     "overdue": "{{count}} days ago",
     "expired": "expired"
+  },
+  "inputErrors": {
+    "amount": "Invalid amount, e.g. 1.200,50",
+    "integer": "Enter a whole number."
   }
 }

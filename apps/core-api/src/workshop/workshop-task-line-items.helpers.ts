@@ -26,6 +26,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from './workshop-line-item-type.helpers.js';
+import { auditChosenLaborTimes } from './workshop-labor-time-audit.js';
 
 export interface DeleteLineItemsContext {
   tx: Prisma.TransactionClient;
@@ -154,9 +155,10 @@ export async function incrementTaskLineItemsVersion(
     data: { line_items_version: { increment: 1 } },
   });
   if (versionUpdate.count !== 1) {
-    throw new ConflictException(
-      'Workshop task line items changed; please reload and retry',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
+      message: 'Workshop task line items changed; please reload and retry',
+    });
   }
 }
 
@@ -376,6 +378,7 @@ function assertSingleLineDemand(
   requestedQuantity: Prisma.Decimal,
   reservationHistory: LineReservationSummary[],
   activeStatuses: Set<PartsReservationStatus>,
+  options?: { isDeleted?: boolean; returnLocationId?: string },
 ): void {
   const lineReservations = reservationHistory.filter(
     (reservation) => reservation.workshop_task_line_item_id === lineId,
@@ -385,6 +388,20 @@ function assertSingleLineDemand(
       sum.add(new Prisma.Decimal(reservation.quantity_consumed)),
     new Prisma.Decimal(0),
   );
+  if (requestedQuantity.lessThan(consumedQuantity)) {
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+      message:
+        'Consumed parts must have their issue undone before reducing quantity or removing the line',
+    });
+  }
+  if (
+    options?.isDeleted &&
+    options?.returnLocationId &&
+    consumedQuantity.eq(0)
+  ) {
+    return;
+  }
   const activeCommitment = calculateLineActiveCommitment(
     lineReservations,
     activeStatuses,
@@ -398,9 +415,11 @@ function assertSingleLineDemand(
   );
 
   if (requestedQuantity.lessThan(minimumQuantity)) {
-    throw new ConflictException(
-      'Workshop line quantity cannot be reduced below allocated or consumed demand',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+      message:
+        'Workshop line quantity cannot be reduced below allocated or consumed demand',
+    });
   }
 }
 
@@ -428,6 +447,10 @@ export function assertLineQuantityDemand(
       requestedQuantity,
       reservationHistory,
       activeStatuses,
+      {
+        isDeleted: !submittedQuantities.has(line.id),
+        returnLocationId: dto.returnLocationId,
+      },
     );
   }
 }
@@ -566,6 +589,21 @@ function workshopLinePrice(
   };
 }
 
+/** AUT-4368: only what was sent is written; a new line without a rate is prefilled by the database. */
+function lineTaxFields(item: SubmittedLineItem) {
+  const reason = item.taxReason?.trim() || null;
+  return {
+    ...(item.taxRate === undefined
+      ? {}
+      : { tax_rate: new Prisma.Decimal(item.taxRate) }),
+    ...(item.taxRate !== undefined && item.taxRate !== 0
+      ? { tax_reason: null }
+      : item.taxReason === undefined
+        ? {}
+        : { tax_reason: reason }),
+  };
+}
+
 export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
@@ -593,8 +631,10 @@ export function buildNewTaskLineItemRecord(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item),
+    ...lineTaxFields(item),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
+    standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
     cost_bearer: item.costBearer ?? null,
@@ -626,6 +666,7 @@ export async function createNewTaskLineItems(
     ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });
+  await auditChosenLaborTimes(tx, tenantId, newItems, records);
   return records.map((record) => ({
     id: record.id as string,
     type: record.type,
@@ -681,10 +722,13 @@ export function computePartItemExecutionStatus(
   if (consumed.gte(new Prisma.Decimal(requestedQty))) {
     return WorkshopPartLineExecutionStatus.CONSUMED;
   }
-  const hasStaged = lineReservations.some((reservation) =>
-    new Prisma.Decimal(reservation.quantity_staged).gt(0),
+  const staged = lineReservations.reduce(
+    (sum, reservation) =>
+      sum.add(new Prisma.Decimal(reservation.quantity_staged)),
+    new Prisma.Decimal(0),
   );
-  if (hasStaged) {
+  // A raised quantity leaves a rest to pick, so the line is open again (AUT-4076).
+  if (staged.gt(0) && consumed.add(staged).gte(requestedQty)) {
     return WorkshopPartLineExecutionStatus.STAGED;
   }
   return WorkshopPartLineExecutionStatus.PENDING_PICK;
@@ -756,6 +800,7 @@ export function buildExistingLineItemUpdateData(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item, previousPrice),
+    ...lineTaxFields(item),
   };
   assignLaborLineFields(data, item);
   assignCostBearerLineFields(data, item);

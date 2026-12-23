@@ -26,6 +26,7 @@ import {
  */
 const fixtureClocks = [
   Date.UTC(2026, 11, 9, 12),
+  Date.UTC(2027, 0, 1, 12),
   Date.UTC(2027, 3, 15, 12),
   Date.UTC(2027, 7, 10, 12),
   Date.UTC(2028, 0, 31, 12),
@@ -73,6 +74,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     }[] = [],
     role: 'CUSTOMER' | 'USED' = 'CUSTOMER',
     forTenant = tenantId,
+    annual = false,
   ) {
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -83,6 +85,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
         plate,
         inventory_role: role,
         first_registration_date: firstRegistration,
+        pickerl_annual: annual,
       },
     });
     for (const record of records) {
@@ -221,6 +224,39 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
       for (const [index, first] of firstRegistrations.entries()) {
         await createVehicle(`P-NEW-${index}`, first);
       }
+      // AUT-3664: annual vehicles, with and without records, on both sides of the 12-month OVERDUE limit.
+      const createAnnual = (
+        plate: string,
+        first: Date | null,
+        records: Parameters<typeof createVehicle>[2] = [],
+      ) => createVehicle(plate, first, records, 'CUSTOMER', tenantId, true);
+      const annualRegistrations = [
+        day(2015, 5),
+        day(2025, 12, 5),
+        day(2026, 3),
+        day(2026, 7),
+        day(2027, 1),
+        null,
+      ];
+      for (const [index, first] of annualRegistrations.entries()) {
+        await createAnnual(`P-ANNUAL-NEW-${index}`, first);
+      }
+      for (const [year, month] of [
+        [2026, 11],
+        [2027, 3],
+        [2027, 8],
+        [2028, 2],
+      ]) {
+        await createAnnual(`P-ANNUAL-R${year}-${month}`, day(2019, 6), [
+          { on: day(2024, 1), year, month },
+        ]);
+      }
+      // Forced UNKNOWN keeps its due month when it was due within the last year.
+      await createAnnual('P-ANNUAL-AMBIG', day(2019, 6), [
+        { on: day(2024, 1), year: 2026, month: 12 },
+        { on: day(2024, 1), year: 2027, month: 12 },
+      ]);
+
       // Latest record wins over an older, later-expiring one.
       await createVehicle('P-LATEST', day(2019, 6), [
         { on: day(2022, 1), year: 2030, month: 1 },
@@ -572,6 +608,36 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
     expect(created.before.pickerl_due_idx_kfg42).toBe(2022 * 12 + 5 + 48);
     expect(created.after.pickerl_due_idx_legacy).toBe(2023 * 12 + 2 + 36);
     expect(created.after.pickerl_record_month_idx).toBeNull();
+  });
+
+  it('persists a one-year due month for annual vehicles and follows the flag (AUT-3664 trigger)', async () => {
+    const months = await runWithTenantContext(tenantId, async () => {
+      const vehicle = await createVehicle(
+        'P-ANNUAL-TOGGLE',
+        new Date(Date.UTC(2025, 11, 5)),
+      );
+      const read = () =>
+        prisma.vehicle.findFirstOrThrow({
+          where: { tenant_id: tenantId, id: vehicle.id },
+        });
+      const setAnnual = (pickerl_annual: boolean) =>
+        prisma.vehicle.update({
+          where: { id: vehicle.id },
+          data: { pickerl_annual },
+        });
+      await setAnnual(true);
+      const on = await read();
+      await setAnnual(false);
+      const off = await read();
+      await prisma.vehicle.delete({ where: { id: vehicle.id } });
+      return { on, off };
+    });
+
+    const december2025 = 2025 * 12 + 11;
+    expect(months.on.pickerl_due_idx_legacy).toBe(december2025 + 12);
+    expect(months.on.pickerl_due_idx_kfg42).toBe(december2025 + 12);
+    expect(months.off.pickerl_due_idx_legacy).toBe(december2025 + 36);
+    expect(months.off.pickerl_due_idx_kfg42).toBe(december2025 + 48);
   });
 
   it('flags the vehicle while an exchange conflict is open and clears it when resolved (trigger)', async () => {

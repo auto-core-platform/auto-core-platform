@@ -42,7 +42,12 @@ describe('releaseActiveOrderReservations', () => {
           workshop_task: { workshop_order_id: 'wo-1' },
         },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        quantity_staged: true,
+        location_id: true,
+        workshop_task_line_item: { select: { catalog_item_id: true } },
+      },
     });
     expect(partsRequisitionService.releaseReservation).toHaveBeenNthCalledWith(
       1,
@@ -90,6 +95,44 @@ describe('releaseActiveOrderReservations', () => {
     });
 
     expect(partsRequisitionService.releaseReservation).not.toHaveBeenCalled();
+  });
+
+  it('returns staged reservations to their active origin bin when no override is passed (site retarget)', async () => {
+    const tx = {
+      partsReservation: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'r-staged',
+            quantity_staged: 2,
+            location_id: 'bin-origin',
+            workshop_task_line_item: { catalog_item_id: 'cat-1' },
+          },
+        ]),
+      },
+      storageLocation: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'bin-origin',
+          code: 'A-01',
+          name: 'Regal A, Fach 01',
+        }),
+      },
+    } as any;
+    const partsRequisitionService = { releaseReservation: jest.fn() };
+
+    await releaseActiveOrderReservations({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      orderId: 'wo-1',
+      returnLocationId: null,
+      partsRequisitionService,
+    });
+
+    expect(partsRequisitionService.releaseReservation).toHaveBeenCalledWith(
+      'r-staged',
+      { returnLocationId: 'bin-origin' },
+      tx,
+    );
   });
 });
 

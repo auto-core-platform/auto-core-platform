@@ -8,7 +8,7 @@ import {
 /**
  * AUT-2946: a sale undone by a full credit note takes the vehicle back into stock.
  * Rules (decided here, tested in vehicle-sale.reversal.spec.ts):
- * - only an INVOICED sale whose invoice is fully credited by FINALIZED credit notes (same rule as the margin report),
+ * - only an INVOICED sale whose invoice is fully credited by FINALIZED credit notes (net amounts),
  * - only margin-scheme stock (USED snapshot) with a known cost basis: the vehicle returns at that basis,
  * - a sale with a trade-in is blocked: the traded-in vehicle and its allowance need a manual clean-up first,
  * - blocked once the vehicle is no longer the plain customer vehicle of the buyer (resold or reassigned).

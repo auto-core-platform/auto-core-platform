@@ -18,6 +18,8 @@
     "removeAria": "Remove saved view {{name}}"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} open part line",
+    "partsDemandOpenLines_other": "{{count}} open part lines",
     "mainNavigation": "Main navigation",
     "navigatedTo": "Navigated to {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} open step",
@@ -25,7 +27,13 @@
     "bookingRequestsOpen_one": "{{count}} open booking request",
     "bookingRequestsOpen_other": "{{count}} open booking requests",
     "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
-    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon",
+    "agentSupervisionOpen_one": "{{count}} open agent entry",
+    "agentSupervisionOpen_other": "{{count}} open agent entries",
+    "agentSupervisionOpenExpiring_one": "{{count}} open agent entry, expires today",
+    "agentSupervisionOpenExpiring_other": "{{count}} open agent entries, some expire today",
+    "leavePendingRequests_one": "{{count}} open leave request",
+    "leavePendingRequests_other": "{{count}} open leave requests"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -57,6 +65,7 @@
     "iosDismiss": "Got it"
   },
   "modules": {
+    "partsDemand": "Parts demand",
     "dashboard": "Dashboard",
     "platformTenants": "Tenants",
     "agentSupervision": "Agent Supervision",
@@ -103,6 +112,7 @@
     "margin": "Open gross margin report"
   },
   "navKeywords": {
+    "partsDemand": "missing parts shortage",
     "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",
@@ -141,6 +151,18 @@
     "chooseSite": "Choose a site",
     "noSiteAvailable": "No site assigned.",
     "sitesLoadFailed": "Sites not loaded."
+  },
+  "siteSetup": {
+    "title": "Welcome, let's set up your dealership",
+    "company": "Company",
+    "site": "Site",
+    "done": "Done",
+    "createCompany": "Create company",
+    "createSite": "Create site",
+    "assignTeam": "Assign team",
+    "pending": "Your dealership is still being set up.",
+    "contact": "Please contact {{names}}.",
+    "contactFallback": "the owner or an admin"
   },
   "globalSearch": {
     "title": "Global Search",
@@ -328,6 +350,11 @@
     "backTo": "Back to {{name}}",
     "close": "Close",
     "backFailed": "Could not switch. Please reload the page.",
-    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept."
+    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept.",
+    "movedTitle": "Dealership switched",
+    "movedBody": "You now work in {{active}}. Loading discards your input.",
+    "movedBodyUnknown": "You now work in another dealership. Loading discards your input.",
+    "load": "Load {{name}}",
+    "reload": "Reload"
   }
 }

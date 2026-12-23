@@ -46,6 +46,7 @@ import {
   IncomingReceiptItem,
   ValidatedAggregatedReceiptItem,
 } from './purchase-receipt.helpers.js';
+import { isLineQuantityCovered } from '../parts-requisition/parts-requisition.helpers.js';
 import {
   lockPurchaseOrderHeader,
   lockPurchaseOrderItems,
@@ -155,7 +156,6 @@ interface FreeStockLocationParams {
   tenantId: string;
   siteId: string;
   received: IncomingReceiptItem;
-  reservation: ReceiptPoItem['parts_reservation'];
   generalBinId: string;
 }
 
@@ -216,6 +216,24 @@ function assertOverDeliveryAcceptable(
 
 function reservationOrder(reservation: ReceiptReservation) {
   return reservation.workshop_task_line_item.workshop_task.workshop_order;
+}
+
+/** The document lines, each linked to the ledger row it posted and with its over-delivery (AUT-3287). */
+function receiptDocumentLines(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  pending: PendingReceiptEntry[],
+  ledgerRowIds: string[],
+) {
+  const rowOfItem = new Map(
+    pending.map((p, index) => [p.poItemId, ledgerRowIds[index]]),
+  );
+  return validatedItems.map((item) => ({
+    poItemId: item.poItem.id,
+    quantity: item.quantity,
+    ledgerTransactionId: rowOfItem.get(item.poItem.id),
+    overAccepted: item.overDelivery === 'ACCEPT' ? item.excess : undefined,
+    rejected: item.overDelivery === 'REJECT' ? item.excess : undefined,
+  }));
 }
 
 @Injectable()
@@ -480,10 +498,7 @@ export class PurchaseReceiptService {
         tenantId,
         orderId,
         document,
-        lines: validatedItems.map((item) => ({
-          poItemId: item.poItem.id,
-          quantity: item.quantity,
-        })),
+        lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
       });
     }
 
@@ -651,7 +666,6 @@ export class PurchaseReceiptService {
         tenantId: params.tenantId,
         siteId: params.siteId,
         received: validatedItem.received,
-        reservation,
         generalBinId: params.generalBinId,
       });
       pending.push({
@@ -826,7 +840,7 @@ export class PurchaseReceiptService {
     return nextStatus;
   }
 
-  /** A line whose whole quantity is in the tote is "bereitgelegt", as after a pick (AUT-2760). */
+  /** A line whose whole quantity is in the tote or issued is "bereitgelegt", as after a pick (AUT-2760). */
   private async markLinesStaged(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -848,15 +862,13 @@ export class PurchaseReceiptService {
             detached_at: null,
             status: { not: PartsReservationStatus.CANCELLED },
           },
-          select: { quantity_staged: true },
+          select: { quantity_staged: true, quantity_consumed: true },
         },
       },
     });
     const coveredIds = lines
       .filter((line) =>
-        line.parts_reservations
-          .reduce((sum, r) => sum.add(r.quantity_staged), new Decimal(0))
-          .gte(line.quantity),
+        isLineQuantityCovered(line.quantity, line.parts_reservations),
       )
       .map((line) => line.id);
     if (coveredIds.length === 0) {
@@ -896,14 +908,6 @@ export class PurchaseReceiptService {
         });
       }
       return location.id;
-    }
-
-    if (params.reservation) {
-      throw new UnprocessableEntityException({
-        code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_LOCATION_REQUIRED,
-        message:
-          'locationId is required to receive a released purchase order item into free stock.',
-      });
     }
 
     return params.generalBinId;

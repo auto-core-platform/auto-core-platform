@@ -33,6 +33,7 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import { assertPurchaseIdentityForReceipt } from './vehicle-purchase.identity.js';
+import { collectOverwriteWarnings } from './vehicle-overwrite-warnings.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 import {
@@ -42,6 +43,7 @@ import {
 } from './vehicle-stock-ref.validator.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const ACTIVE_STOCK_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.ON_ORDER,
@@ -210,14 +212,17 @@ export function prepareDraftUpdateData(
 
 /** Date-only value the purchase form sends (YYYY-MM-DD); stored as DATE. */
 function registrationDataFromDto(dto: {
-  first_registration_date?: string;
-  fuel_type?: string;
-  power_kw?: number;
+  first_registration_date?: string | null;
+  fuel_type?: string | null;
+  power_kw?: number | null;
 }) {
   return {
+    // `null` clears the stored date; a missing (or empty) value leaves it unchanged.
     first_registration_date: dto.first_registration_date
       ? new Date(`${dto.first_registration_date.slice(0, 10)}T00:00:00.000Z`)
-      : undefined,
+      : dto.first_registration_date === null
+        ? null
+        : undefined,
     fuel_type: dto.fuel_type,
     power_kw: dto.power_kw,
   };
@@ -259,21 +264,26 @@ export function buildLotStockPayload(
   },
   existingVehicle?: { plate: string | null } | null,
 ) {
+  // A known vehicle keeps what the purchase left empty; a new one stores it as entered.
+  const captured = <T>(value: T): T | undefined =>
+    existingVehicle && (value === null || value === '') ? undefined : value;
+  const plate = captured(purchase.plate);
   const resetIdentity =
     existingVehicle &&
+    plate !== undefined &&
     normalizeVehicleIdentityValue(existingVehicle.plate) !==
-      normalizeVehicleIdentityValue(purchase.plate);
+      normalizeVehicleIdentityValue(plate);
 
   return withPlateNormalized({
     make: purchase.make,
     model: purchase.model,
     year: purchase.year,
-    engine_code: purchase.engine_code,
-    plate: purchase.plate,
-    color: purchase.color,
-    mileage: purchase.mileage,
-    key_number: purchase.key_number,
-    registration_certificate_no: purchase.registration_certificate_no,
+    engine_code: captured(purchase.engine_code),
+    plate,
+    color: captured(purchase.color),
+    mileage: captured(purchase.mileage),
+    key_number: captured(purchase.key_number),
+    registration_certificate_no: captured(purchase.registration_certificate_no),
     ...registrationDataForVehicle(purchase),
     site_id: purchase.site_id,
     location_id: purchase.location_id,
@@ -339,6 +349,10 @@ export interface UpdateStockVehicleParams {
     model: string;
     year: number;
     plate: string | null;
+    mileage?: number | null;
+    customer_id?: string | null;
+    inventory_role?: VehicleInventoryRole;
+    stock_status?: VehicleStockStatus | null;
     identity_resolution_generation: string | null;
     identity_resolution_token: string | null;
   };
@@ -350,14 +364,19 @@ function sameText(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** Never silently overwrite year, make or model of a known vehicle: demand the explicit flag. */
+/**
+ * Never silently overwrite a known vehicle: differing year, make or model, or any of the
+ * `warnings` (owner, plate, mileage, open orders), demand the explicit flag.
+ */
 export function assertStockDataOverwriteConfirmed(
   existing: { make: string; model: string; year: number },
   purchase: { make: string; model: string; year: number },
   confirmed: boolean | undefined,
+  warnings: Record<string, string> = {},
 ): void {
   if (confirmed) return;
   if (
+    Object.keys(warnings).length === 0 &&
     existing.year === purchase.year &&
     sameText(existing.make, purchase.make) &&
     sameText(existing.model, purchase.model)
@@ -373,16 +392,33 @@ export function assertStockDataOverwriteConfirmed(
     newMake: purchase.make,
     currentModel: existing.model,
     newModel: purchase.model,
+    ...warnings,
   });
 }
 
 export async function updateExistingStockVehicleHelper(
   params: UpdateStockVehicleParams,
 ): Promise<void> {
+  // Already dealer stock: that is a refusal, not something to confirm.
+  if (
+    params.existing.inventory_role === VehicleInventoryRole.USED &&
+    params.existing.stock_status &&
+    ACTIVE_STOCK_STATUSES.includes(params.existing.stock_status)
+  ) {
+    throw vinInStockException(params.existing.id);
+  }
   assertStockDataOverwriteConfirmed(
     params.existing,
     params.purchase,
     params.confirmStockDataOverwrite,
+    params.confirmStockDataOverwrite
+      ? {}
+      : await collectOverwriteWarnings({
+          client: params.tx,
+          tenantId: params.tenantId,
+          vehicle: params.existing,
+          incoming: params.purchase,
+        }),
   );
   const stockData = buildLotStockPayload(params.purchase, params.existing);
   const flipped = await params.tx.vehicle.updateMany({
@@ -413,6 +449,7 @@ export async function updateExistingStockVehicleHelper(
   if (flipped.count === 0) {
     throw vinInStockException(params.existing.id);
   }
+  await recordPreviousOwnerHelper(params);
   // Dealer stock has no owner: the previous owner's OWNER party ends with the stock intake.
   await setOwnerInTx(
     params.tx,
@@ -421,6 +458,23 @@ export async function updateExistingStockVehicleHelper(
     null,
     VehicleRecordSource.MANUAL,
   );
+}
+
+/** Keeps the main contact the intake is about to clear, for a later cancellation (AUT-3576). */
+async function recordPreviousOwnerHelper({
+  tx,
+  tenantId,
+  existing,
+  purchase,
+}: UpdateStockVehicleParams): Promise<void> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: existing.id, tenant_id: tenantId },
+    select: { customer_id: true },
+  });
+  await tx.vehiclePurchase.updateMany({
+    where: { id: purchase.id, tenant_id: tenantId, site_id: purchase.site_id },
+    data: { previous_owner_customer_id: vehicle?.customer_id ?? null },
+  });
 }
 
 export interface ExecuteDraftUpdateParams {
@@ -992,7 +1046,7 @@ export async function executeFindAllPurchases(
   const [data, total] = await Promise.all([
     prisma.vehiclePurchase.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: withIdTieBreak({ createdAt: 'desc' }),
       skip: (page - 1) * limit,
       take: limit,
     }),

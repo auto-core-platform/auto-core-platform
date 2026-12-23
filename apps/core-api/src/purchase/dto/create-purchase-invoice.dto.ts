@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsEnum,
+  IsIn,
   IsBoolean,
   Min,
   Max,
@@ -62,6 +63,12 @@ export class CreatePurchaseInvoiceLineDto {
   @IsEnum(PurchaseTaxCode)
   @IsOptional()
   taxCode?: PurchaseTaxCode;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, enum: [19, 7] })
+  @IsNumber()
+  @IsIn([19, 7])
+  @IsOptional()
+  exportTaxRate?: number | null;
 }
 
 export class CreatePurchaseInvoiceDto {
@@ -69,6 +76,15 @@ export class CreatePurchaseInvoiceDto {
   @IsUUID()
   @IsNotEmpty()
   vendorId!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Legal entity of the bill. Omit to use the active site (AUT-2882).',
+  })
+  @IsUUID()
+  @IsOptional()
+  legalEntityId?: string;
 
   @ApiProperty()
   // Blank after trim is rejected in the service with a dedicated error code.
@@ -130,4 +146,11 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
+}
+
+export class AssignPurchaseInvoiceLegalEntityDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  legalEntityId!: string;
 }

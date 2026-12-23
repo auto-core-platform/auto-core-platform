@@ -29,6 +29,8 @@ export function pickerlSuggestionReason(
   switch (suggestion.reason) {
     case 'TOLERANCE_MONTH_KEPT':
       return t('vehicles:recordPickerlDialog.reason.toleranceMonthKept', { month })
+    case 'ANNUAL_VEHICLE':
+      return t('vehicles:recordPickerlDialog.reason.annualVehicle')
     case 'ANNUAL_BY_VEHICLE_AGE':
       return t('vehicles:recordPickerlDialog.reason.annualByAge', {
         years: suggestion.annual_from_age_years ?? 0,

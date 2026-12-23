@@ -24,6 +24,7 @@ export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
+export type AttendanceDayTotals = components['schemas']['AttendanceDayTotalsDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
@@ -35,6 +36,7 @@ export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLe
 export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
 export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart'] }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
+export type LeaveNotice = components['schemas']['LeaveNoticeResponseDto']
 export type UpdateLeavePayload = components['schemas']['UpdateLeaveRequestDto']
 export type PatchLeaveBalancePayload = components['schemas']['PatchLeaveBalanceDto']
 export type LeaveBalanceResponse = components['schemas']['LeaveBalanceResponseDto']
@@ -44,6 +46,7 @@ export type EmployeeWorkScheduleVersion =
 export type EmployeeWorkScheduleDay = components['schemas']['EmployeeWorkScheduleDayDto']
 export type CreateEmployeeWorkSchedulePayload =
   components['schemas']['CreateEmployeeWorkScheduleDto']
+export type WorkScheduleLeavePreview = components['schemas']['WorkScheduleLeavePreviewResponseDto']
 export type UpdateEmployeeWorkSchedulePayload =
   components['schemas']['UpdateEmployeeWorkScheduleDto']
 
@@ -57,18 +60,23 @@ export const hrKeys = {
   clock: () => [...hrKeys.all, 'clock'] as const,
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
     [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
     [...hrKeys.all, 'employee-clock', employeeId ?? 'none'] as const,
   myLeave: (year: number) => [...hrKeys.all, 'me-leave', year] as const,
+  myLeaveNotices: () => [...hrKeys.all, 'me-leave-notices'] as const,
   leave: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'leave', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
+  managerLeaveNotices: () => [...hrKeys.all, 'leave-notices'] as const,
   leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
+  workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string | null) =>
+    [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', scheduleId ?? 'new', payload] as const,
 }
 
 export class HrApiError extends Error {
@@ -93,7 +101,7 @@ async function parseHrResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>
 }
 
-function addQueryParameter(params: URLSearchParams, name: string, value?: string) {
+function addQueryParameter(params: URLSearchParams, name: string, value?: string | null) {
   if (value) params.set(name, value)
 }
 
@@ -135,8 +143,9 @@ export function useHrMe() {
   })
 }
 
-export function useHrMeClock() {
+export function useHrMeClock(options?: { refetchOnMount: 'always' }) {
   return useQuery<HrClockResponse, HrApiError>({
+    ...options,
     queryKey: hrKeys.clock(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)
@@ -173,6 +182,19 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
       return parseHrResponse<AttendanceEvent[]>(response)
     },
+  })
+}
+
+/** Day totals per employee and local day, computed by the server (one rule for month, CSV and team rows). */
+export function useHrAttendanceDayTotals(from: string, to: string, options: { live?: boolean } = {}) {
+  return useQuery<AttendanceDayTotals[], HrApiError>({
+    queryKey: hrKeys.attendanceDayTotals(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/day-totals`, params))
+      return parseHrResponse<AttendanceDayTotals[]>(response)
+    },
+    refetchInterval: options.live ? RUNNING_REFETCH_MS : false,
   })
 }
 
@@ -221,12 +243,52 @@ export function useTeamLeave(from = '', to = '', employeeId?: string) {
 
 export type LeaveSettings = components['schemas']['LeaveSettingsDto']
 
+export function useMyLeaveNotices(enabled = true) {
+  return useQuery<LeaveNotice[], HrApiError>({
+    queryKey: hrKeys.myLeaveNotices(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveNotice[]>(await fetchWithAuth(`${HR_API}/me/leave/notices`)),
+  })
+}
+
+export function useMarkMyLeaveNoticeRead() {
+  const queryClient = useQueryClient()
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'me-leave-notices', 'read'],
+    mutationFn: async (id) => {
+      const response = await fetchWithAuth(`${HR_API}/me/leave/notices/${id}/read`, { method: 'POST' })
+      if (!response.ok) await parseHrResponse<unknown>(response)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: hrKeys.myLeaveNotices() }),
+  })
+}
+
 /** Open leave requests (OWNER/ADMIN only: enable only for managers). */
 export function usePendingLeave(enabled: boolean) {
   return useQuery<LeaveRequest[], HrApiError>({
     queryKey: hrKeys.pendingLeave(),
     enabled,
     queryFn: async () => parseHrResponse<LeaveRequest[]>(await fetchWithAuth(`${HR_API}/leave/pending`)),
+  })
+}
+
+export function useManagerLeaveNotices(enabled: boolean) {
+  return useQuery<LeaveNotice[], HrApiError>({
+    queryKey: hrKeys.managerLeaveNotices(),
+    enabled,
+    queryFn: async () => parseHrResponse<LeaveNotice[]>(await fetchWithAuth(`${HR_API}/leave/notices`)),
+  })
+}
+
+export function useMarkManagerLeaveNoticeRead() {
+  const queryClient = useQueryClient()
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'leave-notices', 'read'],
+    mutationFn: async (id) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/notices/${id}/read`, { method: 'POST' })
+      if (!response.ok) await parseHrResponse<unknown>(response)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: hrKeys.managerLeaveNotices() }),
   })
 }
 
@@ -355,7 +417,7 @@ export function useCreateAttendanceShift() {
   })
 }
 
-function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
+function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct' | 'confirm-review') {
   const queryClient = useQueryClient()
 
   return useMutation<PunchResponse, HrApiError, { eventId: string; payload: TPayload }>({
@@ -378,6 +440,11 @@ export function useCancelAttendanceEvent() {
 
 export function useCorrectAttendanceEvent() {
   return useAttendanceEventMutation<CorrectAttendancePayload>('correct')
+}
+
+/** AUT-3012: "Stimmt so" for a flagged shift; the punches stay unchanged. */
+export function useConfirmAttendanceReview() {
+  return useAttendanceEventMutation<Record<string, never>>('confirm-review')
 }
 
 export function useCreateLeave() {
@@ -487,6 +554,30 @@ export function useCreateWorkSchedule(employeeId: string) {
       return parseHrResponse<EmployeeWorkScheduleVersion>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
+  })
+}
+
+export function useWorkScheduleLeavePreview(
+  employeeId: string,
+  payload: CreateEmployeeWorkSchedulePayload | null,
+  scheduleId?: string | null,
+) {
+  return useQuery<WorkScheduleLeavePreview, HrApiError>({
+    queryKey: hrKeys.workScheduleLeavePreview(employeeId, payload, scheduleId),
+    queryFn: async () => {
+      const search = new URLSearchParams()
+      addQueryParameter(search, 'scheduleId', scheduleId)
+      const response = await fetchWithAuth(
+        withQuery(`${HR_API}/employees/${employeeId}/work-schedule/leave-preview`, search),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
+      return parseHrResponse<WorkScheduleLeavePreview>(response)
+    },
+    enabled: payload !== null,
   })
 }
 

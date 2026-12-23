@@ -1,7 +1,9 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
@@ -24,7 +26,9 @@ import {
   executeCancelWorkshopOrder,
   executeCreateWorkshopOrder,
   executeFindAllWorkshopOrders,
+  type FindAllWorkshopOrdersParams,
   executeFindOneWorkshopOrder,
+  executeGetCancelPreview,
   executeRegisterIntake,
   executeSearchWorkshop,
   executeUpdateOrder,
@@ -32,11 +36,15 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
   executePickList,
   type PickListParams,
 } from './workshop-pick-list.helpers.js';
+import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -50,6 +58,9 @@ export class WorkshopIntakeService {
   private readonly readyEmail: WorkshopOrderReadyEmailService;
   private readonly positionPlan: WorkshopPositionPlanService;
   private readonly auditService?: AuditService;
+  private readonly defaultLocations?: CatalogItemDefaultLocationService;
+  private readonly estimateSignatures?: WorkshopEstimateSignatureService;
+  private readonly bookingNotifications: OnlineBookingNotificationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -61,7 +72,10 @@ export class WorkshopIntakeService {
     requestContext: RequestContextService,
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
+    bookingNotifications: OnlineBookingNotificationService,
     @Optional() auditService?: AuditService,
+    @Optional() defaultLocations?: CatalogItemDefaultLocationService,
+    @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -72,7 +86,10 @@ export class WorkshopIntakeService {
     this.requestContext = requestContext;
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
+    this.bookingNotifications = bookingNotifications;
     this.auditService = auditService;
+    this.defaultLocations = defaultLocations;
+    this.estimateSignatures = estimateSignatures;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -86,6 +103,9 @@ export class WorkshopIntakeService {
       requestContext: this.requestContext,
       positionPlan: this.positionPlan,
       auditService: this.auditService,
+      defaultLocations: this.defaultLocations,
+      estimateSignatures: this.estimateSignatures,
+      bookingNotifications: this.bookingNotifications,
     };
   }
 
@@ -141,20 +161,7 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(order);
   }
 
-  async findAll(params: {
-    search?: string;
-    page?: number;
-    pageSize?: number;
-    sortField?: string;
-    sortDirection?: 'asc' | 'desc';
-    customerId?: string;
-    vehicleId?: string;
-    statuses?: string;
-    scheduledFrom?: string;
-    scheduledBefore?: string;
-    estimateStates?: string;
-    waitingTasks?: string;
-  }) {
+  async findAll(params: FindAllWorkshopOrdersParams) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
@@ -181,6 +188,10 @@ export class WorkshopIntakeService {
     return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
   }
 
+  async intakeChanges(id: string) {
+    return loadIntakeValueChanges(this.getServices(), id);
+  }
+
   async findOne(id: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
@@ -190,6 +201,7 @@ export class WorkshopIntakeService {
       tenantId,
       siteId,
       id,
+      services.defaultLocations,
     );
     const ready_email_notice = await this.readyEmail.loadNoticeForOrder(
       tenantId,
@@ -253,9 +265,17 @@ export class WorkshopIntakeService {
     return this.withTrackedHours(normalizeWorkshopOrder(updated));
   }
 
+  async getCancelPreview(id: string) {
+    return executeGetCancelPreview(this.getServices(), id);
+  }
+
   /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
-  async cancelOrder(id: string) {
-    const cancelled = await executeCancelWorkshopOrder(this.getServices(), id);
+  async cancelOrder(id: string, dto?: CancelWorkshopOrderDto) {
+    const cancelled = await executeCancelWorkshopOrder(
+      this.getServices(),
+      id,
+      dto,
+    );
     return this.withTrackedHours(normalizeWorkshopOrder(cancelled));
   }
 

@@ -1462,6 +1462,42 @@ describe('Global search (e2e)', () => {
       );
     });
 
+    it('finds a Bosch part number starting with 0 alongside customer phone search (AUT-3126)', async () => {
+      const boschSku = '0 986 494 123';
+      const boschPart = await prismaA.catalogItem.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          sku: boschSku,
+          name: `BoschFilter${SUFFIX}`,
+          retail_price: 25,
+        },
+      });
+      const phoneCustomer = await prismaA.customer.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          first_name: 'Bosch',
+          last_name: `Phone${SUFFIX}`,
+          phone: '0 986 494 123',
+          phone_digits: '0986494123',
+        },
+      });
+      for (const q of ['0 986 494 123', '0986494123', '0986-494-123']) {
+        const groups = await groupsFor(adminToken, q, {
+          types: 'part,customer',
+        });
+        const partGroup = groups.find((g) => g.type === 'part');
+        const customerGroup = groups.find((g) => g.type === 'customer');
+        expect(partGroup?.results.map((r) => r.id)).toContain(boschPart.id);
+        expect(customerGroup?.results.map((r) => r.id)).toContain(
+          phoneCustomer.id,
+        );
+      }
+      const other = await groupsFor(tenantBToken, '0986494123', {
+        types: 'part',
+      });
+      expect(other[0].results.map((r) => r.id)).not.toContain(boschPart.id);
+    });
+
     it('finds a customer and a workshop order by id', async () => {
       for (const [id, type] of [
         [ids.customer, 'customer'],

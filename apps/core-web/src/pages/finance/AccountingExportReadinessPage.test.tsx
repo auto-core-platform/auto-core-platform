@@ -732,7 +732,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       renderPage()
 
-      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      const { whatToDo, profileOwnerHint } = deFinance.accountingExportReadiness
+      const suffix = expected === 0 ? ` ${profileOwnerHint}` : ''
+      expect(screen.getByText(`${whatToDo.ACCOUNTING_MAPPING_INCOMPLETE}${suffix}`)).toBeInTheDocument()
       expect(profileLinks()).toHaveLength(expected)
     })
   })
@@ -758,10 +760,14 @@ describe('AccountingExportReadinessPage', () => {
       ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['MISSING_CREDITOR_ACCOUNT', 'actionDocument', 'Invoice detail page'],
+      ['MISSING_LEGAL_ENTITY', 'actionDocument', 'Invoice detail page'],
       ['PURCHASE_NUMBER_UNWRITABLE', 'actionDocument', 'Invoice detail page'],
       ['EXPORT_AMOUNT_UNWRITABLE', 'actionDocument', 'Invoice detail page'],
       ['PURCHASE_PROFILE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['PURCHASE_TAX_RATE_UNSUPPORTED', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['PURCHASE_EXPORT_TAX_KEY_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['PURCHASE_RATED_LINE_NOT_EXPORTABLE', 'actionDocument', 'Invoice detail page'],
       ['CANCELLED_DOCUMENT', null, null],
     ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
       mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })

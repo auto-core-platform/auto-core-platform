@@ -976,4 +976,14 @@ describe('LeaveBookingSheet', () => {
       }
     })
   })
+
+  it('AUT-3097: shows the note visibility audience hint under the note field', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet()
+
+    const noteField = screen.getByLabelText(deHr.leave.bookingSheet.note)
+    expect(noteField).toHaveAccessibleDescription(deHr.leave.bookingSheet.noteVisibilityHint)
+    expect(screen.getByText(deHr.leave.bookingSheet.noteVisibilityHint)).toBeInTheDocument()
+  })
 })

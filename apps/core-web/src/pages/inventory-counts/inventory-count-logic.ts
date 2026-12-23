@@ -76,6 +76,11 @@ export function uncountedLineCount(lines: readonly Pick<InventoryCountLine, 'cou
   return lines.filter((line) => line.countedQty == null).length
 }
 
+/** Uncounted lines in staging totes with staged parts: "Count as 0" skips them so staged workshop parts are never zeroed. */
+export function uncountedStagedLines<T extends Pick<InventoryCountLine, 'countedQty' | 'hasStagedParts'>>(lines: readonly T[]): T[] {
+  return lines.filter((line) => line.countedQty == null && line.hasStagedParts)
+}
+
 export type CounterProgress = {
   key: string
   name: string | null
@@ -137,12 +142,30 @@ function normalizeIdentifier(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-/** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */
+/** Shorter inputs are too ambiguous for an exact EAN/OEM match (mirrors catalogCodeWhere). */
+const MIN_CODE_LENGTH = 4
+
+function matchesCatalogCode(line: Pick<InventoryCountLine, 'ean' | 'oemNormalized'>, rawSearch: string): boolean {
+  const ean = rawSearch.trim()
+  const oem = normalizeIdentifier(ean).toUpperCase()
+  if (ean.length < MIN_CODE_LENGTH || oem.length < MIN_CODE_LENGTH) return false
+  if (line.ean != null && line.ean === ean) return true
+  return (line.oemNormalized ?? []).includes(oem)
+}
+
+function matchesSearch(line: InventoryCountLine, needle: string, skuNeedle: string, rawSearch: string): boolean {
+  if (!needle) return true
+  if ([line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle))) return true
+  if (skuNeedle && normalizeIdentifier(line.sku).includes(skuNeedle)) return true
+  return matchesCatalogCode(line, rawSearch)
+}
+
+/** Lines matching the search (SKU, item name, bin, exact EAN, normalized OEM) and the filter; differences need an expected quantity, so a blind count has none. */
 export function filterLines(lines: readonly InventoryCountLine[], search: string, filter: LineFilter): InventoryCountLine[] {
   const needle = search.trim().toLowerCase()
   const skuNeedle = normalizeIdentifier(needle)
   return lines.filter((line) => {
-    if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle)) && !(skuNeedle && normalizeIdentifier(line.sku).includes(skuNeedle))) return false
+    if (!matchesSearch(line, needle, skuNeedle, search)) return false
     if (filter === 'recount') return line.recountRequested
     if (filter === 'implausible') return line.implausible
     if (filter === 'uncounted') return line.countedQty == null

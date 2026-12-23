@@ -6,9 +6,10 @@ import type { WorkshopCapacityOrder } from '@/api/workshop'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CapacityReadOnlyContext } from '@/features/workshop/capacity/capacity-read-only'
-import { formatChipTime, formatHours } from '@/features/workshop/capacity/capacity-format'
+import { formatChipTime, formatHours, isFinishedCapacityOrder } from '@/features/workshop/capacity/capacity-format'
 import { mechanicInitials } from '@/features/workshop/planner/planner-mechanic-rows'
 import { formatIsoDateOnly } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 type CapacityOrderChipProps = {
   order: WorkshopCapacityOrder
@@ -43,7 +44,8 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
   const { t } = useTranslation('workshop')
   const readOnly = React.useContext(CapacityReadOnlyContext)
   const startsAt = formatChipTime(order.scheduledStartAt, timezone)
-  const title = startsAt ? t('capacity.chip.starts', { time: startsAt }) : t('capacity.chip.onFloor')
+  const finished = isFinishedCapacityOrder(order)
+  const title = useChipTitle(startsAt, finished)
 
   const carriedOverLabel = order.carriedOverFrom
     ? t(order.status === 'SCHEDULED' ? 'capacity.chip.overdueSince' : 'capacity.chip.occupiedSince', {
@@ -53,7 +55,7 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
 
   const content = (
     <>
-      <span className="break-all font-medium text-foreground">{order.orderNumber}</span>
+      <ChipNumber orderNumber={order.orderNumber} finished={finished} />
       <ChipWhen startsAt={startsAt} customerName={order.customerName} />
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="break-words">{order.plate ?? t('capacity.chip.noPlate')}</span>
@@ -70,7 +72,7 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
       ) : null}
       <ChipWho mechanicName={order.mechanicName} firstTask={order.taskTitles[0] ?? null} />
       <span className="flex flex-wrap items-center gap-1">
-        <StatusBadge status={order.status} className="whitespace-nowrap" />
+        <ChipStatus status={order.status} finished={finished} />
         {order.dayCount > 1 ? (
           <span className="whitespace-nowrap rounded-full border border-border px-1.5 text-xs tabular-nums text-muted-foreground">
             {t('capacity.chip.day', {
@@ -90,9 +92,7 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
   const bodyClass = 'flex flex-col gap-1 rounded-t-md px-1.5 pt-1.5 text-xs'
 
   return (
-    <div
-      className={`rounded-md border border-border bg-card shadow-sm ${readOnly ? '' : 'transition hover:border-muted-foreground/40 hover:shadow'}`}
-    >
+    <div data-finished={finished || undefined} className={chipFrameClass(finished, readOnly)}>
       {readOnly ? (
         <div title={title} className={bodyClass}>
           {content}
@@ -111,6 +111,41 @@ function CapacityBookingChip({ order, timezone, action }: CapacityOrderChipProps
         {action}
       </div>
     </div>
+  )
+}
+
+/** Start time; an open order without one is already on the floor. */
+function useChipTitle(startsAt: string | null, finished: boolean): string | undefined {
+  const { t } = useTranslation('workshop')
+  if (startsAt) return t('capacity.chip.starts', { time: startsAt })
+  return finished ? undefined : t('capacity.chip.onFloor')
+}
+
+/** AUT-3827: a finished order is still booked, but shown muted. */
+function chipFrameClass(finished: boolean, readOnly: boolean): string {
+  return cn(
+    'rounded-md border border-border',
+    finished ? 'bg-muted/50' : 'bg-card shadow-sm',
+    !readOnly && 'transition hover:border-muted-foreground/40 hover:shadow',
+  )
+}
+
+function ChipNumber({ orderNumber, finished }: { orderNumber: string; finished: boolean }) {
+  return (
+    <span className={cn('break-all font-medium', finished ? 'text-muted-foreground' : 'text-foreground')}>
+      {orderNumber}
+    </span>
+  )
+}
+
+function ChipStatus({ status, finished }: { status: string; finished: boolean }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <StatusBadge
+      status={status}
+      label={finished ? t('capacity.chip.done') : undefined}
+      className={cn('whitespace-nowrap', finished && 'border-border bg-muted text-muted-foreground')}
+    />
   )
 }
 

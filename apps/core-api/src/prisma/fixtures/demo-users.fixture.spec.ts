@@ -44,6 +44,7 @@ function createSeedStatePrisma(): {
     platformAdmin: { upsert: jest.fn().mockResolvedValue({}) },
     $executeRaw: jest.fn().mockResolvedValue(1),
     tenantMember: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -108,6 +109,7 @@ describe('seedDemoUsers', () => {
       },
       $executeRaw: jest.fn().mockResolvedValue(1),
       tenantMember: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn().mockImplementation(({ create }) =>
           Promise.resolve({ id: `tm-${create.user_id}`, ...create })

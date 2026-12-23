@@ -1,11 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
+  ESTIMATE_ORDER_CLOSED:
+    'This estimate is no longer valid because the order is cancelled or invoiced.',
   DEMO_ACTION_FORBIDDEN: "This action is not available in the demo account.",
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
-  WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
+  WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed or invoiced order.",
+  WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED: "The handover of an invoiced order cannot be undone.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
@@ -95,6 +99,8 @@ export const CANONICAL_EN_MESSAGES = {
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  SITE_MEMBERSHIP_OWNER_ONLY: "Only an owner can remove sites from an owner.",
+  SITE_MEMBERSHIP_OWN_LAST_SITE: "You cannot remove your own last site.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
@@ -120,6 +126,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
   LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
+  CUSTOMER_ERASE_LOANER_OUT: "Loaner {{plates}} is still with the customer.",
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: "Open loaner reservations: {{reservations}}. Confirm to cancel them.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   WORKSHOP_KPI_TARGET_INVALID: "A target must be between 1 and 200 percent (at most 2 decimals).",
   WORKSHOP_KPI_TARGET_SITE_NOT_FOUND: "The site for these targets was not found.",
@@ -134,6 +142,8 @@ export const CANONICAL_EN_MESSAGES = {
   RESOURCE_NOT_FOUND: "The record was not found.",
   IDEMPOTENCY_KEY_INVALID: "The Idempotency-Key is invalid. Use 1 to 128 printable characters.",
   IDEMPOTENCY_KEY_REUSED: "This Idempotency-Key was already used with different data.",
+  WARRANTY_CLAIM_IN_USE: "The claim is used by a task or invoice. Unassign it first.",
+  WARRANTY_CLAIM_NOT_DELETABLE: "Only a draft never submitted can be deleted.",
   IDEMPOTENCY_KEY_IN_PROGRESS: "The request with this Idempotency-Key is still running. Please wait a moment.",
   RATE_LIMITED: 'Too many requests. Please try again later.',
   TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
@@ -241,18 +251,36 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
+    "Only a received vehicle purchase can be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_TRADE_IN:
+    "A trade-in purchase belongs to its vehicle sale and is changed there.",
+  VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD:
+    "The vehicle was sold or has left stock. The purchase can no longer be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_IN_PREP:
+    "Please finish the stock preparation of the vehicle first.",
+  VEHICLE_PURCHASE_REVERSAL_RESERVED:
+    "Please release the reservation of the vehicle first.",
   VEHICLE_SALE_REVERSAL_NOT_INVOICED:
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
     "The sale invoice is not fully credited.",
+  VEHICLE_SALE_PURCHASE_PRICE_MISSING:
+    'No purchase price is recorded for this vehicle, so it cannot be invoiced.',
   VEHICLE_SALE_REVERSAL_TRADE_IN:
     "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
+  TRADE_IN_ACCOUNT_MISSING:
+    'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
     "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_RESERVATION_CHANGED:
+    'The reservation was changed in the meantime. Check it and try again.',
+  VEHICLE_SALE_CUSTOMER_BLOCKED:
+    'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
@@ -286,6 +314,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -315,8 +344,18 @@ export const CANONICAL_EN_MESSAGES = {
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:
     'Another legal entity already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  CREDIT_NOTE_PREFIX_IN_USE:
+    'Another number series already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already used. Free from {{nextFreeNumber}}.',
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES:
+    'Credit notes already use this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
+  INVOICE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already in use. Free from {{nextFreeNumber}}.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -409,6 +448,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The dry-run has expired. Upload the file again and run the dry-run again.',
   IMPORT_JOB_NOT_FOUND:
     'The import was not found. Open an existing import or upload the file again.',
+  IMPORT_JOB_UNDO_FAILED: 'The import could not be undone. Nothing was changed.',
   IMPORT_JOB_PURGED:
     'The prepared import data was deleted. Upload the file again and run the dry-run again.',
   IMPORT_JOB_STALE:
@@ -423,6 +463,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation description is missing. Enter a description for this row.',
   IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED:
     'The fitment make or model is missing. Enter both values.',
+  IMPORT_LABOR_FITMENT_OVERLAP:
+    'The years overlap another standard time for this operation, model and engine. Separate the year ranges.',
+  IMPORT_MILEAGE_INVALID:
+    'The mileage is invalid. Enter whole kilometers from 0 to 5,000,000, such as 125000.',
   IMPORT_MAKE_REQUIRED:
     'The vehicle make is missing. Enter the make for this row.',
   IMPORT_MAPPING_PROFILE_EXISTS:
@@ -449,6 +493,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with this name may already exist. Check for duplicates.',
   IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE:
     'The price change needs approval. Check the affected rows and approve the new prices.',
+  IMPORT_AMBIGUOUS_NUMBER_FORMAT:
+    'Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.',
   IMPORT_ROW_LIMIT_EXCEEDED:
     'The file contains too many rows. Split it into smaller files.',
   IMPORT_ROW_STALE:
@@ -506,6 +552,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -598,6 +645,10 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
+  IMPORT_QUANTITY_NOT_WHOLE:
+    'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
     "The part was not found. Check the external part ID or import the part first.",
   LABOR_PACKAGE_CODE_TAKEN:
@@ -634,6 +685,12 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs still outstanding.',
   STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
+  STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING:
+    '{{sku}}: only {{outstanding}} pcs are on the way back.',
+  STOCK_TRANSFER_ACCEPT_BIN_REQUIRED:
+    '{{sku}}: choose a bin for the returned goods.',
+  STOCK_TRANSFER_DAMAGED_MUST_BLOCK:
+    '{{sku}}: damaged goods can only be blocked.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
   STOCK_TRANSFER_BIN_WRONG_SITE:
@@ -671,6 +728,8 @@ export const CANONICAL_EN_MESSAGES = {
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  WEBHOOK_SECRET_LIMIT_REACHED:
+    'The old secret is still valid. Confirm that it may stop working now.',
   EMPLOYEE_USER_ALREADY_LINKED:
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
@@ -782,6 +841,10 @@ export const CANONICAL_EN_MESSAGES = {
     '{{mechanicName}} is working on this task. End the time first.',
   WORKSHOP_TASK_PARTS_INCOMPLETE:
     'Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.',
+  WORKSHOP_INSPECTION_ITEMS_OPEN:
+    'Cannot complete: {{open}} checklist points are still open.',
+  WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING:
+    'Cannot complete: every defect needs a note.',
   TASK_HAS_OPEN_PART_REQUEST:
     'Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.',
   WORKSHOP_INVALID_CATALOG_ITEM:
@@ -791,6 +854,20 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
+  WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:
+    'This order was updated by another user. Data was refreshed — please review and try again.',
+  WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE:
+    'Undo the part issue first before reducing the quantity or removing the line.',
+  WORKSHOP_LINE_HAS_STAGED_PARTS:
+    'Parts are staged or on order. Return or cancel them before reducing the quantity or removing the line.',
+  WORKSHOP_TASK_HAS_CONSUMED_PARTS:
+    'Undo the part issue first before deleting the task.',
+  WORKSHOP_TASK_HAS_STAGED_PARTS:
+    'Return staged or reserved parts to stock first before deleting the task.',
+  WORKSHOP_TASK_HAS_PARTS_HISTORY:
+    'Task has parts booking history and cannot be deleted.',
+  WORKSHOP_PART_RETURN_QUANTITY_INVALID:
+    'Return quantity must be positive and at most the staged quantity.',
   CREDIT_NOTE_REQUIRES_ISSUED_INVOICE:
     'Credit notes are only possible for issued invoices.',
   CREDIT_DATE_BEFORE_INVOICE:
@@ -857,10 +934,10 @@ export const CANONICAL_EN_MESSAGES = {
   BRAND_REQUESTER_UNAVAILABLE:
     'The person who requested the extraction is no longer available.',
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
+  SETTLEMENT_NOT_REVERSIBLE:
+    'Only a cash or card payment with an external receipt can be reversed here.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
-  PURCHASE_RECEIPT_LOCATION_REQUIRED:
-    'Please choose a storage bin for this item. It is no longer reserved for an order.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
     'The chosen storage bin is not available at this site. Please choose another bin.',
   RECEIPT_GENERAL_BIN_CONFLICT:
@@ -869,6 +946,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_CANCELLED_READ_ONLY:
     "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+  PURCHASE_ORDER_ITEM_HAS_RECEIPTS:
+    'A line with a goods receipt cannot be deleted, also after a reversal.',
   PURCHASE_ORDER_LAST_ITEM_USE_CANCEL:
     "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
   PURCHASE_ORDER_SENT_USE_CANCEL:
@@ -880,6 +959,13 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_ORDER_VENDOR_INACTIVE: 'The vendor is inactive. Reactivate it to order.',
   PURCHASE_RECEIPT_DATE_IN_FUTURE: 'The delivery date must not be in the future.',
   PURCHASE_RECEIPT_ITEMS_REQUIRED: 'Add at least one item to the goods receipt.',
+  PURCHASE_RECEIPT_NOT_FOUND: 'The goods receipt was not found.',
+  PURCHASE_RECEIPT_ALREADY_REVERSED: 'This goods receipt was already reversed.',
+  PURCHASE_RECEIPT_REVERSAL_UNLINKED: 'This older goods receipt cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_INVOICED:
+    'The goods of this receipt are already billed. It cannot be reversed.',
+  PURCHASE_RECEIPT_REVERSAL_CONSUMED:
+    'The goods of this receipt are already used, reserved or moved.',
   PURCHASE_ORDER_ITEMS_REQUIRED: 'Add at least one item.',
   VEHICLE_FIELD_TOO_LONG: 'The text is too long.',
   VEHICLE_PLATE_INVALID: 'The plate needs a letter or digit.',
@@ -907,6 +993,8 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: '{{orderNumber}} has since been assigned to {{assignee}}.',
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: 'The assignment of {{orderNumber}} has since been removed.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
@@ -950,6 +1038,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_FEE_ORDER_REQUIRED: "A workshop order is required to bill the storage fee.",
   TYRE_FEE_NOT_CONFIGURED: "No storage fee is configured.",
   TYRE_FEE_ORDER_NOT_OPEN: "The fee can only be added to an open workshop order.",
+  TYRE_FEE_ALREADY_BILLED: "The storage fee for this season has already been billed.",
   TYRE_EVENT_TYPE_UNSUPPORTED: "This event type is not supported.",
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",
@@ -966,8 +1055,13 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_DRAFT_VERSION_STALE: "The draft was changed in the meantime. Reload it.",
+  WORKSHOP_ORDER_NOTHING_NEW_TO_BILL: "Nothing new to invoice. Add a new line for extra parts or hours.",
+  WORKSHOP_ORDER_NOT_INVOICED: "Only an invoiced order can be billed additionally.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
+  SHORTAGE_ALREADY_ORDERED: "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

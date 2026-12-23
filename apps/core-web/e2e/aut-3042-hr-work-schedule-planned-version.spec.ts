@@ -12,6 +12,18 @@ async function mockScheduleWrites(page: Page, planned: string[]) {
   const state = { planned: [...planned], deletes: [] as string[], posts: [] as unknown[], patches: [] as unknown[] }
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => {
     const request = route.request()
+    if (new URL(request.url()).pathname.endsWith('/leave-preview')) {
+      return route.fulfill(
+        json(200, {
+          applies: false,
+          blocked: false,
+          remainingBeforeMinutes: 12000,
+          remainingAfterMinutes: 12000,
+          averageBeforeMinutes: 462,
+          averageAfterMinutes: 462,
+        }),
+      )
+    }
     if (request.method() === 'DELETE') {
       const id = request.url().split('/').pop() ?? ''
       state.deletes.push(id)

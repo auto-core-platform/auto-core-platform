@@ -23,12 +23,14 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
       'customer_id',
       'external id',
       'external_id',
+      'kdnr',
+      'kd-nr',
     ],
   },
   {
     key: 'type',
     required: false,
-    headerAliases: ['typ', 'type', 'customer type', 'kundentyp'],
+    headerAliases: ['typ', 'type', 'customer type', 'kundentyp', 'art', 'kundenart'],
   },
   {
     key: 'company_name',
@@ -43,12 +45,12 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
   {
     key: 'last_name',
     required: false,
-    headerAliases: ['nachname', 'last name', 'lastname', 'surname', 'family name'],
+    headerAliases: ['nachname', 'last name', 'lastname', 'surname', 'family name', 'zuname', 'familienname'],
   },
   {
     key: 'email',
     required: false,
-    headerAliases: ['e-mail', 'email', 'mail'],
+    headerAliases: ['e-mail', 'email', 'mail', 'mailadresse'],
   },
   {
     key: 'phone',
@@ -152,6 +154,7 @@ export const VEHICLE_IMPORT_FIELDS: ImportFieldDefinition[] = [
       'owner id',
       'owner_customer',
       'kundennr',
+      'kdnr',
     ],
   },
   {
@@ -345,7 +348,7 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
 
 export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id', 'reifensatz-nr', 'tyre set id'] },
-  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id', 'kdnr', 'kundennr'] },
   { key: 'vehicle_external_id', required: false, headerAliases: ['vehicle_external_id', 'fahrzeug-nr', 'vehicle id'] },
   { key: 'site_code', required: true, headerAliases: ['site_code', 'standort-code', 'site code'] },
   { key: 'bin_code', required: false, headerAliases: ['bin_code', 'lagerplatz-code', 'bin code'] },
@@ -358,6 +361,14 @@ export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'model', required: false, headerAliases: ['model', 'modell'] },
   { key: 'dimension', required: false, headerAliases: ['dimension'] },
   { key: 'positions_json', required: false, headerAliases: ['positions_json', 'positionen (json)'] },
+  { key: 'tread_depth_fl', required: false, headerAliases: ['tread_depth_fl'] },
+  { key: 'tread_depth_fr', required: false, headerAliases: ['tread_depth_fr'] },
+  { key: 'tread_depth_rl', required: false, headerAliases: ['tread_depth_rl'] },
+  { key: 'tread_depth_rr', required: false, headerAliases: ['tread_depth_rr'] },
+  { key: 'dot_code_fl', required: false, headerAliases: ['dot_code_fl'] },
+  { key: 'dot_code_fr', required: false, headerAliases: ['dot_code_fr'] },
+  { key: 'dot_code_rl', required: false, headerAliases: ['dot_code_rl'] },
+  { key: 'dot_code_rr', required: false, headerAliases: ['dot_code_rr'] },
   { key: 'condition_notes', required: false, headerAliases: ['condition_notes', 'zustandshinweise'] },
   { key: 'status', required: true, headerAliases: ['status'] },
   { key: 'stored_since', required: false, headerAliases: ['stored_since', 'eingelagert seit'] },
@@ -369,7 +380,7 @@ export const VENDOR_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id', 'lieferanten-nr'] },
   { key: 'name', required: true, headerAliases: ['name', 'lieferantenname'] },
   { key: 'account_number', required: true, headerAliases: ['account_number', 'kontonummer'] },
-  { key: 'email', required: false, headerAliases: ['email', 'e-mail'] },
+  { key: 'email', required: false, headerAliases: ['email', 'e-mail', 'mail', 'mailadresse'] },
   { key: 'address_street', required: false, headerAliases: ['address_street', 'straße'] },
   { key: 'address_zip', required: false, headerAliases: ['address_zip', 'plz'] },
   { key: 'address_city', required: false, headerAliases: ['address_city', 'ort'] },

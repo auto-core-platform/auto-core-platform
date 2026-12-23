@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildContactsPayload, toTelHref } from './vendor-contact-details'
+import { toTelHref } from './vendor-contact-details'
+import { buildContactsPayload, mergeContactRows } from './vendor-contacts-draft'
 
 describe('vendor contact details', () => {
   it('builds a tel target without spaces and dashes', () => {
@@ -16,5 +17,27 @@ describe('vendor contact details', () => {
       phone: null,
       contacts: [{ name: 'Huber', role: null, phone: '+43 1', email: null }],
     })
+  })
+})
+
+describe('mergeContactRows (AUT-3701)', () => {
+  const row = (name: string, phone: string | null = null) => ({ name, role: null, phone, email: null })
+
+  it('WHEN two people each add a contact THEN both stay', () => {
+    expect(mergeContactRows([row('A')], [row('A'), row('Mine')], [row('A'), row('Theirs')])).toEqual([
+      row('A'),
+      row('Theirs'),
+      row('Mine'),
+    ])
+  })
+
+  it('WHEN a row was removed or edited here THEN the merge keeps that and the other additions', () => {
+    expect(
+      mergeContactRows([row('A'), row('B')], [row('B', '1')], [row('A'), row('B'), row('Theirs')]),
+    ).toEqual([row('Theirs'), row('B', '1')])
+  })
+
+  it('WHEN both added the same contact THEN it is listed once', () => {
+    expect(mergeContactRows([], [row('Same')], [row('Same')])).toEqual([row('Same')])
   })
 })

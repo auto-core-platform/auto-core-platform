@@ -11,6 +11,10 @@ import { InventoryCountAddLineDialog, type PickedItem } from './InventoryCountAd
 
 const OpenWithItem = createContext<(item: PickedItem | null) => void>(() => undefined)
 
+export function useOpenAddLineWithItem(): (item: PickedItem | null) => void {
+  return useContext(OpenWithItem)
+}
+
 /** Owns the add-line dialog and its Cmd+K entry; the button and the item-list note below open it (optionally with an item). */
 export function InventoryCountAddLineProvider({ count, children }: { count: InventoryCount; children: ReactNode }) {
   const { t } = useTranslation('inventory')

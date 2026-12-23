@@ -151,3 +151,31 @@ export class CorrectHrAttendanceDto {
   @MaxLength(500, HR_FIELD_TOO_LONG_CONTEXT)
   reason!: string;
 }
+
+export class AttendanceDayTotalsDto {
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-12-08' })
+  day!: string;
+
+  @ApiProperty({ description: 'Minutes worked on this local day' })
+  workMinutes!: number;
+
+  @ApiProperty({ description: 'Minutes on break on this local day' })
+  pauseMinutes!: number;
+
+  @ApiProperty({ description: 'Minutes at the doctor on this local day' })
+  doctorMinutes!: number;
+
+  @ApiProperty({
+    description: 'More than 6 h worked with less than 30 minutes break',
+  })
+  breakMissing!: boolean;
+
+  @ApiProperty({
+    description:
+      'Past day whose last interval is never closed (a shift over midnight closed later is complete)',
+  })
+  incomplete!: boolean;
+}

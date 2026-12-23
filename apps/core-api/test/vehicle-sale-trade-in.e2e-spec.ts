@@ -341,11 +341,15 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
 
+    const committed = await prisma.invoice.findFirstOrThrow({
+      where: { id: finalized.body.invoice.id },
+      select: { date: true },
+    });
     const credit = await request(app.getHttpServer())
       .post(`/api/invoices/${finalized.body.invoice.id}/credit-notes`)
       .set('Authorization', `Bearer ${authToken}`)
       .send({
-        date: new Date().toISOString().slice(0, 10),
+        date: committed.date.toISOString().slice(0, 10),
         reason: 'Customer return',
         mode: 'FULL',
       })
@@ -374,5 +378,61 @@ describe('Vehicle sale trade-in (e2e)', () => {
         year: 2016,
       })
       .expect(404);
+  });
+
+  it('AUT-3577: asks before taking a trade-in car that another customer owns', async () => {
+    const knownVin = 'TRDNFRE1GN0000001';
+    await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: otherBuyerId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+        vin: knownVin,
+        mileage: 120000,
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const vehicleId = await receiveStockVehicle(soldVin('0008'), 10000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+
+    const refused = await putTradeIn(saleId, {
+      allowance: 1000,
+      vin: knownVin,
+    }).expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+      currentOwner: 'Other Buyer',
+      sellerName: 'Demo Buyer',
+      currentMileage: '120000',
+      newMileage: '98000',
+    });
+    expect(
+      await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }),
+    ).toMatchObject({ trade_in_purchase_id: null });
+
+    await putTradeIn(saleId, {
+      allowance: 1000,
+      vin: knownVin,
+      confirm_stock_data_overwrite: true,
+    }).expect(200);
+  });
+
+  it('AUT-3577: rejects a trade-in VIN that is in dealer stock, even with the confirmation', async () => {
+    const stockVin = soldVin('0009');
+    await receiveStockVehicle(stockVin, 9000);
+    const vehicleId = await receiveStockVehicle(soldVin('0010'), 10000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+
+    const refused = await putTradeIn(saleId, {
+      allowance: 1000,
+      vin: stockVin,
+      confirm_stock_data_overwrite: true,
+    }).expect(409);
+    expect(refused.body.code).toBe('VEHICLE_PURCHASE_VIN_IN_STOCK');
+    expect(
+      await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }),
+    ).toMatchObject({ trade_in_purchase_id: null });
   });
 });

@@ -8,7 +8,20 @@ import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { isStagedLaborLoading, laborStandardHours, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import {
+  chosenLaborTime,
+  isStagedLaborLoading,
+  laborQtyText,
+  laborStandardHours,
+  needsLaborTimeChoice,
+  stagedLaborTime,
+  type LaborResolveContext,
+  type LaborResolvedHint,
+  type LaborStandardTimeSource,
+  type LaborTimeCandidate,
+  type StagedLaborTime,
+} from './labor-resolution'
+import { LaborTimeChoice, LaborTimeSourceBadge } from './LaborTimeChoice'
 import {
   buildFreeTextDraft,
   buildLaborMetadata,
@@ -16,6 +29,7 @@ import {
   sumLineItems,
 } from './task-line-item-edits'
 import { useLineItemUpdates } from './useLineItemUpdates'
+import { useStagedLineRemove } from './useStagedLineRemove'
 import { LineNumberInput } from './LineNumberInput'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
@@ -25,12 +39,17 @@ import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
 import type {
   CatalogPartSearchItem,
-  LaborOperationSearchItem,
+  CatalogLaborSearchItem,
   WorkshopLineItemType,
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
+import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { partBlockerLabel } from '@/features/workshop/part-blockers'
+import { runPartLineAction } from '@/features/workshop/run-part-line-action'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -39,6 +58,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -62,13 +82,23 @@ export interface TaskLineItem {
   unitPrice: number
   laborOperationId?: string | null
   standardAw?: number | null
+  standardTimeSource?: LaborStandardTimeSource | null
+  standardTimeFitmentId?: string | null
   actualHours?: number | null
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** AUT-4368: VAT rate of a saved line and the reason of a 0 % line. */
+  taxRate?: number
+  taxReason?: string | null
   /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
   partExecutionStatus?: string | null
   blocksCompletion?: boolean
+  stagedQty?: number
+  consumedQty?: number
+  returnLocationId?: string | null
+  returnLocationLabel?: string | null
+  onOrderQty?: number
 }
 
 export interface TaskLineItemEditorProps {
@@ -78,7 +108,7 @@ export interface TaskLineItemEditorProps {
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
-  onLineItemsChange: (items: TaskLineItem[]) => void
+  onLineItemsChange: (items: TaskLineItem[], options?: { returnLocationId?: string }) => void
 }
 
 interface StagedLineItemDraft {
@@ -90,11 +120,15 @@ interface StagedLineItemDraft {
   catalogItemId?: string
   laborOperationId?: string
   standardAw?: number | null
+  standardTimeSource?: LaborStandardTimeSource
+  standardTimeFitmentId?: string
+  timeCandidates?: LaborTimeCandidate[]
+  timeReason?: StagedLaborTime['timeReason']
   hint?: LaborResolvedHint | null
   isResolving?: boolean
 }
 
-const STABLE_EMPTY_LABOR: LaborOperationSearchItem[] = []
+const STABLE_EMPTY_LABOR: CatalogLaborSearchItem[] = []
 const STABLE_EMPTY_PARTS: CatalogPartSearchItem[] = []
 const SEARCH_DEBOUNCE_MS = 300
 const MERGE_FLASH_DURATION_MS = 500
@@ -129,13 +163,46 @@ function getEfficiencyBadgeClass(ratio: number) {
   return 'border-warning/30 bg-warning/15 text-warning'
 }
 
-/** Next step of a part that blocks completing the task (issue, cancel the request, pick). */
-function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
-  if (readOnly || item.type !== 'PART' || !item.blocksCompletion) return null
+function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
+  const { t } = useTranslation('workshop')
+  const undoIssue = useUndoIssueWorkshopPartLine()
+  const label = partBlockerLabel(item)
   return (
-    <div className='text-xs'>
-      <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+    <div className='mt-1'>
+      <Button
+        type='button'
+        variant='outline'
+        className='min-h-11 text-xs'
+        disabled={undoIssue.isPending}
+        data-action-id={ENTITY_ACTION_IDS.workshopPartLineUndoIssue}
+        aria-label={t('partBlockers.undoIssueAria', { label })}
+        onClick={() =>
+          void runPartLineAction(
+            () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: item.id }),
+            t('partBlockers.undone'),
+            t('partBlockers.undoFailed'),
+          )
+        }
+      >
+        {t('partBlockers.undoIssue')}
+      </Button>
     </div>
+  )
+}
+
+/** Next step of a part that blocks completing the task (issue, return, cancel, pick) or undoing a consumed part. */
+function LinePartActions({ item, readOnly, orderId, taskId }: { item: TaskLineItem; readOnly: boolean; orderId: string; taskId: string }) {
+  if (readOnly || item.type !== 'PART') return null
+  // A partly issued line is not CONSUMED yet, but it can only be reduced or removed after undoing the issue.
+  return (
+    <>
+      {(item.consumedQty ?? 0) > 0 && <ConsumedPartUndoButton item={item} orderId={orderId} taskId={taskId} />}
+      {item.blocksCompletion && (
+        <div className='text-xs'>
+          <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -153,8 +220,8 @@ function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string 
 
 function LaborGroup({ tw, items, onSelect }: {
   tw: TFunction<'workshop'>
-  items: LaborOperationSearchItem[]
-  onSelect: (operation: LaborOperationSearchItem) => void
+  items: CatalogLaborSearchItem[]
+  onSelect: (operation: CatalogLaborSearchItem) => void
 }) {
   if (items.length === 0) return null
   return (
@@ -172,7 +239,9 @@ function LaborGroup({ tw, items, onSelect }: {
                   </div>
                 </div>
                 <div className='shrink-0 text-xs text-muted-foreground'>
-                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
+                  {operation.timeSource === 'AMBIGUOUS'
+                    ? tw('taskLineEditor.timeChoice.several')
+                    : tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
                 </div>
               </div>
             </CommandItem>
@@ -219,11 +288,11 @@ interface SuggestionListProps {
   tw: TFunction<'workshop'>
   isSearchingCatalog: boolean
   hasResults: boolean
-  laborSuggestions: LaborOperationSearchItem[]
+  laborSuggestions: CatalogLaborSearchItem[]
   partSuggestions: CatalogPartSearchItem[]
   searchText: string
   onFreeText: Parameters<typeof FreeTextLineOptions>[0]['onSelect']
-  onLabor: (operation: LaborOperationSearchItem) => void
+  onLabor: (operation: CatalogLaborSearchItem) => void
   onPart: (part: CatalogPartSearchItem) => void
 }
 
@@ -285,6 +354,7 @@ interface TaskLineItemRowProps {
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
+  updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
 interface LaborLineDetailsProps {
@@ -303,6 +373,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
         <Badge variant='outline' className='text-xs'>
           {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
         </Badge>
+        <LaborTimeSourceBadge source={item.standardTimeSource} />
         {readOnly ? (
           <Badge variant='outline' className='text-xs'>
             {tw('taskLineEditor.actualHours')} {formatHours(item.actualHours)}
@@ -321,6 +392,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
               onCommit={(hours) => updateLaborActualHours(item.id, hours)}
               serverError={lineError.fieldError(item.id, 'actualHours')}
               refusedValue={lineError.refusedValue(item.id, 'actualHours')}
+              onRevert={lineError.dismiss}
             />
           </div>
         )}
@@ -374,6 +446,7 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
             onCommit={(qty) => qty !== null && updateLineItemQuantity(item.id, qty)}
             serverError={lineError.fieldError(item.id, 'qty')}
             refusedValue={lineError.refusedValue(item.id, 'qty')}
+            onRevert={lineError.dismiss}
           />
         </motion.div>
       )}
@@ -413,6 +486,7 @@ function TaskLineItemRow({
   updateLaborActualHours,
   updateLineItemQuantity,
   updateLineItemUnitPrice,
+  updateLineItemVat,
 }: TaskLineItemRowProps) {
   return (
     <TableRow
@@ -436,6 +510,13 @@ function TaskLineItemRow({
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+          <LineVatField
+            taxRate={item.taxRate}
+            taxReason={item.taxReason}
+            lineName={lineName(item)}
+            readOnly={readOnly}
+            onChange={(vat) => updateLineItemVat(item.id, vat)}
+          />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -471,6 +552,7 @@ function TaskLineItemRow({
             onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
             serverError={lineError.fieldError(item.id, 'unitPrice')}
             refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
+            onRevert={lineError.dismiss}
           />
         )}
       </TableCell>
@@ -490,6 +572,16 @@ function TaskLineItemRow({
       )}
     </TableRow>
   )
+}
+
+function resolveAddDisabledReason(
+  isStagedLaborMetadataLoading: boolean,
+  stagedLineItem: StagedLineItemDraft | null,
+  tw: TFunction<'workshop'>,
+): string | null {
+  if (isStagedLaborMetadataLoading) return tw('taskLineEditor.loadingLaborMeta')
+  if (needsLaborTimeChoice(stagedLineItem)) return tw('taskLineEditor.addNeedsTime')
+  return stagedLineItem ? null : tw('taskLineEditor.addNeedsItem')
 }
 
 export function TaskLineItemEditor({
@@ -584,7 +676,7 @@ export function TaskLineItemEditor({
     clearQuickEntry()
   }
 
-  function stageLaborOperation(operation: LaborOperationSearchItem) {
+  function stageLaborOperation(operation: CatalogLaborSearchItem) {
     setStagedLineItem({
       type: 'LABOR',
       itemNo: operation.code,
@@ -592,16 +684,21 @@ export function TaskLineItemEditor({
       unitPrice: operation.hourlyRate,
       label: `${operation.code} · ${operation.description}`,
       laborOperationId: operation.id,
-      standardAw: operation.standardHours,
+      ...stagedLaborTime(operation),
     })
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(String(operation.standardHours))
+    resetQty(laborQtyText(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
     })
+  }
+
+  function chooseLaborTime(candidate: LaborTimeCandidate) {
+    setStagedLineItem((draft) => (draft ? { ...draft, ...chosenLaborTime(candidate) } : draft))
+    resetQty(laborQtyText(candidate.standardHours))
   }
 
   function stagePart(part: CatalogPartSearchItem) {
@@ -648,7 +745,7 @@ export function TaskLineItemEditor({
   }
 
   function confirmStagedItem() {
-    if (readOnly || !stagedLineItem || isStagedLaborMetadataLoading) return
+    if (readOnly || !stagedLineItem || addDisabledReason) return
     const safeQty = validateQty()
     if (safeQty === null) return
 
@@ -682,8 +779,10 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
-  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem } =
+  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem } =
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
+  const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
+    useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
 
   const normalizedSearchQuery = searchQuery.trim()
   const showSuggestions = !stagedLineItem && normalizedSearchQuery.length >= 2
@@ -693,15 +792,8 @@ export function TaskLineItemEditor({
     debouncedSearchQuery === normalizedSearchQuery &&
     !isSearchingCatalog &&
     hasResults
-  const isStagedLaborMetadataLoading = isStagedLaborLoading(
-    stagedLineItem,
-    isFetchingStagedLaborOperation,
-  )
-  const addDisabledReason = isStagedLaborMetadataLoading
-    ? tw('taskLineEditor.loadingLaborMeta')
-    : stagedLineItem
-      ? null
-      : tw('taskLineEditor.addNeedsItem')
+  const isStagedLaborMetadataLoading = isStagedLaborLoading(stagedLineItem, isFetchingStagedLaborOperation)
+  const addDisabledReason = resolveAddDisabledReason(isStagedLaborMetadataLoading, stagedLineItem, tw)
   const visibleLineItems = withoutCancelledLineItems(lineItems)
   const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
   const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
@@ -757,7 +849,7 @@ export function TaskLineItemEditor({
               size='sm'
               className='h-8 px-3 text-xs aria-disabled:pointer-events-none aria-disabled:bg-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 scroll-mb-[calc(var(--sticky-bottom-chrome-h)+var(--phone-nav-h,0px)+3rem)]'
               onClick={confirmStagedItem}
-              aria-disabled={!stagedLineItem || isStagedLaborMetadataLoading}
+              aria-disabled={!!addDisabledReason}
               aria-describedby={disabledReasonDescribedBy(ADD_REASON_ID, addDisabledReason)}
             >
               {tw('taskLineEditor.add')}
@@ -768,6 +860,7 @@ export function TaskLineItemEditor({
             addDisabledReason={addDisabledReason}
             stagedLabel={stagedLineItem?.label ?? null}
           />
+          <LaborTimeChoice draft={stagedLineItem} onChoose={chooseLaborTime} />
           <StagedLaborHint draft={stagedLineItem} />
         </div>
       )}
@@ -807,10 +900,11 @@ export function TaskLineItemEditor({
                   taskId={taskId}
                   lineError={lineError}
                   tw={tw}
-                  removeLineItem={removeLineItem}
+                  removeLineItem={handleRemoveLineItem}
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
+                  updateLineItemVat={updateLineItemVat}
                 />
               ))}
             </TableBody>
@@ -849,6 +943,8 @@ export function TaskLineItemEditor({
           <div className='mt-1 text-sm font-semibold text-primary'>{formatCurrency(taskTotal)}</div>
         </div>
       </div>
+
+      <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
     </div>
   )
 }

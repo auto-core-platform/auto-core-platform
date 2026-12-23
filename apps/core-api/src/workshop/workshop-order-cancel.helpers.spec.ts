@@ -1,0 +1,297 @@
+import {
+  LocationType,
+  PartsReservationStatus,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import {
+  executeCancelWorkshopOrder,
+  executeGetCancelPreview,
+} from './workshop-order-cancel.helpers.js';
+
+function createServices(overrides?: {
+  order?: Record<string, unknown> | null;
+  reservations?: Array<Record<string, unknown>>;
+  bins?: Array<{ id: string; code: string; name: string }>;
+  defaultBinId?: string | null;
+}) {
+  const bins = new Map(
+    (overrides?.bins ?? [{ id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }]).map(
+      (b) => [b.id, b],
+    ),
+  );
+  const tx = {
+    workshopOrder: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirstOrThrow: jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        status: WorkshopOrderStatus.CANCELLED,
+        tasks: [],
+      }),
+    },
+    workshopTask: { findFirst: jest.fn().mockResolvedValue(null) },
+    laborEntry: { findFirst: jest.fn().mockResolvedValue(null) },
+    invoice: { findFirst: jest.fn().mockResolvedValue(null) },
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
+    vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopEstimateVersion: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    partsReservation: {
+      findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+    },
+    storageLocation: {
+      findFirst: jest.fn().mockImplementation(({ where }) => {
+        const bin = bins.get(where.id);
+        return Promise.resolve(bin ?? null);
+      }),
+    },
+  };
+
+  const prisma = {
+    workshopOrder: {
+      findFirst: jest.fn().mockResolvedValue(
+        overrides?.order === undefined
+          ? {
+              status: WorkshopOrderStatus.INTAKE,
+              site_id: 'site-1',
+              purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+              staging_location_id: 'tote-1',
+            }
+          : overrides.order,
+      ),
+    },
+    partsReservation: {
+      findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+    },
+    storageLocation: tx.storageLocation,
+    workshopEstimateVersion: tx.workshopEstimateVersion,
+    $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
+  };
+
+  const releaseReservation = jest.fn().mockResolvedValue(undefined);
+  const services = {
+    prisma,
+    tenantContext: {
+      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    },
+    siteContext: {
+      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    },
+    scheduleService: {},
+    partsRequisitionService: { releaseReservation },
+    domainEventStore: { appendInTx: jest.fn().mockResolvedValue(undefined) },
+    requestContext: {},
+    defaultLocations: {
+      resolveWarehouseRootId: jest.fn().mockResolvedValue('wh-1'),
+      lookup: jest.fn().mockResolvedValue(overrides?.defaultBinId ?? null),
+    },
+  };
+
+  return { services: services as never, tx, releaseReservation };
+}
+
+describe('workshop-order-cancel.helpers (AUT-3124)', () => {
+  it('previews staged parts with their active origin bin', async () => {
+    const { services } = createServices({
+      order: { site_id: 'site-1' },
+      reservations: [
+        {
+          id: 'res-1',
+          quantity_staged: 2,
+          location_id: 'bin-a1',
+          workshop_task_line_item: {
+            id: 'line-1',
+            item_no: '0 986 494 123',
+            description: 'Bremsbelagsatz',
+            catalog_item_id: 'cat-1',
+            catalog_item: { unit: 'pcs' },
+          },
+        },
+      ],
+      bins: [{ id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }],
+    });
+
+    const preview = await executeGetCancelPreview(services, 'wo-1');
+
+    expect(preview.stagedParts).toEqual([
+      {
+        reservationId: 'res-1',
+        lineItemId: 'line-1',
+        itemNo: '0 986 494 123',
+        description: 'Bremsbelagsatz',
+        quantity: 2,
+        unit: 'pcs',
+        originLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        defaultLocation: null,
+        resolvedLocation: { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' },
+        resolutionSource: 'origin',
+      },
+    ]);
+  });
+
+  it('falls back to the item default bin in preview when the origin bin is inactive or missing', async () => {
+    const { services } = createServices({
+      order: { site_id: 'site-1' },
+      reservations: [
+        {
+          id: 'res-1',
+          quantity_staged: 1,
+          location_id: 'bin-inactive',
+          workshop_task_line_item: {
+            id: 'line-1',
+            item_no: 'ART-2',
+            description: 'Ölfilter',
+            catalog_item_id: 'cat-2',
+            catalog_item: { unit: 'pcs' },
+          },
+        },
+      ],
+      bins: [{ id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' }],
+      defaultBinId: 'bin-def',
+    });
+
+    const preview = await executeGetCancelPreview(services, 'wo-1');
+
+    expect(preview.stagedParts[0]).toMatchObject({
+      originLocation: null,
+      defaultLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
+      resolvedLocation: { id: 'bin-def', code: 'DEF-01', name: 'Standardfach 01' },
+      resolutionSource: 'default',
+    });
+  });
+
+  it('cancels an order with staged parts by returning each reservation to its origin bin and clearing the tote', async () => {
+    const { services, tx, releaseReservation } = createServices({
+      reservations: [
+        {
+          id: 'res-1',
+          quantity_staged: 2,
+          location_id: 'bin-a1',
+          workshop_task_line_item: { catalog_item_id: 'cat-1' },
+        },
+      ],
+      bins: [{ id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }],
+    });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(releaseReservation).toHaveBeenCalledWith(
+      'res-1',
+      { returnLocationId: 'bin-a1' },
+      tx,
+    );
+    expect(tx.storageLocation.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'bin-a1',
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        deletedAt: null,
+        is_active: true,
+        type: LocationType.bin,
+        site: { is_active: true },
+      },
+      select: { id: true, code: true, name: true },
+    });
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      data: { staging_location_id: null },
+    });
+  });
+
+  it('uses explicit per-reservation return bin override when provided on cancel', async () => {
+    const { services, tx, releaseReservation } = createServices({
+      reservations: [
+        {
+          id: 'res-1',
+          quantity_staged: 2,
+          location_id: 'bin-a1',
+          workshop_task_line_item: { catalog_item_id: 'cat-1' },
+        },
+      ],
+    });
+
+    await executeCancelWorkshopOrder(services, 'wo-1', {
+      returnLocations: [{ reservationId: 'res-1', locationId: 'bin-override' }],
+    });
+
+    expect(releaseReservation).toHaveBeenCalledWith(
+      'res-1',
+      { returnLocationId: 'bin-override' },
+      tx,
+    );
+  });
+
+  it('rejects cancelling staged parts with WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED when neither origin nor default bin is active', async () => {
+    const { services, releaseReservation } = createServices({
+      reservations: [
+        {
+          id: 'res-1',
+          quantity_staged: 2,
+          location_id: 'bin-inactive',
+          workshop_task_line_item: { catalog_item_id: 'cat-1' },
+        },
+      ],
+      bins: [],
+      defaultBinId: null,
+    });
+
+    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED' },
+    });
+    expect(releaseReservation).not.toHaveBeenCalled();
+  });
+
+  it('releases non-staged reservations without a returnLocationId', async () => {
+    const { services, tx, releaseReservation } = createServices({
+      reservations: [
+        {
+          id: 'res-open',
+          quantity_staged: 0,
+          location_id: 'bin-a1',
+          status: PartsReservationStatus.OPEN,
+          workshop_task_line_item: { catalog_item_id: 'cat-1' },
+        },
+      ],
+    });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(releaseReservation).toHaveBeenCalledWith('res-open', {}, tx);
+  });
+});
+
+describe('cancellation ends sent estimate versions (AUT-3873)', () => {
+  it('expires every sent version and cancels its signature requests', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValue([{ id: 'ver-1' }]);
+    const cancelWithdrawnInTx = jest.fn().mockResolvedValue(undefined);
+    Object.assign(services, { estimateSignatures: { cancelWithdrawnInTx } });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(tx.workshopEstimateVersion.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'ver-1', status: 'SENT' },
+      data: { status: 'EXPIRED' },
+    });
+    expect(cancelWithdrawnInTx).toHaveBeenCalledWith(tx, {
+      tenantId: 'tenant-1',
+      versionId: 'ver-1',
+    });
+  });
+
+  it('refuses the cancellation when a version it saw as sent was approved meanwhile', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValueOnce([{ id: 'ver-1' }]);
+    tx.workshopEstimateVersion.findFirst.mockResolvedValue({ id: 'ver-1' });
+
+    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+  });
+});

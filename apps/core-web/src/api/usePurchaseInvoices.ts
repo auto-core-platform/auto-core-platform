@@ -25,8 +25,8 @@ export const purchaseInvoiceKeys = {
     cappedCounts: () => [...purchaseInvoiceKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.cappedCounts(), filters] as const,
     summary: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'summary', filters] as const,
-    duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
-        [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
+    /** Which bill is being checked first, what else is known about it last: the hint keeps its result by the first part. */
+    duplicateCheck: (bill: string, details: string) => [...purchaseInvoiceKeys.all, 'duplicate-check', bill, details] as const,
     taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
@@ -72,6 +72,37 @@ export interface PurchaseInvoicesResponse {
     }
 }
 
+/** One offset page of the incoming bill list. */
+export async function fetchPurchaseInvoicesPage(params: PurchaseInvoicesParams): Promise<PurchaseInvoicesResponse> {
+    const searchParams = new URLSearchParams()
+    for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
+        const value = params[key]
+        if (value) searchParams.append(key, value)
+    }
+    if (params.page) searchParams.append('page', params.page.toString())
+    if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
+    if (params.sortBy) searchParams.append('sortBy', params.sortBy)
+    if (params.order) searchParams.append('order', params.order)
+
+    const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
+    if (!response.ok) throw new Error('Failed to fetch purchase invoices')
+    const data = await response.json()
+
+    // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
+    if (Array.isArray(data)) {
+        return {
+            data,
+            meta: {
+                total: data.length,
+                page: 1,
+                pageSize: data.length,
+                pageCount: 1,
+            },
+        };
+    }
+    return data;
+}
+
 export function usePurchaseInvoices(
     params: PurchaseInvoicesParams = {},
     /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
@@ -83,35 +114,7 @@ export function usePurchaseInvoices(
         enabled: options?.enabled ?? true,
         ...(options?.fresh ? { staleTime: 0 } : {}),
         placeholderData: keepPreviousData,
-        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
-            const searchParams = new URLSearchParams()
-            for (const key of ['vendorId', 'status', 'due', 'search'] as const) {
-                const value = params[key]
-                if (value) searchParams.append(key, value)
-            }
-            if (params.page) searchParams.append('page', params.page.toString())
-            if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
-            if (params.sortBy) searchParams.append('sortBy', params.sortBy)
-            if (params.order) searchParams.append('order', params.order)
-
-            const response = await fetchWithAuth(`/api/purchase-invoices?${searchParams.toString()}`)
-            if (!response.ok) throw new Error('Failed to fetch purchase invoices')
-            const data = await response.json()
-
-            // Handle both paginated {data, meta} and legacy bare array responses for backward compatibility
-            if (Array.isArray(data)) {
-                return {
-                    data,
-                    meta: {
-                        total: data.length,
-                        page: 1,
-                        pageSize: data.length,
-                        pageCount: 1,
-                    },
-                };
-            }
-            return data;
-        })),
+        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, () => fetchPurchaseInvoicesPage(params))),
     })
 }
 
@@ -186,6 +189,30 @@ export function useUpdatePurchaseInvoice() {
                 signal,
             })
             if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            // A save on leave ends with no view of the bill. A form copies the cached bill once, so the old
+            // one must not be shown again; the PATCH answer lacks vendor and payments and cannot replace it.
+            queryClient.removeQueries({ queryKey: purchaseInvoiceKeys.detail(data.id), type: 'inactive' })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+/** AUT-2882: sets the legal entity of a bill, also after posting. */
+export function useAssignPurchaseInvoiceLegalEntity() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'assign-legal-entity'],
+        mutationFn: async ({ id, legalEntityId }: { id: string, legalEntityId: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/legal-entity`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ legalEntityId }),
+            })
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.assignLegalEntityFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

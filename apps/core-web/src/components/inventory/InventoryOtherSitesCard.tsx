@@ -1,38 +1,28 @@
 import * as React from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useInventoryStockOtherSites } from '@/api/inventory'
-import { useCreateStockTransfer } from '@/api/stock-transfers'
 import type { InventoryItem, InventoryOtherSiteStock } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 import { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
-import type { StockTransferCreateRequest } from '@/pages/stock-transfers/useStockTransferPendingCreate'
+import { useStockTransferSubmit, type StockTransferCreateRequest } from '@/pages/stock-transfers/useStockTransferPendingCreate'
 
 type Props = {
   item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'>
   canRequest: boolean
 }
 
+/** Resolves to null once the transfer is open, else to the failure text the dialog shows. */
 function useCreateAndOpenTransfer() {
-  const { t } = useTranslation('inventory')
-  const navigate = useNavigate()
-  const createTransfer = useCreateStockTransfer()
+  const submit = useStockTransferSubmit()
   return async (request: StockTransferCreateRequest) => {
     try {
-      const created = await createTransfer.mutateAsync({
-        fromSiteId: request.fromSiteId,
-        toSiteId: request.toSiteId,
-        lines: request.lines,
-      })
-      toast.success(t('stockTransfers.create.success'))
-      navigate(`/stock-transfers/${created.id}`)
+      submit.onCreated(await submit.create(request))
+      return null
     } catch (failure: unknown) {
-      toast.error(getErrorMessage(failure, t('otherSites.requestFailed')))
+      return submit.describeError(failure)
     }
   }
 }
@@ -104,7 +94,7 @@ export function InventoryOtherSitesCard({ item, canRequest }: Props) {
           onOpenChange={(open) => {
             if (!open) setFromSiteId(null)
           }}
-          onCreate={(request) => void createAndOpen(request)}
+          onCreate={createAndOpen}
           prefill={{ fromSiteId, part: item, quantity: '1' }}
         />
       ) : null}

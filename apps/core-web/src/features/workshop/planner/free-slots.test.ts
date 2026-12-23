@@ -85,3 +85,11 @@ describe('buildPlannerCreateHref', () => {
     expect(parseCreatePrefillParams(new URLSearchParams('orderId=order-9'))).toBeNull()
   })
 })
+
+describe('noticeId prefill', () => {
+  it('carries the case into the create sheet, only together with its vehicle', () => {
+    const url = new URL(buildPlannerCreateHref({ vehicleId: 'veh-1', noticeId: 'notice-1' }), 'http://x')
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1', noticeId: 'notice-1' })
+    expect(parseCreatePrefillParams(new URLSearchParams('noticeId=notice-1'))).toBeNull()
+  })
+})

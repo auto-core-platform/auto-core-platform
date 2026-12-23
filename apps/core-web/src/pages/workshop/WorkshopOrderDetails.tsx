@@ -26,19 +26,22 @@ import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
+import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { OrderInvoices } from "./components/OrderInvoices";
 import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
-import { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
+import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
 import { useWorkshopTaskActions } from "./hooks/useWorkshopTaskActions";
@@ -124,7 +127,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const cancel = useWorkshopOrderCancel(order.id);
+  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order));
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -139,7 +142,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     pickerl,
   });
 
-  const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -168,6 +171,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
               <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
@@ -178,6 +182,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           below={<OrderBelowSections order={order} isLocked={isLocked} />}
         >
           <WorkshopOrderSaveFailures order={order} actions={orderActions} />
+          <OrderInvoices order={order} />
           <TaskList
             order={order}
             tasks={checkout.tasks}
@@ -191,7 +196,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onToggleTask={(taskId, checked) => void taskActions.toggleTask(taskId, checked)}
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
-            onTaskLineItemsChange={(taskId, items) => void handleTaskLineItemsChange(taskId, items)}
+            onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
             onTaskMechanicNotesChange={(taskId, notes) => void taskActions.changeMechanicNotes(taskId, notes)}
             onTaskDelete={taskActions.requestDeleteTask}
             canDeleteTask={taskActions.canDeleteTasks}
@@ -297,7 +302,22 @@ function OrderDialogs({
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
 
-        <CancelOrderDialog open={cancel.open} isCancelling={cancel.isCancelling} onClose={cancel.close} onConfirm={() => void cancel.confirm()} />
+        <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
+
+        <CancelOrderDialog
+          open={cancel.open}
+          isCancelling={cancel.isCancelling}
+          hasStagedParts={cancel.hasStagedParts}
+          stagedParts={cancel.stagedParts}
+          bins={cancel.bins}
+          selectedLocations={cancel.selectedLocations}
+          onReturnLocationChange={cancel.setReturnLocation}
+          isLoadingPreview={cancel.isLoadingPreview}
+          previewError={cancel.previewError}
+          customerNotice={cancel.customerNotice}
+          onClose={cancel.close}
+          onConfirm={() => void cancel.confirm()}
+        />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

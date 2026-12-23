@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
-import { useHrAttendance } from '@/api/hr'
+import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +26,7 @@ import {
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
 import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 
 type MonthAttendanceSectionProps = {
   today: string
@@ -96,6 +97,13 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
       minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
+      {
+        id: 'shortBreakDays',
+        accessorFn: (row) => row.shortBreakDays.length,
+        meta: { label: t('clock.month.shortBreakDays'), mobile: 'additional' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.month.shortBreakDays')} />,
+        cell: ({ row }) => <ShortBreakDays employeeId={row.original.employeeId} name={row.original.name} days={row.original.shortBreakDays} />,
+      },
       minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
       {
@@ -118,6 +126,18 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
   }, [t, onOpenDay, firstDayOf])
 }
 
+/** Events (times, review flags) and server day totals (minutes) of the month, loaded together. */
+function useMonthData(from: string, to: string) {
+  const eventsQuery = useHrAttendance(from, to)
+  const totalsQuery = useHrAttendanceDayTotals(from, to)
+  return {
+    events: eventsQuery.data ?? [],
+    totals: totalsQuery.data ?? [],
+    isLoading: eventsQuery.isLoading || totalsQuery.isLoading,
+    error: eventsQuery.error ?? totalsQuery.error,
+  }
+}
+
 /** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
@@ -125,7 +145,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
   const [monthParam, setMonth] = useSearchParamValue('month')
   const month = parseMonthParam(monthParam) ?? currentMonth
   const { from, to } = monthRange(month)
-  const { data: events = [], isLoading, error } = useHrAttendance(from, to)
+  const { events, totals, isLoading, error } = useMonthData(from, to)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
@@ -134,11 +154,11 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
 
   const rows = useMemo(
     () => sortMonthRows(
-      buildMonthRows(events, employeeNames, timezone, today, new Date(), { known: knownNames, unknown: unknownName }),
+      buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName }),
       queryParams.sortField,
       queryParams.sortDirection,
     ),
-    [events, employeeNames, timezone, today, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
+    [events, employeeNames, timezone, totals, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
   )
   const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
   const columns = useMonthColumns(t, onOpenDay, firstDayOf)
@@ -147,9 +167,10 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
 
   const exportCsv = () => {
     const csv = serializeCsv(buildMonthCsvRows(rows, {
-      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status')],
+      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status'), t('clock.month.csv.breakHint')],
       total: t('clock.month.csv.total'),
       incomplete: t('clock.month.csv.incomplete'),
+      shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
     }))
     downloadCsv(csv, getMonthCsvFileName(month))
   }

@@ -2,9 +2,19 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { LocationType, Prisma, TenantMemberRole } from '@prisma/client';
+import {
+  LocationType,
+  PartsReservationKind,
+  PartsReservationStatus,
+  Prisma,
+  TenantMemberRole,
+  WorkshopLineItemType,
+  WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
+import { StockMoveService } from '../src/inventory/stock-move.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -27,6 +37,7 @@ type CountBody = {
   status: string;
   blindCount: boolean;
   finishedCounterIds: string[];
+  openedAt: string | null;
   description: string | null;
   createdByName: string | null;
   openedByName: string | null;
@@ -36,17 +47,27 @@ type CountBody = {
   lines: {
     id: string;
     sku: string;
+    locationCode: string;
     unitCost: string | null;
     unitCostSource: string | null;
     expectedQtySnapshot: string | null;
     onHandAtCount: string | null;
     bookingDifference: string | null;
+    movedBetweenCountAndEntry?: string | null;
     alreadyBookedByCountNumber?: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
     addedOnWeb: boolean;
     recountRequested: boolean;
-    entries: { quantity: string; assumedZero: boolean }[];
+    stagingOrderId?: string | null;
+    stagingOrderNumber?: string | null;
+    hasStagedParts?: boolean;
+    entries: {
+      quantity: string;
+      assumedZero: boolean;
+      countedAt?: string;
+      createdAt?: string;
+    }[];
   }[];
 };
 
@@ -1496,6 +1517,95 @@ describe('Inventory count (e2e)', () => {
     await expectSingleMinusTwoPosting('11');
   });
 
+  it('AUT-3154: an in-flight move into a counted bin without a stock row is not booked twice', async () => {
+    await receive(10);
+    const emptyBinId = (
+      await createTenantAwarePrisma(prisma, tenantId).storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'BIN-COUNT-2',
+          name: 'Empty bin',
+          type: LocationType.bin,
+          site_id: siteId,
+        },
+      })
+    ).id;
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        lines: [
+          { catalogItemId: itemId, locationId: emptyBinId, addedOnWeb: true },
+        ],
+      })
+      .expect(201);
+    const emptyLine = (added.body as CountBody).lines.find(
+      (line) => line.locationCode === 'BIN-COUNT-2',
+    )!;
+    await enter(created.id, opened.lines[0].id, 10);
+    await enter(created.id, emptyLine.id, 0);
+    await act(created.id, 'complete', 200);
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const inFlight = runWithTenantContext(
+      tenantId,
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            await app.get(StockMoveService).moveWithinSite(
+              {
+                itemId,
+                fromLocationId: binId,
+                toLocationId: emptyBinId,
+                quantity: 5,
+              },
+              tx,
+            );
+            held();
+            await gate;
+          },
+          { timeout: 20_000 },
+        ),
+      { userId: testTenant.firebaseUid, activeSiteId: siteId },
+    );
+    // A failing move rejects here with its own error instead of never signalling.
+    await Promise.race([holding, inFlight]);
+
+    let postDone = false;
+    const posting = act(created.id, 'post', 200).then((body) => {
+      postDone = true;
+      return body;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(postDone).toBe(false);
+    release();
+    await inFlight;
+    await posting;
+
+    expect(await countAdjustments()).toHaveLength(0);
+    const stocks = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findMany({ where: { catalog_item_id: itemId } });
+    expect(
+      Object.fromEntries(
+        stocks.map((row) => [
+          row.location_id,
+          row.quantity_on_hand.toString(),
+        ]),
+      ),
+    ).toEqual({ [binId]: '5', [emptyBinId]: '5' });
+  });
+
   it('posting and a goods receipt for the same stock run side by side without a deadlock', async () => {
     const completed = await countedAndCompleted(8);
 
@@ -1718,5 +1828,311 @@ describe('Inventory count (e2e)', () => {
     const completed = await countedAndCompleted(8);
 
     expect(completed.status).toBe('COMPLETED');
+  });
+
+  it('AUT-3156: backdated countedAt diffs against on-hand at count time (48 counted, 1 issued, entered later -> diff 0)', async () => {
+    await receive(48);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    // Paper count happens after opening, before the subsequent issue.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const countedAt = new Date().toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    await http()
+      .post(`/api/inventory/${itemId}/adjust`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: binId, quantity: -1, reason: 'SHRINKAGE' })
+      .expect(204);
+
+    const enteredRes = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 48, countedAt })
+      .expect(201);
+
+    const entered = enteredRes.body as CountBody;
+    expect(entered.lines[0]).toMatchObject({
+      expectedQtySnapshot: '48',
+      onHandAtCount: '48',
+      bookingDifference: '0',
+      movedBetweenCountAndEntry: '-1',
+      countedQty: '48',
+    });
+    expect(entered.lines[0].entries[0].countedAt).toBe(countedAt);
+    expect(
+      new Date(entered.lines[0].entries[0].createdAt ?? 0).getTime(),
+    ).toBeGreaterThan(new Date(countedAt).getTime());
+
+    const completed = await act(created.id, 'complete', 200);
+    expect(completed.lines[0].bookingDifference).toBe('0');
+
+    await act(created.id, 'post', 200);
+    const postedCountAdjustments = (await countAdjustments()).filter(
+      (row) => row.reason === 'INVENTORY_COUNT',
+    );
+    expect(postedCountAdjustments).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('47');
+  });
+
+  it('AUT-3156: rejects countedAt before openedAt or in the future with INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const openedAtMs = new Date(opened.openedAt!).getTime();
+
+    const beforeOpen = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        quantity: 10,
+        countedAt: new Date(openedAtMs - 60_000).toISOString(),
+      })
+      .expect(400);
+    expect(beforeOpen.body).toMatchObject({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+    });
+
+    const inFuture = await http()
+      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        quantity: 10,
+        countedAt: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      .expect(400);
+    expect(inFuture.body).toMatchObject({
+      code: 'INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE',
+    });
+  });
+
+  it('AUT-3167: resending a queued entry writes one entry, even after the count was completed', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const url = `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`;
+    const send = (quantity: number, clientEntryId: string, expected = 201) =>
+      http()
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ quantity, clientEntryId })
+        .expect(expected);
+
+    const clientEntryId = randomUUID();
+    const [first, parallel] = await Promise.all([
+      send(9, clientEntryId),
+      send(9, clientEntryId),
+    ]);
+    expect((first.body as CountBody).lines[0].entries).toHaveLength(1);
+    expect((parallel.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await act(created.id, 'complete', 200);
+    const replay = await send(9, clientEntryId);
+    expect((replay.body as CountBody).lines[0].entries).toHaveLength(1);
+
+    await send(7, clientEntryId, 409);
+    await send(7, randomUUID(), 409);
+  });
+
+  it('AUT-3167: a queued entry older than a newer count or recount request is refused', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const lineId = opened.lines[0].id;
+    const countedAt = new Date().toISOString();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const sendQueued = () =>
+      http()
+        .post(`/api/inventory-counts/${created.id}/lines/${lineId}/entries`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          quantity: 4,
+          countedAt,
+          queued: true,
+          clientEntryId: randomUUID(),
+        })
+        .expect(409);
+
+    await enter(created.id, lineId, 9);
+    const refused = await sendQueued();
+    expect(refused.body).toMatchObject({
+      code: 'INVENTORY_COUNT_ENTRY_OUTDATED',
+    });
+
+    const completed = await act(created.id, 'complete', 200);
+    expect(completed.lines[0]).toMatchObject({ countedQty: '9' });
+    await recount(created.id, [lineId]);
+    const again = await sendQueued();
+    expect(again.body).toMatchObject({ code: 'INVENTORY_COUNT_ENTRY_OUTDATED' });
+  });
+
+  async function seedStagedOrderInTote(
+    orderNumber = 'WO-2026-0070',
+    toteCode = 'VIE-TOTE-01',
+    qty = 2,
+  ) {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const bin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    const tote = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        parent_id: bin.parent_id,
+        code: toteCode,
+        name: `Kiste ${toteCode}`,
+        type: LocationType.staging_tote,
+      },
+    });
+    await http()
+      .post(`/api/inventory/${itemId}/receive`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: tote.id, quantity: qty })
+      .expect(204);
+    const vehicle = await tenantPrisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        plate: `W-${orderNumber.slice(-4)}`,
+        vin: `WVWZZZ1KZ${orderNumber.replace(/[^A-Z0-9]/g, '').slice(-8)}`,
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const order = await tenantPrisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: vehicle.id,
+        order_number: orderNumber,
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        staging_location_id: tote.id,
+      },
+    });
+    const task = await tenantPrisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Filter tauschen',
+      },
+    });
+    const lineItem = await tenantPrisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: WorkshopLineItemType.PART,
+        item_no: 'COUNT-PART-001',
+        description: 'Oil Filter',
+        quantity: new Prisma.Decimal(qty),
+        unit_price: new Prisma.Decimal(10),
+        catalog_item_id: itemId,
+        part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+      },
+    });
+    await tenantPrisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: lineItem.id,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.STAGED,
+        quantity: new Prisma.Decimal(qty),
+        quantity_staged: new Prisma.Decimal(qty),
+        tote_cost_basis: new Prisma.Decimal(5),
+      },
+    });
+    return { tote, order, task, lineItem };
+  }
+
+  it('AUT-3153: staging tote lines expose the order link, uncountedAsZero skips them, and issuing succeeds after posting', async () => {
+    await receive(5);
+    const { tote, order, task, lineItem } = await seedStagedOrderInTote(
+      'WO-2026-0070',
+      'VIE-TOTE-01',
+      2,
+    );
+
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const binLine = opened.lines.find((l) => l.locationCode === 'BIN-COUNT-1')!;
+    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-01')!;
+
+    expect(toteLine.stagingOrderId).toBe(order.id);
+    expect(toteLine.stagingOrderNumber).toBe('WO-2026-0070');
+    expect(toteLine.hasStagedParts).toBe(true);
+    expect(binLine.stagingOrderId).toBeNull();
+    expect(binLine.stagingOrderNumber).toBeNull();
+    expect(binLine.hasStagedParts).toBe(false);
+
+    // Count the regular bin as 4 (diff -1), leave the staging tote uncounted.
+    await enter(created.id, binLine.id, 4);
+
+    // Complete with uncountedAsZero: the staging tote is NOT set to 0.
+    const completedRes = await http()
+      .post(`/api/inventory-counts/${created.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+    const completed = completedRes.body as CountBody;
+    const completedTote = completed.lines.find((l) => l.id === toteLine.id)!;
+    expect(completedTote.countedQty).toBeNull();
+    expect(completedTote.entries).toEqual([]);
+
+    await act(created.id, 'post', 200);
+
+    const toteStock = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: itemId, location_id: tote.id },
+    });
+    expect(toteStock.quantity_on_hand.toString()).toBe('2');
+
+    // Issuing the staged part to the workshop order succeeds.
+    await http()
+      .post(
+        `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items/${lineItem.id}/issue`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+  });
+
+  it('AUT-3153: posting below staged quantity in a tote is rejected with 422 and issuing still succeeds', async () => {
+    const { tote, order, task, lineItem } = await seedStagedOrderInTote(
+      'WO-2026-0071',
+      'VIE-TOTE-02',
+      2,
+    );
+
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-02')!;
+
+    await enter(created.id, toteLine.id, 0);
+    await act(created.id, 'complete', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body.code).toBe('INVENTORY_COUNT_POSTING_BELOW_RESERVED');
+    expect(res.body.blockedLines).toContain('VIE-TOTE-02');
+
+    const toteStock = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: itemId, location_id: tote.id },
+    });
+    expect(toteStock.quantity_on_hand.toString()).toBe('2');
+
+    await http()
+      .post(
+        `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items/${lineItem.id}/issue`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
   });
 });

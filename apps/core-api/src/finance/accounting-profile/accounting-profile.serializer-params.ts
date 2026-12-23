@@ -27,15 +27,39 @@ export type RzlSerializerParams = {
 export type MarginSchemeSerializerParams = {
   enabled: boolean;
   vatAccount: string | null;
+  /** Account for the trade-in line of a margin sale (AUT-4361). Absent until set. */
+  tradeInAccount?: string | null;
 };
 
 export type BmdSerializerParams = {
   steuercodes?: BmdSteuercodes;
 };
 
+export type DatevPurchaseTaxKeys = {
+  intraCommunity19?: string | null;
+  intraCommunity7?: string | null;
+  reverseCharge19?: string | null;
+  reverseCharge7?: string | null;
+};
+
+export type DatevSerializerParams = {
+  purchaseTaxKeys?: DatevPurchaseTaxKeys;
+  thirdCountryExpenseAccount?: string | null;
+};
+
+export const DEFAULT_DATEV_PURCHASE_TAX_KEYS: Readonly<
+  Record<keyof DatevPurchaseTaxKeys, string>
+> = {
+  intraCommunity19: '19',
+  intraCommunity7: '18',
+  reverseCharge19: '94',
+  reverseCharge7: '91',
+};
+
 export type AccountingProfileSerializerParams = {
   rzl?: RzlSerializerParams;
   bmd?: BmdSerializerParams;
+  datev?: DatevSerializerParams;
   marginScheme?: MarginSchemeSerializerParams;
   roundingAccount?: string;
   roundingSteuercode?: string;
@@ -48,6 +72,7 @@ export type AccountingProfileSerializerParams = {
 export type AccountingProfileSerializerParamsInput = {
   rzl?: RzlSerializerParams | null;
   bmd?: BmdSerializerParams | null;
+  datev?: DatevSerializerParams | null;
   marginScheme?: Partial<MarginSchemeSerializerParams> | null;
   roundingAccount?: string | null;
   roundingSteuercode?: string | null;
@@ -146,7 +171,21 @@ function parseMarginScheme(value: unknown): MarginSchemeSerializerParams {
       'serializerParams.marginScheme.vatAccount must be 1 to 9 digits',
     );
   }
-  return { enabled, vatAccount: vatAccount || null };
+  return {
+    enabled,
+    vatAccount: vatAccount || null,
+    ...parseMarginTradeInAccount(value.tradeInAccount),
+  };
+}
+
+function parseMarginTradeInAccount(
+  raw: unknown,
+): Pick<MarginSchemeSerializerParams, 'tradeInAccount'> {
+  const tradeInAccount = parseOptionalAccountDigitParam(
+    raw,
+    'serializerParams.marginScheme.tradeInAccount',
+  );
+  return tradeInAccount ? { tradeInAccount } : {};
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -241,6 +280,108 @@ function parseBmdSerializerParams(value: unknown): BmdSerializerParams {
   };
 }
 
+function parseDatevPurchaseTaxKeys(value: unknown): DatevPurchaseTaxKeys {
+  if (value === undefined || value === null) {
+    return {};
+  }
+  if (!isPlainObject(value)) {
+    throw new BadRequestException(
+      'serializerParams.datev.purchaseTaxKeys must be an object',
+    );
+  }
+  const keys: DatevPurchaseTaxKeys = {};
+  if (value.intraCommunity19 !== undefined) {
+    keys.intraCommunity19 = parseSteuercodeValue(
+      value.intraCommunity19,
+      'serializerParams.datev.purchaseTaxKeys.intraCommunity19',
+    );
+  }
+  if (value.intraCommunity7 !== undefined) {
+    keys.intraCommunity7 = parseSteuercodeValue(
+      value.intraCommunity7,
+      'serializerParams.datev.purchaseTaxKeys.intraCommunity7',
+    );
+  }
+  if (value.reverseCharge19 !== undefined) {
+    keys.reverseCharge19 = parseSteuercodeValue(
+      value.reverseCharge19,
+      'serializerParams.datev.purchaseTaxKeys.reverseCharge19',
+    );
+  }
+  if (value.reverseCharge7 !== undefined) {
+    keys.reverseCharge7 = parseSteuercodeValue(
+      value.reverseCharge7,
+      'serializerParams.datev.purchaseTaxKeys.reverseCharge7',
+    );
+  }
+  return keys;
+}
+
+function parseDatevSerializerParams(value: unknown): DatevSerializerParams {
+  if (!isPlainObject(value)) {
+    throw new BadRequestException('serializerParams.datev must be an object');
+  }
+  const thirdCountryExpenseAccount = parseOptionalAccountDigitParam(
+    value.thirdCountryExpenseAccount,
+    'serializerParams.datev.thirdCountryExpenseAccount',
+  );
+  const purchaseTaxKeys =
+    value.purchaseTaxKeys !== undefined && value.purchaseTaxKeys !== null
+      ? parseDatevPurchaseTaxKeys(value.purchaseTaxKeys)
+      : undefined;
+  return {
+    ...(purchaseTaxKeys !== undefined ? { purchaseTaxKeys } : {}),
+    thirdCountryExpenseAccount: thirdCountryExpenseAccount ?? null,
+  };
+}
+
+/**
+ * Effective DATEV purchase tax keys: unset keys use the suggested defaults (19/18/94/91),
+ * while explicitly cleared keys (null) stay null and block export.
+ */
+export function resolveDatevPurchaseTaxKeys(
+  value: unknown,
+): Record<keyof DatevPurchaseTaxKeys, string | null> {
+  const parsed =
+    isPlainObject(value) && value.datev !== undefined && value.datev !== null
+      ? parseDatevSerializerParams(value.datev)
+      : undefined;
+  const keys = parsed?.purchaseTaxKeys;
+  return {
+    intraCommunity19:
+      keys?.intraCommunity19 === undefined
+        ? DEFAULT_DATEV_PURCHASE_TAX_KEYS.intraCommunity19
+        : keys.intraCommunity19,
+    intraCommunity7:
+      keys?.intraCommunity7 === undefined
+        ? DEFAULT_DATEV_PURCHASE_TAX_KEYS.intraCommunity7
+        : keys.intraCommunity7,
+    reverseCharge19:
+      keys?.reverseCharge19 === undefined
+        ? DEFAULT_DATEV_PURCHASE_TAX_KEYS.reverseCharge19
+        : keys.reverseCharge19,
+    reverseCharge7:
+      keys?.reverseCharge7 === undefined
+        ? DEFAULT_DATEV_PURCHASE_TAX_KEYS.reverseCharge7
+        : keys.reverseCharge7,
+  };
+}
+
+export function resolveDatevThirdCountryExpenseAccount(
+  value: unknown,
+): string | null {
+  if (
+    !isPlainObject(value) ||
+    value.datev === undefined ||
+    value.datev === null
+  ) {
+    return null;
+  }
+  return (
+    parseDatevSerializerParams(value.datev).thirdCountryExpenseAccount ?? null
+  );
+}
+
 export function parseAccountingProfileSerializerParams(
   value: unknown,
 ): AccountingProfileSerializerParams {
@@ -261,6 +402,9 @@ export function parseAccountingProfileSerializerParams(
   }
   if (value.bmd !== undefined && value.bmd !== null) {
     parsed.bmd = parseBmdSerializerParams(value.bmd);
+  }
+  if (value.datev !== undefined && value.datev !== null) {
+    parsed.datev = parseDatevSerializerParams(value.datev);
   }
   return parsed;
 }
@@ -305,11 +449,25 @@ export function serializeAccountingProfileSerializerParams(
       ),
     };
   }
+  if (value.datev) {
+    const keys = value.datev.purchaseTaxKeys
+      ? parseDatevPurchaseTaxKeys(value.datev.purchaseTaxKeys)
+      : undefined;
+    serialized.datev = {
+      ...(keys !== undefined ? { purchaseTaxKeys: keys } : {}),
+      thirdCountryExpenseAccount:
+        value.datev.thirdCountryExpenseAccount ?? null,
+    };
+  }
   // Default-off margin settings are not written, so default profiles keep their stored JSON.
-  if (value.marginScheme?.enabled || value.marginScheme?.vatAccount) {
+  const margin = value.marginScheme;
+  if (margin?.enabled || margin?.vatAccount || margin?.tradeInAccount) {
     serialized.marginScheme = {
-      enabled: value.marginScheme.enabled,
-      vatAccount: value.marginScheme.vatAccount ?? null,
+      enabled: margin.enabled,
+      vatAccount: margin.vatAccount ?? null,
+      ...(margin.tradeInAccount
+        ? { tradeInAccount: margin.tradeInAccount }
+        : {}),
     };
   }
   return serialized;
@@ -321,35 +479,69 @@ export function serializeAccountingProfileSerializerParams(
  * block, omitted fields keep their stored value. A RZL-only save must not switch
  * the margin scheme off, and a VAT-account-only patch must not disable it.
  */
+function mergeDatevSerializerParams(
+  current: DatevSerializerParams | undefined,
+  patch: DatevSerializerParams | null | undefined,
+): DatevSerializerParams | null | undefined {
+  if (patch === undefined) return current;
+  if (patch === null) return null;
+  const purchaseTaxKeys =
+    patch.purchaseTaxKeys === undefined
+      ? current?.purchaseTaxKeys
+      : patch.purchaseTaxKeys === null
+        ? undefined
+        : {
+            ...current?.purchaseTaxKeys,
+            // A DTO instance can carry unsent keys as undefined; null still clears.
+            ...Object.fromEntries(
+              Object.entries(patch.purchaseTaxKeys).filter(
+                ([, key]) => key !== undefined,
+              ),
+            ),
+          };
+  return {
+    purchaseTaxKeys,
+    thirdCountryExpenseAccount:
+      patch.thirdCountryExpenseAccount === undefined
+        ? current?.thirdCountryExpenseAccount
+        : patch.thirdCountryExpenseAccount,
+  };
+}
+
+function mergeAccountAndRoundingFields(
+  current: AccountingProfileSerializerParams,
+  patch: AccountingProfileSerializerParamsInput,
+): Record<string, unknown> {
+  const keys = [
+    'roundingAccount',
+    'roundingSteuercode',
+    'stockAdjustmentAccount',
+    'stockAdjustmentStockAccount',
+    'purchaseExpenseAccount',
+  ] as const;
+  const result: Record<string, unknown> = {};
+  for (const key of keys) {
+    result[key] = patch[key] === undefined ? current[key] : patch[key];
+  }
+  return result;
+}
+
 export function mergeAccountingProfileSerializerParams(
   stored: unknown,
   patch: AccountingProfileSerializerParamsInput,
 ): AccountingProfileSerializerParams {
   const current = parseAccountingProfileSerializerParams(stored);
-  const { bmd: patchBmd, marginScheme: patchMargin, rzl: patchRzl } = patch;
+  const {
+    bmd: patchBmd,
+    datev: patchDatev,
+    marginScheme: patchMargin,
+    rzl: patchRzl,
+  } = patch;
   const merged: Record<string, unknown> = {
     rzl: patchRzl === undefined ? current.rzl : patchRzl,
     bmd: patchBmd === undefined ? current.bmd : patchBmd,
-    roundingAccount:
-      patch.roundingAccount === undefined
-        ? current.roundingAccount
-        : patch.roundingAccount,
-    roundingSteuercode:
-      patch.roundingSteuercode === undefined
-        ? current.roundingSteuercode
-        : patch.roundingSteuercode,
-    stockAdjustmentAccount:
-      patch.stockAdjustmentAccount === undefined
-        ? current.stockAdjustmentAccount
-        : patch.stockAdjustmentAccount,
-    stockAdjustmentStockAccount:
-      patch.stockAdjustmentStockAccount === undefined
-        ? current.stockAdjustmentStockAccount
-        : patch.stockAdjustmentStockAccount,
-    purchaseExpenseAccount:
-      patch.purchaseExpenseAccount === undefined
-        ? current.purchaseExpenseAccount
-        : patch.purchaseExpenseAccount,
+    datev: mergeDatevSerializerParams(current.datev, patchDatev),
+    ...mergeAccountAndRoundingFields(current, patch),
   };
   if (
     patchMargin !== null &&
@@ -361,6 +553,10 @@ export function mergeAccountingProfileSerializerParams(
         patchMargin?.vatAccount !== undefined
           ? patchMargin.vatAccount
           : (current.marginScheme?.vatAccount ?? null),
+      tradeInAccount:
+        patchMargin?.tradeInAccount !== undefined
+          ? patchMargin.tradeInAccount
+          : current.marginScheme?.tradeInAccount,
     };
   }
   return parseAccountingProfileSerializerParams(merged);

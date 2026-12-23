@@ -4,6 +4,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { getApiErrorBody } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { generateId } from '@/lib/id'
 import { createHttpError, getErrorMessage } from '@/lib/error-utils'
 import { invoiceKeys } from '@/api/sales'
@@ -85,9 +86,14 @@ export type BankPaymentHistoryItem = {
   currency: string
   bookingDate: string | null
   reference: string | null
+  /** Bank transaction of the payment and its current status, for the deep link (AUT-2931). */
+  bankTransactionId?: string | null
+  bankTransactionStatus?: string | null
   /** Transfer recorded by hand without a bank statement (AUT-2640). */
   manual?: boolean
   reversalReason?: string | null
+  /** Who reversed a cash or card payment (AUT-3319). */
+  reversedByName?: string | null
 }
 
 export type SettlementResponse = {
@@ -95,6 +101,8 @@ export type SettlementResponse = {
   invoiceStatus: string
   rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV'
   siteTimezone?: string
+  /** Why ACP's own register cannot take cash or card for this invoice (AUT-4344). GET only. */
+  fiscalisationBlocker?: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
   /** Customer credit of this invoice (AUT-2945); the cap for a payout or offset. GET only. */
@@ -122,6 +130,7 @@ async function fetchSettlement(invoiceId: string): Promise<SettlementResponse> {
 function useStableSettlementIdempotencyKey(
   invoiceId: string,
   paymentStatus: string | undefined,
+  paymentId: string | undefined,
 ) {
   const keyRef = useRef(generateId())
   useEffect(() => {
@@ -136,7 +145,7 @@ function useStableSettlementIdempotencyKey(
     ) {
       keyRef.current = generateId()
     }
-  }, [paymentStatus])
+  }, [paymentStatus, paymentId])
   return keyRef
 }
 
@@ -156,12 +165,15 @@ export function useRecordSettlement(invoiceId: string) {
   const idempotencyKeyRef = useStableSettlementIdempotencyKey(
     invoiceId,
     data?.payment?.status,
+    data?.payment?.id,
   )
 
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'settlement', 'record'],
     mutationFn: async (input: {
       method: 'CASH' | 'CARD'
+      /** Part amount (`200.00`); omitted, the whole open amount is collected. */
+      amount?: string
       externalReceiptNumber?: string
       externalReceiptDate?: string
     }) => {
@@ -172,6 +184,7 @@ export function useRecordSettlement(invoiceId: string) {
         body: JSON.stringify({
           idempotencyKey: idempotencyKeyRef.current,
           method: input.method,
+          amount: input.amount,
           externalReceiptNumber: input.externalReceiptNumber,
           externalReceiptDate: input.externalReceiptDate,
         }),
@@ -183,8 +196,11 @@ export function useRecordSettlement(invoiceId: string) {
       return body
     },
     onSuccess: (result) => {
+      // The next part payment is a new request, even before the refetch arrives.
+      idempotencyKeyRef.current = generateId()
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
       return result
     },
   })
@@ -213,6 +229,7 @@ export function useReconcileSettlement(invoiceId: string, idempotencyKey: string
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
     },
   })
 }
@@ -240,6 +257,7 @@ export function useCancelFiscalReceipt(invoiceId: string) {
       cancelKeyRef.current = generateId()
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
     },
   })
 }

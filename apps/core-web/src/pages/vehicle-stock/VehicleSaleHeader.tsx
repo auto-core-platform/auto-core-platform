@@ -1,9 +1,12 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
@@ -32,7 +35,7 @@ export function VehicleSaleTitle({
   sale: VehicleSale | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -93,6 +96,13 @@ export function VehicleSaleTitle({
   )
 }
 
+/** The one line under the disabled invoice button: the buyer block comes before the missing purchase price. */
+function finalizeBlockReason(t: TFunction<'vehicleStock'>, buyerBlocked: boolean, purchasePriceMissing?: boolean) {
+  if (buyerBlocked) return t('sale.buyerBlockedFinalize')
+  if (purchasePriceMissing) return t('sale.purchasePriceMissing')
+  return null
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -102,9 +112,13 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
+  purchasePriceMissing,
+  buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing?: boolean
+  buyerBlocked: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -116,7 +130,7 @@ export function VehicleSaleActions({
   onFinalize: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const record = useMemo(
@@ -129,8 +143,10 @@ export function VehicleSaleActions({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
+      purchasePriceMissing,
+      buyerBlocked,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
@@ -141,8 +157,10 @@ export function VehicleSaleActions({
     saved: t('sale.saveStatus.saved'),
     error: t('sale.saveStatus.error'),
   }
+  const reasonId = useId()
+  const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing)
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (
         <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
       )}
@@ -158,18 +176,22 @@ export function VehicleSaleActions({
         />
       </CapabilityGate>
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
-      <RegistryActionButton
-        action={saleActions.finalize}
-        record={record}
-        runContext={runContext}
-        access={access}
-        variant="default"
-        showIcon={false}
-        loading={isFinalizing}
-        whenUnavailable="disable"
-        aria-busy={isFinalizing}
-        className="max-sm:min-h-11"
-      />
+      <div className="flex flex-col items-start gap-1 sm:items-end">
+        <RegistryActionButton
+          action={saleActions.finalize}
+          record={record}
+          runContext={runContext}
+          access={access}
+          variant="default"
+          showIcon={false}
+          loading={isFinalizing}
+          whenUnavailable="disable"
+          aria-busy={isFinalizing}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+          className="max-sm:min-h-11"
+        />
+        <DisabledReason id={reasonId} reason={reason} />
+      </div>
     </div>
   )
 }

@@ -111,3 +111,53 @@ export function createWorkshopPartLineTakeFromStockAction(
     run: () => {},
   }
 }
+
+export function workshopPartLineReturnStagedActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineReturnStaged}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Zurück ins Lager": return staged parts of an order line back to a storage bin (AUT-3125). */
+export function createWorkshopPartLineReturnStagedAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { returnStaged?: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineReturnStaged,
+    kind: 'run',
+    label: state.label,
+    icon: Undo2,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineReturnStagedActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Undo2,
+      run: (_record, context) => context.returnStaged?.(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineUndoIssueActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineUndoIssue}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Entnahme zurücknehmen": undo the latest issue of a consumed part line back into the tote (AUT-3125). */
+export function createWorkshopPartLineUndoIssueAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { undoIssue?: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineUndoIssue,
+    kind: 'run',
+    label: state.label,
+    icon: Undo2,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineUndoIssueActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Undo2,
+      run: (_record, context) => context.undoIssue?.(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}

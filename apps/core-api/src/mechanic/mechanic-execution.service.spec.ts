@@ -58,6 +58,9 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopInspectionItem.findMany as jest.Mock).mockResolvedValue(
+      [],
+    );
     (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
       status: 'INTAKE',
       site_id: 'site-1',
@@ -66,6 +69,10 @@ describe('MechanicExecutionService', () => {
     (mockPrisma.attendanceEvent.findFirst as jest.Mock).mockResolvedValue({
       type: 'CLOCK_IN',
       occurred_at: new Date('2020-01-01T07:00:00Z'),
+    });
+    (mockPrisma.leaveRequest.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.site.findFirst as jest.Mock).mockResolvedValue({
+      timezone: 'Europe/Vienna',
     });
     (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
@@ -732,6 +739,23 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('answers 422 when a parallel start of the same task commits between the reads (AUT-3189)', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeStartableTask(),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'winner-entry',
+          workshop_task_id: TASK_ID,
+          workshop_task: { status: WorkshopTaskStatus.IN_PROGRESS },
+        });
+
+      await expect(
+        service.startTask(MECHANIC_ID, TASK_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
     it('closes a stuck time on a task the office moved off IN_PROGRESS and starts (AUT-3185)', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeStartableTask())
@@ -964,6 +988,81 @@ describe('MechanicExecutionService', () => {
         await service.startTask(MECHANIC_ID, TASK_ID, true);
 
         expect(mockPrisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      describe('on a booked vacation day (AUT-3004)', () => {
+        const clockedOut = {
+          type: 'CLOCK_OUT',
+          occurred_at: new Date('2020-01-01T16:00:00Z'),
+        };
+        const bookLeave = (dayPart: 'FULL' | 'AFTERNOON') =>
+          (mockPrisma.leaveRequest.findMany as jest.Mock).mockResolvedValue([
+            { id: 'leave-1', day_part: dayPart },
+          ]);
+
+        afterEach(() => jest.useRealTimers());
+
+        it('refuses clockIn with ATTENDANCE_ON_LEAVE_DAY and writes nothing', async () => {
+          prepare();
+          bookLeave('FULL');
+          (mockPrisma.attendanceEvent.findFirst as jest.Mock).mockResolvedValue(
+            clockedOut,
+          );
+
+          await expect(
+            service.startTask(MECHANIC_ID, TASK_ID, true),
+          ).rejects.toMatchObject({
+            status: 409,
+            response: { code: 'ATTENDANCE_ON_LEAVE_DAY' },
+          });
+          expect(mockPrisma.attendanceEvent.create).not.toHaveBeenCalled();
+          expect(mockPrisma.laborEntry.create).not.toHaveBeenCalled();
+          expect(mockPrisma.leaveRequest.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: expect.objectContaining({
+                tenant_id: TENANT_ID,
+                employee_id: MECHANIC_ID,
+                status: 'BOOKED',
+              }),
+            }),
+          );
+        });
+
+        it.each(['PAUSE', 'DOCTOR'])(
+          'still books the return after %s',
+          async (type) => {
+            prepare();
+            bookLeave('FULL');
+            (
+              mockPrisma.attendanceEvent.findFirst as jest.Mock
+            ).mockResolvedValue({ type, occurred_at: new Date('2020-01-01') });
+
+            await service.startTask(MECHANIC_ID, TASK_ID, true);
+
+            expect(mockPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+          },
+        );
+
+        it.each([
+          ['before noon', '2026-03-10T08:00:00Z', 1],
+          ['after noon', '2026-03-10T13:00:00Z', 0],
+        ])(
+          'applies an afternoon half day by the local time: %s',
+          async (_n, now, written) => {
+            jest.useFakeTimers({ now: new Date(now) });
+            prepare();
+            bookLeave('AFTERNOON');
+            (
+              mockPrisma.attendanceEvent.findFirst as jest.Mock
+            ).mockResolvedValue(clockedOut);
+
+            await service.startTask(MECHANIC_ID, TASK_ID, true).catch(() => {});
+
+            expect(mockPrisma.attendanceEvent.create).toHaveBeenCalledTimes(
+              written,
+            );
+          },
+        );
       });
 
       it('scopes the attendance lookup to the tenant and the mechanic', async () => {
@@ -2239,7 +2338,11 @@ describe('MechanicExecutionService', () => {
         });
 
         expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
-          { stockId: 'stock-1', quantity: new Prisma.Decimal(2) },
+          {
+            stockId: 'stock-1',
+            quantity: new Prisma.Decimal(2),
+            siteId: 'site-1',
+          },
           mockPrisma,
         );
         expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({

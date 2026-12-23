@@ -109,7 +109,8 @@ describe('ACCOUNTING without settlement record permission (AUT-1352, AUT-2633)',
     renderFor('ACCOUNTING', 'ISSUED')
 
     const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })
-    expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation')
+    // AUT-2931: the outstanding amount travels along as the bank search.
+    expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation?q=80%2C00')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -155,7 +156,7 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
     mockOff('80.00')
     renderAdmin('ISSUED')
     expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOff }).getAttribute('href')).toBe(
-      '/finance/bank-reconciliation',
+      '/finance/bank-reconciliation?q=80%2C00',
     )
   })
 })
@@ -379,7 +380,7 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     fireEvent.change(number, { target: { value: 'K-1' } })
     fireEvent.keyDown(number, { key: 'Enter' })
     expect(recordMutate).toHaveBeenCalledWith(
-      { method: 'CASH', externalReceiptNumber: 'K-1', externalReceiptDate: todayInputValue() },
+      { method: 'CASH', amount: '80.00', externalReceiptNumber: 'K-1', externalReceiptDate: todayInputValue() },
       expect.anything(),
     )
   })
@@ -388,5 +389,147 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     renderOpenInvoice()
     fireEvent.keyDown(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { key: 'Enter' })
     expect(recordMutate).not.toHaveBeenCalled()
+  })
+})
+
+describe('SALES with the payment right (AUT-3326)', () => {
+  const signedPart = {
+    ...fullEurPayment,
+    status: 'SETTLED',
+    fiscalReceipts: [{ id: 'r-1', receiptType: 'NORMAL', state: 'SIGNED' }],
+  }
+
+  // AUT-3318: a part payment leaves the invoice open with a signed receipt on it.
+  it.each([
+    ['nothing collected yet', null],
+    ['a signed part payment', signedPart],
+  ])('with %s offers recording, but neither reconciling nor cancelling a receipt', (_case, payment) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '120.00', payment },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    const base = accessForRole('SALES')
+    const access = {
+      ...base,
+      permissions: new Set([...base.permissions, 'invoice.settlement.read', 'invoice.settlement.record'] as const),
+    }
+
+    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={access} /></MemoryRouter>)
+
+    expect(screen.getByRole('button', { name: deFinance.actions.recordSettlement })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.reconcile })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).not.toBeInTheDocument()
+    expect(screen.queryByText(deFinance.settlement.adminOnly)).not.toBeInTheDocument()
+  })
+})
+
+describe('split payment (AUT-3318)', () => {
+  const renderWith = (payment: SettlementPaymentSummary | null, outstanding: string, status = 'ISSUED') => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment, outstanding },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('OWNER')} />
+      </MemoryRouter>,
+    )
+  }
+  const amountInput = () => screen.getByLabelText(deFinance.settlement.transfer.amount) as HTMLInputElement
+  const recordButton = () => screen.getByRole('button', { name: deFinance.actions.recordSettlement })
+
+  it('WHEN a transfer paid part of the invoice THEN the cash form stays with the rest prefilled', () => {
+    renderWith({ ...fullEurPayment, status: 'SETTLED', method: 'BANK_TRANSFER', amount: '500.00' }, '700.00')
+
+    expect(amountInput().value).toBe('700,00')
+    expect(amountInput()).toHaveAttribute('aria-required', 'true')
+    expect(recordButton()).toBeEnabled()
+  })
+
+  it('WHEN a part amount is entered THEN exactly that amount is recorded', () => {
+    renderWith(null, '700.00')
+    fireEvent.change(amountInput(), { target: { value: '200' } })
+    fireEvent.change(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { target: { value: 'K-2' } })
+    fireEvent.click(recordButton())
+
+    expect(recordMutate).toHaveBeenCalledWith(
+      { method: 'CASH', amount: '200.00', externalReceiptNumber: 'K-2', externalReceiptDate: todayInputValue() },
+      expect.anything(),
+    )
+  })
+
+  it.each([
+    ['', 'amount'],
+    ['0', 'amount'],
+    ['1,2,3', 'amountFormat'],
+    ['700,01', 'amountTooHigh'],
+  ] as const)('WHEN the amount is "%s" THEN the button is disabled with the %s reason', (typed, blocker) => {
+    renderWith(null, '700.00')
+    fireEvent.change(amountInput(), { target: { value: typed } })
+    fireEvent.keyDown(amountInput(), { key: 'Enter' })
+
+    expect(recordButton()).toBeDisabled()
+    expect(recordButton()).toHaveAccessibleDescription(deFinance.settlement.transfer.disabled[blocker])
+    expect(recordMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN a signing is still open THEN no further payment can be recorded', () => {
+    renderWith({ ...fullEurPayment, status: 'PENDING' }, '700.00')
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
+  })
+
+  const receipt = (receiptType: string, state: string) =>
+    ({ id: `${receiptType}-${state}`, receiptType, state }) as SettlementPaymentSummary['fiscalReceipts'][number]
+
+  it.each(['PENDING', 'UNKNOWN'])('WHEN a Storno is %s THEN no further payment is offered, only reconcile', (state) => {
+    renderWith(
+      { ...fullEurPayment, status: 'SETTLED', fiscalReceipts: [receipt('NORMAL', 'SIGNED'), receipt('CANCELLATION', state)] },
+      '100.00',
+    )
+
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.reconcile })).toBeInTheDocument()
+  })
+
+  it('WHEN a part payment is signed on an open invoice THEN its receipt can be cancelled', () => {
+    renderWith({ ...fullEurPayment, status: 'SETTLED', fiscalReceipts: [receipt('NORMAL', 'SIGNED')] }, '100.00')
+
+    expect(screen.getByRole('button', { name: deFinance.settlement.cancelFiscalReceipt })).toBeInTheDocument()
+    expect(recordButton()).toBeInTheDocument()
+  })
+})
+
+describe('ACP register cannot take the invoice (AUT-4344)', () => {
+  const renderWith = (fiscalisationBlocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: {
+        rksvMode: 'REQUIRED_ACP_RKSV',
+        payment: null,
+        outstanding: '119.00',
+        fiscalisationBlocker,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />
+      </MemoryRouter>,
+    )
+  }
+  const recordButton = () => screen.queryByRole('button', { name: 'Abrechnung erfassen' })
+
+  it.each(['ACP_COUNTRY', 'ACP_VAT_RATE'] as const)('%s: says so instead of showing the form', (blocker) => {
+    renderWith(blocker)
+
+    expect(screen.getByText(deFinance.settlement.blocked[blocker])).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(recordButton()).not.toBeInTheDocument()
+  })
+
+  it('shows the form when ACP can take the invoice', () => {
+    renderWith(null)
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    expect(recordButton()).toBeInTheDocument()
   })
 })

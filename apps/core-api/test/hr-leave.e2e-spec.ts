@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { HrLeaveRecalcService } from '../src/hr/hr-leave-recalc.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -187,6 +188,91 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
     await teardownTestApp(app);
+  });
+
+  describe('Hire year and 25 years of service (AUT-4241)', () => {
+    let newHireId: string;
+    // Far more than 25 service years before the booking year, whenever the suite runs.
+    const longServiceFrom = () =>
+      `${Number(bookingStart.slice(0, 4)) - 35}-01-01`;
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const newHire = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'New Hire AUT-4241',
+          role: 'PARTS_CLERK',
+          annualLeaveMinutes: 12000,
+          // Hired on the first Monday of next year: the booking below is in the first six months.
+          hiredOn: new Date(`${bookingStart}T00:00:00.000Z`),
+        });
+        newHireId = newHire.id;
+      });
+    });
+
+    it('books beyond the earned leave with a hint only', async () => {
+      const range = {
+        employeeId: newHireId,
+        startOn: bookingStart,
+        endOn: addDays(bookingStart, 11),
+      };
+      const preview = await request(app.getHttpServer())
+        .get('/api/hr/leave/preview')
+        .query(range)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      expect(preview.body.bookable).toBe(true);
+      expect(preview.body.parts[0].accruedMinutes).toBeLessThan(
+        preview.body.parts[0].minutesCharged,
+      );
+      await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send(range)
+        .expect(201);
+    });
+
+    it('forbids the service date for SALES (403)', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/employees/${deskEmployeeId}`)
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .send({ leaveServiceFrom: longServiceFrom() })
+        .expect(403);
+    });
+
+    it('suggests the raise for an old service date and drops it once confirmed', async () => {
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ leaveServiceFrom: longServiceFrom() })
+        .expect(200);
+      expect(patched.body.leaveServiceFrom).toBe(longServiceFrom());
+
+      const before = await request(app.getHttpServer())
+        .get(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(before.body.leaveRaiseMinutes).toBeGreaterThan(
+        before.body.annualLeaveMinutes,
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/api/hr/employees/${newHireId}/leave-balance`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          year: before.body.leaveBalanceYear,
+          allowanceMinutes: before.body.leaveRaiseMinutes,
+        })
+        .expect(200);
+
+      const after = await request(app.getHttpServer())
+        .get(`/api/employees/${newHireId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(after.body.annualLeaveMinutes).toBe(before.body.leaveRaiseMinutes);
+      expect(after.body.leaveRaiseMinutes).toBeNull();
+    });
   });
 
   describe('Self Leave Management (/api/hr/me/leave)', () => {
@@ -1040,6 +1126,387 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .expect(200);
       expect(mine.body.bookings).toHaveLength(1);
       expect(mine.body.remainingMinutes).toBe(0);
+    });
+  });
+
+  describe('Allowance edit after a work schedule change (AUT-3041)', () => {
+    const annualMinutes = 5647;
+    const storedMinutes = 8347;
+
+    /** State after 5 x 8.5 h became 5 x 4 h with 5100 min booked before: stored allowance and default differ. */
+    async function seedConvertedEmployee(name: string): Promise<string> {
+      return runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name,
+          role: 'MECHANIC',
+          annualLeaveMinutes: annualMinutes,
+          hiredOn: new Date(Date.UTC(currentYear - 1, 0, 1)),
+        });
+        await basePrisma.employeeLeaveBalance.upsert({
+          where: {
+            tenant_id_employee_id_year: {
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              year: currentYear,
+            },
+          },
+          create: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            year: currentYear,
+            allowance_minutes: storedMinutes,
+            carryover_minutes: 0,
+          },
+          update: { allowance_minutes: storedMinutes, carryover_minutes: 0 },
+        });
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            start_on: new Date(Date.UTC(currentYear, 0, 1)),
+            end_on: new Date(Date.UTC(currentYear, 0, 14)),
+            minutes_charged: 5100,
+          },
+        });
+        return employee.id;
+      });
+    }
+
+    const patchEmployee = (id: string, annualLeaveMinutes: number) =>
+      request(app.getHttpServer())
+        .patch(`/api/employees/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ annualLeaveMinutes });
+
+    const patchBalance = (id: string, allowanceMinutes: number) =>
+      request(app.getHttpServer())
+        .patch(`/api/hr/employees/${id}/leave-balance`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ year: currentYear, allowanceMinutes });
+
+    it('changes the remaining leave only by the difference in both write paths', async () => {
+      const id = await seedConvertedEmployee('Converted Sequential');
+
+      const viaEmployee = await patchEmployee(id, 6000).expect(200);
+      expect(viaEmployee.body.annualLeaveMinutes).toBe(6000);
+      expect(viaEmployee.body.remainingLeaveMinutes).toBe(3600);
+
+      const viaBalance = await patchBalance(id, 6240).expect(200);
+      expect(viaBalance.body.remainingMinutes).toBe(3840);
+    });
+
+    it('keeps parallel edits through both paths consistent', async () => {
+      const id = await seedConvertedEmployee('Converted Parallel');
+
+      const responses = await Promise.all([
+        patchEmployee(id, 6000),
+        patchBalance(id, 6240),
+        patchEmployee(id, 5760),
+        patchBalance(id, 5880),
+      ]);
+      expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+
+      const { body } = await request(app.getHttpServer())
+        .get(`/api/employees/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      // Whichever edit came last: the minutes booked at the old workday stay on top exactly once.
+      expect(body.entitledLeaveMinutes - body.annualLeaveMinutes).toBe(
+        storedMinutes - annualMinutes,
+      );
+    });
+  });
+
+  describe('Per-site holidays and opening hours (AUT-3081)', () => {
+    let wienSiteId: string;
+    let grazSiteId: string;
+    let adminBothToken: string;
+    let adminWienToken: string;
+    let wienEmployeeId: string;
+    let switchingEmployeeId: string;
+
+    const weekMon = addDays(bookingStart, 70);
+    const weekTue = addDays(weekMon, 1);
+    const weekWed = addDays(weekMon, 2);
+    const weekThu = addDays(weekMon, 3);
+    const weekFri = addDays(weekMon, 4);
+
+    function scheduleDays510() {
+      return Array.from({ length: 7 }, (_, index) => {
+        const weekday = index + 1;
+        const isWorking = weekday <= 5;
+        return {
+          weekday,
+          is_working: isWorking,
+          start_time: isWorking ? '08:00' : null,
+          end_time: isWorking ? '17:00' : null,
+          break_minutes: isWorking ? 30 : 0,
+        };
+      });
+    }
+
+    beforeAll(async () => {
+      const authService = app.get<AuthService>(AuthService);
+
+      await runWithTenantContext(tenantId, async () => {
+        const legalEntity = await basePrisma.legalEntity.findFirstOrThrow({
+          where: { tenant_id: tenantId },
+        });
+
+        const wienSite = await basePrisma.site.create({
+          data: {
+            tenant_id: tenantId,
+            legal_entity_id: legalEntity.id,
+            code: 'WIEN',
+            name: 'Wien',
+            timezone: VIENNA_TIMEZONE,
+            slot_minutes: 30,
+            holiday_country_iso: 'AT',
+            is_active: true,
+          },
+        });
+        wienSiteId = wienSite.id;
+
+        const grazSite = await basePrisma.site.create({
+          data: {
+            tenant_id: tenantId,
+            legal_entity_id: legalEntity.id,
+            code: 'GRAZ',
+            name: 'Graz',
+            timezone: VIENNA_TIMEZONE,
+            slot_minutes: 30,
+            holiday_country_iso: 'AT',
+            is_active: true,
+          },
+        });
+        grazSiteId = grazSite.id;
+
+        for (const siteId of [wienSiteId, grazSiteId]) {
+          await basePrisma.workshopOpeningHour.createMany({
+            data: Array.from({ length: 7 }, (_, index) => {
+              const weekday = index + 1;
+              return {
+                tenant_id: tenantId,
+                site_id: siteId,
+                weekday,
+                is_closed: weekday > 5,
+                open_time: '07:30',
+                close_time: '17:00',
+              };
+            }),
+          });
+        }
+
+        // Monday closed only in Graz; Tuesday closed only in Wien; Thursday closed only in Graz.
+        await basePrisma.workshopHoliday.createMany({
+          data: [
+            {
+              tenant_id: tenantId,
+              site_id: grazSiteId,
+              name: 'Graz Montag Schließtag',
+              observed_on: new Date(`${weekMon}T00:00:00.000Z`),
+              repeats_annually: false,
+              is_closed: true,
+            },
+            {
+              tenant_id: tenantId,
+              site_id: wienSiteId,
+              name: 'Wien Dienstag Schließtag',
+              observed_on: new Date(`${weekTue}T00:00:00.000Z`),
+              repeats_annually: false,
+              is_closed: true,
+            },
+            {
+              tenant_id: tenantId,
+              site_id: grazSiteId,
+              name: 'Graz Donnerstag Schließtag',
+              observed_on: new Date(`${weekThu}T00:00:00.000Z`),
+              repeats_annually: false,
+              is_closed: true,
+            },
+          ],
+        });
+
+        const seedAdmin = async (
+          label: string,
+          siteIds: string[],
+        ): Promise<string> => {
+          const uid = `e2e-site-${label}-${Date.now()}`;
+          const user = await basePrisma.user.create({
+            data: {
+              firebaseUid: uid,
+              email: `${uid}@test.local`,
+            },
+          });
+          await seedTestTenantMember(basePrisma, {
+            tenantId,
+            userId: user.id,
+            role: 'ADMIN',
+          });
+          await basePrisma.siteMembership.createMany({
+            data: siteIds.map((siteId) => ({
+              tenant_id: tenantId,
+              user_id: user.id,
+              site_id: siteId,
+              is_active: true,
+            })),
+          });
+          return authService.createTestToken({
+            sub: uid,
+            email: user.email,
+            tenantId,
+            role: 'ADMIN',
+          });
+        };
+
+        adminBothToken = await seedAdmin('both', [wienSiteId, grazSiteId]);
+        adminWienToken = await seedAdmin('wien', [wienSiteId]);
+
+        const wienEmployee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Wien Mitarbeiter',
+          role: 'MECHANIC',
+          annualLeaveMinutes: 30000,
+          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
+        });
+        wienEmployeeId = wienEmployee.id;
+
+        const switchingEmployee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Standortwechsel Mitarbeiter',
+          role: 'MECHANIC',
+          annualLeaveMinutes: 30000,
+          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
+        });
+        switchingEmployeeId = switchingEmployee.id;
+
+        // seedTestEmployee creates a default schedule with site_id = null on hiredOn;
+        // replace those defaults with the site-specific schedules for this suite.
+        await basePrisma.employeeWorkSchedule.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: { in: [wienEmployeeId, switchingEmployeeId] },
+          },
+        });
+
+        await basePrisma.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: wienEmployeeId,
+            site_id: wienSiteId,
+            effective_from: new Date(Date.UTC(currentYear, 0, 1)),
+            days: { create: scheduleDays510() },
+          },
+        });
+
+        await basePrisma.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: switchingEmployeeId,
+            site_id: wienSiteId,
+            effective_from: new Date(Date.UTC(currentYear, 0, 1)),
+            days: { create: scheduleDays510() },
+          },
+        });
+        await basePrisma.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: switchingEmployeeId,
+            site_id: grazSiteId,
+            effective_from: new Date(`${weekWed}T00:00:00.000Z`),
+            days: { create: scheduleDays510() },
+          },
+        });
+      });
+    });
+
+    it('preview, booking, update and recalculation ignore Graz holidays for a Vienna employee regardless of booker sites', async () => {
+      const previewQuery = `employeeId=${wienEmployeeId}&startOn=${weekMon}&endOn=${weekFri}`;
+
+      const [previewBoth, previewWien] = await Promise.all([
+        request(app.getHttpServer())
+          .get(`/api/hr/leave/preview?${previewQuery}`)
+          .set('Authorization', `Bearer ${adminBothToken}`)
+          .expect(200),
+        request(app.getHttpServer())
+          .get(`/api/hr/leave/preview?${previewQuery}`)
+          .set('Authorization', `Bearer ${adminWienToken}`)
+          .expect(200),
+      ]);
+
+      expect(previewBoth.body.workdays).toBe(4);
+      expect(previewBoth.body.minutesCharged).toBe(4 * 510);
+      expect(previewWien.body.workdays).toBe(4);
+      expect(previewWien.body.minutesCharged).toBe(4 * 510);
+
+      const created = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${adminBothToken}`)
+        .send({
+          employeeId: wienEmployeeId,
+          startOn: weekMon,
+          endOn: weekFri,
+        })
+        .expect(201);
+      expect(created.body.minutesCharged).toBe(4 * 510);
+
+      const updated = await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${created.body.id}`)
+        .set('Authorization', `Bearer ${adminBothToken}`)
+        .send({ note: 'Wien Urlaub' })
+        .expect(200);
+      expect(updated.body.minutesCharged).toBe(4 * 510);
+
+      // Adding another Graz holiday on Wednesday must not alter the Vienna employee's booking.
+      const recalcService = app.get(HrLeaveRecalcService);
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.workshopHoliday.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: grazSiteId,
+            name: 'Graz Mittwoch Schließtag',
+            observed_on: new Date(`${weekWed}T00:00:00.000Z`),
+            repeats_annually: false,
+            is_closed: true,
+          },
+        });
+        const recalc = await recalcService.recalculateActiveLeaves(
+          weekMon,
+          weekFri,
+        );
+        expect(recalc.recalculatedLeaves).toBe(0);
+
+        const reloaded = await basePrisma.leaveRequest.findFirst({
+          where: { id: created.body.id, tenant_id: tenantId },
+        });
+        expect(reloaded?.minutes_charged).toBe(4 * 510);
+      });
+    });
+
+    it('switches site calendar mid-range when employee work schedule site changes', async () => {
+      // Mon-Tue on Wien (Tue closed), Wed-Fri on Graz (Wed and Thu closed after previous test)
+      const preview = await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?employeeId=${switchingEmployeeId}&startOn=${weekMon}&endOn=${weekFri}`,
+        )
+        .set('Authorization', `Bearer ${adminWienToken}`)
+        .expect(200);
+
+      // Mon (Wien, open) + Fri (Graz, open) = 2 workdays
+      expect(preview.body.workdays).toBe(2);
+      expect(preview.body.minutesCharged).toBe(2 * 510);
+
+      const booked = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${adminWienToken}`)
+        .send({
+          employeeId: switchingEmployeeId,
+          startOn: weekMon,
+          endOn: weekFri,
+        })
+        .expect(201);
+      expect(booked.body.minutesCharged).toBe(2 * 510);
     });
   });
 });

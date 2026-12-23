@@ -1,5 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import { ImportEntityType } from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
@@ -13,42 +12,12 @@ import {
   type ImportTypeHandler,
   type VendorRef,
 } from './import-type-handler.js';
-import { IMPORT_ERROR_CODES } from './import.constants.js';
+import {
+  assertPriceJumpsAccepted,
+  assertPriceLossesAccepted,
+} from './import-price-check.js';
 import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import { planSupplierPriceListRows } from './supplier-price-list-import.dry-run.js';
-
-/**
- * A price list may only be applied when every flagged price jump is accepted, either for
- * all rows or for the listed row numbers. Only the apply request is checked here.
- */
-function assertPriceJumpsAccepted(
-  rows: ImportApplyRow[],
-  applyOptions?: ImportJobOptions,
-): void {
-  const isAllAccepted = applyOptions?.accept_all_price_jumps === true;
-  const acceptedRowSet = new Set(
-    Array.isArray(applyOptions?.accepted_row_numbers)
-      ? applyOptions.accepted_row_numbers
-      : [],
-  );
-
-  for (const row of rows) {
-    if (row.action === ImportRowAction.ERROR) {
-      continue;
-    }
-    const normalized = row.normalized_json as Record<string, unknown> | null;
-    if (
-      normalized?.price_jump_flagged === true &&
-      !isAllAccepted &&
-      !acceptedRowSet.has(row.row_no)
-    ) {
-      throw new BadRequestException({
-        code: IMPORT_ERROR_CODES.PRICE_JUMP_REQUIRES_ACCEPTANCE,
-        message: 'Price changes exceeding threshold must be accepted',
-      });
-    }
-  }
-}
 
 /** Supplier price list imports. Matching is against the vendor's catalog and margin rules. */
 export class SupplierPriceListImportHandler implements ImportTypeHandler {
@@ -104,6 +73,7 @@ export class SupplierPriceListImportHandler implements ImportTypeHandler {
     effectiveOptions: ImportJobOptions;
   }): Promise<ImportApplyPreparation> {
     assertPriceJumpsAccepted(input.rows, input.applyOptions);
+    assertPriceLossesAccepted(input.rows, input.applyOptions);
     const vendor = await this.vendors.resolve(
       input.tenantId,
       input.job.source_system,

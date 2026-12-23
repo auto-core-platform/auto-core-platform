@@ -25,6 +25,8 @@ import {
 import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
 import { Textarea } from '@/components/ui/textarea'
 
+import { formatImportColumn } from './import-columns'
+
 const CUSTOM_FIELD_MAPPING_PREFIX = 'custom_fields.'
 const FIELD_TYPES: readonly CustomFieldType[] = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN']
 
@@ -83,7 +85,9 @@ function InlineCustomFieldCreateForm({
   return (
     <form onSubmit={onSubmit} className="space-y-3 rounded-md border border-border bg-muted/50 p-3">
       <p className="text-xs font-medium">
-        {t('dataImport.mapping.customFields.createTitle', { column: state.csvColumn })}
+        {t('dataImport.mapping.customFields.createTitle', {
+          column: formatImportColumn(state.csvColumn, t),
+        })}
       </p>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -217,7 +221,7 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
     if (value === '__create__') {
       setInlineCreate({
         csvColumn,
-        label: csvColumn,
+        label: formatImportColumn(csvColumn, t),
         type: 'TEXT',
         optionsText: '',
         purpose: '',
@@ -287,7 +291,7 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
           return (
             <div key={header} className="space-y-3 rounded-md border border-border p-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-sm font-medium">{header}</span>
+                <span className="text-sm font-medium">{formatImportColumn(header, t)}</span>
                 <div className="w-full sm:w-72">
                   <Select
                     value={selectValue}
@@ -295,7 +299,7 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
                   >
                     <SelectTrigger
                       className="max-sm:min-h-11"
-                      aria-label={`${header} ${t('dataImport.mapping.customFields.targetHeader')}`}
+                      aria-label={`${formatImportColumn(header, t)} ${t('dataImport.mapping.customFields.targetHeader')}`}
                     >
                       <SelectValue placeholder={t('dataImport.mapping.customFields.ignore')} />
                     </SelectTrigger>

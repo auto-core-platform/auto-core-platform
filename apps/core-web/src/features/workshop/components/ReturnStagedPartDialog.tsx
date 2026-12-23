@@ -1,0 +1,229 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { useLocations } from '@/api/locations'
+import { BinPicker } from '@/components/inventory/BinPicker'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { formatLocationLabel } from '@/lib/location-label'
+import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
+
+const RETURN_REASON_ID = 'return-staged-part-reason'
+const RETURN_SUMMARY_ID = 'return-staged-part-summary'
+
+export type ReturnStagedPartDialogMode = 'return' | 'remove'
+
+interface ReturnStagedPartDialogProps {
+  open: boolean
+  mode: ReturnStagedPartDialogMode
+  line: PartBlockerLine | null
+  isPending: boolean
+  onClose: () => void
+  onConfirm: (params: { returnLocationId: string; quantity?: number }) => void | Promise<void>
+}
+
+function resolveDisabledReason(
+  isLocationValid: boolean,
+  isQtyValid: boolean,
+  maxQty: number,
+  t: TFunction<'workshop'>,
+): string | null {
+  if (!isLocationValid) return t('partBlockers.returnDialog.locationRequired')
+  if (!isQtyValid) return t('partBlockers.returnDialog.quantityInvalid', { max: maxQty })
+  return null
+}
+
+function confirmButtonLabel(
+  mode: ReturnStagedPartDialogMode,
+  isPending: boolean,
+  t: TFunction<'workshop'>,
+): string {
+  if (isPending) return t('partBlockers.returnDialog.returning')
+  return mode === 'remove'
+    ? t('partBlockers.returnDialog.confirmRemove')
+    : t('partBlockers.returnDialog.confirmReturn')
+}
+
+function resolveLocationLabel(
+  locationId: string,
+  locations: ReadonlyArray<{ id: string; code: string; name: string }>,
+  line: PartBlockerLine | null,
+): string | null {
+  if (!locationId) return null
+  const match = locations.find((loc) => loc.id === locationId)
+  if (match) return formatLocationLabel(match.code, match.name)
+  if (line?.returnLocationId !== locationId) return null
+  return line.returnLocationLabel ?? null
+}
+
+function resolveDialogDescription(
+  mode: ReturnStagedPartDialogMode,
+  selectedLocationLabel: string | null,
+  maxQty: number,
+  line: PartBlockerLine | null,
+  t: TFunction<'workshop'>,
+): string {
+  if (mode === 'return') return line ? partBlockerLabel(line) : ''
+  if (selectedLocationLabel) {
+    return t('partBlockers.returnDialog.removeDescriptionWithLocation', {
+      qty: maxQty,
+      location: selectedLocationLabel,
+    })
+  }
+  return t('partBlockers.returnDialog.removeDescriptionGeneric', { qty: maxQty })
+}
+
+function isReturnQtyValid(mode: ReturnStagedPartDialogMode, qty: number, maxQty: number): boolean {
+  if (mode === 'remove') return true
+  return Number.isFinite(qty) && qty >= 0.001 && qty <= maxQty + 1e-6
+}
+
+/** Bin and quantity of the form; each follows the line again when the refreshed order changes its value. */
+function useReturnFields(open: boolean, line: PartBlockerLine | null) {
+  const lineId = line?.id
+  const maxQty = line ? (line.stagedQty ?? line.qty) : 0
+  const originId = line?.returnLocationId ?? ''
+  const [locationId, setLocationId] = useState('')
+  const [qtyText, setQtyText] = useState('')
+
+  useEffect(() => {
+    if (open && lineId) setLocationId(originId)
+  }, [open, lineId, originId])
+
+  useEffect(() => {
+    if (open && lineId) setQtyText(String(maxQty))
+  }, [open, lineId, maxQty])
+
+  return { maxQty, locationId, setLocationId, qtyText, setQtyText }
+}
+
+function RemoveOnOrderNote({ mode, qty = 0 }: { mode: ReturnStagedPartDialogMode; qty?: number }) {
+  const { t } = useTranslation('workshop')
+  if (mode !== 'remove' || qty <= 0) return null
+  return <p>{t('partBlockers.returnDialog.removeOnOrder', { qty })}</p>
+}
+
+interface ReturnQuantityFieldProps {
+  mode: ReturnStagedPartDialogMode
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
+}
+
+function ReturnQuantityField({ mode, value, disabled, onChange }: ReturnQuantityFieldProps) {
+  const { t } = useTranslation('workshop')
+  if (mode !== 'return') return null
+  return (
+    <div className='space-y-1.5'>
+      <Label htmlFor='return-staged-qty' className={REQUIRED_LABEL_CLASS}>
+        {t('partBlockers.returnDialog.quantityLabel')}
+      </Label>
+      <Input
+        id='return-staged-qty'
+        type='text'
+        inputMode='decimal'
+        aria-required='true'
+        className='min-h-11'
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+      />
+    </div>
+  )
+}
+
+export function ReturnStagedPartDialog({
+  open,
+  mode,
+  line,
+  isPending,
+  onClose,
+  onConfirm,
+}: ReturnStagedPartDialogProps) {
+  const { t } = useTranslation('workshop')
+  const { data: locations = [] } = useLocations({ enabled: open })
+  const { maxQty, locationId, setLocationId, qtyText, setQtyText } = useReturnFields(open, line)
+
+  const parsedQty = Number(qtyText.replace(',', '.'))
+  const isQtyValid = isReturnQtyValid(mode, parsedQty, maxQty)
+  const isLocationValid = locationId.trim().length > 0
+
+  const selectedLocationLabel = resolveLocationLabel(locationId, locations, line)
+  const disabledReason = resolveDisabledReason(isLocationValid, isQtyValid, maxQty, t)
+  const canSubmit = !isPending && isLocationValid && isQtyValid
+  const description = resolveDialogDescription(mode, selectedLocationLabel, maxQty, line, t)
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!canSubmit) return
+    void onConfirm({
+      returnLocationId: locationId,
+      ...(mode === 'return' ? { quantity: parsedQty } : {}),
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !isPending && onClose()}>
+      <DialogContent className='w-[min(28rem,calc(100vw-2rem))]' aria-describedby={RETURN_SUMMARY_ID}>
+        <form onSubmit={handleSubmit} className='space-y-4'>
+          <DialogHeader>
+            <DialogTitle>
+              {mode === 'remove'
+                ? t('partBlockers.returnDialog.removeTitle')
+                : t('partBlockers.returnDialog.returnTitle')}
+            </DialogTitle>
+          </DialogHeader>
+          {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
+          <div id={RETURN_SUMMARY_ID} className='space-y-1 text-sm'>
+            <p>{description}</p>
+            <RemoveOnOrderNote mode={mode} qty={line?.onOrderQty} />
+          </div>
+
+          <ReturnQuantityField mode={mode} value={qtyText} disabled={isPending} onChange={setQtyText} />
+
+          <div className='space-y-1.5'>
+            <Label htmlFor='return-staged-bin' className={REQUIRED_LABEL_CLASS}>
+              {t('partBlockers.returnDialog.locationLabel')}
+            </Label>
+            <BinPicker
+              id='return-staged-bin'
+              ariaLabel={t('partBlockers.returnDialog.locationLabel')}
+              placeholder={t('partBlockers.returnDialog.locationPlaceholder')}
+              value={locationId}
+              onChange={setLocationId}
+              locations={locations}
+            />
+          </div>
+
+          <DialogFooter className='flex-col gap-2 sm:flex-row sm:items-start'>
+            <Button type='button' variant='outline' className='min-h-11' disabled={isPending} onClick={onClose}>
+              {t('orderDetail.cancel')}
+            </Button>
+            <div className='flex flex-col items-stretch sm:items-end'>
+              <Button
+                type='submit'
+                variant={mode === 'remove' ? 'destructive' : 'default'}
+                className='min-h-11'
+                disabled={!canSubmit}
+                aria-describedby={disabledReasonDescribedBy(RETURN_REASON_ID, disabledReason)}
+              >
+                {confirmButtonLabel(mode, isPending, t)}
+              </Button>
+              <DisabledReason id={RETURN_REASON_ID} reason={disabledReason} />
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

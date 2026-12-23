@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CreditNoteStatus,
   InvoiceStatus,
   Prisma,
   VehicleInventoryRole,
@@ -13,7 +14,8 @@ import {
   VehicleStockStatus,
   VehicleTaxScheme,
 } from '@prisma/client';
-import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
+import { loadSiteVatRates } from './vehicle-sale-vat.js';
+import { taxPurchasePrice } from './vehicle-cost.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -42,6 +44,13 @@ import {
   type MarginReportSortField,
   type ReportSort,
 } from './vehicle-stock-reports.sort.js';
+import {
+  creditEntryMargin,
+  marginCreditNoteSelect,
+  sumCreditEntries,
+  toCreditEntry,
+  type MarginCreditEntry,
+} from './vehicle-stock-reports.credits.js';
 
 const DEALER_ROLES = [
   VehicleInventoryRole.USED,
@@ -52,6 +61,11 @@ const DEALER_ROLES = [
 const MARGIN_ROLE_KEYS = ['USED', 'NEW', 'DEMO', 'UNKNOWN'] as const;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+/** A sale taken back into stock later (REVERSED) stays in the month it was invoiced (AUT-3607). */
+const REPORTED_SALE_STATUSES = [
+  VehicleSaleStatus.INVOICED,
+  VehicleSaleStatus.REVERSED,
+];
 /** `siteId` value for all sites the caller is authorized for. */
 const ALL_REPORT_SITES = 'ALL';
 
@@ -223,6 +237,19 @@ function marginOrderBy(
   ];
 }
 
+function marginSortValue(
+  field: MarginReportSortField,
+  date: Date | undefined,
+  margin: Prisma.Decimal | null,
+  net: Prisma.Decimal | undefined,
+): Prisma.Decimal | null {
+  if (field === 'invoice_date') {
+    return date ? new Prisma.Decimal(date.getTime()) : null;
+  }
+  if (field === 'gross_margin_eur') return margin;
+  return margin && net ? averagePercentValue(margin, net) : null;
+}
+
 function asDecimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
   return value ?? new Prisma.Decimal(0);
 }
@@ -257,63 +284,20 @@ function averageOf(
   return count > 0 ? total.div(count) : null;
 }
 
-interface CreditedInvoice {
-  id: string;
-  total_net: Prisma.Decimal;
-  vehicle_sale: {
-    cost_basis_snapshot: Prisma.Decimal | null;
-    inventory_role_snapshot: VehicleInventoryRole | null;
-  } | null;
-  credit_notes: { total_net: Prisma.Decimal }[];
-}
-
-/**
- * Splits finalized credits into fully credited invoices (dropped) and partial credits (netted).
- * `role` limits the partial credits to sales with that role snapshot (null = unknown); undefined keeps all.
- */
-function summarizeCredits(
-  invoices: CreditedInvoice[],
-  role?: VehicleInventoryRole | null,
-) {
-  const fullyCreditedIds: string[] = [];
-  const partialById = new Map<string, Prisma.Decimal>();
-  let partialAll = new Prisma.Decimal(0);
-  let partialWithSnapshot = new Prisma.Decimal(0);
-  for (const invoice of invoices) {
-    const credited = invoice.credit_notes.reduce(
-      (sum, note) => sum.add(note.total_net),
-      new Prisma.Decimal(0),
-    );
-    if (credited.gte(invoice.total_net)) {
-      fullyCreditedIds.push(invoice.id);
-      continue;
-    }
-    if (
-      role !== undefined &&
-      (invoice.vehicle_sale?.inventory_role_snapshot ?? null) !== role
-    ) {
-      continue;
-    }
-    partialById.set(invoice.id, credited);
-    partialAll = partialAll.add(credited);
-    if (invoice.vehicle_sale?.cost_basis_snapshot != null) {
-      partialWithSnapshot = partialWithSnapshot.add(credited);
-    }
-  }
-  return { fullyCreditedIds, partialById, partialAll, partialWithSnapshot };
-}
-
 function averagePercent(
   margin: Prisma.Decimal,
   salePrice: Prisma.Decimal,
 ): string | null {
-  if (salePrice.isZero()) return null;
+  // Credits can outweigh the sales of a period; a percentage of a negative revenue says nothing.
+  if (salePrice.lte(0)) return null;
   return calculateMarginPercent(margin, salePrice).toFixed(2);
 }
 
 type AskingFiguresVehicle = {
   tax_scheme: VehicleTaxScheme | null;
   stock_cost_basis: Prisma.Decimal | null;
+  stock_received_at: Date | null;
+  ledger_entries: Parameters<typeof taxPurchasePrice>[0];
   sales: { sale_price: Prisma.Decimal }[];
   purchases: {
     listings: {
@@ -324,7 +308,10 @@ type AskingFiguresVehicle = {
 };
 
 /** Asking price (listing of the current cycle, else draft) and the calculated profit at that price. */
-function askingFigures(vehicle: AskingFiguresVehicle) {
+function askingFigures(
+  vehicle: AskingFiguresVehicle,
+  vatRate: Prisma.Decimal | undefined,
+) {
   const listing = vehicle.purchases[0]?.listings[0];
   const asking = pickAskingPrice(
     listing?.price_gross_eur,
@@ -336,12 +323,13 @@ function askingFigures(vehicle: AskingFiguresVehicle) {
       asking?.source === 'LISTING' &&
       listing?.vat_display === VehicleListingVatDisplay.MARGIN);
   const profit =
-    asking && vehicle.stock_cost_basis
+    asking && vehicle.stock_cost_basis && vatRate
       ? calculateAskingProfit(
           asking.price,
           vehicle.stock_cost_basis,
+          taxPurchasePrice(vehicle.ledger_entries),
           marginTaxed,
-          DEFAULT_VAT_RATE,
+          vatRate,
         )
       : null;
   return { asking, profit };
@@ -432,12 +420,15 @@ export class VehicleStockReportsService {
     );
   }
 
-  /** Page ids ordered by gross margin (EUR or %); sales with an unknown cost basis sort last. */
+  /**
+   * Row ids of one page over the sales and the credit minus rows, ordered by date or gross margin;
+   * unknown values sort last. Sales use their sale id, credit rows their credit note id.
+   */
   private async marginPageIds(
     where: Prisma.VehicleSaleWhereInput,
     tenantId: string,
     siteId: SiteFilter,
-    partialCredits: ReadonlyMap<string, Prisma.Decimal>,
+    credits: readonly MarginCreditEntry[],
     sort: ReportSort<MarginReportSortField>,
     skip: number,
     limit: number,
@@ -447,22 +438,31 @@ export class VehicleStockReportsService {
       select: {
         id: true,
         cost_basis_snapshot: true,
-        invoice: { select: { id: true, total_net: true } },
+        invoice: { select: { date: true, total_net: true } },
       },
     });
     return pageIdsByValue(
-      sales.map((sale) => {
-        const cost = sale.cost_basis_snapshot;
-        const net = sale.invoice?.total_net.sub(
-          partialCredits.get(sale.invoice.id) ?? 0,
-        );
-        const margin = cost && net ? calculateGrossMargin(net, cost) : null;
-        const value =
-          sort.field === 'gross_margin_percent' && margin && net
-            ? averagePercentValue(margin, net)
-            : margin;
-        return { id: sale.id, value };
-      }),
+      [
+        ...sales.map((sale) => {
+          const cost = sale.cost_basis_snapshot;
+          const net = sale.invoice?.total_net;
+          const margin = cost && net ? calculateGrossMargin(net, cost) : null;
+          return {
+            id: sale.id,
+            value: marginSortValue(sort.field, sale.invoice?.date, margin, net),
+          };
+        }),
+        ...credits.map((entry) => ({
+          id: entry.id,
+          value: marginSortValue(
+            sort.field,
+            entry.note.date,
+            creditEntryMargin(entry),
+            // A minus row shows no percentage.
+            undefined,
+          ),
+        })),
+      ],
       sort.direction,
       skip,
       limit,
@@ -535,6 +535,7 @@ export class VehicleStockReportsService {
             select: { sale_price: true },
           },
           purchases: currentListingSelect(tenantId, siteId),
+          ledger_entries: { where: { tenant_id: tenantId } },
         },
         orderBy: ageOrderBy(sort),
         ...(pageIds ? {} : { skip, take: limit }),
@@ -580,11 +581,15 @@ export class VehicleStockReportsService {
       (typeof bucketNames)[number],
       number
     >;
+    const vatRates = await loadSiteVatRates(this.prisma, tenantId, siteIds);
     const asOf = new Date();
     let profitTotal = new Prisma.Decimal(0);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
-      const { asking, profit } = askingFigures(vehicle);
+      const { asking, profit } = askingFigures(
+        vehicle,
+        vatRates.get(vehicle.site_id),
+      );
       if (profit) profitTotal = profitTotal.add(profit);
       return {
         id: vehicle.id,
@@ -659,57 +664,47 @@ export class VehicleStockReportsService {
       status: { in: [InvoiceStatus.FINALIZED, InvoiceStatus.PAID] },
       date: { gte: start, lte: end },
     };
-    // AUT-1718: a full credit removes the sale, a partial credit only reduces its net proceeds.
-    const creditedInvoices = await this.prisma.invoice.findMany({
-      where: {
-        ...periodInvoiceWhere,
-        vehicle_sale: {
-          is: {
-            tenant_id: tenantId,
-            site_id: siteId,
-            status: VehicleSaleStatus.INVOICED,
-            vehicle: { tenant_id: tenantId },
-            ...sellerWhere,
-          },
-        },
-        credit_notes: { some: { tenant_id: tenantId, status: 'FINALIZED' } },
-      },
-      select: {
-        id: true,
-        total_net: true,
-        vehicle_sale: {
-          select: { cost_basis_snapshot: true, inventory_role_snapshot: true },
-        },
-        credit_notes: {
-          where: { tenant_id: tenantId, status: 'FINALIZED' },
-          select: { total_net: true },
-        },
-      },
-    });
-    const credits = summarizeCredits(creditedInvoices);
-    const invoiceWhere: Prisma.InvoiceWhereInput = {
-      ...periodInvoiceWhere,
-      ...(credits.fullyCreditedIds.length > 0
-        ? { id: { notIn: credits.fullyCreditedIds } }
-        : {}),
-    };
-    const saleWhere: Prisma.VehicleSaleWhereInput = {
+    const saleRelationWhere: Prisma.VehicleSaleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
-      status: VehicleSaleStatus.INVOICED,
-      invoice: { is: invoiceWhere },
+      status: { in: REPORTED_SALE_STATUSES },
       vehicle: { tenant_id: tenantId },
       ...sellerWhere,
     };
+    // AUT-3607: a credit note counts in the period of its own date, as a minus row; the sale stays.
+    const creditNotes = await this.prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: CreditNoteStatus.FINALIZED,
+        date: { gte: start, lte: end },
+        original_invoice: {
+          is: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            status: periodInvoiceWhere.status,
+            vehicle_sale: { is: saleRelationWhere },
+          },
+        },
+      },
+      select: marginCreditNoteSelect(tenantId),
+    });
+    const credits = creditNotes.map(toCreditEntry);
+    const saleWhere: Prisma.VehicleSaleWhereInput = {
+      ...saleRelationWhere,
+      site_id: siteId,
+      invoice: { is: periodInvoiceWhere },
+    };
     const sort = parseReportSort(params.sort, MARGIN_REPORT_SORT_FIELDS);
+    // With minus rows the page spans two sources, so the ids are ordered here instead of in Prisma.
     const pageIds =
-      sort && sort.field !== 'invoice_date'
+      credits.length > 0 || (sort && sort.field !== 'invoice_date')
         ? await this.marginPageIds(
             saleWhere,
             tenantId,
             siteId,
-            credits.partialById,
-            sort,
+            credits,
+            sort ?? { field: 'invoice_date', direction: 'desc' },
             skip,
             limit,
           )
@@ -746,61 +741,44 @@ export class VehicleStockReportsService {
         this.marginSummary(
           tenantId,
           siteId,
-          invoiceWhere,
+          periodInvoiceWhere,
           undefined,
-          creditedInvoices,
+          credits,
           sellerWhere,
         ),
-        this.sellerSummary(tenantId, siteId, saleWhere, credits.partialById),
+        this.sellerSummary(tenantId, siteId, saleWhere, credits),
         ...MARGIN_ROLE_KEYS.map((key) =>
           this.marginSummary(
             tenantId,
             siteId,
-            invoiceWhere,
+            periodInvoiceWhere,
             key === 'UNKNOWN' ? null : key,
-            creditedInvoices,
+            credits,
             sellerWhere,
           ),
         ),
       ],
     );
-    const sales = pageIds ? reorderByIds(foundSales, pageIds) : foundSales;
     const byInventoryRole = Object.fromEntries(
       MARGIN_ROLE_KEYS.map((key, index) => [key, roleSummaries[index]]),
     );
+    const saleRows = foundSales.map(toSaleRow);
+    const rows = pageIds
+      ? reorderByIds(
+          [
+            ...saleRows.map((row) => ({ id: row.id, row })),
+            ...credits.map((entry) => ({
+              id: entry.id,
+              row: toCreditReportRow(entry),
+            })),
+          ],
+          pageIds,
+        ).map((item) => item.row)
+      : saleRows;
+    const rowCount = summary.count - sumCreditEntries(credits).count;
     return {
-      data: sales.map((sale) => {
-        const salePrice = sale.invoice!.total_net.sub(
-          credits.partialById.get(sale.invoice!.id) ?? 0,
-        );
-        const cost = sale.cost_basis_snapshot;
-        const margin = cost ? calculateGrossMargin(salePrice, cost) : null;
-        return {
-          id: sale.id,
-          sale_number: sale.sale_number,
-          vehicle_id: sale.vehicle_id,
-          buyer_name: buyerName(sale.customer),
-          make: sale.vehicle.make,
-          model: sale.vehicle.model,
-          year: sale.vehicle.year,
-          inventory_role: sale.inventory_role_snapshot,
-          invoice_id: sale.invoice!.id,
-          invoice_number: sale.invoice!.invoice_number,
-          invoice_date: sale.invoice!.date.toISOString(),
-          sale_price: salePrice.toFixed(2),
-          cost_basis_snapshot: cost?.toFixed(2) ?? null,
-          gross_margin_eur: margin?.toFixed(2) ?? null,
-          gross_margin_percent: margin
-            ? averagePercent(margin, salePrice)
-            : null,
-          days_to_sell: sale.days_to_sell_snapshot,
-          margin_taxed: sale.invoice!.tax_mode === 'MARGIN_SCHEME',
-          site_id: sale.site_id,
-          seller_employee_id: sale.seller_employee_id,
-          seller_name: sale.seller_employee?.name ?? null,
-        };
-      }),
-      meta: paginationMeta(summary.count, page, limit),
+      data: rows,
+      meta: paginationMeta(rowCount + credits.length, page, limit),
       totals: {
         ...summary,
         by_inventory_role: byInventoryRole,
@@ -814,7 +792,7 @@ export class VehicleStockReportsService {
     tenantId: string,
     siteId: SiteFilter,
     saleWhere: Prisma.VehicleSaleWhereInput,
-    partialCredits: ReadonlyMap<string, Prisma.Decimal>,
+    credits: readonly MarginCreditEntry[],
   ) {
     const sales = await this.prisma.vehicleSale.findMany({
       where: { AND: [saleWhere], tenant_id: tenantId, site_id: siteId },
@@ -822,23 +800,21 @@ export class VehicleStockReportsService {
         seller_employee_id: true,
         cost_basis_snapshot: true,
         seller_employee: { select: { name: true } },
-        invoice: { select: { id: true, total_net: true } },
+        invoice: { select: { total_net: true } },
       },
     });
-    return summarizeBySeller(
-      sales.flatMap((sale) =>
-        sale.invoice
-          ? [
-              {
-                ...sale,
-                net: sale.invoice.total_net.sub(
-                  partialCredits.get(sale.invoice.id) ?? 0,
-                ),
-              },
-            ]
-          : [],
+    return summarizeBySeller([
+      ...sales.flatMap((sale) =>
+        sale.invoice ? [{ ...sale, net: sale.invoice.total_net }] : [],
       ),
-    );
+      ...credits.map((entry) => ({
+        seller_employee_id: entry.sale.seller_employee_id,
+        seller_employee: entry.sale.seller_employee,
+        cost_basis_snapshot: entry.cost,
+        net: entry.net,
+        count: entry.count,
+      })),
+    ]);
   }
 
   /** Margin figures of the invoiced sales in scope; `role` narrows to one role snapshot (null = unknown). */
@@ -847,16 +823,16 @@ export class VehicleStockReportsService {
     siteId: SiteFilter,
     invoiceWhere: Prisma.InvoiceWhereInput,
     role: VehicleInventoryRole | null | undefined,
-    creditedInvoices: CreditedInvoice[],
+    creditEntries: readonly MarginCreditEntry[],
     sellerWhere: Prisma.VehicleSaleWhereInput,
   ) {
-    const credits = summarizeCredits(creditedInvoices, role);
+    const credits = sumCreditEntries(creditEntries, role);
     const roleWhere: Prisma.VehicleSaleWhereInput =
       role === undefined ? {} : { inventory_role_snapshot: role };
     const saleRelationWhere: Prisma.VehicleSaleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
-      status: VehicleSaleStatus.INVOICED,
+      status: { in: REPORTED_SALE_STATUSES },
       vehicle: { tenant_id: tenantId },
       ...roleWhere,
       ...sellerWhere,
@@ -884,8 +860,8 @@ export class VehicleStockReportsService {
         }),
         this.prisma.vehicleSale.aggregate({
           where: saleWhere,
-          _sum: { cost_basis_snapshot: true },
-          _avg: { cost_basis_snapshot: true, days_to_sell_snapshot: true },
+          _sum: { cost_basis_snapshot: true, days_to_sell_snapshot: true },
+          _count: { days_to_sell_snapshot: true },
         }),
         this.prisma.invoice.aggregate({
           where: {
@@ -901,37 +877,138 @@ export class VehicleStockReportsService {
           _sum: { total_net: true },
         }),
       ]);
-    const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot);
-    const netTotal = asDecimal(withSnapshot._sum.total_net).sub(
-      credits.partialWithSnapshot,
+    const soldCount = count + credits.count;
+    const knownCount = knownSnapshotCount + credits.known;
+    const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot).add(
+      credits.cost,
     );
-    const netAverage = averageOf(netTotal, withSnapshot._count?._all ?? 0);
-    const salePriceTotal = asDecimal(invoiceTotals._sum.total_net).sub(
-      credits.partialAll,
+    const netTotal = asDecimal(withSnapshot._sum.total_net).add(
+      credits.netKnown,
+    );
+    const costAverage = averageOf(costTotal, knownCount);
+    const salePriceTotal = asDecimal(invoiceTotals._sum.total_net).add(
+      credits.net,
+    );
+    const daysAverage = averageOf(
+      new Prisma.Decimal(
+        (saleTotals._sum.days_to_sell_snapshot ?? 0) + credits.days,
+      ),
+      (saleTotals._count?.days_to_sell_snapshot ?? 0) + credits.daysCount,
     );
     const grossMarginTotal = netTotal.sub(costTotal);
     return {
-      count,
+      count: soldCount,
       gross_margin_total: grossMarginTotal.toFixed(2),
       gross_margin_average: averageDifference(
-        netAverage,
-        saleTotals._avg.cost_basis_snapshot,
+        averageOf(netTotal, knownCount),
+        costAverage,
       ),
       gross_margin_percent_average: averagePercent(grossMarginTotal, netTotal),
       sale_price_total: salePriceTotal.toFixed(2),
       sale_price_average:
-        averageOf(salePriceTotal, invoiceTotals._count?._all ?? 0)?.toFixed(
-          2,
-        ) ?? null,
+        averageOf(
+          salePriceTotal,
+          (invoiceTotals._count?._all ?? 0) + credits.count,
+        )?.toFixed(2) ?? null,
       cost_basis_total: costTotal.toFixed(2),
-      cost_basis_average:
-        saleTotals._avg.cost_basis_snapshot?.toFixed(2) ?? null,
-      days_to_sell_average:
-        saleTotals._avg.days_to_sell_snapshot?.toFixed(2) ?? null,
-      gross_margin_known_count: knownSnapshotCount,
-      gross_margin_unknown_count: count - knownSnapshotCount,
+      cost_basis_average: costAverage?.toFixed(2) ?? null,
+      days_to_sell_average: daysAverage?.toFixed(2) ?? null,
+      gross_margin_known_count: knownCount,
+      gross_margin_unknown_count: soldCount - knownCount,
     };
   }
+}
+
+type SaleRowSource = Prisma.VehicleSaleGetPayload<{
+  include: {
+    invoice: {
+      select: {
+        id: true;
+        invoice_number: true;
+        date: true;
+        total_net: true;
+        tax_mode: true;
+      };
+    };
+    vehicle: { select: { id: true; make: true; model: true; year: true } };
+    customer: {
+      select: { company_name: true; first_name: true; last_name: true };
+    };
+    seller_employee: { select: { name: true } };
+  };
+}>;
+
+/** The columns a sale row and its credit minus rows share. */
+function rowIdentity(
+  sale: Pick<
+    SaleRowSource,
+    | 'id'
+    | 'sale_number'
+    | 'vehicle_id'
+    | 'customer'
+    | 'vehicle'
+    | 'inventory_role_snapshot'
+    | 'site_id'
+    | 'seller_employee_id'
+    | 'seller_employee'
+  >,
+) {
+  return {
+    id: sale.id,
+    sale_number: sale.sale_number,
+    vehicle_id: sale.vehicle_id,
+    buyer_name: buyerName(sale.customer),
+    make: sale.vehicle.make,
+    model: sale.vehicle.model,
+    year: sale.vehicle.year,
+    inventory_role: sale.inventory_role_snapshot,
+    site_id: sale.site_id,
+    seller_employee_id: sale.seller_employee_id,
+    seller_name: sale.seller_employee?.name ?? null,
+  };
+}
+
+function toSaleRow(sale: SaleRowSource) {
+  const invoice = sale.invoice!;
+  const cost = sale.cost_basis_snapshot;
+  const margin = cost ? calculateGrossMargin(invoice.total_net, cost) : null;
+  return {
+    ...rowIdentity(sale),
+    invoice_id: invoice.id,
+    invoice_number: invoice.invoice_number,
+    invoice_date: invoice.date.toISOString(),
+    credit_note_id: null as string | null,
+    credit_note_number: null as string | null,
+    sale_price: invoice.total_net.toFixed(2),
+    cost_basis_snapshot: cost?.toFixed(2) ?? null,
+    gross_margin_eur: margin?.toFixed(2) ?? null,
+    gross_margin_percent: margin
+      ? averagePercent(margin, invoice.total_net)
+      : null,
+    days_to_sell: sale.days_to_sell_snapshot,
+    margin_taxed: invoice.tax_mode === 'MARGIN_SCHEME',
+  };
+}
+
+/** AUT-3607: "Gutschrift CN-… zu RE-…", dated and counted on the credit note's own day. */
+function toCreditReportRow(
+  entry: MarginCreditEntry,
+): ReturnType<typeof toSaleRow> {
+  const invoice = entry.note.original_invoice;
+  return {
+    ...rowIdentity(entry.sale),
+    invoice_id: invoice.id,
+    invoice_number: invoice.invoice_number,
+    invoice_date: entry.note.date.toISOString(),
+    credit_note_id: entry.note.id,
+    credit_note_number: entry.note.credit_number,
+    sale_price: entry.net.toFixed(2),
+    cost_basis_snapshot: entry.cost?.toFixed(2) ?? null,
+    gross_margin_eur: creditEntryMargin(entry)?.toFixed(2) ?? null,
+    gross_margin_percent: null,
+    days_to_sell: null,
+    margin_taxed: invoice.tax_mode === 'MARGIN_SCHEME',
+  };
 }
 
 function buyerName(customer: {

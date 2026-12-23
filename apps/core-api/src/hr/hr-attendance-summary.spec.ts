@@ -1,5 +1,8 @@
 import { AttendanceEventType as T } from '@prisma/client';
-import { summarizeAttendanceDay } from './hr-attendance-summary.js';
+import {
+  summarizeAttendanceDay,
+  summarizeAttendanceDays,
+} from './hr-attendance-summary.js';
 
 const DAY_START = new Date('2026-12-04T23:00:00Z'); // 05.12. 00:00 Vienna
 const DAY_END = new Date('2026-12-05T23:00:00Z');
@@ -87,6 +90,47 @@ describe('summarizeAttendanceDay', () => {
     expect(run('12:01').breakMissing).toBe(true);
   });
 
+  // 10:00 h of work from 06:00 with one break of `pause` minutes after 4 h.
+  const tenHourShift = (pause: number) => {
+    const plus = (minutes: number) =>
+      new Date(at('06:00').getTime() + minutes * 60_000);
+    return [
+      { type: T.CLOCK_IN, occurredAt: plus(0) },
+      { type: T.PAUSE, occurredAt: plus(240) },
+      { type: T.CLOCK_IN, occurredAt: plus(240 + pause) },
+      { type: T.CLOCK_OUT, occurredAt: plus(600 + pause) },
+    ];
+  };
+
+  it.each([
+    [0, true],
+    [1, true],
+    [29, true],
+    [30, false],
+  ])(
+    'flags 10:00 h of work with %i minutes break: %s (AUT-3009)',
+    (pause, expected) => {
+      const result = summarizeAttendanceDay(
+        tenHourShift(pause),
+        AFTER_DAY,
+        DAY_START,
+        DAY_END,
+      );
+      expect(result).toMatchObject({
+        workMinutes: 600,
+        pauseMinutes: pause,
+        breakMissing: expected,
+      });
+      expect(
+        summarizeAttendanceDays(
+          tenHourShift(pause),
+          [{ day: '2026-12-05', start: DAY_START, end: DAY_END }],
+          AFTER_DAY,
+        ),
+      ).toMatchObject([{ breakMissing: expected }]);
+    },
+  );
+
   it('does not count an open interval on a past day and has no running time', () => {
     const result = summarizeAttendanceDay(
       [{ type: T.CLOCK_IN, occurredAt: at('07:00') }],
@@ -159,5 +203,103 @@ describe('summarizeAttendanceDay', () => {
     );
     expect(result.workMinutes).toBe(6 * 60);
     expect(result.runningSince).toEqual(new Date('2026-12-04T22:30:00Z'));
+  });
+});
+
+describe('summarizeAttendanceDays (AUT-2997)', () => {
+  // Vienna winter (UTC+1): 08.12. 22:00-09.12. 06:00 local, break 02:00-02:30.
+  const win = (day: string, startIso: string, endIso: string) => ({
+    day,
+    start: new Date(startIso),
+    end: new Date(endIso),
+  });
+  const DEC8 = win(
+    '2026-12-08',
+    '2026-12-07T23:00:00Z',
+    '2026-12-08T23:00:00Z',
+  );
+  const DEC9 = win(
+    '2026-12-09',
+    '2026-12-08T23:00:00Z',
+    '2026-12-09T23:00:00Z',
+  );
+  const NOW = new Date('2026-12-20T10:00:00Z');
+  const night = [
+    { type: T.CLOCK_IN, occurredAt: new Date('2026-12-08T21:00:00Z') },
+    { type: T.PAUSE, occurredAt: new Date('2026-12-09T01:00:00Z') },
+    { type: T.CLOCK_IN, occurredAt: new Date('2026-12-09T01:30:00Z') },
+    { type: T.CLOCK_OUT, occurredAt: new Date('2026-12-09T05:00:00Z') },
+  ];
+
+  it('splits a night shift over midnight: 2:00 h and 5:30 h, both days complete', () => {
+    const result = summarizeAttendanceDays(night, [DEC8, DEC9], NOW);
+    expect(result).toEqual([
+      {
+        day: '2026-12-08',
+        workMinutes: 120,
+        pauseMinutes: 0,
+        doctorMinutes: 0,
+        breakMissing: false,
+        incomplete: false,
+      },
+      {
+        day: '2026-12-09',
+        workMinutes: 330,
+        pauseMinutes: 30,
+        doctorMinutes: 0,
+        breakMissing: false,
+        incomplete: false,
+      },
+    ]);
+    expect(result.reduce((sum, d) => sum + d.workMinutes, 0)).toBe(450);
+  });
+
+  it('counts the shift without break on both days', () => {
+    const result = summarizeAttendanceDays(
+      [night[0], night[3]],
+      [DEC8, DEC9],
+      NOW,
+    );
+    expect(result.map((d) => d.workMinutes)).toEqual([120, 360]);
+  });
+
+  it('gives each month its share when the shift crosses the month border', () => {
+    const dec31 = win(
+      '2026-12-31',
+      '2026-12-30T23:00:00Z',
+      '2026-12-31T23:00:00Z',
+    );
+    const jan1 = win(
+      '2027-01-01',
+      '2026-12-31T23:00:00Z',
+      '2027-01-01T23:00:00Z',
+    );
+    const events = [
+      { type: T.CLOCK_IN, occurredAt: new Date('2026-12-31T21:00:00Z') },
+      { type: T.CLOCK_OUT, occurredAt: new Date('2027-01-01T05:00:00Z') },
+    ];
+    // December query sees the clock-out as the first event after its range.
+    expect(summarizeAttendanceDays(events, [dec31], NOW)).toMatchObject([
+      { workMinutes: 120, incomplete: false },
+    ]);
+    // January query sees the clock-in as carry-in.
+    expect(summarizeAttendanceDays(events, [jan1], NOW)).toMatchObject([
+      { workMinutes: 360, incomplete: false },
+    ]);
+  });
+
+  it('marks a past day incomplete when the shift is never closed', () => {
+    const result = summarizeAttendanceDays([night[0]], [DEC8, DEC9], NOW);
+    expect(result).toMatchObject([{ incomplete: true }]);
+  });
+
+  it('leaves out days without events and minutes', () => {
+    expect(
+      summarizeAttendanceDays(
+        night,
+        [win('2026-12-12', '2026-12-11T23:00:00Z', '2026-12-12T23:00:00Z')],
+        NOW,
+      ),
+    ).toEqual([]);
   });
 });

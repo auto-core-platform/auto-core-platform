@@ -47,7 +47,7 @@ describe('VehicleSaleService', () => {
     workshopOrder: { count: jest.Mock };
     vehicleLedgerEntry: { findMany: jest.Mock };
     invoiceSequence: { upsert: jest.Mock };
-    invoice: { create: jest.Mock; updateMany: jest.Mock };
+    invoice: { create: jest.Mock; updateMany: jest.Mock; count: jest.Mock };
     user: { findUnique: jest.Mock; findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
     siteMembership: { findFirst: jest.Mock };
@@ -107,13 +107,17 @@ describe('VehicleSaleService', () => {
       vehicleListingChannel: { update: jest.fn() },
       customer: { findFirst: jest.fn() },
       employee: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      count: jest.fn().mockResolvedValue(1),
-    },
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(1),
+      },
       workshopOrder: { count: jest.fn() },
       vehicleLedgerEntry: { findMany: jest.fn() },
       invoiceSequence: { upsert: jest.fn() },
-      invoice: { create: jest.fn(), updateMany: jest.fn() },
+      invoice: {
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn(),
+        updateMany: jest.fn(),
+      },
       user: { findUnique: jest.fn(), findFirst: jest.fn() },
       tenantMember: { findFirst: jest.fn() },
       siteMembership: { findFirst: jest.fn() },
@@ -201,39 +205,57 @@ describe('VehicleSaleService', () => {
   describe('Gewaehrleistung sale facts', () => {
     it('scopes the related vehicle when updating a draft sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest.spyOn(service, 'findOne').mockResolvedValue(
-        passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
-      );
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(
+          passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
+        );
       prisma.vehicleSale.findFirst.mockResolvedValue({
         id: saleId,
         tenant_id: tenantId,
         site_id: 'site-1',
         status: VehicleSaleStatus.DRAFT,
         vehicle_id: vehicleId,
-        vehicle: { first_registration_date: new Date('2020-01-01'), location: { site_id: 'site-1' } },
+        vehicle: {
+          first_registration_date: new Date('2020-01-01'),
+          location: { site_id: 'site-1' },
+        },
       });
       prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-      prisma.vehicleSale.findFirst.mockResolvedValueOnce({
-        id: saleId,
-        tenant_id: tenantId,
-        site_id: 'site-1',
-        status: VehicleSaleStatus.DRAFT,
-        vehicle_id: vehicleId,
-        vehicle: { first_registration_date: new Date('2020-01-01'), location: { site_id: 'site-1' } },
-      }).mockResolvedValueOnce({ id: saleId, vehicle_id: vehicleId, sale_price: 100 });
+      prisma.vehicleSale.findFirst
+        .mockResolvedValueOnce({
+          id: saleId,
+          tenant_id: tenantId,
+          site_id: 'site-1',
+          status: VehicleSaleStatus.DRAFT,
+          vehicle_id: vehicleId,
+          vehicle: {
+            first_registration_date: new Date('2020-01-01'),
+            location: { site_id: 'site-1' },
+          },
+        })
+        .mockResolvedValueOnce({
+          id: saleId,
+          vehicle_id: vehicleId,
+          sale_price: 100,
+        });
 
       await transitions.updateDraft(saleId, { gewaehrleistung_note: 'note' });
 
-      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle).toEqual({
+      expect(
+        prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle,
+      ).toEqual({
         is: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
       });
     });
 
     it('scopes the related vehicle when correcting an invoiced sale', async () => {
       // pass-through: this test asserts the vehicle scope, not findOne's result
-      jest.spyOn(service, 'findOne').mockResolvedValue(
-        passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
-      );
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(
+          passThrough<Awaited<ReturnType<VehicleSaleService['findOne']>>>(),
+        );
       prisma.vehicleSale.findFirst.mockResolvedValue({
         id: saleId,
         tenant_id: tenantId,
@@ -253,7 +275,9 @@ describe('VehicleSaleService', () => {
         reason: 'Corrected contract facts',
       });
 
-      expect(prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle).toEqual({
+      expect(
+        prisma.vehicleSale.findFirst.mock.calls[0][0].where.vehicle,
+      ).toEqual({
         is: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
       });
     });
@@ -529,8 +553,7 @@ describe('VehicleSaleService', () => {
             gewaehrleistung_note: null,
             gewaehrleistung_ends_on: sale.gewaehrleistung_ends_on,
             presumption_ends_on: sale.presumption_ends_on,
-            gewaehrleistung_rule_version:
-              sale.gewaehrleistung_rule_version,
+            gewaehrleistung_rule_version: sale.gewaehrleistung_rule_version,
           }),
         }),
       );
@@ -616,11 +639,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: stockReceivedAt,
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',
@@ -686,7 +718,8 @@ describe('VehicleSaleService', () => {
     expect(prisma.vehicleLedgerEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          posting_date: { gte: stockReceivedAt },
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
           vehicle: { is: { tenant_id: tenantId, site_id: 'site-1' } },
         }),
       }),
@@ -753,11 +786,20 @@ describe('VehicleSaleService', () => {
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('80'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
     prisma.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
     prisma.site.findFirst.mockResolvedValue({
       id: 'site-1',
       legal_entity_id: 'le-1',
+      legal_entity: { country_iso: 'AT' },
     });
     prisma.invoice.create.mockResolvedValue({
       id: 'invoice-1',
@@ -800,7 +842,9 @@ describe('VehicleSaleService', () => {
       handed_over_at: new Date('2026-10-08T00:00:00.000Z'),
       buyer_is_consumer: true,
       gewaehrleistung_shortened_negotiated: true,
-      vehicle: { first_registration_date: new Date('2026-01-01T00:00:00.000Z') },
+      vehicle: {
+        first_registration_date: new Date('2026-01-01T00:00:00.000Z'),
+      },
       customer: { id: customerId },
     };
     prisma.vehicleSale.findFirst.mockResolvedValue(sale);

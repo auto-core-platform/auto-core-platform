@@ -45,7 +45,11 @@ export type DashboardEntityType =
   | 'SITE'
   | 'CUSTOMER_NOTE'
   | 'SIGNATURE_REQUEST'
-  | 'ESTIMATE';
+  | 'ESTIMATE'
+  /** A legacy open items snapshot was published: one event per publish, `entityId` is the run (AUT-2985). */
+  | 'LEGACY_OPEN_ITEM_SNAPSHOT'
+  /** "The open workshop capacity may have changed": no model and no id, only the signal (AUT-3829). */
+  | 'WORKSHOP_CAPACITY';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
@@ -54,6 +58,8 @@ interface DashboardEntityUpdatedBase {
   action: DashboardEntityAction;
   /** Present on SAVED_VIEW events (slim payload: id and list_path only, no name or href). */
   listPath?: string;
+  /** Balance day of a published legacy open items snapshot (ISO date, AUT-2985). */
+  asOf?: string;
   /** Payment or fiscal receipt status when applicable. */
   status?: string;
   /** Present when the event was emitted to a site room (ADR-0022). */
@@ -70,11 +76,15 @@ export type DashboardEntityUpdatedPayload = DashboardEntityUpdatedFields & {
 };
 
 export interface AuthClaimsUpdatedPayload {
+  /** AUT-3221: set when the user switched tenant. */
+  activeTenantId?: string;
   reason: 'membership-updated';
   timestamp: string;
 }
 
 export interface SiteContextUpdatedPayload {
+  /** AUT-3221: set when the event comes from a tenant change, not from a site switch. */
+  switchedTenantId?: string;
   siteId: string | null;
   timestamp: string;
 }
@@ -86,12 +96,18 @@ export interface SiteAccessScopeUpdatedPayload {
 /**
  * AUT-2530: entity types whose events reach only the sockets of the site room whose member holds the permission
  * (resolved per socket, so TECH never receives them) and that must always carry `entityId` and `siteId`.
+ * The tenant-wide types below are the exception: their rows belong to no site.
  */
 export const PERMISSION_GATED_ENTITY_TYPES: Partial<
   Record<DashboardEntityType, PermissionId>
 > = {
   ESTIMATE: 'workshop.estimate.read',
+  LEGACY_OPEN_ITEM_SNAPSHOT: 'legacy_open_item.read',
 };
+
+/** Permission-gated types without a site: delivered to the permitted sockets of the tenant room (AUT-2985). */
+export const TENANT_WIDE_GATED_ENTITY_TYPES: ReadonlySet<DashboardEntityType> =
+  new Set(['LEGACY_OPEN_ITEM_SNAPSHOT']);
 
 export type EmitDashboardEntityUpdatedInput = DashboardEntityUpdatedFields & {
   /**

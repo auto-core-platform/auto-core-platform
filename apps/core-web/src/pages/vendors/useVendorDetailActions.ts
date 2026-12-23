@@ -5,8 +5,8 @@ import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
-import type { VendorContactsSave } from './vendor-contact-details'
-import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import type { VendorContactsSave } from './vendor-contacts-draft'
+import { getErrorCode, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 type EditableVendorField = 'name' | 'account_number' | 'own_customer_number'
 
@@ -51,7 +51,10 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
       await updateVendor.mutateAsync({ id: vendor.id, data: payload })
       toast.success(t('vendors.detail.contacts.saved', { ns: 'finance' }))
     } catch (error: unknown) {
-      errorToast(error, t('vendors.detail.contacts.saveFailed', { ns: 'finance' }))
+      // A conflict is shown in the dialog, next to the merged entries.
+      if (getErrorCode(error) !== 'VENDOR_CHANGED_CONFLICT') {
+        errorToast(error, t('vendors.detail.contacts.saveFailed', { ns: 'finance' }))
+      }
       throw error
     }
   }

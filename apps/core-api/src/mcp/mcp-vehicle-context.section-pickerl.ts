@@ -24,6 +24,7 @@ export async function loadPickerlDue(
   vehicle: {
     id: string;
     first_registration_date: Date | null;
+    pickerl_annual: boolean;
   },
   asOf: Date,
 ) {

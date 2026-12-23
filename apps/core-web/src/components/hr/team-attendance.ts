@@ -1,4 +1,4 @@
-import type { AttendanceEvent, LeaveRequest } from '@/api/hr'
+import type { AttendanceDayTotals, AttendanceEvent, LeaveRequest } from '@/api/hr'
 
 export type TeamAttendanceStatus =
   | 'CLOCKED_IN'
@@ -23,8 +23,6 @@ export type TeamAttendanceRow = {
   onLeave: boolean
   autoClosed: boolean
 }
-
-const MINUTE_MS = 60_000
 
 const STATUS_AFTER: Record<AttendanceEvent['type'], TeamAttendanceStatus> = {
   CLOCK_IN: 'CLOCKED_IN',
@@ -52,43 +50,17 @@ export function isOnLeaveOn(leave: readonly LeaveRequest[], employeeId: string, 
   )
 }
 
-function sumSegments(events: readonly AttendanceEvent[], endMs: number | null) {
-  let workedMs = 0
-  let pauseMs = 0
-  let segmentStart: number | null = null
-  let segmentType: AttendanceEvent['type'] | null = null
-
-  const close = (until: number) => {
-    if (segmentStart === null || segmentType === null) return
-    const length = Math.max(0, until - segmentStart)
-    if (segmentType === 'CLOCK_IN') workedMs += length
-    if (segmentType === 'PAUSE') pauseMs += length
-  }
-
-  for (const event of events) {
-    const at = new Date(event.occurredAt).getTime()
-    close(at)
-    segmentStart = at
-    segmentType = event.type
-  }
-  // An open segment only counts while the day is still running.
-  if (endMs !== null) close(endMs)
-
-  return {
-    workedMinutes: Math.floor(workedMs / MINUTE_MS),
-    pauseMinutes: Math.floor(pauseMs / MINUTE_MS),
-  }
-}
+const NO_TOTAL = { workMinutes: 0, pauseMinutes: 0 }
 
 type BuildRowInput = {
   employee: { id: string; name: string }
   events: readonly AttendanceEvent[]
   onLeave: boolean
-  /** Current time while the shown day is today, otherwise null (open segments are not counted). */
-  nowMs: number | null
+  /** Server day totals of this employee for the shown day (one rule for every view). */
+  total: { workMinutes: number; pauseMinutes: number }
 }
 
-function buildRow({ employee, events, onLeave, nowMs }: BuildRowInput): TeamAttendanceRow {
+function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAttendanceRow {
   const effective = events
     .filter((event) => event.employeeId === employee.id && !event.voided)
     .sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime())
@@ -101,7 +73,8 @@ function buildRow({ employee, events, onLeave, nowMs }: BuildRowInput): TeamAtte
     status: last ? STATUS_AFTER[last.type] : fallback,
     firstIn: effective.find((event) => event.type === 'CLOCK_IN')?.occurredAt ?? null,
     lastOut: last?.type === 'CLOCK_OUT' ? last.occurredAt : null,
-    ...sumSegments(effective, nowMs),
+    workedMinutes: total.workMinutes,
+    pauseMinutes: total.pauseMinutes,
     onLeave,
     autoClosed: effective.some((event) => event.needsReview),
   }
@@ -112,14 +85,14 @@ export function buildTeamAttendanceRows(
   events: readonly AttendanceEvent[],
   leave: readonly LeaveRequest[],
   day: string,
-  nowMs: number | null,
+  totals: readonly AttendanceDayTotals[],
 ): TeamAttendanceRow[] {
   return employees
     .map((employee) => buildRow({
       employee,
       events,
       onLeave: isOnLeaveOn(leave, employee.id, day),
-      nowMs,
+      total: totals.find((total) => total.employeeId === employee.id && total.day === day) ?? NO_TOTAL,
     }))
     .sort((left, right) => left.name.localeCompare(right.name))
 }

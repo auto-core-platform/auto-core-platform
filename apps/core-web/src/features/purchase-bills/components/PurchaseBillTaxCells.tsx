@@ -38,18 +38,39 @@ export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
         </select>
       </TableCell>
       <TableCell data-label={t('columns.taxCode')} className="@3xl:min-w-[12rem] @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
-        <select
-          className={`${mobileNativeSelectClass} min-h-11`}
-          aria-label={t('columns.taxCode')}
-          value={line.taxCode}
-          onChange={(event) => onChange(taxCodeUpdates(event.target.value as PurchaseTaxCode))}
-        >
-          {TAX_CODES.map((code) => (
-            <option key={code} value={code}>
-              {labels[code]}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className={`${mobileNativeSelectClass} min-h-11`}
+            aria-label={t('columns.taxCode')}
+            value={line.taxCode}
+            onChange={(event) => onChange(taxCodeUpdates(event.target.value as PurchaseTaxCode, line.exportTaxRate))}
+          >
+            {TAX_CODES.map((code) => (
+              <option key={code} value={code}>
+                {labels[code]}
+              </option>
+            ))}
+          </select>
+          {allowedRates.includes(19) && (line.taxCode === 'INTRA_COMMUNITY' || line.taxCode === 'REVERSE_CHARGE') ? (
+            <select
+              className={`${mobileNativeSelectClass} min-h-11`}
+              aria-label={t('columns.exportTaxRate')}
+              value={line.exportTaxRate ?? ''}
+              onChange={(event) => onChange({ exportTaxRate: Number(event.target.value) as 19 | 7 })}
+            >
+              {line.exportTaxRate == null ? (
+                <option value="" disabled>
+                  {t('columns.exportTaxRateUnset')}
+                </option>
+              ) : null}
+              {[19, 7].map((rate) => (
+                <option key={rate} value={rate}>
+                  {rate} %
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
       </TableCell>
     </>
   )

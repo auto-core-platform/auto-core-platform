@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountStatus } from '@/api/inventory-counts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
+import { Spinner } from '@/components/ui/spinner'
+import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
@@ -17,6 +18,8 @@ type PostDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPost: () => Promise<unknown>
+  /** Reads the count again; undefined when that fails. */
+  onRefetchStatus: () => Promise<InventoryCountStatus | undefined>
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
 }
 
@@ -154,61 +157,191 @@ function useRecountAlreadyBooked(lines: InventoryCountPostingPreview['alreadyBoo
   return { pending, run }
 }
 
+function parsePostingBlock(error: unknown): { code: BlockedCode; lines: string[] } | null {
+  const code = getErrorCode(error)
+  if (code !== 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' && code !== 'INVENTORY_COUNT_POSTING_NO_VALUATION') {
+    return null
+  }
+  const lines = parseBlockedLines(getErrorBody(error)?.blockedLines)
+  return lines.length > 0 ? { code, lines } : null
+}
+
+export function resolvePostingErrorMessage(
+  error: unknown,
+  messages: { aborted: string; unknownOutcome: string },
+): string {
+  const bodyCode = getErrorBody(error)?.code
+  const status = getErrorStatus(error)
+  if (bodyCode === 'HTTP_500' || (!bodyCode && status === 500)) {
+    return messages.aborted
+  }
+  if (typeof bodyCode === 'string' && bodyCode.length > 0) {
+    return getErrorMessage(error, messages.aborted)
+  }
+  if (status !== null && status >= 400 && status < 500) {
+    return getErrorMessage(error, messages.aborted)
+  }
+  return messages.unknownOutcome
+}
+
+/**
+ * What to show after a failed post, or null when the count is posted after all. A server error can
+ * arrive after the commit, so "nothing was posted" is only said while the count is still COMPLETED.
+ */
+async function resolvePostFailure(
+  error: unknown,
+  onRefetchStatus: PostDialogProps['onRefetchStatus'],
+  messages: { aborted: string; unknownOutcome: string },
+): Promise<string | null> {
+  const message = resolvePostingErrorMessage(error, messages)
+  const httpStatus = getErrorStatus(error)
+  if (httpStatus !== null && httpStatus < 500) return message
+  const countStatus = await onRefetchStatus().catch(() => undefined)
+  if (countStatus === 'POSTED') return null
+  return message === messages.aborted && countStatus !== 'COMPLETED' ? messages.unknownOutcome : message
+}
+
 /** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
-function usePostCount(preview: UseQueryResult<InventoryCountPostingPreview>, onPost: () => Promise<unknown>, onOpenChange: (open: boolean) => void) {
+function usePostCount(
+  preview: UseQueryResult<InventoryCountPostingPreview>,
+  { onPost, onRefetchStatus, onOpenChange }: Pick<PostDialogProps, 'onPost' | 'onRefetchStatus' | 'onOpenChange'>,
+) {
   const { t } = useTranslation('inventory')
   const [blocked, setBlocked] = useState<string[]>([])
   const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
+  const [postError, setPostError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   const close = (next: boolean) => {
-    if (!next) setBlocked([])
+    if (pending && !next) return
+    if (!next) {
+      setBlocked([])
+      setPostError(null)
+    }
     onOpenChange(next)
   }
 
   const post = async () => {
     setPending(true)
-    try {
-      const booked = preview.data?.positionCount ?? 0
-      await onPost()
-      close(false)
+    setPostError(null)
+    const booked = preview.data?.positionCount ?? 0
+    const finish = () => {
+      setBlocked([])
+      onOpenChange(false)
       toast.success(t('inventoryCounts.post.success', { count: booked }))
+    }
+    try {
+      await onPost()
+      finish()
     } catch (error: unknown) {
-      const code = getErrorCode(error)
-      const blockedLines = code === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' || code === 'INVENTORY_COUNT_POSTING_NO_VALUATION'
-      const lines = blockedLines ? parseBlockedLines(getErrorBody(error)?.blockedLines) : []
-      if (blockedLines && lines.length > 0) {
-        setBlockedCode(code)
-        setBlocked(lines)
-      } else toast.error(getErrorMessage(error, t('inventoryCounts.errors.postFailed')))
+      const block = parsePostingBlock(error)
+      if (block) {
+        setBlockedCode(block.code)
+        setBlocked(block.lines)
+        return
+      }
+      const message = await resolvePostFailure(error, onRefetchStatus, {
+        aborted: t('inventoryCounts.errors.postFailed'),
+        unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),
+      })
+      if (message === null) finish()
+      else setPostError(message)
     } finally {
       setPending(false)
     }
   }
-  return { blocked, blockedCode, pending, post, close }
+  return { blocked, blockedCode, postError, pending, post, close }
+}
+
+function PostStatusMessages({
+  uncountedCount,
+  hasBlock,
+  pending,
+  postError,
+}: {
+  uncountedCount: number
+  hasBlock: boolean
+  pending: boolean
+  postError: string | null
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <>
+      {!hasBlock && uncountedCount > 0 ? (
+        <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
+          {t('inventoryCounts.post.uncounted', { count: uncountedCount })}
+        </p>
+      ) : null}
+      {pending ? (
+        <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="inventory-count-post-progress">
+          <Spinner className="shrink-0" />
+          <span>{t('inventoryCounts.post.postingProgress')}</span>
+        </div>
+      ) : null}
+      {!pending && postError ? (
+        <p role="alert" className="text-sm font-medium text-destructive" data-testid="inventory-count-post-error">
+          {postError}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function PostDialogFooter({
+  hasBlock,
+  pending,
+  canPost,
+  onClose,
+  onPost,
+}: {
+  hasBlock: boolean
+  pending: boolean
+  canPost: boolean
+  onClose: () => void
+  onPost: () => void
+}) {
+  const { t } = useTranslation(['inventory', 'common'])
+  return (
+    <DialogFooter className="max-sm:gap-2">
+      <Button variant="outline" className="max-sm:min-h-11" disabled={pending} onClick={onClose}>
+        {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
+      </Button>
+      {hasBlock ? null : (
+        <Button className="max-sm:min-h-11" disabled={pending || !canPost} aria-busy={pending} onClick={onPost}>
+          {pending ? (
+            <>
+              <Spinner className="mr-2" />
+              {t('inventory:inventoryCounts.post.postingAction')}
+            </>
+          ) : (
+            t('inventory:inventoryCounts.actions.post')
+          )}
+        </Button>
+      )}
+    </DialogFooter>
+  )
 }
 
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
-export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRequestRecount }: PostDialogProps) {
-  const { t } = useTranslation(['inventory', 'common'])
+export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRefetchStatus, onRequestRecount }: PostDialogProps) {
+  const { t } = useTranslation('inventory')
   const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const preview = useInventoryCountPostingPreview(count.id, open)
-  const posting = usePostCount(preview, onPost, onOpenChange)
-  const { blocked, blockedCode, pending, post } = posting
-  const close = posting.close
+  const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
 
   const alreadyBooked = preview.data?.alreadyBooked ?? []
   const recount = useRecountAlreadyBooked(alreadyBooked, onRequestRecount, () => close(false))
 
-  const shownBlocked = blocked.length > 0 ? blocked : unvalued
+  const hasServerBlock = blocked.length > 0
+  const shownBlocked = hasServerBlock ? blocked : unvalued
   const hasBlock = shownBlocked.length > 0 || alreadyBooked.length > 0
-  const shownCode: BlockedCode = blocked.length > 0 ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
+  const shownCode: BlockedCode = hasServerBlock ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent fullScreenOnPhone className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('inventory:inventoryCounts.post.title')}</DialogTitle>
+          <DialogTitle>{t('inventoryCounts.post.title')}</DialogTitle>
         </DialogHeader>
         <PostBody
           alreadyBooked={alreadyBooked}
@@ -218,21 +351,19 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, on
           preview={preview}
           count={count}
         />
-        {!hasBlock && uncountedLineCount(count.lines) > 0 ? (
-          <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
-            {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
-          </p>
-        ) : null}
-        <DialogFooter className="max-sm:gap-2">
-          <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
-            {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
-          </Button>
-          {!hasBlock ? (
-            <Button className="max-sm:min-h-11" disabled={pending || !preview.data} onClick={() => void post()}>
-              {t('inventory:inventoryCounts.actions.post')}
-            </Button>
-          ) : null}
-        </DialogFooter>
+        <PostStatusMessages
+          uncountedCount={uncountedLineCount(count.lines)}
+          hasBlock={hasBlock}
+          pending={pending}
+          postError={postError}
+        />
+        <PostDialogFooter
+          hasBlock={hasBlock}
+          pending={pending}
+          canPost={Boolean(preview.data)}
+          onClose={() => close(false)}
+          onPost={() => void post()}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -112,6 +112,7 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(0),
           received_qty: new Prisma.Decimal(0),
           returned_qty: new Prisma.Decimal(0),
+          returning_qty: new Prisma.Decimal(0),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-source')).toBe(true);
@@ -126,6 +127,7 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(5),
           received_qty: new Prisma.Decimal(2),
           returned_qty: new Prisma.Decimal(1),
+          returning_qty: new Prisma.Decimal(0),
         },
       ];
       // outstanding = 5 - (2 + 1) = 2 > 0
@@ -141,6 +143,7 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(10),
           received_qty: new Prisma.Decimal(7),
           returned_qty: new Prisma.Decimal(0),
+          returning_qty: new Prisma.Decimal(0),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-dest')).toBe(true);
@@ -155,6 +158,22 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(10),
           received_qty: new Prisma.Decimal(8),
           returned_qty: new Prisma.Decimal(2),
+          returning_qty: new Prisma.Decimal(0),
+        },
+      ];
+      expect(hasOutstandingTransferQty(lines, 'loc-dest')).toBe(false);
+    });
+
+    it('returns false for the destination bin when the rest is on its way back (AUT-3543)', () => {
+      const lines = [
+        {
+          source_location_id: 'loc-source',
+          dest_location_id: 'loc-dest',
+          approved_qty: new Prisma.Decimal(0),
+          shipped_qty: new Prisma.Decimal(10),
+          received_qty: new Prisma.Decimal(8),
+          returned_qty: new Prisma.Decimal(0),
+          returning_qty: new Prisma.Decimal(2),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-dest')).toBe(false);
@@ -169,6 +188,7 @@ describe('location-deletion.helpers', () => {
           shipped_qty: new Prisma.Decimal(5),
           received_qty: new Prisma.Decimal(0),
           returned_qty: new Prisma.Decimal(0),
+          returning_qty: new Prisma.Decimal(0),
         },
       ];
       expect(hasOutstandingTransferQty(lines, 'loc-target')).toBe(false);
@@ -187,6 +207,7 @@ describe('location-deletion.helpers', () => {
               shipped_qty: new Prisma.Decimal(0),
               received_qty: new Prisma.Decimal(0),
               returned_qty: new Prisma.Decimal(0),
+              returning_qty: new Prisma.Decimal(0),
             },
           ]),
         },
@@ -206,18 +227,47 @@ describe('location-deletion.helpers', () => {
           transfer: { status: { in: ['REQUESTED', 'APPROVED', 'SHIPPED'] } },
           OR: [
             { from_site_id: 'site-1', source_location_id: 'loc-1' },
+            {
+              from_site_id: 'site-1',
+              source_bins: { array_contains: [{ locationId: 'loc-1' }] },
+            },
             { to_site_id: 'site-1', dest_location_id: 'loc-1' },
           ],
         },
         select: {
           source_location_id: true,
+          source_bins: true,
           dest_location_id: true,
           approved_qty: true,
           shipped_qty: true,
           received_qty: true,
           returned_qty: true,
+          returning_qty: true,
         },
       });
+    });
+
+    it('keeps a further bin of a split line while goods are in transit (AUT-3547)', async () => {
+      const tx = {
+        stockTransferLine: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              source_location_id: 'loc-0',
+              source_bins: [{ locationId: 'loc-1' }],
+              dest_location_id: null,
+              approved_qty: new Prisma.Decimal(5),
+              shipped_qty: new Prisma.Decimal(5),
+              received_qty: new Prisma.Decimal(0),
+              returned_qty: new Prisma.Decimal(0),
+              returning_qty: new Prisma.Decimal(0),
+            },
+          ]),
+        },
+      } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        assertNoOutstandingStockTransfers(tx, 'tenant-1', 'site-1', 'loc-1'),
+      ).rejects.toThrow('outstanding quantity');
     });
 
     it('resolves if no lines have outstanding quantity', async () => {

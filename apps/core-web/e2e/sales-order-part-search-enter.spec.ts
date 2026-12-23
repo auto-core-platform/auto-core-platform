@@ -1,0 +1,121 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+
+const PHONE = { width: 375, height: 812 }
+const EAN = '4009026100261'
+
+/** `siblings` are further parts whose number contains the searched text. */
+async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] } = {}) {
+  const customer = createMockCustomer({ id: 'cust-scan-1', first_name: 'Ada', last_name: 'Lovelace' })
+  const part = createMockInventoryItem({ id: 'part-scan-1', sku: 'OF-1025-VAL', name: 'Ölfilter Valeo', price: 12.5 })
+  const others = siblings.map((sku, index) => createMockInventoryItem({ id: `part-other-${index}`, sku, name: `Teil ${sku}`, price: 8 }))
+  const posts: Array<{ items: Array<Record<string, unknown>> }> = []
+  const saved = { ...createMockSalesOrder({ id: 'so-scan-1', order_number: 'SO-2026-0900', status: 'DRAFT', customer }), items: [{ id: 'line-1' }] }
+
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-scan-1'), (route) => route.fulfill({ json: customer }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill({ json: createMockListResponse([customer]) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search') ?? ''
+    await new Promise((resolve) => setTimeout(resolve, delayMs))
+    const found = [...others, part].filter((hit) => search === '' || hit.sku.includes(search) || (hit === part && search === EAN))
+    await route.fulfill({ json: createMockListResponse(found) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: createMockListResponse([]) })
+    posts.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: saved })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-scan-1'), (route) => route.fulfill({ json: saved }))
+
+  await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+  await page.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+  await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+  await expect(page.getByPlaceholder(deSales.orders.create.searchPartsBySku)).toBeFocused()
+  return { posts }
+}
+
+async function scan(page: Page, code: string) {
+  await page.keyboard.type(code, { delay: 0 })
+  await page.keyboard.press('Enter')
+}
+
+test.describe('Sales order part search takes the scanned part (AUT-3352)', () => {
+  test.use({ viewport: PHONE })
+
+  for (const { name, code } of [{ name: 'number', code: 'OF-1025-VAL' }, { name: 'ean', code: EAN }]) {
+    test(`WHEN a ${name} is scanned and Enter follows at once THEN the part is added with price and stock link`, async ({ page }, testInfo) => {
+      const problems = trackErrors(page)
+      const server = await openSearch(page, { delayMs: 600 })
+
+      await scan(page, code)
+
+      await expect.poll(() => server.posts.length).toBe(1)
+      expect(server.posts[0].items).toHaveLength(1)
+      expect(server.posts[0].items[0]).toMatchObject({ catalog_item_id: 'part-scan-1', description: 'Ölfilter Valeo', unit_price: 12.5 })
+      await expect(page.locator('input[value="Ölfilter Valeo"]')).toBeVisible()
+      // Tall viewport: the image shows the whole line with part number, stock and price above the bottom navigation.
+      await page.setViewportSize({ width: PHONE.width, height: 1400 })
+      await expect(page.locator('#line-0-price')).toHaveValue('12,50')
+      expect(problems).toEqual([])
+      await testInfo.attach(`sales-order-scan-${name}-part-added-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN the number matches nothing THEN Enter marks the free line visibly and only a second Enter adds it', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const server = await openSearch(page, { delayMs: 600 })
+
+    await scan(page, 'XX-404')
+
+    await expect(page.getByText(deSales.orders.create.noParts)).toBeVisible()
+    const free = page.getByRole('option', { name: /Freie Position „XX-404“/ })
+    await expect(free).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('sales-order-line-sku-0')).toHaveCount(0)
+    expect(server.posts).toHaveLength(0)
+    await testInfo.attach('sales-order-scan-no-hit-free-line-marked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posts.length).toBe(1)
+    expect(server.posts[0].items[0]).toMatchObject({ description: 'XX-404', unit_price: 0 })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN Enter is pressed while the search still runs THEN no free line is added', async ({ page }, testInfo) => {
+    const server = await openSearch(page, { delayMs: 4000 })
+
+    await scan(page, 'OF-1025-VAL')
+
+    await expect(page.getByText(deSales.orders.create.searchingParts)).toBeVisible()
+    await expect(page.getByRole('option', { selected: true })).toHaveCount(0)
+    expect(server.posts).toHaveLength(0)
+    await testInfo.attach('sales-order-scan-searching-no-line-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect.poll(() => server.posts.length, { timeout: 15000 }).toBe(1)
+    expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-scan-1' })])
+  })
+
+  test('WHEN Enter follows at once and several parts match THEN none is added until a second Enter', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const server = await openSearch(page, { delayMs: 600, siblings: ['BP-1025-HEL'] })
+
+    await scan(page, '1025')
+
+    await expect(page.getByRole('option', { name: /BP-1025-HEL/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('option', { name: /OF-1025-VAL/ })).toBeVisible()
+    await expect(page.getByTestId('sales-order-line-sku-0')).toHaveCount(0)
+    expect(server.posts).toHaveLength(0)
+    await testInfo.attach('sales-order-scan-several-hits-await-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posts.length).toBe(1)
+    expect(server.posts[0].items).toEqual([expect.objectContaining({ catalog_item_id: 'part-other-0' })])
+    expect(problems).toEqual([])
+  })
+})

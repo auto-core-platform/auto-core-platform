@@ -56,7 +56,7 @@ test.describe('Purchase bill keyboard quick entry (AUT-2344)', () => {
     const row = page.getByRole('row').filter({ has: page.locator('input[value^="OF-1007-MAH"]') })
     await expect(row).toBeVisible()
     await expect(row.getByRole('spinbutton').first()).toHaveValue('3')
-    await expect(row.getByRole('spinbutton').nth(1)).toHaveValue('17')
+    await expect(row.getByRole('textbox', { name: DE_FINANCE.columns.unitCost })).toHaveValue('17')
     await expect(search).toBeFocused()
     await shot(page, testInfo, 'keyboard-entry-line-added-de-1280')
     expect(errors.failedResponses).toEqual([])

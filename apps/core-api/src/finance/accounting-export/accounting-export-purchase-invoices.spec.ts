@@ -73,11 +73,50 @@ function bill(
     vendor_invoice_number: 'LR-2026-001',
     invoice_date: new Date('2026-03-10T00:00:00.000Z'),
     total_amount: D('119.00'),
+    legal_entity_id: null,
     vendor: { name: 'Teile GmbH', account_number: '70001' },
     lines: [line('l-1', '19', '100.00')],
     ...overrides,
   };
 }
+
+describe('AUT-2900: booking text of a bill keeps the whole vendor number', () => {
+  const bookingText = (number: string, taxCode: PurchaseTaxCode) =>
+    buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          vendor_invoice_number: number,
+          lines: [
+            {
+              ...line('l-1', taxCode === 'DOMESTIC' ? '19' : '0', '100.00'),
+              tax_code: taxCode,
+              export_tax_rate: D('19'),
+            },
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    ).rows[0].bookingText;
+
+  it('keeps the ER prefix while the number fits next to it', () => {
+    const number = '1'.repeat(57);
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(`ER ${number}`);
+  });
+
+  it('drops the prefix, not the end of a 60-character number', () => {
+    const number = '1'.repeat(59) + '2';
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(number);
+  });
+
+  it('keeps the tax code marker within 60 characters', () => {
+    const number = '1'.repeat(56) + '2';
+    expect(bookingText(number, PurchaseTaxCode.REVERSE_CHARGE)).toBe(
+      `${number} RC`,
+    );
+  });
+});
 
 describe('AUT-1541: incoming bills in the accounting export', () => {
   it('books a bill as one credit row per VAT rate: creditor against expense account with input-tax key', () => {
@@ -221,7 +260,11 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     ]);
   });
 
-  it('writes the tax code marker into the serialized DATEV file (AUT-2570)', () => {
+  it('writes the tax code marker and configured DATEV keys/accounts into the serialized DATEV file (AUT-2570, AUT-2885)', () => {
+    const datevRules = allocationRulesForProfile(null, {
+      purchaseExpenseAccount: '3200',
+      datev: { thirdCountryExpenseAccount: '3551' },
+    });
     const candidate = buildPurchaseInvoiceCandidate(
       {
         invoice: bill({
@@ -235,7 +278,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         legalEntityId: 'le-1',
         siteId: null,
       },
-      RULES,
+      datevRules,
     );
     const result = serializeDatevBuchungsstapel({
       profile: {
@@ -256,17 +299,273 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       createdAt: new Date('2026-04-01T00:00:00.000Z'),
       rows: candidate.rows,
     });
-    const texts = result.csvText
+    const dataRows = result.csvText
       .trimEnd()
       .split('\r\n')
       .slice(2)
-      .map((row) => row.split(';')[13]);
-    expect(texts).toEqual([
-      '"ER LR-2026-001 IG"',
-      '"ER LR-2026-001 RC"',
-      '"ER LR-2026-001 DL"',
-      '"ER LR-2026-001"',
+      .map((row) => row.split(';'));
+    expect(
+      dataRows.map((fields) => [fields[7], fields[8], fields[13]]),
+    ).toEqual([
+      ['3200', '19', '"ER LR-2026-001 IG"'],
+      ['3200', '94', '"ER LR-2026-001 RC"'],
+      ['3551', '', '"ER LR-2026-001 DL"'],
+      ['3200', '', '"ER LR-2026-001"'],
     ]);
+  });
+
+  describe('AUT-2885: DATEV IG, RC and third-country keys and blocking', () => {
+    const lineWithExportRate = (
+      id: string,
+      net: string,
+      taxCode: PurchaseTaxCode,
+      exportTaxRate: number | null,
+    ) => ({
+      ...line(id, '0', net, null, taxCode),
+      export_tax_rate: exportTaxRate !== null ? D(String(exportTaxRate)) : null,
+    });
+
+    it('uses default keys 19/18 (IG) and 94/91 (RC) by line export_tax_rate and thirdCountryExpenseAccount for Drittland', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3200',
+        datev: { thirdCountryExpenseAccount: '3551' },
+      });
+      const candidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '50.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                7,
+              ),
+              lineWithExportRate(
+                'l-3',
+                '80.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                19,
+              ),
+              lineWithExportRate(
+                'l-4',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
+              lineWithExportRate(
+                'l-5',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rules,
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(
+        candidate.rows.map((row) => [
+          row.taxCode,
+          row.revenueAccount,
+          row.buKey,
+          row.net,
+        ]),
+      ).toEqual([
+        ['INTRA_COMMUNITY', '3200', '19', '100.00'],
+        ['INTRA_COMMUNITY', '3200', '18', '50.00'],
+        ['REVERSE_CHARGE', '3200', '94', '80.00'],
+        ['REVERSE_CHARGE', '3200', '91', '30.00'],
+        ['THIRD_COUNTRY', '3551', null, '40.00'],
+      ]);
+    });
+
+    it('uses custom keys configured in the DATEV profile', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3200',
+        datev: {
+          purchaseTaxKeys: {
+            intraCommunity19: '119',
+            reverseCharge7: '191',
+          },
+        },
+      });
+      const candidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+              lineWithExportRate(
+                'l-2',
+                '30.00',
+                PurchaseTaxCode.REVERSE_CHARGE,
+                7,
+              ),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rules,
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows.map((r) => r.buKey)).toEqual(['119', '191']);
+    });
+
+    it('blocks the bill in readiness and export preview (not left out) when a DATEV key is cleared or Drittland account is empty', () => {
+      const rulesWithClearedIg = allocationRulesForProfile(
+        'ACP-DATEV-DE-EUR-1',
+        {
+          purchaseExpenseAccount: '3200',
+          datev: { purchaseTaxKeys: { intraCommunity19: null } },
+        },
+      );
+      const igCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate(
+                'l-1',
+                '100.00',
+                PurchaseTaxCode.INTRA_COMMUNITY,
+                19,
+              ),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        rulesWithClearedIg,
+      );
+      expect(igCandidate.blockers).toEqual([
+        expect.objectContaining({
+          code: 'PURCHASE_EXPORT_TAX_KEY_MISSING',
+          message: expect.stringContaining('intra-community'),
+        }),
+      ]);
+      expect(isLeftOutOfExport(igCandidate)).toBe(false);
+
+      const drittlandCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              lineWithExportRate(
+                'l-2',
+                '40.00',
+                PurchaseTaxCode.THIRD_COUNTRY,
+                null,
+              ),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        RULES,
+      );
+      expect(drittlandCandidate.blockers).toEqual([
+        expect.objectContaining({
+          code: 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING',
+          message: expect.stringContaining('Third-country'),
+        }),
+      ]);
+      expect(isLeftOutOfExport(drittlandCandidate)).toBe(false);
+
+      const readiness = buildAccountingExportReadiness({
+        candidates: [igCandidate],
+        ownershipBlockers: [],
+        sites: [],
+        filters: {},
+        page: 1,
+        limit: 25,
+        hrefFor: accountingExportDocumentHref,
+      });
+      expect(readiness.data[0].status).toBe('BLOCKED');
+    });
+
+    it.each([
+      PurchaseTaxCode.INTRA_COMMUNITY,
+      PurchaseTaxCode.REVERSE_CHARGE,
+      PurchaseTaxCode.THIRD_COUNTRY,
+    ])(
+      'leaves out a legacy %s line that still carries VAT instead of keying it',
+      (taxCode) => {
+        const candidate = buildPurchaseInvoiceCandidate(
+          {
+            invoice: bill({
+              lines: [line('l-1', '7', '100.00', null, taxCode)],
+            }),
+            legalEntityId: 'le-1',
+            siteId: null,
+          },
+          allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+            purchaseExpenseAccount: '3200',
+            datev: { thirdCountryExpenseAccount: '3551' },
+          }),
+        );
+        expect(candidate.blockers.map((b) => b.code)).toEqual([
+          'PURCHASE_RATED_LINE_NOT_EXPORTABLE',
+        ]);
+        expect(candidate.rows).toEqual([]);
+        expect(isLeftOutOfExport(candidate)).toBe(true);
+      },
+    );
+
+    it('flags a bill whose IG line has no stored rate, and only that one', () => {
+      const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        purchaseExpenseAccount: '3200',
+      });
+      const candidateFor = (exportTaxRate: number | null) =>
+        buildPurchaseInvoiceCandidate(
+          {
+            invoice: bill({
+              lines: [
+                lineWithExportRate(
+                  'l-1',
+                  '100.00',
+                  PurchaseTaxCode.INTRA_COMMUNITY,
+                  exportTaxRate,
+                ),
+              ],
+            }),
+            legalEntityId: 'le-1',
+            siteId: null,
+          },
+          rules,
+        );
+      expect(candidateFor(null).exportTaxRateAssumed).toBe(true);
+      expect(candidateFor(19).exportTaxRateAssumed).toBeUndefined();
+    });
+
+    it('keeps AT (RZL) without prefill so 0% IG/RC bills stay blocked as before', () => {
+      const rzlCandidate = buildPurchaseInvoiceCandidate(
+        {
+          invoice: bill({
+            lines: [
+              line('l-1', '0', '100.00', null, PurchaseTaxCode.INTRA_COMMUNITY),
+            ],
+          }),
+          legalEntityId: 'le-1',
+          siteId: null,
+        },
+        RZL_RULES,
+      );
+      expect(rzlCandidate.blockers.map((b) => b.code)).toEqual([
+        'PURCHASE_TAX_RATE_UNSUPPORTED',
+      ]);
+    });
   });
 
   describe('AUT-2879: return line with a negative sum per VAT rate', () => {
@@ -414,6 +713,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       });
     });
 
+    it('is the stored legal entity, whatever the order lines say', () => {
+      expect(
+        resolvePurchaseInvoiceOwner(
+          bill({
+            legal_entity_id: 'le-2',
+            lines: [line('l-1', '19', '10.00', order('le-1', 's-1'))],
+          }),
+          ['le-1', 'le-2'],
+        ),
+      ).toEqual({ legalEntityId: 'le-2', siteId: null });
+    });
+
     it('is unassigned when several entities could own it', () => {
       expect(resolvePurchaseInvoiceOwner(bill(), ['le-1', 'le-2'])).toEqual({
         legalEntityId: null,
@@ -520,6 +831,70 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ).toHaveLength(1);
     });
 
+    it('AUT-2882: a stored legal entity puts a bill without order at exactly one entity', async () => {
+      const { prisma } = prismaWith(
+        [bill({ legal_entity_id: 'le-2' })],
+        ['le-1', 'le-2'],
+      );
+      const load = (legalEntityId: string) =>
+        loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+
+      expect(await load('le-1')).toEqual([]);
+      const [candidate] = await load('le-2');
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows).toHaveLength(1);
+    });
+
+    it('AUT-2882: a bill without order and without legal entity is blocked "legal entity missing" at every entity, not dropped', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
+      for (const legalEntityId of ['le-1', 'le-2']) {
+        const candidates = await loadAccountingExportCandidates(
+          prisma,
+          't',
+          legalEntityId,
+          from,
+          to,
+          RULES,
+        );
+        expect(candidates).toHaveLength(1);
+        expect(candidates[0].rows).toEqual([]);
+        expect(candidates[0].blockers).toEqual([
+          expect.objectContaining({
+            code: 'MISSING_LEGAL_ENTITY',
+            documentId: 'pi-1',
+          }),
+        ]);
+      }
+    });
+
+    it("AUT-2882: reads the stored legal entity of the tenant's bills only", async () => {
+      const { prisma, purchaseInvoiceFindMany } = prismaWith(
+        [bill()],
+        ['le-1'],
+      );
+      await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(purchaseInvoiceFindMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+      expect(
+        purchaseInvoiceFindMany.mock.calls[0][0].select.legal_entity_id,
+      ).toBe(true);
+    });
+
     it('books a 20 % bill for an RZL profile with an expense account: Steuercode from the rate, no DATEV key', async () => {
       const { prisma } = prismaWith(
         [bill({ lines: [line('l-1', '20', '100.00')] })],
@@ -619,19 +994,24 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       ]);
     });
 
-    it('leaves out a bill without purchase order in a multi-entity tenant and raises no blocker', async () => {
+    it('AUT-2882: an unassigned bill belongs to the only active legal entity, inactive ones do not count', async () => {
+      const { prisma } = prismaWith([bill()], ['le-1']);
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        't',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+      expect(candidates[0].blockers).toEqual([]);
+      expect(
+        (prisma.legalEntity.findMany as jest.Mock).mock.calls[0][0].where,
+      ).toEqual({ tenant_id: 't', is_active: true });
+    });
+
+    it('AUT-2882: raises no tenant-wide ownership blocker for a bill without legal entity', async () => {
       const { prisma } = prismaWith([bill()], ['le-1', 'le-2']);
-      for (const entity of ['le-1', 'le-2']) {
-        const candidates = await loadAccountingExportCandidates(
-          prisma,
-          't',
-          entity,
-          from,
-          to,
-          RULES,
-        );
-        expect(candidates).toEqual([]);
-      }
       expect(
         await loadTenantOwnershipBlockers(prisma, 't', from, to, new Set()),
       ).toEqual([]);

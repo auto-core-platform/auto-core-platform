@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { financeSavePayload, invoiceFieldState, invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
+import {
+  financeSavePayload,
+  invoiceFieldState,
+  invoiceNumberJump,
+  invoicePrefixIssue,
+  previewInvoiceNumber,
+} from './settings-finance-invoice-number'
 
 describe('invoicePrefixIssue (AUT-1652)', () => {
   it.each([
@@ -46,6 +52,26 @@ describe('invoiceFieldState', () => {
   })
 })
 
+describe('number limits (AUT-3469)', () => {
+  const base = { prefix: 'RE-', showErrors: true, hasNextNumberServerError: false }
+
+  it('accepts 999999999 and rejects anything above with its own message', () => {
+    expect(invoiceFieldState({ ...base, nextNumber: 999_999_999 }).nextNumberErrorKey).toBeNull()
+    expect(invoiceFieldState({ ...base, nextNumber: 1_000_000_000 })).toMatchObject({
+      nextNumberInvalid: true,
+      nextNumberErrorKey: 'finance.invoicing.nextNumberTooHigh',
+      preview: null,
+    })
+  })
+
+  it('asks for confirmation only when more than 100 numbers are skipped', () => {
+    expect(invoiceNumberJump(501, 601)).toBeNull()
+    expect(invoiceNumberJump(501, 602)).toEqual({ from: 501, to: 602, skipped: 101 })
+    expect(invoiceNumberJump(501, 923)).toMatchObject({ skipped: 422 })
+    expect(invoiceNumberJump(900_501, 501)).toBeNull()
+  })
+})
+
 describe('financeSavePayload', () => {
   const initial = { invoice_prefix: 'RE-{YYYY}-', next_invoice_number: 1, lock_date: '2026-10-31' }
   const form = { ...initial }
@@ -66,9 +92,11 @@ describe('financeSavePayload', () => {
     })
   })
 
-  it('sends only the prefix when only the prefix changed', () => {
-    expect(financeSavePayload({ ...form, invoice_prefix: 'VK-{YYYY}-' }, initial)).toEqual({
-      invoice_prefix: 'VK-{YYYY}-',
+  it('sends the shown number with a changed prefix, so the API checks that one (AUT-3468)', () => {
+    const loaded = { ...initial, next_invoice_number: 79 }
+    expect(financeSavePayload({ ...loaded, invoice_prefix: 'RE-2026-' }, loaded)).toEqual({
+      invoice_prefix: 'RE-2026-',
+      next_invoice_number: 79,
     })
   })
 })

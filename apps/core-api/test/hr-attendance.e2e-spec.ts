@@ -718,13 +718,25 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
       it('WHEN today\'s Gehen is corrected to Pause THEN it is allowed', async () => {
         const { punch } = await seed('Today Gehen Pause');
+        // Both entries must lie on today's Vienna day, also in the first minutes after midnight.
         const now = Date.now();
-        await punch('CLOCK_IN', new Date(now - 180_000).toISOString()).expect(
-          201,
-        );
+        const [hour, minute, second] = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Vienna',
+          hourCycle: 'h23',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+          .format(now)
+          .split(':')
+          .map(Number);
+        const sinceMidnight =
+          (hour * 3600 + minute * 60 + second) * 1000 + (now % 1000);
+        const span = Math.min(180_000, sinceMidnight);
+        await punch('CLOCK_IN', new Date(now - span).toISOString()).expect(201);
         const out = await punch(
           'CLOCK_OUT',
-          new Date(now - 120_000).toISOString(),
+          new Date(now - Math.floor(span / 2)).toISOString(),
         ).expect(201);
         const res = await post(
           ownerAuthToken,
@@ -828,6 +840,70 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(original.voidReason).toBe('Gegangen um 16:30');
       expect(original.needsReview).toBe(false);
       expect(after.body.some((e: { source: string }) => e.source === 'CORRECTION')).toBe(true);
+    });
+
+    it('AUT-3012 confirms a flagged shift: off the list, punches unchanged, audited, team roles and own tenant only', async () => {
+      const shift = await runWithTenantContext(tenantId, () =>
+        Promise.all(
+          (
+            [
+              ['CLOCK_IN', day(-12, '05:00'), 'MANAGER'],
+              ['CLOCK_OUT', day(-12, '19:00'), 'AUTO_SHIFT_CLOSE'],
+            ] as const
+          ).map(([type, at, source]) =>
+            basePrisma.attendanceEvent.create({
+              data: {
+                tenant_id: tenantId,
+                employee_id: employeeId,
+                type,
+                source,
+                occurred_at: new Date(at),
+              },
+            }),
+          ),
+        ),
+      );
+      const [start, end] = shift;
+      const url = `/api/hr/attendance/${end.id}/confirm-review`;
+      const flags = async () =>
+        (await listDay(-12)).body.map((e: { needsReview: boolean }) => e.needsReview);
+      expect(await flags()).toEqual([true, true]);
+
+      await post(techAuthToken, url, {}).expect(403);
+      await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${crossTenantEventId}/confirm-review`,
+        {},
+      ).expect(404);
+      expect(await flags()).toEqual([true, true]);
+
+      await post(ownerAuthToken, url, {}).expect(200);
+      expect(await flags()).toEqual([false, false]);
+
+      const stored = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findMany({
+          where: { tenant_id: tenantId, id: { in: [start.id, end.id] } },
+          orderBy: { occurred_at: 'asc' },
+        }),
+      );
+      expect(stored).toEqual(
+        shift.map((e) => ({
+          ...e,
+          review_confirmed_at: expect.any(Date),
+          review_confirmed_by_user_id: expect.any(String),
+        })),
+      );
+      const audits = await runWithTenantContext(tenantId, () =>
+        basePrisma.auditLog.findMany({
+          where: {
+            tenant_id: tenantId,
+            source: 'ATTENDANCE_REVIEW_CONFIRM',
+            entity_id: { in: [start.id, end.id] },
+          },
+        }),
+      );
+      expect(audits).toHaveLength(2);
+      expect(audits.every((a) => a.actor_user_id && a.occurred_at)).toBe(true);
     });
 
     it('rejects an invalid correction with ATTENDANCE_SEQUENCE_INVALID', async () => {

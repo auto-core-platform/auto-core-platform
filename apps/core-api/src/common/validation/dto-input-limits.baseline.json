@@ -73,7 +73,6 @@
   "finance/accounting-profile/dto/accounting-profile.dto.ts#UpdateAccountingProfileDto.expectedVersion:number-max",
   "finance/dto/cost-bearer-payer.dto.ts#UpsertCostBearerPayerDto.brand_id:number-max",
   "finance/dto/update-finance-settings.dto.ts#UpdateFinanceSettingsDto.invoice_prefix:string-max-length",
-  "finance/dto/update-finance-settings.dto.ts#UpdateFinanceSettingsDto.next_invoice_number:number-max",
   "finance/dunning/proposal/dunning-proposal.dto.ts#DunningProposalQueryDto.excludeCustomerIds:string-max-length",
   "finance/dunning/proposal/dunning-proposal.dto.ts#DunningProposalQueryDto.excludeInvoiceIds:string-max-length",
   "finance/receivables/receivables.dto.ts#ListReceivablesQueryDto.sortField:string-max-length",

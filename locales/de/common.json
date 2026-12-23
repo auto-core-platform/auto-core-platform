@@ -15,9 +15,17 @@
     "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
+  "discardChanges": {
+    "title": "Eingaben verwerfen?",
+    "keep": "Weiter bearbeiten",
+    "confirm": "Verwerfen"
+  },
   "peek": {
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
+  },
+  "invoiceNumber": {
+    "openSettings": "Nummernkreis öffnen"
   },
   "documentSave": {
     "saving": "Speichern…",
@@ -26,7 +34,10 @@
     "invalid": "Nicht gespeichert – Eingaben prüfen",
     "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung.",
     "invalidFields": "Eingabe ungültig: {{fields}}",
-    "conflict": "Zwischenzeitlich geändert – bitte neu laden."
+    "conflict": "Zwischenzeitlich geändert – bitte neu laden.",
+    "leaveError": "Änderung nicht gespeichert",
+    "leaveInvalid": "Ungültige Eingabe nicht gespeichert",
+    "leaveBack": "Zurück zur Eingabe"
   },
   "appVersion": {
     "available": "Neue Version verfügbar",
@@ -114,6 +125,10 @@
       "countUnavailable": "Anzahl nicht verfügbar"
     }
   },
+  "siteScope": {
+    "all": "Alle Standorte",
+    "mine": "Meine Standorte"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
@@ -138,9 +153,13 @@
     "nameSearch": "Suche „{{term}}“",
     "widgetDuplicateHint": "Dieses Widget ist schon auf dem Dashboard",
     "widgetDuplicateLink": "Zum Dashboard",
+    "widgetLimitReached": "{{current}} von {{max}} Widgets. Entfernen Sie zuerst eines.",
+    "widgetSaving": "Widget wird gespeichert…",
     "groupByRequired": "Bitte wählen Sie ein Feld für „Gruppieren nach“.",
     "sumColumnRequired": "Bitte wählen Sie eine Spalte für die Summe.",
     "widgetAdded": "Widget zum Dashboard hinzugefügt.",
+    "widgetAddedToast": "Widget hinzugefügt",
+    "widgetPositionName": "{{name}} (Position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} Widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -149,6 +168,8 @@
       "metricCount": "{{sourceLabel}} gesamt",
       "metricSum": "{{sourceLabel}} Summe"
     },
+    "dueOn": "fällig {{date}}",
+    "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
     "editWidgetTitle": "Widget bearbeiten",
@@ -173,6 +194,8 @@
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
+    "partialSumWithheld": "Keine Summe: nur {{count}} von {{total}} geladen",
+    "partialChartWithheld": "Kein Diagramm: nur {{count}} von {{total}} geladen",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
@@ -345,6 +368,10 @@
     "switchSiteFailed": "Standortwechsel fehlgeschlagen.",
     "pushLinkSiteRefused": "Der Link gehört zu einem Standort, auf den Sie keinen Zugriff haben.",
     "mechanicBadge": "Mechaniker",
+    "mechanicNotices": {
+      "newWork": "Neue Arbeit: {{title}}",
+      "partsReady": "Teile liegen bereit: {{title}}"
+    },
     "loading": "Laden…",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
@@ -494,6 +521,7 @@
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
     "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "nonexistent": "Datum gibt es nicht",
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs.",
     "previousDay": "Vortag",
     "nextDay": "Folgetag",
@@ -553,6 +581,7 @@
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"
     },
     "purchaseInvoices": {
+      "assignLegalEntityFailed": "Rechtsträger konnte nicht gespeichert werden",
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
       "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
@@ -573,7 +602,9 @@
       "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
       "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
       "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden",
-      "cancelFailed": "Bestellung konnte nicht storniert werden"
+      "cancelFailed": "Bestellung konnte nicht storniert werden",
+      "reverseReceiptFailed": "Wareneingang konnte nicht zurückgenommen werden",
+      "correctReceiptFailed": "Beleg konnte nicht geändert werden"
     },
     "sales": {
       "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
@@ -664,6 +695,10 @@
     "booleanNo": "Nein",
     "saved": "Gespeichert",
     "saveFailed": "Speichern fehlgeschlagen.",
+    "number": {
+      "invalid": "{{field}}: Zahl eingeben, z. B. 1.200 oder 12,5.",
+      "ambiguous": "{{field}}: {{grouped}} oder {{decimal}}? Bitte so eingeben."
+    },
     "list": {
       "apply": "Anwenden",
       "operator": "Vergleich für {{field}}",
@@ -672,7 +707,8 @@
       "any": "Beliebig",
       "from": "Von",
       "to": "Bis"
-    }
+    },
+    "retiredOption": "{{value}} (nicht mehr wählbar)"
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",
@@ -739,5 +775,9 @@
     "overdueOne": "seit 1 Tag",
     "overdue": "seit {{count}} Tagen",
     "expired": "abgelaufen"
+  },
+  "inputErrors": {
+    "amount": "Betrag ungültig, z. B. 1.200,50",
+    "integer": "Bitte eine ganze Zahl eingeben."
   }
 }

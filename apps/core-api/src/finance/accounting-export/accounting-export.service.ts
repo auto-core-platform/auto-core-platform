@@ -14,6 +14,7 @@ import { buildValidatedExportContext } from './accounting-export-context.js';
 import { hashAccountingExportRequest } from './accounting-export-hash.js';
 import { listAccountingExports } from './accounting-export-list.js';
 import { persistAccountingExport } from './accounting-export-persistence.js';
+import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import {
   assertExportGeneratable,
   planAccountingExport,
@@ -87,6 +88,12 @@ export class AccountingExportService {
       previewHash,
       documentCount: context.candidates.length,
       leftOut: context.leftOut,
+      assumedTaxRateBillNumbers: context.candidates
+        .filter(
+          (candidate) =>
+            candidate.exportTaxRateAssumed && !isLeftOutOfExport(candidate),
+        )
+        .map((candidate) => candidate.number ?? candidate.id),
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,

@@ -27,7 +27,8 @@
     "tyreSet": "Reifensatz",
     "addSet": "Satz hinzufügen",
     "allSets": "Alle Sätze",
-    "dueForSwap": "Fällig zum Wechsel"
+    "dueForSwap": "Fällig zum Wechsel",
+    "acceptReturn": "Rückware annehmen"
   },
   "supersession": {
     "supersededBy": "Ersetzt durch {{sku}}",
@@ -223,8 +224,7 @@
     "siteQuantity": "{{site}}: {{count}} Stk.",
     "request": "Umlagerung anfordern",
     "requestAria": "Umlagerung aus {{site}} anfordern",
-    "failed": "Bestand anderer Standorte nicht ladbar",
-    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+    "failed": "Bestand anderer Standorte nicht ladbar"
   },
   "moveStock": {
     "action": "Umlagern",
@@ -432,6 +432,7 @@
       "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
       "addedWeb": "Nachgetragen (Web)",
       "addedScanner": "Nachgetragen (Scanner)",
+      "stagingToteForOrderPrefix": "Kiste für",
       "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
       "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
@@ -439,6 +440,14 @@
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
+      "movedBetweenCountAndEntry": "{{delta}} zwischen Zählung und Erfassung",
+      "countedAtLabel": "Gezählt um",
+      "countedAtHintLabel": "Hinweis zum Zählzeitpunkt",
+      "countedAtHint": "Optional für Papierlisten: gilt für alle folgenden Erfassungen.",
+      "countedAtReset": "Zurücksetzen",
+      "countedAtInvalid": "Zeitpunkt zwischen Öffnen und jetzt wählen.",
+      "countedAtTime": "Gezählt: {{date}}",
+      "enteredAtTime": "Erfasst: {{date}}",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -458,7 +467,7 @@
       "counterLines_other": "{{count}} Positionen",
       "counterEntries_one": "{{count}} Eintrag",
       "counterEntries_other": "{{count}} Einträge",
-      "searchPlaceholder": "SKU, Artikel oder Lagerplatz suchen…",
+      "searchPlaceholder": "SKU, EAN, OE, Artikel oder Platz…",
       "filter": "Filter",
       "filters": {
         "all": "Alle",
@@ -468,6 +477,8 @@
         "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
+      "notInCount": "Nicht in dieser Inventur. Nachtragen?",
+      "addMissingLine": "Nachtragen",
       "previous": "Zurück",
       "next": "Weiter",
       "pageOf": "Seite {{page}} von {{total}}",
@@ -526,7 +537,9 @@
       "surplus_other": "Mehr ({{count}} Pos.)",
       "shortage_one": "Minder ({{count}} Pos.)",
       "shortage_other": "Minder ({{count}} Pos.)",
-      "topDeviations": "Größte Abweichungen"
+      "topDeviations": "Größte Abweichungen",
+      "postingAction": "Wird gebucht…",
+      "postingProgress": "Differenzen werden gebucht…"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -543,7 +556,8 @@
       "asZero": "Als 0 zählen",
       "confirmAnyway": "Trotzdem abschließen",
       "unfinished_one": "Noch nicht fertig: {{count}} Zähler",
-      "unfinished_other": "Noch nicht fertig: {{count}} Zähler"
+      "unfinished_other": "Noch nicht fertig: {{count}} Zähler",
+      "skippedStaged": "Bereitgelegte Kisten bleiben ungezählt (nicht als 0 gebucht):"
     },
     "print": {
       "title": "Zählliste {{number}}",
@@ -560,7 +574,8 @@
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "finishFailed": "Fertigmeldung fehlgeschlagen.",
-      "postFailed": "Inventur konnte nicht gebucht werden.",
+      "postFailed": "Buchung abgebrochen, nichts wurde gebucht. Bitte erneut versuchen.",
+      "postOutcomeUnknown": "Buchungsstatus unklar. Inventur neu laden und prüfen.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
@@ -602,6 +617,22 @@
       "balance": "Saldo",
       "differences": "Differenzen",
       "uncounted": "Ungezählt"
+    },
+    "queue": {
+      "offline": "Keine Verbindung",
+      "waiting_one": "{{count}} Menge wartet",
+      "waiting_other": "{{count}} Mengen warten",
+      "sending_one": "{{count}} Menge wird gesendet",
+      "sending_other": "{{count}} Mengen werden gesendet",
+      "failed_one": "{{count}} nicht gespeichert",
+      "failed_other": "{{count}} nicht gespeichert",
+      "lineWaiting": "Wartet: {{quantity}}",
+      "lineNotSaved": "Nicht gespeichert: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} wartet auf Verbindung",
+      "notSent": "Keine Verbindung. Nicht gespeichert.",
+      "discard": "Verwerfen",
+      "waitingHintLabel": "Info zu wartenden Mengen",
+      "waitingHint": "Wartende Mengen bleiben auf diesem Gerät. Gesendet werden sie, sobald diese Zählung mit Verbindung offen ist."
     }
   },
   "stockTransfers": {
@@ -662,10 +693,24 @@
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
+      "split": {
+        "part": "{{qty}} aus {{code}}",
+        "start": "Aufteilen",
+        "add": "Fach hinzufügen",
+        "single": "Nur ein Fach",
+        "remove": "Fach {{number}} entfernen",
+        "binLabel": "Lagerplatz {{number}}",
+        "qtyLabel": "Menge Fach {{number}}",
+        "assigned": "{{assigned}} von {{requested}} zugeteilt",
+        "pickBin": "Fach wählen",
+        "shipBlocked": "Fächer prüfen: {{assigned}} von {{requested}} zugeteilt"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
       "receiveQtyRequired": "Menge fehlt",
+      "shipBlockedBin": "Quell-Lagerplatz wählen",
+      "shipBlockedNothingApproved": "Keine Menge freigegeben",
       "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
@@ -683,6 +728,7 @@
       "switchSiteAction": "Zu {{site}} wechseln",
       "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
+        "reasonRequired": "Grund eingeben",
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reason": "Grund",
@@ -694,11 +740,14 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Grund wählen",
         "title": "Nicht empfangene Ware zurückbuchen?",
-        "effect": "Die Ware gilt danach als zurück im Quelllager.",
+        "effect": "Die Ware bleibt unterwegs, bis das Quelllager sie annimmt.",
         "hintLabel": "Hinweis zur Rückbuchung",
         "reasonLegend": "Grund",
-        "confirm": "Zurückbuchen"
+        "confirm": "Zurückbuchen",
+        "wrongItem": "Stattdessen geliefert ({{part}})",
+        "wrongItemPlaceholder": "Teilenummer oder Text"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transportschaden",
@@ -718,14 +767,16 @@
         "cancelled": "Umlagerung storniert",
         "shipped": "Umlagerung versendet",
         "received": "Ware empfangen",
-        "returned": "Nicht empfangene Ware zurückgebucht",
+        "returned": "Rückweg gemeldet",
         "actionFailed": "Aktion fehlgeschlagen",
         "switchSiteBeforeShip": "Wechseln Sie zum Quellstandort, bevor Sie versenden",
         "selectSourceBins": "Wählen Sie für jede freigegebene Position einen Quell-Lagerplatz",
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
-        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
+        "qtyInvalid": "Menge prüfen",
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen",
+        "returnAccepted": "Rückware angenommen"
       },
       "availability": {
         "binsLabel": "Verfügbar je Lagerplatz",
@@ -752,7 +803,9 @@
           "CANCELLED": "Storniert",
           "SHIPPED": "Versendet",
           "RECEIVED": "Empfangen",
-          "RETURNED": "Zurückgebucht"
+          "RETURN_ANNOUNCED": "Rückweg gemeldet",
+          "RETURN_BLOCKED": "Rückware angenommen: gesperrt",
+          "RETURNED": "Zurück ins Regal gebucht"
         },
         "by": "von {{name}}",
         "lineQty": "{{qty}} × {{label}}"
@@ -762,7 +815,30 @@
       "partialApproval": "Teilmenge",
       "neededBy": "Benötigt bis",
       "workshopOrder": "Werkstattauftrag",
-      "note": "Notiz"
+      "note": "Notiz",
+      "switchToSourceSiteForReturn": "Wechseln Sie den aktiven Standort zu {{site}}, um die Rückware anzunehmen.",
+      "acceptDialog": {
+        "title": "Rückware angekommen?",
+        "hintLabel": "Hinweis zur Annahme",
+        "effect": "Erst nach der Annahme ist die Ware verfügbar. Gesperrte Ware wird nie frei verfügbar.",
+        "qty": "Menge * (max. {{max}})",
+        "binLabel": "Lagerplatz *",
+        "bin": "Lagerplatz für {{part}}",
+        "arrived": "{{part}} ist angekommen",
+        "confirm": "Ankunft bestätigen",
+        "missing": {
+          "qty": "Gültige Menge eingeben",
+          "none": "Mindestens eine Position wählen",
+          "bin": "Lagerplatz wählen"
+        }
+      },
+      "disposition": {
+        "RESTOCK": "Zurück ins Regal",
+        "BLOCKED": "Beschädigt, gesperrt"
+      },
+      "returningNote": "Auf dem Rückweg: {{qty}}",
+      "blockedNote": "Gesperrt: {{qty}}",
+      "wrongItemFound": "Stattdessen geliefert: {{item}}"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -806,7 +882,8 @@
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
-      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden",
+      "acceptReturnFailed": "Rückware konnte nicht angenommen werden"
     },
     "notices": {
       "requested": "Neue Anfrage {{number}} aus {{site}}",
@@ -891,12 +968,16 @@
             "NO_EMAIL": "Keine E-Mail-Adresse",
             "NO_CONSENT": "Keine Einwilligung",
             "NOT_AVAILABLE": "Nicht mehr eingelagert",
-            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen",
+            "CUSTOMER_BLOCKED": "Kunde gesperrt",
+            "HAS_APPOINTMENT": "Hat schon Termin am {{date}}",
+            "RECENTLY_REMINDED": "Schon erinnert am {{date}}"
           },
           "sampleTitle": "Beispielnachricht",
           "confirm": "Senden ({{count}})",
           "sending": "Wird gesendet…",
           "sendError": "Versand fehlgeschlagen.",
+          "nobody": "Niemand zu benachrichtigen.",
           "done_one": "{{count}} Erinnerung versendet.",
           "done_other": "{{count}} Erinnerungen versendet.",
           "close": "Fertig",
@@ -934,10 +1015,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Austausch empfohlen"
       },
+      "rim": "Felge: {{value}}",
       "rimType": {
-        "NONE": "Ohne Felge",
-        "STEEL": "Stahl",
-        "ALLOY": "Alu"
+        "NONE": "Nur Reifen",
+        "STEEL": "Stahlfelge",
+        "ALLOY": "Alufelge",
+        "UNKNOWN": "nicht angegeben"
       }
     },
     "printTag": {
@@ -967,6 +1050,7 @@
       "binLabel": "Lagerplatz-Bezeichnung",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Geplanter Wechsel",
       "success": "Reifensatz gespeichert",
       "failed": "Reifensatz konnte nicht gespeichert werden"
     },
@@ -1040,7 +1124,9 @@
       "conflict": "Geändert. Liste aktualisiert.",
       "failed": "Speichern fehlgeschlagen.",
       "dotWarning": "DOT prüfen",
-      "multipleSets": "Mehrere Sätze",
+      "clarifySet": "Satz klären",
+      "chooseSet": "Diesen Satz wählen",
+      "setAssigned": "Satz zugeordnet",
       "widgetTitle": "Reifen vorbereiten",
       "openOfTotal": "{{open}} / {{total}} offen",
       "urgentCount": "{{count}} dringend",
@@ -1166,6 +1252,11 @@
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
+    "otherSet": {
+      "title": "Anderen Satz ausgeben?",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "confirm": "Trotzdem ausgeben"
+    },
     "outbound": {
       "title": "Auszulagernder Satz",
       "hintLabel": "Hinweis zum auszulagernden Satz",
@@ -1193,7 +1284,12 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
-      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
+      "measure": "Abmontierte Räder messen",
+      "unmeasured": "Satz wird als noch nicht gemessen markiert",
+      "outgoingRequired": "Satz zum Ausgeben wählen",
+      "checkPending": "Satz wird geprüft …",
+      "checkFailed": "Satz konnte nicht geprüft werden",
+      "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },
   "unit": {
@@ -1240,6 +1336,7 @@
     "negative": "Menge nicht negativ",
     "zero": "Menge darf nicht 0 sein",
     "notWhole": "Nur ganze Stück",
+    "aboveRequested": "Höchstens {{max}}",
     "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

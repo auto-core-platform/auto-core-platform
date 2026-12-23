@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { buildActiveStaff, buildDayStaff } from './clock-staff'
 import { resolveEmployeeParam, useSearchParamValue, useDaySelection, useAttendanceView } from './clock-url-state'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
@@ -61,6 +62,7 @@ type AttendanceEventType = components['schemas']['AttendanceEventType']
 type EmployeeOption = {
   id: string
   name: string
+  isActive: boolean
 }
 
 type AttendanceTableRow = {
@@ -153,7 +155,9 @@ type ManagerAttendanceSectionProps = {
   selectedEmployeeId: string
   today: string
   timezone: string
+  /** Names of everyone who can be shown, former employees included. */
   employeeNames: ReadonlyMap<string, string>
+  inactiveIds: ReadonlySet<string>
   onSelectEmployee: (employeeId: string) => void
 }
 
@@ -192,54 +196,23 @@ function AttendanceDetailHeading({ t, name }: { t: TFunction<'hr'>; name: string
   return <h3 className='text-base font-semibold'>{name ? `${t('clock.team.detailTitle')}: ${name}` : t('clock.team.detailTitle')}</h3>
 }
 
-function ManagerAttendanceSection({
-  t,
+type TableQuery = ReturnType<typeof useDataTableQuery>
 
-  selectedEmployeeId,
-  today,
-  timezone,
-  employeeNames,
-  onSelectEmployee,
-}: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
-  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
-  const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
-    useHrAttendance(selectedDay, selectedDay)
-
-  useEffect(() => {
-    if (!attendanceError) return
-    toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
-  }, [attendanceError, t])
-
-  const selectedEmployeeEvents = useMemo(
-    () => attendanceEvents.filter((event) => event.employeeId === selectedEmployeeId),
-    [attendanceEvents, selectedEmployeeId],
-  )
-
-  const attendanceRows = useMemo<AttendanceTableRow[]>(
-    () => selectedEmployeeEvents.map((event) => ({
-      id: event.id,
-      employee: employeeNames.get(event.employeeId) ?? '',
-      day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
-      time: formatEventTime(event.occurredAt, timezone),
-      event: event.type,
-      source: event.source,
-      note: event.note ?? '',
-      record: event,
-    })),
-    [selectedEmployeeEvents, timezone, employeeNames, selectedDay],
-  )
-
+/** Search, sort and pagination of the loaded rows; steps back when the current page no longer exists. */
+function useAttendanceTablePage(
+  rows: readonly AttendanceTableRow[],
+  queryParams: TableQuery['queryParams'],
+  setPagination: TableQuery['setPagination'],
+) {
   const filteredRows = useMemo(() => {
     const search = queryParams.search?.trim().toLowerCase() ?? ''
-    if (!search) return attendanceRows
+    if (!search) return rows
 
-    return attendanceRows.filter((row) =>
+    return rows.filter((row) =>
       [row.employee, row.day, row.time, formatAttendanceEventType(row.event), row.event, formatAttendanceSource(row.source), row.note]
         .some((value) => value.toLowerCase().includes(search)),
     )
-  }, [attendanceRows, queryParams.search])
+  }, [rows, queryParams.search])
 
   const sortedRows = useMemo(() => {
     if (!queryParams.sortField) return filteredRows
@@ -261,6 +234,66 @@ function ManagerAttendanceSection({
     if (queryParams.page <= pageCount) return
     setPagination((previous) => ({ ...previous, pageIndex: pageCount - 1 }))
   }, [pageCount, queryParams.page, setPagination])
+
+  return { pagedRows, pageCount }
+}
+
+function ManagerAttendanceHeader({ t, employeeId, day, onAction }: {
+  t: TFunction<'hr'>
+  employeeId: string
+  day: string
+  onAction: (target: AttendanceEntryTarget) => void
+}) {
+  return (
+    <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
+      <div>
+        <div className='flex items-center gap-2'>
+          <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
+          <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
+        </div>
+      </div>
+      {employeeId ? <AddEntryButton t={t} employeeId={employeeId} day={day} onAction={onAction} /> : null}
+    </div>
+  )
+}
+
+/** Entry list of the selected person for the selected day, with its own search, sort and pagination. */
+function AttendanceDetailSection({
+  t,
+  employeeNames,
+  selectedEmployeeId,
+  selectedDay,
+  timezone,
+  dayEvents,
+  isLoading,
+  onAction,
+}: {
+  t: TFunction<'hr'>
+  employeeNames: ReadonlyMap<string, string>
+  selectedEmployeeId: string
+  selectedDay: string
+  timezone: string
+  dayEvents: AttendanceEvent[]
+  isLoading: boolean
+  onAction: (target: AttendanceEntryTarget) => void
+}) {
+  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+
+  const attendanceRows = useMemo<AttendanceTableRow[]>(
+    () => dayEvents.map((event) => ({
+      id: event.id,
+      employee: employeeNames.get(event.employeeId) ?? '',
+      day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
+      time: formatEventTime(event.occurredAt, timezone),
+      event: event.type,
+      source: event.source,
+      note: event.note ?? '',
+      record: event,
+    })),
+    [dayEvents, timezone, employeeNames, selectedDay],
+  )
+
+  const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
 
   const columns = useMemo<ColumnDef<AttendanceTableRow>[]>(
     () => [
@@ -311,23 +344,64 @@ function ManagerAttendanceSection({
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
-        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={selectedEmployeeEvents} onAction={setEntryTarget} />,
+        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
       },
     ],
-    [t, selectedEmployeeEvents],
+    [t, dayEvents, onAction],
+  )
+
+  return (
+    <>
+      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
+
+      <DataTable
+        columns={columns}
+        data={pagedRows}
+        pageCount={pageCount}
+        isLoading={isLoading}
+        searchPlaceholder={t('clock.searchPlaceholder')}
+        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
+        setPagination={setPagination}
+        {...tableState}
+      />
+    </>
+  )
+}
+
+function ManagerAttendanceSection({
+  t,
+
+  selectedEmployeeId,
+  today,
+  timezone,
+  employeeNames,
+  inactiveIds,
+  onSelectEmployee,
+}: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
+  const { selectedDay, setSelectedDay, selectEmployeeAndDay } = useDaySelection(today)
+  const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
+  const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
+    useHrAttendance(selectedDay, selectedDay)
+
+  useEffect(() => {
+    if (!attendanceError) return
+    toast.error(getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed')))
+  }, [attendanceError, t])
+
+  const inactiveSuffix = t('clock.inactiveSuffix')
+  const dayStaff = useMemo(
+    () => buildDayStaff(employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix),
+    [employeeNames, inactiveIds, attendanceEvents, selectedEmployeeId, inactiveSuffix],
+  )
+
+  const selectedEmployeeEvents = useMemo(
+    () => attendanceEvents.filter((event) => event.employeeId === selectedEmployeeId),
+    [attendanceEvents, selectedEmployeeId],
   )
 
   return (
     <section className='space-y-4' aria-labelledby='team-attendance-heading'>
-      <div className='flex flex-col justify-between gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end'>
-        <div>
-          <div className='flex items-center gap-2'>
-            <h2 id='team-attendance-heading' className='text-lg font-semibold'>{t('clock.teamAttendance')}</h2>
-            <InfoHint label={t('clock.correctionsHintLabel')}>{t('clock.correctionsHint')}</InfoHint>
-          </div>
-        </div>
-        <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
-      </div>
+      <ManagerAttendanceHeader t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
 
       <AutoClosedReviewPanel
         today={today}
@@ -360,7 +434,7 @@ function ManagerAttendanceSection({
         day={selectedDay}
         today={today}
         timezone={timezone}
-        employeeNames={employeeNames}
+        employeeNames={dayStaff}
         events={attendanceEvents}
         isLoading={isAttendanceLoading}
         hasError={Boolean(attendanceError)}
@@ -368,17 +442,15 @@ function ManagerAttendanceSection({
         onSelectEmployee={onSelectEmployee}
       />
 
-      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
-
-      <DataTable
-        columns={columns}
-        data={pagedRows}
-        pageCount={pageCount}
+      <AttendanceDetailSection
+        t={t}
+        employeeNames={employeeNames}
+        selectedEmployeeId={selectedEmployeeId}
+        selectedDay={selectedDay}
+        timezone={timezone}
+        dayEvents={selectedEmployeeEvents}
         isLoading={isAttendanceLoading}
-        searchPlaceholder={t('clock.searchPlaceholder')}
-        csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
-        setPagination={setPagination}
-        {...tableState}
+        onAction={setEntryTarget}
       />
 
       <AttendanceEntryDialog target={entryTarget} timezone={timezone} dayEvents={selectedEmployeeEvents} employeeNames={employeeNames} onRetarget={setEntryTarget} onClose={() => setEntryTarget(null)} />
@@ -386,16 +458,23 @@ function ManagerAttendanceSection({
   )
 }
 
-function ManagerAttendanceView(props: ManagerAttendanceSectionProps & { t: TFunction<'hr'> }) {
+type ManagerAttendanceViewProps = ManagerAttendanceSectionProps & {
+  t: TFunction<'hr'>
+  /** Shown instead of the day view while the requested person cannot be shown; the month view does not depend on it. */
+  dayNotice: ReactNode
+}
+
+function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewProps) {
   const { view, setView, openDay } = useAttendanceView()
+  const activeStaff = useMemo(() => buildActiveStaff(props.employeeNames, props.inactiveIds), [props.employeeNames, props.inactiveIds])
+  const hasDayView = Boolean(props.selectedEmployeeId) || props.employeeNames.size > 0
+  const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
-        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={props.employeeNames} onOpenDay={openDay} />
-      ) : (
-        <ManagerAttendanceSection {...props} />
-      )}
+        <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
+      ) : dayView}
     </div>
   )
 }
@@ -413,11 +492,12 @@ function buildEmployeeOptions(
   me: HrMeResponse | undefined,
 ): EmployeeOption[] {
   const options = employees
-    .filter((employee) => employee.isActive)
-    .map((employee) => ({ id: employee.id, name: employee.name }))
+    .map((employee) => ({ id: employee.id, name: employee.name, isActive: employee.isActive }))
+    // Active employees first so the default selection and the top of the list stay unchanged.
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive))
 
   if (me && !options.some((employee) => employee.id === me.employee.id)) {
-    options.unshift({ id: me.employee.id, name: me.employee.name })
+    options.unshift({ id: me.employee.id, name: me.employee.name, isActive: true })
   }
 
   return options
@@ -437,25 +517,37 @@ function resolveClockView(
 }
 
 function useClockEmployeeOptions(me: HrMeResponse | undefined) {
-  const { data: employeeResponse, isLoading: isEmployeesLoading } = useEmployees({
-    includeInactive: false,
-    limit: 100,
+  const { data: employeeResponse, isLoading: isEmployeesLoading, isError, error: employeesError } = useEmployees({
+    includeInactive: true,
+    fetchAll: true,
   })
   const employees = employeeResponse?.data
   const employeeOptions = useMemo(() => buildEmployeeOptions(employees ?? [], me), [employees, me])
 
-  return { employeeOptions, isEmployeesLoading }
+  return { employeeOptions, isEmployeesLoading, employeesError, optionsReady: !isEmployeesLoading && !isError }
 }
 
-function useSelectedEmployeeId(meEmployeeId: string, employeeOptions: readonly EmployeeOption[]) {
+/** Why the employee from the URL cannot be shown (yet); `null` when a person is selected or no id was given. */
+type SelectionBlock = 'unknown' | 'loading' | 'error' | null
+
+function resolveSelectionBlock(isMissing: boolean, isUnknown: boolean, isLoading: boolean): SelectionBlock {
+  if (!isMissing) return null
+  if (isUnknown) return 'unknown'
+  return isLoading ? 'loading' : 'error'
+}
+
+function useSelectedEmployeeId(fallbackId: string, employeeOptions: readonly EmployeeOption[], optionsReady: boolean) {
   const [employeeParam, setSelectedEmployeeId] = useSearchParamValue('employee')
-  const selectedEmployeeId = resolveEmployeeParam(
+  const { id: selectedEmployeeId, unknown: isEmployeeUnknown } = resolveEmployeeParam(
     employeeParam,
     employeeOptions,
-    meEmployeeId || employeeOptions[0]?.id || '',
+    fallbackId,
+    optionsReady,
   )
 
-  return { selectedEmployeeId, setSelectedEmployeeId }
+  const isRequestedMissing = Boolean(employeeParam) && !selectedEmployeeId
+
+  return { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId }
 }
 
 function useSelectedEmployeeClock(
@@ -478,15 +570,31 @@ function useSelectedEmployeeClock(
   }
 }
 
-function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery) {
+function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: ClockQuery, hasNoOwnEmployee: boolean) {
   const meEmployeeId = me?.employee.id ?? ''
-  const { employeeOptions, isEmployeesLoading } = useClockEmployeeOptions(me)
-  const { selectedEmployeeId, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions)
+  const { employeeOptions, isEmployeesLoading, employeesError, optionsReady } = useClockEmployeeOptions(me)
+  const { selectedEmployeeId, isEmployeeUnknown, isRequestedMissing, setSelectedEmployeeId } = useSelectedEmployeeId(
+    // Another person is preselected only when the account is known to have no employee, never while or after /hr/me failed.
+    meEmployeeId || (hasNoOwnEmployee ? employeeOptions[0]?.id ?? '' : ''),
+    employeeOptions,
+    optionsReady,
+  )
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
-  const selectedEmployeeName = employeeOptions.find((employee) => employee.id === selectedEmployeeId)?.name
+  const selectedOption = employeeOptions.find((employee) => employee.id === selectedEmployeeId)
 
-  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, selectedEmployeeName, setSelectedEmployeeId, ...selectedClock }
+  return {
+    employeeOptions,
+    isEmployeesLoading,
+    selectionBlock: resolveSelectionBlock(isRequestedMissing, isEmployeeUnknown, isEmployeesLoading),
+    employeesError,
+    selectedEmployeeId,
+    inactiveIds: useMemo(() => new Set(employeeOptions.filter((employee) => !employee.isActive).map((employee) => employee.id)), [employeeOptions]),
+    selectedEmployeeName: selectedOption?.name,
+    isSelectedInactive: selectedOption?.isActive === false,
+    setSelectedEmployeeId,
+    ...selectedClock,
+  }
 }
 
 type EmployeeSelection = ReturnType<typeof useEmployeeSelection>
@@ -512,6 +620,7 @@ function useOwnClock(t: TFunction<'hr'>) {
 
   return {
     me: meQuery.data,
+    hasNoOwnEmployee: getErrorStatus(meQuery.error) === 403,
     clockQuery,
     canManageAttendance,
     view: resolveClockView(canManageAttendance, isMissingEmployee, meQuery, clockQuery),
@@ -589,15 +698,18 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
     <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
       <div className='space-y-1'>
         <label htmlFor='attendance-employee' className='text-sm font-medium'>{t('clock.employee')}</label>
-        <select
+        <select data-list-filter
           id='attendance-employee'
           value={selection.selectedEmployeeId}
           disabled={selection.isEmployeesLoading}
           onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
           className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
         >
+          {!selection.selectedEmployeeId ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
           {selection.employeeOptions.map((employee) => (
-            <option key={employee.id} value={employee.id}>{employee.name}</option>
+            <option key={employee.id} value={employee.id}>
+              {employee.isActive ? employee.name : `${employee.name} (${t('clock.inactiveSuffix')})`}
+            </option>
           ))}
         </select>
       </div>
@@ -605,6 +717,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}
         clockInBlockedByLeave={selection.response?.leaveBlocksClockIn === true}
+        clockInBlockedReason={selection.isSelectedInactive ? t('punchBar.clockInInactive') : undefined}
         disabled={selection.unavailable}
         pending={punch.isManagerPunchPending}
         onPunch={punch.handleManagerPunch}
@@ -651,31 +764,82 @@ function TodayTimelineSection({ events, summary, timezone, t }: { events: readon
   )
 }
 
-type ClockPageBodyProps = {
+type ClockPageContentProps = {
   t: TFunction<'hr'>
-  view: ClockView
-  loadError: unknown
   hasOwnClock: boolean
   todayEvents: readonly AttendanceEvent[]
   todaySummary: HrClockResponse['summary'] | undefined
   timezone: string
+  isManager: boolean
   managerEmployeeId: string
+  inactiveIds: ReadonlySet<string>
+  selectionBlock: SelectionBlock
+  employeesError: unknown
   employeeNames: ReadonlyMap<string, string>
   onSelectEmployee: (employeeId: string) => void
 }
 
-function ClockPageBody({
+function SelectionBlockNotice({ t, block, error }: { t: TFunction<'hr'>; block: NonNullable<SelectionBlock>; error: unknown }) {
+  if (block === 'loading') return <ClockPageSkeleton />
+  if (block === 'error') {
+    return (
+      <Alert variant='destructive'>
+        <AlertTitle>{t('clock.attendanceUnavailable')}</AlertTitle>
+        <AlertDescription>{getErrorMessage(error, t('clock.toast.loadTimeClockFailed'))}</AlertDescription>
+      </Alert>
+    )
+  }
+
+  return (
+    <Alert data-testid='clock-employee-not-found'>
+      <AlertTitle>{t('clock.employeeNotFound.title')}</AlertTitle>
+    </Alert>
+  )
+}
+
+function ClockPageContent({
   t,
-  view,
-  loadError,
   hasOwnClock,
   todayEvents,
   todaySummary,
   timezone,
+  isManager,
   managerEmployeeId,
+  inactiveIds,
+  selectionBlock,
+  employeesError,
   employeeNames,
   onSelectEmployee,
-}: ClockPageBodyProps) {
+}: ClockPageContentProps) {
+  const dayNotice = selectionBlock ? <SelectionBlockNotice t={t} block={selectionBlock} error={employeesError} /> : null
+
+  return (
+    <>
+      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
+
+      {isManager ? (
+        <ManagerAttendanceView
+          t={t}
+          dayNotice={dayNotice}
+          inactiveIds={inactiveIds}
+          selectedEmployeeId={managerEmployeeId}
+          today={getTenantLocalToday(todayEvents, timezone)}
+          timezone={timezone}
+          employeeNames={employeeNames}
+          onSelectEmployee={onSelectEmployee}
+        />
+      ) : null}
+    </>
+  )
+}
+
+type ClockPageBodyProps = ClockPageContentProps & {
+  view: ClockView
+  loadError: unknown
+}
+
+function ClockPageBody({ view, loadError, ...content }: ClockPageBodyProps) {
+  const { t } = content
   if (view === 'missing') return <MissingEmployeeState t={t} />
   if (view === 'loading') return <ClockPageSkeleton />
   if (view === 'error') {
@@ -689,22 +853,7 @@ function ClockPageBody({
     )
   }
 
-  return (
-    <>
-      {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
-
-      {managerEmployeeId ? (
-        <ManagerAttendanceView
-          t={t}
-          selectedEmployeeId={managerEmployeeId}
-          today={getTenantLocalToday(todayEvents, timezone)}
-          timezone={timezone}
-          employeeNames={employeeNames}
-          onSelectEmployee={onSelectEmployee}
-        />
-      ) : null}
-    </>
-  )
+  return <ClockPageContent {...content} />
 }
 
 export default function HrClockPage() {
@@ -712,7 +861,7 @@ export default function HrClockPage() {
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const own = useOwnClock(t)
-  const selection = useEmployeeSelection(own.me, own.clockQuery)
+  const selection = useEmployeeSelection(own.me, own.clockQuery, own.hasNoOwnEmployee)
   const punch = useClockPunchHandlers(t, selection)
   const employeeNames = useMemo(
     () => new Map(selection.employeeOptions.map((employee) => [employee.id, employee.name])),
@@ -743,7 +892,11 @@ export default function HrClockPage() {
         todayEvents={own.todayEvents}
         todaySummary={own.todaySummary}
         timezone={resolveClockTimezone(selection.response, own.me)}
+        isManager={own.canManageAttendance}
         managerEmployeeId={own.canManageAttendance ? selection.selectedEmployeeId : ''}
+        inactiveIds={selection.inactiveIds}
+        selectionBlock={own.canManageAttendance ? selection.selectionBlock : null}
+        employeesError={selection.employeesError}
         employeeNames={employeeNames}
         onSelectEmployee={selection.setSelectedEmployeeId}
       />

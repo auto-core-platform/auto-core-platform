@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -86,6 +87,7 @@ const mockTenantContext = {
 
 const mockInvitations = {
   deliver: jest.fn(),
+  notifyExistingAccount: jest.fn(),
 };
 
 class TestableTenantMemberService extends TenantMemberService {
@@ -117,6 +119,7 @@ describe('TenantMemberService', () => {
       name: 'Autohaus Muster',
       default_locale: 'de',
     });
+    mockInvitations.notifyExistingAccount.mockReset();
     mockInvitations.deliver.mockReset();
     mockInvitations.deliver.mockResolvedValue({
       inviteLink: 'https://auth.example/reset?oobCode=abc',
@@ -791,8 +794,17 @@ describe('TenantMemberService', () => {
       updatedAt: new Date('2026-04-23T10:00:00.000Z'),
       user: { id: 'user-1', email: 'a@autocore.com', firebaseUid: 'uid-1' },
     });
-    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(
-      member(TenantMemberRole.ADMIN),
+    mockSystemPrisma.tenantMember.findFirst.mockImplementation(
+      async (args?: { select?: { roleAssignments?: unknown } }) =>
+        args?.select?.roleAssignments
+          ? {
+              id: 'membership-1',
+              role: TenantMemberRole.TECH,
+              is_owner: false,
+              is_demo: false,
+              roleAssignments: [{ role_id: 'role-ADMIN' }],
+            }
+          : member(TenantMemberRole.ADMIN),
     );
     mockSystemPrisma.tenantMember.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => {
@@ -803,13 +815,6 @@ describe('TenantMemberService', () => {
     mockSystemPrisma.$executeRaw.mockImplementation(async () => {
       calls.push('advisory-lock');
       return 1;
-    });
-    mockSystemPrisma.tenantMember.findUnique.mockResolvedValue({
-      id: 'membership-1',
-      role: TenantMemberRole.TECH,
-      is_owner: false,
-      is_demo: false,
-      roleAssignments: [{ role_id: 'role-ADMIN' }],
     });
     mockSystemPrisma.tenantRole.create.mockImplementation(
       async ({ data }: { data: { system_key: string } }) => ({
@@ -881,21 +886,26 @@ describe('TenantMemberService', () => {
   });
 
   it('updates a membership, revokes refresh tokens for security-sensitive changes, and emits claims refresh', async () => {
-    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
-      id: 'membership-1',
-      tenant_id: 'tenant-a',
-      user_id: 'user-1',
-      role: TenantMemberRole.ADMIN,
-      is_active: true,
-      createdAt: new Date('2026-04-23T10:00:00.000Z'),
-      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
-      user: {
-        id: 'user-1',
-        email: 'admin@autocore.com',
-        firstName: 'Auto',
-        lastName: 'Admin',
-      },
-    });
+    mockSystemPrisma.tenantMember.findFirst.mockImplementation(
+      async (args?: { select?: { roleAssignments?: unknown } }) =>
+        args?.select?.roleAssignments
+          ? null
+          : {
+              id: 'membership-1',
+              tenant_id: 'tenant-a',
+              user_id: 'user-1',
+              role: TenantMemberRole.ADMIN,
+              is_active: true,
+              createdAt: new Date('2026-04-23T10:00:00.000Z'),
+              updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+              user: {
+                id: 'user-1',
+                email: 'admin@autocore.com',
+                firstName: 'Auto',
+                lastName: 'Admin',
+              },
+            },
+    );
     mockSystemPrisma.tenantMember.update.mockResolvedValue({
       id: 'membership-1',
       tenant_id: 'tenant-a',
@@ -943,6 +953,7 @@ describe('TenantMemberService', () => {
       where: { id: 'membership-1', tenant_id: 'tenant-a' },
       data: {
         role: TenantMemberRole.TECH,
+        can_collect_payment: false,
         is_active: false,
       },
       include: { user: true },
@@ -1159,6 +1170,102 @@ describe('TenantMemberService', () => {
     });
   });
 
+  describe('platform area (AUT-3223)', () => {
+    const operator = {
+      userId: 'root-user',
+      email: 'support@autocore.com',
+    } as AuthenticatedUser;
+    const openRow = {
+      id: 'membership-1',
+      tenant_id: 'tenant-b',
+      user_id: 'user-1',
+      role: TenantMemberRole.OWNER,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-1',
+        email: 'chef@autocore.com',
+        firebaseUid: 'fb-chef',
+        firstName: null,
+        lastName: null,
+      },
+    };
+
+    function stubExistingAccountInvite() {
+      mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+        uid: 'fb-chef',
+        email: 'chef@autocore.com',
+        emailVerified: true,
+        metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
+      });
+      mockSystemPrisma.user.findFirst.mockResolvedValue({
+        ...openRow.user,
+        active_tenant_id: 'tenant-a',
+        platformAdmin: null,
+        memberships: [],
+      });
+      mockSystemPrisma.tenantMember.upsert.mockResolvedValue(openRow);
+      mockFirebaseAuth.getUser.mockResolvedValue({ customClaims: {} });
+    }
+
+    it.each([true, false])(
+      'tells an existing account about the new access instead of sending a link (sent: %s)',
+      async (sent) => {
+        stubExistingAccountInvite();
+        mockInvitations.notifyExistingAccount.mockResolvedValue(sent);
+
+        const result = await service.inviteIntoTenantAsPlatformAdmin(
+          'tenant-b',
+          { email: 'chef@autocore.com', role: TenantMemberRole.OWNER },
+          operator,
+        );
+
+        expect(result).toMatchObject({
+          invitationStatus: 'ACCEPTED',
+          inviteLink: null,
+          emailSent: sent,
+        });
+        expect(mockInvitations.deliver).not.toHaveBeenCalled();
+        expect(mockInvitations.notifyExistingAccount).toHaveBeenCalledWith(
+          expect.objectContaining({
+            email: 'chef@autocore.com',
+            tenantName: 'Autohaus Muster',
+            roleLabel: 'Inhaber',
+            inviterLabel: 'support@autocore.com',
+          }),
+        );
+      },
+    );
+
+    it('resends for the given tenant and leaves the role as it is', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(openRow);
+      mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'fb-chef',
+        metadata: { lastSignInTime: null },
+      });
+
+      const result = await service.resendInviteAsPlatformAdmin(
+        'tenant-b',
+        'membership-1',
+        operator,
+      );
+
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'membership-1', tenant_id: 'tenant-b' },
+        }),
+      );
+      expect(result).toMatchObject({
+        role: TenantMemberRole.OWNER,
+        emailSent: true,
+      });
+      expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
+      expect(mockSystemPrisma.tenantMember.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not send an invitation to a member who already signed in', async () => {
     mockFirebaseAuth.getUserByEmail.mockResolvedValue({
       uid: 'verified-uid-3',
@@ -1283,6 +1390,82 @@ describe('TenantMemberService', () => {
       invitationStatus: 'INVITED',
       inviteLink: null,
       emailSent: true,
+    });
+  });
+
+  describe('setActiveByUserId (AUT-3043)', () => {
+    const updatedMemberStub = {
+      id: 'member-1',
+      tenantId: 'tenant-1',
+      userId: 'user-sales-1',
+      email: 'sales@firma.at',
+      firstName: 'Laura',
+      lastName: 'Verkauf',
+      role: TenantMemberRole.SALES,
+      isActive: false,
+      canCollectPayment: false,
+      invitationStatus: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    };
+
+    it('deactivates membership scoped by tenant_id and user_id', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-uid',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+      });
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue({
+        id: 'member-1',
+        is_active: true,
+      });
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue(updatedMemberStub);
+
+      await service.setActiveByUserId('tenant-1', 'user-sales-1', false);
+
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', user_id: 'user-sales-1' },
+        select: { id: true, is_active: true },
+      });
+      expect(updateSpy).toHaveBeenCalledWith('member-1', { isActive: false });
+      updateSpy.mockRestore();
+    });
+
+    it('is a no-op when membership is already in desired state or missing', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-uid',
+        tenantId: 'tenant-1',
+        role: 'OWNER',
+      });
+      const updateSpy = jest
+        .spyOn(service, 'update')
+        .mockResolvedValue(updatedMemberStub);
+
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce(null);
+      await service.setActiveByUserId('tenant-1', 'user-none', false);
+
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValueOnce({
+        id: 'member-1',
+        is_active: false,
+      });
+      await service.setActiveByUserId('tenant-1', 'user-sales-1', false);
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      updateSpy.mockRestore();
+    });
+
+    it('forbids non-admin caller (SALES)', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'sales-uid',
+        tenantId: 'tenant-1',
+        role: 'SALES',
+      });
+
+      await expect(
+        service.setActiveByUserId('tenant-1', 'user-sales-1', false),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });

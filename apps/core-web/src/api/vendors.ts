@@ -67,15 +67,21 @@ export function useVendors(
     })
 }
 
-export function useVendor<TVendor = Vendor>(id: string) {
-    return useQuery<TVendor | null, Error, TVendor | undefined>({
+export function vendorDetailQuery<TVendor = Vendor>(id: string) {
+    return {
         queryKey: vendorKeys.detail(id),
-        queryFn: async () => {
+        queryFn: async (): Promise<TVendor | null> => {
             const res = await fetchWithAuth(`${VENDORS_API}/${id}`)
             if (res.status === 404 || res.status === 400) return null
             if (!res.ok) throw new Error('Failed to fetch vendor')
             return res.json()
         },
+    }
+}
+
+export function useVendor<TVendor = Vendor>(id: string) {
+    return useQuery<TVendor | null, Error, TVendor | undefined>({
+        ...vendorDetailQuery<TVendor>(id),
         select: (vendor) => vendor ?? undefined,
         enabled: !!id,
     })
@@ -117,6 +123,8 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         /** AUT-1828: null or empty clears the bank detail. */
         iban?: string | null
         bic?: string | null
+        /** AUT-3702: required to replace or clear a stored IBAN. */
+        bankConfirmation?: { contactName: string; confirmedOn: string }
         /** AUT-1537: null clears a term. */
         paymentTermDays?: number | null
         skontoDays?: number | null
@@ -129,6 +137,8 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         addressCity?: string
         addressCountry?: string
         vatId?: string
+        /** AUT-3701: the values the sent fields were based on; the server answers 409 if they changed. */
+        expected?: object
     }
 }
 
@@ -166,6 +176,7 @@ export function useUpdateVendor() {
                     contacts: data.contacts,
                     iban: data.iban,
                     bic: data.bic,
+                    bankConfirmation: data.bankConfirmation,
                     brandIds: data.brandIds,
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,
@@ -176,6 +187,7 @@ export function useUpdateVendor() {
                     addressCity: data.addressCity,
                     addressCountry: data.addressCountry,
                     vatId: data.vatId,
+                    expected: data.expected,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to update vendor')

@@ -132,6 +132,7 @@ function InspectionItemRow({
   return (
     <li
       {...rowHandlers}
+      data-inspection-item={item.id}
       className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
       <ItemLabel label={item.label_snapshot} error={missingVerdict ? labels.requiredError : undefined} />
       <div className="flex gap-2">

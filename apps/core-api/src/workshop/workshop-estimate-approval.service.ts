@@ -40,6 +40,10 @@ import {
   resolveAdvisorDecidedAt,
   resolveAdvisorProof,
 } from './workshop-estimate-decision.helpers.js';
+import {
+  assertOrderOpenForDecision,
+  lockOrderAndCheckClosed,
+} from './workshop-estimate-order-closed.js';
 import { runEstimateDecidedConsumerAfterCommit } from './wake-estimate-decided-consumer.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import {
@@ -136,6 +140,11 @@ export class WorkshopEstimateApprovalService {
   ): Promise<void> {
     const now = new Date();
     const version = await this.loadVersion(tx, scope, versionId);
+    await assertOrderOpenForDecision(
+      tx,
+      scope.tenantId,
+      version.estimate.workshop_order_id,
+    );
     assertVersionDecidable(version, now);
     assertAmountQuoted(dto.amount_quoted_gross, version.total_gross);
     assertReactionFits(dto.decision, dto.customer_reaction);
@@ -232,6 +241,12 @@ export class WorkshopEstimateApprovalService {
       return { outcome: 'CANCEL', reason: 'ESTIMATE_DECIDED' };
     }
     if (block === 'LATE') return { outcome: 'LATE' };
+    const closed = await lockOrderAndCheckClosed(
+      tx,
+      scope.tenantId,
+      version.estimate.workshop_order_id,
+    );
+    if (closed) return { outcome: 'CANCEL', reason: 'ESTIMATE_EXPIRED' };
     assertSentSnapshot(version);
     const moved = await tx.workshopEstimateVersion.updateMany({
       where: {

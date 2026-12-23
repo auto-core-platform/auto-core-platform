@@ -248,7 +248,8 @@ describe('invoice-issue.helpers', () => {
         });
       mockTx.invoice.updateMany.mockResolvedValue({ count: 1 });
       mockTx.invoiceSequence.upsert.mockResolvedValue({ current: 6 });
-      mockTx.invoice.count.mockResolvedValueOnce(1);
+      // The first count is the number check of the issuance, then the sibling drafts.
+      mockTx.invoice.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
 
       await executeIssueInvoice(mockTx as any, {
         authorizedSiteIds: ['site-1'],

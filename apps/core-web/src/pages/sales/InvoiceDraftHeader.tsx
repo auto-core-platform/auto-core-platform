@@ -1,52 +1,18 @@
-import type { Access } from '@/access/access'
 import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 
-import type { Invoice, SalesOrderStatus } from "@/api/types"
-import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator"
 import { StatusBadge } from "@/components/status/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { formatInvoiceNumber } from "@/lib/format/display"
-import { invoiceFinalizeAction } from "@/features/actions/invoice-actions"
-import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions"
-import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave"
-import { InvoiceFinalizeButton } from "./InvoiceFinalizeButton"
+import { InvoiceDraftActions, type InvoiceDraftActionsProps } from "./InvoiceDraftActions"
 
-interface InvoiceDraftHeaderProps {
-  invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "draft_number" | "sales_order_id">
-  salesOrderNumber?: string
-  access: Access
-  saveStatus: DocumentSaveStatus
-  salesOrderStatus: SalesOrderStatus | undefined
-  salesOrderBlocksFinalize: boolean
-  isValid: boolean
-  /** Why issuing is blocked by the draft content; shown under the button while it is disabled. */
-  blockReason?: string | null
-  isFinalizeBusy: boolean
-  onFinalize: () => void
-}
+type InvoiceDraftHeaderProps = InvoiceDraftActionsProps & { salesOrderNumber?: string }
 
-/** Back link, title, autosave status and the finalize action of the draft page. */
-export function InvoiceDraftHeader({
-  invoice,
-  salesOrderNumber,
-  access,
-  saveStatus,
-  salesOrderStatus,
-  salesOrderBlocksFinalize,
-  isValid,
-  blockReason = null,
-  isFinalizeBusy,
-  onFinalize,
-}: InvoiceDraftHeaderProps) {
+/** Back link and title of the draft page, next to its actions. */
+export function InvoiceDraftHeader({ salesOrderNumber, ...actions }: InvoiceDraftHeaderProps) {
   const { t } = useTranslation("sales")
-  const action = invoiceFinalizeAction(t)
-  const runContext = { openFinalize: onFinalize }
-  const disabled = !isValid || isFinalizeBusy || salesOrderBlocksFinalize
-  usePublishCurrentRecordActions(
-    "invoice", invoice, disabled ? [] : [action], runContext, access, invoice.invoice_number ?? invoice.id,
-  )
+  const { invoice } = actions
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
@@ -75,24 +41,7 @@ export function InvoiceDraftHeader({
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <DocumentSaveIndicator status={saveStatus} />
-        {salesOrderBlocksFinalize && salesOrderStatus === "INVOICED" && (
-          <p className="text-sm text-muted-foreground max-w-sm text-right">
-            {t("finalize.salesOrderBlocked")}
-          </p>
-        )}
-        <InvoiceFinalizeButton
-          action={action}
-          invoice={invoice}
-          access={access}
-          runContext={runContext}
-          disabled={disabled}
-          busy={isFinalizeBusy}
-          reason={blockReason}
-          title={salesOrderStatus === "INVOICED" ? t("finalize.salesOrderBlocked") : undefined}
-        />
-      </div>
+      <InvoiceDraftActions {...actions} />
     </div>
   )
 }

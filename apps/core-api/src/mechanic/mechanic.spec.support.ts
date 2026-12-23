@@ -25,6 +25,7 @@ export const mockPrisma = {
     findMany: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
   },
   workshopTaskLineItem: {
     create: jest.fn(),
@@ -38,7 +39,7 @@ export const mockPrisma = {
   inventoryStock: { findMany: jest.fn() },
   catalogItemDefaultLocation: { findMany: jest.fn() },
   workshopInspection: { findFirst: jest.fn() },
-  workshopInspectionItem: { updateMany: jest.fn() },
+  workshopInspectionItem: { updateMany: jest.fn(), findMany: jest.fn() },
   workshopMedia: { create: jest.fn(), findMany: jest.fn() },
   agentProposal: { findFirst: jest.fn(), findMany: jest.fn() },
   workshopVoiceNoteDraft: {
@@ -47,6 +48,9 @@ export const mockPrisma = {
     updateMany: jest.fn(),
   },
   attendanceEvent: { findFirst: jest.fn(), create: jest.fn() },
+  employeeWorkSchedule: { findFirst: jest.fn() },
+  site: { findFirst: jest.fn() },
+  leaveRequest: { findMany: jest.fn() },
   laborEntry: {
     findFirst: jest.fn(),
     findMany: jest.fn(),
@@ -57,6 +61,7 @@ export const mockPrisma = {
   workshopOrder: { findFirst: jest.fn(), updateMany: jest.fn() },
   workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
   $queryRaw: jest.fn().mockResolvedValue([]),
+  $executeRaw: jest.fn().mockResolvedValue(1),
   $transaction: jest.fn(),
 } as unknown as PrismaService;
 

@@ -1,15 +1,18 @@
 import { act, renderHook } from '@testing-library/react'
+import { setLegalEntityChoice } from '../legal-entity-choice'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addOrMergeStagedItem,
   addReceiptLines,
+  buildPurchaseInvoiceMutationPayload,
   executeCreatePurchaseBillDraft,
+  executePostPurchaseBill,
   useBillPaymentTerms,
   validatePurchaseBillForm,
   getRequiredFieldErrors,
 } from './usePurchaseBillForm'
 import type { BillLine } from '../types'
-import { hasMissingUnitCost, isUnitCostRequired } from '../bill-utils'
+import { hasMissingUnitCost, isUnitCostRequired, unitCostInputValue, unitCostUpdates } from '../bill-utils'
 
 const uploadMock = vi.hoisted(() => vi.fn())
 vi.mock('@/api/purchase-invoice-document', () => ({ uploadNewPurchaseInvoiceDocument: uploadMock }))
@@ -39,6 +42,21 @@ describe('addOrMergeStagedItem (AUT-1523)', () => {
     const [merged] = addOrMergeStagedItem([first], staged(17), 1)
     expect(merged.unitCost).toBe(17)
   })
+
+  it('shows the filled-in cost after the price field was cleared (AUT-3252)', () => {
+    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const cleared: BillLine[] = [{ ...first, ...unitCostUpdates('') }]
+    const [merged] = addOrMergeStagedItem(cleared, staged(17), 1)
+    expect(merged.unitCost).toBe(17)
+    expect(unitCostInputValue(merged)).toBe('17')
+  })
+
+  it('keeps unreadable cost text so it still has to be corrected (AUT-3252)', () => {
+    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const unreadable: BillLine[] = [{ ...first, ...unitCostUpdates('12,3x') }]
+    const [merged] = addOrMergeStagedItem(unreadable, staged(17), 1)
+    expect(merged).toMatchObject({ quantity: 2, unitCost: 0, unitCostText: '12,3x' })
+  })
 })
 
 describe('validatePurchaseBillForm unit cost', () => {
@@ -48,6 +66,13 @@ describe('validatePurchaseBillForm unit cost', () => {
       errorKey: 'purchaseBills.form.unitCostRequired',
     })
     expect(validatePurchaseBillForm('v', 'INV-1', 1, false)).toEqual({ valid: true })
+  })
+
+  it('blocks saving while an amount is unreadable, before asking for a price (AUT-3252)', () => {
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, true, undefined, false, true)).toEqual({
+      valid: false,
+      errorKey: 'purchaseBills.form.amountUnreadableBlocked',
+    })
   })
 
   it('blocks posting while a receipt line is over the delivered quantity (AUT-1547)', () => {
@@ -63,7 +88,7 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('follows invoice date and vendor terms until a due date is typed', () => {
     const { result, rerender } = renderHook(
-      ({ invoiceDate }) => useBillPaymentTerms({ savedDueDate: undefined, invoiceDate, vendor: terms, grossTotal: 100 }),
+      ({ invoiceDate }) => useBillPaymentTerms({ vendorId: 'v', savedDueDate: undefined, invoiceDate, vendor: terms, grossTotal: 100 }),
       { initialProps: { invoiceDate: '2026-12-08' } },
     )
     expect(result.current.dueDate).toBe('2026-12-22')
@@ -79,7 +104,7 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('uses 30 days and no Skonto without vendor terms', () => {
     const { result } = renderHook(() =>
-      useBillPaymentTerms({ savedDueDate: undefined, invoiceDate: '2026-12-08', vendor: undefined, grossTotal: 100 }),
+      useBillPaymentTerms({ vendorId: 'v', savedDueDate: undefined, invoiceDate: '2026-12-08', vendor: undefined, grossTotal: 100 }),
     )
     expect(result.current.dueDate).toBe('2027-01-07')
     expect(result.current.skonto).toBeNull()
@@ -87,9 +112,24 @@ describe('useBillPaymentTerms (AUT-1537)', () => {
 
   it('keeps the saved due date of an existing bill', () => {
     const { result } = renderHook(() =>
-      useBillPaymentTerms({ savedDueDate: '2026-12-31', invoiceDate: '2026-12-08', vendor: terms, grossTotal: 100 }),
+      useBillPaymentTerms({ vendorId: 'v', savedDueDate: '2026-12-31', invoiceDate: '2026-12-08', vendor: terms, grossTotal: 100 }),
     )
     expect(result.current.dueDate).toBe('2026-12-31')
+  })
+})
+
+describe('buildPurchaseInvoiceMutationPayload Skonto (AUT-3255)', () => {
+  const terms = { skonto_days: 14, skonto_percent: '2' }
+  const saved = { vendorId: 'v', invoiceDate: '2026-12-08', deadline: '2027-01-03', percent: '3.00' }
+  const build = (invoiceDate: string) =>
+    buildPurchaseInvoiceMutationPayload('v', 'ER', invoiceDate, '2027-01-07', [], '', terms, saved)
+
+  it('saves the stored Skonto of an unchanged bill', () => {
+    expect(build('2026-12-08')).toMatchObject({ skontoPercent: 3, skontoDeadline: '2027-01-03' })
+  })
+
+  it('saves the vendor terms after a changed invoice date', () => {
+    expect(build('2026-12-09')).toMatchObject({ skontoPercent: 2, skontoDeadline: '2026-12-23' })
   })
 })
 
@@ -192,6 +232,18 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     expect(params.onSuccess).toHaveBeenCalledWith({ id: 'bill-1' })
   })
 
+  it('AUT-2882: sends the chosen legal entity and omits it when none was chosen', async () => {
+    setLegalEntityChoice('le-2')
+    const chosen = base()
+    await executeCreatePurchaseBillDraft(chosen)
+    expect(chosen.createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ legalEntityId: 'le-2' }))
+
+    setLegalEntityChoice('')
+    const defaulted = base()
+    await executeCreatePurchaseBillDraft(defaulted)
+    expect(defaulted.createMutation.mutateAsync.mock.calls[0][0]).not.toHaveProperty('legalEntityId')
+  })
+
   it('still opens the draft when the upload fails', async () => {
     uploadMock.mockRejectedValue(new Error('boom'))
     const params = base()
@@ -204,5 +256,39 @@ describe('executeCreatePurchaseBillDraft document upload (AUT-2431)', () => {
     await executeCreatePurchaseBillDraft(params)
     expect(uploadMock).not.toHaveBeenCalled()
     expect(params.onSuccess).toHaveBeenCalledOnce()
+  })
+})
+
+describe('executePostPurchaseBill and a failed autosave (AUT-3322)', () => {
+  const params = (update: () => Promise<unknown>) => ({
+    initialId: 'bill-1',
+    vendorId: 'v1',
+    vendorInvoiceNumber: 'RE-1',
+    invoiceDate: '2026-01-01',
+    dueDate: '2026-02-01',
+    documentTotal: '',
+    acknowledgeTotalDifference: false,
+    lines: [
+      { tempId: 'l1', source: 'manual', description: 'Fracht', quantity: 1, unitCost: 10, taxRate: 20, taxCode: 'DOMESTIC' } as BillLine,
+    ],
+    updateMutation: { mutateAsync: vi.fn(update) },
+    postMutation: { mutateAsync: vi.fn().mockResolvedValue({ id: 'bill-1' }) },
+    flush: vi.fn().mockResolvedValue(false),
+    clearPendingSave: vi.fn(),
+    onSuccess: vi.fn(),
+    setIsPosting: vi.fn(),
+  })
+
+  it('drops it once the bill is saved for posting, so leaving reports nothing', async () => {
+    const posted = params(() => Promise.resolve())
+    await executePostPurchaseBill(posted)
+    expect(posted.clearPendingSave).toHaveBeenCalledOnce()
+    expect(posted.onSuccess).toHaveBeenCalledOnce()
+  })
+
+  it('keeps it when that save fails too', async () => {
+    const failed = params(() => Promise.reject(new Error('offline')))
+    await executePostPurchaseBill(failed)
+    expect(failed.clearPendingSave).not.toHaveBeenCalled()
   })
 })

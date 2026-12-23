@@ -5,6 +5,23 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { purchaseBillLineAmounts, purchaseBillTotals } from './purchase-bill-totals'
 
+/** Tax code and stored DATEV reference rate under the 0 % of a non-domestic line. */
+function LineTaxCodeNote({ line }: { line: PurchaseInvoice['lines'][number] }) {
+    const { t } = useTranslation('finance')
+    if (!line.tax_code || line.tax_code === 'DOMESTIC') return null
+    const label = {
+        INTRA_COMMUNITY: t('purchaseBills.taxCode.INTRA_COMMUNITY'),
+        REVERSE_CHARGE: t('purchaseBills.taxCode.REVERSE_CHARGE'),
+        THIRD_COUNTRY: t('purchaseBills.taxCode.THIRD_COUNTRY'),
+    }[line.tax_code]
+    return (
+        <span className="block text-xs text-muted-foreground">
+            {label}
+            {line.export_tax_rate != null ? ` · ${t('columns.exportTaxRate')} ${formatNumber(line.export_tax_rate)} %` : ''}
+        </span>
+    )
+}
+
 /** Line items of a posted purchase bill; renders nothing when the bill has none. */
 export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: PurchaseInvoice['lines']; totalAmount: string }) {
     const { t } = useTranslation('finance')
@@ -45,7 +62,7 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                             </TableCell>
                             <TableCell data-label={t('columns.quantity')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{line.quantity}</TableCell>
                             <TableCell data-label={t('columns.unitPrice')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(parseFloat(line.unit_price))}</TableCell>
-                            <TableCell data-label={t('columns.taxPercent')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatNumber(line.tax_rate)}</TableCell>
+                            <TableCell data-label={t('columns.taxPercent')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatNumber(line.tax_rate)}<LineTaxCodeNote line={line} /></TableCell>
                             <TableCell data-label={t('columns.netColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.net)}</TableCell>
                             <TableCell data-label={t('columns.grossColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.gross)}</TableCell>
                         </TableRow>

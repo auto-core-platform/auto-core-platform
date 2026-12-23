@@ -156,10 +156,10 @@ describe('palette create entries (shared with the phone Create button)', () => {
   it.each([
     ['OWNER', true],
     ['SALES', true],
-    ['ACCOUNTING', false],
+    ['ACCOUNTING', true],
     ['DEMO', false],
     ['TECH', false],
-  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521)', (role, offered) => {
+  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521, AUT-3257)', (role, offered) => {
     const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
     expect(items.includes('/purchase-bills/new')).toBe(offered)
   })
@@ -263,6 +263,19 @@ describe('palette create entries (shared with the phone Create button)', () => {
     for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
       const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
       expect(items).not.toContain(href)
+    }
+  })
+
+  it.each(['Fehlteile', 'Fehlmenge', 'missing parts'])('WHEN %s is typed THEN Teilebedarf is found for purchasers only (AUT-2783)', async (query) => {
+    await ensureNamespaceLoaded('nav')
+    await changeUiLanguage(query === 'missing parts' ? 'en' : 'de')
+    try {
+      const found = (role: 'SALES' | 'ACCOUNTING') =>
+        getPaletteSections(context(role), query).flatMap((section) => hrefs(section))
+      expect(found('SALES')).toContain('/purchase-orders/shortages')
+      expect(found('ACCOUNTING')).not.toContain('/purchase-orders/shortages')
+    } finally {
+      await changeUiLanguage('de')
     }
   })
 

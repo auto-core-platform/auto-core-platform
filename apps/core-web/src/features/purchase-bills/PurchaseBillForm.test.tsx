@@ -16,6 +16,10 @@ import * as inventoryApi from '@/api/inventory'
 import type { InventoryItem, PurchaseInvoice } from '@/api/types'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 
+vi.mock('./components/PurchaseBillLegalEntityField', () => ({
+  PurchaseBillLegalEntityField: () => null,
+  PurchaseBillLegalEntityAssign: () => null,
+}))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }

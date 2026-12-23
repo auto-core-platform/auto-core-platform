@@ -96,7 +96,7 @@ describe('Vehicle stock trading (e2e)', () => {
     const existing = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        customer_id: buyerId,
+        customer_id: sellerCustomerId,
         make: 'Volkswagen',
         model: 'Golf',
         year: 2018,
@@ -107,7 +107,7 @@ describe('Vehicle stock trading (e2e)', () => {
 
     const { received } = await createAndReceive({
       vin: reusedVin,
-      sellerType: 'VENDOR',
+      sellerType: 'CUSTOMER',
     });
     expect(received.vehicle_id).toBe(existing.id);
 
@@ -166,6 +166,88 @@ describe('Vehicle stock trading (e2e)', () => {
       (await prisma.vehicle.findFirstOrThrow({ where: { id: existing.id } }))
         .year,
     ).toBe(2026);
+  });
+
+  it('AUT-3577: asks before taking a car over from someone other than its owner', async () => {
+    const knownVin = vin('F0REIGN01');
+    const existing = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: buyerId,
+        make: 'Audi',
+        model: 'A4 Avant',
+        year: 2018,
+        vin: knownVin,
+        plate: 'W 7741 UA',
+        mileage: 80000,
+        color: 'Blau',
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: buyerId,
+        vehicle_id: existing.id,
+        order_number: 'WO-3577-OPEN',
+        status: 'INTAKE',
+      },
+    });
+    await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: buyerId,
+        vehicle_id: existing.id,
+        order_number: 'WO-3577-DONE',
+        status: 'INVOICED',
+      },
+    });
+    const createRes = await request(app.getHttpServer())
+      .post('/api/vehicle-purchases')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        seller_type: 'CUSTOMER',
+        customer_id: sellerCustomerId,
+        vin: knownVin,
+        make: 'Audi',
+        model: 'A4 Avant',
+        year: 2018,
+        mileage: 5,
+        purchase_price: 9000,
+      })
+      .expect(201);
+    const receive = (body: Record<string, boolean> = {}) =>
+      request(app.getHttpServer())
+        .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    const refused = await receive().expect(409);
+    expect(refused.body).toMatchObject({
+      code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+      currentOwner: 'Buyer Person',
+      sellerName: 'Private Seller',
+      currentPlate: 'W 7741 UA',
+      currentMileage: '80000',
+      newMileage: '5',
+    });
+    expect(JSON.parse(refused.body.openOrders)).toEqual([
+      { id: order.id, number: 'WO-3577-OPEN' },
+    ]);
+    expect(
+      await prisma.vehicle.findFirstOrThrow({ where: { id: existing.id } }),
+    ).toMatchObject({ customer_id: buyerId, mileage: 80000 });
+
+    await receive({ confirm_stock_data_overwrite: true }).expect(201);
+    // Empty purchase fields keep the stored values.
+    expect(
+      await prisma.vehicle.findFirstOrThrow({ where: { id: existing.id } }),
+    ).toMatchObject({
+      customer_id: null,
+      plate: 'W 7741 UA',
+      color: 'Blau',
+      mileage: 5,
+    });
   });
 
   it.each(['TECH', 'ACCOUNTING'] as TenantMemberRole[])(

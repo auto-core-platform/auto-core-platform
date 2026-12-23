@@ -9,10 +9,18 @@ export type ImportJobOptions = {
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
+  accept_all_price_losses?: boolean;
+  accepted_loss_row_numbers?: number[];
   accepted_row_numbers?: number[];
+  /** Customer and vendor import: rows merged into the record that already holds their e-mail. */
+  same_customer_row_numbers?: number[];
   /** Legacy open items: confirms that an older file replaces the newer current snapshot. */
   accept_older_snapshot?: boolean;
   price_jump_threshold_percent?: number;
+  /** The user's answer to "1.200: 1200 or 1,20?", for the columns the file leaves open. */
+  ambiguous_number_reading?: 'thousands' | 'decimal';
+  /** Set by the server: fields whose "1.200" means 1200. */
+  thousands_dot_fields?: string[];
   vendor_id?: string;
   /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
   labor_make_prefixes?: Record<string, string>;
@@ -65,6 +73,8 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  price_below_cost?: number;
+  price_no_markup?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;
@@ -80,6 +90,8 @@ export type ImportRowIssue = {
   code: string;
   message: string;
   field?: string;
+  /** Values the web interpolates into the translated text of `code`. */
+  params?: Record<string, string>;
 };
 
 export type NormalizedCustomerRow = {
@@ -162,4 +174,6 @@ export type ImportTemplateDefinition = {
   entity_type: ImportEntityType;
   fields: Array<{ key: string; label_de: string; required: boolean }>;
   csv_header: string;
+  /** One filled line below the header of the downloaded template (`;`-separated). */
+  example_row?: string;
 };

@@ -11,6 +11,7 @@ import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import { McpToolHandlerComplianceWrapper } from './mcp-tool-handler.compliance-wrapper.js';
 import { createMcpReadToolServiceForTest } from './mcp-read-tool.service.spec.support.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const CUSTOMER_ID = '00000000-0000-4000-8000-0000000000c1';
 const ORDER_ID = '00000000-0000-4000-8000-0000000000e1';
@@ -56,11 +57,13 @@ describe('McpToolHandlerService AUT-605 compliance reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       createMcpReadToolServiceForTest(),
+      passThroughCostVisibility,
     );
     handler = new McpToolHandlerComplianceWrapper(
       coreHandler,
       agentActionLog as unknown as AgentActionLogService,
       complianceReads as unknown as McpComplianceReadFacade,
+      passThroughCostVisibility,
     );
   });
 
@@ -90,7 +93,11 @@ describe('McpToolHandlerService AUT-605 compliance reads', () => {
 
   it('rejects an invalid Gewährleistung window before any read', async () => {
     await expect(
-      handler.executeTool('list_gewaehrleistung_due', { within_days: 45 }, context),
+      handler.executeTool(
+        'list_gewaehrleistung_due',
+        { within_days: 45 },
+        context,
+      ),
     ).rejects.toBeInstanceOf(ZodError);
     expect(complianceReads.listGewaehrleistungDue).not.toHaveBeenCalled();
   });

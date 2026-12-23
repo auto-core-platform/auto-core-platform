@@ -178,6 +178,15 @@ export type AccountingSerializerParams = {
       vat10?: string | null
     }
   }
+  datev?: {
+    purchaseTaxKeys?: {
+      intraCommunity19?: string | null
+      intraCommunity7?: string | null
+      reverseCharge19?: string | null
+      reverseCharge7?: string | null
+    }
+    thirdCountryExpenseAccount?: string | null
+  }
 }
 
 export type AccountingProfileRecord = {

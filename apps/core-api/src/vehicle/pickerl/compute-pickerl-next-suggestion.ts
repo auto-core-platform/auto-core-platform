@@ -5,6 +5,7 @@ import {
 } from './pickerl-date.util.js';
 import { isInsideToleranceWindow } from './compute-pickerl-due.js';
 import {
+  ANNUAL_INTERVAL_YEARS,
   intervalYearsAtIndex,
   resolvePickerlRuleSet,
   type PickerlRuleSet,
@@ -12,7 +13,10 @@ import {
 } from './pickerl-rule-sets.js';
 
 export type PickerlSuggestionReason =
-  'TOLERANCE_MONTH_KEPT' | 'ANNUAL_BY_VEHICLE_AGE' | 'INTERVAL_FROM_INSPECTION';
+  | 'TOLERANCE_MONTH_KEPT'
+  | 'ANNUAL_BY_VEHICLE_AGE'
+  | 'ANNUAL_VEHICLE'
+  | 'INTERVAL_FROM_INSPECTION';
 
 export type PickerlNextSuggestion = {
   /** Inspection date (YYYY-MM-DD, UTC) the suggestion was computed for. */
@@ -80,6 +84,7 @@ export function computePickerlNextSuggestion(
   records: PickerlSuggestionRecord[],
   inspectedOn: Date,
   ruleSetVersion?: PickerlRuleSetId | null,
+  annual = false,
 ): PickerlNextSuggestion | null {
   if (!firstRegistration) {
     return null;
@@ -87,8 +92,10 @@ export function computePickerlNextSuggestion(
   const ruleSet = resolvePickerlRuleSet(inspectedOn, ruleSetVersion);
   const ageMonths = wholeMonthsBetween(firstRegistration, inspectedOn);
   const index = nextIntervalIndex(ruleSet, records.length, ageMonths);
-  const intervalYears = intervalYearsAtIndex(ruleSet, index);
-  const isAnnual = index >= ruleSet.intervalYears.length - 1;
+  const intervalYears = annual
+    ? ANNUAL_INTERVAL_YEARS
+    : intervalYearsAtIndex(ruleSet, index);
+  const annualByAge = !annual && index >= ruleSet.intervalYears.length - 1;
   const latest = records[records.length - 1];
   const previousDue: YearMonth = latest
     ? {
@@ -97,14 +104,14 @@ export function computePickerlNextSuggestion(
       }
     : addYears(
         toYearMonthFromDate(firstRegistration),
-        intervalYearsAtIndex(ruleSet, 0),
+        annual ? ANNUAL_INTERVAL_YEARS : intervalYearsAtIndex(ruleSet, 0),
       );
 
   const base = {
     inspected_on: toUtcDay(inspectedOn),
     interval_years: intervalYears,
   };
-  if (isInsideToleranceWindow(inspectedOn, previousDue, ruleSet)) {
+  if (isInsideToleranceWindow(inspectedOn, previousDue, ruleSet, annual)) {
     return {
       ...base,
       ...addYears(previousDue, intervalYears),
@@ -115,8 +122,12 @@ export function computePickerlNextSuggestion(
   return {
     ...base,
     ...addYears(toYearMonthFromDate(inspectedOn), intervalYears),
-    reason: isAnnual ? 'ANNUAL_BY_VEHICLE_AGE' : 'INTERVAL_FROM_INSPECTION',
-    annual_from_age_years: isAnnual
+    reason: annual
+      ? 'ANNUAL_VEHICLE'
+      : annualByAge
+        ? 'ANNUAL_BY_VEHICLE_AGE'
+        : 'INTERVAL_FROM_INSPECTION',
+    annual_from_age_years: annualByAge
       ? (cumulativeBoundaries(ruleSet).at(-1) ?? null)
       : null,
   };

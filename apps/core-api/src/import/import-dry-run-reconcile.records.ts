@@ -1,13 +1,14 @@
-import {
-  rowToRecord,
-  unwrapImportErrorReportRow,
-  type ParsedCsv,
-} from './csv-parse.util.js';
+import type { ParsedCsv } from './csv-parse.util.js';
 import { readCsvSliceByRange } from './import-csv-stream.util.js';
 import type { ImportFileStorageService } from './import-file.storage.js';
 import type { ImportJobUploadRef } from './import-job.worker-state.js';
 
-export type CsvRowRecord = { rowNo: number; record: Record<string, string> };
+/** A row as the file has it: a repeated heading is only told apart by its position. */
+export type CsvRowRecord = {
+  rowNo: number;
+  headers: string[];
+  cells: string[];
+};
 
 function contiguousRuns(rowNos: number[]): Array<{ from: number; to: number }> {
   if (rowNos.length === 0) {
@@ -52,24 +53,22 @@ export async function loadCsvRowRecords(
     for (let index = 0; index < parsed.rows.length; index++) {
       loaded.push({
         rowNo: run.from + index,
-        record: rowToRecord(parsed.headers, parsed.rows[index]),
+        headers: parsed.headers,
+        cells: parsed.rows[index],
       });
     }
   }
   return loaded.sort((a, b) => a.rowNo - b.rowNo);
 }
 
+/** The loaded rows as a CSV of the same file, for planning them a second time. */
 export function toParsedCsvFromRecords(
-  headers: string[],
   records: CsvRowRecord[],
   fileSha256: string,
 ): ParsedCsv {
-  const sourceHeaders = unwrapImportErrorReportRow(headers, []).headers;
   return {
-    headers: sourceHeaders,
-    rows: records.map((row) =>
-      sourceHeaders.map((header) => row.record[header] ?? ''),
-    ),
+    headers: records[0]?.headers ?? [],
+    rows: records.map((row) => row.cells),
     delimiter: ';',
     sha256: fileSha256,
   };

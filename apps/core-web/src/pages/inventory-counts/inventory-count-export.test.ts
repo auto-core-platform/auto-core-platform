@@ -18,7 +18,7 @@ describe('buildInventoryProtocolRows', () => {
     const rows = buildInventoryProtocolRows(
       {
         lines: [
-          line({ entries: [{ id: 'e1', quantity: '11', countedAt: '2026-12-05T08:00:00.000Z', countedByUserName: 'Ana', assumedZero: false, ledgerSeqAtCount: '1' }, { id: 'e2', quantity: '12', countedAt: '2026-12-05T09:00:00.000Z', countedByUserName: 'Ben', assumedZero: false, ledgerSeqAtCount: '2' }] }),
+          line({ entries: [{ id: 'e1', quantity: '11', countedAt: '2026-12-05T08:00:00.000Z', createdAt: '2026-12-05T08:00:00.000Z', countedByUserName: 'Ana', assumedZero: false, ledgerSeqAtCount: '1' }, { id: 'e2', quantity: '12', countedAt: '2026-12-05T09:00:00.000Z', createdAt: '2026-12-05T09:00:00.000Z', countedByUserName: 'Ben', assumedZero: false, ledgerSeqAtCount: '2' }] }),
           line({ id: 'm', countedQty: '8', unitCost: '3' }),
           line({ id: 'u', countedQty: null }),
         ],

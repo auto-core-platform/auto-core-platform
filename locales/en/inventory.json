@@ -27,7 +27,8 @@
     "tyreSet": "Tyre set",
     "addSet": "Add set",
     "allSets": "All sets",
-    "dueForSwap": "Due for swap"
+    "dueForSwap": "Due for swap",
+    "acceptReturn": "Accept return"
   },
   "supersession": {
     "supersededBy": "Replaced by {{sku}}",
@@ -223,8 +224,7 @@
     "siteQuantity": "{{site}}: {{count}} pcs",
     "request": "Request transfer",
     "requestAria": "Request transfer from {{site}}",
-    "failed": "Stock at other sites could not be loaded",
-    "requestFailed": "Transfer could not be created"
+    "failed": "Stock at other sites could not be loaded"
   },
   "moveStock": {
     "action": "Move",
@@ -432,6 +432,7 @@
       "emptyOpen": "No bin stock in this selection. Add found goods here.",
       "addedWeb": "Added (web)",
       "addedScanner": "Added (scanner)",
+      "stagingToteForOrderPrefix": "Tote for",
       "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
       "itemsWithoutStockMore_one": "+{{count}} more item",
       "itemsWithoutStockMore_other": "+{{count}} more items",
@@ -439,6 +440,14 @@
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
       "movedSinceOpen": "{{delta}} since opening",
+      "movedBetweenCountAndEntry": "{{delta}} between count and entry",
+      "countedAtLabel": "Counted at",
+      "countedAtHintLabel": "Count time hint",
+      "countedAtHint": "Optional for paper lists: applies to all following entries.",
+      "countedAtReset": "Reset",
+      "countedAtInvalid": "Choose a time between opening and now.",
+      "countedAtTime": "Counted: {{date}}",
+      "enteredAtTime": "Entered: {{date}}",
       "hidden": "Hidden",
       "counted": "Counted",
       "difference": "Difference",
@@ -458,7 +467,7 @@
       "counterLines_other": "{{count}} lines",
       "counterEntries_one": "{{count}} entry",
       "counterEntries_other": "{{count}} entries",
-      "searchPlaceholder": "Search SKU, item or location…",
+      "searchPlaceholder": "Search SKU, EAN, OE, item or bin…",
       "filter": "Filter",
       "filters": {
         "all": "All",
@@ -468,6 +477,8 @@
         "implausible": "Conspicuous only"
       },
       "noMatches": "No matching lines.",
+      "notInCount": "Not in this stocktake. Add line?",
+      "addMissingLine": "Add line",
       "previous": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} of {{total}}",
@@ -526,7 +537,9 @@
       "surplus_other": "Surplus ({{count}} lines)",
       "shortage_one": "Shortage ({{count}} line)",
       "shortage_other": "Shortage ({{count}} lines)",
-      "topDeviations": "Largest deviations"
+      "topDeviations": "Largest deviations",
+      "postingAction": "Posting…",
+      "postingProgress": "Posting differences…"
     },
     "finish": {
       "title": "Report count as done?",
@@ -543,7 +556,8 @@
       "asZero": "Count as 0",
       "confirmAnyway": "Complete anyway",
       "unfinished_one": "Not done yet: {{count}} counter",
-      "unfinished_other": "Not done yet: {{count}} counters"
+      "unfinished_other": "Not done yet: {{count}} counters",
+      "skippedStaged": "Staged totes stay uncounted (not set to 0):"
     },
     "print": {
       "title": "Count sheet {{number}}",
@@ -560,7 +574,8 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "finishFailed": "Could not report as done.",
-      "postFailed": "Could not post the stocktake.",
+      "postFailed": "Posting aborted; nothing was posted. Please try again.",
+      "postOutcomeUnknown": "Posting status unknown. Reload the stocktake and check.",
       "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not void the count.",
       "entryFailed": "Could not save the count.",
@@ -602,6 +617,22 @@
       "balance": "Balance",
       "differences": "Differences",
       "uncounted": "Uncounted"
+    },
+    "queue": {
+      "offline": "No connection",
+      "waiting_one": "{{count}} quantity waiting",
+      "waiting_other": "{{count}} quantities waiting",
+      "sending_one": "Sending {{count}} quantity",
+      "sending_other": "Sending {{count}} quantities",
+      "failed_one": "{{count}} not saved",
+      "failed_other": "{{count}} not saved",
+      "lineWaiting": "Waiting: {{quantity}}",
+      "lineNotSaved": "Not saved: {{quantity}}",
+      "kept": "{{sku}} @ {{location}}: {{quantity}} waiting for connection",
+      "notSent": "No connection. Not saved.",
+      "discard": "Discard",
+      "waitingHintLabel": "About waiting quantities",
+      "waitingHint": "Waiting quantities stay on this device. They are sent once this stocktake is open with a connection."
     }
   },
   "stockTransfers": {
@@ -662,10 +693,24 @@
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
+      "split": {
+        "part": "{{qty}} from {{code}}",
+        "start": "Split",
+        "add": "Add bin",
+        "single": "One bin only",
+        "remove": "Remove bin {{number}}",
+        "binLabel": "Bin {{number}}",
+        "qtyLabel": "Quantity bin {{number}}",
+        "assigned": "{{assigned}} of {{requested}} assigned",
+        "pickBin": "Pick bin",
+        "shipBlocked": "Check bins: {{assigned}} of {{requested}} assigned"
+      },
       "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
       "receiveQtyRequired": "Quantity missing",
+      "shipBlockedBin": "Choose a source bin",
+      "shipBlockedNothingApproved": "No quantity approved",
       "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
@@ -683,6 +728,7 @@
       "switchSiteAction": "Switch to {{site}}",
       "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
+        "reasonRequired": "Enter a reason",
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reason": "Reason",
@@ -694,11 +740,14 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Choose a reason",
         "title": "Return unreceived stock?",
-        "effect": "The stock counts as back at the source site.",
+        "effect": "The goods stay in transit until the source warehouse accepts them.",
         "hintLabel": "Return info",
         "reasonLegend": "Reason",
-        "confirm": "Return stock"
+        "confirm": "Return stock",
+        "wrongItem": "Delivered instead ({{part}})",
+        "wrongItemPlaceholder": "Part number or text"
       },
       "returnReasons": {
         "TRANSPORT_DAMAGE": "Transport damage",
@@ -718,14 +767,16 @@
         "cancelled": "Transfer cancelled",
         "shipped": "Transfer shipped",
         "received": "Stock received",
-        "returned": "Unreceived stock returned",
+        "returned": "Return reported",
         "actionFailed": "Action failed",
         "switchSiteBeforeShip": "Switch your active site to the source site before shipping",
         "selectSourceBins": "Select a source bin for every approved line before shipping",
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
-        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+        "qtyInvalid": "Check the quantity",
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals",
+        "returnAccepted": "Return accepted"
       },
       "availability": {
         "binsLabel": "Available per bin",
@@ -752,6 +803,8 @@
           "CANCELLED": "Cancelled",
           "SHIPPED": "Shipped",
           "RECEIVED": "Received",
+          "RETURN_ANNOUNCED": "Return announced",
+          "RETURN_BLOCKED": "Return accepted: blocked",
           "RETURNED": "Returned to stock"
         },
         "by": "by {{name}}",
@@ -762,7 +815,30 @@
       "partialApproval": "Partial",
       "neededBy": "Needed by",
       "workshopOrder": "Workshop order",
-      "note": "Note"
+      "note": "Note",
+      "switchToSourceSiteForReturn": "Switch the active site to {{site}} to accept the return.",
+      "acceptDialog": {
+        "title": "Has the return arrived?",
+        "hintLabel": "About accepting",
+        "effect": "The goods are available only after acceptance. Blocked goods are never freely available.",
+        "qty": "Quantity * (max. {{max}})",
+        "binLabel": "Storage bin *",
+        "bin": "Bin for {{part}}",
+        "arrived": "{{part}} has arrived",
+        "confirm": "Confirm arrival",
+        "missing": {
+          "qty": "Enter a valid quantity",
+          "none": "Select at least one line",
+          "bin": "Choose a bin"
+        }
+      },
+      "disposition": {
+        "RESTOCK": "Back on the shelf",
+        "BLOCKED": "Damaged, blocked"
+      },
+      "returningNote": "On the way back: {{qty}}",
+      "blockedNote": "Blocked: {{qty}}",
+      "wrongItemFound": "Delivered instead: {{item}}"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -806,7 +882,8 @@
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
-      "historyLoadFailed": "Could not load history"
+      "historyLoadFailed": "Could not load history",
+      "acceptReturnFailed": "Could not accept the return"
     },
     "notices": {
       "requested": "New request {{number}} from {{site}}",
@@ -891,12 +968,16 @@
             "NO_EMAIL": "No email address",
             "NO_CONSENT": "No consent",
             "NOT_AVAILABLE": "No longer in storage",
-            "SELLER_INCOMPLETE": "Company details missing"
+            "SELLER_INCOMPLETE": "Company details missing",
+            "CUSTOMER_BLOCKED": "Customer blocked",
+            "HAS_APPOINTMENT": "Has appointment on {{date}}",
+            "RECENTLY_REMINDED": "Already reminded {{date}}"
           },
           "sampleTitle": "Sample message",
           "confirm": "Send ({{count}})",
           "sending": "Sending…",
           "sendError": "Sending failed.",
+          "nobody": "Nobody to notify.",
           "done_one": "{{count}} reminder sent.",
           "done_other": "{{count}} reminders sent.",
           "close": "Done",
@@ -934,10 +1015,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Replacement advised"
       },
+      "rim": "Rim: {{value}}",
       "rimType": {
-        "NONE": "No rim",
-        "STEEL": "Steel",
-        "ALLOY": "Alloy"
+        "NONE": "Tyres only",
+        "STEEL": "Steel rim",
+        "ALLOY": "Alloy rim",
+        "UNKNOWN": "not stated"
       }
     },
     "printTag": {
@@ -967,6 +1050,7 @@
       "binLabel": "Bin label",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
+      "plannedSwapOn": "Planned swap",
       "success": "Tyre set saved",
       "failed": "Failed to save tyre set"
     },
@@ -1040,7 +1124,9 @@
       "conflict": "Changed. List refreshed.",
       "failed": "Saving failed.",
       "dotWarning": "Check DOT",
-      "multipleSets": "Several sets",
+      "clarifySet": "Clarify set",
+      "chooseSet": "Choose this set",
+      "setAssigned": "Set assigned",
       "widgetTitle": "Prepare tyres",
       "openOfTotal": "{{open}} / {{total}} open",
       "urgentCount": "{{count}} urgent",
@@ -1166,6 +1252,11 @@
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
     },
+    "otherSet": {
+      "title": "Hand out another set?",
+      "body": "Another set is assigned to this order. The assignment will be removed.",
+      "confirm": "Hand out anyway"
+    },
     "outbound": {
       "title": "Set to take out",
       "hintLabel": "Hint on the set to take out",
@@ -1193,7 +1284,12 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
-      "partial": "Check-out booked. Check-in still pending."
+      "measure": "Measure removed wheels",
+      "unmeasured": "Set is marked as not yet measured",
+      "outgoingRequired": "Choose the set to hand out",
+      "checkPending": "Checking the set …",
+      "checkFailed": "The set could not be checked",
+      "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
     }
   },
   "unit": {
@@ -1240,6 +1336,7 @@
     "negative": "Quantity must not be negative",
     "zero": "Quantity must not be 0",
     "notWhole": "Whole pieces only",
+    "aboveRequested": "At most {{max}}",
     "tooManyDecimals": "At most 3 decimal places"
   }
 }

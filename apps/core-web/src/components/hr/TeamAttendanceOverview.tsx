@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import type { AttendanceEvent } from '@/api/hr'
-import { useTeamLeave } from '@/api/hr'
+import { useHrAttendanceDayTotals, useTeamLeave } from '@/api/hr'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -122,16 +122,47 @@ function FilterBar({ value, onChange, t }: {
   )
 }
 
-const CLOCK_TICK_MS = 60_000
+/** Server day totals of the shown day; open segments of today keep counting through the live refetch. */
+function useTeamDayTotals(day: string, today: string) {
+  const { data, isLoading, error } = useHrAttendanceDayTotals(day, day, { live: day === today })
+  return { totals: data ?? [], isLoading, error }
+}
 
-/** Current time, refreshed every minute so open segments of today keep counting. */
-function useMinuteClock(): number {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), CLOCK_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [])
-  return nowMs
+function TeamUnavailable({ t }: { t: TFunction<'hr'> }) {
+  return (
+    <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
+      <Empty className='p-4 md:p-4' role='alert'>
+        <EmptyDescription>{t('clock.attendanceUnavailable')}</EmptyDescription>
+      </Empty>
+    </section>
+  )
+}
+
+type TeamRowListProps = {
+  rows: readonly TeamAttendanceRow[]
+  loading: boolean
+  timezone: string
+  selectedEmployeeId: string
+  onSelect: TeamAttendanceOverviewProps['onSelectEmployee']
+  t: TFunction<'hr'>
+}
+
+function TeamRowList({ rows, loading, timezone, selectedEmployeeId, onSelect, t }: TeamRowListProps) {
+  if (loading) return <Skeleton className='h-24 w-full' />
+  if (rows.length === 0) {
+    return (
+      <Empty className='p-4 md:p-4'>
+        <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
+    <ul className='space-y-2'>
+      {rows.map((row) => (
+        <TeamRow key={row.employeeId} row={row} timezone={timezone} selected={row.employeeId === selectedEmployeeId} onSelect={onSelect} t={t} />
+      ))}
+    </ul>
+  )
 }
 
 /** One row per active employee for the chosen day; a click selects the employee for punching and details. */
@@ -149,44 +180,33 @@ export function TeamAttendanceOverview({
   const { t } = useTranslation('hr')
   const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
   const { data: leave = [] } = useTeamLeave(day, day)
-  const nowMs = useMinuteClock()
+  const { totals, isLoading: totalsLoading, error: totalsError } = useTeamDayTotals(day, today)
 
   const employees = useMemo(
     () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
     [employeeNames],
   )
   const rows = useMemo(
-    () => buildTeamAttendanceRows(employees, events, leave, day, day === today ? nowMs : null),
-    [day, employees, events, leave, nowMs, today],
+    () => buildTeamAttendanceRows(employees, events, leave, day, totals),
+    [day, employees, events, leave, totals],
   )
   const visibleRows = rows.filter((row) => matchesFilter(row, filter))
 
   // The alert above explains the failure; rows built from no data would invent "not clocked in".
   if (hasError) return null
+  if (totalsError) return <TeamUnavailable t={t} />
 
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
       <FilterBar value={filter} onChange={setFilter} t={t} />
-      {isLoading ? (
-        <Skeleton className='h-24 w-full' />
-      ) : visibleRows.length === 0 ? (
-        <Empty className='p-4 md:p-4'>
-          <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
-        </Empty>
-      ) : (
-        <ul className='space-y-2'>
-          {visibleRows.map((row) => (
-            <TeamRow
-              key={row.employeeId}
-              row={row}
-              timezone={timezone}
-              selected={row.employeeId === selectedEmployeeId}
-              onSelect={onSelectEmployee}
-              t={t}
-            />
-          ))}
-        </ul>
-      )}
+      <TeamRowList
+        rows={visibleRows}
+        loading={isLoading || totalsLoading}
+        timezone={timezone}
+        selectedEmployeeId={selectedEmployeeId}
+        onSelect={onSelectEmployee}
+        t={t}
+      />
     </section>
   )
 }

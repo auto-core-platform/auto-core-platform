@@ -18,6 +18,7 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import { LineTaxRatesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
@@ -88,7 +89,7 @@ export interface TaskListProps {
   onToggleTask: (taskId: string, checked: boolean) => void
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
-  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
+  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
   onTaskMechanicNotesChange: (taskId: string, notes: string) => void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
@@ -144,7 +145,9 @@ export function TaskList({
         onSavePriority={onSavePriority}
       />
       {estimate}
-      <RepairTasksCard {...sections} actions={actions} />
+      <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
+        <RepairTasksCard {...sections} actions={actions} />
+      </LineTaxRatesContext.Provider>
       {afterTasks}
     </>
   )
@@ -607,12 +610,20 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     description: item.description,
     requestedText: item.requestedText ?? null,
     qty: item.qty,
+    stagedQty: item.stagedQty,
+    consumedQty: item.consumedQty,
+    returnLocationId: item.returnLocationId,
+    returnLocationLabel: item.returnLocationLabel,
+    onOrderQty: item.onOrderQty,
     unitPrice: item.unitPrice,
     laborOperationId: item.laborOperationId,
     standardAw: item.standardAw ?? null,
+    standardTimeSource: item.standardTimeSource ?? null,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    taxRate: item.taxRate,
+    taxReason: item.taxReason,
     partExecutionStatus: item.partExecutionStatus ?? null,
     blocksCompletion: item.blocksCompletion === true,
   }))
@@ -622,7 +633,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
   workshopOrderId: string
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
-  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[]) => void
+  onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
   onTaskMechanicNotesChange: (taskId: string, notes: string) => void
 }
 
@@ -669,7 +680,7 @@ function TaskRowDetails({
         taskId={task.id}
         lineItems={lineItems}
         readOnly={isLocked}
-        onLineItemsChange={(items) => onTaskLineItemsChange(task.id, items)}
+        onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
       />
       <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
 

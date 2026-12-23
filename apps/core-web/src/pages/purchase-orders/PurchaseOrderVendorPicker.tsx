@@ -5,8 +5,10 @@ import type { Brand, Vendor } from '@/api/types'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { readRecentVendorIds } from './recent-vendors'
+import { useVendorHighlight } from './useVendorHighlight'
 
 const ALL_BRANDS = 'all'
+const RECENT_PREFIX = 'recent-'
 
 /** Substring match (case-insensitive) on name, account number and brands; the cmdk default scoring is fuzzy. */
 function vendorSearchFilter(_value: string, search: string, keywords: string[] = []): number {
@@ -112,6 +114,14 @@ export function PurchaseOrderVendorPicker({
     [recentIds, visible],
   )
 
+  // One row carries the highlight: the "recently used" one if the vendor is listed twice.
+  const selectedRow = recent.some((vendor) => vendor.id === selectedVendorId) ? `${RECENT_PREFIX}${selectedVendorId}` : selectedVendorId
+  const { search, setSearch, highlighted, onHighlight, listRef, onKeyDown } = useVendorHighlight(
+    selectedRow,
+    Boolean(selectedVendorId),
+    brandFilter,
+  )
+
   if (vendors.length === 0) {
     return <p className="text-muted-foreground">{t('purchaseOrders.create.noVendors')}</p>
   }
@@ -119,18 +129,20 @@ export function PurchaseOrderVendorPicker({
   return (
     <div className="space-y-3">
       <BrandFilter brands={brands} value={brandFilter} onChange={setBrandFilter} />
-      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} filter={vendorSearchFilter} aria-disabled={disabled}>
+      <Command className="rounded-md border" label={t('purchaseOrders.create.searchLabel')} filter={vendorSearchFilter} value={highlighted} onValueChange={onHighlight} onKeyDown={onKeyDown} aria-disabled={disabled}>
         <CommandInput
           ref={searchRef}
+          value={search}
+          onValueChange={setSearch}
           aria-label={t('purchaseOrders.create.searchLabel')}
           placeholder={t('purchaseOrders.create.searchPlaceholder')}
         />
-        <CommandList className="max-h-[50vh]" label={t('purchaseOrders.create.listLabel')}>
+        <CommandList ref={listRef} className="max-h-[50vh]" label={t('purchaseOrders.create.listLabel')}>
           <CommandEmpty>{t('purchaseOrders.create.noMatch')}</CommandEmpty>
           {recent.length > 0 && (
             <CommandGroup heading={t('purchaseOrders.create.recent')}>
               {recent.map((vendor) => (
-                <VendorRow key={vendor.id} vendor={vendor} prefix="recent-" selected={vendor.id === selectedVendorId} onPick={onPick} />
+                <VendorRow key={vendor.id} vendor={vendor} prefix={RECENT_PREFIX} selected={vendor.id === selectedVendorId} onPick={onPick} />
               ))}
             </CommandGroup>
           )}

@@ -7,8 +7,8 @@ import { useAccess } from '@/access/use-access'
 import {
   useInventoryCount,
   useInventoryCountAction,
+  useReadInventoryCountStatus,
   useRequestInventoryRecount,
-  useWriteInventoryCountEntry,
   type InventoryCount,
 } from '@/api/inventory-counts'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -26,11 +26,13 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
-import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, unfinishedCounters, type LineFilter } from './inventory-count-logic'
+import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, uncountedStagedLines, unfinishedCounters, type LineFilter } from './inventory-count-logic'
 import { exportInventoryProtocol } from './inventory-count-export'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountFinish } from './InventoryCountFinish'
+import { InventoryCountEntryQueueNotice } from './InventoryCountEntryQueueNotice'
+import { useInventoryCountEntryQueue } from './use-inventory-count-entry-queue'
 import { InventoryCountHistory } from './InventoryCountHistory'
 import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
@@ -118,13 +120,13 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
   const { t } = useTranslation('inventory')
   const access = useAccess()
   const canEnter = canEnterCounts(count.status, access)
-  const write = useWriteInventoryCountEntry(count.id)
+  const queue = useInventoryCountEntryQueue(count.id)
   const recount = useRequestInventoryRecount(count.id)
   const { mutateAsync: requestRecount } = recount
   const onRequestRecount = useCallback((lineIds: string[]) => requestRecount(lineIds), [requestRecount])
   const stableCount = useMemo(
-    () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
-    [count.id, count.status, count.countNumber],
+    () => ({ id: count.id, status: count.status, countNumber: count.countNumber, openedAt: count.openedAt }),
+    [count.id, count.status, count.countNumber, count.openedAt],
   )
   return (
     <InventoryCountAddLineProvider count={count}>
@@ -139,6 +141,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
         ) : null}
       </CardHeader>
       <CardContent className="space-y-3">
+        <InventoryCountEntryQueueNotice countId={count.id} items={queue.items} offline={queue.offline} onDiscard={queue.discard} />
         <LinesNotice count={count} canEnter={canEnter} />
         {count.lines.length > 0 ? (
           <InventoryCountLines
@@ -151,8 +154,10 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
               canRequestRecount: count.status === 'COMPLETED' && can(access, 'stock.adjust'),
               onRequestRecount,
               canEnter,
-              isWriting: write.isPending || recount.isPending,
-              onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
+              isWriting: recount.isPending,
+              queued: queue.items,
+              onEnter: (line, quantity, sessionCountedAt) =>
+                queue.submit({ lineId: line.id, sku: line.sku, locationCode: line.locationCode, quantity, sessionCountedAt }),
             }}
           />
         ) : null}
@@ -199,7 +204,8 @@ export default function InventoryCountDetail() {
     void ensureNamespaceLoaded('inventory')
   }, [])
   const { id = '' } = useParams<{ id: string }>()
-  const { data: count, isLoading, error } = useInventoryCount(id)
+  const { data: count, isLoading } = useInventoryCount(id)
+  const readStatus = useReadInventoryCountStatus(id)
   useDocumentTitle(count?.countNumber)
   const dialogs = useDetailDialogs()
   const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
@@ -211,7 +217,8 @@ export default function InventoryCountDetail() {
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
   if (isLoading) return <DetailSkeleton label={t('inventoryCounts.detail.loading')} />
-  if (error || !count) {
+  // A failed refetch (Wi-Fi gap) keeps the cached count on screen, with its waiting quantities (AUT-3167).
+  if (!count) {
     return (
       <Empty>
         <EmptyDescription>{t('inventoryCounts.detail.notFound')}</EmptyDescription>
@@ -228,6 +235,7 @@ export default function InventoryCountDetail() {
       <InventoryCountCompleteDialog
         uncounted={uncountedLineCount(count.lines)}
         total={count.lines.length}
+        skippedStaged={uncountedStagedLines(count.lines)}
         unfinished={unfinishedCounters(count).map((counter) => counter.name ?? t('inventoryCounts.detail.unknownCounter'))}
         open={dialogs.completeOpen}
         onOpenChange={dialogs.setCompleteOpen}
@@ -236,7 +244,7 @@ export default function InventoryCountDetail() {
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRequestRecount={recount.mutateAsync} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
       <InventoryCountPrintSheet count={count} />
     </div>
   )

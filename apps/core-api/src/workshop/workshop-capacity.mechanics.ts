@@ -1,4 +1,5 @@
-import { Prisma } from '@prisma/client';
+import { LeaveDayPart, Prisma } from '@prisma/client';
+import { combinedDayPart } from '../hr/hr-attendance-leave.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import type { WorkshopCapacityMechanicDto } from './dto/workshop-capacity.dto.js';
 import {
@@ -37,7 +38,7 @@ export type CapacityMechanicInput = {
   /** False for a deactivated mechanic (kept for orders, never counted as staff). */
   isActive?: boolean;
   /** Booked leave as inclusive ISO date ranges. */
-  leaves: { startOn: string; endOn: string }[];
+  leaves: { startOn: string; endOn: string; dayPart?: LeaveDayPart }[];
 };
 
 /** The version in force on `date`: the latest one that started on or before it. */
@@ -98,15 +99,34 @@ export function mechanicDayCapacity(
   return Prisma.Decimal.min(hours, open);
 }
 
-function isAway(mechanic: CapacityMechanicInput, date: string): boolean {
-  return mechanic.leaves.some(
-    (leave) => leave.startOn <= date && date <= leave.endOn,
-  );
+function effectiveLeaveDayPart(
+  mechanic: CapacityMechanicInput,
+  date: string,
+): LeaveDayPart | null {
+  const matching = mechanic.leaves
+    .filter((leave) => leave.startOn <= date && date <= leave.endOn)
+    .map((leave, index) => ({
+      id: `${mechanic.id}-${index}`,
+      dayPart: leave.dayPart ?? LeaveDayPart.FULL,
+    }));
+  return combinedDayPart(matching);
+}
+
+function leaveAdjustedCapacity(
+  mechanic: CapacityMechanicInput,
+  day: CapacityDayInput,
+  siteId: string,
+  dayPart: LeaveDayPart | null,
+): Prisma.Decimal {
+  if (dayPart === LeaveDayPart.FULL) return ZERO;
+  const full = mechanicDayCapacity(mechanic, day, siteId);
+  return dayPart === null ? full : full.div(2);
 }
 
 /**
  * Mechanics as rows, days as columns: booked hours against the hours the work
- * schedule offers, with booked leave as absence (zero capacity).
+ * schedule offers, with booked leave as absence (zero capacity for full day,
+ * half capacity for morning/afternoon).
  */
 export function buildCapacityMechanics(input: {
   mechanics: CapacityMechanicInput[];
@@ -118,13 +138,11 @@ export function buildCapacityMechanics(input: {
     id: mechanic.id,
     name: mechanic.name,
     days: input.days.map((day) => {
-      const away = isAway(mechanic, day.date);
+      const dayPart = effectiveLeaveDayPart(mechanic, day.date);
       return {
         ...buildCapacityCell({
           date: day.date,
-          capacity: away
-            ? ZERO
-            : mechanicDayCapacity(mechanic, day, input.siteId),
+          capacity: leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
           orders: input.orders
             .filter(
               (order) =>
@@ -133,7 +151,8 @@ export function buildCapacityMechanics(input: {
             )
             .sort(compareOrders),
         }),
-        absence: away ? ('LEAVE' as const) : null,
+        absence: dayPart !== null ? ('LEAVE' as const) : null,
+        absenceDayPart: dayPart,
       };
     }),
   }));
@@ -142,7 +161,8 @@ export function buildCapacityMechanics(input: {
 /**
  * Staffing per day for the day header and the pooled figures: the roster is the
  * active mechanics of the site; leave and days off remove them from the present
- * ones. Undefined without a roster, so sites without mechanics keep the bay window.
+ * ones (half-day leave halves their hours). Undefined without a roster, so sites
+ * without mechanics keep the bay window.
  */
 export function buildCapacityStaffing(input: {
   mechanics: CapacityMechanicInput[];
@@ -160,10 +180,21 @@ export function buildCapacityStaffing(input: {
       const roster = staff.filter((mechanic) =>
         worksAtSiteOn(mechanic.schedules, day.date, input.siteId),
       );
-      const away = roster.filter((mechanic) => isAway(mechanic, day.date));
-      const hours = roster
-        .filter((mechanic) => !away.includes(mechanic))
-        .map((mechanic) => mechanicDayCapacity(mechanic, day, input.siteId));
+      const rosterWithLeave = roster.map((mechanic) => ({
+        mechanic,
+        dayPart: effectiveLeaveDayPart(mechanic, day.date),
+      }));
+      const absent = rosterWithLeave.filter(
+        (
+          entry,
+        ): entry is {
+          mechanic: CapacityMechanicInput;
+          dayPart: LeaveDayPart;
+        } => entry.dayPart !== null,
+      );
+      const hours = rosterWithLeave.map(({ mechanic, dayPart }) =>
+        leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
+      );
       return [
         day.date,
         {
@@ -171,7 +202,11 @@ export function buildCapacityStaffing(input: {
           mechanicCount: roster.length,
           presentMechanicCount: hours.filter((value) => value.greaterThan(ZERO))
             .length,
-          absentMechanicNames: away.map((mechanic) => mechanic.name),
+          absentMechanicNames: absent.map((entry) => entry.mechanic.name),
+          absentMechanics: absent.map((entry) => ({
+            name: entry.mechanic.name,
+            dayPart: entry.dayPart,
+          })),
         },
       ];
     }),

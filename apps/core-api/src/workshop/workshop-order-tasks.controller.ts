@@ -31,6 +31,7 @@ import {
   PickWorkshopPartsDto,
   PickWorkshopPartsResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
+  ReturnStagedPartLineDto,
   UpdateWorkshopInspectionDto,
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
@@ -190,6 +191,26 @@ export class WorkshopOrderTasksController {
     this.logAction('undoIssuePartLine');
     await this.partLineActions.undoIssue(orderId, taskId, lineId);
     return { id: lineId };
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/return-staged')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_returnStagedPartLine',
+    summary:
+      'Return full or partial staged quantity of a part line back to a storage bin',
+  })
+  @ApiOkResponse({
+    description: 'The staged quantity was returned to stock.',
+  })
+  returnStagedPartLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ReturnStagedPartLineDto,
+  ) {
+    this.logAction('returnStagedPartLine');
+    return this.partLineActions.returnStaged(orderId, taskId, lineId, dto);
   }
 
   @Get('pick-shortages')

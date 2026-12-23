@@ -78,6 +78,7 @@ describe('CustomFieldsGdprService', () => {
           },
         ]),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -205,6 +206,14 @@ describe('CustomFieldsGdprService', () => {
     expect(pkg.contact_points).toHaveLength(1);
     expect(pkg.consent_events).toHaveLength(1);
     expect(pkg.sales_orders).toHaveLength(1);
+    expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          cancel_reason: true,
+          cancelled_at: true,
+        }),
+      }),
+    );
     expect(pkg.workshop_orders).toHaveLength(1);
     expect(pkg.invoices).toHaveLength(1);
     expect(pkg.customer_notes).toHaveLength(1);
@@ -260,6 +269,7 @@ describe('CustomFieldsGdprService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -279,6 +289,13 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      loanerBooking: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      loanerVehicleDamage: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = {
@@ -311,7 +328,7 @@ describe('CustomFieldsGdprService', () => {
     );
     expect(prisma.importJob.findMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, entity_type: 'CUSTOMER' },
-      select: { id: true },
+      select: { id: true, source_system: true },
     });
     expect(prisma.customer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -367,6 +384,7 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn(),
       },
       vehicle: { updateMany: jest.fn() },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
@@ -413,6 +431,7 @@ describe('CustomFieldsGdprService', () => {
       },
       importJob: { findMany: jest.fn().mockResolvedValue([]) },
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {

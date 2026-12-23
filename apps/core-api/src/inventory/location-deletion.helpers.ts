@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { parseSourceBins } from '../stock-transfer/stock-transfer-source-bins.js';
 import type { LocationScope } from './location-hierarchy.helpers.js';
 
 export type BasicLocationForDeletion = {
@@ -16,11 +17,13 @@ export type BasicLocationForDeletion = {
 
 export type TransferLineForOutstandingCheck = {
   source_location_id: string | null;
+  source_bins?: unknown;
   dest_location_id: string | null;
   approved_qty: Prisma.Decimal;
   shipped_qty: Prisma.Decimal;
   received_qty: Prisma.Decimal;
   returned_qty: Prisma.Decimal;
+  returning_qty: Prisma.Decimal;
 };
 
 export function assertCanDeleteLocationBasic(
@@ -72,13 +75,22 @@ export function hasOutstandingTransferQty(
     const outstanding = line.shipped_qty.minus(
       line.received_qty.plus(line.returned_qty),
     );
-    if (line.source_location_id === locationId) {
+    if (
+      line.source_location_id === locationId ||
+      parseSourceBins(line.source_bins).some(
+        (share) => share.locationId === locationId,
+      )
+    ) {
       // Frozen future pick or remaining in-transit qty from this bin.
       if (line.approved_qty.gt(0) || outstanding.gt(0)) {
         return true;
       }
     }
-    if (line.dest_location_id === locationId && outstanding.gt(0)) {
+    // AUT-3543: goods on the way back will not arrive in the destination bin.
+    if (
+      line.dest_location_id === locationId &&
+      outstanding.gt(line.returning_qty)
+    ) {
       return true;
     }
     return false;
@@ -97,16 +109,23 @@ export async function assertNoOutstandingStockTransfers(
       transfer: { status: { in: ['REQUESTED', 'APPROVED', 'SHIPPED'] } },
       OR: [
         { from_site_id: siteId, source_location_id: locationId },
+        // AUT-3547: a further bin of a split line can still get a return.
+        {
+          from_site_id: siteId,
+          source_bins: { array_contains: [{ locationId }] },
+        },
         { to_site_id: siteId, dest_location_id: locationId },
       ],
     },
     select: {
       source_location_id: true,
+      source_bins: true,
       dest_location_id: true,
       approved_qty: true,
       shipped_qty: true,
       received_qty: true,
       returned_qty: true,
+      returning_qty: true,
     },
   });
 

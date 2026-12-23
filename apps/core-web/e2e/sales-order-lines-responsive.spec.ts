@@ -54,7 +54,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
       await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
 
-      await expect(page.locator('#line-0-price')).toHaveValue('67')
+      await expect(page.locator('#line-0-price')).toHaveValue('67,00')
       // AUT-1636: description is the name only; the part number shows once, on its own line.
       await expect(page.locator('#line-0-description')).toHaveValue('Ölfilter Mahle Modell 7')
       await expect(page.getByTestId('sales-order-line-sku-0')).toHaveText('OF-1007-MAH')

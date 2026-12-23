@@ -1608,22 +1608,50 @@ describe('invoice and part providers', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('matches phone- or VIN-shaped scanner input by EAN/OEM only (exact tier)', async () => {
+  it('matches VIN-shaped scanner input by EAN/OEM only (exact tier)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
     );
-    await part.search(ctx('04009026100071'));
     await part.search(ctx('WVWZZZ1KZAW123456'));
-    expect(findMany).toHaveBeenCalledTimes(2);
-    for (const [args] of findMany.mock.calls) {
-      expect(args.where.OR).toEqual(
-        expect.arrayContaining([{ ean: expect.any(String) }]),
-      );
-      expect(args.where.tenant_id).toBe('tenant-a');
-    }
+    expect(findMany).toHaveBeenCalledTimes(1);
+    const [args] = findMany.mock.calls[0];
+    expect(args.where.OR).toEqual(
+      expect.arrayContaining([{ ean: expect.any(String) }]),
+    );
+    expect(args.where.tenant_id).toBe('tenant-a');
   });
+
+  it.each(['0 986 494 123', '0986494123', '0986-494-123', '04009026100071'])(
+    'matches phone-shaped input %p on SKU, sku_search and EAN/OEM with tenant scope',
+    async (input) => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      const part = provider(
+        createSearchProviders({ catalogItem: { findMany } } as never),
+        'part',
+      );
+      await part.search(ctx(input));
+      expect(findMany).toHaveBeenCalledTimes(3);
+      const exactWhere = findMany.mock.calls[0][0].where;
+      expect(exactWhere.tenant_id).toBe('tenant-a');
+      expect(exactWhere.OR).toEqual(
+        expect.arrayContaining([
+          { sku: { equals: input, mode: 'insensitive' } },
+          {
+            sku_search: {
+              equals: input.replace(/[^A-Za-z0-9]/g, ''),
+              mode: 'insensitive',
+            },
+          },
+          { ean: input },
+        ]),
+      );
+      for (const [args] of findMany.mock.calls) {
+        expect(args.where.tenant_id).toBe('tenant-a');
+      }
+    },
+  );
 
   it('matches a part SKU on its separator-free form and keeps the tenant scope', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -1726,7 +1754,7 @@ describe('invoice and part providers', () => {
       expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-a',
         site_id: 'site-a',
-        location: { type: { notIn: ['staging_tote', 'in_transit'] } },
+        location: { type: { notIn: ['staging_tote', 'in_transit', 'blocked'] } },
       });
     });
 

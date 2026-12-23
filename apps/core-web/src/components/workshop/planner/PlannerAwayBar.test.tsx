@@ -15,9 +15,26 @@ describe('PlannerAwayBar', () => {
   it('shows the away name per day and toggles the affected filter', () => {
     const toggle = vi.fn()
     render(
-      <PlannerAwayBar days={[{ date: '2026-08-21', names: ['Florian Brandl'] }]} timezone="Europe/Vienna" affectedCount={3} onlyAffected={false} onToggleOnlyAffected={toggle} />,
+      <PlannerAwayBar
+        days={[
+          {
+            date: '2026-08-21',
+            names: ['Florian Brandl', 'Lukas Hofer'],
+            entries: [
+              { name: 'Florian Brandl', dayPart: 'FULL' },
+              { name: 'Lukas Hofer', dayPart: 'MORNING' },
+            ],
+          },
+        ]}
+        timezone="Europe/Vienna"
+        affectedCount={3}
+        onlyAffected={false}
+        onToggleOnlyAffected={toggle}
+      />,
     )
-    expect(screen.getByTestId('planner-away-2026-08-21').textContent).toContain('Florian Brandl')
+    const text = screen.getByTestId('planner-away-2026-08-21').textContent
+    expect(text).toContain('Florian Brandl')
+    expect(text).toMatch(/Lukas Hofer \((Vormittag|Morning)\)/)
     fireEvent.click(screen.getByTestId('planner-away-filter'))
     expect(toggle).toHaveBeenCalledTimes(1)
   })

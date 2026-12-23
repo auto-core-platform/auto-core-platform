@@ -217,6 +217,8 @@ export function useEmployeeTableActions({
         hiredOn?: string | null
         annualLeaveMinutes?: number
         userId?: string | null
+        lockLogin?: boolean
+        unlockLogin?: boolean
       },
       successMessage: string,
       fallbackMessage: string,
@@ -267,13 +269,14 @@ export function useEmployeeTableActions({
 
   /** Reactivates and gives the handed-over orders back; the toast names what stayed with the new mechanic. */
   const undoDeactivation = React.useCallback(
-    async (id: string, handedOver: string[], from: string | null, fromName?: string) => {
+    async (id: string, handedOver: string[], from: string | null, fromName?: string, unlockLogin?: boolean) => {
       try {
         const updated = await updateMutation.mutateAsync({
           id,
           data: {
             isActive: true,
             ...(handedOver.length > 0 && { restoreOrderIds: handedOver, restoreFromMechanicId: from }),
+            ...(unlockLogin && { unlockLogin: true }),
           },
         })
         toast.success(undoSuccessMessage(handedOver.length, updated.restoredOrderCount ?? 0, fromName))
@@ -285,12 +288,16 @@ export function useEmployeeTableActions({
   )
 
   const handleDeactivate = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string) => {
+    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string, lockLogin?: boolean) => {
       let handedOver: string[] = []
       try {
         const updated = await updateMutation.mutateAsync({
           id,
-          data: { isActive: false, ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }) },
+          data: {
+            isActive: false,
+            ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }),
+            ...(lockLogin !== undefined && { lockLogin }),
+          },
         })
         handedOver = updated.reassignedOrderIds ?? []
       } catch (error: unknown) {
@@ -301,7 +308,7 @@ export function useEmployeeTableActions({
         action: {
           label: hrT('employees.toast.undo'),
           onClick: () => {
-            void undoDeactivation(id, handedOver, reassignOpenOrdersTo ?? null, reassignToName)
+            void undoDeactivation(id, handedOver, reassignOpenOrdersTo ?? null, reassignToName, lockLogin)
           },
         },
       })
@@ -433,7 +440,7 @@ export function useEmployeeTableActions({
   const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
 
   const confirmDeactivate = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string) => {
+    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string, lockLogin?: boolean) => {
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
       if (rest && Object.keys(rest).length > 0) {
@@ -444,10 +451,47 @@ export function useEmployeeTableActions({
         }
         setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
       }
-      const done = await handleDeactivate(id, reassignOpenOrdersTo, reassignToName)
-      if (done) setSelectedEmployee((current) => (current?.id === id ? { ...current, isActive: false } : current))
+      const done = await handleDeactivate(id, reassignOpenOrdersTo, reassignToName, lockLogin)
+      if (done) {
+        setSelectedEmployee((current) =>
+          current?.id === id
+            ? { ...current, isActive: false, ...(lockLogin && { loginActive: false }) }
+            : current,
+        )
+      }
     },
     [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+  )
+
+  const confirmActivate = React.useCallback(
+    async (id: string, unlockLogin?: boolean) => {
+      const rest = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (rest && Object.keys(rest).length > 0) {
+        try {
+          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+        } catch {
+          return
+        }
+        setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
+      }
+      try {
+        await runUpdate(
+          id,
+          { isActive: true, ...(unlockLogin !== undefined && { unlockLogin }) },
+          hrT('employees.toast.activated'),
+          hrT('employees.toast.updateStatusFailed'),
+        )
+        setSelectedEmployee((current) =>
+          current?.id === id
+            ? { ...current, isActive: true, ...(unlockLogin && { loginActive: true }) }
+            : current,
+        )
+      } catch {
+        // runUpdate already toasted
+      }
+    },
+    [pendingMasterPatch, runUpdate, setSelectedEmployee],
   )
 
   const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
@@ -460,7 +504,11 @@ export function useEmployeeTableActions({
 
   /** Saves all changed master data fields (name, role, hire date, language, account) in one PATCH. */
   const handleSaveMaster = React.useCallback(
-    async (draft: MasterDraft, requestDeactivate?: (employee: Employee) => void): Promise<boolean> => {
+    async (
+      draft: MasterDraft,
+      requestDeactivate?: (employee: Employee) => void,
+      requestActivate?: (employee: Employee) => void,
+    ): Promise<boolean> => {
       if (!selectedEmployee) return false
       setAccountError(null)
       const plan = prepareMasterSave(draft, selectedEmployee)
@@ -475,6 +523,13 @@ export function useEmployeeTableActions({
         delete rest.isActive
         setPendingMasterPatch(rest)
         requestDeactivate(selectedEmployee)
+        return false
+      }
+      if (plan.patch.isActive === true && selectedEmployee.loginActive === false && requestActivate) {
+        const rest = { ...plan.patch }
+        delete rest.isActive
+        setPendingMasterPatch(rest)
+        requestActivate(selectedEmployee)
         return false
       }
       try {
@@ -510,6 +565,7 @@ export function useEmployeeTableActions({
     handleSaveAllowanceDays,
     handleSaveCarryover,
     confirmDeactivate,
+    confirmActivate,
     cancelDeactivate,
   }
 }

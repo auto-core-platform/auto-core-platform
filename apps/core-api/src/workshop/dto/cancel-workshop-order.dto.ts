@@ -1,0 +1,129 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+
+export class CancelWorkshopOrderReturnLocationDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  reservationId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  locationId!: string;
+}
+
+export class CancelWorkshopOrderDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Fallback return bin ID for staged parts when no per-reservation override is given.',
+  })
+  @IsOptional()
+  @IsUUID()
+  returnLocationId?: string;
+
+  @ApiPropertyOptional({
+    type: [CancelWorkshopOrderReturnLocationDto],
+    description: 'Per-reservation return bin overrides for staged parts.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CancelWorkshopOrderReturnLocationDto)
+  returnLocations?: CancelWorkshopOrderReturnLocationDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  notifyCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Staff message added to the cancellation email.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  customerMessage?: string;
+}
+
+export class CancelWorkshopOrderPreviewLocationDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class CancelWorkshopOrderPreviewItemDto {
+  @ApiProperty()
+  reservationId!: string;
+
+  @ApiProperty()
+  lineItemId!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  itemNo!: string | null;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty()
+  quantity!: number;
+
+  @ApiProperty({ nullable: true, type: String })
+  unit!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderPreviewLocationDto,
+  })
+  originLocation!: CancelWorkshopOrderPreviewLocationDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderPreviewLocationDto,
+  })
+  defaultLocation!: CancelWorkshopOrderPreviewLocationDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderPreviewLocationDto,
+  })
+  resolvedLocation!: CancelWorkshopOrderPreviewLocationDto | null;
+
+  @ApiProperty({ enum: ['origin', 'default', 'none'] })
+  resolutionSource!: 'origin' | 'default' | 'none';
+}
+
+export class CancelWorkshopOrderCustomerNoticeDto {
+  @ApiProperty({ description: 'Address the confirmation was sent to.' })
+  email!: string;
+}
+
+export class CancelWorkshopOrderPreviewResponseDto {
+  @ApiProperty({ type: [CancelWorkshopOrderPreviewItemDto] })
+  stagedParts!: CancelWorkshopOrderPreviewItemDto[];
+
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderCustomerNoticeDto,
+    description:
+      'Set when the order has a confirmed online booking and a future appointment.',
+  })
+  customerNotice!: CancelWorkshopOrderCustomerNoticeDto | null;
+}

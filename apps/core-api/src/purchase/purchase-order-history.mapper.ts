@@ -14,6 +14,7 @@ export type PurchaseOrderAuditRow = {
   before: unknown;
   after: unknown;
   diff: unknown;
+  request_id?: string | null;
 };
 
 type Draft = Pick<
@@ -52,6 +53,43 @@ function fieldChange(
   return before === after ? null : { before, after };
 }
 
+const RECEIPT_CORRECTIONS: [string, PurchaseOrderHistoryEventType][] = [
+  ['receipt_delivery_note_number', 'RECEIPT_DELIVERY_NOTE_CORRECTED'],
+  ['receipt_received_on', 'RECEIPT_DATE_CORRECTED'],
+  ['receipt_note', 'RECEIPT_NOTE_CORRECTED'],
+];
+
+const textOrNull = (value: unknown): string | null =>
+  typeof value === 'string' ? value : null;
+
+function receiptCorrectionDrafts(diff: Record<string, unknown>): Draft[] {
+  return RECEIPT_CORRECTIONS.filter(([field]) => field in diff).map(
+    ([field, type]) => {
+      const change = asRecord(diff[field]);
+      return {
+        type,
+        from: textOrNull(change.before),
+        to: textOrNull(change.after),
+        itemId: null,
+      };
+    },
+  );
+}
+
+/** Reversal reason by request: the line rows of the same request carry the quantities and get the reason. */
+function reversalReasons(
+  rows: readonly PurchaseOrderAuditRow[],
+): Map<string, string> {
+  const reasons = new Map<string, string>();
+  for (const row of rows) {
+    const reason = textOrNull(
+      asRecord(asRecord(row.diff).receipt_reversal_reason).after,
+    );
+    if (row.request_id && reason) reasons.set(row.request_id, reason);
+  }
+  return reasons;
+}
+
 function orderDrafts(row: PurchaseOrderAuditRow): Draft[] {
   if (row.action === 'CREATE') {
     return [{ type: 'ORDER_CREATED', from: null, to: null, itemId: null }];
@@ -73,7 +111,7 @@ function orderDrafts(row: PurchaseOrderAuditRow): Draft[] {
   }
   return status.before === 'DRAFT' && status.after === 'SENT'
     ? [{ type: 'ORDER_SENT', from: null, to: null, itemId: null }]
-    : [];
+    : receiptCorrectionDrafts(diff);
 }
 
 function receiptDraft(row: PurchaseOrderAuditRow): Draft[] {
@@ -172,13 +210,17 @@ export function mapPurchaseOrderHistory(
   actorNames: ReadonlyMap<string, string> = new Map(),
   sentAt: Date | null = null,
 ): PurchaseOrderHistoryEventDto[] {
+  const reasons = reversalReasons(rows);
   return rows.flatMap((row) => {
     const drafts =
       row.entity_type === 'PurchaseOrder' ? orderDrafts(row) : itemDrafts(row);
+    const reversalReason = reasons.get(row.request_id ?? '') ?? null;
     return drafts.map(({ reason, ...draft }, index) => ({
       id: `${row.id}:${index}`,
       ...draft,
-      reason: reason ?? null,
+      reason:
+        reason ??
+        (draft.type === 'GOODS_RECEIPT_REVERSED' ? reversalReason : null),
       afterSent: isChangedAfterSend(draft.type, row.occurred_at, sentAt),
       occurredAt: row.occurred_at.toISOString(),
       actor: toActor(row, actorNames),

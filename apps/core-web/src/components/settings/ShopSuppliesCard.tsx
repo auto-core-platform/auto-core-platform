@@ -28,30 +28,33 @@ export function ShopSuppliesCard({
   entity: LegalEntityRecord
   onSaved: (entity: LegalEntityRecord) => void
 }) {
-  const { t } = useTranslation('settings')
+  const { t, i18n } = useTranslation('settings')
+  const language = i18n.language
   const updateMutation = useUpdateLegalEntity()
-  const [form, setForm] = React.useState<ShopSuppliesForm>(() => toShopSuppliesForm(entity))
-  const [touched, setTouched] = React.useState(false)
+  // Only user edits are state: untouched fields follow the stored values and the UI language.
+  const [draft, setDraft] = React.useState<ShopSuppliesForm | null>(null)
+  const form = draft ?? toShopSuppliesForm(entity, language)
+  const touched = draft !== null
 
   React.useEffect(() => {
-    setForm(toShopSuppliesForm(entity))
-    setTouched(false)
+    setDraft(null)
   }, [entity])
 
-  const errors = validateShopSupplies(form)
+  const errors = validateShopSupplies(form, language)
   const hasErrors = Boolean(errors.percent || errors.capNet)
+  // Nothing is flagged before the first edit.
+  const shown = touched ? errors : {}
   const update = <K extends keyof ShopSuppliesForm>(key: K, value: ShopSuppliesForm[K]) => {
-    setTouched(true)
-    setForm((current) => ({ ...current, [key]: value }))
+    setDraft({ ...form, [key]: value })
   }
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (hasErrors) return
     try {
-      const updated = await updateMutation.mutateAsync(buildShopSuppliesPayload(entity.id, form))
+      const updated = await updateMutation.mutateAsync(buildShopSuppliesPayload(entity.id, form, language))
       onSaved(updated)
-      setTouched(false)
+      setDraft(null)
       toast.success(t('legalEntities.shopSupplies.saved'))
     } catch (error) {
       toast.error(getErrorMessage(error, t('legalEntities.shopSupplies.saveFailed')))
@@ -85,13 +88,13 @@ export function ShopSuppliesCard({
             id="shop-supplies-percent"
             inputMode="decimal"
             value={form.percent}
-            aria-invalid={Boolean(errors.percent) && touched}
-            aria-describedby={errors.percent && touched ? 'shop-supplies-percent-error' : undefined}
+            aria-invalid={Boolean(shown.percent)}
+            aria-describedby={shown.percent ? 'shop-supplies-percent-error' : undefined}
             onChange={(event) => update('percent', event.target.value)}
           />
-          {errors.percent && touched ? (
+          {shown.percent ? (
             <p id="shop-supplies-percent-error" className="text-sm text-destructive">
-              {t(`legalEntities.shopSupplies.errors.percent.${errors.percent}`)}
+              {t(`legalEntities.shopSupplies.errors.percent.${shown.percent}`)}
             </p>
           ) : null}
         </div>
@@ -116,11 +119,11 @@ export function ShopSuppliesCard({
             id="shop-supplies-cap"
             inputMode="decimal"
             value={form.capNet}
-            aria-invalid={Boolean(errors.capNet) && touched}
-            aria-describedby={errors.capNet && touched ? 'shop-supplies-cap-error' : undefined}
+            aria-invalid={Boolean(shown.capNet)}
+            aria-describedby={shown.capNet ? 'shop-supplies-cap-error' : undefined}
             onChange={(event) => update('capNet', event.target.value)}
           />
-          {errors.capNet && touched ? (
+          {shown.capNet ? (
             <p id="shop-supplies-cap-error" className="text-sm text-destructive">
               {t('legalEntities.shopSupplies.errors.capNet.range')}
             </p>

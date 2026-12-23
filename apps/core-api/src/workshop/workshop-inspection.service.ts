@@ -51,17 +51,21 @@ export class WorkshopInspectionService {
   }
 
   /**
-   * Mechanic read (AUT-2705): the caller has already passed the mechanic site guard (active membership at the order's
-   * site plus assignment), so the lookup is not tied to the session's active site.
+   * Mechanic read (AUT-2705, AUT-3191): the caller has already passed the mechanic site guard (active membership at
+   * the order's site plus assignment). `orderSiteId` is that order's site, not the session's active site.
    */
-  getTaskChecklistForMechanic(orderId: string, taskId: string) {
-    return this.findTaskChecklist(orderId, taskId, null);
+  getTaskChecklistForMechanic(
+    orderId: string,
+    taskId: string,
+    orderSiteId: string,
+  ) {
+    return this.findTaskChecklist(orderId, taskId, orderSiteId);
   }
 
   private async findTaskChecklist(
     orderId: string,
     taskId: string,
-    siteId: string | null,
+    siteId: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const inspection = await this.prisma.workshopInspection.findFirst({
@@ -69,7 +73,7 @@ export class WorkshopInspectionService {
         tenant_id: tenantId,
         workshop_order_id: orderId,
         workshop_task_id: taskId,
-        ...(siteId ? { workshop_order: { site_id: siteId } } : {}),
+        workshop_order: { site_id: siteId },
       },
       include: taskInspectionInclude,
     });
@@ -88,9 +92,8 @@ export class WorkshopInspectionService {
     dto: UpdateWorkshopInspectionDto,
   ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Updating task checklist');
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto, () =>
-      this.getTaskChecklist(orderId, taskId),
-    );
+    const siteId = await this.siteContext.getSiteId();
+    return this.applyTaskChecklistUpdate(orderId, taskId, dto, siteId);
   }
 
   /** Mechanic execution path (`/api/mechanic/tasks/:taskId/checklist`): TECH is allowed here. */
@@ -98,30 +101,30 @@ export class WorkshopInspectionService {
     orderId: string,
     taskId: string,
     dto: UpdateWorkshopInspectionDto,
+    orderSiteId: string,
   ) {
     assertWorkshopTaskExecutionRole(
       this.tenantContext,
       'Updating task checklist',
     );
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto, () =>
-      this.getTaskChecklistForMechanic(orderId, taskId),
-    );
+    return this.applyTaskChecklistUpdate(orderId, taskId, dto, orderSiteId);
   }
 
   private async applyTaskChecklistUpdate(
     orderId: string,
     taskId: string,
     dto: UpdateWorkshopInspectionDto,
-    load: () => ReturnType<WorkshopInspectionService['getTaskChecklist']>,
+    siteId: string,
   ) {
-    const inspection = await load();
+    const inspection = await this.findTaskChecklist(orderId, taskId, siteId);
     await this.applyInspectionItemUpdates(
       orderId,
       inspection.tenant_id,
       inspection.id,
       dto,
+      siteId,
     );
-    return load();
+    return this.findTaskChecklist(orderId, taskId, siteId);
   }
 
   async getOrderCheckInChecklist(
@@ -207,6 +210,7 @@ export class WorkshopInspectionService {
         inspection.tenant_id,
         inspection.id,
         dto,
+        siteId,
         tx,
       );
     });
@@ -249,6 +253,7 @@ export class WorkshopInspectionService {
     tenantId: string,
     inspectionId: string,
     dto: UpdateWorkshopInspectionDto,
+    siteId: string,
     prisma: PrismaService | Prisma.TransactionClient = this.prisma,
   ) {
     const itemIds = dto.items.map((item) => item.id);
@@ -267,13 +272,12 @@ export class WorkshopInspectionService {
       throw new BadRequestException('One or more checklist items are invalid.');
     }
 
-    const siteId = await this.siteContext.getSiteId();
     const runUpdates = async (tx: Prisma.TransactionClient) => {
-      const activeSiteOrder = await tx.workshopOrder.findFirst({
+      const siteOrder = await tx.workshopOrder.findFirst({
         where: { id: orderId, tenant_id: tenantId, site_id: siteId },
         select: { id: true },
       });
-      if (!activeSiteOrder) {
+      if (!siteOrder) {
         throw new NotFoundException(
           'Workshop order is outside the active site.',
         );

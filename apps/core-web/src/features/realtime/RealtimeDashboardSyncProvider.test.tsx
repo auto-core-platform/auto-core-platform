@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authSessionKeys } from "@/api/auth-session";
+import { subscribeTenantContextMismatch } from "@/api/tenant-write-context";
 import { clearLocalSiteSwitch, markLocalSiteSwitch } from "@/api/local-site-switch";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { customerKeys } from "@/api/customers";
@@ -273,6 +274,26 @@ describe("RealtimeDashboardSyncProvider", () => {
       },
       { timeout: 3_000 },
     );
+  });
+
+  it.each([
+    [AUTH_CLAIMS_UPDATED_EVENT, { reason: "membership-updated", activeTenantId: "tenant-a", timestamp: "t" }],
+    [SITE_CONTEXT_UPDATED_EVENT, { siteId: "site-1", switchedTenantId: "tenant-a", timestamp: "t" }],
+  ])("hands a tenant switch from %s to the shell and resets nothing itself (AUT-3221)", async (eventName, payload) => {
+    const queryClient = createQueryClient();
+    const clear = vi.spyOn(queryClient, "clear");
+    const listener = vi.fn();
+    const unsubscribe = subscribeTenantContextMismatch(listener);
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+    await waitFor(() => expect(mocks.io).toHaveBeenCalled());
+    await act(async () => {
+      mocks.socket.on.mock.calls.find(([name]) => name === eventName)?.[1](payload);
+    });
+
+    expect(listener).toHaveBeenCalledWith({ kind: "moved", activeTenantId: "tenant-a" });
+    expect(clear).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   it("refreshes claims and resets every cached query when auth claims change", async () => {

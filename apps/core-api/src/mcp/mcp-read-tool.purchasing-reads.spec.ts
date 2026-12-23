@@ -10,6 +10,7 @@ import {
 } from './mcp-tool-handler.spec.support.js';
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const ORDER_ID = '00000000-0000-4000-8000-0000000000e1';
 const VENDOR_ID = '00000000-0000-4000-8000-0000000000f1';
@@ -58,6 +59,7 @@ describe('McpToolHandlerService purchasing reads', () => {
       {} as unknown as McpWritePipelineService,
       unused,
       readTools,
+      passThroughCostVisibility,
     );
   });
 

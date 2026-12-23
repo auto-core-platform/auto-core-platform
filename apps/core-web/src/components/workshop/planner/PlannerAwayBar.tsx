@@ -23,14 +23,24 @@ export function PlannerAwayBar({ days, timezone, affectedCount, onlyAffected, on
       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/50 bg-card px-3 py-2 text-sm text-destructive"
     >
       <ul className="space-y-0.5">
-        {days.map((day) => (
-          <li key={day.date} data-testid={`planner-away-${day.date}`} className="flex items-center gap-2">
-            <UserX className="size-4 shrink-0" aria-hidden />
-            <span>
-              {formatDateLabel(day.date, timezone)}: {t('planner.grid.awayLabel')}: {day.names.join(', ')}
-            </span>
-          </li>
-        ))}
+        {days.map((day) => {
+          const labels =
+            day.entries && day.entries.length > 0
+              ? day.entries.map((entry) =>
+                  entry.dayPart === 'MORNING' || entry.dayPart === 'AFTERNOON'
+                    ? `${entry.name} (${t(`dayPart.${entry.dayPart}`)})`
+                    : entry.name,
+                )
+              : day.names
+          return (
+            <li key={day.date} data-testid={`planner-away-${day.date}`} className="flex items-center gap-2">
+              <UserX className="size-4 shrink-0" aria-hidden />
+              <span>
+                {formatDateLabel(day.date, timezone)}: {t('planner.grid.awayLabel')}: {labels.join(', ')}
+              </span>
+            </li>
+          )
+        })}
       </ul>
       {affectedCount > 0 && (
         <Button

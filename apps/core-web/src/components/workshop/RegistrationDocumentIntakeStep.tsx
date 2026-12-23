@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseOdometer } from '@/features/tyre-storage/odometer-input'
+import { isFuelLevelInRange } from '@/features/workshop/intake-form'
 import {
   useAbortRegistrationIntake,
   useApplyRegistrationIntake,
@@ -121,15 +122,19 @@ export function RegistrationDocumentIntakeStep({
           }}
           onStartCheckIn={async () => {
             const odometerValue = parseOdometer(odometer).value
-            const fuelValue = Number.parseInt(fuelLevel, 10)
-            if (odometerValue === undefined) {
+                        if (odometerValue === undefined) {
               toast.error(t('registrationIntake.toastOdometerRequired'))
+              return
+            }
+            // AUT-3920: an empty fuel level is asked for, never replaced by a made-up value.
+            if (!isFuelLevelInRange(fuelLevel)) {
+              toast.error(t('registrationIntake.toastFuelRequired'))
               return
             }
             const result = await createOrder.mutateAsync({
               id: intake.id,
               odometer: odometerValue,
-              fuelLevel: Number.isFinite(fuelValue) ? fuelValue : 50,
+              fuelLevel: Number(fuelLevel),
               notes: notes || undefined,
             })
             if (result.workshopOrderId) {

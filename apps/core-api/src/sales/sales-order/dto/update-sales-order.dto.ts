@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEnum,
+  IsISO8601,
   IsOptional,
   IsUUID,
   ValidateNested,
@@ -48,4 +49,13 @@ export class UpdateSalesOrderDto extends PartialType(
   @IsUUID()
   @IsOptional()
   expectedSiteId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE.',
+  })
+  @IsISO8601()
+  @IsOptional()
+  expectedUpdatedAt?: string;
 }

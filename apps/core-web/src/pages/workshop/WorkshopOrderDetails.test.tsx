@@ -277,6 +277,7 @@ function setupDefaultMocks(orderOverride?: unknown) {
   asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock());
   asMock(invoicesApi.useRegenerateDraftInvoice).mockReturnValue(createMutationMock());
   asMock(invoicesApi.useDiscardDraftInvoice).mockReturnValue(createMutationMock());
+  asMock(invoicesApi.useStartSupplementaryBilling).mockReturnValue(createMutationMock());
   asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(
     createMutationMock(),
   );
@@ -719,6 +720,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
@@ -758,6 +760,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenLastCalledWith({
           orderId: "order-1",
           mechanicId: "mech-1",
+          expectedMechanicId: null,
           handover: "ALL",
         });
       });
@@ -880,6 +883,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(assignBoardMutateAsync).toHaveBeenCalledWith({
           orderId: "order-1",
           mechanicId: null,
+          expectedMechanicId: "mech-1",
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianUnassigned);
@@ -1187,7 +1191,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getAllByText("75%")[0]).toBeInTheDocument();
     });
 
-    it("renders fallback dashes when odometer and fuel_level are missing", () => {
+    it("shows Nicht gesetzt when odometer and fuel_level are missing", () => {
       setupDefaultMocks({
         ...baseOrder,
         odometer: undefined,
@@ -1195,8 +1199,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const dashElements = screen.getAllByText(deCommon.placeholders.missing);
-      expect(dashElements.length).toBeGreaterThanOrEqual(2);
+      for (const field of ["odometer", "fuelLevel"]) {
+        expect(screen.getByTestId(`order-intake-value-${field}`)).toHaveTextContent("Nicht gesetzt");
+      }
     });
 
     it("renders VIN and plate as N/A when missing", () => {
@@ -1915,6 +1920,13 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
     });
 
+    it("opens the Nachberechnen confirmation for workOrder.supplementaryBilling", async () => {
+      setupDefaultMocks({ ...invoicedOrder, invoices: [{ id: "inv-1", invoice_number: "RE-2026-0001", status: "ISSUED" }] });
+      renderAt("?action=workOrder.supplementaryBilling");
+
+      expect(await screen.findByText(deWorkshop.billingNotice.supplementaryTitle)).toBeInTheDocument();
+    });
+
     // WHEN Cmd+K deletes a task THEN the page asks with its own delete confirmation, naming the task.
     it("opens the task delete confirmation for workOrder.deleteTask.<task>", () => {
       renderAt("?action=workOrder.deleteTask.task1");
@@ -1922,6 +1934,92 @@ describe("WorkshopOrderDetails Characterization", () => {
       const dialog = screen.getByRole("alertdialog");
       expect(within(dialog).getByText(deWorkshop.orderDetail.deleteTaskTitle)).toBeInTheDocument();
       expect(within(dialog).getByText(/Oil Change/)).toBeInTheDocument();
+    });
+  });
+
+  describe("credit and supplementary billing (AUT-4049)", () => {
+    const creditedInvoice = {
+      id: "inv-old",
+      invoice_number: "RE-2026-0088",
+      status: "ISSUED" as const,
+      fully_credited_at: "2026-01-20T10:00:00.000Z",
+      creditNotes: [{ id: "cn-1", credit_number: "GS-2026-0003" }],
+    };
+    const issuedInvoice = { ...creditedInvoice, fully_credited_at: null, creditNotes: [] };
+    const notice = () => within(screen.getByTestId("order-billing-notice"));
+
+    it("shows the credited invoice and its credit note with links and offers Neu abrechnen", () => {
+      completeCheckIn();
+      setupDefaultMocks({ ...completedOrder, billing_round: 1, invoice: null, invoices: [creditedInvoice] });
+      renderComponent();
+
+      expect(notice().getByRole("link", { name: "Rechnung RE-2026-0088 gutgeschrieben" })).toHaveAttribute(
+        "href",
+        "/sales/invoices/inv-old",
+      );
+      expect(notice().getByRole("link", { name: "Gutschrift GS-2026-0003" })).toHaveAttribute(
+        "href",
+        "/finance/credit-notes/cn-1",
+      );
+      const footer = within(document.getElementById("order-checkout")!);
+      expect(footer.getByRole("button", { name: deWorkshop.checkout.rebill })).toBeEnabled();
+    });
+
+    it("asks before Nachberechnen and then reopens the invoiced order", async () => {
+      const start = vi.fn().mockResolvedValue(undefined);
+      setupDefaultMocks({ ...invoicedOrder, invoices: [issuedInvoice] });
+      asMock(invoicesApi.useStartSupplementaryBilling).mockReturnValue(createMutationMock({ mutateAsync: start }));
+      renderComponent();
+
+      fireEvent.click(notice().getByRole("button", { name: deWorkshop.billingNotice.supplementary }));
+      expect(start).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: deWorkshop.billingNotice.supplementaryConfirm,
+        }),
+      );
+
+      await waitFor(() => expect(start.mock.calls).toEqual([[invoicedOrder.id]]));
+    });
+
+    it("shows an error message when Nachberechnen fails", async () => {
+      const start = vi.fn().mockRejectedValue(new Error("Auftrag nicht verrechnet"));
+      setupDefaultMocks({ ...invoicedOrder, invoices: [issuedInvoice] });
+      asMock(invoicesApi.useStartSupplementaryBilling).mockReturnValue(createMutationMock({ mutateAsync: start }));
+      renderComponent();
+      fireEvent.click(notice().getByRole("button", { name: deWorkshop.billingNotice.supplementary }));
+
+      fireEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", {
+          name: deWorkshop.billingNotice.supplementaryConfirm,
+        }),
+      );
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.billingNotice.supplementaryFailed));
+    });
+
+    it("says that only new lines are invoiced and leaves billed lines out of the checkout", () => {
+      completeCheckIn();
+      setupDefaultMocks({
+        ...multiTaskOrder,
+        billing_round: 1,
+        invoice: null,
+        invoices: [issuedInvoice],
+        billedLineItemIds: ["line-1", "line-2"],
+      });
+      renderComponent();
+
+      expect(notice().getByText(deWorkshop.billingNotice.onlyNew)).toBeInTheDocument();
+      const footer = within(document.getElementById("order-checkout")!);
+      // Only the two brake pads (100 net) are new.
+      expect(footer.getByTestId("checkout-net")).toHaveTextContent(formattedCurrencyPattern(100));
+    });
+
+    it("shows no notice for an order without an issued invoice", () => {
+      setupDefaultMocks({ ...completedOrder, invoices: [] });
+      renderComponent();
+
+      expect(screen.queryByTestId("order-billing-notice")).not.toBeInTheDocument();
     });
   });
 
@@ -2162,7 +2260,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       await waitFor(() => {
         expect(screen.getAllByText(formattedCurrencyPattern(155)).length).toBeGreaterThan(0);
       });
-      expect(screen.getAllByText(formattedCurrencyPattern(13.15)).length).toBeGreaterThan(0);
+      // AUT-4368: VAT is listed per rate.
+      expect(screen.getAllByText(formattedCurrencyPattern(3.15)).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(formattedCurrencyPattern(10)).length).toBeGreaterThan(0);
       expect(screen.getAllByText(formattedCurrencyPattern(168.15)).length).toBeGreaterThan(0);
     });
   });

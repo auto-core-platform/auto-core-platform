@@ -8,12 +8,15 @@ export type StockTransferHistoryKind =
   | 'CANCELLED'
   | 'SHIPPED'
   | 'RECEIVED'
+  | 'RETURN_ANNOUNCED'
+  | 'RETURN_BLOCKED'
   | 'RETURNED';
 
 export interface StockTransferHistoryLine {
   sku: string | null;
   name: string | null;
   quantity: string;
+  binCode: string | null;
 }
 
 export interface StockTransferHistoryEvent {
@@ -55,7 +58,15 @@ export interface HistoryLedgerRow {
   quantity: { toString(): string };
   created_by_user_id: string | null;
   item: { sku: string; name: string } | null;
-  location: { type: string } | null;
+  location: { type: string; code?: string | null } | null;
+}
+
+/** A stored return command; acceptance is read from the ledger, the announcement books nothing. */
+export interface HistoryReturnRow {
+  id: string;
+  createdAt: Date;
+  actor_user_id: string | null;
+  history_lines: unknown;
 }
 
 export interface HistoryUser {
@@ -66,6 +77,7 @@ export interface HistoryUser {
 }
 
 const IN_TRANSIT = 'in_transit';
+const BLOCKED = 'blocked';
 
 function statusOf(value: unknown): string | null {
   if (value && typeof value === 'object') {
@@ -86,7 +98,7 @@ function auditTransition(
 }
 
 interface SettlementGroup {
-  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED';
+  kind: 'SHIPPED' | 'RECEIVED' | 'RETURNED' | 'RETURN_BLOCKED';
   at: Date;
   userId: string | null;
   lines: StockTransferHistoryLine[];
@@ -104,11 +116,16 @@ function settlementKind(
   }
   if (row.type !== 'TRANSFER_IN') return null;
   if (row.site_id === transfer.to_site_id) return 'RECEIVED';
-  return row.site_id === transfer.from_site_id ? 'RETURNED' : null;
+  if (row.site_id !== transfer.from_site_id) return null;
+  return row.location?.type === BLOCKED ? 'RETURN_BLOCKED' : 'RETURNED';
 }
 
-function historyLine(row: HistoryLedgerRow): StockTransferHistoryLine {
+function historyLine(
+  row: HistoryLedgerRow,
+  showBin: boolean,
+): StockTransferHistoryLine {
   return {
+    binCode: showBin ? (row.location?.code ?? null) : null,
     sku: row.item?.sku ?? null,
     name: row.item?.name ?? null,
     quantity: String(Math.abs(Number(row.quantity.toString()))),
@@ -119,6 +136,7 @@ function historyLine(row: HistoryLedgerRow): StockTransferHistoryLine {
 function settlementGroups(
   transfer: HistoryTransfer,
   rows: readonly HistoryLedgerRow[],
+  includeSourceBin: boolean,
 ): SettlementGroup[] {
   const groups = new Map<string, SettlementGroup>();
   for (const row of rows) {
@@ -131,7 +149,13 @@ function settlementGroups(
       userId: row.created_by_user_id,
       lines: [],
     };
-    group.lines.push(historyLine(row));
+    // AUT-3547: shipped and restocked rows sit on a source bin; a receipt or a blocked return does not.
+    group.lines.push(
+      historyLine(
+        row,
+        includeSourceBin && (kind === 'SHIPPED' || kind === 'RETURNED'),
+      ),
+    );
     groups.set(key, group);
   }
   return [...groups.values()];
@@ -152,8 +176,10 @@ export interface BuildHistoryInput {
   transfer: HistoryTransfer;
   audit: readonly HistoryAuditRow[];
   ledger: readonly HistoryLedgerRow[];
+  returns: readonly HistoryReturnRow[];
   usersById: ReadonlyMap<string, HistoryUser>;
   tenantId: string;
+  includeSourceBin: boolean;
 }
 
 /**
@@ -165,7 +191,15 @@ export interface BuildHistoryInput {
 export function buildStockTransferHistory(
   input: BuildHistoryInput,
 ): StockTransferHistoryEvent[] {
-  const { transfer, audit, ledger, usersById, tenantId } = input;
+  const {
+    transfer,
+    audit,
+    ledger,
+    returns,
+    usersById,
+    tenantId,
+    includeSourceBin,
+  } = input;
   const nameById = (id: string | null) => {
     const user = id ? usersById.get(id) : undefined;
     return resolveActorLabel(user, tenantId);
@@ -200,7 +234,7 @@ export function buildStockTransferHistory(
   };
   fromAudit('APPROVED', transfer.approved_by_user_id, null);
 
-  const groups = settlementGroups(transfer, ledger);
+  const groups = settlementGroups(transfer, ledger, includeSourceBin);
   const shippedGroups = groups.filter((group) => group.kind === 'SHIPPED');
   if (shippedGroups.length > 0 || transfer.shipped_by_user_id) {
     const first = shippedGroups[0];
@@ -229,6 +263,21 @@ export function buildStockTransferHistory(
         ),
         reason: null,
         lines: group.lines,
+      }),
+    );
+
+  // Returns from before AUT-3543 booked at once and already appear through the ledger.
+  returns
+    .filter((row) => row.actor_user_id)
+    .forEach((row, index) =>
+      events.push({
+        // No database ID in the response (AUT-1681).
+        id: `return-announced-${index}`,
+        kind: 'RETURN_ANNOUNCED',
+        occurredAt: row.createdAt,
+        actorName: nameById(row.actor_user_id),
+        reason: null,
+        lines: (row.history_lines ?? []) as StockTransferHistoryLine[],
       }),
     );
 

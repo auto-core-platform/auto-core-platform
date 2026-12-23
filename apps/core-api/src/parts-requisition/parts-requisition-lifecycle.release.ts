@@ -48,9 +48,10 @@ export async function handleToteReturnStock(
   ledgerService: LedgerService,
 ): Promise<void> {
   if (!returnLocationId) {
-    throw new UnprocessableEntityException(
-      'returnLocationId is required when staged quantity is present.',
-    );
+    throw new UnprocessableEntityException({
+      code: 'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
+      message: 'returnLocationId is required when staged quantity is present.',
+    });
   }
   const returnLocation = await tx.storageLocation.findFirst({
     where: {
@@ -58,15 +59,17 @@ export async function handleToteReturnStock(
       tenant_id: tenantId,
       site_id: siteId,
       deletedAt: null,
+      is_active: true,
       type: LocationType.bin,
       site: { is_active: true },
     },
     select: { id: true },
   });
   if (!returnLocation) {
-    throw new UnprocessableEntityException(
-      'Return location is not available in the active site.',
-    );
+    throw new UnprocessableEntityException({
+      code: 'PARTS_RETURN_LOCATION_UNAVAILABLE',
+      message: 'Return location is not available in the active site.',
+    });
   }
   const toteId = line.workshop_task.workshop_order.staging_location_id;
   if (!toteId || !line.catalog_item_id) {

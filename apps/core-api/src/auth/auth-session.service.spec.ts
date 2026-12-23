@@ -580,7 +580,10 @@ describe('AuthSessionService.switchTenant', () => {
       data: { active_tenant_id: TENANT_B, active_site_id: null },
     });
     expect(realtime.emitSiteContextUpdated).toHaveBeenCalledTimes(1);
-    expect(realtime.emitClaimsUpdated).toHaveBeenCalledWith('firebase-user-1');
+    expect(realtime.emitClaimsUpdated).toHaveBeenCalledWith(
+      'firebase-user-1',
+      'tenant-b',
+    );
   });
 
   it.each([

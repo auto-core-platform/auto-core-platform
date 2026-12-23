@@ -8,12 +8,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LeaveRequestStatus } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
+import { HrWorkdayService } from './hr-workday.service.js';
 
 describe('HrLeaveService', () => {
   let service: HrLeaveService;
   const mockPrisma = {
     employee: {
       findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn(),
       updateMany: jest.fn(),
     },
     employeeLeaveBalance: {
@@ -29,7 +31,17 @@ describe('HrLeaveService', () => {
       update: jest.fn(),
       aggregate: jest.fn(),
     },
+    leaveNotice: {
+      create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    notificationOutbox: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     user: { findFirst: jest.fn() },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     tenant: {
       findUnique: jest
         .fn()
@@ -66,6 +78,8 @@ describe('HrLeaveService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.leaveNotice.create.mockResolvedValue({ id: 'notice-1' });
+    mockPrisma.notificationOutbox.createMany.mockResolvedValue({ count: 1 });
     service = new HrLeaveService(
       mockPrisma as any,
       mockTenantContext as any,
@@ -547,6 +561,80 @@ describe('HrLeaveService', () => {
         expect(row.leaveType).toBe('ABSENT');
         expect(row.note).toBeNull();
       });
+
+      it('redacts foreign notes, cancelReason and rejectReason on all leave types for SALES while keeping own notes visible', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb-sales',
+          email: 'sales@example.com',
+          role: 'SALES',
+        });
+        mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-sales' });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([
+          {
+            ...rows[0],
+            id: 'foreign-special',
+            employee_id: 'emp-colleague',
+            leave_type: 'SPECIAL',
+            note: 'Arzttermin Gynäkologin',
+            cancel_reason: 'Verschoben',
+            reject_reason: 'Besetzung',
+          },
+          {
+            ...rows[0],
+            id: 'own-vacation',
+            employee_id: 'emp-sales',
+            leave_type: 'VACATION',
+            note: 'Familienurlaub',
+            cancel_reason: 'Selbst storniert',
+            reject_reason: 'Eigene Ablehnung',
+          },
+        ]);
+
+        const result = await service.listTeamLeave({});
+        expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+        expect(result[0]).toMatchObject({
+          id: 'foreign-special',
+          leaveType: 'SPECIAL',
+          note: null,
+          cancelReason: null,
+          rejectReason: null,
+        });
+        expect(result[1]).toMatchObject({
+          id: 'own-vacation',
+          leaveType: 'VACATION',
+          note: 'Familienurlaub',
+          cancelReason: 'Selbst storniert',
+          rejectReason: 'Eigene Ablehnung',
+        });
+      });
+
+      it('keeps all notes, cancelReason and rejectReason visible for ADMIN/OWNER', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'ADMIN',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([
+          {
+            ...rows[0],
+            id: 'foreign-special',
+            employee_id: 'emp-colleague',
+            leave_type: 'SPECIAL',
+            note: 'Pflegefreistellung Sohn Max',
+            cancel_reason: 'Verschoben',
+            reject_reason: 'Besetzung',
+          },
+        ]);
+
+        const [row] = await service.listTeamLeave({});
+        expect(row).toMatchObject({
+          note: 'Pflegefreistellung Sohn Max',
+          cancelReason: 'Verschoben',
+          rejectReason: 'Besetzung',
+        });
+      });
     });
 
     it('locks the employee and runs all checks and the write on the same transaction client', async () => {
@@ -680,6 +768,7 @@ describe('HrLeaveService', () => {
             remainingBeforeMinutes: 10000,
             remainingAfterMinutes: 5680,
             bookable: true,
+            accruedMinutes: null,
           },
         ],
       });
@@ -734,15 +823,96 @@ describe('HrLeaveService', () => {
       mockPrisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
         annual_leave_minutes: 12000,
+        hired_on: new Date('2026-09-01T00:00:00.000Z'),
+      });
+
+      const result = await service.previewLeave(query);
+
+      // 4 of 12 months = 4000 minutes, minus 2000 already booked
+      expect(result.parts[0].remainingBeforeMinutes).toBe(2000);
+      expect(result.parts[0].remainingAfterMinutes).toBe(-2320);
+      expect(result.bookable).toBe(false);
+    });
+
+    it('only hints when a booking exceeds the leave earned in the first six months', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
         hired_on: new Date('2026-07-01T00:00:00.000Z'),
       });
 
       const result = await service.previewLeave(query);
 
-      // 6 of 12 months = 6000 minutes, minus 2000 already booked
-      expect(result.parts[0].remainingBeforeMinutes).toBe(4000);
-      expect(result.parts[0].remainingAfterMinutes).toBe(-320);
-      expect(result.bookable).toBe(false);
+      // AT: 6 started months by 21 December = 6000 minutes, 2000 booked + 4320 requested
+      expect(result.parts[0].accruedMinutes).toBe(6000);
+      expect(result.parts[0].remainingBeforeMinutes).toBe(10000);
+      expect(result.bookable).toBe(true);
+    });
+
+    describe('first six months over New Year', () => {
+      const bookedByYear = (minutes: Record<number, number>) =>
+        mockPrisma.leaveRequest.aggregate.mockImplementation(
+          (args: { where: { start_on: { gte: Date } } }) =>
+            Promise.resolve({
+              _sum: {
+                minutes_charged:
+                  minutes[args.where.start_on.gte.getUTCFullYear()] ?? 0,
+              },
+            }),
+        );
+
+      beforeEach(() => {
+        mockPrisma.employee.findFirst.mockResolvedValue({
+          id: 'emp-2',
+          annual_leave_minutes: 12000,
+          hired_on: new Date('2026-09-01T00:00:00.000Z'),
+        });
+        mockWorkdayService.countChargeable.mockResolvedValue({
+          minutes: 4800,
+          workdays: 10,
+        });
+      });
+
+      it.each([0, 4000])(
+        'counts the hire year bookings and not its carryover of %d minutes',
+        async (carryover_minutes) => {
+          mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
+            allowance_minutes: 12000,
+            carryover_minutes,
+          });
+          bookedByYear({ 2026: 3840 });
+
+          const result = await service.previewLeave({
+            ...query,
+            startOn: '2027-02-01',
+            endOn: '2027-02-12',
+          });
+
+          // AT: 6 started months by 1 February = 6000 minutes, 3840 + 4800 used
+          expect(result.parts[0].accruedMinutes).toBe(6000);
+          expect(result.bookable).toBe(true);
+        },
+      );
+
+      it('counts the December part of a request into the January part', async () => {
+        bookedByYear({});
+        mockWorkdayService.countChargeable.mockResolvedValue({
+          minutes: 3000,
+          workdays: 6,
+        });
+
+        const result = await service.previewLeave({
+          ...query,
+          startOn: '2026-12-28',
+          endOn: '2027-01-08',
+        });
+
+        // 5 started months by 1 January = 5000 minutes, 3000 + 3000 requested
+        expect(result.parts.map((part) => part.accruedMinutes)).toEqual([
+          null,
+          5000,
+        ]);
+      });
     });
 
     it('rejects a start before the hire date like the booking', async () => {
@@ -830,6 +1000,7 @@ describe('HrLeaveService', () => {
           remainingBeforeMinutes: 12000,
           remainingAfterMinutes: 11000,
           bookable: true,
+          accruedMinutes: null,
         },
         {
           year: 2027,
@@ -838,6 +1009,7 @@ describe('HrLeaveService', () => {
           remainingBeforeMinutes: 2000,
           remainingAfterMinutes: -1000,
           bookable: false,
+          accruedMinutes: null,
         },
       ]);
       expect(result.bookable).toBe(false);
@@ -968,34 +1140,45 @@ describe('HrLeaveService', () => {
       jest.useRealTimers();
     });
 
-    it('allows an employee to cancel own future leave', async () => {
-      mockTenantContext.getAuthenticatedUser.mockReturnValue({
-        role: 'SALES',
-      });
-      mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
-      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        status: LeaveRequestStatus.BOOKED,
-      });
-      mockPrisma.leaveRequest.update.mockResolvedValue({
-        id: 'leave-1',
-        employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        end_on: new Date('2026-12-05T00:00:00.000Z'),
-        status: LeaveRequestStatus.CANCELLED,
-        leave_type: 'VACATION',
-        minutes_charged: 2850,
-        note: null,
-        created_by_user_id: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    it.each([LeaveRequestStatus.BOOKED, LeaveRequestStatus.REQUESTED])(
+      'allows an employee to cancel own future %s leave',
+      async (status) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'SALES',
+        });
+        mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          status,
+        });
+        mockPrisma.leaveRequest.update.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          end_on: new Date('2026-12-05T00:00:00.000Z'),
+          status: LeaveRequestStatus.CANCELLED,
+          leave_type: 'VACATION',
+          minutes_charged: 2850,
+          note: null,
+          created_by_user_id: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
 
-      const result = await service.cancelLeave('leave-1');
-      expect(result.status).toBe('CANCELLED');
-    });
+        const result = await service.cancelLeave('leave-1');
+        expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: {
+              status: LeaveRequestStatus.CANCELLED,
+              cancel_reason: null,
+            },
+          }),
+        );
+        expect(result.status).toBe('CANCELLED');
+      },
+    );
 
     it.each([
       ['a trimmed reason', { reason: '  Krankheit ' }, 'Krankheit'],
@@ -1204,10 +1387,38 @@ describe('HrLeaveService', () => {
         updatedAt: new Date(),
       });
       mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 12875,
+      });
       mockPrisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: booked },
       });
     };
+
+    it('locks the employee before reading the default allowance it writes', async () => {
+      arrange(15450, 0);
+      // A conversion rescaled the default between the first read and the lock.
+      mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+        annual_leave_minutes: 6000,
+      });
+
+      await service.patchLeaveBalance('emp-1', {
+        year: 2026,
+        carryoverMinutes: 1000,
+      });
+
+      const locked = mockPrisma.employee.updateMany.mock.invocationCallOrder[0];
+      for (const next of [
+        mockPrisma.employee.findFirstOrThrow,
+        mockPrisma.employeeLeaveBalance.upsert,
+      ]) {
+        expect(locked).toBeLessThan(next.mock.invocationCallOrder[0]);
+      }
+      expect(
+        mockPrisma.employeeLeaveBalance.upsert.mock.calls[0][0].create
+          .allowance_minutes,
+      ).toBe(6000);
+    });
 
     it('updates balance and writes employee annual_leave_minutes if year is current year', async () => {
       arrange(15450, 2850);
@@ -1229,7 +1440,13 @@ describe('HrLeaveService', () => {
     });
 
     it.each([
-      ['below the booked minutes', 2000, 5000, -2000, ['LEAVE_BALANCE_NEGATIVE']],
+      [
+        'below the booked minutes',
+        2000,
+        5000,
+        -2000,
+        ['LEAVE_BALANCE_NEGATIVE'],
+      ],
       ['above the booked minutes', 15450, 5000, 11450, []],
       ['exactly the booked minutes', 4000, 5000, 0, []],
     ])(
@@ -1520,6 +1737,12 @@ describe('HrLeaveService', () => {
             });
           }),
         },
+        leaveNotice: {
+          create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+        },
+        notificationOutbox: {
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
       };
       mockPrisma.$transaction.mockImplementationOnce(
         (cb: (t: unknown) => unknown) => cb(tx),
@@ -1669,5 +1892,176 @@ describe('HrLeaveService', () => {
 
       expect(preview.minutesCharged).toBe(255);
     });
+  });
+
+  describe('per-site opening hours parity across preview, create, and update (AUT-3082)', () => {
+    it.each(['preview', 'create', 'update'] as const)(
+      '%s charges 5 workdays (2700 min) for Graz employee when Wien (MAIN) is closed on Wednesday',
+      async (operation) => {
+        const hoursForSite = (siteId: string, closedWeekdays: number[]) =>
+          [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+            id: `${siteId}-${weekday}`,
+            tenant_id: 'tenant-1',
+            site_id: siteId,
+            weekday,
+            is_closed: closedWeekdays.includes(weekday),
+            open_time: '08:00',
+            close_time: '17:00',
+            break_start: null,
+            break_end: null,
+          }));
+        const wienHours = hoursForSite('site-wien', [3, 6, 7]);
+        const grazHours = hoursForSite('site-graz', [6, 7]);
+        const grazSchedule = {
+          employee_id: 'emp-graz',
+          site_id: 'site-graz',
+          effective_from: new Date('2026-01-01T00:00:00.000Z'),
+          days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+            weekday,
+            is_working: weekday <= 5,
+            start_time: '08:00',
+            end_time: '17:30',
+            break_minutes: 30,
+          })),
+        };
+
+        const existingLeave = {
+          id: 'leave-graz',
+          tenant_id: 'tenant-1',
+          employee_id: 'emp-graz',
+          leave_type: 'VACATION',
+          status: LeaveRequestStatus.BOOKED,
+          start_on: new Date('2027-04-12T00:00:00.000Z'),
+          end_on: new Date('2027-04-16T00:00:00.000Z'),
+          minutes_charged: 2700,
+          day_part: 'FULL',
+          note: null,
+          created_at: new Date('2026-12-01T00:00:00.000Z'),
+          employee: {
+            id: 'emp-graz',
+            name: 'Stefan Wallner',
+            hired_on: null,
+            annual_leave_minutes: 15000,
+          },
+        };
+
+        const realPrisma = {
+          site: { findFirst: jest.fn().mockResolvedValue(null) },
+          employee: {
+            findFirst: jest.fn().mockResolvedValue(existingLeave.employee),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          employeeLeaveBalance: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            upsert: jest.fn().mockResolvedValue({
+              id: 'bal-1',
+              allowance_minutes: 15000,
+              carryover_minutes: 0,
+            }),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          employeeWorkSchedule: {
+            findMany: jest.fn().mockResolvedValue([grazSchedule]),
+          },
+          workshopOpeningHour: {
+            findMany: jest.fn().mockResolvedValue(grazHours),
+          },
+          workshopHoliday: {
+            findMany: jest.fn().mockResolvedValue([]),
+          },
+          leaveRequest: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValueOnce(
+                operation === 'update' ? existingLeave : null,
+              )
+              .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
+              .mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            aggregate: jest
+              .fn()
+              .mockResolvedValue({ _sum: { minutes_charged: 0 } }),
+            create: jest
+              .fn()
+              .mockImplementation(
+                ({ data }: { data: Record<string, unknown> }) => ({
+                  ...existingLeave,
+                  ...data,
+                }),
+              ),
+            update: jest
+              .fn()
+              .mockImplementation(
+                ({ data }: { data: Record<string, unknown> }) => ({
+                  ...existingLeave,
+                  ...data,
+                }),
+              ),
+          },
+          leaveNotice: {
+            create: jest.fn().mockResolvedValue({ id: 'notice-1' }),
+          },
+          notificationOutbox: {
+            createMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          tenant: {
+            findUnique: jest
+              .fn()
+              .mockResolvedValue({ leave_requires_approval: false }),
+          },
+          user: {
+            findFirst: jest.fn().mockResolvedValue({ id: 'pg-user-1' }),
+          },
+          $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
+            cb(realPrisma),
+          ),
+        };
+
+        const realWorkday = new HrWorkdayService(
+          realPrisma as never,
+          {
+            readSettings: jest.fn().mockResolvedValue({
+              timezone: 'Europe/Vienna',
+              openingHours: wienHours,
+            }),
+          } as never,
+          {} as never,
+        );
+
+        const realLeaveService = new HrLeaveService(
+          realPrisma as never,
+          mockTenantContext as never,
+          mockIdentityService as never,
+          realWorkday,
+        );
+
+        if (operation === 'preview') {
+          const preview = await realLeaveService.previewLeave({
+            employeeId: 'emp-graz',
+            startOn: '2027-04-12',
+            endOn: '2027-04-16',
+          });
+          expect(preview.workdays).toBe(5);
+          expect(preview.minutesCharged).toBe(5 * 540);
+          return;
+        }
+
+        if (operation === 'create') {
+          const created = await realLeaveService.createEmployeeLeave({
+            employeeId: 'emp-graz',
+            startOn: '2027-04-12',
+            endOn: '2027-04-16',
+          });
+          expect(created.minutesCharged).toBe(5 * 540);
+          return;
+        }
+
+        const updated = await realLeaveService.updateLeave('leave-graz', {
+          startOn: '2027-04-12',
+          endOn: '2027-04-16',
+        });
+        expect(updated.minutesCharged).toBe(5 * 540);
+      },
+    );
   });
 });

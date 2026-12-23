@@ -11,14 +11,21 @@ import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-re
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { operationToAction } from './prisma-dashboard-realtime.mapper.js';
+import { changesWorkshopCapacity } from './prisma-dashboard-realtime.capacity.js';
 import {
   recordDryRunChange,
   recordDryRunCreates,
 } from './prisma-dashboard-realtime.dry-run.js';
-import { upsertTargetExists } from './prisma-dashboard-realtime.upsert.js';
 import {
+  flattenUniqueWhere,
+  upsertTargetExists,
+} from './prisma-dashboard-realtime.upsert.js';
+import {
+  addRecipientsAfterWrite,
   attachStatuses,
   BULK_EVENT_CAP,
+  changesRecipient,
+  mergeRecipients,
   lookupRouting,
   readContext,
   readEntityId,
@@ -111,6 +118,9 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   CUSTOMER_NOTE: true,
   SIGNATURE_REQUEST: true,
   ESTIMATE: true,
+  WORKSHOP_CAPACITY: true,
+  // No model of that name: the import emits it itself once per publish.
+  LEGACY_OPEN_ITEM_SNAPSHOT: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {
@@ -126,6 +136,48 @@ function getTenantIdFromContext(): string | undefined {
 }
 
 type RealtimeEmitter = Pick<DashboardRealtimeService, 'emitEntityUpdated'>;
+
+/** Sends one event, or holds it back until the surrounding transaction committed; `dedupeKey` collapses repeats. */
+function dispatchEntityUpdated(
+  dashboardRealtime: RealtimeEmitter,
+  tenantId: string,
+  dedupeKey: string,
+  payload: EmitDashboardEntityUpdatedInput,
+) {
+  if (flushedDuringWrite.getStore()?.has(dedupeKey)) {
+    return;
+  }
+  const send = () => dashboardRealtime.emitEntityUpdated(tenantId, payload);
+  const pending = pendingDashboardRealtimeEmits.getStore();
+  if (pending) {
+    pending.set(dedupeKey, send);
+    return;
+  }
+  send();
+}
+
+/** Tells open capacity views of the tenant to reload after a write that changes available hours (AUT-3829). */
+function emitCapacityChanged(
+  dashboardRealtime: RealtimeEmitter,
+  model: string,
+  result: unknown,
+) {
+  const tenantId = getTenantIdFromContext();
+  if (
+    !tenantId ||
+    !changesWorkshopCapacity(model, result) ||
+    DashboardRealtimeDeferStorage.isDeferred() ||
+    SideEffectGuard.isDryRun()
+  ) {
+    return;
+  }
+  dispatchEntityUpdated(
+    dashboardRealtime,
+    tenantId,
+    `${tenantId}:WORKSHOP_CAPACITY`,
+    { type: 'WORKSHOP_CAPACITY', action: 'UPDATED', bulk: true },
+  );
+}
 
 /** Ids and sites resolved by the extension for the write, when the write result alone cannot name them. */
 type ResolvedRealtime = {
@@ -192,6 +244,7 @@ export function emitRealtimeForOperation(
   resolved?: ResolvedRealtime,
 ) {
   const action = actionOverride ?? operationToAction(operation);
+  emitCapacityChanged(dashboardRealtime, model, result);
   if (DashboardRealtimeDeferStorage.isDeferred()) {
     return;
   }
@@ -206,7 +259,6 @@ export function emitRealtimeForOperation(
     return;
   }
 
-  const pending = pendingDashboardRealtimeEmits.getStore();
   const emit: EmitFn = (scoped) => {
     const payload = withRequestSiteScope(type, scoped);
     if (!payload) {
@@ -214,16 +266,7 @@ export function emitRealtimeForOperation(
       return;
     }
     const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
-    if (flushedDuringWrite.getStore()?.has(dedupeKey)) {
-      return;
-    }
-    if (pending) {
-      pending.set(dedupeKey, () =>
-        dashboardRealtime.emitEntityUpdated(tenantId, payload),
-      );
-      return;
-    }
-    dashboardRealtime.emitEntityUpdated(tenantId, payload);
+    dispatchEntityUpdated(dashboardRealtime, tenantId, dedupeKey, payload);
   };
 
   if (resolved?.targets) {
@@ -344,7 +387,12 @@ const EXPLICIT_BULK_EMIT_TYPES: ReadonlySet<DashboardEntityType> = new Set([
   'TYRE_SET',
 ]);
 
-type PreWrite = { preRead?: PreReadResult; preRouting?: RoutingFields };
+type PreWrite = {
+  preRead?: PreReadResult;
+  preRouting?: RoutingFields;
+  /** Recipients of a single row before a write that reassigns it. */
+  previousRecipients?: string[];
+};
 
 async function preReadBulk(
   ctx: unknown,
@@ -374,6 +422,21 @@ async function preReadDeleted(
   };
 }
 
+async function preReadReassigned(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+): Promise<PreWrite> {
+  if (!needsRoutingLookup(type) || !changesRecipient(args)) {
+    return {};
+  }
+  const where = flattenUniqueWhere(args.where);
+  const [target] =
+    (await preReadTargets(ctx, model, type, where))?.targets ?? [];
+  return { previousRecipients: target?.recipients };
+}
+
 /** Reads what the write will destroy or change: bulk ids and sites, or the routing behind a relation before a delete. */
 async function preReadForWrite(
   ctx: unknown,
@@ -388,7 +451,48 @@ async function preReadForWrite(
   if (operation === 'updateMany' || operation === 'deleteMany') {
     return preReadBulk(ctx, model, type, args);
   }
+  if (operation === 'update') {
+    return preReadReassigned(ctx, model, type, args);
+  }
   return operation === 'delete' ? preReadDeleted(ctx, model, type, args) : {};
+}
+
+/** A single write that reassigned the row also reaches the mechanic it was taken from. */
+async function resolveSingleWithPrevious(
+  ctx: unknown,
+  model: string,
+  operation: string,
+  result: unknown,
+  pre: PreWrite,
+): Promise<ResolvedRealtime | undefined> {
+  const resolved = await resolveSingleWrite(
+    ctx,
+    model,
+    operation,
+    result,
+    pre.preRouting,
+  );
+  if (!pre.previousRecipients) {
+    return resolved;
+  }
+  return {
+    ...resolved,
+    recipients: mergeRecipients(pre.previousRecipients, resolved?.recipients),
+  };
+}
+
+/** The pre-read targets of a bulk write, completed with what only the written rows can tell. */
+async function completeBulkTargets(
+  ctx: unknown,
+  model: string,
+  type: DashboardEntityType,
+  args: WriteArgs,
+  targets: RealtimeTarget[],
+): Promise<RealtimeTarget[]> {
+  const withStatus = await attachStatuses(ctx, model, type, targets);
+  return changesRecipient(args)
+    ? addRecipientsAfterWrite(ctx, model, type, withStatus)
+    : withStatus;
 }
 
 async function resolveAfterWrite(
@@ -401,7 +505,7 @@ async function resolveAfterWrite(
 ): Promise<ResolvedRealtime | undefined> {
   const type = realtimeTypeFor(model);
   if (operation !== 'updateMany' && operation !== 'deleteMany') {
-    return resolveSingleWrite(ctx, model, operation, result, pre.preRouting);
+    return resolveSingleWithPrevious(ctx, model, operation, result, pre);
   }
   if (!type || !pre.preRead) {
     return undefined;
@@ -411,7 +515,7 @@ async function resolveAfterWrite(
     overflowSites,
     targets:
       operation === 'updateMany' && !overflowSites
-        ? await attachStatuses(ctx, model, type, targets)
+        ? await completeBulkTargets(ctx, model, type, args, targets)
         : targets,
   };
 }
@@ -552,6 +656,7 @@ export function createDashboardRealtimeExtension(
               recordDryRunCreates(model, args.data);
             }
             emitCreatedStockRows(dashboardRealtime, model, args.data);
+            emitCapacityChanged(dashboardRealtime, model, result);
             return result;
           },
           update: emitAfterQuery(dashboardRealtime, 'update', client),
@@ -560,7 +665,9 @@ export function createDashboardRealtimeExtension(
           deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany', client),
           async upsert({ model, args, query }) {
             if (!SideEffectGuard.isDryRun() && !realtimeTypeFor(model)) {
-              return query(args);
+              const unmapped = await query(args);
+              emitCapacityChanged(dashboardRealtime, model, unmapped);
+              return unmapped;
             }
             const ctx = readContext(
               Prisma.getExtensionContext(this),

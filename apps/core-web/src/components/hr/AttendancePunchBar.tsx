@@ -25,6 +25,8 @@ export type AttendancePunchBarProps = {
   statusLabel?: string
   /** Booked leave blocks clock-in (AUT-2685): the button is disabled and the reason shows under the bar. */
   clockInBlockedByLeave?: boolean
+  /** Other fixed reason that blocks CLOCK_IN (AUT-2998: deactivated employee); shown under the bar. */
+  clockInBlockedReason?: string
   size?: 'default' | 'compact'
   /** 44px minimum targets for tablet mechanic queue (does not change global Button sizes). */
   touchFriendly?: boolean
@@ -84,11 +86,24 @@ function resolveActionState(
   action: AttendancePunchAction,
   state: AttendanceState,
   busy: boolean,
-  leaveBlocksClockIn: boolean,
+  clockInBlocked: boolean,
 ): { enabled: boolean; isPrimary: boolean; describedBy: boolean } {
-  const blockedByLeave = action.type === 'CLOCK_IN' && leaveBlocksClockIn
+  const blockedByLeave = action.type === 'CLOCK_IN' && clockInBlocked
   const enabled = isActionEnabled(action, state, busy) && !blockedByLeave
   return { enabled, isPrimary: action.type === 'CLOCK_IN' && enabled, describedBy: blockedByLeave }
+}
+
+/** Why CLOCK_IN is blocked: booked leave (only while clocked out) or another fixed reason; the reason line shows only while Kommen would otherwise be usable. */
+function resolveClockInBlock(
+  state: AttendanceState,
+  blockedByLeave: boolean,
+  leaveText: string,
+  otherReason: string | undefined,
+): { reason: string | null; blocked: boolean } {
+  const leaveBlocks = blockedByLeave && state === 'CLOCKED_OUT'
+  if (leaveBlocks) return { reason: leaveText, blocked: true }
+  const reason = otherReason && attendanceActions.some((action) => action.type === 'CLOCK_IN' && action.enabledStates.includes(state)) ? otherReason : null
+  return { reason, blocked: Boolean(otherReason) }
 }
 
 export function AttendancePunchBar({
@@ -97,6 +112,7 @@ export function AttendancePunchBar({
   disabled = false,
   statusLabel,
   clockInBlockedByLeave = false,
+  clockInBlockedReason,
   size = 'default',
   touchFriendly = false,
   onPunch,
@@ -109,8 +125,12 @@ export function AttendancePunchBar({
   }
 
   const isCompact = size === 'compact'
-  const leaveBlocksClockIn = clockInBlockedByLeave && state === 'CLOCKED_OUT'
-  const leaveReason = leaveBlocksClockIn ? t('punchBar.clockInOnLeave') : null
+  const { reason: leaveReason, blocked: clockInBlocked } = resolveClockInBlock(
+    state,
+    clockInBlockedByLeave,
+    t('punchBar.clockInOnLeave'),
+    clockInBlockedReason,
+  )
 
   return (
     <div className='flex flex-col gap-1'>
@@ -125,7 +145,7 @@ export function AttendancePunchBar({
         {attendanceActions.map((action) => {
           const { type, Icon } = action
           const label = t(resolvePunchLabelKey(action, state))
-          const { enabled, isPrimary, describedBy } = resolveActionState(action, state, pending || disabled, leaveBlocksClockIn)
+          const { enabled, isPrimary, describedBy } = resolveActionState(action, state, pending || disabled, clockInBlocked)
 
           return (
             <Button

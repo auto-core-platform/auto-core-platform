@@ -237,6 +237,97 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
 
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 820, height: 1180 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`queue card keeps title, order number and plate readable at ${viewport.width}px (AUT-3192)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      await mockShellCalls(page)
+      // Bay, "today" schedule and ready-by together are what squeezed the title; times come from the browser clock.
+      const [start, end, today] = await page.evaluate(() => {
+        const at = (hour: number) => {
+          const d = new Date()
+          d.setHours(hour, 0, 0, 0)
+          return d
+        }
+        const now = new Date()
+        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        return [at(10).toISOString(), at(23).toISOString(), day]
+      })
+      const titles = [
+        'Ölservice nach Herstellervorgabe',
+        'Klimaanlage prüfen und befüllen',
+        'Bremsscheiben und Bremsbeläge an der Vorderachse erneuern', // 57 characters
+        'Zahnriemen, Wasserpumpe und Spannrolle prüfen und erneuern.', // 60 characters
+      ]
+      const data = titles.map((taskTitle, index) => ({
+        taskId: `t-${index}`,
+        taskTitle,
+        taskStatus: 'NOT_STARTED',
+        orderId: `order-${index}`,
+        orderNumber: `WO-2026-006${index}`,
+        reportedComplaint: null,
+        vehicle: { id: 'v1', make: 'Volkswagen', model: 'Golf VII Variant', year: 2018, plate: 'W-12345AB' },
+        bay: { id: 'bay-1', name: 'Hebebühne 1' },
+        sequence: index + 1,
+        scheduledDate: today,
+        orderScheduledStartAt: start,
+        orderScheduledEndAt: end,
+        partLines: [],
+        updatedAt: '2026-08-27T10:00:00.000Z',
+      }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      for (const [index, title] of titles.entries()) {
+        const card = page.getByRole('link', { name: new RegExp(`WO-2026-006${index}`) })
+        const heading = card.getByRole('heading', { name: title })
+        await expect(heading).toBeVisible()
+        if (viewport.width >= 768 && viewport.width <= 1024) {
+          // Neither cut off horizontally (ellipsis) nor vertically (line clamp).
+          expect(
+            await heading.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+          ).toBe(true)
+        }
+        for (const text of [`WO-2026-006${index}`, 'W-12345AB']) {
+          const lines = await card
+            .getByText(text, { exact: true })
+            .evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
+          expect(lines).toBe(1)
+        }
+      }
+
+      const first = page.getByRole('link', { name: /WO-2026-0060/ })
+      const headingBox = (await first.getByRole('heading').boundingBox())!
+      const bayBox = (await first.getByText('Hebebühne 1').boundingBox())!
+      const orderBox = (await first.getByText('WO-2026-0060', { exact: true }).boundingBox())!
+      if (viewport.width > 1024) {
+        expect(bayBox.x).toBeGreaterThan(headingBox.x + headingBox.width)
+      } else {
+        expect(bayBox.y).toBeGreaterThan(orderBox.y + orderBox.height - 1)
+      }
+      await testInfo.attach(`mechanic-queue-readable-titles-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
+
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellCalls(page)

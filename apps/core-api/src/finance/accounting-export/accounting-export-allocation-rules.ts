@@ -1,9 +1,13 @@
 import { isRzlProfileCode } from '../accounting-profile/accounting-profile.codes.js';
 import {
+  DEFAULT_DATEV_PURCHASE_TAX_KEYS,
   parseAccountingProfileSerializerParams,
   parseMarginSchemeSerializerParams,
   parseRoundingSerializerParams,
+  resolveDatevPurchaseTaxKeys,
+  resolveDatevThirdCountryExpenseAccount,
   type BmdSteuercodes,
+  type DatevPurchaseTaxKeys,
   type MarginSchemeSerializerParams,
   type RzlSteuercodes,
   type SteuercodesByRate,
@@ -32,6 +36,8 @@ export type AccountingExportMarginSchemeRules = {
   /** True when the entity can switch the scheme on (DATEV); RZL and BMD never book it. */
   switchable: boolean;
   vatAccount: string | null;
+  /** Receives the trade-in line of a margin sale (AUT-4361). Absent until set. */
+  tradeInAccount?: string;
 };
 
 /**
@@ -54,6 +60,10 @@ export type AccountingExportAllocationRules = {
   supportsPurchaseInvoices?: boolean;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
+  /** DATEV purchase tax keys for IG and RC at 19 % and 7 % (AUT-2885). */
+  datevPurchaseTaxKeys?: Record<keyof DatevPurchaseTaxKeys, string | null>;
+  /** DATEV expense account for third-country (Drittland) incoming bills (AUT-2885). */
+  thirdCountryExpenseAccount?: string | null;
   taxRateIssue(taxRate: string): AccountingExportRuleIssue | null;
   /** Whether the profile can book the input tax of an incoming bill at this rate (DATEV: 19/7/0 %; RZL: configured Steuercode). */
   purchaseTaxRateSupported(taxRate: string): boolean;
@@ -81,7 +91,12 @@ export function buildDatevAllocationRules(
       enabled: marginScheme?.enabled === true,
       switchable: true,
       vatAccount: marginScheme?.vatAccount ?? null,
+      ...(marginScheme?.tradeInAccount
+        ? { tradeInAccount: marginScheme.tradeInAccount }
+        : {}),
     },
+    datevPurchaseTaxKeys: { ...DEFAULT_DATEV_PURCHASE_TAX_KEYS },
+    thirdCountryExpenseAccount: null,
     taxRateIssue: () => null,
     purchaseTaxRateSupported: (taxRate) =>
       DATEV_INPUT_TAX_KEY_BY_RATE.has(Number(taxRate).toFixed(2)),
@@ -258,9 +273,22 @@ export function allocationRulesForProfile(
   }
   if (!isRzlProfileCode(profileCode)) {
     const marginScheme = parseMarginSchemeSerializerParams(serializerParams);
-    const rules = marginScheme
+    const baseRules = marginScheme
       ? buildDatevAllocationRules(marginScheme)
       : DATEV_ALLOCATION_RULES;
+    const hasDatevParams =
+      typeof serializerParams === 'object' &&
+      serializerParams !== null &&
+      !Array.isArray(serializerParams) &&
+      (serializerParams as Record<string, unknown>).datev != null;
+    const rules = hasDatevParams
+      ? {
+          ...baseRules,
+          datevPurchaseTaxKeys: resolveDatevPurchaseTaxKeys(serializerParams),
+          thirdCountryExpenseAccount:
+            resolveDatevThirdCountryExpenseAccount(serializerParams),
+        }
+      : baseRules;
     return withAccountParams(rules, rounding);
   }
   const { rzl } = parseAccountingProfileSerializerParams(serializerParams);

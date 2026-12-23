@@ -44,6 +44,22 @@ export async function mockWorkshopOrderPage(page: Page, id: string, orderNumber:
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/inventory', { data: [] })
   await mockJson(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
+  // The side panels load after the heading: unmocked, they answer 502 while the test is already checking for errors.
+  for (const path of [
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    `/api/workshop-orders/${id}/measurements`,
+    `/api/workshop-orders/${id}/tyre-measurements`,
+    `/api/workshop-orders/${id}/tyre-measurements/media`,
+    `/api/workshop/orders/${id}/mechanic-findings`,
+    `/api/vehicles/${order.vehicle.id}/inspection-records`,
+    `/api/vehicles/${order.vehicle.id}/notices`,
+  ]) {
+    await mockJson(page, path, { data: [] })
+  }
+  await mockJson(page, `/api/workshop/orders/${id}/check-in`, null)
+  await mockJson(page, `/api/vehicles/${order.vehicle.id}`, order.vehicle)
 }
 
 export interface WorkshopOrderDetailMockOptions {
@@ -96,6 +112,9 @@ export async function mockWorkshopOrderDetail(page: Page, options: WorkshopOrder
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}`), (route) => route.fulfill({ status: 200, json: current }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/estimates`), (route) =>
     route.fulfill({ status: 200, json: { data: options.estimates ?? [] } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/cancel-preview`), (route) =>
+    route.fulfill({ status: 200, json: { stagedParts: [], customerNotice: null } }),
   )
   const cancelCalls: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/cancel`), (route) => {

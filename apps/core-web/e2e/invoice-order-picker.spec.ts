@@ -49,6 +49,7 @@ async function openList(page: Page, locale: 'de' | 'en', orders: unknown[], orde
   await page.addInitScript(([key, lang]) => localStorage.setItem(key, lang), [UI_LANGUAGE_STORAGE_KEY, locale])
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
+  await mockJson(page, '/api/hr/leave/pending', [])
   await mockJson(page, '/api/inventory', { data: [], total: 0 })
   await mockCursorList(page, { path: '/api/sales/invoices', rows: [], unpaged: 'array' })
   await mockJson(page, '/api/sales-orders', ordersStatus === 200

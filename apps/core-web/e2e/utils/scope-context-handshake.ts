@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { mockDefaultLegalEntities } from './legal-entities-mock';
 import { mockEmptyPurchaseOrderHistory } from './purchase-order-history-mock';
 import { mockDefaultPurchaseTaxPolicy } from './purchase-tax-policy-mock';
 
@@ -31,6 +32,20 @@ export async function mockScopeContextHandshake(
   });
   await mockEmptyPurchaseOrderHistory(page);
   await mockDefaultPurchaseTaxPolicy(page);
+  await mockDefaultLegalEntities(page);
+  for (const hrRoute of [
+    /\/api\/hr\/leave\/pending(\?.*)?$/,
+    /\/api\/hr\/leave\/notices(\?.*)?$/,
+    /\/api\/hr\/me\/leave\/notices(\?.*)?$/,
+  ]) {
+    await page.context().route(
+      hrRoute,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+          : route.fallback(),
+    );
+  }
   scoped.__acpScopeHandshakeInstalled = true;
 }
 

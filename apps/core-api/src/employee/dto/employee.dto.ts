@@ -205,11 +205,31 @@ export class UpdateEmployeeDto {
   @HiredOnField()
   hiredOn?: string | null;
 
+  /** Start of the service time that counts for leave; null means the hire date. */
+  @HiredOnField()
+  leaveServiceFrom?: string | null;
+
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
   annualLeaveMinutes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=false: also deactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  lockLogin?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Only with isActive=true: also reactivate the linked tenant member login.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  unlockLogin?: boolean;
 }
 
 export class ListEmployeesQueryDto {
@@ -285,6 +305,14 @@ export class EmployeeResponseDto {
 
   @ApiPropertyOptional({
     nullable: true,
+    type: Boolean,
+    description:
+      'Whether the linked tenant member login is active, or null if no login is linked.',
+  })
+  loginActive!: boolean | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
     description:
       'Preferred source language for this employee voice notes (BCP-47).',
     example: 'pl-PL',
@@ -294,6 +322,33 @@ export class EmployeeResponseDto {
 
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
   hiredOn!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'Service time for leave from; null means the hire date applies.',
+  })
+  leaveServiceFrom!: string | null;
+
+  @ApiProperty({ enum: ['AT', 'DE'] })
+  leaveCountry!: 'AT' | 'DE';
+
+  @ApiProperty({
+    description:
+      'Twelfths of the annual allowance entitled in the leave balance year (0-12).',
+    example: 12,
+  })
+  leaveEntitlementMonths!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically.',
+  })
+  leaveRaiseMinutes!: number | null;
 
   @ApiProperty()
   annualLeaveMinutes!: number;
@@ -309,7 +364,7 @@ export class EmployeeResponseDto {
 
   @ApiProperty({
     description:
-      'Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.',
+      'Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.',
     example: 3850,
   })
   entitledLeaveMinutes!: number;

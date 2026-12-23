@@ -6,6 +6,7 @@ import type {
   EmployeeWorkScheduleVersionResponseDto,
   UpdateEmployeeWorkScheduleDto,
 } from './dto/hr-work-schedule.dto.js';
+import type { LeaveConversion } from './hr-work-schedule.leave-conversion.js';
 import { HrWorkScheduleReader } from './hr-work-schedule-reader.service.js';
 import { HrWorkScheduleSeeder } from './hr-work-schedule-seeder.service.js';
 import { HrWorkScheduleWriter } from './hr-work-schedule-writer.service.js';
@@ -43,6 +44,14 @@ export class HrWorkScheduleService {
     dto: CreateEmployeeWorkScheduleDto,
   ): Promise<EmployeeWorkScheduleVersionResponseDto> {
     return this.writer.createForEmployee(employeeId, dto);
+  }
+
+  previewLeaveConversion(
+    employeeId: string,
+    dto: CreateEmployeeWorkScheduleDto,
+    scheduleId?: string,
+  ): Promise<LeaveConversion> {
+    return this.writer.previewLeaveConversion(employeeId, dto, scheduleId);
   }
 
   updateForEmployee(

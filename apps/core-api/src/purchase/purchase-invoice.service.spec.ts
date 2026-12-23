@@ -6,14 +6,14 @@ import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.servic
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 
 describe('PurchaseInvoiceService', () => {
   let service: PurchaseInvoiceService;
@@ -22,14 +22,21 @@ describe('PurchaseInvoiceService', () => {
   let mockTenantContext: any;
   let mockPayments: any;
   let mockLifecycle: any;
+  let mockSiteContext: any;
 
   beforeEach(async () => {
     mockPrisma = {
       $transaction: jest
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       vendor: {
         findFirst: jest.fn(),
+      },
+      accountingExport: { findFirst: jest.fn().mockResolvedValue(null) },
+      legalEntity: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       purchaseOrderItem: {
         findMany: jest.fn(),
@@ -38,7 +45,7 @@ describe('PurchaseInvoiceService', () => {
       purchaseInvoice: {
         create: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn(),
         updateMany: jest.fn(),
       },
@@ -76,18 +83,20 @@ describe('PurchaseInvoiceService', () => {
       cancel: jest.fn().mockResolvedValue(undefined),
     };
 
+    mockSiteContext = {
+      getSiteId: jest.fn().mockResolvedValue('site-1'),
+      tryGetSite: jest.fn().mockResolvedValue(null),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PurchaseInvoiceService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: DashboardRealtimeService, useValue: mockRealtime },
         { provide: TenantContextService, useValue: mockTenantContext },
-        {
-          provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
-        },
         { provide: PurchaseInvoiceLifecycleService, useValue: mockLifecycle },
         { provide: PurchaseInvoicePaymentService, useValue: mockPayments },
+        { provide: SiteContextService, useValue: mockSiteContext },
       ],
     }).compile();
 
@@ -334,6 +343,175 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('legal entity of a new bill (AUT-2882)', () => {
+    const dto = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'MIETE-12',
+      invoiceDate: '2026-11-01',
+      dueDate: '2026-11-30',
+      items: [{ description: 'Miete', quantity: 1, unitPrice: 100 }],
+    };
+    const storedEntity = () =>
+      mockPrisma.purchaseInvoice.create.mock.calls[0][0].data.legal_entity_id;
+
+    beforeEach(() => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-1',
+        lines: [],
+      });
+    });
+
+    it('takes the legal entity of the active site', async () => {
+      mockSiteContext.tryGetSite.mockResolvedValue({
+        id: 'site-1',
+        legal_entity_id: 'le-2',
+      });
+      await service.create(dto);
+      expect(storedEntity()).toBe('le-2');
+    });
+
+    it('stores an explicit choice that belongs to the tenant, scoped by tenant_id', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-3',
+        country_iso: 'AT',
+      });
+      await service.create({
+        ...dto,
+        legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+      });
+      expect(mockPrisma.legalEntity.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+          tenant_id: 'tenant-1',
+        },
+        select: { id: true, country_iso: true },
+      });
+      expect(storedEntity()).toBe('le-3');
+    });
+
+    it('rejects an explicit legal entity in another country than the active site (AT site, DE entity)', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-de',
+        country_iso: 'DE',
+      });
+      await expect(
+        service.create({
+          ...dto,
+          legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a legal entity of another tenant', async () => {
+      mockPrisma.legalEntity.findFirst.mockResolvedValue(null);
+      await expect(
+        service.create({
+          ...dto,
+          legalEntityId: '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the only legal entity of the tenant without an active site', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([{ id: 'le-1' }]);
+      await service.create(dto);
+      expect(storedEntity()).toBe('le-1');
+    });
+
+    it('counts only active legal entities for the only-entity fallback', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([{ id: 'le-1' }]);
+      await service.create(dto);
+      expect(mockPrisma.legalEntity.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: 'tenant-1',
+        is_active: true,
+      });
+      expect(storedEntity()).toBe('le-1');
+    });
+
+    it('stays unassigned with several entities and no active site', async () => {
+      mockPrisma.legalEntity.findMany.mockResolvedValue([
+        { id: 'le-1' },
+        { id: 'le-2' },
+      ]);
+      await service.create(dto);
+      expect(storedEntity()).toBeNull();
+    });
+  });
+
+  describe('assignLegalEntity (AUT-2882)', () => {
+    const ENTITY = '6f1c1d1e-2b1a-4c7e-9a43-0d6c2f8a1b11';
+    beforeEach(() => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status: PurchaseInvoiceStatus.POSTED,
+      });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: ENTITY,
+        country_iso: 'AT',
+      });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      service.findOne = jest.fn().mockResolvedValue({ id: 'inv-1' });
+    });
+
+    it('sets the entity of a posted bill, scoped to the tenant', async () => {
+      await service.assignLegalEntity('inv-1', ENTITY);
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inv-1', tenant_id: 'tenant-1' },
+        data: { legal_entity_id: ENTITY },
+      });
+      expect(
+        mockPrisma.accountingExport.findFirst.mock.calls[0][0].where.tenant_id,
+      ).toBe('tenant-1');
+    });
+
+    it('rejects an unknown bill, a cancelled bill and an entity of another tenant', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        status: PurchaseInvoiceStatus.CANCELLED,
+      });
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+
+      mockPrisma.legalEntity.findFirst.mockResolvedValueOnce(null);
+      await expect(service.assignLegalEntity('x', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses an entity of another country than the one the bill was checked for', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status: PurchaseInvoiceStatus.POSTED,
+        legal_entity: { country_iso: 'AT' },
+      });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: ENTITY,
+        country_iso: 'DE',
+      });
+      await expect(service.assignLegalEntity('inv-1', ENTITY)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a bill that is already part of an export run', async () => {
+      mockPrisma.accountingExport.findFirst.mockResolvedValue({ id: 'run-1' });
+      await expect(service.assignLegalEntity('inv-1', ENTITY)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('update', () => {
     it('should throw BadRequestException if invoice is no longer in DRAFT status', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
@@ -348,6 +526,27 @@ describe('PurchaseInvoiceService', () => {
           items: [],
         }),
       ).rejects.toThrow('Invoice not found or no longer in DRAFT status');
+    });
+
+    it('refuses to edit a draft whose legal entity is in another country than the active site', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        lines: [],
+        legal_entity: { country_iso: 'DE' },
+      });
+
+      await expect(
+        service.update('inv-1', {
+          vendorId: 'vendor-1',
+          vendorInvoiceNumber: 'INV-100',
+          invoiceDate: '2026-09-01',
+          dueDate: '2026-09-30',
+          items: [],
+        }),
+      ).rejects.toThrow('Switch to a site of the legal entity');
+      expect(mockPrisma.purchaseInvoiceLine.deleteMany).not.toHaveBeenCalled();
     });
 
     it('should rollback previous PO quantities, validate new, update lines and reapply', async () => {
@@ -402,6 +601,53 @@ describe('PurchaseInvoiceService', () => {
       });
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+  });
+
+  it('AUT-2885: an update that omits exportTaxRate saves the stored 7 % on the replaced line', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+    mockPrisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'DE' },
+    });
+    mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({
+        id: 'inv-1',
+        lines: [
+          {
+            purchase_order_item_id: null,
+            description: 'EU part',
+            quantity: 1,
+            export_tax_rate: 7,
+          },
+        ],
+      })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'inv-1', lines: [] });
+
+    await service.update('inv-1', {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'INV-103',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [
+        {
+          description: 'EU part',
+          quantity: 2,
+          unitPrice: 10,
+          taxRate: 0,
+          taxCode: 'INTRA_COMMUNITY',
+        },
+      ],
+    });
+
+    expect(mockPrisma.purchaseInvoiceLine.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          purchase_invoice_id: 'inv-1',
+          export_tax_rate: 7,
+        }),
+      ],
     });
   });
 
@@ -460,6 +706,24 @@ describe('PurchaseInvoiceService', () => {
       );
     });
 
+    it('create takes the tenant and vendor lock before it looks for the number (AUT-3253)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-9' });
+
+      await expect(service.create(dto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      const [sql, key] = mockPrisma.$executeRaw.mock.calls[0];
+      expect(sql.join('')).toContain('pg_advisory_xact_lock');
+      expect(key).toBe('purchase_invoice_number:tenant-1:vendor-1');
+      expect(
+        mockPrisma.$executeRaw.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockPrisma.purchaseInvoice.findFirst.mock.invocationCallOrder[0],
+      );
+    });
+
     it('update excludes the edited bill itself and rejects a duplicate of another bill', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
@@ -495,13 +759,15 @@ describe('PurchaseInvoiceService', () => {
         service.checkDuplicate('vendor-1', 'uia-er-03'),
       ).resolves.toEqual({
         duplicate: { id: 'inv-9', vendorInvoiceNumber: 'UIA-ER-03' },
+        similar: null,
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
       await expect(
         service.checkDuplicate('vendor-1', 'OTHER'),
-      ).resolves.toEqual({ duplicate: null });
+      ).resolves.toEqual({ duplicate: null, similar: null });
       await expect(service.checkDuplicate('vendor-1', '  ')).resolves.toEqual({
         duplicate: null,
+        similar: null,
       });
     });
   });
@@ -609,9 +875,37 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('WHEN sorted by Skonto deadline THEN every group is counted and read with the tenant scope', async () => {
+      mockPrisma.purchaseInvoice.findMany.mockClear();
+      mockPrisma.purchaseInvoice.count.mockClear();
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
+
+      const result = await service.findAll(
+        undefined,
+        PurchaseInvoiceStatus.POSTED,
+        1,
+        25,
+        'skonto_deadline',
+        'asc',
+      );
+
+      expect(result.meta.total).toBe(3);
+      const calls = [
+        ...mockPrisma.purchaseInvoice.count.mock.calls,
+        ...mockPrisma.purchaseInvoice.findMany.mock.calls,
+      ];
+      expect(calls).toHaveLength(6);
+      for (const [args] of calls) {
+        expect(args).toMatchObject({
+          where: { AND: [{ tenant_id: expect.any(String) }, {}] },
+        });
+      }
+    });
+
     it('should paginate and sort correctly', async () => {
       mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
-        { id: 'inv-1', total_amount: '10.00', payments: [] },
+        { id: 'inv-1', total_amount: '10.00', payments: [], lines: [] },
       ]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 
@@ -854,6 +1148,8 @@ describe('PurchaseInvoiceService', () => {
         invoice_date: new Date('2026-10-01T00:00:00.000Z'),
         due_date: new Date('2026-10-31T00:00:00.000Z'),
         document_total: '120.00',
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: new Prisma.Decimal('3.00'),
         lines: [
           {
             purchase_order_item_id: 'poi-1',
@@ -903,6 +1199,8 @@ describe('PurchaseInvoiceService', () => {
         vendor_invoice_number: 'ER-17',
         status: PurchaseInvoiceStatus.DRAFT,
         document_total: 120,
+        skonto_deadline: new Date('2027-01-03T00:00:00.000Z'),
+        skonto_percent: 3,
       });
       expect(data.lines.create).toHaveLength(2);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({

@@ -86,7 +86,8 @@
         "master": "Details",
         "schedule": "Work schedule",
         "leave": "Leave",
-        "evidence": "Evidence"
+        "evidence": "Evidence",
+        "productivity": "Productive"
       },
       "unsaved": "Unsaved",
       "saveMaster": "Save details",
@@ -98,7 +99,17 @@
       "negativeCancel": "Cancel",
       "negativeConfirm": "Save anyway",
       "keepEditing": "Keep editing",
-      "discard": "Discard"
+      "discard": "Discard",
+      "entitlementFull": "Full entitlement {{year}} (hired {{date}})",
+      "serviceFrom": "Service date for leave",
+      "serviceFromSave": "Save service date",
+      "serviceFromSaved": "Service date saved",
+      "serviceFromFailed": "Service date not saved",
+      "raiseAllowance": "Raise allowance to {{days}} days",
+      "raiseSaved": "Leave allowance raised",
+      "raiseFailed": "Allowance not raised",
+      "raiseHintLabel": "About 25 years of service",
+      "raiseHint": "From 25 years of service, 36 instead of 30 working days apply (§ 2 UrlG, Austria). Enter prior service in “Service date for leave”."
     },
     "validation": {
       "nameRequired": "Employee name is required",
@@ -154,22 +165,61 @@
       "handover": "Hand orders over to",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
+      "lockLogin": "Also lock access for {{email}}",
+      "lockLoginNoEmail": "Also lock linked access",
+      "loginAlreadyLocked": "Access ({{email}}) is already locked.",
+      "loginLockAdminOnly": "Only owners or admins can lock ({{email}})",
+      "loginLockSelf": "Cannot lock your own account ({{email}})",
+      "loginLockOwnerOnly": "Only owners can lock ({{email}})",
+      "loginLockLastAdmin": "Last admin ({{email}}) cannot be locked",
       "status": {
         "SCHEDULED": "Scheduled",
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
     },
+    "activateDialog": {
+      "title": "Activate {{name}}?",
+      "loginLockedNotice": "The linked access is currently locked.",
+      "unlockLogin": "Also unlock access for {{email}}",
+      "unlockLoginNoEmail": "Also unlock linked access",
+      "unlockLoginAdminOnly": "Only owners or admins can unlock ({{email}})",
+      "unlockLoginAdminOnlyNoEmail": "Only owners or admins can unlock.",
+      "confirm": "Activate"
+    },
     "duplicate": {
       "active": "An active employee “{{name}}” already exists.",
       "inactive": "An inactive employee “{{name}}” already exists.",
       "open": "Open",
       "reactivate": "Reactivate"
+    },
+    "productivity": {
+      "current": "Productive today: {{percent}} %",
+      "hintLabel": "About the productive share",
+      "shareHint": "Only the productive share counts as available workshop time. Preset: mechanic 100 %, apprentice 50 %, others 0 %.",
+      "percent": "Share (%)",
+      "effectiveFrom": "Valid from",
+      "save": "Save share",
+      "saved": "Productive share saved",
+      "saveFailed": "Saving failed",
+      "loading": "Loading …",
+      "loadFailed": "Productive share not loaded",
+      "noHistory": "No change recorded yet.",
+      "fromStart": "From the start",
+      "from": "From {{date}}",
+      "reasonPercent": "Enter a share from 0 to 100",
+      "reasonDate": "Choose a valid-from date",
+      "reasonUnchanged": "Nothing changed yet"
     }
   },
   "clock": {
     "pageTitle": "Time Clock",
     "employee": "Employee",
+    "inactiveSuffix": "inactive",
+    "employeeNotFound": {
+      "title": "Employee not found",
+      "placeholder": "Choose employee"
+    },
     "unavailable": "Unavailable",
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
@@ -242,6 +292,8 @@
         "to": "Clock out",
         "submit": "Add",
         "success": "Shift added",
+        "nextDay": "+1 day ({{date}})",
+        "duration": "Duration {{duration}} h",
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
@@ -267,6 +319,9 @@
     "review": {
       "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
+      "confirm": "Looks right",
+      "confirmed": "Shift confirmed",
+      "confirmFailed": "Could not confirm",
       "none": "No auto-closed shifts to review."
     },
     "team": {
@@ -298,7 +353,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
+      "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
@@ -314,12 +369,14 @@
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
         "in": "In",
         "out": "Out",
         "status": "Status",
+        "breakHint": "Break hint",
         "total": "Total",
         "incomplete": "Incomplete"
       },
@@ -329,6 +386,7 @@
   },
   "punchBar": {
     "clockIn": "Come to work",
+    "clockInInactive": "Inactive: clock-in disabled",
     "clockInOnLeave": "Leave booked: clock-in not possible.",
     "pause": "Pause",
     "doctor": "Doctor",
@@ -370,6 +428,23 @@
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
       "reserved": "Reserved: {{amount}}"
+    },
+    "dashboard": {
+      "title": "Leave requests",
+      "cancelled_one": "{{count}} approved leave cancelled",
+      "cancelled_other": "{{count}} approved leaves cancelled"
+    },
+    "notices": {
+      "approved": "Leave approved",
+      "rejected": "Leave rejected",
+      "updated": "Leave updated",
+      "cancelledByOffice": "Leave cancelled",
+      "cancelledByEmployeeTitle_one": "{{count}} approved leave cancellation",
+      "cancelledByEmployeeTitle_other": "{{count}} approved leave cancellations",
+      "reason": "Reason: {{reason}}",
+      "markRead": "Mark as read",
+      "markReadFailed": "Could not dismiss notice",
+      "sectionAria": "Leave notices"
     },
     "bookLeave": "+ Leave",
     "myLeave": "My leave {{year}}",
@@ -430,6 +505,7 @@
       "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
+      "noteVisibilityHint": "Visible to you and HR management.",
       "cancelReason": "Cancellation reason",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
@@ -481,7 +557,10 @@
       "days_one": "{{count}} workday",
       "days_other": "{{count}} workdays",
       "hoursMinutes": "{{hours}} h {{minutes}} min",
-      "rest": "Left {{year}}: {{before}} → {{after}} days"
+      "rest": "Left {{year}}: {{before}} → {{after}} days",
+      "accrued": "Only {{days}} days earned – booking allowed",
+      "accruedHintLabel": "About earned leave",
+      "accruedHint": "In the first 6 months the leave entitlement builds up gradually."
     },
     "grid": {
       "employee": "Employee",
@@ -550,6 +629,15 @@
     "latestDocHint": "Latest document reference is stored in authorized storage only (not downloadable here)."
   },
   "workSchedule": {
+    "leavePreview": {
+      "summary": "Leave left before {{before}}, after {{after}}",
+      "rule": "Leave is kept in weeks; the rest is converted on the effective date.",
+      "blocked": "With other weekly hours, create it on the effective date.",
+      "neighbourConflict": "Weekly hours do not match the previous or next version.",
+      "ruleLabel": "Conversion note",
+      "loading": "Calculating preview …",
+      "failed": "Preview unavailable"
+    },
     "title": "Work schedule",
     "currentFrom": "Current version from {{date}}",
     "noVersion": "No schedule version yet.",

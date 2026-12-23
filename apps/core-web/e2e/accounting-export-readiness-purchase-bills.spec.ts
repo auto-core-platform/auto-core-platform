@@ -46,6 +46,25 @@ test.describe('Accounting export readiness: incoming bills (AUT-1541)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
+  test('WHEN a bill has no legal entity THEN it is listed as blocked "Rechtsträger fehlt" with next step (AUT-2882)', async ({ page }, testInfo) => {
+    const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(
+      page,
+      [bill('pi-miete', 'MIETE-2026-11', { status: 'BLOCKED', blockerCode: 'MISSING_LEGAL_ENTITY' })],
+      ADMIN_SESSION,
+    );
+    await page.goto(READINESS_URL);
+    await page.waitForLoadState('networkidle');
+
+    const row = page.getByRole('row', { name: /MIETE-2026-11/ });
+    await expect(row.getByText('Rechtsträger fehlt')).toBeVisible();
+    await testInfo.attach('purchase-bill-legal-entity-missing-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+
   test('WHEN a vendor invoice number cannot be written THEN the bill is blocked with its number and a cancel-and-re-enter hint (AUT-2880)', async ({ page }, testInfo) => {
     const numbers = ['ZT;104b', '-105b', 'ZT\u2192106'];
     const bills = numbers.map((number, index) =>

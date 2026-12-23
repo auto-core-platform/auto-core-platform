@@ -52,7 +52,11 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
 
     Ist die Fiskalisierung aus, gibt es **Abrechnung erfassen** nicht. In der Kopfzeile stehen **Zahlung hier nicht erfassbar (Fiskalisierung aus)** und **Über Bankabgleich verbuchen**, dazu der Link **Fiskalisierung aktivieren**, wenn Sie die Einstellungen öffnen dürfen.
 
-    Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst gilt der Hinweis oben. Verkauf, der ausstellen darf, aber keine Zahlung erfassen darf, sieht statt der Kasse **Zahlung durch Kassa/Admin**. Kassieren können **OWNER** und **ADMIN**.
+    Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst gilt der Hinweis oben. Verkauf, der ausstellen darf, aber keine Zahlung erfassen darf, sieht statt der Kasse **Zahlung durch Kassa/Admin**. Kassieren können **OWNER** und **ADMIN**, dazu **SALES** mit dem Recht [**Darf kassieren**](/settings/team): Bar und Karte an zugewiesenen Standorten, ohne Storno und ohne Überweisung.
+
+    **Geteilte Zahlung:** In **Abrechnung erfassen** ist **Betrag (EUR)** mit dem offenen Rest vorbelegt. Ein kleinerer Betrag bucht eine Teilzahlung; Überweisung, **Bar** und **Karte** lassen sich kombinieren, bis nichts mehr offen ist. Jede Bar- oder Kartenzahlung braucht ihren eigenen Kassenbeleg und steht unter **Zahlungen**. Mehr als der offene Rest wird abgelehnt. Solange ein Fiskalbeleg-Storno offen ist, wird keine weitere Zahlung gebucht: zuerst **Abgleichen**.
+
+    Falsch erfasste Bar- oder Kartenzahlung mit externem Kassenbeleg: **OWNER** und **ADMIN** wählen in der Karte **Zahlungen** **Stornieren** und geben einen **Grund** an. Die Rechnung ist wieder offen und kann neu abgerechnet werden; die stornierte Zahlung bleibt mit Grund und Person sichtbar. In der Registrierkasse ebenfalls stornieren. In einer gesperrten Periode ist das Storno nicht möglich; Zahlungen über die ACP-Registrierkasse sind davon ausgenommen.
 
     Ein Link mit Statusfilter öffnet die Liste mit diesem Filter. Unbekannte Werte: **Unbekannter Statusfilter ignoriert:** Gibt es zum Auftrag schon einen Entwurf, öffnet **Rechnungsentwurf öffnen** ihn; der Toast lautet **Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.**
   </Accordion>

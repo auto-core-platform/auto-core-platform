@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -9,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { KpiPersonBadges } from './workshop-kpi-person-badges'
 import { LaborPerformanceCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { ClockedRatioValue } from './workshop-kpi-thin-value'
 import {
@@ -90,7 +90,7 @@ function MatrixTable({ matrix, metric, missing, unassignedLabel, onSelect }: { m
             <TableRow key={line.key}>
               <TableCell className="whitespace-nowrap">
                 {name}
-                {line.inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
+                <KpiPersonBadges row={line.person} />
               </TableCell>
               {matrix.periods.map((period) => {
                 const cell = line.cells.get(period)

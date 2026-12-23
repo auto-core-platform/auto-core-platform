@@ -52,7 +52,10 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
   },
   'goods receipts (Wareneingang)': async (user) => {
     const prisma = {
-      purchaseOrder: { findFirst: () => Promise.resolve({ id: 'po-1' }) },
+      purchaseOrder: {
+        findFirst: () =>
+          Promise.resolve({ id: 'po-1', status: 'SENT', items: [] }),
+      },
       purchaseReceipt: {
         findMany: () =>
           Promise.resolve([
@@ -79,6 +82,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
   'transfer history (Umlagerung)': async (user) => {
     const events = buildStockTransferHistory({
       tenantId: TENANT,
+      includeSourceBin: true,
       transfer: {
         createdAt: new Date('2026-12-01T08:00:00Z'),
         status: 'REQUESTED',
@@ -92,6 +96,7 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
       },
       audit: [],
       ledger: [],
+      returns: [],
       usersById: new Map([['u1', storedUser(user)]]),
     });
     return events[0].actorName;

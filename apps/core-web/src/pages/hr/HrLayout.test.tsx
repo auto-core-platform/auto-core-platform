@@ -24,18 +24,21 @@ function LocationProbe() {
 }
 
 function renderHrRoutes(initialPath: string) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[initialPath]}>
-      <Routes>
-        <Route path='/hr' element={<HrLayout />}>
-          <Route index element={<Navigate to='employees' replace />} />
-          <Route path='employees' element={<div>Employees route content</div>} />
-          <Route path='clock' element={<div>Clock route content</div>} />
-          <Route path='leave' element={<div>Leave route content</div>} />
-        </Route>
-      </Routes>
-      <LocationProbe />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route path='/hr' element={<HrLayout />}>
+            <Route index element={<Navigate to='employees' replace />} />
+            <Route path='employees' element={<div>Employees route content</div>} />
+            <Route path='clock' element={<div>Clock route content</div>} />
+            <Route path='leave' element={<div>Leave route content</div>} />
+          </Route>
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

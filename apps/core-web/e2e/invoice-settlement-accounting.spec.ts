@@ -347,7 +347,7 @@ test.describe('Bank reconciliation link by role (AUT-2633)', () => {
       await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00', width })
       const link = page.getByRole('link', { name: BANK_LINK })
       await expect(link).toBeVisible()
-      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation')
+      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation?q=120%2C00')
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`aut-2633-accounting-bank-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -402,7 +402,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('Offen: € 80,00')).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
-      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag bis zum offenen Rest eingeben')
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Referenz eintragen')
       await testInfo.attach(`aut-2640-transfer-disabled-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByLabel('Betrag (EUR)').fill('60,00')
@@ -432,7 +432,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
     await dialog.getByLabel('Betrag (EUR)').fill('80,01')
     await dialog.getByLabel('Referenz', { exact: true }).fill('x')
     await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
-    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag bis zum offenen Rest eingeben')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag ist höher als der offene Rest')
     await testInfo.attach('aut-2640-transfer-amount-too-high-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -486,6 +486,51 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
     await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
     await testInfo.attach('aut-2640-transfer-paid-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+})
+
+test.describe('Transfer amount input (AUT-3321)', () => {
+  const openDialog = async (page: Page, width?: number) => {
+    await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '1200.00', width, permissions: TRANSFER_PERMISSIONS })
+    await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+    return page.getByRole('dialog')
+  }
+
+  for (const width of WIDTHS) {
+    test(`WHEN the dialog opens at ${width}px THEN the open rest is prefilled and selected on focus`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, width)
+      const amount = dialog.getByLabel('Betrag (EUR)')
+      await expect(amount).toHaveValue('1200,00')
+      await amount.click()
+      await expect.poll(() => amount.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe('1200,00')
+      await testInfo.attach(`aut-3321-amount-prefilled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const typed of ['1.200,00', '1.200']) {
+    test(`WHEN "${typed}" is recorded THEN 1200.00 is booked`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page)
+      const posts = await mockTransferApi(page, { outstanding: '0.00', bankPayments: [{ ...manualTransfer(), amount: '1200.00' }] })
+      await dialog.getByLabel('Betrag (EUR)').fill(typed)
+      await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
+      await dialog.getByRole('button', { name: 'Erfassen' }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toContainText('1.200,00')
+      expect(posts[0].body).toMatchObject({ amount: '1200.00' })
+      await testInfo.attach(`aut-3321-recorded-${typed === '1.200' ? 'grouped' : 'grouped-cents'}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const [name, typed, reason] of [
+    ['too-high', '1.200,01', 'Betrag ist höher als der offene Rest'],
+    ['format', '1,200.00', 'Format nicht erkannt, z. B. 1.200,00'],
+  ]) {
+    test(`WHEN the amount is ${name} THEN the button stays disabled and says so`, async ({ page }, testInfo) => {
+      const dialog = await openDialog(page, 375)
+      await dialog.getByLabel('Betrag (EUR)').fill(typed)
+      await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(reason)
+      await testInfo.attach(`aut-3321-amount-${name}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 })
 
 const CREDIT_ROUTE = `/api/invoices/${INVOICE_ID}/(credit-payouts|credit-offsets|credit-movements/[^/]+/reverse)$`
@@ -658,3 +703,169 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Verrechnen' })).toBeVisible()
   })
 })
+
+const RECORD_AND_REVERSE_PERMISSIONS = ['invoice.read', 'invoice.settlement.read', 'invoice.settlement.record', 'fiscal_receipt.cancel', 'customer.read', 'credit_note.read']
+const externalPayment = (id: string) => ({
+  id, idempotencyKey: `key-${id}`, status: 'SETTLED_EXTERNAL', method: 'CASH', amount: '120.00', currency: 'EUR',
+  externalReceiptNumber: `KB-${id}`, externalReceiptDate: '2026-12-14', fiscalReceipts: [],
+})
+const externalRow = (id: string, status = 'SETTLED_EXTERNAL', reversalReason: string | null = null) => ({
+  id, method: 'CASH', status, amount: '120.00', currency: 'EUR', bookingDate: '2026-12-14', reference: `KB-${id}`,
+  manual: false, reversalReason, reversedByName: status === 'REVERSED' ? 'Anna Admin' : null,
+})
+
+/** Settlement GET that follows the calls: cash is recorded, reversed and recorded again. */
+async function mockExternalApi(page: Page) {
+  const posts: Array<{ url: string; body: Record<string, unknown> }> = []
+  const open = { invoiceId: INVOICE_ID, invoiceStatus: 'ISSUED', rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '120.00', payment: null }
+  const paid = (id: string) => ({ ...open, invoiceStatus: 'PAID', outstanding: '0.00', payment: externalPayment(id) })
+  let state: Record<string, unknown> = open
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...invoice, status: state.invoiceStatus }) }),
+  )
+  await page.route(new RegExp(`/api/invoices/${INVOICE_ID}/settlement(/[^/]+/reverse)?$`), async (route) => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      posts.push({ url: request.url(), body: request.postDataJSON() as Record<string, unknown> })
+      if (request.url().endsWith('/reverse')) {
+        state = { ...open, bankPayments: [externalRow('1', 'REVERSED', 'Falsche Rechnung')] }
+      } else {
+        const id = String(posts.filter((post) => !post.url.endsWith('/reverse')).length)
+        const reversed = (state.bankPayments ?? []) as unknown[]
+        state = { ...paid(id), bankPayments: [...reversed, externalRow(id)] }
+      }
+    }
+    await route.fulfill({ status: request.method() === 'POST' ? 201 : 200, contentType: 'application/json', body: JSON.stringify(state) })
+  })
+  return posts
+}
+
+async function recordCash(page: Page, number: string) {
+  await page.getByLabel('Externe Belegnr.').fill(number)
+  await page.getByRole('button', { name: 'Abrechnung erfassen' }).click()
+}
+
+test.describe('Storno of external cash payments (AUT-3319)', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN cash is recorded, reversed with a reason and recorded again at ${width}px THEN the invoice is paid and the Storno stays visible`, async ({ page }, testInfo) => {
+      const { errors } = await openInvoice(page, 'ADMIN', RECORD_AND_REVERSE_PERMISSIONS, width)
+      const posts = await mockExternalApi(page)
+      await page.reload()
+
+      await recordCash(page, 'KB-1')
+      await page.getByTestId('reverse-settlement').click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('Zahlung stornieren')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Stornieren' })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund eintragen')
+      await dialog.getByRole('button', { name: 'Hinweis zur Registrierkasse' }).click()
+      await expect(page.getByText('In der Registrierkasse ebenfalls stornieren.')).toBeVisible()
+      await testInfo.attach(`aut-3319-storno-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Escape')
+      if (!(await dialog.isVisible())) await page.getByTestId('reverse-settlement').click()
+      await dialog.getByLabel('Grund').fill('Falsche Rechnung')
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      const row = page.getByTestId('invoice-payment-row')
+      await expect(row).toContainText('Storniert')
+      await expect(row).toContainText('Grund: Falsche Rechnung · Storniert von Anna Admin')
+      await expect(page.getByText('Offen: € 120,00')).toBeVisible()
+      expect(posts[1].url).toContain('/settlement/1/reverse')
+      expect(posts[1].body).toEqual({ reason: 'Falsche Rechnung' })
+      // Toasts would cover the payment rows.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+      await testInfo.attach(`aut-3319-reversed-open-again-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await recordCash(page, 'KB-2')
+      await expect(row).toHaveCount(2)
+      await expect(page.getByTestId('reverse-settlement')).toHaveCount(1)
+      expect(posts[2].body.idempotencyKey).not.toBe(posts[0].body.idempotencyKey)
+      // Toasts would cover the payment rows.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+      await testInfo.attach(`aut-3319-recorded-again-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors, 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  test('WHEN the period is locked THEN the dialog stays open and shows the error', async ({ page }, testInfo) => {
+    await openInvoice(page, 'ADMIN', RECORD_AND_REVERSE_PERMISSIONS, 1280, 'REQUIRED_EXTERNAL_KASSE', externalPayment('1'), { status: 'PAID', bankPayments: [externalRow('1')] })
+    await page.route(`**/api/invoices/${INVOICE_ID}/settlement/1/reverse`, (route) =>
+      route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-12-31', message: 'locked' }) }),
+    )
+    await page.getByTestId('reverse-settlement').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Grund').fill('Falsche Rechnung')
+    await dialog.getByRole('button', { name: 'Stornieren' }).click()
+    await expect(page.getByText('Fiskalperiode ist gesperrt (Sperrdatum 31.12.2026).', { exact: true })).toBeVisible()
+    await expect(dialog).toBeVisible()
+    // toBeVisible ignores opacity: wait until the toast has faded and slid in, else the screenshot misses it.
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Fiskalperiode ist gesperrt' })
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-3319-storno-period-locked-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
+  test('WHEN the user presses Ctrl+K THEN "Zahlung stornieren" opens the Storno dialog', async ({ page }, testInfo) => {
+    await openInvoice(page, 'ADMIN', RECORD_AND_REVERSE_PERMISSIONS, 1280, 'REQUIRED_EXTERNAL_KASSE', externalPayment('1'), { status: 'PAID', bankPayments: [externalRow('1')] })
+    await expect(page.getByTestId('reverse-settlement')).toBeVisible()
+    await page.keyboard.press('Control+k')
+    const search = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')
+    await search.fill('Zahlung stornieren')
+    await page.getByRole('option', { name: /Zahlung stornieren/ }).first().click()
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Stornieren' })).toBeVisible()
+    await testInfo.attach('aut-3319-storno-command-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN ACCOUNTING (no cash right) opens a cash-paid invoice THEN the payment shows without Storno', async ({ page }, testInfo) => {
+    await openInvoice(page, 'ACCOUNTING', ['invoice.read', 'invoice.settlement.read', 'invoice.transfer.reverse', 'customer.read'], 1280, 'REQUIRED_EXTERNAL_KASSE', externalPayment('1'), { status: 'PAID', bankPayments: [externalRow('1')] })
+    await expect(page.getByTestId('invoice-payment-row')).toContainText('KB-1')
+    await expect(page.getByTestId('reverse-settlement')).toHaveCount(0)
+    await testInfo.attach('aut-3319-accounting-no-storno-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+const GRANTED_SALES_PERMISSIONS = [...(rolePermissions.SALES as string[]), 'invoice.settlement.read', 'invoice.settlement.record']
+
+test.describe('Sales member with the payment right (AUT-3326)', () => {
+  for (const width of WIDTHS) {
+    for (const method of ['CASH', 'CARD'] as const) {
+      test(`WHEN a granted service advisor records ${method} at ${width}px THEN the invoice shows Bezahlt and there is no Storno`, async ({ page }, testInfo) => {
+        const { errors } = await openInvoice(page, 'SALES', GRANTED_SALES_PERMISSIONS, width, 'REQUIRED_ACP_RKSV')
+        const posts: Array<Record<string, unknown>> = []
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), async (route) => {
+          const payment = { ...settledCardPayment, method, externalReceiptNumber: null, externalReceiptDate: null }
+          const paid = { invoiceId: INVOICE_ID, invoiceStatus: 'PAID', rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '0.00', payment }
+          if (route.request().method() === 'POST') {
+            posts.push(route.request().postDataJSON() as Record<string, unknown>)
+            await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, { ...invoice, status: 'PAID' })
+          }
+          await route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, contentType: 'application/json', body: JSON.stringify(paid) })
+        })
+
+        const methodSelect = page.getByRole('combobox', { name: 'Zahlungsart' })
+        const record = page.getByRole('button', { name: 'Abrechnung erfassen' })
+        await expect(record).toBeVisible()
+        if (width === 375) {
+          expect((await record.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+          expect((await methodSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+        if (method === 'CARD') {
+          await methodSelect.click()
+          await page.getByRole('option', { name: 'Karte' }).click()
+        }
+        await record.click()
+
+        await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
+        await expect(page.getByText('erfasst von Anna Berger')).toBeVisible()
+        await expect(record).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Fiskalbeleg stornieren' })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+        expect(posts).toHaveLength(1)
+        expect(posts[0]).toMatchObject({ method })
+        expect(errors, 'console errors and failed API responses').toEqual([])
+        await testInfo.attach(`aut-3326-sales-paid-${method.toLowerCase()}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  }
+})
+

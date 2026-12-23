@@ -8,11 +8,15 @@ export type EmployeeLeaveSummary = {
   carryoverMinutes: number;
   leaveBalanceYear: number;
   averageWorkdayMinutes: number;
+  leaveCountry: 'AT' | 'DE';
+  leaveEntitlementMonths: number;
+  leaveRaiseMinutes: number | null;
 };
 
 export type EmployeeAccount = {
   email: string;
   displayName: string | null;
+  isActive: boolean;
 };
 
 export function accountDisplayName(user: {
@@ -34,6 +38,7 @@ export type RawEmployee = {
   user_id?: string | null;
   mother_language_code?: string | null;
   hired_on: Date | null;
+  leave_service_from?: Date | null;
   annual_leave_minutes: number;
   createdAt: Date;
   updatedAt: Date;
@@ -70,6 +75,9 @@ export function buildEmployeeUpdateData(
     ...(dto.hiredOn !== undefined && {
       hired_on: toDateOnly(dto.hiredOn),
     }),
+    ...(dto.leaveServiceFrom !== undefined && {
+      leave_service_from: toDateOnly(dto.leaveServiceFrom),
+    }),
     ...(dto.annualLeaveMinutes !== undefined && {
       annual_leave_minutes: dto.annualLeaveMinutes,
     }),
@@ -94,10 +102,17 @@ export function mapEmployee(
     userId: employee.user_id ?? null,
     userEmail: account?.email ?? null,
     userDisplayName: account?.displayName ?? null,
+    loginActive: account ? account.isActive : null,
     motherLanguageCode: employee.mother_language_code ?? null,
     hiredOn: employee.hired_on
       ? employee.hired_on.toISOString().slice(0, 10)
       : null,
+    leaveServiceFrom: employee.leave_service_from
+      ? employee.leave_service_from.toISOString().slice(0, 10)
+      : null,
+    leaveCountry: leaveSummary.leaveCountry,
+    leaveEntitlementMonths: leaveSummary.leaveEntitlementMonths,
+    leaveRaiseMinutes: leaveSummary.leaveRaiseMinutes,
     annualLeaveMinutes: employee.annual_leave_minutes,
     carryoverMinutes: leaveSummary.carryoverMinutes,
     leaveBalanceYear: leaveSummary.leaveBalanceYear,

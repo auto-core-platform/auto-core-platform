@@ -23,7 +23,7 @@ async function mockPunchApis(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(json({ employee: { id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_IN', remainingLeaveMinutes: 12875, timezone: 'Europe/Vienna' })),
   )
-  for (const path of ['/api/hr/leave', '/api/hr/attendance']) {
+  for (const path of ['/api/hr/leave', '/api/hr/attendance', '/api/hr/attendance/day-totals']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))

@@ -42,10 +42,15 @@ describe('HrWorkScheduleWriter', () => {
     employeeWorkSchedule: { findFirst: jest.Mock; deleteMany: jest.Mock };
     $transaction: jest.Mock;
   };
-  let settingsService: { getOrCreateSettings: jest.Mock };
+  let settingsService: { readSettings: jest.Mock };
   let identityService: { assertOwnerAdmin: jest.Mock };
   let tenantContext: { getTenantId: jest.Mock };
   let siteContext: { listAuthorizedSiteIds: jest.Mock };
+  let leaveConversion: {
+    applyOnCreate: jest.Mock;
+    assertWeekStable: jest.Mock;
+    preview: jest.Mock;
+  };
   let writer: HrWorkScheduleWriter;
 
   beforeEach(() => {
@@ -65,7 +70,7 @@ describe('HrWorkScheduleWriter', () => {
       ],
     });
     settingsService = {
-      getOrCreateSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+      readSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
     };
     transaction = createTransactionClient();
     prisma = {
@@ -79,6 +84,11 @@ describe('HrWorkScheduleWriter', () => {
       $transaction: jest.fn(async (callback) => callback(transaction)),
     };
     identityService = { assertOwnerAdmin: jest.fn() };
+    leaveConversion = {
+      applyOnCreate: jest.fn().mockResolvedValue(undefined),
+      assertWeekStable: jest.fn().mockResolvedValue(undefined),
+      preview: jest.fn(),
+    };
     tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
     siteContext = {
       listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
@@ -89,11 +99,60 @@ describe('HrWorkScheduleWriter', () => {
       tenantContext as never,
       siteContext as never,
       settingsService as never,
+      leaveConversion as never,
     );
   });
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  describe('previewLeaveConversion', () => {
+    it('requires owner or admin before reading anything', async () => {
+      identityService.assertOwnerAdmin.mockImplementationOnce(() => {
+        throw new ForbiddenException('owner or admin required');
+      });
+
+      await expect(
+        writer.previewLeaveConversion('employee-1', createPayload()),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(leaveConversion.preview).not.toHaveBeenCalled();
+    });
+
+    it('returns the conversion for a valid week', async () => {
+      leaveConversion.preview.mockResolvedValue({ applies: true });
+
+      await expect(
+        writer.previewLeaveConversion('employee-1', createPayload()),
+      ).resolves.toEqual({ applies: true });
+      expect(leaveConversion.preview).toHaveBeenCalledWith(
+        'tenant-1',
+        'employee-1',
+        new Date('2026-09-01T00:00:00.000Z'),
+        expect.arrayContaining([
+          expect.objectContaining({ weekday: 7, is_working: false }),
+        ]),
+        undefined,
+      );
+    });
+
+    it.each([
+      ['a planned version', '2999-01-01', 'schedule-1'],
+      ['a started version that keeps its date', '2020-01-01', undefined],
+    ])('previews %s like PATCH', async (_name, from, expected) => {
+      leaveConversion.preview.mockResolvedValue({ applies: false });
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-1', from),
+      );
+
+      await writer.previewLeaveConversion(
+        'employee-1',
+        createPayload({ effectiveFrom: from }),
+        'schedule-1',
+      );
+
+      expect(leaveConversion.preview.mock.calls[0][4]).toBe(expected);
+    });
   });
 
   describe('createForEmployee', () => {
@@ -138,6 +197,24 @@ describe('HrWorkScheduleWriter', () => {
       );
       expect(data.days.create).toHaveLength(7);
       expect(response.id).toBe('schedule-2');
+    });
+
+    it('rescales the open leave inside the same transaction', async () => {
+      await writer.createForEmployee('employee-1', createPayload());
+
+      expect(leaveConversion.applyOnCreate).toHaveBeenCalledWith(
+        transaction,
+        'tenant-1',
+        'employee-1',
+        new Date('2026-09-01T00:00:00.000Z'),
+        [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+          weekday,
+          is_working: weekday <= 5,
+          start_time: weekday <= 5 ? '07:30' : null,
+          end_time: weekday <= 5 ? '17:00' : null,
+          break_minutes: 0,
+        })),
+      );
     });
 
     it('names the version that already applies when the new date does not follow it', async () => {
@@ -214,6 +291,86 @@ describe('HrWorkScheduleWriter', () => {
   });
 
   describe('updateForEmployee', () => {
+    it('keeps a planned version on its neighbours weekly minutes', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-9', '2026-09-01'),
+      );
+      transaction.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-9', '2026-09-01'),
+      );
+
+      await writer.updateForEmployee(
+        'employee-1',
+        'schedule-9',
+        createPayload({ effectiveFrom: undefined }),
+      );
+
+      expect(leaveConversion.assertWeekStable).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          employeeId: 'employee-1',
+          effectiveFrom: new Date('2026-09-01T00:00:00.000Z'),
+          excludeScheduleId: 'schedule-9',
+          checkPredecessor: true,
+        }),
+      );
+    });
+
+    it('refuses a planned version whose week would change the weekly minutes', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-9', '2026-09-01'),
+      );
+      leaveConversion.assertWeekStable.mockRejectedValueOnce(
+        new BadRequestException('weekly minutes'),
+      );
+
+      await expect(
+        writer.updateForEmployee(
+          'employee-1',
+          'schedule-9',
+          createPayload({ effectiveFrom: undefined }),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('checks the target date when a planned version is moved to today', async () => {
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule('schedule-9', '2026-09-01'),
+      );
+      transaction.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(createSchedule('schedule-9', '2026-06-15'));
+
+      await writer.updateForEmployee(
+        'employee-1',
+        'schedule-9',
+        createPayload({ effectiveFrom: '2026-06-15' }),
+      );
+
+      expect(leaveConversion.assertWeekStable).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({
+          effectiveFrom: new Date('2026-06-15T00:00:00.000Z'),
+        }),
+      );
+    });
+
+    it('does not check the weekly minutes of a version that already applies', async () => {
+      transaction.employeeWorkSchedule.findFirst.mockResolvedValue(
+        createSchedule(),
+      );
+
+      await writer.updateForEmployee(
+        'employee-1',
+        'schedule-1',
+        createPayload({ effectiveFrom: undefined }),
+      );
+
+      expect(leaveConversion.assertWeekStable).not.toHaveBeenCalled();
+    });
+
     it('replaces the weekday rows of the stored version', async () => {
       transaction.employeeWorkSchedule.findFirst.mockResolvedValue(
         createSchedule(),

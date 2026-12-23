@@ -5,6 +5,7 @@ import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTrade
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import type { SaleDeposit } from './sale-deposit'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -14,8 +15,20 @@ export type VehicleSaleConfirmInput = {
   buyerIsConsumer: boolean
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
+  /** Deposit paid on the reservation: listed with the rest, and warned about as the invoice does not show it. */
+  deposit?: SaleDeposit | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
+}
+
+function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
+  if (!deposit) return []
+  const amount = t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })
+  return deposit.rest === null ? [amount] : [amount, t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })]
+}
+
+function depositWarnings(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
+  return deposit ? [t('sale.deposit.notOnInvoice')] : []
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -31,7 +44,8 @@ export function buildVehicleSaleConfirmSummary(
   const lines = [
     `${t('sale.confirm.vehicle')}: ${vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : none}`,
     `${t('sale.buyer')}: ${buyer}`,
-    `${t('sale.salePriceGross')}: ${formatCurrency(input.price)}`,
+    `${t('sale.salePriceGross')}: ${Number.isNaN(input.price) ? none : formatCurrency(input.price)}`,
+    ...depositLines(t, input.deposit),
     `${t('sale.preview.taxMode')}: ${t('sale.subtitleMargin')}`,
     `${t('sale.confirm.tradeIn')}: ${
       tradeIn
@@ -45,6 +59,7 @@ export function buildVehicleSaleConfirmSummary(
     }`,
     `${t('sale.handoverDate')}: ${input.handoverDate ? formatIsoDateOnly(input.handoverDate) : none}`,
   ]
+  lines.push(...depositWarnings(t, input.deposit))
   if (!input.handoverDate) lines.push(t('sale.confirm.missingHandover'))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))
   for (const notice of input.openNotices ?? []) {

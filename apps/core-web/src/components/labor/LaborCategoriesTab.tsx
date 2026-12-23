@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { categoryRateToText, readCategoryRate } from "./category-rate"
+import { CategoryRateInput } from "./CategoryRateInput"
 
 // ── Internal Types ─────────────────────────────────────────────────────────
 
@@ -71,7 +73,7 @@ function InlineRateEditor({
 }) {
   const { t } = useTranslation(["settings", "common"])
   const [editing, setEditing] = React.useState(false)
-  const [input, setInput] = React.useState(value != null ? String(value) : "")
+  const [input, setInput] = React.useState(categoryRateToText(value))
   const [isSaving, setIsSaving] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -82,22 +84,17 @@ function InlineRateEditor({
   // Sync displayed value when the parent prop changes
   React.useEffect(() => {
     if (!editing) {
-      setInput(value != null ? String(value) : "")
+      setInput(categoryRateToText(value))
     }
   }, [value, editing])
 
+  const inputId = React.useId()
+
   const handleSave = async () => {
     if (isSaving) return
-    const trimmedInput = input.trim()
-    const parsed = trimmedInput === "" ? null : parseFloat(trimmedInput)
-    
-    // Check if input is empty OR if parseFloat resulted in a valid number
-    if (trimmedInput !== "" && isNaN(parsed as number)) {
-        toast.error(t("labor.categories.invalidRate"))
-        setEditing(false)
-        setInput(value != null ? String(value) : "")
-        return
-    }
+    const parsed = readCategoryRate(input)
+    // Unreadable text stays in the open field with its error; nothing is saved.
+    if (parsed === undefined) return
 
     const hasChanged = parsed !== value && !(parsed === null && value === null)
     
@@ -116,29 +113,30 @@ function InlineRateEditor({
 
   if (editing) {
     return (
-      <Input
-        ref={inputRef}
-        className="h-6 w-24 text-xs px-1.5 py-0"
-        value={input}
-        onChange={e => setInput(e.target.value)}
-        onBlur={() => void handleSave()}
-        onKeyDown={e => {
-          if (e.key === "Enter") {
-             e.preventDefault()
-             void handleSave()
-          }
-          if (e.key === "Escape") {
-            setEditing(false)
-            setInput(value != null ? String(value) : "")
-          }
-        }}
-        onClick={e => e.stopPropagation()}
-        type="number"
-        step="0.01"
-        min="0"
-        placeholder="—"
-        disabled={isSaving}
-      />
+      <div className="w-28 shrink-0">
+        <CategoryRateInput
+          ref={inputRef}
+          id={inputId}
+          className="h-6 text-xs px-1.5 py-0 max-sm:h-11"
+          aria-label={t("labor.categories.addDialog.defaultRate")}
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onBlur={() => void handleSave()}
+          onKeyDown={e => {
+            if (e.key === "Enter") {
+              e.preventDefault()
+              void handleSave()
+            }
+            if (e.key === "Escape") {
+              setEditing(false)
+              setInput(categoryRateToText(value))
+            }
+          }}
+          onClick={e => e.stopPropagation()}
+          placeholder="—"
+          disabled={isSaving}
+        />
+      </div>
     )
   }
 
@@ -424,6 +422,11 @@ export function LaborCategoriesTab() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!addForm.name.trim()) return
+    const rate = readCategoryRate(addForm.default_hourly_rate)
+    if (rate === undefined) {
+      document.getElementById("add-category-rate")?.focus()
+      return
+    }
     setIsAddPending(true)
     try {
       await createMutation.mutateAsync({
@@ -431,7 +434,7 @@ export function LaborCategoriesTab() {
         ...(addForm.description.trim() ? { description: addForm.description.trim() } : {}),
         ...(addForm.sort_order ? { sort_order: parseInt(addForm.sort_order, 10) } : {}),
         ...(addForm.parent_id !== "none" ? { parent_id: addForm.parent_id } : {}),
-        ...(addForm.default_hourly_rate ? { default_hourly_rate: parseFloat(addForm.default_hourly_rate) } : {}),
+        ...(rate !== null ? { default_hourly_rate: rate } : {}),
         is_active: addForm.is_active,
       })
       toast.success(t("labor.categories.toast.created"))
@@ -451,14 +454,20 @@ export function LaborCategoriesTab() {
       description: category.description ?? "",
       sort_order: category.sort_order != null ? String(category.sort_order) : "",
       parent_id: category.parent_id ?? "none",
-      default_hourly_rate: category.default_hourly_rate != null ? String(category.default_hourly_rate) : "",
+      default_hourly_rate: categoryRateToText(category.default_hourly_rate),
       is_active: category.is_active,
     })
     setIsEditOpen(true)
   }
 
-  const handleEditSave = async () => {
+  const handleEditSave = async (e: React.MouseEvent) => {
     if (!editCategory || !editForm.name.trim()) return
+    const rate = readCategoryRate(editForm.default_hourly_rate)
+    if (rate === undefined) {
+      e.preventDefault() // keep the dialog open
+      document.getElementById("edit-category-rate")?.focus()
+      return
+    }
     try {
       await updateMutation.mutateAsync({
         id: editCategory.id,
@@ -467,9 +476,7 @@ export function LaborCategoriesTab() {
           ...(editForm.description.trim() ? { description: editForm.description.trim() } : { description: "" }),
           ...(editForm.sort_order ? { sort_order: parseInt(editForm.sort_order, 10) } : {}),
           ...(editForm.parent_id !== "none" ? { parent_id: editForm.parent_id } : { parent_id: null }),
-          ...(editForm.default_hourly_rate
-            ? { default_hourly_rate: parseFloat(editForm.default_hourly_rate) }
-            : { default_hourly_rate: null }),
+          default_hourly_rate: rate,
           is_active: editForm.is_active,
         },
       })
@@ -730,13 +737,10 @@ export function LaborCategoriesTab() {
                   <label htmlFor="add-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
                   <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
                 </div>
-                <Input
+                <CategoryRateInput
                   id="add-category-rate"
                   value={addForm.default_hourly_rate}
                   onChange={e => setAddForm(f => ({ ...f, default_hourly_rate: e.target.value }))}
-                  type="number"
-                  step="0.01"
-                  min="0"
                   placeholder={t("labor.categories.addDialog.defaultRatePlaceholder")}
                 />
               </div>
@@ -871,13 +875,10 @@ export function LaborCategoriesTab() {
                 <label htmlFor="edit-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
                 <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
               </div>
-              <Input
+              <CategoryRateInput
                 id="edit-category-rate"
                 value={editForm.default_hourly_rate}
                 onChange={e => setEditForm(f => ({ ...f, default_hourly_rate: e.target.value }))}
-                type="number"
-                step="0.01"
-                min="0"
                 placeholder={t("labor.categories.addDialog.defaultRatePlaceholder")}
               />
             </div>
@@ -919,7 +920,7 @@ export function LaborCategoriesTab() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => void handleEditSave()}
+              onClick={e => void handleEditSave(e)}
               disabled={updateMutation.isPending || !editForm.name.trim()}
             >
               {updateMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}

@@ -382,8 +382,12 @@ export async function openApplyDialog() {
   return screen.findByRole('button', { name: di.confirm.confirm })
 }
 
-export function mappingTriggerFor(fieldKey: string) {
-  return screen.getByLabelText(di.mapping.mapAria.replace('{{field}}', fieldKey))
+export function mappingTriggerFor(
+  fieldKey: keyof typeof deEnums.importField.customer,
+  segment: 'customer' | 'vehicle' = 'customer',
+) {
+  const labels: Record<string, string> = deEnums.importField[segment]
+  return screen.getByLabelText(di.mapping.mapAria.replace('{{field}}', labels[fieldKey]))
 }
 
 function escapeRegExp(value: string): string {

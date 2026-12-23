@@ -479,6 +479,7 @@ export async function executeDeleteItemFromPurchaseOrder(
       items: {
         where: { id: itemId },
         include: {
+          _count: { select: { receipt_lines: true } },
           parts_reservation: {
             select: {
               id: true,

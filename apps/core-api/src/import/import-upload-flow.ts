@@ -17,6 +17,10 @@ import type {
 } from './import-job.store.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { normalizeImportOptions } from './import-options.util.js';
+import {
+  applyImportNumberFormat,
+  resolveImportNumberFormat,
+} from './import-number-format.js';
 import { traceImportParse, traceImportValidate } from './import-trace.js';
 import { assertImplementedImportEntityType } from './import-entity-type.guard.js';
 import type { ImplementedImportEntityType } from './import-entity-type.registry.js';
@@ -155,6 +159,7 @@ export class ImportUploadFlow {
         options,
         stagingRequest,
         assessed,
+        isCanonical: Boolean(migrationManifest),
       });
     }
 
@@ -163,6 +168,18 @@ export class ImportUploadFlow {
       throw new Error('Sync import path requires a parsed CSV buffer');
     }
     const parsed = traceImportParse(entityType, () => syncParsed);
+    // Canonical migration files are dot-decimal by contract.
+    if (!migrationManifest) {
+      await resolveImportNumberFormat({
+        prisma,
+        tenantId,
+        entityType,
+        mapping: params.mappingJson,
+        headers: parsed.headers,
+        rows: parsed.rows,
+        options,
+      });
+    }
     const dryRunRows = await traceImportValidate(entityType, () =>
       handler.planDryRun(
         {
@@ -171,7 +188,7 @@ export class ImportUploadFlow {
           mapping: params.mappingJson,
           options,
         },
-        parsed,
+        applyImportNumberFormat(parsed, params.mappingJson, options),
       ),
     );
     const totals = computeDryRunTotals(dryRunRows, params.mappingJson);
@@ -254,6 +271,7 @@ export class ImportUploadFlow {
       uploadRef: params.ref,
       expectedRows: params.rowCount,
       jobId: params.jobId,
+      isCanonical: Boolean(migrationManifest),
     });
   }
 
@@ -294,6 +312,7 @@ export class ImportUploadFlow {
     options: ImportJobOptions;
     stagingRequest?: object;
     assessed: ImportUploadStats;
+    isCanonical: boolean;
   }) {
     const { fileStorage } = this.deps;
     const placeholderJobId = cryptoRandomUuid();
@@ -339,6 +358,7 @@ export class ImportUploadFlow {
         options: params.options,
         uploadRef,
         expectedRows,
+        isCanonical: params.isCanonical,
       });
     } catch (error) {
       if (uploadRef) {
@@ -363,12 +383,26 @@ export class ImportUploadFlow {
     uploadRef: StoredImportFileRef;
     expectedRows: number;
     jobId?: string;
+    isCanonical: boolean;
   }) {
     const { jobStore, fileStorage, audit, prisma, serialize, orchestration } =
       this.deps;
     const source = await openImportSourceRows(
       fileStorage.openReadStream(params.uploadRef) as Readable,
     );
+    if (!params.isCanonical) {
+      await resolveImportNumberFormat({
+        prisma,
+        tenantId: params.tenantId,
+        entityType: params.entityType,
+        mapping: params.mappingJson,
+        // Trimmed like the planners read them; the stored headers stay verbatim.
+        headers: source.headers.map((header) => header.trim()),
+        columnOffset: source.columnOffset,
+        rows: source.rows,
+        options: params.options,
+      }).finally(() => source.close());
+    }
     await source.close();
     const job = await jobStore.createPendingBackgroundJob({
       tenantId: params.tenantId,

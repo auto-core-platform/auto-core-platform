@@ -20,13 +20,12 @@ export type TyreSwapReminderCustomer = {
 };
 
 /**
- * The season-swap reminder of one stored set, or null when the customer has no plain address to send it to.
+ * The season-swap reminder for a customer's stored sets, or null when the customer has no plain address to send it to.
  * The booking link is optional: without online booking the message offers a phone appointment.
  */
 export function buildTyreSwapReminderDraft(input: {
   customer: TyreSwapReminderCustomer;
-  tyreSetLabel: string;
-  vehiclePlate: string | null;
+  tyreSets: Array<{ label: string; vehiclePlate: string | null }>;
   sellerName: string;
   bookingUrl: string | null;
   tenantDefaultLocale: DisplayLanguage;
@@ -43,8 +42,7 @@ export function buildTyreSwapReminderDraft(input: {
     return renderTyreSwapReminderEmail({
       recipientEmail,
       senderName: input.sellerName,
-      tyreSetLabel: input.tyreSetLabel,
-      vehiclePlate: input.vehiclePlate,
+      tyreSets: input.tyreSets,
       bookingUrl: input.bookingUrl,
       documentLocale,
       greeting: buildEmailGreeting(input.customer, documentLocale),

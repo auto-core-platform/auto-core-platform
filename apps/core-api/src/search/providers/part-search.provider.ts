@@ -33,7 +33,7 @@ import type {
   SearchResult,
 } from '../search.types.js';
 
-const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name']);
+const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name', 'phone']);
 const SELECT = {
   id: true,
   sku: true,
@@ -103,6 +103,7 @@ type StockRow = PrimaryLocationStock & {
 const EXCLUDED_LOCATION_TYPES = [
   LocationType.staging_tote,
   LocationType.in_transit,
+  LocationType.blocked,
 ];
 
 /** Available quantity at the site and the primary bin (same rule as the parts list); stocks must already be eligible. */

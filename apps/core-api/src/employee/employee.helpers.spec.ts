@@ -89,6 +89,9 @@ describe('employee.helpers', () => {
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
         averageWorkdayMinutes: 480,
+        leaveCountry: 'AT' as const,
+        leaveEntitlementMonths: 12,
+        leaveRaiseMinutes: null,
       };
 
       const result = mapEmployee(raw, leaveSummary);
@@ -101,8 +104,13 @@ describe('employee.helpers', () => {
         userId: 'user-1',
         userEmail: null,
         userDisplayName: null,
+        loginActive: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
+        leaveServiceFrom: null,
+        leaveCountry: 'AT',
+        leaveEntitlementMonths: 12,
+        leaveRaiseMinutes: null,
         annualLeaveMinutes: 12000,
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
@@ -112,6 +120,13 @@ describe('employee.helpers', () => {
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,
       });
+
+      const withAccount = mapEmployee(raw, leaveSummary, {
+        email: 'alice@example.com',
+        displayName: 'Alice',
+        isActive: false,
+      });
+      expect(withAccount.loginActive).toBe(false);
     });
   });
 });

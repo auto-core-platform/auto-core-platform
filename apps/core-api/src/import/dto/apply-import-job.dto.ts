@@ -1,5 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNumber, IsOptional } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class ApplyImportJobDto {
   @ApiPropertyOptional({
@@ -19,6 +27,39 @@ export class ApplyImportJobDto {
   @IsArray()
   @IsNumber({}, { each: true })
   accepted_row_numbers?: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Accept all rows priced below cost or without markup (price list and part imports)',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  accept_all_price_losses?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Specific row numbers where a loss price is accepted',
+    type: [Number],
+    example: [3, 4],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  @Max(1_000_000, { each: true })
+  accepted_loss_row_numbers?: number[];
+
+  @ApiPropertyOptional({
+    description:
+      'Customer or vendor import rows to merge into the record that already holds their email',
+    type: [Number],
+    example: [3],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(1_000_000, { each: true })
+  same_customer_row_numbers?: number[];
 
   @ApiPropertyOptional({
     description:

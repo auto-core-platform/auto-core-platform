@@ -7,6 +7,10 @@ import {
   emptyCoverage,
   type ItemCoverage,
 } from './parts-requisition-lifecycle.coverage.js';
+import type {
+  OpenTransferCoverage,
+  OtherSiteCoverage,
+} from './parts-requisition-lifecycle.transfer-coverage.js';
 import {
   getRemainingCommitment,
   isActiveSlice,
@@ -123,6 +127,10 @@ export function toReservationResponse(
 export function toShortageResponse(
   line: ShortageLine,
   coverage: ItemCoverage = emptyCoverage(),
+  sources: {
+    otherSites: OtherSiteCoverage[];
+    openTransfers: OpenTransferCoverage[];
+  } = { otherSites: [], openTransfers: [] },
 ): PartsShortageResponseDto | null {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
@@ -176,7 +184,18 @@ export function toShortageResponse(
       orderNumber: order.orderNumber,
       quantity: order.quantity.toString(),
     })),
+    suggestedVendorIds: coverage.vendorIds,
     catalogItemBrandId: line.catalog_item?.brand_id ?? null,
     catalogItemBrandName: line.catalog_item?.brand?.name ?? null,
+    catalogItemUnit: line.catalog_item?.unit ?? null,
+    otherSiteStock: sources.otherSites.map((site) => ({
+      siteId: site.siteId,
+      siteName: site.siteName,
+      freeQuantity: site.freeQuantity.toString(),
+    })),
+    openTransfers: sources.openTransfers.map((transfer) => ({
+      ...transfer,
+      quantity: transfer.quantity.toString(),
+    })),
   };
 }

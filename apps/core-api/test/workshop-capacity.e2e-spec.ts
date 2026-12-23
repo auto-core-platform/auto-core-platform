@@ -26,6 +26,11 @@ type CapacityWeek = {
   timezone: string;
   today: string;
   weekStart: string;
+  openFromThisWeek: {
+    totalHours: number;
+    countedOnDate: string | null;
+    orders: { orderNumber: string }[];
+  } | null;
   days: Array<{
     date: string;
     isClosed: boolean;
@@ -44,6 +49,7 @@ type CapacityWeek = {
       bookedHours: number;
       freeHours: number;
       isOverbooked: boolean;
+      overloadHours: number;
       absence: 'LEAVE' | null;
       orders: Array<{ orderNumber: string }>;
     }>;
@@ -76,6 +82,7 @@ type CapacityWeek = {
       bookedHours: number;
       freeHours: number;
       isOverbooked: boolean;
+      overloadHours: number;
       orders: Array<{
         orderNumber: string;
         plate: string | null;
@@ -175,7 +182,7 @@ describe('Workshop capacity week (e2e)', () => {
       orderNumber: 'WO-CAP-2',
       bayId: bayOneId,
       status: WorkshopOrderStatus.INTAKE,
-      scheduledStartAt: '2026-10-12T08:00:00.000Z',
+      scheduledStartAt: '2026-10-12T09:00:00.000Z',
       laborHours: ['1', '3'],
     });
     await createOrder({
@@ -196,8 +203,16 @@ describe('Workshop capacity week (e2e)', () => {
       orderNumber: 'WO-CAP-5',
       bayId: bayOneId,
       status: WorkshopOrderStatus.COMPLETED,
-      scheduledStartAt: '2026-10-12T10:00:00.000Z',
-      laborHours: ['4'],
+      // 15:00 local, after WO-CAP-2 has left the bay.
+      scheduledStartAt: '2026-10-12T13:00:00.000Z',
+      laborHours: ['1'],
+    });
+    await createOrder({
+      orderNumber: 'WO-CAP-CANCEL',
+      bayId: bayOneId,
+      status: WorkshopOrderStatus.CANCELLED,
+      scheduledStartAt: '2026-10-12T11:00:00.000Z',
+      laborHours: ['2'],
     });
     await createOrder({
       orderNumber: 'WO-CAP-6',
@@ -436,10 +451,15 @@ describe('Workshop capacity week (e2e)', () => {
     status: WorkshopOrderStatus;
     scheduledStartAt: string | null;
     laborHours: string[];
+    /** Appointment length; defaults to the labor hours. */
+    appointmentHours?: number;
   }) {
     const start = input.scheduledStartAt
       ? new Date(input.scheduledStartAt)
       : null;
+    const appointmentHours =
+      input.appointmentHours ??
+      input.laborHours.reduce((sum, hours) => sum + Number(hours), 0);
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -452,7 +472,7 @@ describe('Workshop capacity week (e2e)', () => {
         fuel_level: 50,
         scheduled_start_at: start,
         scheduled_end_at: start
-          ? new Date(start.getTime() + 60 * 60 * 1000)
+          ? new Date(start.getTime() + appointmentHours * 60 * 60 * 1000)
           : null,
         tasks: {
           create: [
@@ -490,6 +510,22 @@ describe('Workshop capacity week (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     return res.body as CapacityWeek;
+  }
+
+  function pinClock(now: string) {
+    jest.useFakeTimers({
+      now: new Date(now),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'hrtime',
+        'performance',
+      ],
+    });
   }
 
   function cell(week: CapacityWeek, bayName: string, date: string) {
@@ -546,13 +582,14 @@ describe('Workshop capacity week (e2e)', () => {
 
     expect(monday).toMatchObject({
       capacityHours: 9.5,
-      bookedHours: 6.5,
-      freeHours: 3,
+      bookedHours: 7.5,
+      freeHours: 2,
       isOverbooked: false,
     });
     expect(monday.orders.map((order) => order.orderNumber)).toEqual([
       'WO-CAP-1',
       'WO-CAP-2',
+      'WO-CAP-5',
     ]);
     expect(monday.orders[0]).toMatchObject({
       plate: 'W-CAP-1',
@@ -563,12 +600,37 @@ describe('Workshop capacity week (e2e)', () => {
   it('flags a cell as overbooked when planned hours exceed the open window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
+    // 08:00-18:00 local with 10 h labor: 9 h inside the opening hours.
     expect(cell(week, 'Bay 2', '2026-10-13')).toMatchObject({
       capacityHours: 9.5,
-      bookedHours: 10,
-      freeHours: 0,
+      bookedHours: 9,
+      freeHours: 0.5,
       isOverbooked: true,
+      overloadHours: 1,
     });
+  });
+
+  it('AUT-3824: counts how long the bay is occupied, not the labor hours', async () => {
+    const appointment = await createOrder({
+      orderNumber: 'WO-CAP-3824',
+      bayId: bayOneId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      // 08:00-16:00 local on Thursday of the week.
+      scheduledStartAt: '2026-10-15T06:00:00.000Z',
+      laborHours: ['6'],
+      appointmentHours: 8,
+    });
+    try {
+      const week = await getWeek(`?weekStart=${WEEK_START}`);
+
+      expect(cell(week, 'Bay 1', '2026-10-15')).toMatchObject({
+        bookedHours: 8,
+        freeHours: 1.5,
+        isOverbooked: false,
+      });
+    } finally {
+      await prisma.workshopOrder.delete({ where: { id: appointment.id } });
+    }
   });
 
   it('uses the shortened Saturday window', async () => {
@@ -636,8 +698,8 @@ describe('Workshop capacity week (e2e)', () => {
       'WO-CAP-7',
     ]);
     expect(week.unassigned[1].orders).toEqual([]);
-    // Bay 1 (6.5 h) + retired bay (5 h) + unassigned (0.4 h).
-    expect(week.days[0].bookedHours).toBe(11.9);
+    // Bay 1 (7.5 h) + retired bay (5 h) + unassigned (0.4 h).
+    expect(week.days[0].bookedHours).toBe(12.9);
     expect(week.days[1].bookedHours).toBe(10);
     expect(
       week.bays.flatMap((bay) => bay.days.flatMap((d) => d.orders)),
@@ -723,7 +785,8 @@ describe('Workshop capacity week (e2e)', () => {
       const iso = day.toISOString().slice(0, 10);
       return {
         iso,
-        at: (hour: number) => `${iso}T${String(hour).padStart(2, '0')}:00:00.000Z`,
+        at: (hour: number) =>
+          `${iso}T${String(hour).padStart(2, '0')}:00:00.000Z`,
       };
     }
 
@@ -787,7 +850,8 @@ describe('Workshop capacity week (e2e)', () => {
         endAt: string;
       }>) {
         expect(
-          Date.parse(slot.startAt) < heldTo && Date.parse(slot.endAt) > heldFrom,
+          Date.parse(slot.startAt) < heldTo &&
+            Date.parse(slot.endAt) > heldFrom,
         ).toBe(false);
       }
 
@@ -956,7 +1020,7 @@ describe('Workshop capacity week (e2e)', () => {
     });
   });
 
-  it('leaves out other sites, other tenants and finished orders', async () => {
+  it('leaves out other sites, other tenants and cancelled orders', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
     const serialized = JSON.stringify(week);
 
@@ -964,26 +1028,10 @@ describe('Workshop capacity week (e2e)', () => {
     expect(serialized).not.toContain('Foreign Bay');
     expect(serialized).not.toContain('WO-CAP-SITE2');
     expect(serialized).not.toContain('WO-CAP-TENANT2');
-    expect(serialized).not.toContain('WO-CAP-5');
+    expect(serialized).not.toContain('WO-CAP-CANCEL');
   });
 
   describe('with a pinned clock', () => {
-    function pinClock(now: string) {
-      jest.useFakeTimers({
-        now: new Date(now),
-        doNotFake: [
-          'nextTick',
-          'setImmediate',
-          'setTimeout',
-          'clearTimeout',
-          'setInterval',
-          'clearInterval',
-          'hrtime',
-          'performance',
-        ],
-      });
-    }
-
     afterEach(() => {
       jest.useRealTimers();
     });
@@ -1001,11 +1049,17 @@ describe('Workshop capacity week (e2e)', () => {
         carriedOverFrom: '2026-10-09',
       });
       // WO-CAP-3 (10 h, planned Tuesday) is carried over as well.
-      expect(todayCell.bookedHours).toBe(12.5);
+      // Both overdue orders stand on the bay all day; their 12.5 h do not fit.
+      expect(todayCell.bookedHours).toBe(9.5);
+      expect(todayCell.freeHours).toBe(0);
+      expect(todayCell.overloadHours).toBe(3);
       expect(todayCell.isOverbooked).toBe(true);
       expect(serialized).not.toContain('WO-CAP-SITE2');
       expect(serialized).not.toContain('WO-CAP-TENANT2');
-      expect(serialized).not.toContain('WO-CAP-5');
+      // Finished on its own day: not carried over.
+      expect(todayCell.orders.map((order) => order.orderNumber)).not.toContain(
+        'WO-CAP-5',
+      );
     });
 
     it('carries an order over to a closed Sunday when that is today', async () => {
@@ -1021,6 +1075,67 @@ describe('Workshop capacity week (e2e)', () => {
         carriedOverFrom: '2026-10-09',
       });
       expect(sunday.isOverbooked).toBe(true);
+    });
+
+    const OPEN_NUMBERS = [
+      'WO-CAP-1',
+      'WO-CAP-2',
+      'WO-CAP-3',
+      'WO-CAP-6',
+      'WO-CAP-7',
+      'WO-CAP-CARRY',
+    ];
+    const openNumbers = (week: CapacityWeek) =>
+      week.openFromThisWeek?.orders.map((order) => order.orderNumber).sort();
+    const monday = (week: CapacityWeek) =>
+      week.days.find((day) => day.date === '2026-10-19');
+
+    it('AUT-3826: on Friday the coming week lists the open cars without loading a day', async () => {
+      pinClock('2026-10-16T10:00:00.000Z');
+      const week = await getWeek('?weekStart=2026-10-19');
+
+      expect(openNumbers(week)).toEqual(OPEN_NUMBERS);
+      expect(week.openFromThisWeek).toMatchObject({
+        totalHours: 24.4,
+        countedOnDate: null,
+      });
+      expect(monday(week)?.bookedHours).toBe(0);
+    });
+
+    it.each([
+      ['Saturday', '2026-10-17T10:00:00.000Z', OPEN_NUMBERS, 24.4],
+      [
+        'Sunday',
+        '2026-10-18T10:00:00.000Z',
+        [...OPEN_NUMBERS, 'WO-CAP-4'].sort(),
+        25.9,
+      ],
+    ])(
+      'AUT-3826: on %s the default week shows the open cars once and counts them on Monday',
+      async (_day, now, numbers, hours) => {
+        pinClock(now);
+        const week = await getWeek();
+
+        expect(week.weekStart).toBe('2026-10-19');
+        expect(openNumbers(week)).toEqual(numbers);
+        expect(week.openFromThisWeek).toMatchObject({
+          totalHours: hours,
+          countedOnDate: '2026-10-19',
+        });
+        expect(monday(week)?.bookedHours).toBe(hours);
+        // Own line only: no bay cell carries them a second time.
+        expect(week.bays.flatMap((bay) => bay.days[0].orders)).toEqual([]);
+        expect(JSON.stringify(week)).not.toContain('WO-CAP-SITE2');
+        expect(JSON.stringify(week)).not.toContain('WO-CAP-TENANT2');
+      },
+    );
+
+    it('AUT-3826: on Monday the cars are back on today and the separate line is gone', async () => {
+      pinClock('2026-10-19T06:00:00.000Z');
+      const week = await getWeek();
+
+      expect(week.openFromThisWeek).toBeNull();
+      expect(monday(week)?.bookedHours).toBe(25.9);
     });
 
     it('AUT-1909: defaults to the Monday of the current week on a weekday', async () => {
@@ -1048,6 +1163,124 @@ describe('Workshop capacity week (e2e)', () => {
       pinClock('2026-12-06T17:00:00.000Z');
       const week = await getWeek('?weekStart=2026-12-06');
       expect(week.weekStart).toBe('2026-11-30');
+    });
+  });
+
+  describe('AUT-3827: finished orders stay booked', () => {
+    // Mon 2026-11-02 to Sun 2026-11-08 (CET); "today" is pinned to Wednesday.
+    const MONDAY = '2026-11-02';
+    const TODAY = '2026-11-04';
+
+    const pinDay = (day: string) => pinClock(`${day}T10:00:00.000Z`);
+
+    beforeEach(() => pinDay(TODAY));
+    afterEach(() => jest.useRealTimers());
+
+    function dayFigures(week: CapacityWeek, date: string) {
+      const day = week.days.find((item) => item.date === date);
+      return {
+        bookedHours: day?.bookedHours,
+        freeHours: day?.freeHours,
+        weekFree: week.totals.freeHours,
+      };
+    }
+
+    function numbersOn(week: CapacityWeek, date: string): string[] {
+      return [...week.bays.flatMap((bay) => bay.days), ...week.unassigned]
+        .filter((item) => item.date === date)
+        .flatMap((item) => item.orders.map((order) => order.orderNumber));
+    }
+
+    async function completeViaTask(orderId: string) {
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${task.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ status: 'DONE' })
+        .expect(200);
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { tenant_id: tenantId, id: orderId },
+      });
+      expect(order.status).toBe(WorkshopOrderStatus.COMPLETED);
+    }
+
+    it.each([
+      {
+        label: 'of today',
+        orderNumber: 'WO-FIN-TODAY',
+        scheduledStartAt: `${TODAY}T07:00:00.000Z`,
+        plannedDay: TODAY,
+      },
+      {
+        label: 'overdue since Monday',
+        orderNumber: 'WO-FIN-LATE',
+        scheduledStartAt: `${MONDAY}T07:00:00.000Z`,
+        plannedDay: MONDAY,
+      },
+      {
+        label: 'without a planned time',
+        orderNumber: 'WO-FIN-WALKIN',
+        scheduledStartAt: null,
+        plannedDay: TODAY,
+      },
+    ])(
+      'completing an order $label frees no hours and keeps them on the past day',
+      async ({ orderNumber, scheduledStartAt, plannedDay }) => {
+        const order = await createOrder({
+          orderNumber,
+          bayId: bayOneId,
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          scheduledStartAt,
+          laborHours: ['4'],
+        });
+        const before = await getWeek(`?weekStart=${MONDAY}`);
+        expect(numbersOn(before, TODAY)).toContain(orderNumber);
+
+        await completeViaTask(order.id);
+
+        const after = await getWeek(`?weekStart=${MONDAY}`);
+        expect(numbersOn(after, TODAY)).toContain(orderNumber);
+        expect(dayFigures(after, TODAY)).toEqual(dayFigures(before, TODAY));
+
+        pinDay('2026-11-05');
+        const nextDay = await getWeek(`?weekStart=${MONDAY}`);
+        expect(numbersOn(nextDay, plannedDay)).toContain(orderNumber);
+      },
+    );
+
+    it('shows invoiced hours on past days, without cancelled, other-site orders', async () => {
+      await createOrder({
+        orderNumber: 'WO-FIN-INVOICED',
+        bayId: bayTwoId,
+        status: WorkshopOrderStatus.INVOICED,
+        scheduledStartAt: `${MONDAY}T07:00:00.000Z`,
+        laborHours: ['3'],
+      });
+      await createOrder({
+        orderNumber: 'WO-FIN-CANCELLED',
+        bayId: bayTwoId,
+        status: WorkshopOrderStatus.CANCELLED,
+        scheduledStartAt: `${MONDAY}T08:00:00.000Z`,
+        laborHours: ['2'],
+      });
+      await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: secondSiteId,
+          order_number: 'WO-FIN-SITE2',
+          status: WorkshopOrderStatus.COMPLETED,
+          vehicle_id: vehicleId,
+          scheduled_start_at: new Date(`${MONDAY}T07:00:00.000Z`),
+        },
+      });
+
+      const week = await getWeek(`?weekStart=${MONDAY}`);
+
+      expect(cell(week, 'Bay 2', MONDAY).bookedHours).toBe(3);
+      expect(JSON.stringify(week)).not.toContain('WO-FIN-CANCELLED');
+      expect(JSON.stringify(week)).not.toContain('WO-FIN-SITE2');
     });
   });
 
@@ -1112,7 +1345,10 @@ describe('Workshop capacity week (e2e)', () => {
     it('shows the requested member site without changing the stored active site', async () => {
       // The token's own user: other roles may exist in this tenant (DEMO user of the hold tests).
       const member = await prisma.tenantMember.findFirstOrThrow({
-        where: { tenant_id: tenantId, user: { firebaseUid: tenantResult.firebaseUid } },
+        where: {
+          tenant_id: tenantId,
+          user: { firebaseUid: tenantResult.firebaseUid },
+        },
         select: { user_id: true },
       });
       const membership = await prisma.siteMembership.create({

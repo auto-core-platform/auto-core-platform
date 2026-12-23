@@ -128,6 +128,10 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
         }),
       }),
     )
+    // AUT-3776: the create sheet asks for the prefilled vehicle's open orders.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 5, pageCount: 0 } }) }),
+    )
     await setup(page, 1280, true)
     await page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan }).click()
     await page.waitForURL(/\/workshop\/planner\?/)

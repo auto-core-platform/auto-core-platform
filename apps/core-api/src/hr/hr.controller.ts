@@ -12,7 +12,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
-import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CancelHrAttendanceDto,
@@ -21,6 +27,7 @@ import {
   CreateHrAttendanceShiftDto,
   QueryHrAttendanceDto,
   QueryHrAttendanceSummaryDto,
+  AttendanceDayTotalsDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -34,6 +41,7 @@ import {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveNoticeResponseDto,
   LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewResponseDto,
@@ -51,6 +59,7 @@ import {
   EmployeeWorkScheduleResponseDto,
   EmployeeWorkScheduleVersionResponseDto,
   UpdateEmployeeWorkScheduleDto,
+  WorkScheduleLeavePreviewResponseDto,
 } from './dto/hr-work-schedule.dto.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
@@ -111,6 +120,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
     return this.attendance.getAttendance(query);
+  }
+
+  @Get('attendance/day-totals')
+  @ApiOperation({
+    summary:
+      'Get work, break and doctor totals per employee and local day for a date range (OWNER/ADMIN only, max 31 days)',
+  })
+  @ApiResponse({ status: 200, type: [AttendanceDayTotalsDto] })
+  async attendanceDayTotals(
+    @Query() query: QueryHrAttendanceDto,
+  ): Promise<AttendanceDayTotalsDto[]> {
+    return this.attendance.getAttendanceDayTotals(query);
   }
 
   @Get('attendance/summary')
@@ -188,6 +209,19 @@ export class HrController {
     return this.attendanceCorrection.correct(eventId, dto);
   }
 
+  @Post('attendance/:eventId/confirm-review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: PunchResponseDto })
+  async confirmAttendanceReview(
+    @Param('eventId', ResourceIdPipe) eventId: string,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceCorrection.confirmReview(eventId);
+  }
+
   @Get('me/leave')
   @MechanicAccessible()
   @ApiOperation({
@@ -241,11 +275,55 @@ export class HrController {
     return this.leave.updateLeaveSettings(dto);
   }
 
+  @Get('me/leave/notices')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Get unread leave decision/change notices for current employee',
+  })
+  @ApiResponse({ status: 200, type: [LeaveNoticeResponseDto] })
+  async listMyLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    return this.leave.listMyLeaveNotices();
+  }
+
+  @Post('me/leave/notices/:id/read')
+  @HttpCode(HttpStatus.OK)
+  @MechanicAccessible()
+  @ApiOperation({
+    summary: 'Mark an employee leave notice as read',
+  })
+  @ApiResponse({ status: 200 })
+  async markMyLeaveNoticeRead(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<void> {
+    return this.leave.markMyLeaveNoticeRead(id);
+  }
+
   @Get('leave/pending')
   @ApiOperation({ summary: 'Open leave requests (OWNER/ADMIN only)' })
   @ApiResponse({ status: 200, type: [LeaveRequestResponseDto] })
   async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
     return this.leave.listPendingLeave();
+  }
+
+  @Get('leave/notices')
+  @ApiOperation({
+    summary: 'Unread employee leave cancellation notices (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: [LeaveNoticeResponseDto] })
+  async listManagerLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    return this.leave.listManagerLeaveNotices();
+  }
+
+  @Post('leave/notices/:id/read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mark a manager leave notice as read (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200 })
+  async markManagerLeaveNoticeRead(
+    @Param('id', ResourceIdPipe) id: string,
+  ): Promise<void> {
+    return this.leave.markManagerLeaveNoticeRead(id);
   }
 
   @Post('leave/:id/approve')
@@ -359,6 +437,26 @@ export class HrController {
     @Body() dto: CreateEmployeeWorkScheduleDto,
   ): Promise<EmployeeWorkScheduleVersionResponseDto> {
     return this.workSchedule.createForEmployee(employeeId, dto);
+  }
+
+  @Post('employees/:id/work-schedule/leave-preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Preview the open leave before and after a new work schedule version (OWNER/ADMIN only)',
+  })
+  @ApiQuery({ name: 'scheduleId', required: false })
+  @ApiResponse({ status: 200, type: WorkScheduleLeavePreviewResponseDto })
+  async previewWorkScheduleLeave(
+    @Param('id') employeeId: string,
+    @Body() dto: CreateEmployeeWorkScheduleDto,
+    @Query('scheduleId') scheduleId?: string,
+  ): Promise<WorkScheduleLeavePreviewResponseDto> {
+    return this.workSchedule.previewLeaveConversion(
+      employeeId,
+      dto,
+      scheduleId,
+    );
   }
 
   @Patch('employees/:id/work-schedule/:scheduleId')

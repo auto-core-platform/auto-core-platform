@@ -1,8 +1,16 @@
 import { i18n } from '@/lib/i18n'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { isAbortError } from '@/lib/error-utils'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
+import {
+  currentPath,
+  discardUnsaved,
+  reportLeaveSaveError,
+  useSaveOnLeaving,
+  useWaitingSave,
+  type AutoSaveLeaveState,
+} from './autosave-leave'
 
 export const DOCUMENT_AUTOSAVE_DEBOUNCE_MS = 750
 
@@ -19,13 +27,14 @@ export type UseDebouncedAutoSaveOptions<TSnapshot> = {
   save: (snapshot: TSnapshot, signal: AbortSignal) => Promise<void>
   shouldSave?: (snapshot: TSnapshot) => boolean
   onError?: (error: unknown) => void
+  /**
+   * Save what is still waiting when the component goes away (AUT-3322). Switch off only where the
+   * component saves on leave itself, or where saving does more than store the input (create + navigate).
+   */
+  saveOnLeave?: boolean
 }
 
-type SaveTracking<TSnapshot> = {
-  pending: { snapshot: TSnapshot } | null
-  inFlight: Promise<boolean> | null
-  lastOk: boolean
-}
+type SaveTracking<TSnapshot> = AutoSaveLeaveState<TSnapshot> & { lastOk: boolean }
 
 type SaveOutcome = { kind: 'saved' } | { kind: 'dropped' } | { kind: 'failed'; error: unknown }
 
@@ -57,7 +66,7 @@ type SaveContext<TSnapshot> = {
   abortInFlightSave: () => void
   abortControllerRef: { current: AbortController | null }
   invalidEpochRef: { current: number }
-  track: { lastOk: boolean }
+  track: SaveTracking<TSnapshot>
   setSaveStatus: (status: DocumentSaveStatus) => void
 }
 
@@ -80,11 +89,13 @@ async function executeSave<TSnapshot>(snapshot: TSnapshot, ctx: SaveContext<TSna
   )
   if (outcome.kind === 'failed') {
     ctx.track.lastOk = false
+    ctx.track.failed = true
     ctx.setSaveStatus('error')
-    reportSaveError(outcome.error, ctx.onError)
+    reportFailedSave(outcome.error, ctx.track, ctx.onError)
   }
   if (outcome.kind === 'saved') {
     ctx.track.lastOk = true
+    ctx.track.failed = false
     ctx.setSaveStatus('saved')
   }
   return outcome.kind === 'saved'
@@ -99,8 +110,22 @@ function trackInFlight(track: { inFlight: Promise<boolean> | null }, promise: Pr
   return tracked
 }
 
+/** A change is waiting for the debounce or still being saved. */
+function isSaveOutstanding(track: { pending: object | null; inFlight: Promise<boolean> | null }): boolean {
+  return track.pending !== null || track.inFlight !== null
+}
+
 function isOkStatus(status: DocumentSaveStatus): boolean {
   return status !== 'error' && status !== 'invalid'
+}
+
+/** After leaving, the page's own handlers have nowhere to show the error: a toast with a link back does. */
+function reportFailedSave<TSnapshot>(error: unknown, track: SaveTracking<TSnapshot>, onError?: (error: unknown) => void) {
+  if (!track.left) {
+    reportSaveError(error, onError)
+    return
+  }
+  if (!track.queued) reportLeaveSaveError(error, track.returnPath)
 }
 
 /** Hands a failed save to the caller's handler, or shows the default error toast. */
@@ -121,22 +146,23 @@ export function useDebouncedAutoSave<TSnapshot>({
   save,
   shouldSave,
   onError,
+  saveOnLeave = true,
 }: UseDebouncedAutoSaveOptions<TSnapshot>) {
   const [saveStatus, setSaveStatus] = useState<DocumentSaveStatus>(initialStatus)
-  const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
   /** Bumped by markInvalid; a save that was already running must not report "saved" over it. */
   const invalidEpochRef = useRef(0)
-  /** Waiting snapshot (flush() saves it now), the running save, and the outcome of the latest save. */
-  const trackRef = useRef<SaveTracking<TSnapshot>>({ pending: null, inFlight: null, lastOk: isOkStatus(initialStatus) })
-
-  const clearPendingSave = useCallback(() => {
-    trackRef.current.pending = null
-    if (autoSaveTimeoutRef.current) {
-      clearTimeout(autoSaveTimeoutRef.current)
-      autoSaveTimeoutRef.current = null
-    }
-  }, [])
+  /** Waiting snapshot (flush() saves it now), the running save, and what is unsaved on leave. */
+  const trackRef = useRef<SaveTracking<TSnapshot>>({
+    pending: null,
+    inFlight: null,
+    failed: false,
+    invalid: false,
+    left: false,
+    queued: false,
+    returnPath: '',
+    lastOk: isOkStatus(initialStatus),
+  })
 
   const abortInFlightSave = useCallback(() => {
     abortControllerRef.current?.abort()
@@ -163,6 +189,12 @@ export function useDebouncedAutoSave<TSnapshot>({
     [runSave],
   )
 
+  const { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave } = useWaitingSave(
+    trackRef,
+    enabled,
+    performAutoSave,
+  )
+
   const triggerAutoSave = useCallback(
     (
       snapshot: TSnapshot,
@@ -170,21 +202,21 @@ export function useDebouncedAutoSave<TSnapshot>({
     ): Promise<void> => {
       if (!enabled) return Promise.resolve()
 
-      clearPendingSave()
+      holdSave(snapshot)
 
       if (options?.immediate) {
+        trackRef.current.pending = null
         return performAutoSave(snapshot).then(() => undefined)
       }
 
-      trackRef.current.pending = { snapshot }
-      autoSaveTimeoutRef.current = setTimeout(() => {
+      timerRef.current = setTimeout(() => {
         trackRef.current.pending = null
-        autoSaveTimeoutRef.current = null
+        timerRef.current = null
         void performAutoSave(snapshot)
       }, debounceMs)
       return Promise.resolve()
     },
-    [clearPendingSave, debounceMs, enabled, performAutoSave],
+    [debounceMs, enabled, holdSave, performAutoSave, timerRef],
   )
 
   /**
@@ -193,23 +225,42 @@ export function useDebouncedAutoSave<TSnapshot>({
    */
   const flush = useCallback(async (): Promise<boolean> => {
     const pending = trackRef.current.pending
-    clearPendingSave()
+    cancelWaitingSave()
     return settleFlush(pending, trackRef.current.inFlight, trackRef.current.lastOk, performAutoSave)
-  }, [clearPendingSave, performAutoSave])
+  }, [cancelWaitingSave, performAutoSave])
 
-  useEffect(() => {
+  useSaveOnLeaving(trackRef, {
+    enabled,
+    saveOnLeave,
+    stopTimer,
+    abortInFlightSave,
+  })
+
+  /**
+   * For a save that stores the same data another way: call before it, and run the result once it succeeded.
+   * The change that was waiting or had failed by then is stored, so it is neither sent nor reported later.
+   */
+  const coverUnsaved = useCallback(() => {
+    const covered = trackRef.current.pending
     return () => {
-      clearPendingSave()
-      abortInFlightSave()
+      const track = trackRef.current
+      if (covered && track.pending === covered) cancelWaitingSave()
+      if (track.failed) {
+        track.failed = false
+        track.lastOk = true
+        setSaveStatus('saved')
+      }
     }
-  }, [abortInFlightSave, clearPendingSave])
+  }, [cancelWaitingSave])
 
   const markIdle = useCallback(() => {
+    trackRef.current.invalid = false
     setSaveStatus('idle')
   }, [])
 
   const markSaved = useCallback(() => {
     trackRef.current.lastOk = true
+    discardUnsaved(trackRef.current)
     setSaveStatus('saved')
   }, [])
 
@@ -217,6 +268,8 @@ export function useDebouncedAutoSave<TSnapshot>({
   const markInvalid = useCallback(() => {
     clearPendingSave()
     trackRef.current.lastOk = false
+    trackRef.current.invalid = true
+    trackRef.current.returnPath = currentPath()
     invalidEpochRef.current += 1
     setSaveStatus('invalid')
   }, [clearPendingSave])
@@ -224,7 +277,11 @@ export function useDebouncedAutoSave<TSnapshot>({
   return {
     saveStatus,
     triggerAutoSave,
+    holdSave,
+    coverUnsaved,
     flush,
+    /** Not memoized: only read from event handlers. */
+    hasPendingSave: () => isSaveOutstanding(trackRef.current),
     clearPendingSave,
     abortInFlightSave,
     markIdle,

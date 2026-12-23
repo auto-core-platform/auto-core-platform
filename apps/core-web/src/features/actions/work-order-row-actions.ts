@@ -10,6 +10,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { askEndRunningLabor, runningLaborMechanic } from '@/features/workshop/labor-running'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -137,7 +138,20 @@ export interface AssignMechanicNames {
   absentHint?: string | null
 }
 
-type AssignMechanicPayload = { orderId: string; mechanicId: string | null; handover?: BoardHandoverMode }
+type AssignMechanicPayload = {
+  orderId: string
+  mechanicId: string | null
+  /** Mechanic the user saw on the order (AUT-3747); omitted when unknown. */
+  expectedMechanicId?: string | null
+  handover?: BoardHandoverMode
+}
+
+/** A permission or stale-assignment answer names its reason; any other failure keeps the generic text. */
+function getAssignFailedMessage(error: unknown, fallback: string): string {
+  return getErrorCode(error)?.startsWith('WORKSHOP_BOARD_ASSIGNMENT_')
+    ? getErrorMessage(error, fallback)
+    : getPermissionAwareErrorMessage(error, fallback)
+}
 
 export async function runAssignWorkshopOrderMechanic(
   orderId: string,
@@ -148,9 +162,14 @@ export async function runAssignWorkshopOrderMechanic(
   names: AssignMechanicNames = { to: null },
 ) {
   if (mechanicId === (currentMechanicId ?? null)) return
+  const payload = {
+    orderId,
+    mechanicId,
+    ...(currentMechanicId !== undefined && { expectedMechanicId: currentMechanicId }),
+  }
   try {
     try {
-      await mutateAssign({ orderId, mechanicId })
+      await mutateAssign(payload)
     } catch (error: unknown) {
       // Started work or open labor time: ask like the board does, then retry with the choice.
       if (getErrorCode(error) !== BOARD_HANDOVER_CONFIRMATION_CODE) throw error
@@ -160,7 +179,7 @@ export async function runAssignWorkshopOrderMechanic(
         taskTitles: [],
       })
       if (!handover) return
-      await mutateAssign({ orderId, mechanicId, handover })
+      await mutateAssign({ ...payload, handover })
     }
     if (mechanicId && names.absentHint) {
       toast.warning(names.absentHint)
@@ -172,7 +191,7 @@ export async function runAssignWorkshopOrderMechanic(
         : t('orderDetail.toast.technicianUnassigned'),
     )
   } catch (error: unknown) {
-    toast.error(getPermissionAwareErrorMessage(error, t('orderDetail.toast.technicianAssignFailed')))
+    toast.error(getAssignFailedMessage(error, t('orderDetail.toast.technicianAssignFailed')))
   }
 }
 
@@ -255,6 +274,16 @@ export async function runUpdateWorkshopOrderTaskStatus(
     }
     return true
   } catch (error: unknown) {
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork) {
+      void requestExtraWork({
+        orderId,
+        conflict: extraWork,
+        resume: () =>
+          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+      })
+      return false
+    }
     const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)

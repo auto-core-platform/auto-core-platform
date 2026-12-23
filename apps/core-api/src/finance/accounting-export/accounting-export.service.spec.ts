@@ -418,3 +418,42 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
     expect(tx.accountingExport.create).not.toHaveBeenCalled();
   });
 });
+
+describe('AUT-2885: preview names the bills with an assumed export tax rate', () => {
+  const bill = (id: string, extra: Record<string, unknown>) => ({
+    id,
+    kind: 'PURCHASE_INVOICE',
+    number: `ER-${id}`,
+    date: '2025-01-15',
+    grossTotal: '-100.00',
+    rows: [],
+    blockers: [],
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockCollectBlockers.mockReturnValue([]);
+    mockFlatten.mockReturnValue([]);
+  });
+
+  it('lists assumed bills by number or id, without known rates and left-out bills', async () => {
+    mockLoadCandidates.mockResolvedValue([
+      bill('1', { exportTaxRateAssumed: true }),
+      bill('2', { exportTaxRateAssumed: true, number: null }),
+      bill('3', {}),
+      bill('4', {
+        exportTaxRateAssumed: true,
+        blockers: [
+          { code: 'PURCHASE_RATED_LINE_NOT_EXPORTABLE', message: 'rated' },
+        ],
+      }),
+    ]);
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.assumedTaxRateBillNumbers).toEqual(['ER-1', '2']);
+    expect(result.leftOut.documentCount).toBe(1);
+  });
+});

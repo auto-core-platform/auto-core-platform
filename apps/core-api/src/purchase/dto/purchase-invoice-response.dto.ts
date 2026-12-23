@@ -58,6 +58,9 @@ export class PurchaseInvoiceLineResponseDto {
   @ApiProperty({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
   tax_code!: PurchaseTaxCode;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  export_tax_rate?: number | null;
+
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
 }
@@ -158,6 +161,14 @@ export class PurchaseInvoiceResponseDto {
     type: String,
     required: false,
     nullable: true,
+    format: 'uuid',
+  })
+  legal_entity_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
     description:
       'Internal ER-YYYY-NNNN number, assigned when the bill is posted.',
   })
@@ -189,6 +200,16 @@ export class PurchaseInvoiceResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+    description:
+      'Skonto still to be had while the deadline runs (list rows only); null after a payment.',
+  })
+  skonto_amount?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
@@ -206,6 +227,22 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   open_amount!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '83.33',
+    description: 'Net total of the lines (list rows only).',
+  })
+  net_amount?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '16.67',
+    description: 'VAT: total minus net (list rows only).',
+  })
+  tax_amount?: string;
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];

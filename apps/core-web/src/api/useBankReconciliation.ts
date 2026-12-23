@@ -5,6 +5,7 @@ import { getErrorMessageFromResponse, getHttpErrorStatus, throwHttpError } from 
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { throwApiResponseError } from './api-error'
 import type { components } from './generated/openapi'
 
@@ -27,7 +28,7 @@ export type BankTransactionSummary = components['schemas']['BankTransactionSumma
 
 /** Search and booking date filters shared by the list and its summary. */
 /** `iban` narrows the list to one receiving account (AUT-2922); empty = all accounts. */
-export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string }
+export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string; tx?: string }
 export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '', iban: '' }
 
 function filterParams(filters: BankTransactionFilters, params = new URLSearchParams()) {
@@ -35,6 +36,7 @@ function filterParams(filters: BankTransactionFilters, params = new URLSearchPar
   if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
   if (filters.dateTo) params.set('dateTo', filters.dateTo)
   if (filters.iban) params.set('receiving_iban', filters.iban)
+  if (filters.tx) params.set('transaction_id', filters.tx)
   return params
 }
 
@@ -427,6 +429,7 @@ export function useConfirmBankTransaction() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (data, variables) => {
+      refreshReceivables(queryClient)
       if (Number(data.unallocatedAmount) > 0) {
         await Promise.all([
           refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
@@ -531,6 +534,7 @@ export function useUndoBankTransaction() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
+      refreshReceivables(queryClient)
       await Promise.all([
         refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
         refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
@@ -567,6 +571,7 @@ export function useConfirmBankReturn() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
+      refreshReceivables(queryClient)
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       queryClient.removeQueries({
         queryKey: bankReconciliationKeys.returnSuggestions(scopeDigest, variables.transactionId),

@@ -29,7 +29,10 @@ import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { CreateDraftInvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import {
+  CancelWorkshopOrderDto,
+  CancelWorkshopOrderPreviewResponseDto,
   CreateWorkshopOrderDto,
+  SupplementaryBillingResponseDto,
   FindAllWorkshopOrdersQueryDto,
   UpdateWorkshopOrderDto,
   UndoWorkshopOrderNotesDto,
@@ -46,6 +49,7 @@ import {
   LastOdometerQueryDto,
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
+import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -115,8 +119,12 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      pickupFrom: query.pickupFrom,
+      pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      readyForPickup: query.readyForPickup,
+      matchExactNumber: query.matchExactNumber,
     });
   }
 
@@ -156,6 +164,17 @@ export class WorkshopOrdersController {
     return this.intakeService.findOne(id);
   }
 
+  @Get('orders/:id/intake-changes')
+  @ApiOperation({
+    operationId: 'WorkshopController_intakeChanges',
+    summary:
+      'History of callback number, approval limit, odometer and fuel level changes',
+  })
+  @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
+  intakeChanges(@Param('id') id: string) {
+    return this.intakeService.intakeChanges(id);
+  }
+
   @Patch('orders/:id')
   @ApiOperation({ operationId: 'WorkshopController_updateOrder' })
   @ApiWorkshopOrderOkResponse()
@@ -174,6 +193,17 @@ export class WorkshopOrdersController {
     return this.intakeService.undoOrderNotes(id, dto);
   }
 
+  @Get('orders/:id/cancel-preview')
+  @ApiOperation({
+    operationId: 'WorkshopController_getCancelPreview',
+    summary:
+      'Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)',
+  })
+  @ApiOkResponse({ type: CancelWorkshopOrderPreviewResponseDto })
+  cancelPreview(@Param('id') id: string) {
+    return this.intakeService.getCancelPreview(id);
+  }
+
   @Post('orders/:id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -183,8 +213,8 @@ export class WorkshopOrdersController {
   })
   @DryRunSupported()
   @ApiWorkshopOrderOkResponse()
-  cancelOrder(@Param('id') id: string) {
-    return this.intakeService.cancelOrder(id);
+  cancelOrder(@Param('id') id: string, @Body() dto?: CancelWorkshopOrderDto) {
+    return this.intakeService.cancelOrder(id, dto);
   }
 
   @Post('orders/:id/create-invoice')
@@ -192,5 +222,17 @@ export class WorkshopOrdersController {
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createInvoiceFromOrder(@Param('id') id: string) {
     return this.invoiceService.createInvoiceFromOrder(id);
+  }
+
+  @Post('orders/:id/supplementary-billing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_startSupplementaryBilling',
+    summary:
+      'Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)',
+  })
+  @ApiOkResponse({ type: SupplementaryBillingResponseDto })
+  startSupplementaryBilling(@Param('id') id: string) {
+    return this.invoiceService.startSupplementaryBilling(id);
   }
 }

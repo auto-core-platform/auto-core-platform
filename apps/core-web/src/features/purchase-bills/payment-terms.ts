@@ -37,6 +37,32 @@ export function computeSkonto(
   return { deadline, percent, amount: Math.round(grossTotal * percent) / 100 }
 }
 
+/** Skonto stored on a saved bill, with the supplier and invoice date it was saved for. */
+export type SavedBillSkonto = {
+  vendorId: string
+  invoiceDate: string
+  deadline: string | null
+  percent: string | number | null
+}
+
+/**
+ * Skonto of the bill form (AUT-3255): a saved bill keeps its stored value, also "none". Only a changed
+ * supplier or invoice date, like a new bill, takes it from the vendor terms.
+ */
+export function billFormSkonto(
+  saved: SavedBillSkonto | undefined,
+  form: { vendorId: string; invoiceDate: string },
+  terms: VendorPaymentTerms | null | undefined,
+  grossTotal: number,
+): SkontoOffer | null {
+  if (!saved || saved.vendorId !== form.vendorId || saved.invoiceDate !== form.invoiceDate) {
+    return computeSkonto(form.invoiceDate, terms, grossTotal)
+  }
+  const percent = Number(saved.percent)
+  if (!saved.deadline || !(percent > 0)) return null
+  return { deadline: saved.deadline.slice(0, 10), percent, amount: Math.round(grossTotal * percent) / 100 }
+}
+
 /**
  * Skonto stored on a bill when it was saved. Only an open (posted) bill whose deadline has not passed offers it;
  * bills saved before AUT-1537 have no snapshot.

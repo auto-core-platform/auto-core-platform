@@ -8,16 +8,32 @@ const defaultSettings = {
 };
 
 describe('tyre-storage-season.helpers', () => {
-  it('derives summer swap for winter sets after the winter boundary', () => {
+  it('derives winter swap for winter sets and summer swap for summer sets in February', () => {
     const asOf = new Date(Date.UTC(2026, 1, 15));
-    const planned = derivePlannedSwapOn('WINTER', defaultSettings, asOf);
-    expect(planned?.toISOString().slice(0, 10)).toBe('2026-03-01');
+    expect(
+      derivePlannedSwapOn('WINTER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2026-10-01');
+    expect(
+      derivePlannedSwapOn('SUMMER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2026-03-01');
   });
 
-  it('rolls winter swap into next year when already past October', () => {
+  it('rolls winter and summer swaps into next year when already past October', () => {
     const asOf = new Date(Date.UTC(2026, 10, 15));
-    const planned = derivePlannedSwapOn('SUMMER', defaultSettings, asOf);
-    expect(planned?.toISOString().slice(0, 10)).toBe('2027-10-01');
+    expect(
+      derivePlannedSwapOn('WINTER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-10-01');
+    expect(
+      derivePlannedSwapOn('SUMMER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-03-01');
   });
 
   it('flags sets inside the due window', () => {
@@ -44,15 +60,24 @@ describe('tyre-storage-season.helpers', () => {
     expect(isDueForSwap(plannedSwap, dueDays, overdue)).toBe(true);
   });
 
-  it('rolls planned swap across year boundary when asOf is late in season', () => {
-    const asOf = new Date(Date.UTC(2026, 11, 15));
-    const planned = derivePlannedSwapOn('SUMMER', defaultSettings, asOf);
-    expect(planned?.toISOString().slice(0, 10)).toBe('2027-10-01');
+  it('derives Mar 1 for SUMMER and Oct 1 for WINTER on 2026-12-20 (Räderwechsel)', () => {
+    const asOf = new Date(Date.UTC(2026, 11, 20));
+    expect(
+      derivePlannedSwapOn('SUMMER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-03-01');
+    expect(
+      derivePlannedSwapOn('WINTER', defaultSettings, asOf)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-10-01');
+    expect(derivePlannedSwapOn('ALL_SEASON', defaultSettings, asOf)).toBeNull();
   });
 
-  it('derives Mar 1 summer swap for winter sets and opens due window on Jan 30', () => {
+  it('derives Mar 1 summer swap for summer sets and opens due window on Jan 30', () => {
     const asOf = new Date(Date.UTC(2026, 1, 15));
-    const planned = derivePlannedSwapOn('WINTER', defaultSettings, asOf);
+    const planned = derivePlannedSwapOn('SUMMER', defaultSettings, asOf);
     expect(planned?.toISOString().slice(0, 10)).toBe('2026-03-01');
     expect(isDueForSwap(planned, 30, new Date(Date.UTC(2026, 0, 29)))).toBe(
       false,

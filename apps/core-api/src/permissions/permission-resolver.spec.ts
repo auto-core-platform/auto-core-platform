@@ -1,3 +1,4 @@
+import type { PermissionId } from './permission-catalogue.js';
 import { describe, expect, it, jest } from '@jest/globals';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import type { LegacyRole, ProtectedOperation } from './operation-types.js';
@@ -7,6 +8,7 @@ import {
   isMemberAllowed,
   isOperationAllowed,
   legacyAccess,
+  memberAccess,
 } from './permission-resolver.js';
 
 const PRINCIPAL = { userId: 'firebase-uid-1', tenantId: 'tenant-1' };
@@ -168,5 +170,40 @@ describe('permission resolver (legacy adapter)', () => {
     expect(route.kind).toBe('api_key');
     expect(isMemberAllowed(route, legacyAccess('OWNER'), request)).toBe(false);
     expect(isMemberAllowed(route, legacyAccess('ADMIN'), request)).toBe(false);
+  });
+});
+
+describe('member payment grant (AUT-3326)', () => {
+  const holds = (
+    role: Parameters<typeof memberAccess>[0]['role'],
+    can_collect_payment: boolean,
+    permission: PermissionId,
+  ) => memberAccess({ role, can_collect_payment }).permissions.has(permission);
+
+  it('adds reading and recording a settlement to a sales member only when granted', () => {
+    expect(holds('SALES', true, 'invoice.settlement.record')).toBe(true);
+    expect(holds('SALES', true, 'invoice.settlement.read')).toBe(true);
+    expect(holds('SALES', false, 'invoice.settlement.record')).toBe(false);
+    expect(holds('SALES', false, 'invoice.settlement.read')).toBe(false);
+  });
+
+  it('never grants a reversal, transfer or reconciliation', () => {
+    expect(holds('SALES', true, 'fiscal_receipt.cancel')).toBe(false);
+    expect(holds('SALES', true, 'invoice.transfer.record')).toBe(false);
+    expect(holds('SALES', true, 'invoice.transfer.reverse')).toBe(false);
+    expect(holds('SALES', true, 'invoice.settlement.reconcile')).toBe(false);
+  });
+
+  it('ignores the grant on every other role', () => {
+    expect(holds('TECH', true, 'invoice.settlement.record')).toBe(false);
+    expect(holds('ACCOUNTING', true, 'invoice.settlement.record')).toBe(false);
+    expect(holds('DEMO', true, 'invoice.settlement.record')).toBe(false);
+  });
+
+  it('leaves the shared role set untouched', () => {
+    memberAccess({ role: 'SALES', can_collect_payment: true });
+    expect(
+      legacyAccess('SALES').permissions.has('invoice.settlement.record'),
+    ).toBe(false);
   });
 });

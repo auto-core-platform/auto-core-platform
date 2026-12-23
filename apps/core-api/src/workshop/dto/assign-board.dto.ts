@@ -35,4 +35,26 @@ export class AssignBoardDto {
   @IsOptional()
   @IsIn(['ALL', 'OPEN_TASKS_ONLY'])
   handover?: 'ALL' | 'OPEN_TASKS_ONLY';
+
+  @ApiProperty({
+    description:
+      'Mechanic the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.',
+    type: String,
+    nullable: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  expectedMechanicId?: string | null;
+
+  @ApiProperty({
+    description:
+      'Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.',
+    type: String,
+    nullable: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  expectedBayId?: string | null;
 }

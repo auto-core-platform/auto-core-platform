@@ -15,6 +15,16 @@ import {
   requiredIssue,
   type PreparedBase,
 } from './canonical-csv-cell.util.js';
+import {
+  normalizeImportRimType,
+  normalizeImportSeason,
+  normalizeImportTyreStatus,
+  toIsoDayText,
+} from './import-german-values.js';
+import {
+  isValidDotCode,
+  readPositionsText,
+} from './tyre-set-import.columns.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type {
   DryRunRowResult,
@@ -202,9 +212,7 @@ function parseDotCode(
     );
     return null;
   }
-  const week = Number(raw.slice(0, 2));
-  const year = 2000 + Number(raw.slice(2, 4));
-  if (week < 1 || week > 53 || year > cutoffYear) {
+  if (!isValidDotCode(raw, cutoffYear)) {
     issues.push(invalidIssue('positions_json', `Invalid dot_code "${raw}"`));
     return null;
   }
@@ -494,7 +502,7 @@ function normalizeTyreSetRecord(
   const site_code = requireText(record, mapping, 'site_code', issues);
   const label = requireText(record, mapping, 'label', issues);
   const season = parseEnum<TyreSeason>(
-    cell(record, mapping, 'season'),
+    normalizeImportSeason(cell(record, mapping, 'season')),
     'season',
     VALID_SEASONS,
     issues,
@@ -504,29 +512,29 @@ function normalizeTyreSetRecord(
     issues,
   );
   const rim_type = parseEnum<TyreRimType>(
-    cell(record, mapping, 'rim_type'),
+    normalizeImportRimType(cell(record, mapping, 'rim_type')),
     'rim_type',
     VALID_RIM_TYPES,
     issues,
   );
   const status = parseEnum<TyreSetStatus>(
-    cell(record, mapping, 'status'),
+    normalizeImportTyreStatus(cell(record, mapping, 'status')),
     'status',
     VALID_STATUSES,
     issues,
   );
   const stored_since = optionalDay(
-    cell(record, mapping, 'stored_since'),
+    toIsoDayText(cell(record, mapping, 'stored_since')),
     'stored_since',
     issues,
   );
   const last_change_on = optionalDay(
-    cell(record, mapping, 'last_change_on'),
+    toIsoDayText(cell(record, mapping, 'last_change_on')),
     'last_change_on',
     issues,
   );
   const planned_swap_on = optionalDay(
-    cell(record, mapping, 'planned_swap_on'),
+    toIsoDayText(cell(record, mapping, 'planned_swap_on')),
     'planned_swap_on',
     issues,
   );
@@ -537,7 +545,7 @@ function normalizeTyreSetRecord(
   const dimension = optionalText(record, mapping, 'dimension');
   const condition_notes = optionalText(record, mapping, 'condition_notes');
   const positions = parsePositionsJson(
-    cell(record, mapping, 'positions_json'),
+    readPositionsText(record, mapping, Number(cutoff.slice(0, 4)), issues),
     tyre_count,
     { brand, model, dimension },
     Number(cutoff.slice(0, 4)),

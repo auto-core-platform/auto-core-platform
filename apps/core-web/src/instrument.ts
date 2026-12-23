@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as Sentry from '@sentry/react'
 import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from 'react-router-dom'
 import { createSentryOptions } from '@/sentry/config'
+import { hasEmailLinkCredential } from '@/sentry/email-link-scrub'
 import { isPublicApprovalPath } from '@/lib/public-approval-path'
 import { isPublicBookingPath } from '@/lib/public-booking-path'
 
@@ -23,10 +24,10 @@ if (baseOptions.dsn && !isPublicApprovalPage) {
         createRoutesFromChildren,
         matchRoutes,
       }),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
+      // The e-mail-link login carries its one-time code in the URL: no replay there (AUT-2739).
+      ...(hasEmailLinkCredential(window.location.href)
+        ? []
+        : [Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true })]),
     ],
   })
 }

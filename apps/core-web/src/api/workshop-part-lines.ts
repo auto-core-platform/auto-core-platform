@@ -50,6 +50,33 @@ export function useUndoIssueWorkshopPartLine() {
   })
 }
 
+type ReturnStagedPartLineTarget = PartLineTarget & { returnLocationId: string; quantity?: number }
+
+/** Returns full or partial staged quantity of a part line back to a storage bin (AUT-3125). */
+export function useReturnStagedWorkshopPartLine() {
+  const refresh = useRefreshAfterPartLineChange()
+  return useMutation<unknown, Error, ReturnStagedPartLineTarget>({
+    mutationKey: ['workshop', 'part-line', 'return-staged'],
+    mutationFn: async ({ orderId, taskId, lineItemId, returnLocationId, quantity }) => {
+      const response = await fetchWithAuth(
+        `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/return-staged`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            returnLocationId,
+            ...(quantity !== undefined ? { quantity } : {}),
+          }),
+        },
+      )
+      if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.returnFailed'))
+      return response.json()
+    },
+    // Also after a refusal: the staged quantity on screen is then likely stale.
+    onSettled: refresh,
+  })
+}
+
 /** Back-office cancel of an open free-text part request (AUT-2506). */
 export function useCancelWorkshopPartRequest() {
   const refresh = useRefreshAfterPartLineChange()
