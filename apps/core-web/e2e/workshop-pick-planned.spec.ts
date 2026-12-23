@@ -84,6 +84,7 @@ async function mockPlannedQueue(page: Page, options: { confirmStatus?: number } 
     returned.add('ws-cancelled')
     return route.fulfill({ json: { orderId: 'ws-cancelled' } })
   })
+  await page.route(/.*\/api\/workshop\/orders\/ws-moved(\?.*)?$/, (route) => route.fulfill({ json: moved }))
   await page.route(/.*\/api\/workshop\/orders\/ws-planned(\?.*)?$/, (route) => route.fulfill({ json: planned }))
   await page.route(/.*\/api\/workshop\/orders\/ws-planned\/staging-totes(\?.*)?$/, (route) =>
     route.fulfill({
@@ -181,12 +182,14 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
     await testInfo.attach('pick-box-return-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN a moved appointment row is clicked THEN the order opens for returning the staged parts', async ({ page }) => {
+  test('WHEN a moved appointment row is clicked THEN the order opens for returning the staged parts', async ({ page }, testInfo) => {
     await mockPlannedQueue(page)
     await page.goto('/workshop/pick-list')
 
     await new AutoCorePage(page, 'Order').openRowDetails('WO-2026-0103')
 
     await expect(page).toHaveURL(/\/workshop\/orders\/ws-moved/)
+    await expect(page.getByRole('heading', { name: /WO-2026-0103/ })).toBeVisible()
+    await testInfo.attach('pick-moved-order-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })
