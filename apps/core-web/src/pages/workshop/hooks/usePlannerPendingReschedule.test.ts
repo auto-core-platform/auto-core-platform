@@ -226,6 +226,8 @@ describe('usePlannerPendingReschedule', () => {
     expect(move.previousLabel).toMatch(/20\. Aug\. 2026 10:00–12:00/)
     expect(move.nextLabel).toMatch(/Bay 1, .*21\. Aug\. 2026 13:00–14:00/)
     act(() => move.announce())
+    act(() => move.announce())
+    expect(toast.success).toHaveBeenCalledTimes(1)
     expect(toast.success).toHaveBeenCalledWith(
       'planner.page.rescheduled',
       expect.objectContaining({ duration: PLANNER_MOVE_UNDO_MS }),

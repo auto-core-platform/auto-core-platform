@@ -29,6 +29,7 @@ function plannerMove(input: {
 }): PlannerMove {
   let toastId: string | number | undefined
   let undone = false
+  let announced = false
   const undo = async () => {
     const failure = await input.revert()
     if (failure === null) {
@@ -38,7 +39,9 @@ function plannerMove(input: {
     return failure
   }
   const announce = () => {
-    if (undone) return
+    // Closing while a choice is still saving calls this twice; one toast is enough.
+    if (undone || announced) return
+    announced = true
     toastId = toast.success(input.message, {
       duration: PLANNER_MOVE_UNDO_MS,
       action: {

@@ -259,7 +259,7 @@ test.describe('AUT-4120: take an accidental move back', () => {
   const movedToast = (page: Page) =>
     page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /WO-2026-0011 verschoben:/ })
 
-  /** Drags the card to another bay and time; the mocked server marks and unmarks like the real one. */
+  /** Drags the card to another bay and time; the mock marks the move and unmarks it on the original start. */
   async function moveAppointment(page: Page, options: { refuseUndo?: boolean } = {}) {
     await page.setViewportSize({ width: 1280, height: 812 })
     const bookings = [customerBooking()]

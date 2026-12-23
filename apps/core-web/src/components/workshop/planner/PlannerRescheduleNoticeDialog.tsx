@@ -47,7 +47,9 @@ export function PlannerRescheduleNoticeDialog({
 }) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
-  const [error, setError] = useState<string | null>(null)
+  // Kept with the target it happened on: the dialog stays mounted, so the next move must not show it.
+  const [failed, setFailed] = useState<{ target: RescheduleNoticeTarget; message: string } | null>(null)
+  const error = failed && failed.target === target ? failed.message : null
   const record = useRecordRescheduleNotice()
   const [undoing, setUndoing] = useState(false)
   const busy = record.isPending || undoing
@@ -62,7 +64,7 @@ export function PlannerRescheduleNoticeDialog({
 
   const choose = async (decision: RescheduleNoticeDecision) => {
     if (!target) return
-    setError(null)
+    setFailed(null)
     try {
       await record.mutateAsync({ orderId: target.orderId, decision })
       toast.success(t(`planner.rescheduleNotice.saved.${decision}`))
@@ -74,18 +76,18 @@ export function PlannerRescheduleNoticeDialog({
         onClose()
         return
       }
-      setError(getErrorMessage(failure, t('planner.rescheduleNotice.error')))
+      setFailed({ target, message: getErrorMessage(failure, t('planner.rescheduleNotice.error')) })
     }
   }
 
   // Taking the move back informs nobody: the server clears the pending marker on the old start.
-  const undoMove = async (accepted: PlannerMove) => {
-    setError(null)
+  const undoMove = async (shown: RescheduleNoticeTarget, accepted: PlannerMove) => {
+    setFailed(null)
     setUndoing(true)
     const failure = await accepted.undo()
     setUndoing(false)
     if (failure === null) onClose()
-    else setError(failure)
+    else setFailed({ target: shown, message: failure })
   }
 
   return (
@@ -93,7 +95,7 @@ export function PlannerRescheduleNoticeDialog({
       open={target !== null}
       onOpenChange={(open) => {
         if (!open && !undoing) {
-          setError(null)
+          setFailed(null)
           onClose()
         }
       }}
@@ -132,16 +134,24 @@ export function PlannerRescheduleNoticeDialog({
           ))}
         </div>
         <DialogFooter>
-          <Button variant="ghost" className="min-h-11" disabled={busy} onClick={onClose}>
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => {
+              setFailed(null)
+              onClose()
+            }}
+          >
             {t('planner.rescheduleNotice.later')}
           </Button>
-          {move ? (
+          {target && move ? (
             <Button
               variant="outline"
               className="min-h-11"
               disabled={busy}
               data-testid="planner-reschedule-notice-undo"
-              onClick={() => void undoMove(move)}
+              onClick={() => void undoMove(target, move)}
             >
               <Undo2 className="size-4" aria-hidden />
               {t('planner.rescheduleNotice.undo')}

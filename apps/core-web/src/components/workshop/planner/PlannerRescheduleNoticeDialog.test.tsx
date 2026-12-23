@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
@@ -129,5 +129,42 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
 
     expect(screen.queryByTestId('planner-reschedule-notice-undo')).toBeNull()
     expect(screen.queryByTestId('planner-reschedule-notice-move')).toBeNull()
+  })
+
+  it.each(['later', 'close'])('AUT-4120: a refused undo is gone from the next move after %s', async (path) => {
+    const client = new QueryClient()
+    const dialog = (shown: RescheduleNoticeTarget | null) => (
+      <QueryClientProvider client={client}>
+        <PlannerRescheduleNoticeDialog target={shown} onClose={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const first = movedTarget(vi.fn().mockResolvedValue('Slot is taken'))
+    const view = render(dialog(first))
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-undo'))
+    await screen.findByTestId('planner-reschedule-notice-error')
+
+    fireEvent.click(screen.getByRole('button', { name: path === 'later' ? /Später|Later/ : /Close|Schließen/ }))
+    view.rerender(dialog(null))
+    view.rerender(dialog(movedTarget(vi.fn())))
+
+    expect(screen.queryByTestId('planner-reschedule-notice-error')).toBeNull()
+  })
+
+  it('AUT-4120: a refusal that arrives after the dialog closed does not show on the next move', async () => {
+    let refuse!: (message: string) => void
+    const client = new QueryClient()
+    const dialog = (shown: RescheduleNoticeTarget) => (
+      <QueryClientProvider client={client}>
+        <PlannerRescheduleNoticeDialog target={shown} onClose={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const undo = () => new Promise<string | null>((resolve) => { refuse = resolve })
+    const view = render(dialog(movedTarget(undo)))
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-undo'))
+    view.rerender(dialog(movedTarget(vi.fn())))
+
+    await act(async () => refuse('Slot is taken'))
+
+    expect(screen.queryByTestId('planner-reschedule-notice-error')).toBeNull()
   })
 })
