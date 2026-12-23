@@ -12,20 +12,28 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import type { AgentProposal } from '@/api/agent-proposals'
+import { RejectProposalSubject } from './RejectProposalSubject'
 
 interface RejectProposalDialogProps {
-  open: boolean
+  /** The proposal being rejected; null keeps the dialog closed. */
+  proposal: AgentProposal | null
   onOpenChange: (open: boolean) => void
   onConfirm: (reason?: string) => Promise<boolean | void> | boolean | void
   isPending?: boolean
 }
 
-export function RejectProposalDialog({
-  open,
+/** Mounted per opening, so a reason typed for one proposal never shows up again. */
+export function RejectProposalDialog({ proposal, ...props }: RejectProposalDialogProps) {
+  return proposal ? <OpenRejectDialog key={proposal.id} proposal={proposal} {...props} /> : null
+}
+
+function OpenRejectDialog({
+  proposal,
   onOpenChange,
   onConfirm,
   isPending = false,
-}: RejectProposalDialogProps) {
+}: RejectProposalDialogProps & { proposal: AgentProposal }) {
   const { t } = useTranslation('agent')
   const [reason, setReason] = useState('')
 
@@ -36,17 +44,18 @@ export function RejectProposalDialog({
   const handleConfirm = async () => {
     const confirmed = await onConfirm(reason.trim() || undefined)
     if (confirmed === false) return
-    setReason('')
     onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent fullScreenOnPhone className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('rejectDialog.title')}</DialogTitle>
           <DialogDescription>{t('rejectDialog.description')}</DialogDescription>
         </DialogHeader>
+
+        <RejectProposalSubject proposal={proposal} />
 
         <div className="space-y-2 py-3">
           <Label htmlFor="reject-reason">{t('rejectDialog.reasonLabel')}</Label>

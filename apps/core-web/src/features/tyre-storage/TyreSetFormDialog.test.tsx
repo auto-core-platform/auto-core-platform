@@ -105,6 +105,23 @@ describe('TyreSetFormDialog', () => {
     })
   })
 
+  it.each([
+    ['preselects the known rim type and sends a changed one', 'STEEL' as const, 'Stahlfelge'],
+    ['preselects nothing for an unknown rim type and sends the first choice', null, null],
+  ])('%s', async (_name, stored, preselected) => {
+    mutateAsync.mockClear()
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={{ ...existingSet, rimType: stored }} />)
+    const checked = screen.queryAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)
+    expect(checked.map((radio) => radio.closest('label')?.textContent)).toEqual(preselected ? [preselected] : [])
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Alufelge' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', body: { label: 'Winter', season: 'WINTER', rimType: 'ALLOY' } })
+    })
+  })
+
   it('omits plannedSwapOn when unchanged so existing dates are preserved', async () => {
     mutateAsync.mockClear()
     render(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)
