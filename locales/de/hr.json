@@ -396,7 +396,6 @@
       "days": "Tage",
       "showDays": "Tage von {{name}} anzeigen",
       "daysTitle": "Tage: {{name}}",
-      "daysDescription": "Personalnummer: {{number}}",
       "hint": {
         "absenceAndWork": "{{type}} und Arbeit am selben Tag",
         "holidayWork": "Arbeit am Feiertag",

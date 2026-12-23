@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useMonthExportLabels } from '@/components/hr/useMonthExportLabels'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatIsoDateOnlyLocalized } from '@/lib/format'
 import type { MonthDay, MonthEmployeeRow } from '@/pages/hr/month-attendance'
 import { absenceMinutes, absenceTypeText, dayHints, decimalHours, isSunday, weekdayName, type MonthExportLabels } from '@/pages/hr/month-attendance-export'
@@ -52,11 +52,15 @@ export function MonthDaysDialog({ row, today, onClose }: { row: MonthEmployeeRow
 
   return (
     <Dialog open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className='sm:max-w-2xl'>
+      <DialogContent className='sm:max-w-2xl' aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('clock.month.daysTitle', { name: row?.name ?? '' })}</DialogTitle>
-          <DialogDescription>{t('clock.month.daysDescription', { number: '–' })}</DialogDescription>
         </DialogHeader>
+        {/* Empty until employees have a personnel number (AUT-3065). */}
+        <dl className='mb-2 flex gap-2 text-sm'>
+          <dt className='text-muted-foreground'>{t('clock.month.csv.personnelNumber')}</dt>
+          <dd>–</dd>
+        </dl>
         <ul className='space-y-2'>
           {row?.days.map((day) => <DayEntry key={day.day} day={day} today={today} labels={labels} />)}
         </ul>
