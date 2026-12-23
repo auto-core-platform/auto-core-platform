@@ -85,6 +85,21 @@ describe('inventory count entry queue (AUT-3167)', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
+  it('resends at once when the network comes back while a send is still failing', async () => {
+    const first = queue()
+    let failSend = (_error: Error) => {}
+    const outcome = first.submit(draft, () => new Promise((_resolve, reject) => (failSend = reject)))
+    const resend = vi.fn().mockResolvedValue(undefined)
+
+    first.reconnected(resend)
+    expect(resend).not.toHaveBeenCalled()
+    failSend(new TypeError('Failed to fetch'))
+
+    await expect(outcome).resolves.toBe('queued')
+    await vi.waitFor(() => expect(first.getSnapshot().items).toEqual([]))
+    expect(resend).toHaveBeenCalledTimes(1)
+  })
+
   it('reports that the device could not store the quantity', async () => {
     const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')

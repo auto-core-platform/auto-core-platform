@@ -115,6 +115,21 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     expect(errors).toEqual([])
   })
 
+  test('"ready for pickup" asks the API rule, without a status list (AUT-2849)', async ({ page }) => {
+    const requests: URL[] = []
+    await mockOrderList(page, requests)
+    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
+
+    await page.getByRole('button', { name: QUICK.pickup }).click()
+    await expect(page).toHaveURL(/filter_status=pickup/)
+    await expect.poll(() => requests.at(-1)?.searchParams.get('readyForPickup')).toBe('true')
+    expect(lastStatuses(requests)).toBeNull()
+
+    await page.getByRole('button', { name: QUICK.ready }).click()
+    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED')
+    expect(requests.at(-1)?.searchParams.get('readyForPickup')).toBeNull()
+  })
+
   test('"done, not invoiced" asks only for completed orders; "all" drops the restriction', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const requests: URL[] = []
@@ -185,12 +200,13 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
   test('dashboard deep links show no pressed toggle, and a click replaces the explicit filter', async ({ page }, testInfo) => {
     const requests: URL[] = []
     await mockOrderList(page, requests)
-    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_statuses=COMPLETED')
-    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED')
+    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_statuses=COMPLETED,INVOICED')
+    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED,INVOICED')
     await expect(page.getByText('WO-2026-0104').first()).toBeVisible()
-    for (const key of ['open', 'today', 'waiting', 'ready', 'all']) {
+    for (const key of ['open', 'today', 'waiting', 'pickup', 'ready', 'all']) {
       await expect(page.getByTestId(`workshop-order-quick-filter-${key}`)).toHaveAttribute('aria-pressed', 'false')
     }
+    await expect(page.getByTestId('workshop-order-filter-mark-statuses')).toBeVisible()
     await testInfo.attach('aut-2034-list-deep-link-no-toggle-de-1280', {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',

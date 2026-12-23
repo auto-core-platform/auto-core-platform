@@ -2020,7 +2020,7 @@ describe('HrLeaveService', () => {
         const realWorkday = new HrWorkdayService(
           realPrisma as never,
           {
-            getOrCreateSettings: jest.fn().mockResolvedValue({
+            readSettings: jest.fn().mockResolvedValue({
               timezone: 'Europe/Vienna',
               openingHours: wienHours,
             }),

@@ -53,9 +53,11 @@ import {
 } from './import-file.storage.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { IMPORT_LOGGER_CONTEXT } from './import.constants.js';
+import type { ImportPriceCheck } from './import-price-check.js';
 import { buildTemplateCsv } from './import.templates.js';
 import type { ImportJobOptions, ImportJobTotals } from './import.types.js';
 import { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { ImportWorkerOrchestration } from './import-worker-orchestration.js';
 import { ImportApplyDispatcher } from './import-apply-dispatcher.js';
 import { ImportUploadFlow } from './import-upload-flow.js';
@@ -64,13 +66,22 @@ import { deleteImportJobUpload } from './import-upload-delete.util.js';
 function buildRowsWhere(
   tenantId: string,
   jobId: string,
-  query: { action?: ImportRowAction; hasErrors?: boolean },
+  query: {
+    action?: ImportRowAction;
+    hasErrors?: boolean;
+    priceCheck?: ImportPriceCheck;
+  },
 ): Prisma.ImportJobRowWhereInput {
   return {
     tenant_id: tenantId,
     import_job_id: jobId,
     ...(query.action ? { action: query.action } : {}),
     ...(query.hasErrors === true ? { action: ImportRowAction.ERROR } : {}),
+    ...(query.priceCheck
+      ? {
+          normalized_json: { path: ['price_check'], equals: query.priceCheck },
+        }
+      : {}),
   };
 }
 
@@ -104,6 +115,7 @@ export class ImportService {
     decisionHooks: DecisionUseCaseHooksService,
     decisionLive: DecisionLiveApplyService,
     ledger: LedgerService,
+    dashboardRealtime: DashboardRealtimeService,
   ) {
     this.audit = new ImportAuditWriter(tenantContext);
     this.jobStore = new ImportJobStore(prisma);
@@ -124,6 +136,7 @@ export class ImportService {
       decisionLive,
       requestContext,
       ledger,
+      dashboardRealtime,
     });
     this.orchestration = new ImportWorkerOrchestration({
       logger: this.logger,
@@ -238,6 +251,7 @@ export class ImportService {
       limit?: number;
       action?: ImportRowAction;
       hasErrors?: boolean;
+      priceCheck?: ImportPriceCheck;
     },
   ) {
     assertTenantAdmin(this.tenantContext);

@@ -1,3 +1,4 @@
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RequestMethod } from '@nestjs/common';
 import {
@@ -56,6 +57,7 @@ describe('PurchaseController', () => {
       email: 'vendor@example.com',
       iban: null,
       bic: null,
+      bank_confirmation_id: null,
       payment_term_days: null,
       skonto_days: null,
       skonto_percent: null,
@@ -106,6 +108,7 @@ describe('PurchaseController', () => {
         { provide: PurchaseOrderListService, useValue: {} },
         { provide: PurchaseOrderDispatchService, useValue: {} },
         { provide: PurchaseOrderHistoryService, useValue: history },
+        { provide: PermissionResolver, useValue: {} },
         { provide: PurchaseReceiptReversalService, useValue: {} },
       ],
     })

@@ -3,7 +3,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
-import { receiptProgress } from './stock-transfer-progress'
+import { hasOutstanding, receiptProgress, returningQty } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -22,11 +22,18 @@ export function effectiveTransferStatuses(statusFilter: string | undefined): str
   return values.length > 0 ? values : [...OPEN_TRANSFER_STATUSES]
 }
 
-/** Release/ship for the source site, receive for the destination site. */
-export function hasStepForSite(transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'>, siteId: string | null) {
+/** Release, ship and accept a return for the source site, receive for the destination site. */
+export function hasStepForSite(
+  transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'> & { lines?: StockTransfer['lines'] },
+  siteId: string | null,
+) {
   if (!siteId) return false
   if (transfer.status === 'REQUESTED' || transfer.status === 'APPROVED') return transfer.fromSiteId === siteId
-  return transfer.status === 'SHIPPED' && transfer.toSiteId === siteId
+  if (transfer.status !== 'SHIPPED') return false
+  // The source site accepts an announced return (AUT-3543).
+  const returnWaiting = transfer.fromSiteId === siteId && Boolean(transfer.lines?.some((line) => returningQty(line) > 0))
+  const receiveWaiting = transfer.toSiteId === siteId && hasOutstanding({ lines: transfer.lines ?? [] })
+  return receiveWaiting || returnWaiting
 }
 
 export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' | 'value'>[]) {

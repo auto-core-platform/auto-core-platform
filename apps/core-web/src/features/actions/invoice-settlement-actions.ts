@@ -69,5 +69,13 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
-  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit }
+  const reverseSettlement: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceReverseSettlement,
+    kind: 'run',
+    label: t('settlement.externalReversal.title'),
+    isAllowed: (access) => can(access, 'fiscal_receipt.cancel'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit, reverseSettlement }
 }

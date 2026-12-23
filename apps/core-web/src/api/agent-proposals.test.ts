@@ -14,6 +14,7 @@ import {
 } from './agent-proposals'
 import { agentActionKeys } from './agent-actions'
 import { agentSupervisionTriageKeys } from './agent-supervision-triage'
+import { estimateQueryRoots } from './estimate-query-keys'
 import { fetchWithAuth } from './client'
 
 vi.mock('./client', () => ({
@@ -276,6 +277,18 @@ describe('agent-proposals api hooks', () => {
       await expect(result.current.mutateAsync('prop-1')).rejects.toThrow()
 
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: agentProposalKeys.all })
+    })
+
+    it('AUT-2802: drops a cached estimate, so a follow-up link is not checked against the old one', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse(mockProposal))
+      const queryClient = createQueryClient()
+      const estimateKey = [...estimateQueryRoots.estimates, 'order', 'wo-1']
+      queryClient.setQueryData(estimateKey, { overrun_warning: null })
+      const { result } = renderHook(() => useApproveAgentProposal(), { wrapper: createWrapper(queryClient) })
+
+      await result.current.mutateAsync('prop-1')
+
+      expect(queryClient.getQueryData(estimateKey)).toBeUndefined()
     })
 
     it('approves proposal and invalidates proposal and action queries', async () => {

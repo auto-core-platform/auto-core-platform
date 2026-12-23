@@ -35,6 +35,14 @@ export class OpenPickerlOrderDto {
   })
   is_active_site!: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Planned start; null while the order has no appointment.',
+  })
+  scheduled_start_at!: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   pickerl_task_id?: string | null;
 

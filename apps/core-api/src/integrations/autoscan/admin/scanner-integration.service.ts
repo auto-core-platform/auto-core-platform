@@ -35,6 +35,7 @@ import {
   INTEGRATION_INCLUDE,
   toIntegrationResponse,
   toRequestLogEntry,
+  type IntegrationRow,
 } from './scanner-integration.mapper.js';
 
 export const SCANNER_INTEGRATION_AUDIT_ENTITY_TYPE = 'ScannerIntegration';
@@ -67,7 +68,9 @@ export class ScannerIntegrationService {
       include: INTEGRATION_INCLUDE,
       orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
     });
-    return { data: rows.map(toIntegrationResponse) };
+    return {
+      data: await Promise.all(rows.map((row) => this.present(tenantId, row))),
+    };
   }
 
   async options(): Promise<ScannerOptionsResponseDto> {
@@ -139,7 +142,7 @@ export class ScannerIntegrationService {
     });
 
     return {
-      ...toIntegrationResponse(row),
+      ...(await this.present(tenantId, row)),
       secrets: {
         basicUsername: credentials.basicUsername,
         accessKey: credentials.accessKey,
@@ -177,7 +180,7 @@ export class ScannerIntegrationService {
       });
       return updated;
     });
-    return toIntegrationResponse(row);
+    return this.present(tenantId, row);
   }
 
   /** New access key and token. The old pair stops working at once, because every request re-reads the digests. */
@@ -214,7 +217,7 @@ export class ScannerIntegrationService {
     });
 
     return {
-      ...toIntegrationResponse(row),
+      ...(await this.present(tenantId, row)),
       secrets: {
         basicUsername: credentials.basicUsername,
         accessKey: credentials.accessKey,
@@ -232,7 +235,7 @@ export class ScannerIntegrationService {
       await this.assertManager('api_key.revoke');
     const existing = await this.findIntegration(tenantId, id);
     if (existing.revoked_at) {
-      return toIntegrationResponse(existing);
+      return this.present(tenantId, existing);
     }
     const row = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.scannerIntegration.update({
@@ -246,7 +249,7 @@ export class ScannerIntegrationService {
       });
       return updated;
     });
-    return toIntegrationResponse(row);
+    return this.present(tenantId, row);
   }
 
   async addInstallation(
@@ -274,14 +277,16 @@ export class ScannerIntegrationService {
   ): Promise<ScannerIntegrationResponseDto> {
     const actor = await this.assertManager('api_key.create');
     await this.findIntegration(actor.tenantId, id);
-    await this.deleteScoped(
+    const where = {
+      id: installationRowId,
+      tenant_id: actor.tenantId,
+      integration_id: id,
+    };
+    await this.deleteUnused(
       this.prisma.scannerInstallation.deleteMany({
-        where: {
-          id: installationRowId,
-          tenant_id: actor.tenantId,
-          integration_id: id,
-        },
+        where: { ...where, request_logs: { none: {} }, writes: { none: {} } },
       }),
+      () => this.prisma.scannerInstallation.findFirst({ where }),
     );
     return this.touched(actor, id, { removedInstallation: installationRowId });
   }
@@ -378,12 +383,66 @@ export class ScannerIntegrationService {
   ): Promise<ScannerIntegrationResponseDto> {
     const actor = await this.assertManager('api_key.create');
     await this.findIntegration(actor.tenantId, id);
-    await this.deleteScoped(
+    const where = {
+      id: linkId,
+      tenant_id: actor.tenantId,
+      integration_id: id,
+    };
+    await this.deleteUnused(
       this.prisma.scannerUserLink.deleteMany({
-        where: { id: linkId, tenant_id: actor.tenantId, integration_id: id },
+        where: { ...where, request_logs: { none: {} } },
       }),
+      () => this.prisma.scannerUserLink.findFirst({ where }),
     );
     return this.touched(actor, id, { removedUserLink: linkId });
+  }
+
+  /** Blocks or unblocks one device. Idempotent: only a change is written and audited. */
+  async setInstallationBlocked(
+    id: string,
+    installationRowId: string,
+    blocked: boolean,
+  ): Promise<ScannerIntegrationResponseDto> {
+    const actor = await this.assertManager('api_key.revoke');
+    const integration = await this.findIntegration(actor.tenantId, id);
+    const entry = integration.installations.find(
+      (row) => row.id === installationRowId,
+    );
+    return this.setBlocked(actor, integration, entry, blocked, {
+      audit: { installationId: entry?.installation_id },
+      write: (tx) =>
+        tx.scannerInstallation.updateMany({
+          where: {
+            id: installationRowId,
+            tenant_id: actor.tenantId,
+            integration_id: id,
+          },
+          data: { is_active: !blocked },
+        }),
+    });
+  }
+
+  /** Blocks or unblocks one autoscan user. Idempotent like `setInstallationBlocked`. */
+  async setUserLinkBlocked(
+    id: string,
+    linkId: string,
+    blocked: boolean,
+  ): Promise<ScannerIntegrationResponseDto> {
+    const actor = await this.assertManager('api_key.revoke');
+    const integration = await this.findIntegration(actor.tenantId, id);
+    const entry = integration.user_links.find((row) => row.id === linkId);
+    return this.setBlocked(actor, integration, entry, blocked, {
+      audit: { scannerUserId: entry?.scanner_user_id },
+      write: (tx) =>
+        tx.scannerUserLink.updateMany({
+          where: {
+            id: linkId,
+            tenant_id: actor.tenantId,
+            integration_id: id,
+          },
+          data: { is_active: !blocked },
+        }),
+    });
   }
 
   async listRequests(
@@ -443,6 +502,66 @@ export class ScannerIntegrationService {
     }
   }
 
+  private async setBlocked(
+    actor: Actor,
+    integration: IntegrationRow,
+    entry: { is_active: boolean } | undefined,
+    blocked: boolean,
+    change: {
+      audit: Record<string, string | undefined>;
+      write: (tx: Prisma.TransactionClient) => Promise<unknown>;
+    },
+  ): Promise<ScannerIntegrationResponseDto> {
+    if (!entry) {
+      throw new NotFoundException('Scanner entry not found.');
+    }
+    if (entry.is_active !== blocked) {
+      return this.present(actor.tenantId, integration);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await change.write(tx);
+      await this.record(
+        tx,
+        integration.id,
+        actor.actorUserId,
+        AuditLogAction.UPDATE,
+        {
+          before: { ...change.audit, blocked: !blocked },
+          after: { ...change.audit, blocked },
+        },
+      );
+    });
+    const row = await this.findIntegration(actor.tenantId, integration.id);
+    return this.present(actor.tenantId, row);
+  }
+
+  /** The response with `used` per entry: one indexed lookup each, an integration has few of them. */
+  private async present(
+    tenantId: string,
+    row: IntegrationRow,
+  ): Promise<ScannerIntegrationResponseDto> {
+    const select = { id: true } as const;
+    const installations = row.installations.map(async ({ id }) => {
+      const where = { tenant_id: tenantId, scanner_installation_id: id };
+      const hit =
+        (await this.prisma.scannerRequestLog.findFirst({ where, select })) ??
+        (await this.prisma.scannerWrite.findFirst({ where, select }));
+      return hit ? id : null;
+    });
+    const links = row.user_links.map(async ({ id }) => {
+      const hit = await this.prisma.scannerRequestLog.findFirst({
+        where: { tenant_id: tenantId, user_link_id: id },
+        select,
+      });
+      return hit ? id : null;
+    });
+    const used = await Promise.all([...installations, ...links]);
+    return toIntegrationResponse(
+      row,
+      new Set(used.filter((id): id is string => id !== null)),
+    );
+  }
+
   private async touched(
     actor: Actor,
     id: string,
@@ -458,7 +577,7 @@ export class ScannerIntegrationService {
       },
     );
     const row = await this.findIntegration(actor.tenantId, id);
-    return toIntegrationResponse(row);
+    return this.present(actor.tenantId, row);
   }
 
   private record(
@@ -506,6 +625,21 @@ export class ScannerIntegrationService {
     if ((await result).count === 0) {
       throw new NotFoundException('Scanner entry not found.');
     }
+  }
+
+  /** Never-used entries only: a used one is blocked instead, so the request log stays complete. */
+  private async deleteUnused(
+    result: Prisma.PrismaPromise<Prisma.BatchPayload>,
+    find: () => Promise<unknown>,
+  ): Promise<void> {
+    if ((await result).count > 0) return;
+    if (await find()) {
+      throw new UnprocessableEntityException({
+        code: 'SCANNER_ENTRY_IN_USE',
+        message: 'The entry was used. Block it instead of removing it.',
+      });
+    }
+    throw new NotFoundException('Scanner entry not found.');
   }
 
   private async guardUnique(write: () => Promise<unknown>): Promise<void> {
