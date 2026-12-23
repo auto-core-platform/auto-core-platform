@@ -82,12 +82,14 @@ export function LeftOutNotice({
   documents,
   filename,
   scope,
+  onShowInReadiness,
 }: {
   count: number
   gross: string
   documents: LeftOutDocument[]
   filename: string
   scope: AccountingExportScope
+  onShowInReadiness?: () => void
 }) {
   const { t } = useTranslation('settings')
   if (count === 0) return null
@@ -105,6 +107,7 @@ export function LeftOutNotice({
       <LeftOutList documents={documents} filename={filename} />
       <Link
         to={buildAccountingExportReadinessLink(scope, reason)}
+        onClick={onShowInReadiness}
         className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
       >
         {t('accountingExport.leftOut.showInReadiness')}

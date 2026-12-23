@@ -52,9 +52,9 @@ describe('InfoHint guard', () => {
       'components/settings/MarginRulesTab.tsx': ['marginRules.activeRules.infoAria', 'marginRules.activeRules.description'],
       'components/settings/accounting-export-settings-panel.tsx': [
         'accountingExport.header.info',
-        'accountingExport.preview.blockersNote',
         'accountingExport.history.info',
       ],
+      'components/settings/accounting-export-preview-card.tsx': ['accountingExport.preview.blockersNote'],
       'components/settings/data-import/data-import-source-step.tsx': [
         'dataImport.consent.infoAria',
         'dataImport.consent.description',

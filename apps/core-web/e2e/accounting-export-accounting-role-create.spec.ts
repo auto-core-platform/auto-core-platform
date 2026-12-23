@@ -44,7 +44,7 @@ const CREATED = {
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
-  test('ACCOUNTING: Export erstellen → Vorschau → Erstellen → Herunterladen → zurück zur Bereitschaft', async ({ page }, testInfo) => {
+  test('ACCOUNTING: Export erstellen → Vorschau → Erstellen → Herunterladen auf der Bereitschaft', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page);
     let previewBody: { legalEntityId?: string; dateFrom?: string; dateTo?: string } | null = null;
     let created = false;
@@ -72,10 +72,8 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     );
 
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
-    await page.getByRole('link', { name: deFinance.actions.openExportSettings }).click();
+    await page.getByRole('button', { name: deFinance.actions.createExport }).click();
 
-    await expect(page.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeVisible();
-    await expect(page.locator('#export-date-from')).toBeVisible();
     await expect(page.getByText(deSettings.accountingExport.preview.title)).toBeVisible();
     await expect.poll(() => previewBody).toMatchObject({ legalEntityId: 'le-1', dateFrom: '2026-11-01', dateTo: '2026-11-30' });
     await expect(page.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled();
@@ -95,15 +93,6 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: deSettings.accountingExport.actions.download, exact: true }).click();
     expect((await downloadPromise).suggestedFilename()).toBe(FILENAME);
-
-    await page.getByRole('link', { name: deSettings.accountingExport.actions.backToReadiness }).click();
-    await expect(page).toHaveURL(/\/finance\/accounting-export-readiness\?.*dateFrom=2026-11-01/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Buchhaltungsexport-Bereitschaft' })).toBeVisible();
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await testInfo.attach('aut-2297-back-to-readiness-de', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    });
 
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
@@ -136,7 +125,7 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     );
 
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
-    await page.getByRole('link', { name: deFinance.actions.openExportSettings }).click();
+    await page.getByRole('button', { name: deFinance.actions.createExport }).click();
     await expect(page.getByRole('button', { name: deSettings.accountingExport.actions.generate })).toBeEnabled();
     await page.getByRole('button', { name: deSettings.accountingExport.actions.generate }).click();
 
@@ -162,7 +151,7 @@ test.describe('Accounting export in the UI as ACCOUNTING (AUT-2297)', () => {
     await expect(page.getByText(deFinance.accountingExportReadiness.exportProfileDisabled)).toBeVisible();
     await expect(page.getByRole('link', { name: deFinance.accountingExportReadiness.profileGaps.editProfile })).toHaveCount(0);
     await expect(page.getByRole('link', { name: deFinance.accountingExportReadiness.actionSettings })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: deFinance.actions.openSettings })).toBeVisible();
+    await expect(page.getByRole('link', { name: deFinance.actions.exportProfile })).toHaveCount(0);
     await testInfo.attach('aut-2297-accounting-no-profile-link-de', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',

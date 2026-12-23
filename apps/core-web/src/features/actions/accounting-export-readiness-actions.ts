@@ -1,5 +1,6 @@
-import { CalendarDays, FilterX } from 'lucide-react'
+import { CalendarDays, FileDown, FilterX } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
 /** Page-only empty-state actions; the page itself is already gated, so any member who sees it may run them. */
@@ -26,5 +27,20 @@ export function createAccountingExportReadinessEmptyActions(t: TFunction<'financ
       isEnabled: () => true,
       run: (_record, { resetFilters }) => resetFilters(),
     },
+  }
+}
+
+/** "Export erstellen" of the readiness page: opens preview, confirmation and download. */
+export function createAccountingExportCreateAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<{ exportable: boolean }, { createExport: () => void }> {
+  return {
+    id: ids.accountingExportReadinessCreateExport,
+    kind: 'run',
+    label: t('actions.createExport'),
+    icon: FileDown,
+    isAllowed: (access) => can(access, 'accounting_export.create'),
+    isEnabled: ({ exportable }) => exportable,
+    run: (_record, { createExport }) => createExport(),
   }
 }
