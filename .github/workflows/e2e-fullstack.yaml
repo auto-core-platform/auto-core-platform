@@ -24,6 +24,7 @@ jobs:
     # The specs share one database and run one after another, so each shard has its own Postgres, seed and servers.
     name: Full-stack Playwright (${{ github.event_name == 'pull_request' && 'PR gate' || 'nightly / manual' }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    # AUT-4396: a healthy shard takes about 5 minutes; keep room for a slow runner and a growing suite.
     timeout-minutes: 15
     strategy:
       fail-fast: false
