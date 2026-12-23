@@ -1,0 +1,367 @@
+import {
+  appendFileSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  startValidator,
+  validatorDirectory,
+  type ValidatorProcess,
+} from '../../../test/support/kosit-validator.js';
+import {
+  type EInvoiceProfile,
+  einvoiceProfiles,
+} from './einvoice-profile.registry.js';
+import { validateEInvoiceCandidate } from './einvoice-validator.client.js';
+
+const [zugferd, xrechnung] = einvoiceProfiles;
+const probes: Record<EInvoiceProfile['profileCode'], string> = {
+  ZUGFERD_EN16931: 'facturx-en16931-1.10.0',
+  XRECHNUNG_CII_3_0: 'xrechnung-cii-3.0.2',
+};
+
+function invoice(profile: EInvoiceProfile): string {
+  return readFileSync(
+    join(
+      validatorDirectory,
+      'bundles',
+      probes[profile.profileCode],
+      'probe.xml',
+    ),
+    'utf8',
+  );
+}
+
+function change(xml: string, search: string | RegExp, replacement: string) {
+  const changed = xml.replace(search, replacement);
+  if (changed === xml) {
+    throw new Error(`Fixture mutation did not apply: ${String(search)}`);
+  }
+  return changed;
+}
+
+/** 381 with the BG-3 reference to the corrected invoice. */
+function creditNote(xml: string) {
+  return change(
+    change(
+      xml,
+      '<ram:TypeCode>380</ram:TypeCode>',
+      '<ram:TypeCode>381</ram:TypeCode>',
+    ),
+    '</ram:SpecifiedTradeSettlementHeaderMonetarySummation>',
+    '</ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-PROBE-0000</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString format="102">20270105</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>',
+  );
+}
+
+/** A schema-valid gross price allowance with a tax group, plus `extra` inside it. */
+function grossAllowance(xml: string, extra: string) {
+  return change(
+    xml,
+    '<ram:NetPriceProductTradePrice>',
+    `<ram:GrossPriceProductTradePrice><ram:ChargeAmount>119.00</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>19.00</ram:ActualAmount><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>${extra}</ram:CategoryTradeTax></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice>`,
+  );
+}
+
+const negatives: [string, (xml: string) => string, string][] = [
+  [
+    'a grand total that does not add up',
+    (xml) =>
+      change(
+        xml,
+        '<ram:GrandTotalAmount>119.00',
+        '<ram:GrandTotalAmount>120.00',
+      ),
+    'BR-CO-15',
+  ],
+  [
+    'an element outside the schema',
+    (xml) =>
+      change(
+        xml,
+        '<ram:TypeCode>380</ram:TypeCode>',
+        '<ram:TypeCode>380</ram:TypeCode><ram:Invented/>',
+      ),
+    'XSD',
+  ],
+  [
+    'a German gross invoicing element',
+    (xml) =>
+      grossAllowance(
+        xml,
+        '<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>',
+      ),
+    'XSD',
+  ],
+  [
+    'a DOCTYPE with an external entity',
+    (xml) =>
+      change(
+        change(
+          xml,
+          '?>\n',
+          '?>\n<!DOCTYPE rsm:CrossIndustryInvoice [<!ENTITY leak SYSTEM "file:///etc/hostname">]>\n',
+        ),
+        'Probe article',
+        '&leak;',
+      ),
+    'XML',
+  ],
+  ...['minimum', 'basicwl'].map(
+    (profile): [string, (xml: string) => string, string] => [
+      `the ${profile} context`,
+      (xml) =>
+        change(
+          xml,
+          /(<ram:GuidelineSpecifiedDocumentContextParameter>\s*<ram:ID>)[^<]*/,
+          `$1urn:factur-x.eu:1p0:${profile}`,
+        ),
+      'NO_SCENARIO',
+    ],
+  ),
+  ['a truncated document', (xml) => xml.slice(0, 500), 'XML'],
+];
+
+describe('pinned KoSIT rule bundles (AUT-4290)', () => {
+  let validator: ValidatorProcess;
+  const fetchIdToken = async () => 'test-token';
+  const validate = (profile: EInvoiceProfile, xml: string) =>
+    validateEInvoiceCandidate(
+      { serviceUrl: validator.url, fetchIdToken, deadlineMs: 60_000 },
+      profile,
+      Buffer.from(xml),
+    );
+  const ruleIds = async (profile: EInvoiceProfile, xml: string) => {
+    const evidence = await validate(profile, xml);
+    return {
+      decision: evidence.decision,
+      rules: evidence.findings.map((finding) => finding.ruleId),
+    };
+  };
+
+  beforeAll(async () => {
+    validator = await startValidator();
+  }, 180_000);
+  afterAll(() => validator?.stop());
+
+  describe.each(einvoiceProfiles)('$profileCode', (profile) => {
+    it.each<[string, (xml: string) => string]>([
+      ['invoice 380', (xml) => xml],
+      ['credit note 381', creditNote],
+    ])(
+      'accepts a valid %s and binds the loaded bundle',
+      async (_label, build) => {
+        await expect(
+          validate(profile, build(invoice(profile))),
+        ).resolves.toMatchObject({
+          decision: 'ACCEPT',
+          bundleVersion: profile.bundleVersion,
+          bundleSha256: profile.bundleSha256,
+        });
+      },
+      60_000,
+    );
+
+    it.each(negatives)(
+      'rejects %s',
+      async (_label, mutate, rule) => {
+        const result = await ruleIds(profile, mutate(invoice(profile)));
+        expect(result.decision).toBe('REJECT');
+        expect(result.rules).toContain(rule);
+      },
+      60_000,
+    );
+  });
+
+  it.each([
+    ['BR-DE-15', /<ram:BuyerReference>[^<]*<\/ram:BuyerReference>/],
+    ['BR-DE-2', /<ram:DefinedTradeContact>[\s\S]*<\/ram:DefinedTradeContact>/],
+  ])(
+    'applies %s to XRechnung only',
+    async (rule, removed) => {
+      const german = await ruleIds(
+        xrechnung,
+        change(invoice(xrechnung), removed, ''),
+      );
+      expect(german.decision).toBe('REJECT');
+      expect(german.rules).toContain(rule);
+      const generic = await ruleIds(
+        zugferd,
+        change(invoice(zugferd), removed, ''),
+      );
+      expect(generic).toEqual({ decision: 'ACCEPT', rules: [] });
+    },
+    60_000,
+  );
+
+  it('rejects an unknown unit code in the Factur-X code list', async () => {
+    const result = await ruleIds(
+      zugferd,
+      change(invoice(zugferd), 'unitCode="H87"', 'unitCode="XXX"'),
+    );
+    expect(result.decision).toBe('REJECT');
+    // Factur-X reports its BT-130 code list violation under its own rule ID.
+    expect(result.rules).toContain('FX-SCH-A-000613');
+  }, 60_000);
+
+  it('reports Schematron warnings raised by successful reports', async () => {
+    // The gross fixture without its gross amount: valid, so that amount is its only violation.
+    const evidence = await validate(
+      zugferd,
+      grossAllowance(invoice(zugferd), ''),
+    );
+    expect(evidence.decision).toBe('ACCEPT');
+    expect(evidence.findings).toContainEqual({
+      ruleId: 'FX-SCH-R-001737',
+      severity: 'warning',
+    });
+  }, 60_000);
+
+  it('reports the severity KoSIT assigns, not the raw rule flag', async () => {
+    const evidence = await validate(
+      xrechnung,
+      change(invoice(xrechnung), 'unitCode="H87"', 'unitCode="XXX"'),
+    );
+    expect(evidence.decision).toBe('ACCEPT');
+    expect(evidence.findings).toContainEqual({
+      ruleId: 'BR-CL-23',
+      severity: 'warning',
+    });
+  }, 60_000);
+
+  it('does not fetch a DTD that a candidate points at', async () => {
+    const requests: string[] = [];
+    const dtd = createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.end('');
+    });
+    await new Promise<void>((done) => dtd.listen(0, '127.0.0.1', done));
+    const { port } = dtd.address() as AddressInfo;
+    const result = await ruleIds(
+      zugferd,
+      change(
+        invoice(zugferd),
+        '?>\n',
+        `?>\n<!DOCTYPE rsm:CrossIndustryInvoice SYSTEM "http://127.0.0.1:${port}/x.dtd">\n`,
+      ),
+    );
+    dtd.close();
+    expect(result.decision).toBe('REJECT');
+    expect(requests).toEqual([]);
+  }, 60_000);
+
+  it('does not let one profile accept the other profile document', async () => {
+    const result = await ruleIds(zugferd, invoice(xrechnung));
+    expect(result).toEqual({ decision: 'REJECT', rules: ['NO_SCENARIO'] });
+  }, 60_000);
+
+  it('answers 422 for an unknown version', async () => {
+    const response = await fetch(
+      `${validator.url}/validate?profileCode=ZUGFERD_EN16931&profileVersion=2.5`,
+      { method: 'POST', body: '<x/>' },
+    );
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toEqual({ code: 'UNKNOWN_PROFILE' });
+  });
+
+  it('refuses evidence from a bundle other than the pinned one', async () => {
+    await expect(
+      validate({ ...zugferd, bundleSha256: 'f'.repeat(64) }, invoice(zugferd)),
+    ).rejects.toMatchObject({ reason: 'EVIDENCE_MISMATCH' });
+  }, 60_000);
+});
+
+describe('validator start-up fails closed (AUT-4290)', () => {
+  it.each<[string, (bundles: string) => void, RegExp]>([
+    [
+      'a missing package',
+      (bundles) =>
+        rmSync(join(bundles, 'xrechnung-cii-3.0.2'), { recursive: true }),
+      /do not match required/,
+    ],
+    [
+      'a changed code list',
+      (bundles) =>
+        appendFileSync(
+          join(
+            bundles,
+            'facturx-en16931-1.10.0/xsl/FACTUR-X_EN16931_codedb.xml',
+          ),
+          '\n',
+        ),
+      /Missing or changed rule file/,
+    ],
+    [
+      'an unlisted file',
+      (bundles) =>
+        writeFileSync(join(bundles, 'xrechnung-cii-3.0.2/extra.xsl'), ''),
+      /Manifest does not cover/,
+    ],
+  ])(
+    'does not become ready with %s',
+    async (_label, damage, reason) => {
+      const copy = mkdtempSync(join(tmpdir(), 'einvoice-bundles-'));
+      cpSync(join(validatorDirectory, 'bundles'), copy, { recursive: true });
+      damage(copy);
+      await expect(startValidator({ bundles: copy })).rejects.toThrow(reason);
+      rmSync(copy, { recursive: true });
+    },
+    60_000,
+  );
+
+  it('answers 503 and exits when a validation exceeds its deadline', async () => {
+    const stuck = await startValidator({ timeoutMs: 0 });
+    await expect(
+      validateEInvoiceCandidate(
+        {
+          serviceUrl: stuck.url,
+          fetchIdToken: async () => 't',
+          deadlineMs: 30_000,
+        },
+        zugferd,
+        Buffer.from(invoice(zugferd)),
+      ),
+    ).rejects.toMatchObject({ reason: 'VALIDATOR_UNAVAILABLE' });
+    await expect(stuck.exitCode).resolves.toBe(70);
+  }, 180_000);
+});
+
+describe('validator client deadline and identity (AUT-4290)', () => {
+  it.each<[string, () => Promise<string>, string[]]>([
+    [
+      'a validator that never answers',
+      async () => 'id-token',
+      ['Bearer id-token'],
+    ],
+    [
+      'an identity token that never arrives',
+      () => new Promise<string>(() => {}),
+      [],
+    ],
+  ])('gives up once on %s', async (_label, fetchIdToken, expected) => {
+    const seen: IncomingHttpHeaders[] = [];
+    const silent = createServer((request) => seen.push(request.headers));
+    await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
+    const { port } = silent.address() as AddressInfo;
+    await expect(
+      validateEInvoiceCandidate(
+        {
+          serviceUrl: `http://127.0.0.1:${port}`,
+          fetchIdToken,
+          deadlineMs: 1_000,
+        },
+        zugferd,
+        Buffer.from('<x/>'),
+      ),
+    ).rejects.toMatchObject({ reason: 'VALIDATOR_UNAVAILABLE' });
+    expect(seen.map((headers) => headers.authorization)).toEqual(expected);
+    silent.closeAllConnections();
+    silent.close();
+  });
+});
