@@ -504,6 +504,21 @@ function applyMakeScope(
   return null;
 }
 
+/** The wizard template names the make only in the fitment column "Marke". */
+function fitmentBrandId(
+  row: NormalizedLaborOperationRow,
+  context: LaborMatchContext,
+): number | null {
+  if (row.make || !row.fitment) {
+    return null;
+  }
+  const { canonical } = canonicalLaborMakeKey(
+    row.fitment.make,
+    context.canonicalMakeByKey,
+  );
+  return context.brandIdByMake?.get(canonical) ?? null;
+}
+
 /** Call after the make scope: an operation's own make decides its minutes per AW. */
 function setStandardAw(
   payload: Record<string, unknown>,
@@ -515,7 +530,7 @@ function setStandardAw(
   const brandId =
     (payload.make_brand_id as number | null | undefined) ??
     existing?.make_brand_id ??
-    null;
+    fitmentBrandId(row, context);
   payload.standard_aw = hoursToAw(
     row.standard_hours,
     context.awMinutesFor(brandId),

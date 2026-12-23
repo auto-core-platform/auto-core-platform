@@ -26,6 +26,20 @@ describe('Labor import hours (e2e)', () => {
     headers: ['external_id', 'make', 'code', 'model', 'standard_aw'],
     auditEntityTypes: ['LaborFitment'],
   });
+  const templateRows = createImportTestClient(suite, {
+    entityType: 'LABOR_OPERATION',
+    sourceSystem: 'synthetic-import',
+    headers: [
+      'external_id',
+      'code',
+      'description',
+      'standard_aw',
+      'hourly_rate',
+      'fitment_make',
+      'fitment_model',
+    ],
+    auditEntityTypes: ['LaborOperation'],
+  });
   let brandId: number;
 
   beforeEach(async () => {
@@ -176,6 +190,28 @@ describe('Labor import hours (e2e)', () => {
         standardAw: 12,
       });
     }
+  });
+
+  it('uses the minutes of the template column "Marke" when there is no make column', async () => {
+    const job = await templateRows.dryRun([
+      {
+        external_id: 'OP-T',
+        code: 'T-001',
+        description: 'Template operation',
+        standard_aw: '1,00',
+        hourly_rate: '100,00',
+        fitment_make: 'Example Make',
+        fitment_model: 'Model A',
+      },
+    ]);
+    await templateRows.applyJob(job.id);
+    const [mapping] = await templateRows.mappings();
+
+    const vehicleId = await createVehicle('Model A');
+    expect(await orderLine(mapping.entity_id, vehicleId)).toEqual({
+      quantity: 1,
+      standardAw: 12,
+    });
   });
 
   it('warns about unlikely times without blocking the rows', async () => {

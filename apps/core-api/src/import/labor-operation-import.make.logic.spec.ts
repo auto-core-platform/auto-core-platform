@@ -16,6 +16,8 @@ const mapping = {
   code: 'code',
   description: 'description',
   standard_aw: 'standard_aw',
+  fitment_make: 'fitment_make',
+  fitment_model: 'fitment_model',
   hourly_rate: 'hourly_rate',
 };
 
@@ -227,5 +229,20 @@ describe('labor-operation-import hours to AW', () => {
     });
     expect(result.action).toBe(ImportRowAction.SKIP);
     expect(result.normalized).toMatchObject({ standard_aw: 12 });
+  });
+
+  it('uses the minutes of the fitment make when the row has no make column', () => {
+    const ctx = context({
+      awMinutesFor: minutes,
+      brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
+    });
+    const result = plan(ctx, 1, {
+      ...record('1', '', 'A1'),
+      fitment_make: 'Example Make',
+      fitment_model: 'Model A',
+      standard_aw: '1.00',
+    });
+    expect(result.normalized).toMatchObject({ standard_aw: 12 });
+    expect(result.normalized).not.toHaveProperty('make_brand_id');
   });
 });
