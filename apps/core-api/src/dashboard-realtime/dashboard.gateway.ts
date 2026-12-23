@@ -48,9 +48,11 @@ import {
   SiteAccessScopeUpdatedPayload,
   SiteContextUpdatedPayload,
   STOCK_TRANSFER_UPDATED_EVENT,
+  TENANT_WIDE_GATED_ENTITY_TYPES,
   type StockTransferUpdatedPayload,
 } from './dashboard-events.types.js';
 import {
+  TENANT_ROOM_PREFIX,
   USER_ROOM_PREFIX,
   applySocketRooms,
   desiredSocketRooms,
@@ -745,7 +747,7 @@ export class DashboardGateway
   /**
    * AUT-2530: delivers to the sockets of the site room only, one by one, and only to members who hold the
    * permission now (TECH does not). Without `entityId` and `siteId` nothing is sent: such an event would have to go
-   * to the tenant room.
+   * to the tenant room. The tenant-wide types (AUT-2985) use the tenant room with the same per-socket check.
    */
   private async emitPermissionGated(
     tenantId: string,
@@ -753,7 +755,8 @@ export class DashboardGateway
     permission: PermissionId,
   ): Promise<void> {
     const { entityId, siteId } = payload;
-    if (!entityId || !siteId) {
+    const tenantWide = TENANT_WIDE_GATED_ENTITY_TYPES.has(payload.type);
+    if (!entityId || (!siteId && !tenantWide)) {
       this.logger.warn(
         JSON.stringify({
           type: 'ws_emit_dropped',
@@ -763,10 +766,11 @@ export class DashboardGateway
       );
       return;
     }
+    const room = tenantWide
+      ? `${TENANT_ROOM_PREFIX}${tenantId}`
+      : `${SITE_ROOM_PREFIX}${siteId}`;
     try {
-      const sockets = await this.server
-        .in(`${SITE_ROOM_PREFIX}${siteId}`)
-        .fetchSockets();
+      const sockets = await this.server.in(room).fetchSockets();
       const recipients = sockets.flatMap((socket) => {
         const data = socket.data as { tenantId?: string; userId?: string };
         return data.tenantId === tenantId && data.userId
@@ -790,7 +794,7 @@ export class DashboardGateway
         JSON.stringify({
           type: 'ws_emit',
           event: DASHBOARD_ENTITY_UPDATED_EVENT,
-          room: `${SITE_ROOM_PREFIX}${siteId}`,
+          room,
           entityType: payload.type,
           action: payload.action,
           entityId,
