@@ -23,6 +23,7 @@ export type WorkshopOrderPickerProps = {
   onChange: (orderId: string, order?: WorkshopOrder) => void
   preselectToday?: boolean
   disabled?: boolean
+  required?: boolean
   id?: string
   ariaLabel?: string
   /** Shown for a preset value whose order is not loaded yet, instead of its id. */
@@ -187,6 +188,7 @@ export function WorkshopOrderPicker({
   onChange,
   preselectToday = false,
   disabled = false,
+  required,
   id,
   ariaLabel,
   fallbackLabel,
@@ -220,6 +222,7 @@ export function WorkshopOrderPicker({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            aria-required={required}
             aria-label={ariaLabel ?? t('workshop:orderPicker.label')}
             disabled={disabled}
             className="min-h-11 min-w-0 flex-1 justify-between font-normal"

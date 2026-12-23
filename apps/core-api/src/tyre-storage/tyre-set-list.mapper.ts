@@ -1,5 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
+import {
+  billedStorageFeePeriod,
+  type StorageFeeState,
+} from './tyre-storage-fee.helpers.js';
 
 type TyreSetListRow = Prisma.TyreSetGetPayload<{
   include: {
@@ -14,7 +18,8 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
     vehicle: { select: { plate: true } };
     location: { select: { code: true } };
   };
-}>;
+}> &
+  StorageFeeState;
 
 /** List-row mapping aligned with {@link TyreStorageService} list responses (no events). */
 export function toTyreSetListRowDto(
@@ -44,7 +49,7 @@ export function toTyreSetListRowDto(
     plannedSwapOn: row.planned_swap_on?.toISOString().slice(0, 10) ?? null,
     swapRemindedAt: row.swap_reminded_at?.toISOString() ?? null,
     binLabel: row.bin_label,
-    storageFeePeriod: row.storage_fee_period,
+    storageFeePeriod: billedStorageFeePeriod(row),
     ...(canReadCustomer
       ? {
           customerName: `${row.customer.first_name} ${row.customer.last_name}`,

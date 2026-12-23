@@ -144,7 +144,18 @@ describe('buildTyreSetListWhere vehicleSearch and search', () => {
       const where = buildTyreSetListWhere(TENANT_ID, SITE_ID, { feeOpen: true }, '2026-W');
       expect(where.AND).toEqual([
         { status: 'IN_STORAGE' },
-        { OR: [{ storage_fee_period: null }, { storage_fee_period: { not: '2026-W' } }] },
+        {
+          OR: [
+            { storage_fee_period: null },
+            { storage_fee_period: { not: '2026-W' } },
+            { storage_fee_line_item_id: null },
+            {
+              storage_fee_line: {
+                is: { workshop_task: { workshop_order: { status: 'CANCELLED' } } },
+              },
+            },
+          ],
+        },
       ]);
       expect(where.tenant_id).toBe(TENANT_ID);
     });

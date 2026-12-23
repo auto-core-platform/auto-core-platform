@@ -4532,6 +4532,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_ALREADY_BILLED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_FEE_CHECK_IN_ONLY": {
       "public": true,
       "params": []
@@ -4545,6 +4549,10 @@
       "params": []
     },
     "TYRE_FEE_ORDER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_FEE_SET_NOT_STORED": {
       "public": true,
       "params": []
     },
