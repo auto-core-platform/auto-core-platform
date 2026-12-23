@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { scoreBankMatch } from './bank-match-score.js';
+import { compareSuggestions, scoreBankMatch } from './bank-match-score.js';
 
 const transfer = {
   availableAmount: new Prisma.Decimal(100),
@@ -98,5 +98,28 @@ describe('invoice number recognition', () => {
   it('keeps exact matching for numbers with a single digit group', () => {
     expect(hasInvoiceReference('Zahlung A4711 danke', 'A4711')).toBe(true);
     expect(hasInvoiceReference('Zahlung A47112', 'A4711')).toBe(false);
+  });
+});
+
+describe('compareSuggestions (AUT-2918)', () => {
+  const hit = (invoiceId: string, score: number, dueDate: string) => ({
+    invoiceId,
+    score,
+    dueDate,
+  });
+
+  it('ranks by score, then oldest due date, then id', () => {
+    const ranked = [
+      hit('a', 5, '2026-03-01'),
+      hit('b', 5, '2026-01-01'),
+      hit('c', 80, '2026-09-01'),
+      hit('d', 5, '2026-01-01'),
+    ].sort(compareSuggestions);
+    expect(ranked.map(({ invoiceId }) => invoiceId)).toEqual([
+      'c',
+      'b',
+      'd',
+      'a',
+    ]);
   });
 });

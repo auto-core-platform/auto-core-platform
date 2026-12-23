@@ -127,3 +127,15 @@ export function scoreBankMatch(
     reasons,
   };
 }
+
+/** Best score first; equal scores list the oldest due date first (AUT-2918). */
+export function compareSuggestions(
+  a: { score: number; dueDate: string; invoiceId: string },
+  b: { score: number; dueDate: string; invoiceId: string },
+): number {
+  return (
+    b.score - a.score ||
+    a.dueDate.localeCompare(b.dueDate) ||
+    a.invoiceId.localeCompare(b.invoiceId)
+  );
+}

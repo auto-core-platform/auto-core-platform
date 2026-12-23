@@ -115,6 +115,72 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('AUT-2918: names customer and dates, and lists equal scores oldest due date first', async () => {
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: fixture.ownership.tenant_id,
+        first_name: 'Zita',
+        last_name: 'Ordnung',
+      },
+    });
+    const daysFromNow = (days: number) =>
+      new Date(fixture.date.getTime() + days * 86_400_000);
+    // Ids run against the due dates, so the order cannot come from the id.
+    const [newest, oldest, middle] = await Promise.all(
+      [
+        { prefix: '0', due: 10 },
+        { prefix: 'f', due: -60 },
+        { prefix: '8', due: -30 },
+      ].map(({ prefix, due }) =>
+        prisma.invoice.create({
+          data: {
+            ...fixture.ownership,
+            id: prefix + randomUUID().slice(1),
+            site_id: fixture.site.id,
+            customer_id: customer.id,
+            invoice_number: `RE-DUE-${prefix}`,
+            status: 'ISSUED',
+            date: daysFromNow(due - 14),
+            due_date: daysFromNow(due),
+            total_gross: 120,
+            total_net: 100,
+            total_tax: 20,
+          },
+        }),
+      ),
+    );
+    const viennaDay = (instant: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(
+        instant,
+      );
+    const transfer = await fixture.transfer('Anzahlung', 7.77, {
+      name: 'Zita Ordnung',
+    });
+
+    const response = await listSuggestions(transfer.id).expect(200);
+    expect(
+      response.body.data.map((hit: { invoiceId: string }) => hit.invoiceId),
+    ).toEqual([oldest.id, middle.id, newest.id]);
+    expect(response.body.data[0]).toMatchObject({
+      customerName: 'Zita Ordnung',
+      invoiceDate: viennaDay(oldest.date),
+      dueDate: viennaDay(oldest.due_date),
+    });
+
+    const candidates = await request(app.getHttpServer())
+      .get(`${path(transfer.id)}/candidates?q=RE-DUE-f`)
+      .set('Authorization', admin)
+      .expect(200);
+    expect(candidates.body.data).toEqual([
+      expect.objectContaining({
+        invoiceId: oldest.id,
+        customerName: 'Zita Ordnung',
+        invoiceDate: viennaDay(oldest.date),
+        dueDate: viennaDay(oldest.due_date),
+      }),
+    ]);
+  });
+
   it('uses the transfer remainder for exact matches and confirm audit evidence', async () => {
     const first = await fixture.invoice('RE-REMAINDER-FIRST', 41);
     const exact = await fixture.invoice('RE-REMAINDER-EXACT', 79);

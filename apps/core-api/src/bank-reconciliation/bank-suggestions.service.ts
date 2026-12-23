@@ -7,12 +7,13 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { scoreBankMatch } from './bank-match-score.js';
+import { compareSuggestions, scoreBankMatch } from './bank-match-score.js';
 import type { BankSuggestionsDto } from './bank-matching.dto.js';
 import {
   loadBankAccess,
   loadBankInvoices,
   loadBankTransaction,
+  invoiceDays,
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
@@ -202,7 +203,7 @@ export class BankSuggestionsService {
       availableAmount: available,
     };
     let afterId: string | undefined;
-    let best: BankSuggestionsDto['data'] = [];
+    let best: Awaited<ReturnType<typeof this.rankPage>> = [];
     do {
       const invoices = await loadBankInvoices(
         this.prisma,
@@ -215,9 +216,7 @@ export class BankSuggestionsService {
       if (!invoices.length) break;
       const page = await this.rankPage(invoices, evidenceScope);
       best = [...best, ...page]
-        .sort(
-          (a, b) => b.score - a.score || a.invoiceId.localeCompare(b.invoiceId),
-        )
+        .sort(compareSuggestions)
         .slice(0, SUGGESTION_LIMIT);
       afterId =
         invoices.length === CANDIDATE_PAGE_SIZE
@@ -236,7 +235,23 @@ export class BankSuggestionsService {
           siteIds: access.siteIds,
         })
       : [];
-    return { data: best, referencedInvoices, recordedTransfers };
+    const data = await this.withCustomerNames(transfer.tenant_id, best);
+    return { data, referencedInvoices, recordedTransfers };
+  }
+
+  private async withCustomerNames(
+    tenantId: string,
+    ranked: Awaited<ReturnType<typeof this.rankPage>>,
+  ): Promise<BankSuggestionsDto['data']> {
+    const names = await loadCustomerNames(
+      this.prisma,
+      tenantId,
+      ranked.map(({ customerId }) => customerId),
+    );
+    return ranked.map(({ customerId, ...suggestion }) => ({
+      ...suggestion,
+      customerName: names.get(customerId) ?? '',
+    }));
   }
 
   private async rankPage(
@@ -254,6 +269,8 @@ export class BankSuggestionsService {
         {
           invoiceId: invoice.id,
           invoiceNumber: invoice.invoice_number ?? '',
+          customerId: invoice.customer_id,
+          ...invoiceDays(invoice.date, invoice.due_date),
           outstandingAmount: balance.toFixed(2),
           suggestedAmount: applied.toFixed(2),
           remainingInvoiceAmount: balance.minus(applied).toFixed(2),

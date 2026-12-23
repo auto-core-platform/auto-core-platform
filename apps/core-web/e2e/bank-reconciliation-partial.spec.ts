@@ -266,7 +266,7 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
     );
 
     await page.goto("/finance/bank-reconciliation");
-    const suggestionCard = page.locator('[data-suggestion-index="0"]');
+    const suggestionCard = page.locator('[data-suggestion-card="0"]');
     await expect(suggestionCard).toContainText("RE-2026-0006");
     await expect(suggestionCard.locator("[data-remaining]")).toContainText(
       /Rest Rechnung:\s+\D*0,00/,
@@ -285,7 +285,7 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
     const row = page.getByRole("option", { name: /Max Mustermann/i });
     await expect(row).toBeVisible();
     await expect(row.locator("[data-partial-summary]")).toHaveText(summaryDe);
-    await expect(page.locator('[data-suggestion-index="0"]')).toContainText(
+    await expect(page.locator('[data-suggestion-card="0"]')).toContainText(
       "RE-2026-0008",
     );
     await expect(
@@ -375,7 +375,7 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
     ).toBeVisible();
     expect(undoBody).toEqual({ expectedVersion: 2 });
     await expect(page.locator("[data-partial-summary]")).toHaveCount(0);
-    await expect(page.locator('[data-suggestion-index="0"]')).toContainText(
+    await expect(page.locator('[data-suggestion-card="0"]')).toContainText(
       "RE-2026-0006",
     );
     await attach(page, testInfo, "bank-partial-undone-de-1280");
@@ -442,7 +442,7 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
         .getByRole("option", { name: /Max Mustermann/i })
         .locator("[data-partial-summary]"),
     ).toHaveText(summaryDe);
-    await expect(page.locator('[data-suggestion-index="0"]')).toContainText(
+    await expect(page.locator('[data-suggestion-card="0"]')).toContainText(
       "RE-2026-0008",
     );
     await attach(

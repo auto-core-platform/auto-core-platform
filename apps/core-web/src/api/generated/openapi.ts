@@ -15380,6 +15380,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
+            customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
             remainingInvoiceAmount: string;
@@ -15459,7 +15465,12 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             invoiceNumber: string;
+            /** @description Customer of the invoice, or the vendor of an incoming bill. */
             customerName: string;
+            /** @example 2026-12-05 */
+            invoiceDate: string;
+            /** @example 2026-12-19 */
+            dueDate: string;
             outstandingAmount: string;
             suggestedAmount: string;
         };
