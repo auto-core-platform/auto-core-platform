@@ -95,9 +95,10 @@ export function useScheduledOrderDecision(vehicleId: string, preferredOrderId?: 
       }
       return scheduledChoicePayload(scheduled.order, choice)
     },
-    /** A stale list that missed the appointment: reload it so the choice shows up. */
+    /** A stale list that missed the appointment or its newer texts (AUT-3906): reload it. */
     refetchOnDecisionRequired: (error: unknown) => {
-      if (getErrorCode(error) === 'SCHEDULED_ORDER_DECISION_REQUIRED') void scheduled.refetch()
+      const code = getErrorCode(error)
+      if (code === 'SCHEDULED_ORDER_DECISION_REQUIRED' || code === 'SCHEDULED_ORDER_TEXT_CHANGED') void scheduled.refetch()
     },
   }
 }

@@ -31,7 +31,7 @@ export function ApprovalsTab({
 
   const inbox = useApprovalInbox(pendingOnly, history.filters)
   const { proposals, flatRows, isLoading, isError, proposalsError } = inbox
-  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal()
+  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal(proposals)
   const confirmation = useWarningConfirmation(handleApprove)
   const { rejectingProposal, setRejectingProposal, rejectMutation, handleConfirmReject } = useRejectProposal()
 

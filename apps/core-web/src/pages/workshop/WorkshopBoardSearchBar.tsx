@@ -15,10 +15,25 @@ type WorkshopBoardSearchBarProps = {
   overdue: boolean
   /** Number of matching cards; `null` while no filter is active. */
   matchCount: number | null
+  /** How many of the matches are in "ready for pickup". */
+  readyCount: number
+  /** Ways out shown under the result line when nothing matches. */
+  noMatchHelp: React.ReactNode
   onQueryChange: (value: string) => void
   onPartsWaitingChange: (on: boolean) => void
   onOverdueChange: (on: boolean) => void
   onClear: () => void
+}
+
+/** "1 Treffer · abholbereit": the count, plus how many of them are ready for pickup. */
+function SearchResultText({ matchCount, readyCount }: { matchCount: number; readyCount: number }) {
+  const { t } = useTranslation('workshop')
+  if (matchCount === 0) return t('board.search.noMatches')
+  const count = t('board.search.matches', { count: matchCount })
+  if (readyCount === 0) return count
+  const ready =
+    readyCount === matchCount ? t('board.search.ready') : t('board.search.readySome', { count: readyCount })
+  return `${count} · ${ready}`
 }
 
 export function WorkshopBoardSearchBar({
@@ -26,6 +41,8 @@ export function WorkshopBoardSearchBar({
   partsWaiting,
   overdue,
   matchCount,
+  readyCount,
+  noMatchHelp,
   onQueryChange,
   onPartsWaitingChange,
   onOverdueChange,
@@ -83,12 +100,9 @@ export function WorkshopBoardSearchBar({
         </div>
       </div>
       <p role="status" data-testid="board-search-result" className="min-h-4 text-xs text-muted-foreground">
-        {matchCount === null
-          ? null
-          : matchCount === 0
-            ? t('board.search.noMatches')
-            : t('board.search.matches', { count: matchCount })}
+        {matchCount === null ? null : <SearchResultText matchCount={matchCount} readyCount={readyCount} />}
       </p>
+      {matchCount === 0 ? noMatchHelp : null}
     </div>
   )
 }

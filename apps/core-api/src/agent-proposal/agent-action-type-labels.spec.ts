@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HUMAN_ONLY_FLOOR_ACTION_TYPES } from '../agent-policy/agent-policy-floor.js';
 import { MCP_NEVER_EXPOSED_ACTIONS } from '../mcp/mcp.constants.js';
+import { MCP_WRITE_TOOL_PENDING_ACTION_TYPES } from '../pending-action-executor/pending-action-executor.mcp-write-tool-map.js';
 
 /**
  * AUT-2222: core-web labels every agent action type. The web test reads the
@@ -35,5 +36,22 @@ describe('agent action type label mirror', () => {
     ]);
     expect(executorTypes.length).toBeGreaterThan(20);
     expect([...backend].filter((t) => !mirror.includes(t))).toEqual([]);
+  });
+
+  it('mirrors the action every MCP write tool is logged for', () => {
+    const tools = JSON.parse(
+      readFileSync(
+        join(
+          process.cwd(),
+          '../core-web/src/pages/agent/mcp-write-tool-action-types.json',
+        ),
+        'utf8',
+      ),
+    ) as Record<string, string>;
+    expect(tools).toEqual({
+      ...MCP_WRITE_TOOL_PENDING_ACTION_TYPES,
+      // The send tool is evaluated and proposed as the customer message.
+      propose_estimate_send: 'estimate.send_customer_message',
+    });
   });
 });

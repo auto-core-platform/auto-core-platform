@@ -42,6 +42,7 @@ import {
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
+import { DuplicateLineHint, ProposalEstimateImpact } from './ApprovalsTab.orderImpact'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 import { ProposalWarnings } from './ApprovalsTab.warnings'
@@ -772,6 +773,10 @@ export function ProposalCard({
       </div>
 
       <ReasonNotices proposal={proposal} failureReason={failureReason} />
+
+      {/* In an order group the group header carries the estimate notice. */}
+      <ProposalEstimateImpact proposal={proposal} hidden={compactLine} />
+      <DuplicateLineHint proposal={proposal} />
 
       <HumanOnlyNotice proposal={proposal} />
 

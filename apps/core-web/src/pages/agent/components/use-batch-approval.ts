@@ -22,6 +22,7 @@ import {
 } from '../proposal-groups'
 import { hasProposalWarnings } from '../agent-proposal-warnings'
 import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
+import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 function failureReason(
   result: { error?: string; error_code?: string },
@@ -62,14 +63,22 @@ function settleBatch(
   }
 }
 
-/** The toast of a bulk approval: an error as soon as one card failed. */
-function announceBatch(settled: ReturnType<typeof settleBatch>, t: TFunction<'agent'>) {
-  const message = t('approvals.batch.result', {
-    applied: settled.appliedIds.length,
-    failed: settled.failures.size,
-  })
-  if (settled.failures.size > 0) toast.error(message)
-  else toast.success(message)
+/** The result toast of a bulk approval, then the estimate follow-up of each order that got lines. */
+function useBatchAnnouncement() {
+  const { t } = useTranslation('agent')
+  const { announceBatch } = useEstimateFollowUp()
+  return useCallback(
+    (settled: ReturnType<typeof settleBatch>, proposals: AgentProposal[]) => {
+      const message = t('approvals.batch.result', {
+        applied: settled.appliedIds.length,
+        failed: settled.failures.size,
+      })
+      if (settled.failures.size > 0) toast.error(message)
+      else toast.success(message)
+      announceBatch(settled.appliedIds, proposals)
+    },
+    [t, announceBatch],
+  )
 }
 
 /** Failed cards of the last bulk approval; the server drops them from PENDING, so they are kept until reset. */
@@ -91,6 +100,31 @@ function useBatchFailures(enabled: boolean) {
     if (!enabled) reset()
   }, [enabled, reset])
   return { failures, retained: enabled ? retained : EMPTY_RETAINED, set, reset }
+}
+
+/** The picked cards of the pending list; only approvable ones count. */
+function useBatchSelection(proposals: AgentProposal[], enabled: boolean) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const approvableIds = useMemo(
+    () => new Set(proposals.filter(isBatchApprovable).map((proposal) => proposal.id)),
+    [proposals],
+  )
+  // Cards that left the list (approved, rejected, expired) drop out of the selection.
+  const selection = useMemo(
+    () => (enabled ? [...picked].filter((id) => approvableIds.has(id)) : []),
+    [picked, approvableIds, enabled],
+  )
+
+  const toggle = useCallback((id: string, checked: boolean) => {
+    setPicked((current) => {
+      const next = new Set(current)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const clear = useCallback(() => setPicked(new Set()), [])
+  return { approvableIds, selection, setPicked, toggle, clear }
 }
 
 /** The proposals a bulk approval leaves out: a warning needs a conscious decision per card. */
@@ -176,31 +210,12 @@ export function useBatchApproval(
   const localize = useReasonLocalizer()
   const access = useActionAccess()
   const { mutateAsync, isPending } = useBatchApplyAgentProposals()
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const announce = useBatchAnnouncement()
   const failureState = useBatchFailures(enabled)
   const setFailureState = failureState.set
 
-  const approvableIds = useMemo(
-    () => new Set(proposals.filter(isBatchApprovable).map((proposal) => proposal.id)),
-    [proposals],
-  )
-  // Cards that left the list (approved, rejected, expired) drop out of the selection.
-  const selection = useMemo(
-    () => (enabled ? [...picked].filter((id) => approvableIds.has(id)) : []),
-    [picked, approvableIds, enabled],
-  )
-
+  const { approvableIds, selection, setPicked, toggle, clear } = useBatchSelection(proposals, enabled)
   const { split, skipped, reset: resetSkipped } = useSkippedWithWarning(proposals, approvableIds)
-
-  const toggle = useCallback((id: string, checked: boolean) => {
-    setPicked((current) => {
-      const next = new Set(current)
-      if (checked) next.add(id)
-      else next.delete(id)
-      return next
-    })
-  }, [])
-  const clear = useCallback(() => setPicked(new Set()), [])
   const approve = useCallback(
     async (ids: string[]) => {
       const wanted = ids.filter((id) => approvableIds.has(id))
@@ -213,12 +228,12 @@ export function useBatchApproval(
         const settled = settleBatch(results, proposals, t, localize)
         setFailureState(settled)
         setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
-        announceBatch(settled, t)
+        announce(settled, proposals)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, proposals, mutateAsync, isPending, setFailureState, split, t, localize],
+    [approvableIds, proposals, mutateAsync, isPending, setFailureState, setPicked, split, t, localize, announce],
   )
 
   const { definitions, record, runContext } = useBatchActions({ access, selection, groups, enabled, approve, clear })
