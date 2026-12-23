@@ -101,7 +101,7 @@ describe('CustomerInvoicesTab (AUT-2824)', () => {
     expect(rowNumbers()).toEqual(['RE-0', 'RE-2', 'RE-1'])
     const [overdueRow, openRow, paidRow] = screen.getAllByRole('button', { name: /öffnen$/ })
     expect(overdueRow).toHaveTextContent(t.invoices.overdue)
-    expect(overdueRow).toHaveClass('bg-destructive/10')
+    expect(overdueRow).toHaveClass('border-l-destructive')
     expect(overdueRow).toHaveTextContent('01.02.2026')
     expect(overdueRow).toHaveTextContent(money(300))
     expect(openRow).not.toHaveTextContent(t.invoices.overdue)

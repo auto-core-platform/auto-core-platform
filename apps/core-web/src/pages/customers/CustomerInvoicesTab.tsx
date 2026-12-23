@@ -38,7 +38,7 @@ function DueDate({ row }: { row: CustomerInvoiceRow }) {
   )
 }
 
-const rowTone = (row: CustomerInvoiceRow) => (row.overdue ? 'bg-destructive/10' : undefined)
+const rowTone = (row: CustomerInvoiceRow) => (row.overdue ? 'border-l-4 border-l-destructive' : undefined)
 
 function InvoiceCards({ rows, openState, emptyText }: ListProps) {
   const { t } = useTranslation('customers')
