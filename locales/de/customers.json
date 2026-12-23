@@ -334,7 +334,9 @@
         "integer": "Bitte eine ganze Zahl eingeben.",
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
-      "save": "Speichern"
+      "save": "Speichern",
+      "readOnlyHint": "Ändern: Buchhaltung, Admin oder Inhaber.",
+      "readOnlyHintLabel": "Wer ändert das Zahlungsziel?"
     },
     "priceGroup": {
       "label": "Preisgruppe",

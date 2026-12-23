@@ -25,6 +25,14 @@ export function buildCustomerPayload(formData: Partial<Customer>, existing?: Cus
   return existing && email !== (existing.email ?? '') ? { ...payload, contact_email_ok: false } : payload
 }
 
+/** AUT-2827: without the payment-terms permission the form's copy must not travel: it may be stale by now. */
+export function withoutPaymentTerms(payload: Partial<Customer>): Partial<Customer> {
+  const rest = { ...payload }
+  delete rest.payment_terms_days
+  delete rest.payment_terms_text
+  return rest
+}
+
 /** Domain codes that belong to one form field: the field shows the code's own text (errors:codes.<CODE>). */
 const CODE_FIELDS: Readonly<Record<string, keyof Customer & string>> = {
   CUSTOMER_EMAIL_TAKEN: 'email',

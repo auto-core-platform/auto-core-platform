@@ -117,15 +117,6 @@ describe('Customer payment terms (e2e)', () => {
     await create(tokenA, body).expect(400);
   });
 
-  it('lets a SALES member edit the terms like any other customer field', async () => {
-    const created = await create(tokenA, {}).expect(201);
-    const response = await patch(salesBearerA, created.body.id as string, {
-      payment_terms_days: 7,
-    });
-    expect(response.status).toBe(200);
-    expect(response.body.payment_terms_days).toBe(7);
-  });
-
   // CustomerController has no PermissionGuard yet: only mechanic-mode (TECH) sessions are refused on PATCH.
   it.each(['TECH'] as const)(
     'refuses %s editing the terms with 403 and keeps the stored value',

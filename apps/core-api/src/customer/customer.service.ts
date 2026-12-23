@@ -47,6 +47,8 @@ import {
   assertCustomerZipForCountry,
 } from './customer-address.validation.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
+import { assertCanChangeCustomerPaymentTerms } from './customer-payment-terms.access.js';
+import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
 import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
@@ -337,6 +339,11 @@ export class CustomerService {
         this.tenantContext.getAuthenticatedUser()?.role,
       );
     }
+    assertCanChangeCustomerPaymentTerms(
+      createCustomerDto,
+      {},
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
     assertCustomerFullNamePresent(createCustomerDto);
     assertCustomerZipForCountry(
       createCustomerDto.address_country,
@@ -530,6 +537,12 @@ export class CustomerService {
       throw customerNotFound();
     }
 
+    assertCanChangeCustomerPaymentTerms(
+      updateCustomerDto,
+      existing,
+      this.tenantContext.getAuthenticatedUser?.()?.role,
+    );
+
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
     assertCustomerAddressOnUpdate(existing, updateCustomerDto);
@@ -585,6 +598,26 @@ export class CustomerService {
       updateCustomerDto.email,
       id,
     );
+    return this.maskCustomerCustomFields(updated);
+  }
+
+  /** AUT-2827: writes only the payment terms; the route's permission decides who may. */
+  async updatePaymentTerms(id: string, terms: UpdateCustomerPaymentTermsDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const existing = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw customerNotFound();
+    }
+    const updated = await this.prisma.customer.update({
+      where: { id, tenant_id: tenantId },
+      data: {
+        payment_terms_days: terms.payment_terms_days,
+        payment_terms_text: terms.payment_terms_text,
+      },
+    });
     return this.maskCustomerCustomFields(updated);
   }
 

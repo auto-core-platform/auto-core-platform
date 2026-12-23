@@ -8,9 +8,12 @@ import {
   CUSTOMER_PAYMENT_TERMS_TEXT_MAX_LENGTH,
   validatePaymentTermsDays,
 } from './customer-payment-terms'
+import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 
 export function CustomerPaymentTermsFields({ control }: { control: Control<Partial<Customer>> }) {
   const { t } = useTranslation('customers')
+  const canEdit = useCanEditPaymentTerms()
+  if (!canEdit) return null
   return (
     <div className="space-y-4 border-t pt-4">
       <h4 className="font-medium">{t('dialog.paymentTerms.section')}</h4>
