@@ -70,3 +70,4 @@ test.describe('AUT-1844 price list import access', () => {
     expect(errors).toEqual([])
   })
 })
+// burn-in proof

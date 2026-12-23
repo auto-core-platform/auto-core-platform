@@ -68,3 +68,4 @@ test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
     await testInfo.attach('transfer-notice-new-request-de-1280', { body: await settledToastShot(page), contentType: 'image/png' })
   })
 })
+// burn-in proof
