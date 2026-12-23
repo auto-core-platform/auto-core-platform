@@ -6,6 +6,7 @@ import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
@@ -89,7 +90,7 @@ for (const width of [375, 1280] as const) {
       await testInfo.attach(`audit-history-customer-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await historyLink.click()
-      await expect(page).toHaveURL(/\/settings\/audit-logs\?.*auditEntityId=cust-audit-001/)
+      await expect(page).toHaveURL(/\/settings\/audit-logs\?.*filter_entityId=cust-audit-001/)
       const objectLink = page.getByTestId('audit-entity-cell').getByRole('link', { name: 'Anna Huber' })
       await expect(objectLink).toBeVisible()
       await expect.poll(() => auditRequests.at(-1)?.searchParams.get('entityId')).toBe(CUSTOMER_ID)
@@ -179,7 +180,7 @@ const recordPages = [
   {
     key: 'vehicle',
     path: `/vehicles/${VEHICLE_ID}`,
-    href: `/settings/audit-logs?auditEntityType=Vehicle&auditEntityId=${VEHICLE_ID}`,
+    href: `/settings/audit-logs?filter_entityType=Vehicle&filter_entityId=${VEHICLE_ID}`,
     mock: async (page: Page) => {
       await mockGet(page, `/api/vehicles/${VEHICLE_ID}`, vehicleDetail)
       await mockGet(page, `/api/vehicles/${VEHICLE_ID}/parties`, { data: [], suggested_bill_to: null })
@@ -193,7 +194,7 @@ const recordPages = [
   {
     key: 'invoice',
     path: `/sales/invoices/${INVOICE_ID}`,
-    href: `/settings/audit-logs?auditEntityType=Invoice&auditEntityId=${INVOICE_ID}`,
+    href: `/settings/audit-logs?filter_entityType=Invoice&filter_entityId=${INVOICE_ID}`,
     mock: async (page: Page) => {
       await mockGet(page, `/api/sales/invoices/${INVOICE_ID}`, invoiceDetail)
     },
@@ -201,7 +202,7 @@ const recordPages = [
   {
     key: 'workshop-order',
     path: `/workshop/orders/${ORDER_ID}`,
-    href: `/settings/audit-logs?auditEntityType=WorkshopOrder&auditEntityId=${ORDER_ID}`,
+    href: `/settings/audit-logs?filter_entityType=WorkshopOrder&filter_entityId=${ORDER_ID}`,
     mock: async (page: Page) => {
       await mockGet(page, `/api/workshop/orders/${ORDER_ID}`, workshopOrder)
       await mockGet(page, `/api/workshop/orders/${ORDER_ID}/estimates`, { data: [] })
@@ -259,6 +260,102 @@ for (const width of [375, 1280] as const) {
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-history-invoice-filtered-log-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
+    })
+  })
+}
+
+/** AUT-4019: the history link must filter to exactly this record, visibly, removably and across reload and Back. */
+const historyPages = [
+  { key: 'customer', path: `/customers/${CUSTOMER_ID}`, entityType: 'Customer', id: CUSTOMER_ID, mock: async () => {} },
+  { ...recordPages.find((record) => record.key === 'vehicle')!, entityType: 'Vehicle', id: VEHICLE_ID },
+  { ...recordPages.find((record) => record.key === 'invoice')!, entityType: 'Invoice', id: INVOICE_ID },
+  { ...recordPages.find((record) => record.key === 'workshop-order')!, entityType: 'WorkshopOrder', id: ORDER_ID },
+]
+
+const requestedRecord = (url: URL | undefined) => [url?.searchParams.get('entityType'), url?.searchParams.get('entityId')]
+
+for (const width of [375, 1280] as const) {
+  test.describe(`Change history filters to the opened record at ${width}px (AUT-4019)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    for (const record of historyPages) {
+      test(`WHEN an admin follows "Änderungsverlauf" on the ${record.key} page THEN only this record is requested, also after reload, removal and Back`, async ({ page }, testInfo) => {
+        const auditRequests: URL[] = []
+        await installApi(page, 'ADMIN', auditRequests)
+        await record.mock(page)
+        if (record.key === 'invoice') {
+          await mockGet(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+            invoiceId: INVOICE_ID,
+            invoiceStatus: 'ISSUED',
+            rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+            outstanding: '120.00',
+            payment: null,
+          })
+          await mockGet(page, `/api/invoices/${INVOICE_ID}/credit-notes`, createMockInvoiceCreditContext())
+        }
+        await page.goto(record.path)
+        const inMenu = record.key === 'vehicle' && width === 375
+        if (inMenu) await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
+        await page.getByTestId(inMenu ? 'audit-history-menu-link' : 'audit-history-link').click()
+
+        const expected = [record.entityType, record.id]
+        const entityId = page.getByRole('searchbox', { name: deSettings.auditLogs.filters.entityId })
+        const reset = page.getByRole('button', { name: deCommon.dataTable.reset, exact: true })
+        const filtered = async () => {
+          await expect(entityId).toHaveValue(record.id)
+          await expect(page.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })).toHaveText(
+            deSettings.auditLogs.entityTypes[record.entityType as keyof typeof deSettings.auditLogs.entityTypes],
+          )
+          await expect(reset).toBeVisible()
+        }
+        await filtered()
+        // From here on only the log page: the record pages leave some side panels unmocked.
+        const errors = trackErrors(page)
+        await expect.poll(() => auditRequests.length).toBeGreaterThan(0)
+        // Never the whole workshop's log, not even as a first request.
+        for (const url of auditRequests) expect(requestedRecord(url)).toEqual(expected)
+
+        auditRequests.length = 0
+        await page.reload()
+        await filtered()
+        await expect.poll(() => auditRequests.length).toBeGreaterThan(0)
+        for (const url of auditRequests) expect(requestedRecord(url)).toEqual(expected)
+        await expectNoPageScroll(page)
+        await testInfo.attach(`audit-record-filter-${record.key}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+        await reset.click()
+        await expect(entityId).toHaveValue('')
+        await expect(reset).toHaveCount(0)
+        await expect(page).not.toHaveURL(/filter_entity/)
+        await expect.poll(() => requestedRecord(auditRequests.at(-1))).toEqual([null, null])
+        await testInfo.attach(`audit-record-filter-removed-${record.key}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+        await page.goBack()
+        await expect(page).toHaveURL(new RegExp(`filter_entityId=${record.id}`))
+        await filtered()
+        await testInfo.attach(`audit-record-filter-back-${record.key}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(errors).toEqual([])
+      })
+    }
+
+    test('WHEN the filtered log fails to load THEN the filter stays visible and the retry asks for the same record', async ({ page }, testInfo) => {
+      const auditRequests: URL[] = []
+      await installApi(page, 'ADMIN')
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) => {
+        auditRequests.push(new URL(route.request().url()))
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+      })
+      await page.goto(`/settings/audit-logs?filter_entityType=Customer&filter_entityId=${CUSTOMER_ID}`)
+
+      const retry = page.getByRole('alert').getByRole('button', { name: deCommon.dataTable.loading.retry })
+      await expect(retry).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('searchbox', { name: deSettings.auditLogs.filters.entityId })).toHaveValue(CUSTOMER_ID)
+      await testInfo.attach(`audit-record-filter-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      auditRequests.length = 0
+      await retry.click()
+      await expect.poll(() => auditRequests.length).toBeGreaterThan(0)
+      for (const url of auditRequests) expect(requestedRecord(url)).toEqual(['Customer', CUSTOMER_ID])
     })
   })
 }

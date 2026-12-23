@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { seedReadySellerAndAccountingProfile } from '../invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from '../test-lifecycle.js';
@@ -91,6 +92,50 @@ export async function createWorkshopVehicle(
     },
   });
   return vehicle.id;
+}
+
+/** A COMPLETED order with one labor line, ready to be invoiced. */
+export async function createCompletedWorkshopOrder({
+  app,
+  prisma,
+  authToken,
+  customerId,
+}: Pick<
+  WorkshopInvoicingSuite,
+  'app' | 'prisma' | 'authToken' | 'customerId'
+>) {
+  const api = () => request(app.getHttpServer());
+  const auth = (req: request.Test) =>
+    req.set('Authorization', `Bearer ${authToken}`);
+  const vehicleId = await createWorkshopVehicle(prisma, customerId);
+  const order = await auth(api().post('/api/workshop/orders'))
+    .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
+    .expect(201);
+  const orderId = order.body.id as string;
+  const task = await auth(api().post(`/api/workshop/orders/${orderId}/tasks`))
+    .send({ title: 'Service' })
+    .expect(201);
+  const taskPath = `/api/workshop/orders/${orderId}/tasks/${task.body.id}`;
+  await auth(api().patch(`${taskPath}/line-items`))
+    .send({
+      expectedLineItemsVersion: 0,
+      items: [
+        {
+          type: 'LABOR',
+          itemNo: 'LAB-1',
+          description: 'Inspection',
+          qty: 1,
+          unitPrice: 100,
+        },
+      ],
+    })
+    .expect(200);
+  await auth(api().patch(taskPath)).send({ status: 'DONE' }).expect(200);
+  await prisma.workshopOrder.update({
+    where: { id: orderId },
+    data: { status: 'COMPLETED' },
+  });
+  return orderId;
 }
 
 /**

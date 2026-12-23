@@ -2,7 +2,6 @@ import * as React from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
 import type { AuditLog } from '@/api/audit'
 import { useAuditEntityTypes, useAuditLogs } from '@/api/audit'
 import { useWorkshopSettings } from '@/api/workshop'
@@ -125,7 +124,6 @@ function SelectedLogChanges({ log }: { log: AuditLog }) {
 export function AuditLogsTab() {
   const { t } = useTranslation('settings')
   const labels = useAuditLabels()
-  const [searchParams] = useSearchParams()
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 20 })
   const [selectedLog, setSelectedLog] = React.useState<AuditLog | null>(null)
   const [detailOpen, setDetailOpen] = React.useState(false)
@@ -133,20 +131,6 @@ export function AuditLogsTab() {
   const timezone = workshopSettings?.timezone ?? DEFAULT_TIMEZONE
   const filters = readAuditFilters(queryParams.filters)
   const { setColumnFilters } = tableState
-
-  // Deep links (`?auditEntityType=…&auditEntityId=…`) seed the filters once; from then on the filters live in the URL.
-  const seededFromLink = React.useRef(false)
-  React.useEffect(() => {
-    if (seededFromLink.current) return
-    seededFromLink.current = true
-    const entityType = searchParams.get('auditEntityType')
-    const entityId = searchParams.get('auditEntityId')
-    if (!entityType && !entityId) return
-    setColumnFilters((previous) => {
-      const withType = entityType ? withAuditFilter(previous, 'entityType', entityType) : previous
-      return entityId ? withAuditFilter(withType, 'entityId', entityId) : withType
-    })
-  }, [searchParams, setColumnFilters])
 
   const setFilter = React.useCallback(
     (id: keyof AuditFilterValues, value: string) => {

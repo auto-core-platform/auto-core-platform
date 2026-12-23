@@ -9,6 +9,27 @@ import { SetActiveSiteDto } from './dto/site.dto.js';
 import { withLastSiteId } from './site-restore.js';
 import { resolveSiteContextUser } from './site-session.user.js';
 
+type SetupContactRow = {
+  role: string;
+  user: { firstName: string | null; lastName: string | null };
+};
+
+/** Owners first; admins only when no owner has a name. */
+function setupContactNames(members: SetupContactRow[]): string[] {
+  const namesOf = (role: string) =>
+    members
+      .filter((member) => member.role === role)
+      .map((member) =>
+        [member.user.firstName, member.user.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
+      )
+      .filter((name) => name.length > 0);
+  const owners = namesOf('OWNER');
+  return (owners.length > 0 ? owners : namesOf('ADMIN')).slice(0, 2);
+}
+
 export class SiteSessionService {
   constructor(
     private readonly prisma: PrismaService,
@@ -49,6 +70,40 @@ export class SiteSessionService {
       legalEntityId: membership.site.legal_entity_id,
       legalEntityName: membership.site.legal_entity?.name,
     }));
+  }
+
+  async getSiteSetup() {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.requireSiteContextUser(tenantId);
+
+    const [site, legalEntity, admins] = await Promise.all([
+      this.prisma.site.findFirst({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true },
+      }),
+      this.prisma.legalEntity.findFirst({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true },
+      }),
+      this.prisma.tenantMember.findMany({
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          role: { in: ['OWNER', 'ADMIN'] },
+        },
+        select: {
+          role: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [{ createdAt: 'asc' }],
+      }),
+    ]);
+
+    return {
+      hasSite: Boolean(site),
+      hasLegalEntity: Boolean(legalEntity),
+      contacts: setupContactNames(admins),
+    };
   }
 
   async setActiveSite(dto: SetActiveSiteDto) {
