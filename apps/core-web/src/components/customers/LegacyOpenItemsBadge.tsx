@@ -15,8 +15,12 @@ export function LegacyOpenItemsBadge({ customerId }: { customerId: string }) {
   if (!summary.data || summary.data.count === 0) {
     return null
   }
-  const { count, overdue_count, as_of, net_open_amount, currency } = summary.data
-  const detail = t('detail.legacyOpenItemsDetail', { count, overdue: overdue_count, date: formatDateShort(as_of) })
+  const { count, overdue_count, as_of, net_open_amount, currency, mixed_as_of } = summary.data
+  const values = { count, overdue: overdue_count, date: formatDateShort(as_of) }
+  // With several balance dates (one per legal entity) the date is the oldest one and says so.
+  const detail = mixed_as_of
+    ? t('detail.legacyOpenItemsDetailMixed', values)
+    : t('detail.legacyOpenItemsDetail', values)
   const amount = t('detail.legacyOpenItems', { amount: formatCurrency(net_open_amount, currency) })
   return (
     <Link

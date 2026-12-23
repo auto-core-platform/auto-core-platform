@@ -13,9 +13,41 @@ import {
 } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
+export const ALL_LEGAL_ENTITIES = 'all'
+
+/** Shown from two legal entities on. */
+export function LegacyOpenItemLegalEntitySelect({
+  value,
+  onChange,
+  legalEntities,
+}: {
+  value: string
+  onChange: (value: string) => void
+  legalEntities: LegacyOpenItemList['legal_entities']
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className='min-h-11 w-full sm:w-64' aria-label={t('legacyOpenItems.legalEntityFilter')}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_LEGAL_ENTITIES} className='min-h-11'>
+          {t('legacyOpenItems.allLegalEntities')}
+        </SelectItem>
+        {legalEntities.map((entity) => (
+          <SelectItem key={entity.legal_entity_id} value={entity.legal_entity_id} className='min-h-11'>
+            {entity.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 /** Matches the typed text against the keywords only; the item value is an id and must not take part. */
 export function matchesCustomerKeywords(_itemValue: string, search: string, keywords: string[] = []) {

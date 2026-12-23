@@ -16,6 +16,7 @@ export interface LegacyOpenItemFilter {
   overdue?: boolean
   includeSettled?: boolean
   customerId?: string
+  legalEntityId?: string
   search?: string
 }
 
@@ -37,6 +38,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.includeSettled) params.set('includeSettled', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
+  if (filter.legalEntityId) params.set('legalEntityId', filter.legalEntityId)
   if (filter.search) params.set('search', filter.search)
   return params.toString()
 }

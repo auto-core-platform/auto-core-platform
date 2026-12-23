@@ -15482,6 +15482,14 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
+        LegacyOpenItemLegalEntityDto: {
+            legal_entity_id: string;
+            name: string;
+            as_of: string | null;
+            /** @description Items in the filtered snapshot */
+            count: number;
+            remaining_amount: string;
+        };
         LegacyOpenItemCustomerOptionDto: {
             customer_id: string;
             customer_name: string;
@@ -15495,6 +15503,8 @@ export interface components {
             id: string;
             customer_id: string | null;
             customer_name: string;
+            legal_entity_id: string | null;
+            legal_entity_name: string;
             doc_type: string;
             doc_no: string;
             doc_date: string;
@@ -15519,7 +15529,10 @@ export interface components {
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
         LegacyOpenItemListResponseDto: {
+            /** @description Oldest balance date of the current snapshot */
             as_of: string | null;
+            /** @description Legal entities of the current snapshot */
+            legal_entities: components["schemas"]["LegacyOpenItemLegalEntityDto"][];
             page: number;
             page_size: number;
             /** @description Items in the filtered snapshot */
@@ -15530,7 +15543,10 @@ export interface components {
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
+            /** @description Oldest balance date over the legal entities */
             as_of: string | null;
+            /** @description The legal entities have different dates */
+            mixed_as_of: boolean;
             count: number;
             overdue_count: number;
             net_open_amount: string;
@@ -32032,6 +32048,7 @@ export interface operations {
                 customerId?: string;
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
+                legalEntityId?: string;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -32061,6 +32078,7 @@ export interface operations {
                 customerId?: string;
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
+                legalEntityId?: string;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */

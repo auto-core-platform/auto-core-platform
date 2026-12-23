@@ -304,6 +304,8 @@
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
+    "legacyOpenItemsDetailMixed_one": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",

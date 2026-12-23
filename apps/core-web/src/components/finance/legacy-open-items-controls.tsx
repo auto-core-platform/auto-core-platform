@@ -12,10 +12,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   ALL_CUSTOMERS,
+  ALL_LEGAL_ENTITIES,
   LegacyOpenItemCustomerCombobox,
+  LegacyOpenItemLegalEntitySelect,
   LegacyOpenItemSearchInput,
 } from '@/components/finance/legacy-open-items-inputs'
 import {
+  LegacyOpenItemEntityTotals,
   LegacyOpenItemsCards,
   LegacyOpenItemsSkeleton,
   LegacyOpenItemsTable,
@@ -41,6 +44,8 @@ export function useLegacyOpenItemFilter() {
   const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
   const overdueOnly = searchParams.get('overdue') === 'true'
   const includeSettled = searchParams.get('settled') === 'true'
+  const rawLegalEntity = searchParams.get('legalEntityId')
+  const legalEntityId = rawLegalEntity && UUID_PATTERN.test(rawLegalEntity) ? rawLegalEntity : ALL_LEGAL_ENTITIES
   const page = readPage(searchParams.get('page'))
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
@@ -84,6 +89,7 @@ export function useLegacyOpenItemFilter() {
     overdue: overdueOnly,
     includeSettled: includeSettled || undefined,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
+    legalEntityId: legalEntityId === ALL_LEGAL_ENTITIES ? undefined : legalEntityId,
     search: search || undefined,
   }
   return {
@@ -100,31 +106,39 @@ export function useLegacyOpenItemFilter() {
     customerId,
     setCustomerId: (value: string) =>
       update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
+    legalEntityId,
+    setLegalEntityId: (value: string) =>
+      update({ legalEntityId: value === ALL_LEGAL_ENTITIES ? null : value, page: null }),
   }
 }
 
-/** A malformed or unknown (foreign, stale) customer id is dropped from the URL, falling back to "all customers". */
-export function useDropUnknownCustomer(customerId: string, customers: LegacyOpenItemList['customers'] | undefined) {
+/** A malformed or unknown (foreign, stale) id is dropped from the URL, falling back to "all". */
+function useDropUnknownId(param: 'customerId' | 'legalEntityId', value: string, knownIds: string[] | undefined) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const hasRawCustomer = searchParams.has('customerId')
-  const malformed = hasRawCustomer && customerId === ALL_CUSTOMERS
-  const unknown =
-    customerId !== ALL_CUSTOMERS &&
-    customers !== undefined &&
-    customers.length > 0 &&
-    !customers.some((customer) => customer.customer_id === customerId)
+  // `value` is the parsed id, or the "all" marker when the URL has none or a malformed one.
+  const malformed = searchParams.has(param) && !UUID_PATTERN.test(value)
+  const unknown = UUID_PATTERN.test(value) && knownIds !== undefined && knownIds.length > 0 && !knownIds.includes(value)
   useEffect(() => {
     if (!malformed && !unknown) return
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous)
-        next.delete('customerId')
+        next.delete(param)
         next.delete('page')
         return next
       },
       { replace: true },
     )
-  }, [malformed, unknown, setSearchParams])
+  }, [param, malformed, unknown, setSearchParams])
+}
+
+/** Legal entities and header date of the list; unknown ids in the URL are dropped once the list is known. */
+export function useLegacyOpenItemScope(state: ReturnType<typeof useLegacyOpenItemFilter>, data: LegacyOpenItemList | undefined) {
+  const legalEntities = data?.legal_entities ?? []
+  useDropUnknownId('customerId', state.customerId, data?.customers.map((entry) => entry.customer_id))
+  useDropUnknownId('legalEntityId', state.legalEntityId, legalEntities.map((entry) => entry.legal_entity_id))
+  // With several legal entities each has its own date, shown next to its sum.
+  return { legalEntities, asOf: legalEntities.length > 1 ? null : data?.as_of }
 }
 
 /** A stale link to a page beyond the end (the snapshot shrank) steps back to the last page. */
@@ -195,9 +209,11 @@ type FilterState = ReturnType<typeof useLegacyOpenItemFilter>
 export function LegacyOpenItemFilters({
   state,
   customers,
+  legalEntities,
 }: {
   state: FilterState
   customers: LegacyOpenItemList['customers']
+  legalEntities: LegacyOpenItemList['legal_entities']
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -220,6 +236,13 @@ export function LegacyOpenItemFilters({
       </Button>
       <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
       <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />
+      {legalEntities.length > 1 ? (
+        <LegacyOpenItemLegalEntitySelect
+          value={state.legalEntityId}
+          onChange={state.setLegalEntityId}
+          legalEntities={legalEntities}
+        />
+      ) : null}
     </div>
   )
 }
@@ -259,7 +282,9 @@ export function LegacyOpenItemsBody({
   onRetry,
   page,
   onPageChange,
+  selectedLegalEntity,
 }: {
+  selectedLegalEntity: string
   data: LegacyOpenItemList | undefined
   isPending: boolean
   isError: boolean
@@ -281,18 +306,30 @@ export function LegacyOpenItemsBody({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
+  const legalEntities = data?.legal_entities ?? []
+  const withLegalEntity = legalEntities.length > 1
+  const totals = withLegalEntity ? (
+    <LegacyOpenItemEntityTotals legalEntities={legalEntities} selected={selectedLegalEntity} />
+  ) : null
   if (items.length === 0) {
-    return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
+    return (
+      <>
+        {totals}
+        <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
+      </>
+    )
   }
   return (
     <>
-      <p className='text-sm font-medium' data-testid='legacy-open-items-total'>
-        {t('legacyOpenItems.total', {
-          amount: formatCurrency(data?.totals.remaining_amount, 'EUR'),
-        })}
-      </p>
-      <LegacyOpenItemsTable items={items} />
-      <LegacyOpenItemsCards items={items} />
+      {totals ?? (
+        <p className='text-sm font-medium' data-testid='legacy-open-items-total'>
+          {t('legacyOpenItems.total', {
+            amount: formatCurrency(data?.totals.remaining_amount, 'EUR'),
+          })}
+        </p>
+      )}
+      <LegacyOpenItemsTable items={items} withLegalEntity={withLegalEntity} />
+      <LegacyOpenItemsCards items={items} withLegalEntity={withLegalEntity} />
       {data ? <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} /> : null}
     </>
   )

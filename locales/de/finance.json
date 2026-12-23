@@ -1526,6 +1526,9 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "legalEntityFilter": "Rechtsträger",
+    "allLegalEntities": "Alle Rechtsträger",
+    "entityTotal": "{{name}}: {{amount}} offen · Stand {{date}}",
     "search": "Suchen",
     "searchPlaceholder": "Beleg oder Kunde suchen",
     "customerSearchPlaceholder": "Kunde suchen…",
@@ -1538,6 +1541,7 @@
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
     "columns": {
+      "legalEntity": "Rechtsträger",
       "customer": "Kunde",
       "docType": "Art",
       "docNo": "Beleg",

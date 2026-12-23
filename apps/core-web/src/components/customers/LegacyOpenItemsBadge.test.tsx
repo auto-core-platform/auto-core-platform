@@ -66,6 +66,13 @@ describe('LegacyOpenItemsBadge', () => {
     expect(visible.length).toBeLessThanOrEqual(60)
   })
 
+  it('says that the date is the oldest one when the legal entities have different dates', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ mixed_as_of: true }))))
+    renderBadge()
+    const badge = await screen.findByTestId('legacy-open-items-badge')
+    expect(badge).toHaveAttribute('title', expect.stringMatching(/ältester Stand .*01/))
+  })
+
   it('omits the overdue hint and uses the neutral style when nothing is overdue', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ overdue_count: 0 }))))
     renderBadge()

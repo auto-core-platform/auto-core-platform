@@ -18,6 +18,11 @@ import {
   legacyOpenItemsCsvHeader,
 } from './legacy-open-item-csv.js';
 import {
+  legalEntitySummaries,
+  oldestSnapshotDay,
+  snapshotDays,
+} from './legacy-open-item-entities.js';
+import {
   DEFAULT_DISPLAY_LANGUAGE,
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
@@ -27,6 +32,7 @@ export type LegacyOpenItemFilter = {
   /** Show items with remaining 0.00 as well; hidden by default. */
   includeSettled?: boolean;
   customerId?: string;
+  legalEntityId?: string;
   search?: string;
 };
 export type LegacyOpenItemPage = { page: number; pageSize: number };
@@ -42,6 +48,11 @@ const LIST_ORDER_BY: Prisma.LegacyDocumentOrderByWithRelationInput[] = [
 
 const CUSTOMER_SELECT = {
   select: { id: true, company_name: true, first_name: true, last_name: true },
+} as const;
+
+const ITEM_INCLUDE = {
+  customer: CUSTOMER_SELECT,
+  legal_entity: { select: { name: true } },
 } as const;
 
 /** Receivable whose earliest open instalment, else its due date, lies before today. */
@@ -134,6 +145,9 @@ export class LegacyOpenItemService {
       superseded_by_run_id: null,
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
+      ...(filter.legalEntityId
+        ? { legal_entity_id: filter.legalEntityId }
+        : {}),
       ...legacyOpenItemSearchWhere(tenantId, filter.search),
       ...(filter.includeSettled
         ? {}
@@ -185,39 +199,27 @@ export class LegacyOpenItemService {
       .sort((a, b) => a.customer_name.localeCompare(b.customer_name));
   }
 
-  private async snapshotAsOf(
-    where: Prisma.LegacyDocumentWhereInput,
-  ): Promise<string | null> {
-    const row = await this.prisma.legacyDocument.findFirst({
-      where,
-      select: { payload_json: true },
-    });
-    return (
-      (row?.payload_json as { balance_as_of?: string } | null)?.balance_as_of ??
-      null
-    );
-  }
-
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
     const { tenantId, today, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [rows, total, sum, byCustomer, options, asOf] = await Promise.all([
-      this.prisma.legacyDocument.findMany({
-        where,
-        orderBy: LIST_ORDER_BY,
-        skip: (paging.page - 1) * paging.pageSize,
-        take: paging.pageSize,
-        include: { customer: CUSTOMER_SELECT },
-      }),
-      this.prisma.legacyDocument.count({ where }),
-      this.prisma.legacyDocument.aggregate({
-        where,
-        _sum: { remaining_amount: true },
-      }),
-      this.groupByCustomer(where),
-      this.groupByCustomer(all),
-      this.snapshotAsOf(all),
-    ]);
+    const [rows, total, sum, byCustomer, options, legalEntities] =
+      await Promise.all([
+        this.prisma.legacyDocument.findMany({
+          where,
+          orderBy: LIST_ORDER_BY,
+          skip: (paging.page - 1) * paging.pageSize,
+          take: paging.pageSize,
+          include: ITEM_INCLUDE,
+        }),
+        this.prisma.legacyDocument.count({ where }),
+        this.prisma.legacyDocument.aggregate({
+          where,
+          _sum: { remaining_amount: true },
+        }),
+        this.groupByCustomer(where),
+        this.groupByCustomer(all),
+        legalEntitySummaries(this.prisma, tenantId, all, where),
+      ]);
     const customers: LegacyOpenItemCustomerOption[] = options.flatMap(
       (option) =>
         option.customer_id
@@ -230,7 +232,8 @@ export class LegacyOpenItemService {
           : [],
     );
     return {
-      as_of: asOf,
+      as_of: oldestSnapshotDay(legalEntities).as_of,
+      legal_entities: legalEntities,
       items: rows.map((row) => toLegacyOpenItemView(row, today)),
       page: paging.page,
       page_size: paging.pageSize,
@@ -248,21 +251,31 @@ export class LegacyOpenItemService {
     filter: LegacyOpenItemFilter,
     locale?: DisplayLanguage,
   ): AsyncGenerator<string> {
-    const { today, where } = await this.scope(filter);
+    const { tenantId, today, where } = await this.scope(filter);
     const labels = legacyOpenItemCsvLabels(
       locale ?? (await this.exportLocale()),
     );
-    yield legacyOpenItemsCsvHeader(labels);
+    // The column follows the whole snapshot, like the screen, not the filtered rows.
+    const entities = await this.prisma.legacyDocument.groupBy({
+      by: ['legal_entity_id'],
+      where: this.currentWhere(tenantId, { includeSettled: true }, today),
+    });
+    const withEntity = entities.length > 1;
+    yield legacyOpenItemsCsvHeader(labels, withEntity);
     for (let offset = 0; ; offset += EXPORT_CHUNK) {
       const rows = await this.prisma.legacyDocument.findMany({
         where,
         orderBy: LIST_ORDER_BY,
         skip: offset,
         take: EXPORT_CHUNK,
-        include: { customer: CUSTOMER_SELECT },
+        include: ITEM_INCLUDE,
       });
       for (const row of rows) {
-        yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today), labels);
+        yield legacyOpenItemCsvLine(
+          toLegacyOpenItemView(row, today),
+          labels,
+          withEntity,
+        );
       }
       if (rows.length < EXPORT_CHUNK) {
         return;
@@ -307,18 +320,18 @@ export class LegacyOpenItemService {
       { customerId, overdue: true, includeSettled: true },
       today,
     );
-    const [count, overdueCount, sum, asOf] = await Promise.all([
+    const [count, overdueCount, sum, days] = await Promise.all([
       this.prisma.legacyDocument.count({ where }),
       this.prisma.legacyDocument.count({ where: overdueWhere }),
       this.prisma.legacyDocument.aggregate({
         where,
         _sum: { remaining_amount: true },
       }),
-      this.snapshotAsOf(where),
+      snapshotDays(this.prisma, where),
     ]);
     return {
       customer_id: customerId,
-      as_of: asOf,
+      ...oldestSnapshotDay(days),
       count,
       overdue_count: overdueCount,
       net_open_amount: sumToMoney(sum._sum.remaining_amount),

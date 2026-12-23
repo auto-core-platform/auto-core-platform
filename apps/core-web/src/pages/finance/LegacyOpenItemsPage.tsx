@@ -9,8 +9,8 @@ import {
   LegacyOpenItemFilters,
   LegacyOpenItemsBody,
   useClampPage,
-  useDropUnknownCustomer,
   useLegacyOpenItemFilter,
+  useLegacyOpenItemScope,
 } from '@/components/finance/legacy-open-items-controls'
 import { formatDateShort } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -24,8 +24,7 @@ export default function LegacyOpenItemsPage() {
   const access = useAccess()
   const state = useLegacyOpenItemFilter()
   const list = useLegacyOpenItems(state.filter, state.page)
-  const asOf = list.data?.as_of
-  useDropUnknownCustomer(state.customerId, list.data?.customers)
+  const { legalEntities, asOf } = useLegacyOpenItemScope(state, list.data)
   useClampPage(state.page, list.isPlaceholderData ? undefined : list.data)
 
   if (access.ready && !canReadLegacyOpenItems(access)) {
@@ -44,7 +43,7 @@ export default function LegacyOpenItemsPage() {
         description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
         actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
       />
-      <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
+      <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} legalEntities={legalEntities} />
       <LegacyOpenItemsBody
         data={list.data}
         isPending={list.isPending}
@@ -53,6 +52,7 @@ export default function LegacyOpenItemsPage() {
         onRetry={() => void list.refetch()}
         page={state.page}
         onPageChange={state.setPage}
+        selectedLegalEntity={state.legalEntityId}
       />
     </div>
   )

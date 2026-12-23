@@ -9393,6 +9393,15 @@
             }
           },
           {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -9479,6 +9488,15 @@
             "description": "Also show settled items (remaining 0.00); hidden by default",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -49549,6 +49567,35 @@
           "meta"
         ]
       },
+      "LegacyOpenItemLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "Items in the filtered snapshot"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "name",
+          "as_of",
+          "count",
+          "remaining_amount"
+        ]
+      },
       "LegacyOpenItemCustomerOptionDto": {
         "type": "object",
         "properties": {
@@ -49594,6 +49641,13 @@
             "nullable": true
           },
           "customer_name": {
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "legal_entity_name": {
             "type": "string"
           },
           "doc_type": {
@@ -49642,6 +49696,8 @@
           "id",
           "customer_id",
           "customer_name",
+          "legal_entity_id",
+          "legal_entity_name",
           "doc_type",
           "doc_no",
           "doc_date",
@@ -49703,7 +49759,15 @@
         "properties": {
           "as_of": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Oldest balance date of the current snapshot"
+          },
+          "legal_entities": {
+            "description": "Legal entities of the current snapshot",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemLegalEntityDto"
+            }
           },
           "page": {
             "type": "number"
@@ -49733,6 +49797,7 @@
         },
         "required": [
           "as_of",
+          "legal_entities",
           "page",
           "page_size",
           "total",
@@ -49749,7 +49814,12 @@
           },
           "as_of": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Oldest balance date over the legal entities"
+          },
+          "mixed_as_of": {
+            "type": "boolean",
+            "description": "The legal entities have different dates"
           },
           "count": {
             "type": "number"
@@ -49767,6 +49837,7 @@
         "required": [
           "customer_id",
           "as_of",
+          "mixed_as_of",
           "count",
           "overdue_count",
           "net_open_amount",

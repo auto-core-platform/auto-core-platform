@@ -304,6 +304,8 @@
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
+    "legacyOpenItemsDetailMixed_one": "{{count}} item, {{overdue}} overdue, oldest as of {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} items, {{overdue}} overdue, oldest as of {{date}}",
     "overdueInvoicesHint": "Overdue invoices – check with accounting",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",

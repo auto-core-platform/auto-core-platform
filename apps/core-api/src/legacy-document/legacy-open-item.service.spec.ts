@@ -77,8 +77,11 @@ describe('LegacyOpenItemService.exportCsv', () => {
           ),
         ),
     );
+    const groupBy = jest.fn(() =>
+      Promise.resolve([{ legal_entity_id: 'le-1' }]),
+    );
     const service = new LegacyOpenItemService(
-      { legacyDocument: { findMany } } as never,
+      { legacyDocument: { findMany, groupBy } } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
     );
     return { service, findMany };
@@ -117,9 +120,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     total_gross: new Prisma.Decimal(100),
     credit_notes: [],
     payments:
-      paid > 0
-        ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }]
-        : [],
+      paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
   });
 
   function build(legacyCount: number, invoices: unknown[] = []) {
