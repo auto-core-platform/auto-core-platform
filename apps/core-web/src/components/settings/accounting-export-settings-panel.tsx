@@ -79,6 +79,8 @@ import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { guardDateSave } from '@/components/ui/date-guard'
+
 
 const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
 
@@ -569,7 +571,7 @@ export function AccountingExportSettingsPanel({
             idleIcon={<Search className="mr-2 h-4 w-4" />}
             label={t('accountingExport.actions.preview')}
             disabled={!periodReady}
-            onClick={() => void handlePreview()}
+            onClick={guardDateSave(handlePreview)}
           />
           <div className="flex flex-col items-end gap-1">
             <SettingsIconActionButton
@@ -578,7 +580,7 @@ export function AccountingExportSettingsPanel({
               label={t('accountingExport.actions.generate')}
               disabled={generateReason !== null || previewMutation.isPending}
               aria-describedby={disabledReasonDescribedBy(GENERATE_REASON_ID, generateReasonText)}
-              onClick={() => void runGenerate(false)}
+              onClick={guardDateSave(() => runGenerate(false))}
             />
             <DisabledReason id={GENERATE_REASON_ID} reason={generateReasonText} />
           </div>

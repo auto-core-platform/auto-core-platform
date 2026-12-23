@@ -568,6 +568,15 @@ describe('AccountingExportReadinessPage', () => {
     expect(dialog).toHaveTextContent('Berlin Motors GmbH · 01.08.2026 bis 31.08.2026')
   })
 
+  it('AUT-2892: WHEN Von holds text that is no date THEN Export erstellen opens nothing with the previous period', () => {
+    renderPage(augustPath)
+    fireEvent.change(screen.getByLabelText(deFinance.accountingExportReadiness.from), { target: { value: '31.02.' } })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createExport }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
     mockReadiness({
       data: {
@@ -743,7 +752,9 @@ describe('AccountingExportReadinessPage', () => {
       })
       renderPage()
 
-      expect(screen.getByText(deFinance.accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE)).toBeInTheDocument()
+      const { whatToDo, profileOwnerHint } = deFinance.accountingExportReadiness
+      const suffix = expected === 0 ? ` ${profileOwnerHint}` : ''
+      expect(screen.getByText(`${whatToDo.ACCOUNTING_MAPPING_INCOMPLETE}${suffix}`)).toBeInTheDocument()
       expect(profileLinks()).toHaveLength(expected)
     })
   })

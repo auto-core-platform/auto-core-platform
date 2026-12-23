@@ -32,6 +32,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_INVOICE_NOT_OPEN',
   'BANK_INVOICE_NOT_FOUND',
   'BANK_VERSION_MISMATCH',
+  'VEHICLE_PHOTO_BUSY',
+  'VEHICLE_PHOTO_HEIC_TOO_LARGE',
   'VEHICLE_SALE_PRICE_REQUIRED',
   'VEHICLE_SALE_PRICE_INVALID',
   'TYRE_SET_LOCATION_REQUIRED',
@@ -340,6 +342,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED',
   'INVOICE_TOTAL_NEGATIVE',
   'INVOICE_DRAFT_STALE',
   'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
@@ -352,7 +355,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DRY_RUN_NOT_SUPPORTED',
   'DRY_RUN_FLAG_INVALID',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
+  'SCANNER_INSTALLATION_BLOCKED',
   'SCANNER_INSTALLATION_UNKNOWN',
+  'SCANNER_USER_BLOCKED',
   'SCANNER_USER_NOT_LINKED',
   'SCANNER_MODULE_DISABLED',
   'SCANNER_PERMISSION_DENIED',
@@ -393,6 +398,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRIVACY_TEMPLATE_PUBLISH_CONFLICT',
   // Privacy declaration signature requests (AUT-2734).
   'PRIVACY_TEMPLATE_NOT_PUBLISHED',
+  'PRIVACY_PAPER_ALREADY_RECORDED',
+  'PRIVACY_PAPER_DATE_INVALID',
+  'PRIVACY_PAPER_TYPE_UNSUPPORTED',
+  'PRIVACY_PAPER_UNKNOWN_CONSENT',
   'PRIVACY_RECIPIENT_EMAIL_REQUIRED',
   // autosign refresh, pause and retry (AUT-2731).
   'AUTOSIGN_CONNECTION_PAUSED',
@@ -400,6 +409,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SIGNATURE_REQUEST_NOT_FAILED',
   // Scanner integration admin (AUT-1188).
   'SCANNER_ALREADY_EXISTS',
+  'SCANNER_ENTRY_IN_USE',
   'SCANNER_INTEGRATION_REVOKED',
   'SCANNER_MAPPING_LOCATION_INVALID',
   'SCANNER_USER_INVALID',
@@ -602,6 +612,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
   'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
+  'VEHICLE_SALE_PURCHASE_PRICE_MISSING',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
@@ -648,6 +659,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
+  'VEHICLE_PHOTO_UNREADABLE',
   // Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes.
   'VEHICLE_PARTY_INTERVAL_INVALID',
   'VEHICLE_PARTY_PREVIOUS_OWNER_END_REQUIRED',
@@ -814,6 +826,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LABOR_PACKAGE_OPERATION_NOT_FOUND',
   'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_ENCODING',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'BANK_UNDO_INVOICE_CHANGED',
   'BANK_UNDO_NOT_LATEST',
@@ -830,6 +843,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   'INVOICE_NUMBER_ALREADY_USED',
+  // Credit note number series (AUT-2948).
+  'CREDIT_NOTE_PREFIX_INVALID',
+  'CREDIT_NOTE_PREFIX_IN_USE',
+  'CREDIT_NOTE_NUMBER_ALREADY_USED',
+  'INVOICE_PREFIX_USED_BY_CREDIT_NOTES',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -882,6 +900,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
+  'SETTLEMENT_NOT_REVERSIBLE',
   'SETTLEMENT_AMOUNT_INVALID',
   'SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING',
   'CURRENCY_UNSUPPORTED',
@@ -1323,6 +1342,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
   'IMPORT_QUANTITY_NOT_WHOLE',
+  'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1508,6 +1528,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
   // AUT-4305: the opening stock row with a fraction on a piece-counted item.
   IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
+  // AUT-2976: the earlier row that holds the same open item.
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE: ['row'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1617,6 +1639,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'nextFreeNumber',
     'legalEntityId',
   ],
+  // Same three fields for a credit note series (AUT-2948).
+  CREDIT_NOTE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -1668,6 +1696,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Description of the 0 % workshop line that has no reason.
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: ['description'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.

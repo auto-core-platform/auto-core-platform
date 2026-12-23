@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
       "prefixPlaceholder": "RE-{YYYY}-",
-      "nextNumberTooHigh": "Höchstens 999999999."
+      "nextNumberTooHigh": "Höchstens 999999999.",
+      "creditNotePrefix": "Gutschrift-Nummernkreis",
+      "creditNotePrefixHintLabel": "Hinweis zum Gutschrift-Präfix",
+      "creditNotePrefixHint": "Eigenes Präfix je Firma. {YYYY} = laufendes Jahr; die Nummer zählt weiter.",
+      "creditNotePreview": "Nächste Gutschrift: {{number}}"
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -705,6 +709,7 @@
     "emptyState": "Noch keine Integration. Legen Sie eine an.",
     "usernameLabel": "Benutzername",
     "lastUsed": "Zuletzt verwendet",
+    "blocked": "Gesperrt",
     "never": "Nie",
     "sections": {
       "modules": "Module",
@@ -725,6 +730,8 @@
       "rotate": "Schlüssel erneuern",
       "revoke": "Widerrufen",
       "remove": "Entfernen",
+      "block": "Sperren",
+      "unblock": "Entsperren",
       "copy": "Kopieren"
     },
     "toast": {
@@ -3178,6 +3185,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Erledigte Buchungsanfragen",
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
     "allSites": "Für alle Standorte",
@@ -3268,7 +3276,19 @@
     "turnedOn": "Online-Buchung eingeschaltet.",
     "turnedOff": "Online-Buchung ausgeschaltet.",
     "turnedOffCancelled_one": "Online-Buchung ausgeschaltet. {{count}} Anfrage abgesagt.",
-    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt."
+    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt.",
+    "retention": {
+      "title": "Löschfristen",
+      "infoLabel": "Info zu Löschfristen",
+      "info": "Nie bestätigte Anfragen werden {{unverified}} Tage nach Ablauf gelöscht, entschiedene nach {{decided}} Tagen anonymisiert. Ein Sperrvermerk an der Anfrage verhindert das.",
+      "due": "Fällig: {{toDelete}} zu löschen, {{toAnonymize}} zu anonymisieren",
+      "approve": "Löschung freigeben",
+      "approved": "Löschung freigegeben",
+      "confirmTitle": "Löschung freigeben?",
+      "confirmBody": "Gelöschte Daten kommen nicht zurück.",
+      "loadFailed": "Löschfristen nicht geladen",
+      "approveFailed": "Freigabe nicht gespeichert"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",

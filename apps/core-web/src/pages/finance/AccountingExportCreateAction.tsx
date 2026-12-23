@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import type { AccountingExportReadinessResponse } from '@/api/useAccountingExportReadiness'
+import { guardDateSave } from '@/components/ui/date-guard'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { createAccountingExportCreateAction } from '@/features/actions/accounting-export-readiness-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -48,7 +49,8 @@ export function AccountingExportCreateAction({
   const texts = useLazyNamespaceBundleReady(DIALOG_NAMESPACES)
   const reason = createBlockReason(response, scope, periodReversed)
   const reasonText = useReasonText(reason)
-  const createExport = () => setOpen(true)
+  // A date text that is no date keeps the previous period: do not export that one (AUT-3256).
+  const createExport = guardDateSave(() => setOpen(true))
 
   useActionParamDispatch((actionId) => {
     if (actionId !== action.id) return false

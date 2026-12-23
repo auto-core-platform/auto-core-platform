@@ -74,3 +74,4 @@ infra/.terraform/
 
 # Jest cache
 apps/core-api/.jest-cache/
+apps/core-api/.typst/

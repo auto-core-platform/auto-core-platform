@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -146,10 +147,12 @@ export const ENTITY_ACTION_IDS = {
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
+  agentSupervisionMarkSeen: 'agentSupervision.markSeen',
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestAcceptSeparate: 'bookingRequest.acceptSeparate',
   bookingRequestReschedule: 'bookingRequest.reschedule',
   bookingRequestReject: 'bookingRequest.reject',
+  bookingRequestRetentionHold: 'bookingRequest.retentionHold',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   gewaehrleistungFollowUp: 'gewaehrleistung.followUp',
@@ -224,6 +227,9 @@ export const ENTITY_ACTION_IDS = {
   customerPrivacyRefresh: 'customerPrivacy.refresh',
   customerPrivacyWithdraw: 'customerPrivacy.withdraw',
   customerPrivacySignedPdf: 'customerPrivacy.signedPdf',
+  customerPrivacyPrintTemplate: 'customerPrivacy.printTemplate',
+  customerPrivacyPaper: 'customerPrivacy.paper',
+  customerPrivacyPaperProof: 'customerPrivacy.paperProof',
   estimateSignatureTablet: 'estimateSignature.tablet',
   estimateSignatureLinkEmail: 'estimateSignature.linkEmail',
   estimateSignatureLinkHandout: 'estimateSignature.linkHandout',
@@ -237,6 +243,7 @@ export const ENTITY_ACTION_IDS = {
   accountingExportReadinessCreateExport: 'accountingExportReadiness.createExport',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
+  accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -272,6 +279,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceFinalize: 'invoice.finalize',
   invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',
+  invoiceReverseSettlement: 'invoice.reverseSettlement',
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
   invoiceOffsetCredit: 'invoice.offsetCredit',
@@ -326,6 +334,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveApprove: 'hrLeave.approve',
   hrLeaveReject: 'hrLeave.reject',
   hrLeaveNoticeDismiss: 'hrLeave.noticeDismiss',
+  hrAttendanceConfirmReview: 'hrAttendance.confirmReview',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -341,6 +350,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockCostReverse: 'vehicleStock.costReverse',
   vehicleStockReportsStock: 'vehicleStockReports.stock',
   vehicleStockReportsExportCsv: 'vehicleStockReports.exportCsv',
+  vehicleStockReportsVatCorrections: 'vehicleStockReports.vatCorrections',
   vehicleStockReportsShowAge: 'vehicleStockReports.showAge',
   vehicleStockReportsShowMargin: 'vehicleStockReports.showMargin',
   vehicleStockReportsPreviousPage: 'vehicleStockReports.previousPage',
@@ -360,6 +370,12 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleBack: 'vehicleSale.back',
   vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
   vehicleSaleFinalize: 'vehicleSale.finalize',
+  vehiclePhotoUpload: 'vehiclePhoto.upload',
+  vehiclePhotoCamera: 'vehiclePhoto.camera',
+  vehiclePhotoSetCover: 'vehiclePhoto.setCover',
+  vehiclePhotoMoveEarlier: 'vehiclePhoto.moveEarlier',
+  vehiclePhotoMoveLater: 'vehiclePhoto.moveLater',
+  vehiclePhotoDelete: 'vehiclePhoto.delete',
   vehicleListingBack: 'vehicleListing.back',
   vehicleListingRefresh: 'vehicleListing.refresh',
   vehicleListingRetryLoad: 'vehicleListing.retryLoad',
@@ -449,6 +465,8 @@ export type EntityActionConfirmPrompt = {
   title: string
   description: string
   reason?: EntityActionConfirmReason
+  /** Extra content under the description, e.g. a hint with links. */
+  details?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
 }
