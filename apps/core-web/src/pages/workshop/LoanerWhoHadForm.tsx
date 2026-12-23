@@ -28,7 +28,9 @@ export function LoanerWhoHadForm({
 }) {
   const { t } = useTranslation('workshop')
   const [query, setQuery] = useState(initial)
-  const issue = whoHadIssue(query.vehicleId, whoHadInstant(query.date, query.time))
+  // A car from a link or another site is not in the list, so it counts as not chosen.
+  const chosenId = fleet.find((vehicle) => vehicle.id === query.vehicleId)?.id ?? ''
+  const issue = whoHadIssue(chosenId, whoHadInstant(query.date, query.time))
   const reason = issue ? t(`loaner.whoHad.reason.${issue}`) : null
   const reasonId = 'loaner-who-had-reason'
 

@@ -15,6 +15,13 @@ export type LoanerHistoryActionRecord = {
   hasAnswer: boolean
 }
 
+/** Marks the answer on the page. Cmd+K offers "print" by the same rule as the page button: an answer is on screen. */
+export const WHO_HAD_ANSWER_ATTRIBUTE = 'data-who-had-answer'
+
+export function isWhoHadAnswerShown(): boolean {
+  return document.querySelector(`[${WHO_HAD_ANSWER_ATTRIBUTE}]`) !== null
+}
+
 export type LoanerHistoryActionDefinition = EntityActionDefinition<LoanerHistoryActionRecord, unknown>
 
 /** One row per loan, newest first, with planned and real times. */

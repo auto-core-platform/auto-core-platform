@@ -2307,6 +2307,7 @@
         "missing": "Choose car, date and time",
         "future": "That time is in the future"
       },
+      "unknownVehicle": "Car does not belong to this site.",
       "notLent": "The car was not on loan.",
       "loading": "Loading…",
       "failed": "Search failed.",

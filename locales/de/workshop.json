@@ -2307,6 +2307,7 @@
         "missing": "Wagen, Datum und Uhrzeit wählen",
         "future": "Zeitpunkt liegt in der Zukunft"
       },
+      "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
       "notLent": "Der Wagen war nicht verliehen.",
       "loading": "Lädt…",
       "failed": "Abfrage fehlgeschlagen.",

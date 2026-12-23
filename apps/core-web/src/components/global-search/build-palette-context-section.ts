@@ -14,7 +14,7 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
-import { createLoanerHistoryActions } from '@/features/actions/loaner-history-actions'
+import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
@@ -412,12 +412,11 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
 /** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */
 function loanerHistoryItems(input: PaletteSectionInput): PaletteContextAction[] {
   const workshop = input.translations.workshop
-  const params = new URLSearchParams(window.location.search)
-  const vehicleId = params.get(LOANER_VEHICLE_SEARCH_PARAM)
+  const vehicleId = new URLSearchParams(window.location.search).get(LOANER_VEHICLE_SEARCH_PARAM)
   return mapRegistryActionsToPalette(
     createLoanerHistoryActions(workshop),
     input.access,
-    { vehicleId, hasAnswer: Boolean(vehicleId && params.get('date') && params.get('time')) },
+    { vehicleId, hasAnswer: isWhoHadAnswerShown() },
     {},
     () => workshop('loaner.whoHad.title'),
   )

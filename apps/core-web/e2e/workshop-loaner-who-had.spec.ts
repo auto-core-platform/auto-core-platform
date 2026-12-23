@@ -143,6 +143,18 @@ test.describe('Who had the loaner (AUT-3984)', () => {
     await attach(page, 'loaner-who-had-not-lent-de-375')
   })
 
+  test('never says "not on loan" for a car the active site does not have', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setup(page, [])
+    await page.goto(whoHadUrl(daysAgo(5, 14).day).replace('loaner-1', 'loaner-other-site'))
+
+    await expect(page.getByRole('alert')).toHaveText('Wagen gehört nicht zu diesem Standort.')
+    await expect(page.getByText('Der Wagen war nicht verliehen.')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Antwort drucken' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Suchen' })).toBeDisabled()
+    await attach(page, 'loaner-who-had-unknown-car-de-375')
+  })
+
   test('says why the search is disabled while fields are missing or the time is in the future', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setup(page, [])
