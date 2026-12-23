@@ -37,6 +37,7 @@ import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
+import { useCompanyCountry } from './use-company-country'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
 import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
@@ -68,14 +69,14 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     address_street: '',
     address_city: '',
     address_zip: '',
-    address_country: 'AT',
+    address_country: '',
     payment_terms_days: null,
     payment_terms_text: '',
 }
 
-/** Edit starts from the customer; create from the defaults, overlaid with `initialValues`. */
-function formValues(customer?: Customer, initialValues?: Partial<Customer>): Partial<Customer> {
-    return customer ?? { ...DEFAULT_CUSTOMER, ...initialValues }
+/** Edit starts from the customer; create from the defaults (company country), overlaid with `initialValues`. */
+function formValues(companyCountry: string, customer?: Customer, initialValues?: Partial<Customer>): Partial<Customer> {
+    return customer ?? { ...DEFAULT_CUSTOMER, address_country: companyCountry, ...initialValues }
 }
 
 export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, withOpen, initialValues }: CustomerDialogProps) {
@@ -85,9 +86,10 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     }, [])
     const [open, setOpen] = useState(false)
     const isEdit = !!customer
+    const companyCountry = useCompanyCountry()
 
     const form = useForm<Partial<Customer>>({
-        defaultValues: formValues(customer, initialValues),
+        defaultValues: formValues(companyCountry, customer, initialValues),
     })
 
     const isOpen = controlledOpen ?? open
@@ -103,8 +105,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     useEffect(() => {
-        form.reset(formValues(customer, initialValues))
-    }, [customer, initialValues, form])
+        form.reset(formValues(companyCountry, customer, initialValues))
+    }, [companyCountry, customer, initialValues, form])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
@@ -277,7 +279,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
 
                         <CustomerRequiredAddressFields control={form.control} />
 
-                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer)}>
+                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer, companyCountry)}>
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
                             <CustomerPaymentTermsFields control={form.control} />

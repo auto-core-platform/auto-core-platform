@@ -36440,6 +36440,14 @@
               }
             ]
           },
+          "companyCountryIso": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "nullable": true
+          },
           "bankReconciliationEnabled": {
             "type": "boolean"
           },

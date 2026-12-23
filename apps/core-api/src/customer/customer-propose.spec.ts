@@ -82,6 +82,11 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
   };
   const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
   const prisma = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     customer,
     agentProposal,
   } as unknown as PrismaService;
@@ -326,6 +331,7 @@ describe('customer proposals (AUT-613)', () => {
         toCustomerCreateData(
           { ...proposal.fields, email: 'MAX@Example.at' },
           TENANT_ID,
+          'AT',
         ).email,
       ).toBe('max@example.at');
     });
@@ -345,17 +351,25 @@ describe('customer proposals (AUT-613)', () => {
     });
 
     it('keeps contact_email_ok when only the case of the email differs', () => {
-      const data = toCustomerUpdateData(customerRow() as never, {
-        email: 'MAX@Example.at',
-      });
+      const data = toCustomerUpdateData(
+        customerRow() as never,
+        {
+          email: 'MAX@Example.at',
+        },
+        'AT',
+      );
       expect(data.email).toBe('max@example.at');
       expect(data).not.toHaveProperty('contact_email_ok');
     });
 
     it('withdraws contact_email_ok when the address really changes', () => {
-      const data = toCustomerUpdateData(customerRow() as never, {
-        email: 'NEU@Example.at',
-      });
+      const data = toCustomerUpdateData(
+        customerRow() as never,
+        {
+          email: 'NEU@Example.at',
+        },
+        'AT',
+      );
       expect(data.contact_email_ok).toBe(false);
     });
   });
@@ -796,6 +810,7 @@ describe('customer proposal plausibility (AUT-2672)', () => {
         vat_id: 'ATU12345678',
       }) as never,
       { customer_type: 'PRIVATE' },
+      'AT',
     );
     expect(data).toMatchObject({
       type: 'PRIVATE',
@@ -806,14 +821,22 @@ describe('customer proposal plausibility (AUT-2672)', () => {
 
   it('refuses an AT zip of letters and a country change that breaks the stored zip', () => {
     expect(() =>
-      toCustomerUpdateData(customerRow() as never, {
-        address: { zip: 'ABCD' },
-      }),
+      toCustomerUpdateData(
+        customerRow() as never,
+        {
+          address: { zip: 'ABCD' },
+        },
+        'AT',
+      ),
     ).toThrow(expect.objectContaining({ response: expect.anything() }));
     expect(() =>
-      toCustomerUpdateData(customerRow() as never, {
-        address: { country: 'DE' },
-      }),
+      toCustomerUpdateData(
+        customerRow() as never,
+        {
+          address: { country: 'DE' },
+        },
+        'AT',
+      ),
     ).toThrow(
       expect.objectContaining({
         response: expect.objectContaining({
