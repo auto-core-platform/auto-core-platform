@@ -624,6 +624,7 @@ describe('Tyre outbound assignment (e2e)', () => {
         confirmOtherSet: true,
       }).expect(200);
       await expect(openAssignments(car.order)).resolves.toBe(0);
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([]);
     });
   });
 

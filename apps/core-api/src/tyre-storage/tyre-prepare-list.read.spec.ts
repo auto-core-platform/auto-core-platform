@@ -124,7 +124,12 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
   async function load(input: {
     stored: ReturnType<typeof set>[];
     assigned?: string;
-    checkedOut?: string;
+    /** Newest status-changing event of a set that left storage. */
+    gone?: {
+      setId: string;
+      event: 'CHECK_OUT' | 'DISPOSED';
+      orderId?: string;
+    };
     purpose?: string;
   }) {
     const prisma = {
@@ -154,11 +159,12 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
       },
       tyreSetEvent: {
         findMany: jest.fn(async ({ where }) =>
-          where.event_type && input.checkedOut
+          where.event_type && input.gone
             ? [
                 {
-                  workshop_order_id: 'order-1',
-                  tyre_set_id: input.checkedOut,
+                  tyre_set_id: input.gone.setId,
+                  event_type: input.gone.event,
+                  workshop_order_id: input.gone.orderId ?? null,
                 },
               ]
             : [],
@@ -216,8 +222,31 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
 
   it('lists nothing once the assigned set was checked out for the order', async () => {
     await expect(
-      load({ stored: [set('old')], assigned: 'new', checkedOut: 'new' }),
+      load({
+        stored: [set('old')],
+        assigned: 'new',
+        gone: { setId: 'new', event: 'CHECK_OUT', orderId: 'order-1' },
+      }),
     ).resolves.toEqual([]);
+  });
+
+  it('lists nothing once another set went out for the order (assignment released)', async () => {
+    await expect(
+      load({
+        stored: [set('new')],
+        gone: { setId: 'old', event: 'CHECK_OUT', orderId: 'order-1' },
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('keeps the order when the set was checked out, returned and then disposed of', async () => {
+    await expect(
+      load({
+        stored: [set('old')],
+        assigned: 'new',
+        gone: { setId: 'new', event: 'DISPOSED' },
+      }),
+    ).resolves.toEqual([['old', 'SEASON', true]]);
   });
 
   it('asks for clarification when the assigned set left storage otherwise', async () => {

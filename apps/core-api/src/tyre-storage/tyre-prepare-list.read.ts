@@ -17,6 +17,7 @@ import {
   loadLatestTyreMeasurements,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
+import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 
 /** Rows above this cap are not listed; the client shows TYRE_PREPARE_TOO_MANY. */
@@ -197,32 +198,32 @@ async function loadAssignedSetIds(
   return new Map(rows.map((row) => [row.workshop_order_id, row.tyre_set_id]));
 }
 
-/** Orders that already received their assigned set (a check-out booked for them). */
+/**
+ * Orders a set is currently out for, whether it was the assigned one or a confirmed other one: their wheels left
+ * the store, so they have nothing to prepare.
+ */
 async function loadServedOrderIds(
   prisma: PrepareReader,
   scope: Scope,
-  assigned: Map<string, string>,
-  storedIds: Set<string>,
+  orderIds: string[],
 ): Promise<Set<string>> {
-  const gone = [...assigned].filter(([, setId]) => !storedIds.has(setId));
-  if (gone.length === 0) return new Set();
-  const events = await prisma.tyreSetEvent.findMany({
-    where: {
+  if (orderIds.length === 0) return new Set();
+  const outFor = await loadCheckOutOrders(prisma, scope.tenantId, {
+    tyre_set: {
       tenant_id: scope.tenantId,
-      event_type: 'CHECK_OUT',
-      workshop_order_id: { in: gone.map(([orderId]) => orderId) },
-      tyre_set_id: { in: gone.map(([, setId]) => setId) },
+      site_id: scope.siteId,
+      status: { not: 'IN_STORAGE' },
+      events: {
+        some: {
+          tenant_id: scope.tenantId,
+          event_type: 'CHECK_OUT',
+          workshop_order_id: { in: orderIds },
+        },
+      },
     },
-    select: { workshop_order_id: true, tyre_set_id: true },
   });
-  return new Set(
-    events
-      .filter(
-        (event) =>
-          assigned.get(event.workshop_order_id ?? '') === event.tyre_set_id,
-      )
-      .map((event) => event.workshop_order_id as string),
-  );
+  const wanted = new Set(orderIds);
+  return new Set([...outFor.values()].filter((id) => wanted.has(id)));
 }
 
 /**
@@ -302,8 +303,7 @@ export async function loadPrepareRows(
     loadServedOrderIds(
       prisma,
       scope,
-      assigned,
-      new Set(allSets.map((set) => set.id)),
+      orders.map((order) => order.id),
     ),
     loadLinkedSetIds(
       prisma,

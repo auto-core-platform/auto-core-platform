@@ -6,6 +6,8 @@ import { authSessionKeys } from './auth-session'
 import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
+import { tyreOutboundKeys } from './tyre-outbound'
+import { tyrePrepareKeys } from './tyre-prepare'
 import { workshopKeys } from './workshop'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -263,6 +265,11 @@ export function useTyreSetAction() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.detail(variables.id) })
+      // A check-out can release the order's assignment and takes its row off the prepare list (AUT-4162).
+      if (variables.action === 'check-out') {
+        queryClient.invalidateQueries({ queryKey: tyreOutboundKeys.all })
+        queryClient.invalidateQueries({ queryKey: tyrePrepareKeys.all })
+      }
       if (variables.body.wheels?.length) {
         queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
         queryClient.invalidateQueries({ queryKey: workshopKeys.all })

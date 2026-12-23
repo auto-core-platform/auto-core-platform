@@ -23,6 +23,8 @@ function tyreSet(id: string, patch: Record<string, unknown>) {
 const storedWinter = tyreSet(WINTER_ID, {
   label: 'Winter 18"', season: 'WINTER', status: 'IN_STORAGE', locationId: RACK_ID, locationCode: 'R1', binLabel: 'A3',
 })
+const SPARE_ID = '90970000-0000-4000-8000-000000000007'
+const spareWinter = tyreSet(SPARE_ID, { label: 'Winter neu', season: 'WINTER', status: 'IN_STORAGE', locationId: RACK_ID, locationCode: 'R1', binLabel: 'A4' })
 const summerOnVehicle = tyreSet(SUMMER_ID, { label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE' })
 
 type Options = { sets: unknown[]; failCheckIn?: boolean; otherSetAssigned?: boolean }
@@ -34,22 +36,31 @@ async function mockSwapOrder(page: Page, { sets, failCheckIn = false, otherSetAs
   const order = {
     ...createMockWorkshopOrder({ id: ORDER_ID, vehicle, tasks: [], status: 'INTAKE', customer: createMockCustomer({ id: CUSTOMER_ID }) }),
     customer_id: CUSTOMER_ID, odometer: 88000,
+    // Only a booked order shows the "Auszulagernder Satz" panel.
+    ...(otherSetAssigned ? { scheduled_start_at: new Date().toISOString() } : {}),
   }
   await page.addInitScript(() => {
     localStorage.setItem('e2e-active-role', 'ADMIN')
     localStorage.setItem('e2e-active-site-id', 'e2e-site-1')
   })
+  // The adviser's assignment is another stored set; a confirmed check-out releases it on the server.
+  let assigned = otherSetAssigned
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname
     const method = route.request().method()
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (method === 'POST' && path.startsWith('/api/tyre-sets')) {
       calls.push({ path, body: route.request().postDataJSON() as Record<string, unknown> })
+      if (path.endsWith('/check-out') && (route.request().postDataJSON() as { confirmOtherSet?: boolean }).confirmOtherSet) assigned = false
       if (otherSetAssigned && path.endsWith('/check-out') && !(route.request().postDataJSON() as { confirmOtherSet?: boolean }).confirmOtherSet) {
         return json({ statusCode: 409, code: 'TYRE_OUTBOUND_OTHER_SET_ASSIGNED' }, 409)
       }
       if (state.failCheckIn && path.endsWith('/check-in')) return json({ statusCode: 500, message: 'Internal server error' }, 500)
       return json(storedWinter, 201)
+    }
+    if (path === `/api/tyre-outbound-assignments/orders/${ORDER_ID}`) {
+      const set = { tyreSetId: SPARE_ID, number: spareWinter.number, label: spareWinter.label, status: 'IN_STORAGE', locationCode: 'R1', binLabel: 'A4' }
+      return json({ workshopOrderId: ORDER_ID, state: assigned ? 'ASSIGNED' : 'NONE', pickable: assigned, set: assigned ? set : null, competingOrders: [] })
     }
     if (path === `/api/workshop/orders/${ORDER_ID}`) return json(order)
     if (path === `/api/vehicles/${VEHICLE_ID}`) return json(vehicle)
@@ -164,9 +175,13 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
   })
 
   test('AUT-4162 WHEN another set is assigned to the order THEN the swap asks and books only after yes (375px)', async ({ page }, testInfo) => {
-    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], otherSetAssigned: true })
+    const state = await mockSwapOrder(page, { sets: [storedWinter, spareWinter, summerOnVehicle], otherSetAssigned: true })
     await page.setViewportSize({ width: 375, height: 812 })
     const dialog = await openSwap(page)
+    // Behind the modal dialog, so located without the accessibility tree.
+    const choice = page.getByTestId('tyre-outbound').locator('button[role="combobox"]')
+    await expect(choice).toContainText(spareWinter.label as string)
+    await expect(dialog.getByLabel(swap.outgoing)).toContainText('Winter 18"')
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     const question = page.getByRole('alertdialog', { name: deInventory.tyreStorage.otherSet.title })
     await expect(question).toContainText(deInventory.tyreStorage.otherSet.body)
@@ -178,5 +193,10 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
       [`/api/tyre-sets/${WINTER_ID}/check-out`, true],
       [`/api/tyre-sets/${SUMMER_ID}/check-in`, false],
     ])
+    await expect(dialog).not.toBeVisible()
+    await expect(choice).toContainText(deInventory.tyreStorage.outbound.choose)
+    await expect(choice).not.toContainText(spareWinter.label as string)
+    await choice.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4162-swap-assignment-released-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
