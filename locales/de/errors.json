@@ -1269,7 +1269,7 @@
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
     "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
-    "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen Auftrag übergeben werden.",
+    "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",
     "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",
     "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": "Nichts Neues zu verrechnen. Für Mehrarbeit oder Teile eine neue Position anlegen.",
     "WORKSHOP_ORDER_NOT_CANCELLABLE": "Dieser Auftrag kann nicht mehr storniert werden.",

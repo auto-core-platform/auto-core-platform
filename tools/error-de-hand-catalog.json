@@ -1088,7 +1088,7 @@
   "PARTS_RETURN_LOCATION_UNAVAILABLE": "Der gewählte Rückgabe-Lagerplatz ist am aktiven Standort nicht verfügbar.",
   "WORKSHOP_ESTIMATE_NOT_APPROVED": "Der Kostenvoranschlag {{estimateNumber}} wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.",
   "WORKSHOP_ORDER_NOT_COMPLETED": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
-  "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen Auftrag übergeben werden.",
+  "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",
   "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",
   "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
   "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",

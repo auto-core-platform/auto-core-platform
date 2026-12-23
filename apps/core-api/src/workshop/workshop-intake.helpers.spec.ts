@@ -1439,21 +1439,20 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('executes register intake workflow', async () => {
-      const prisma = {
-        customer: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }),
+      const tx = {
+        ...ownerSyncMocks(),
+        $executeRaw: jest.fn().mockResolvedValue(1),
+        vehicle: {
+          create: jest.fn().mockResolvedValue({ id: 'v-registered' }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce(null) // free check
+            .mockResolvedValue({ id: 'v-registered' }),
         },
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
-        $transaction: jest.fn().mockImplementation((cb) =>
-          cb({
-            ...ownerSyncMocks(),
-            vehicle: {
-              create: jest.fn().mockResolvedValue({ id: 'v-registered' }),
-              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-              findFirst: jest.fn().mockResolvedValue({ id: 'v-registered' }),
-            },
-          }),
-        ),
+      };
+      const prisma = {
+        $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
       } as any;
 
       const result = await executeRegisterIntake(
@@ -1520,7 +1519,24 @@ describe('workshop-intake.helpers', () => {
             create: jest.fn().mockResolvedValue({ id: 'c-new' }),
           },
           vehicle: { findFirst: jest.fn().mockResolvedValue(existing) },
-          $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
+          $transaction: jest.fn().mockImplementation((cb) =>
+            cb({
+              ...tx,
+              $executeRaw: jest.fn().mockResolvedValue(1),
+              customer: {
+                ...prisma.customer,
+                findFirst: tx.customer.findFirst,
+              },
+              vehicle: {
+                ...tx.vehicle,
+                // The free check reads the owner; every later read is the write path.
+                findFirst: (args: { select?: { customer?: unknown } }) =>
+                  args.select?.customer
+                    ? prisma.vehicle.findFirst(args)
+                    : tx.vehicle.findFirst(args),
+              },
+            }),
+          ),
         } as any;
         return { prisma, tx };
       };
@@ -1595,7 +1611,6 @@ describe('workshop-intake.helpers', () => {
             }),
           );
           expect(prisma.customer.create).not.toHaveBeenCalled();
-          expect(prisma.$transaction).not.toHaveBeenCalled();
           expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
           return;
         }
@@ -1615,6 +1630,32 @@ describe('workshop-intake.helpers', () => {
             valid_to: null,
           }),
         });
+      });
+
+      it('AUT-4016: locks plate then VIN per tenant before it looks for the vehicle', async () => {
+        const executeRaw = jest.fn().mockResolvedValue(1);
+        const findFirst = jest.fn().mockResolvedValue(golf);
+        const prisma = {
+          $transaction: jest.fn().mockImplementation((cb) =>
+            cb({ $executeRaw: executeRaw, vehicle: { findFirst } }),
+          ),
+        } as any;
+
+        await expect(
+          executeRegisterIntake(
+            prisma,
+            'tenant-1',
+            intake({ plate: 'w neu 1' }),
+          ),
+        ).rejects.toBeInstanceOf(ConflictException);
+
+        expect(executeRaw.mock.calls.map((call) => call[1])).toEqual([
+          'workshop_register:tenant-1:plate:WNEU1',
+          'workshop_register:tenant-1:vin:VWZZZ123456789012',
+        ]);
+        expect(executeRaw.mock.invocationCallOrder[1]).toBeLessThan(
+          findFirst.mock.invocationCallOrder[0],
+        );
       });
 
       it('needs no confirmation when owner and plate stay the same', async () => {

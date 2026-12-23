@@ -1374,6 +1374,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/site-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Setup state and contact for a member without a site (AUT-3224) */
+        get: operations["MeSiteController_getSiteSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/active-site": {
         parameters: {
             query?: never;
@@ -4904,6 +4921,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["LoanerBookingsController_update"];
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/damages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_damages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workshop/loaner-bookings/{id}/cancel": {
@@ -12593,6 +12626,14 @@ export interface components {
             legalEntityId: string;
             legalEntityName?: string;
         };
+        MeSiteSetupDto: {
+            /** @description The tenant has at least one active site. */
+            hasSite: boolean;
+            /** @description The tenant has at least one active legal entity. */
+            hasLegalEntity: boolean;
+            /** @description Names of the tenant owners, else admins (at most two). */
+            contacts: string[];
+        };
         SetActiveSiteDto: {
             /**
              * Format: uuid
@@ -18252,6 +18293,11 @@ export interface components {
             data: components["schemas"]["LoanerBookingResponseDto"][];
             /** @description Cursor of the next page; null on the last page. */
             nextCursor?: string | null;
+        };
+        LoanerBookingDamagesResponseDto: {
+            /** @description Damages known when the loan started. */
+            atHandover: components["schemas"]["LoanerDamageResponseDto"][];
+            newAtReturn: components["schemas"]["LoanerDamageResponseDto"][];
         };
         CreateLoanerBookingDto: {
             loanerVehicleId: string;
@@ -28141,6 +28187,25 @@ export interface operations {
             };
         };
     };
+    MeSiteController_getSiteSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeSiteSetupDto"];
+                };
+            };
+        };
+    };
     MeSiteController_setActiveSite: {
         parameters: {
             query?: never;
@@ -34800,6 +34865,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    LoanerBookingsController_damages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingDamagesResponseDto"];
+                };
             };
         };
     };

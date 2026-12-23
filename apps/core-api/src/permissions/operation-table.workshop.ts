@@ -662,6 +662,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     EVERY_ROLE_EXCEPT_TECH,
     'site',
   ),
+  'LoanerBookingsController.damages': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
   'LoanerBookingsController.create': op(
     'loaner.booking.create',
     BACK_OFFICE,
