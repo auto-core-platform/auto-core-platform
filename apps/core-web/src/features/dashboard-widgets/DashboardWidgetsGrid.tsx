@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -252,6 +253,7 @@ function DashboardWidgetCard({
           >
             <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
           </button>
+          <SiteScopeNote href={widget.href} />
         </div>
         <div className="flex shrink-0 items-center">
           <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />

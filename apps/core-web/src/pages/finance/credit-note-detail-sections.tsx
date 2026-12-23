@@ -139,6 +139,7 @@ function CreditNoteDateField({
           value={draft.date}
           aria-invalid={hint !== null}
           aria-describedby={hint ? 'credit-note-date-hint' : undefined}
+          onInvalidChange={draft.invalidDates.report.date}
           onChange={(date) => {
             draft.setDate(date)
             draft.queueAutoSave({ date })

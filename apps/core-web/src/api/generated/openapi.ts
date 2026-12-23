@@ -5488,6 +5488,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/reports/margin-vat-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List invoiced vehicle sales whose stored margin VAT is wrong */
+        get: operations["VehicleStockController_marginVatCorrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
         parameters: {
             query?: never;
@@ -11175,7 +11192,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeInstallation"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setInstallationBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -11239,7 +11256,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeUserLink"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setUserLinkBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/duplicate-writes": {
@@ -16650,7 +16667,8 @@ export interface components {
             plate?: string;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             customerId?: string;
             createNewCustomer?: boolean;
             firstName?: string;
@@ -19466,6 +19484,25 @@ export interface components {
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
         };
+        VehicleMarginVatCorrectionRowDto: {
+            sale_id: string;
+            invoice_number: string | null;
+            /** Format: date-time */
+            invoice_date: string;
+            /** @description Gross sale price. */
+            sale_price: string;
+            purchase_price: string | null;
+            /** @description Margin VAT stored on the invoice. */
+            tax_old: string;
+            /** @description Margin VAT on sale minus purchase price; null without a purchase price. */
+            tax_new: string | null;
+            difference: string | null;
+            /** @description Part of an accounting export run. */
+            exported: boolean;
+        };
+        VehicleMarginVatCorrectionsResponseDto: {
+            data: components["schemas"]["VehicleMarginVatCorrectionRowDto"][];
+        };
         PatchVehicleStockDto: {
             /**
              * Format: date
@@ -21110,7 +21147,8 @@ export interface components {
             pickerl_annual?: boolean;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             engine_code?: string | null;
             vin?: string | null;
             plate?: string | null;
@@ -26377,6 +26415,10 @@ export interface components {
             /** @description autoscan InstallationId. */
             installationId: string;
             name: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
             mappings: components["schemas"]["ScannerStorageMappingResponseDto"][];
         };
         ScannerUserLinkResponseDto: {
@@ -26386,6 +26428,10 @@ export interface components {
             /** Format: uuid */
             userId: string;
             userEmail: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
         };
         ScannerIntegrationResponseDto: {
             /** Format: uuid */
@@ -26479,6 +26525,10 @@ export interface components {
             /** @description autoscan InstallationId (guid). */
             installationId: string;
             name?: string;
+        };
+        SetScannerEntryBlockedDto: {
+            /** @description True refuses further scans of this entry. */
+            blocked: boolean;
         };
         CreateScannerStorageMappingDto: {
             /** @description autoscan storage code. */
@@ -36877,6 +36927,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleStockMarginReportResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_marginVatCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMarginVatCorrectionsResponseDto"];
                 };
             };
         };
@@ -47519,6 +47588,32 @@ export interface operations {
             };
         };
     };
+    ScannerIntegrationController_setInstallationBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
     ScannerIntegrationController_addMapping: {
         parameters: {
             query?: never;
@@ -47603,6 +47698,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_setUserLinkBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

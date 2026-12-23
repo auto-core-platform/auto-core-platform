@@ -23,9 +23,13 @@ export type IntegrationRow = Prisma.ScannerIntegrationGetPayload<{
   include: typeof INTEGRATION_INCLUDE;
 }>;
 
-/** Never copies `access_key_hash`, `token_hash` or any other secret material. */
+/**
+ * `used` holds the row ids of the installations and user links that appear in a scan. Never copies `access_key_hash`,
+ * `token_hash` or any other secret material.
+ */
 export function toIntegrationResponse(
   row: IntegrationRow,
+  used: ReadonlySet<string>,
 ): ScannerIntegrationResponseDto {
   return {
     id: row.id,
@@ -42,6 +46,8 @@ export function toIntegrationResponse(
       id: installation.id,
       installationId: installation.installation_id,
       name: installation.name,
+      blocked: !installation.is_active,
+      used: used.has(installation.id),
       mappings: installation.storage_mappings.map((mapping) => ({
         id: mapping.id,
         storageCode: mapping.storage_code,
@@ -55,6 +61,8 @@ export function toIntegrationResponse(
       scannerUserId: link.scanner_user_id,
       userId: link.user_id,
       userEmail: link.user.email,
+      blocked: !link.is_active,
+      used: used.has(link.id),
     })),
   };
 }

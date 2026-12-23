@@ -35,9 +35,11 @@ type MockIntegration = {
     id: string;
     installationId: string;
     name: string | null;
+    blocked: boolean;
+    used: boolean;
     mappings: { id: string; storageCode: string; siteId: string; warehouseLocationId: string | null; receivingBinId: string | null }[];
   }[];
-  userLinks: { id: string; scannerUserId: string; userId: string; userEmail: string | null }[];
+  userLinks: { id: string; scannerUserId: string; userId: string; userEmail: string | null; blocked: boolean; used: boolean }[];
 };
 
 const seeded: MockIntegration = {
@@ -56,10 +58,12 @@ const seeded: MockIntegration = {
       id: "66666666-6666-4666-8666-666666666666",
       installationId: INSTALLATION_GUID,
       name: "Scanner Halle",
+      blocked: false,
+      used: false,
       mappings: [{ id: "77777777-7777-4777-8777-777777777777", storageCode: "HALL-1", siteId: SITE_ID, warehouseLocationId: null, receivingBinId: null }],
     },
   ],
-  userLinks: [{ id: "88888888-8888-4888-8888-888888888888", scannerUserId: "scanner-user-1", userId: "99999999-9999-4999-8999-999999999999", userEmail: "tech@example.com" }],
+  userLinks: [{ id: "88888888-8888-4888-8888-888888888888", scannerUserId: "scanner-user-1", userId: "99999999-9999-4999-8999-999999999999", userEmail: "tech@example.com", blocked: false, used: false }],
 };
 
 const duplicate = {
@@ -112,7 +116,7 @@ async function mockSettingsBootstrap(page: Page) {
 async function mockScanner(
   page: Page,
   initial: MockIntegration[],
-  opts: { mappingStatus?: number; duplicates?: unknown[]; duplicatesStatus?: number } = {},
+  opts: { mappingStatus?: number; duplicates?: unknown[]; duplicatesStatus?: number; blockStatus?: number; scanBeforeRemove?: boolean } = {},
 ) {
   // Deep copy: the fake appends mappings, which must not leak into the next test.
   const integrations: MockIntegration[] = structuredClone(initial);
@@ -149,18 +153,35 @@ async function mockScanner(
       return json(route, 201, { ...integrations[0], secrets: { basicUsername: "scn_tenant_rotated", accessKey: ROTATED_ACCESS_KEY, authenticationToken: NEW_TOKEN } });
     }
     const target = integrations.find((item) => path.startsWith(`/${item.id}`));
+    const [, , kind, entryId] = path.split("/");
+    const entries = kind === "installations" ? target?.installations : kind === "user-links" ? target?.userLinks : undefined;
+    const entry = entries?.find((item) => item.id === entryId);
+    if (method === "PATCH" && target && entry) {
+      if (opts.blockStatus) return json(route, opts.blockStatus, { statusCode: opts.blockStatus, message: "failed" });
+      entry.blocked = (request.postDataJSON() as { blocked: boolean }).blocked;
+      return json(route, 200, target);
+    }
+    if (method === "DELETE" && target && entries && entry) {
+      // The device scanned after the list was loaded: the server refuses and the next list marks it used.
+      if (opts.scanBeforeRemove) {
+        entry.used = true;
+        return json(route, 422, { statusCode: 422, code: "SCANNER_ENTRY_IN_USE", message: "The entry was used." });
+      }
+      entries.splice(entries.indexOf(entry as never), 1);
+      return json(route, 200, target);
+    }
     if (method === "PATCH" && target) {
       Object.assign(target, request.postDataJSON() as Partial<MockIntegration>);
       return json(route, 200, target);
     }
     if (method === "POST" && target && path.endsWith("/installations")) {
       const body = request.postDataJSON() as { installationId: string; name?: string };
-      target.installations.push({ id: "c1111111-1111-4111-8111-111111111111", installationId: body.installationId, name: body.name ?? null, mappings: [] });
+      target.installations.push({ id: "c1111111-1111-4111-8111-111111111111", installationId: body.installationId, name: body.name ?? null, blocked: false, used: false, mappings: [] });
       return json(route, 201, target);
     }
     if (method === "POST" && target && path.endsWith("/user-links")) {
       const body = request.postDataJSON() as { scannerUserId: string; userId: string };
-      target.userLinks.push({ id: "c2222222-2222-4222-8222-222222222222", scannerUserId: body.scannerUserId, userId: body.userId, userEmail: "tech@example.com" });
+      target.userLinks.push({ id: "c2222222-2222-4222-8222-222222222222", scannerUserId: body.scannerUserId, userId: body.userId, userEmail: "tech@example.com", blocked: false, used: false });
       return json(route, 201, target);
     }
     if (method === "POST" && path.endsWith("/mappings")) {
@@ -510,5 +531,95 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(page.getByTestId("scanner-setup").getByText(S.setup.noModules)).toBeVisible();
     expect(await overflows(page)).toBe(false);
     await testInfo.attach("scanner-checklist-no-modules-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  /** AUT-3507: a used scanner or person is blocked instead of removed. */
+  const used: MockIntegration = {
+    ...seeded,
+    installations: seeded.installations.map((row) => ({ ...row, used: true })),
+    userLinks: seeded.userLinks.map((row) => ({ ...row, used: true })),
+  };
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    for (const entry of [
+      { slug: "installation", section: S.sections.installations, text: "Scanner Halle" },
+      { slug: "user-link", section: S.sections.users, text: "scanner-user-1" },
+    ]) {
+      test(`AUT-3507: blocks and unblocks a used ${entry.slug} (${viewport.name}px)`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page);
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await mockSettingsBootstrap(page);
+        await mockScanner(page, [used]);
+        await openScanner(page);
+        await page.getByRole("tab", { name: entry.section }).click();
+
+        const panel = page.getByRole("tabpanel");
+        await expect(panel.getByText(entry.text)).toBeVisible();
+        // The mapping row keeps its own "Entfernen"; the used entry has none.
+        const removeButtons = panel.getByRole("button", { name: S.actions.remove, exact: true });
+        await expect(removeButtons).toHaveCount(entry.slug === "installation" ? 1 : 0);
+        const block = panel.getByRole("button", { name: S.actions.block, exact: true });
+        expect(await block.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(43.5);
+        await block.click();
+
+        await expect(panel.getByText(S.blocked, { exact: true })).toBeVisible();
+        const unblock = panel.getByRole("button", { name: S.actions.unblock, exact: true });
+        await expect(unblock).toBeVisible();
+        expect(await overflows(page)).toBe(false);
+        await unblock.scrollIntoViewIfNeeded();
+        await testInfo.attach(`scanner-${entry.slug}-blocked-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+
+        await unblock.click();
+        await expect(block).toBeVisible();
+        await expect(panel.getByText(S.blocked, { exact: true })).toHaveCount(0);
+        await testInfo.attach(`scanner-${entry.slug}-unblocked-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  test("AUT-3507: removes a never-used user link and shows the empty state", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded]);
+    await openScanner(page);
+    await page.getByRole("tab", { name: S.sections.users }).click();
+
+    const panel = page.getByRole("tabpanel");
+    await expect(panel.getByRole("button", { name: S.actions.block, exact: true })).toHaveCount(0);
+    await panel.getByRole("button", { name: S.actions.remove, exact: true }).click();
+    await expect(panel.getByText(S.links.empty)).toBeVisible();
+    await testInfo.attach("scanner-unused-link-removed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
+  });
+
+  test("AUT-3507: a removal refused after a first scan says why and offers to block", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded], { scanBeforeRemove: true });
+    await openScanner(page);
+    await page.getByRole("tab", { name: S.sections.users }).click();
+
+    const panel = page.getByRole("tabpanel");
+    await panel.getByRole("button", { name: S.actions.remove, exact: true }).click();
+    await expect(page.getByText(deErrorCode("SCANNER_ENTRY_IN_USE"))).toBeVisible();
+    await expect(panel.getByRole("button", { name: S.actions.block, exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: S.actions.remove, exact: true })).toHaveCount(0);
+    await testInfo.attach("scanner-remove-in-use-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-3507: a failed block shows an error and keeps the entry unblocked", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [used], { blockStatus: 500 });
+    await openScanner(page);
+    await page.getByRole("tab", { name: S.sections.users }).click();
+
+    const panel = page.getByRole("tabpanel");
+    await panel.getByRole("button", { name: S.actions.block, exact: true }).click();
+    await expect(page.locator("[data-sonner-toast]")).toBeVisible();
+    await expect(panel.getByText(S.blocked, { exact: true })).toHaveCount(0);
+    await testInfo.attach("scanner-block-failed-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 });

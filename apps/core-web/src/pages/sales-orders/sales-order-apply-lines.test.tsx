@@ -49,6 +49,25 @@ describe('applySalesOrderLines (AUT-3355)', () => {
     expect(items).toEqual(next)
     expect(after.slice(0, 3)).toEqual(before)
   })
+
+  it.each([
+    ['typed on', true, [3, 3]],
+    ['left alone', false, [0, 3]],
+  ])('selects a value that arrived in the focused field, not one the user %s before the next frame', async (_name, typed, selection) => {
+    const input = document.body.appendChild(document.createElement('input'))
+    input.value = '9'
+    input.focus()
+    apply(current, current)
+
+    // Either way the field shows another text before the frame; only typing raises an input event.
+    input.value = '9,,'
+    input.setSelectionRange(3, 3)
+    if (typed) input.dispatchEvent(new Event('input'))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual(selection)
+    input.remove()
+  })
 })
 
 describe('applySalesOrderLines and the cursor', () => {
