@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { openContactMore } from './utils/open-contact-more';
 
 /** Collects console errors, page errors and failed/4xx+ requests of the flow; ambient endpoints (sites, saved views, ...) have no backend in this suite, so only `inFlow` URLs count. */
 function collectFlowProblems(page: Page, inFlow: (url: string) => boolean): string[] {
@@ -199,6 +200,7 @@ test.describe("Custom fields (AUT-1043)", () => {
       });
 
       await page.goto("/customers/cust-1");
+      await openContactMore(page);
       const section = page.getByTestId("custom-fields-section-customer");
       const input = section.getByRole("textbox", { name: "Leasing-Ende" });
       await input.fill("31.02.2027");
