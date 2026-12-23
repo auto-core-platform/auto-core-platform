@@ -187,6 +187,11 @@ const DEFINITIONS = [
     'Mahneinstellungen ändern',
     'Edit dunning settings',
   ],
+  [
+    'finance.lock_date.advance',
+    'Periode sperren (Sperrdatum vorsetzen)',
+    'Close period (move lock date forward)',
+  ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
     'finance.revenue_group.create',

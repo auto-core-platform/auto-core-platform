@@ -24,6 +24,7 @@ const labor = (
   quantity: new Prisma.Decimal(quantity),
   package_version_id: null,
   unit_price: new Prisma.Decimal(unitPrice),
+  tax_rate: null,
   part_execution_status: null,
 });
 
@@ -81,6 +82,7 @@ describe('workshop estimate lines', () => {
     const base = {
       type: WorkshopLineItemType.LABOR,
       item_no: 'L',
+      tax_rate: null,
       part_execution_status: null,
       package_version_id: null,
       unit_price: new Prisma.Decimal(100),
@@ -89,7 +91,12 @@ describe('workshop estimate lines', () => {
       {
         cost_bearer: CostBearer.CUSTOMER,
         line_items: [
-          { ...base, id: 'own', description: 'own', quantity: new Prisma.Decimal(1) },
+          {
+            ...base,
+            id: 'own',
+            description: 'own',
+            quantity: new Prisma.Decimal(1),
+          },
           {
             ...base,
             id: 'war',
@@ -117,7 +124,9 @@ describe('workshop estimate lines', () => {
     ]);
     expect(lines.map((line) => line.id)).toEqual(['own', 'good']);
     // The customer share of 2 x 100 is 100 (split by amount, as on the invoice).
-    expect(lines[1].quantity.mul(lines[1].unit_price).toFixed(2)).toBe('100.00');
+    expect(lines[1].quantity.mul(lines[1].unit_price).toFixed(2)).toBe(
+      '100.00',
+    );
   });
 
   it('rounds the line tax half-up to cents', () => {
@@ -141,7 +150,9 @@ describe('workshop estimate lines', () => {
       total_net: '230.00',
       total_tax: '46.00',
       total_gross: '276.00',
-      tax_breakdown: [{ rate: '20.00', net: '230.00', tax: '46.00', gross: '276.00' }],
+      tax_breakdown: [
+        { rate: '20.00', net: '230.00', tax: '46.00', gross: '276.00' },
+      ],
     });
   });
 

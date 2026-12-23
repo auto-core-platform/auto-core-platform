@@ -2,8 +2,10 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import workshopEn from '../../../locales/en/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
@@ -279,7 +281,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     // Leaving while another widget still loads cancels its read.
     await expect.poll(requests.storedWidgetsServed).toBe(true)
     await grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }).click()
-    await expect(page).toHaveURL(/\/workshop\/orders\?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today/)
+    await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=today/)
+    await expect(page.getByTestId('workshop-order-quick-filter-today')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('WA-1')).toBeVisible()
     await expect(page.getByText('WA-2')).toBeVisible()
     await expect(page.getByText('WA-3')).toHaveCount(0)
@@ -721,6 +724,183 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(dialog.getByRole('button', { name: 'Ausgangsrechnungen' })).toHaveCount(0)
       await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
       expect(problems).toEqual([])
+    })
+  })
+
+  test.describe('AUT-2869: a widget click says which filter the list shows', () => {
+    const chips = workshopDe.orders.list.quickFilters
+    const marksDe = workshopDe.orders.list.filterMarks
+    const mark = (page: Page, field: string) => page.getByTestId(`workshop-order-filter-mark-${field}`)
+    const orderChip = (page: Page, key: string) => page.getByTestId(`workshop-order-quick-filter-${key}`)
+    const widgetTitle = (page: Page, title: string) => page.locator('.dashboard-widgets-grid').getByRole('button', { name: title, exact: true })
+
+    /** First visit with the role defaults, clicked once every card has loaded (leaving earlier cancels reads). */
+    async function clickTemplate(page: Page, title: string) {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page)
+      // Header sums and count of the bill list, which `purchaseBillsOpen` opens.
+      await mockPurchaseInvoiceSummary(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/capped-count'), (route) => route.fulfill(json({ count: 0, isCapped: false })))
+      await page.goto('/dashboard')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      await widgetTitle(page, title).click()
+      return problems
+    }
+
+    const TEMPLATE_CHIPS = [
+      { name: 'workshopToday', title: TEMPLATES.workshopToday, chip: 'workshop-order-quick-filter-today' },
+      { name: 'workshopReady', title: TEMPLATES.workshopReady, chip: 'workshop-order-quick-filter-pickup' },
+      { name: 'invoicesOverdue', title: TEMPLATES.invoicesOverdue, chip: 'invoice-quick-filter-overdue' },
+      { name: 'invoicesOpen', title: TEMPLATES.invoicesOpen, chip: 'invoice-quick-filter-open' },
+      { name: 'purchaseBillsOpen', title: TEMPLATES.purchaseBillsOpen, chip: 'status-quick-filter-POSTED' },
+    ]
+    for (const { name, title, chip } of TEMPLATE_CHIPS) {
+      test(`template ${name} presses its chip`, async ({ page }, testInfo) => {
+        const problems = await clickTemplate(page, title)
+        await expect(page.getByTestId(chip)).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+        await attach(page, testInfo, `aut-2869-template-${name}-chip-de-1280`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('template workshopByStatus names its four open statuses as a removable mark', async ({ page }, testInfo) => {
+      const problems = await clickTemplate(page, TEMPLATES.workshopByStatus)
+      // Its statuses (AUT-2863) are those of no chip: "open" leaves out the completed orders.
+      const statuses = mark(page, 'statuses')
+      await expect(statuses).toHaveText(marksDe.status.replace('{{value}}', 'Geplant, Annahme, In Bearbeitung, Abgeschlossen'))
+      await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'false')
+      await attach(page, testInfo, 'aut-2869-template-workshopByStatus-mark-de-1280')
+      await statuses.click()
+      await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+      expect(problems).toEqual([])
+    })
+
+    test('the "Abgeschlossen" row of Aufträge nach Status presses "done, not invoiced"', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page)
+      await page.goto('/dashboard')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      await page.locator('.dashboard-widgets-grid').getByRole('link', { name: /^Abgeschlossen \d+$/ }).click()
+      await expect(orderChip(page, 'ready')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+      await attach(page, testInfo, 'aut-2869-row-completed-chip-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    test('template gewaehrleistungDue opens the list on its 30 day window', async ({ page }, testInfo) => {
+      const problems = await clickTemplate(page, TEMPLATES.gewaehrleistungDue)
+      await expect(page.getByRole('combobox', { name: /Zeitraum/ })).toHaveValue('30')
+      await attach(page, testInfo, 'aut-2869-template-gewaehrleistungDue-window-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    for (const width of [1280, 375]) {
+      test(`template workshopOverdue names its filters as removable marks at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 800 })
+        const problems = await clickTemplate(page, TEMPLATES.workshopOverdue)
+        await expect(mark(page, 'statuses')).toHaveText(marksDe.status.replace('{{value}}', chips.open))
+        const before = mark(page, 'scheduled_before')
+        await expect(before).toHaveText(marksDe.scheduledBefore.replace('{{value}}', marksDe.today))
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'false')
+        if (width < 768) await expectTouchTarget(before)
+        await expect(page.getByText('WA-4').first()).toBeVisible()
+        await expect(page.getByText('WA-1')).toHaveCount(0)
+        await attach(page, testInfo, `aut-2869-overdue-marks-de-${width}`)
+
+        await before.click()
+        await expect(page).not.toHaveURL(/filter_scheduled_before/)
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+        await expect(page.getByText('WA-1').first()).toBeVisible()
+        await attach(page, testInfo, `aut-2869-overdue-mark-removed-de-${width}`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    // A donut of all orders under an own name: it stays a pie, while the role default is a bar list (AUT-2863).
+    const donut = {
+      id: 'donut', name: 'Alle Aufträge je Status', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+      href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-10-01T00:00:00.000Z',
+    }
+    /** One status only, so the donut has exactly the segment under test. */
+    const ordersIn = (status: string) => [{ ...createMockWorkshopOrder({ id: 's1', order_number: 'WA-9', status }), scheduled_start_at: atVienna(-1, 9) }]
+
+    async function clickSegment(page: Page, status: string) {
+      const requests = await mockDashboard(page, { orders: ordersIn(status), store: { defaultsOffered: true, widgets: [donut] } })
+      await page.goto('/dashboard')
+      await widgetsLoaded(page)
+      await page.locator('.recharts-pie-sector').first().click()
+      return requests
+    }
+
+    for (const locale of [
+      { language: 'de', marks: marksDe, status: 'Verrechnet' },
+      { language: 'en', marks: workshopEn.orders.list.filterMarks, status: 'Invoiced' },
+    ]) {
+      test(`an INVOICED donut segment shows a removable status mark (${locale.language})`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale.language)
+        await clickSegment(page, 'INVOICED')
+        const statusMark = mark(page, 'status')
+        await expect(statusMark).toHaveText(locale.marks.status.replace('{{value}}', locale.status))
+        await expect(page.getByText('WA-9').first()).toBeVisible()
+        await attach(page, testInfo, `aut-2869-segment-invoiced-mark-${locale.language}-1280`)
+        await statusMark.click()
+        await expect(page).not.toHaveURL(/filter_status/)
+        await expect(statusMark).toHaveCount(0)
+        await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('a COMPLETED donut segment presses "done, not invoiced" instead of a mark', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await clickSegment(page, 'COMPLETED')
+      await expect(orderChip(page, 'ready')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+      await attach(page, testInfo, 'aut-2869-segment-completed-chip-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    const STORED = [
+      { name: 'Zu verrechnen', href: '/workshop/orders?filter_statuses=COMPLETED', chip: 'ready', shot: 'completed' },
+      {
+        name: 'Heute in der Halle',
+        href: '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow',
+        chip: 'today',
+        shot: 'today',
+      },
+    ]
+    for (const stored of STORED) {
+      test(`a stored filter_statuses widget (${stored.shot}) still loads and presses its chip`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        const widget = { ...storedReadyWidget, name: stored.name, href: stored.href }
+        const { list } = await mockDashboard(page, { store: { defaultsOffered: true, widgets: [widget] } })
+        await page.goto('/dashboard')
+        await widgetsLoaded(page)
+        await widgetTitle(page, stored.name).click()
+        await expect(orderChip(page, stored.chip)).toHaveAttribute('aria-pressed', 'true')
+        expect(list.at(-1)?.searchParams.get('statuses')).toBe(new URL(stored.href, 'http://localhost').searchParams.get('filter_statuses'))
+        await attach(page, testInfo, `aut-2869-stored-${stored.shot}-chip-de-1280`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('a mark stays next to the empty state and next to the list error', async ({ page }, testInfo) => {
+      const requests = await mockDashboard(page, { orders: [] })
+      await page.goto('/workshop/orders?filter_status=CANCELLED')
+      await expect(mark(page, 'status')).toBeVisible()
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible()
+      await attach(page, testInfo, 'aut-2869-mark-empty-list-de-1280')
+
+      requests.failList = true
+      await page.reload()
+      await expect(mark(page, 'status')).toBeVisible()
+      await expect(page.getByRole('alert').first()).toBeVisible()
+      await attach(page, testInfo, 'aut-2869-mark-list-error-de-1280')
     })
   })
 })

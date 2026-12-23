@@ -1,8 +1,11 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { CPU_SLOWDOWN } from './utils/cpu-slowdown'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const SIMULATED_API_RTT_MS = 80
+/** Computing time of the page only, so it grows with the slower CPU of the burn-in. */
+const MAX_RESPONSE_TO_PAINT_MS = 1_000 * CPU_SLOWDOWN
 
 type RouteTimingResult = {
   route: string
@@ -352,7 +355,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
     expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
-    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
+    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(MAX_RESPONSE_TO_PAINT_MS)
     expect(purchaseOrders.readyMs).toBeLessThan(10_000)
   })
 
@@ -368,7 +371,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       { purchaseOrderDelayMs: 250 },
     )
     expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
-    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
+    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(MAX_RESPONSE_TO_PAINT_MS)
   })
 
   test('records /workshop/tyre-storage hard-load timings without PageLoader after shell', async ({ page }, testInfo) => {

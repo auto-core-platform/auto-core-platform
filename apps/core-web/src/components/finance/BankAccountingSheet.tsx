@@ -213,7 +213,7 @@ export function BankAccountingButton({
   if (!enabled) return null
   const followUpCount = summary?.followUpCount ?? 0
   return (
-    <Button variant="outline" className="max-sm:min-h-11" data-action-id={ENTITY_ACTION_IDS.bankAccountingOpen} onClick={onOpen}>
+    <Button variant="outline" className="max-lg:min-h-11" data-action-id={ENTITY_ACTION_IDS.bankAccountingOpen} onClick={onOpen}>
       <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden="true" />
       {t('bankReconciliation.accounting.open')}
       {followUpCount > 0 ? (

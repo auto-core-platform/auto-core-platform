@@ -33,7 +33,7 @@ Der Menüpunkt **Bankabgleich** erscheint in der Seitenleiste unter **Finanzen**
   </Step>
 </Steps>
 
-Im Dialog **Andere Rechnung suchen** setzen Sie **Betrag (€)** kleiner als den Umsatz, um eine Überweisung auf mehrere Rechnungen zu teilen. Der Toast lautet **Rechnung … zugeordnet. Rest …**. Die Schaltfläche **Buchhaltung** öffnet **Abgleich exportieren** (je Rechtsträger, jeder neue Eintrag genau einmal) und **Nacharbeit** für Umsätze mit Rest. **Als erledigt markieren** verlangt eine **Notiz**.
+Im Dialog **Andere Rechnung suchen** setzen Sie **Betrag (€)** kleiner als den Umsatz, um eine Überweisung auf mehrere Rechnungen zu teilen. Der Toast lautet **Rechnung … zugeordnet. Rest …**. Die Schaltfläche **Buchhaltung** öffnet **Abgleich exportieren** (je Rechtsträger, jeder neue Eintrag genau einmal; von Hand erfasste Überweisungen stehen als **Manuell** in derselben Datei, ein **Storno** hat einen Betrag mit Minus) und **Nacharbeit** für Umsätze mit Rest. **Als erledigt markieren** verlangt eine **Notiz**.
 
 Filter über der Liste: **Offen**, **Zugeordnet**, **Ignoriert**. **Weitere Umsätze laden** holt die nächste Seite. Leere Listen heißen **Keine offenen Bankumsätze**, **Keine zugeordneten Bankumsätze** oder **Keine ignorierten Bankumsätze**.
 
@@ -43,7 +43,7 @@ Filter über der Liste: **Offen**, **Zugeordnet**, **Ignoriert**. **Weitere Ums�
 
 <AccordionGroup>
   <Accordion title="Tastatur">
-    Mit eingeschalteten **Einzeltasten-Kürzeln** im Profil zeigt die Fußzeile: **↑/↓ Umsatz wählen**, **1–3 Vorschlag**, **Enter Bestätigen**, **I Ignorieren**. In einem Eingabefeld greifen die Buchstaben nicht. **Strg+K** listet **Bankabgleich**, sobald die Funktion für den Mandanten aktiv ist. Schwache Vorschläge sind **Prüfen** oder **Schwach**. **Enter** bestätigt sie nicht; der Hinweis lautet **Schwacher Vorschlag: Taste 1–3 wählen, dann Enter**. **Andere Rechnung suchen** sucht eine ausgestellte Rechnung von Hand. Eine Zuordnung ändert den Rechnungsstatus nicht; **Offen** in [Offene Posten](/workflows/receivables) zeigt den Rest.
+    Mit eingeschalteten **Einzeltasten-Kürzeln** im Profil zeigt die Fußzeile: **↑/↓ Umsatz wählen**, **1–3 Vorschlag**, **Enter Bestätigen**, **I Ignorieren**. In einem Eingabefeld greifen die Buchstaben nicht. **Strg+K** listet **Bankabgleich**, sobald die Funktion für den Mandanten aktiv ist. Schwache Vorschläge sind **Prüfen** oder **Schwach**. **Enter** bestätigt sie nicht; der Hinweis lautet **Schwacher Vorschlag: Taste 1–3 wählen, dann Enter**. Passen mehrere Rechnungen gleich gut, ist keine vorausgewählt und **Enter** bucht nichts; unter **Bestätigen** steht etwa **2 Rechnungen passen gleich gut – bitte wählen**. Sie sind nach Fälligkeit sortiert, älteste zuerst. **Andere Rechnung suchen** sucht eine ausgestellte Rechnung von Hand. Eine Zuordnung ändert den Rechnungsstatus nicht; **Offen** in [Offene Posten](/workflows/receivables) zeigt den Rest.
   </Accordion>
   <Accordion title="Betrag und Konflikt">
     **Bestätigen** darf den offenen Rechnungsbetrag nicht überschreiten. Passt der Umsatz nicht mehr, erscheint **Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.** Ausgangsumsätze lassen sich nicht ignorieren; sie bleiben unter **Offen**.
