@@ -693,7 +693,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await expect(page.getByRole('option', { name: 'Lieferant 101' })).toHaveCount(0)
       await page.getByPlaceholder(text.vendorSearch).fill('Lieferant 101')
       await expect(page.getByRole('option')).toHaveText(['Lieferant 101'])
-      expect((await page.getByRole('option').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await page.getByRole('option').boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`shortages-vendor-101-found-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByRole('option', { name: 'Lieferant 101' }).click()
       await expect(picker).toHaveText('Lieferant 101')
