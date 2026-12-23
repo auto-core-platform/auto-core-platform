@@ -591,6 +591,27 @@ describe('McpSettingsReadService (AUT-457)', () => {
       );
     });
 
+    it('reads the year-less counter for a credit note prefix without {YYYY} (AUT-2948)', async () => {
+      const { service, prisma } = createService({});
+      (
+        prisma.legalEntityFinanceSettings.findFirst as jest.Mock
+      ).mockResolvedValue({
+        credit_note_prefix: 'GS/',
+      });
+
+      await service.getLegalEntity({});
+
+      expect(prisma.creditNoteSequence.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_A,
+            legal_entity_id: LEGAL_ENTITY_A,
+            year: 0,
+          },
+        }),
+      );
+    });
+
     it('reads only the number ranges, tax rates, and seller of its own tenant', async () => {
       const { service } = createService({
         tenantId: TENANT_B,

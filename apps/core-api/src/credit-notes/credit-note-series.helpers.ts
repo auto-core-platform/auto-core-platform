@@ -37,6 +37,26 @@ export function withNormalizedCreditNotePrefix<
       };
 }
 
+/**
+ * Rejects a save after which the entity's invoices and credit notes would share a prefix. The stored-row
+ * checks cannot see this when one request sets both.
+ */
+export function assertSeriesPrefixesDistinct(
+  current: { invoice_prefix: string; credit_note_prefix: string },
+  next: { invoicePrefix?: string; creditNotePrefix?: string },
+): void {
+  const invoice = next.invoicePrefix ?? current.invoice_prefix;
+  const creditNote = next.creditNotePrefix ?? current.credit_note_prefix;
+  const unchanged =
+    invoice === current.invoice_prefix &&
+    creditNote === current.credit_note_prefix;
+  if (unchanged || invoice !== creditNote) return;
+  throw new ConflictException({
+    code: CREDIT_NOTE_PREFIX_IN_USE_CODE,
+    message: 'Invoices and credit notes cannot use the same prefix.',
+  });
+}
+
 /** Counter year of a series: the calendar year for a `{YYYY}` prefix, else 0. */
 export function seriesYear(prefix: string, year: number): number {
   return prefix.includes('{YYYY}') ? year : 0;

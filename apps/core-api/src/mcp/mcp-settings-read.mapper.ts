@@ -1,4 +1,5 @@
 import { DEFAULT_CREDIT_NOTE_PREFIX } from '../finance/legal-entity-finance-settings.helpers.js';
+import { seriesYear } from '../credit-notes/credit-note-series.helpers.js';
 import type { LegalEntityCountry } from '@prisma/client';
 import {
   buildRequiredSourceCategories,
@@ -260,16 +261,18 @@ export function toMcpNumberRanges(input: {
     next_number: next ?? null,
   });
   const finance = input.finance;
+  const creditNotePrefix = input.creditNotePrefix ?? DEFAULT_CREDIT_NOTE_PREFIX;
 
   return [
     yearly('invoice', 'RE-', input.calendarYear, input.invoice),
     {
       document: 'credit_note',
-      year: input.calendarYear,
-      prefix: resolvePrefixYear(
-        input.creditNotePrefix ?? DEFAULT_CREDIT_NOTE_PREFIX,
-        input.calendarYear,
-      ),
+      // A prefix without {YYYY} counts in one series across all years.
+      year:
+        seriesYear(creditNotePrefix, input.calendarYear) === 0
+          ? null
+          : input.calendarYear,
+      prefix: resolvePrefixYear(creditNotePrefix, input.calendarYear),
       next_number: (input.creditNote?.current ?? 0) + 1,
     },
     yearly(

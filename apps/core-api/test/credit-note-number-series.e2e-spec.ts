@@ -277,6 +277,24 @@ describe('AUT-2948 credit note number series per legal entity (e2e)', () => {
     }).expect(409);
     expect(invoiceSide.body.code).toBe('INVOICE_PREFIX_USED_BY_CREDIT_NOTES');
 
+    // One save with the same new prefix for both series: neither value is stored yet.
+    const both = await patchSettings(
+      { invoice_prefix: 'XY-{YYYY}-', credit_note_prefix: 'XY-{YYYY}-' },
+      suite.legalEntityId,
+    ).expect(409);
+    expect(both.body.code).toBe('CREDIT_NOTE_PREFIX_IN_USE');
+    await expect(
+      suite.prisma.legalEntityFinanceSettings.count({
+        where: {
+          tenant_id: suite.tenantId,
+          OR: [
+            { invoice_prefix: 'XY-{YYYY}-' },
+            { credit_note_prefix: 'XY-{YYYY}-' },
+          ],
+        },
+      }),
+    ).resolves.toBe(0);
+
     // The second company gave GS2- up; its issued numbers stay taken for the first one.
     const taken = await patchSettings(
       { credit_note_prefix: 'GS2-{YYYY}-' },

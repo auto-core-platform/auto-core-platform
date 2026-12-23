@@ -1,4 +1,5 @@
 import {
+  assertSeriesPrefixesDistinct,
   assertCreditNotePrefixFree,
   assertCreditNoteSeriesFree,
   nextCreditNoteNumber,
@@ -410,6 +411,7 @@ async function updateEntitySettings(
     current.lock_date,
     input.lockDate,
   );
+  assertSeriesPrefixesDistinct(current, input);
   if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
     await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);
   }

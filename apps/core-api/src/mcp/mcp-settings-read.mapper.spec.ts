@@ -349,6 +349,25 @@ describe('toMcpNumberRanges', () => {
     });
   });
 
+  it('reports no year for a credit note prefix without {YYYY} (AUT-2948)', () => {
+    const creditNote = toMcpNumberRanges({
+      calendarYear: 2026,
+      estimateYear: 2026,
+      invoice: null,
+      creditNote: null,
+      creditNotePrefix: 'GS/',
+      workshopEstimate: null,
+      finance: null,
+    }).find((range) => range.document === 'credit_note');
+
+    expect(creditNote).toEqual({
+      document: 'credit_note',
+      year: null,
+      prefix: 'GS/',
+      next_number: 1,
+    });
+  });
+
   it('starts a sequence that has no row at 1', () => {
     const invoice = toMcpNumberRanges({
       calendarYear: 2026,
