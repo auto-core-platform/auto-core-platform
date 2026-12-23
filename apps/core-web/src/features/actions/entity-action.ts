@@ -347,6 +347,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockReportsBucketMissingDate: 'vehicleStockReports.bucketMissingDate',
   vehiclePurchaseBack: 'vehiclePurchase.back',
   vehiclePurchaseReceive: 'vehiclePurchase.receive',
+  vehiclePurchaseReverse: 'vehiclePurchase.reverse',
   vehicleSaleBack: 'vehicleSale.back',
   vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
   vehicleSaleFinalize: 'vehicleSale.finalize',

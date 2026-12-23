@@ -4969,6 +4969,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
