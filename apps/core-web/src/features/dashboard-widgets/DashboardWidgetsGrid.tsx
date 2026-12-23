@@ -49,12 +49,16 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
-/** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
-function useWidgetRows(widget: DashboardWidget) {
-  // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
+/** "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself. */
+function useWidgetRequest(href: string) {
   const siteDay = useSiteDay()
   const activeSiteId = useAuthSession().data?.activeSiteId ?? null
-  const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay, activeSiteId), [widget.href, siteDay, activeSiteId])
+  return useMemo(() => resolveWidgetRequest(href, siteDay, activeSiteId), [href, siteDay, activeSiteId])
+}
+
+/** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
+function useWidgetRows(widget: DashboardWidget) {
+  const request = useWidgetRequest(widget.href)
   const select = useCallback(
     (result: WidgetRowsResult): WidgetData => ({
       rows: filterWidgetRows(result.rows, request),
