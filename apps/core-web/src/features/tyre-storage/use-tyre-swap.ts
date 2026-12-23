@@ -23,6 +23,8 @@ import {
   type SwapDraft,
 } from './tyre-swap-model'
 
+type Measurement = components['schemas']['CreateTyreMeasurementDto']
+
 export type SwapOrder = {
   id: string
   customerId: string
@@ -75,31 +77,25 @@ function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDr
   return { bin, incoming, warning, feeCents, billFee }
 }
 
-export function useTyreSwap(order: SwapOrder, onClose: () => void) {
+type BookingInput = {
+  order: SwapOrder
+  draft: SwapDraft
+  checks: ReturnType<typeof useSwapChecks>
+  blockedReason: string | null
+  onClose: () => void
+}
+
+/** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
+function useSwapBooking({ order, draft, checks, blockedReason, onClose }: BookingInput) {
   const { t } = useTranslation(['inventory'])
-  const sets = useTyreSetsByVehicle(order.vehicleId).data?.data ?? []
-  const racks = (useLocations().data ?? []).filter((loc) => loc.type === 'customer_storage')
-  const [draft, setDraft] = useState(() => initialDraft(order))
-  const [labelEdited, setLabelEdited] = useState(false)
   const [checkedOut, setCheckedOut] = useState(false)
   const action = useTyreSetAction()
   const create = useCreateTyreSet()
   const idempotencyKey = useRef(newIdempotencyKey())
-  const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
-  usePrefill(sets, draft, patch)
-  const checks = useSwapChecks(order, sets, draft)
-
-  const suggested = draft.season ? suggestLabel(t(`inventory:${seasonLabelKey(draft.season)}`), order.plate) : ''
-  useEffect(() => {
-    if (!labelEdited && suggested !== draft.label) setDraft((current) => ({ ...current, label: suggested }))
-  }, [labelEdited, suggested, draft.label])
-
-  const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
   const pending = action.isPending || create.isPending
-  const blockedReason = swapBlockedReason(draft, checks.bin)
+  const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
 
-  /** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
-  const book = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
+  const run = async (measurement?: Measurement) => {
     if (pending || blockedReason) return
     if (!checkedOut) {
       const note = outboundWarningNote(checks.warning, '', t)
@@ -120,17 +116,41 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const failed = (error: unknown) => toast.error(getErrorMessage(error, t('inventory:tyreStorage.swap.failed')))
 
   return {
-    ...checks, draft, patch, sets, racks, pending, checkedOut, blockedReason,
+    pending,
+    checkedOut,
     /** Throws, so the measurement form can mark the refused field. */
-    book: async (measurement: components['schemas']['CreateTyreMeasurementDto']) => {
+    book: async (measurement: Measurement) => {
       try {
-        await book(measurement)
+        await run(measurement)
       } catch (error: unknown) {
         failed(error)
         throw error
       }
     },
-    submit: () => book().catch(failed),
+    submit: () => run().catch(failed),
+  }
+}
+
+export function useTyreSwap(order: SwapOrder, onClose: () => void) {
+  const { t } = useTranslation('inventory')
+  const sets = useTyreSetsByVehicle(order.vehicleId).data?.data ?? []
+  const racks = (useLocations().data ?? []).filter((loc) => loc.type === 'customer_storage')
+  const [draft, setDraft] = useState(() => initialDraft(order))
+  const [labelEdited, setLabelEdited] = useState(false)
+  const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
+  usePrefill(sets, draft, patch)
+  const checks = useSwapChecks(order, sets, draft)
+
+  const suggested = draft.season ? suggestLabel(t(seasonLabelKey(draft.season)), order.plate) : ''
+  useEffect(() => {
+    if (!labelEdited && suggested !== draft.label) setDraft((current) => ({ ...current, label: suggested }))
+  }, [labelEdited, suggested, draft.label])
+
+  const blockedReason = swapBlockedReason(draft, checks.bin)
+  const booking = useSwapBooking({ order, draft, checks, blockedReason, onClose })
+
+  return {
+    ...checks, ...booking, draft, patch, sets, racks, blockedReason,
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
 }
