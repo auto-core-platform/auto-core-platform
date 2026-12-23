@@ -30,16 +30,41 @@ const ORDER_ROWS = [
   { ...createMockWorkshopOrder({ id: 'o4', order_number: 'WA-4', status: 'SCHEDULED' }), scheduled_start_at: atVienna(-2, 9) },
 ]
 
-/** Server-side filter of the order API: statuses and a half-open range on the scheduled start. */
-function filterOrders(rows: typeof ORDER_ROWS, params: URLSearchParams) {
+/** AUT-2860: the counter cases, apart from the four rows above so their numbers stay. */
+const COUNTER_ROWS = [
+  { ...createMockWorkshopOrder({ id: 'c1', order_number: 'WA-11', status: 'COMPLETED' }), pickup_promised_at: atVienna(0, 16) },
+  { ...createMockWorkshopOrder({ id: 'c2', order_number: 'WA-12', status: 'IN_PROGRESS' }), pickup_promised_at: atVienna(0, 17) },
+  { ...createMockWorkshopOrder({ id: 'c3', order_number: 'WA-13', status: 'COMPLETED' }), pickup_promised_at: atVienna(0, 8), vehicle_handed_over_at: atVienna(0, 9) },
+  { ...createMockWorkshopOrder({ id: 'c4', order_number: 'WA-14', status: 'SCHEDULED' }), pickup_promised_at: atVienna(1, 9), estimate_state: 'PENDING' },
+  { ...createMockWorkshopOrder({ id: 'c5', order_number: 'WA-15', status: 'IN_PROGRESS' }), tasks: [{ status: 'WAITING_PARTS' }] },
+]
+
+type MockOrder = (typeof ORDER_ROWS)[number] & {
+  pickup_promised_at?: string
+  vehicle_handed_over_at?: string
+  estimate_state?: string
+  tasks?: Array<{ status: string }>
+}
+
+/** Server-side filter of the order API: statuses, half-open ranges, KVA state and waiting tasks. */
+function filterOrders(rows: MockOrder[], params: URLSearchParams) {
   const statuses = params.get('statuses')?.split(',')
   const from = params.get('scheduledFrom')
   const before = params.get('scheduledBefore')
+  const inRange = (value: string | undefined, gte: string | null, lt: string | null) =>
+    (!gte && !lt) || (value !== undefined && (!gte || value >= gte) && (!lt || value < lt))
+  const pickupFrom = params.get('pickupFrom')
+  const pickupBefore = params.get('pickupBefore')
+  const estimates = params.get('estimateStates')
+  const waiting = params.get('waitingTasks') === 'true'
   return rows.filter(
     (row) =>
       (!statuses || statuses.includes(row.status)) &&
-      (!from || row.scheduled_start_at >= from) &&
-      (!before || row.scheduled_start_at < before),
+      inRange(row.scheduled_start_at, from, before) &&
+      inRange(row.pickup_promised_at, pickupFrom, pickupBefore) &&
+      (!(pickupFrom || pickupBefore) || !row.vehicle_handed_over_at) &&
+      (!estimates || estimates.split(',').includes(row.estimate_state ?? '')) &&
+      (!waiting || Boolean(row.tasks?.some((task) => task.status.startsWith('WAITING_')))),
   )
 }
 
@@ -179,7 +204,7 @@ function filterInvoices(rows: typeof INVOICE_ROWS, params: URLSearchParams) {
   return rows
 }
 
-async function mockDashboard(page: Page, { role, permissions, invoices = [], store }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1] } = {}) {
+async function mockDashboard(page: Page, { role, permissions, invoices = [], store, orders = ORDER_ROWS }: { role?: string; permissions?: string[]; invoices?: typeof INVOICE_ROWS; store?: Parameters<typeof mockWidgetStore>[1]; orders?: MockOrder[] } = {}) {
   if (role) await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
   if (permissions) await page.addInitScript((value) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(value)), permissions)
   await mockDashboardRest(page)
@@ -189,10 +214,10 @@ async function mockDashboard(page: Page, { role, permissions, invoices = [], sto
   // The filtered order list prefetches the detail of a row on hover/intent; unmocked it answers 502 and fails `problems`.
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/[^/?]+(\?.*)?$/), (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()
-    const row = ORDER_ROWS.find((order) => order.id === id)
+    const row = orders.find((order) => order.id === id)
     return route.fulfill(row ? json(row) : { status: 404, contentType: 'application/json', body: '{}' })
   })
-  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
+  const orderRequests = await mockCursorList(page, { path: '/api/workshop/orders', rows: orders, filterRows: filterOrders })
   return Object.assign(orderRequests, { invoiceRequests, defaultsCalls, storedWidgetsServed })
 }
 
@@ -245,9 +270,9 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
     await expect.poll(() => defaultsCalls.length).toBe(1)
     await expect.poll(storedWidgetsServed).toBe(true)
-    expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(defaultsCalls[0].widgets.map((widget) => widget.name).slice(0, 3)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday'])
     // The refetch shows the server order, not the order the requests happened to finish in.
-    expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopOverdue])
+    expect((await grid.locator('h2').allTextContents()).slice(0, 3)).toEqual([TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopPickupToday])
     // The first row must be readable: its three titles are the scenario's end state.
     await grid.locator('h2').first().scrollIntoViewIfNeeded()
     await expect(grid.locator('h2').nth(2)).toBeInViewport()
@@ -342,6 +367,86 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
       await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
       await attach(page, testInfo, 'dashboard-cmdk-add-widget-de-desktop')
+    })
+  })
+
+  test.describe('AUT-2860: counter widgets of a SALES user', () => {
+    const counter = [
+      { key: 'workshopPickupToday', numbers: ['WA-11', 'WA-12'], absent: ['WA-13', 'WA-14'], url: /filter_pickup_from=today&filter_pickup_before=tomorrow/, shot: 'pickup-today' },
+      { key: 'workshopEstimatePending', numbers: ['WA-14'], absent: ['WA-12', 'WA-15'], url: /filter_estimate_state=PENDING/, shot: 'estimate-pending' },
+      { key: 'workshopWaiting', numbers: ['WA-15'], absent: ['WA-12', 'WA-14'], url: /filter_status=waiting/, shot: 'waiting' },
+    ] as const
+
+    for (const width of [1280, 375]) {
+      test(`first visit shows the six counter widgets and no supplier bills at ${width}px`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        await page.setViewportSize({ width, height: 800 })
+        const { defaultsCalls, storedWidgetsServed } = await mockDashboard(page, { role: 'SALES', orders: COUNTER_ROWS })
+        await page.goto('/dashboard')
+
+        const grid = page.locator('.dashboard-widgets-grid')
+        await expect.poll(storedWidgetsServed).toBe(true)
+        const six = [TEMPLATES.workshopToday, TEMPLATES.workshopReady, TEMPLATES.workshopPickupToday, TEMPLATES.workshopEstimatePending, TEMPLATES.workshopWaiting, TEMPLATES.workshopOverdue]
+        await expect.poll(async () => (await grid.locator('h2').allTextContents()).slice(0, 6)).toEqual(six)
+        await expect(grid.getByRole('button', { name: TEMPLATES.purchaseBillsOpen, exact: true })).toHaveCount(0)
+        expect(defaultsCalls[0].widgets.map((widget) => widget.name)).not.toContain('purchaseBillsOpen')
+        const pickup = grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true })
+        await expectTouchTarget(pickup)
+        await pickup.scrollIntoViewIfNeeded()
+        await attach(page, testInfo, `dashboard-sales-counter-widgets-de-${width}`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    for (const { key, numbers, absent, url, shot } of counter) {
+      test(`${key}: the number matches the list it opens with one click`, async ({ page }, testInfo) => {
+        const problems = trackProblems(page)
+        const { storedWidgetsServed } = await mockDashboard(page, { role: 'SALES', orders: COUNTER_ROWS })
+        await page.goto('/dashboard')
+
+        const grid = page.locator('.dashboard-widgets-grid')
+        const title = grid.getByRole('button', { name: TEMPLATES[key], exact: true })
+        const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES[key], exact: true }) })
+        await expect.poll(storedWidgetsServed).toBe(true)
+        await expect(card.getByText(String(numbers.length), { exact: true })).toBeVisible()
+        await title.click()
+        await expect(page).toHaveURL(url)
+        for (const number of numbers) await expect(page.getByText(number, { exact: true })).toBeVisible()
+        for (const number of absent) await expect(page.getByText(number, { exact: true })).toHaveCount(0)
+        await attach(page, testInfo, `dashboard-sales-${shot}-list-de-desktop`)
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('no counter cases: the new widgets show a real zero', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const { storedWidgetsServed } = await mockDashboard(page, { role: 'SALES', orders: [] })
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      await expect.poll(storedWidgetsServed).toBe(true)
+      for (const { key } of counter) {
+        const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES[key], exact: true }) })
+        await expect(card.getByText('0', { exact: true })).toBeVisible()
+      }
+      await grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true }).scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-sales-counter-zero-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('a saved, customised dashboard stays unchanged', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const own = { id: 'own', name: 'Mein Widget', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', createdAt: '2026-10-01T00:00:00.000Z' }
+      const { defaultsCalls } = await mockDashboard(page, { role: 'SALES', orders: COUNTER_ROWS, store: { defaultsOffered: true, widgets: [own] } })
+      await page.goto('/dashboard')
+
+      await widgetsLoaded(page)
+      const grid = page.locator('.dashboard-widgets-grid')
+      await expect(grid.locator('h2')).toHaveText(['Mein Widget'])
+      expect(defaultsCalls).toHaveLength(0)
+      await grid.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-sales-custom-unchanged-de-desktop')
+      expect(problems).toEqual([])
     })
   })
 

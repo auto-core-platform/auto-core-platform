@@ -1,7 +1,7 @@
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 import { resolveRelativeDay } from '@/lib/relative-day'
 
-/** Filters the order list API applies itself; `scheduled_*` accept `today` / `tomorrow` (dashboard links stay current). */
+/** Filters the order list API applies itself; `scheduled_*` and `pickup_*` accept `today` / `tomorrow` (dashboard links stay current). */
 export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   customer_id: 'customerId',
   vehicle_id: 'vehicleId',
@@ -10,15 +10,17 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   waiting_tasks: 'waitingTasks',
+  pickup_from: 'pickupFrom',
+  pickup_before: 'pickupBefore',
   match_exact_number: 'matchExactNumber',
 }
 
-/** The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that Vienna midnight. */
+/** The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna midnight. */
 export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, today?: string): DataTableQueryParams {
   return {
     ...queryParams,
     filters: queryParams.filters.map((filter) =>
-      filter.field.startsWith('scheduled_') ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter,
+      /^(scheduled|pickup)_/.test(filter.field) ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter,
     ),
   }
 }
@@ -60,7 +62,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'pickup_from', 'pickup_before', 'waiting_tasks']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))

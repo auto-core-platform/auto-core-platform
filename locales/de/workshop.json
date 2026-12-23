@@ -3574,6 +3574,9 @@
     "templates": {
       "workshopToday": "Heute geplant",
       "workshopReady": "Fertig zur Abholung",
+      "workshopPickupToday": "Abholung heute zugesagt",
+      "workshopEstimatePending": "KVA wartet auf Antwort",
+      "workshopWaiting": "Wartet (Teile/Kunde)",
       "workshopOverdue": "Überfällig",
       "workshopByStatus": "Aufträge nach Status",
       "invoicesOverdue": "Überfällige Rechnungen",

@@ -7,9 +7,9 @@ import { resolveWidgetRequest } from './data-source-registry'
 const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultWidgetsForAccess(access).map((widget) => widget.templateKey)
 
 describe('defaultWidgetsForAccess', () => {
-  it('WHEN a member may read and work workshop orders THEN the service advisor trio is put in, in order', () => {
+  it('WHEN a member may read and work workshop orders THEN the service advisor set is put in, in order', () => {
     const access = toAccess({ permissions: ['workshop.order.read', 'workshop.order.update'], uiProfile: 'STANDARD', permissionsVersion: 'v1' })
-    expect(keys(access)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(keys(access)).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
   })
 
   it('WHEN a member may read nothing THEN no default widget is put in (role matrix)', () => {
@@ -24,7 +24,6 @@ describe('defaultWidgetsForAccess', () => {
 
   it('WHEN the member is ACCOUNTING THEN finance widgets come, no workshop day widgets (role matrix)', () => {
     expect(keys(accessForRole('ACCOUNTING'))).toEqual(['invoicesOverdue', 'invoicesOpen', 'purchaseBillsOpen'])
-    expect(keys(accessForRole('SALES'))).toEqual(expect.arrayContaining(['workshopToday', 'workshopReady', 'workshopOverdue']))
     expect(keys(accessForRole('SALES'))).not.toContain('invoicesOverdue')
     expect(keys(accessForRole('TECH'))).toEqual([])
   })
@@ -36,8 +35,22 @@ describe('defaultWidgetsForAccess', () => {
     expect(offered(accessForRole('TECH'))).not.toContain('invoices')
   })
 
+  it('WHEN the member is SALES THEN the counter set comes without open supplier bills (AUT-2860)', () => {
+    expect(keys(accessForRole('SALES'))).toEqual([
+      'workshopToday',
+      'workshopReady',
+      'workshopPickupToday',
+      'workshopEstimatePending',
+      'workshopWaiting',
+      'workshopOverdue',
+      'workshopByStatus',
+      'gewaehrleistungDue',
+    ])
+    expect(keys(accessForRole('OWNER'))).toContain('purchaseBillsOpen')
+  })
+
   it('WHEN a member lacks the source permission THEN that widget is left out', () => {
-    const access = toAccess({ permissions: ['purchase.invoice.read'], uiProfile: 'STANDARD', permissionsVersion: 'v2' })
+    const access = toAccess({ permissions: ['purchase.invoice.read', 'purchase.invoice.pay'], uiProfile: 'STANDARD', permissionsVersion: 'v2' })
     expect(keys(access)).toEqual(['purchaseBillsOpen'])
   })
 
@@ -100,5 +113,34 @@ describe('workshop default widget requests', () => {
   it('WHEN the ready widget loads THEN it asks for completed orders', () => {
     const ready = workshopTemplates.find((template) => template.templateKey === 'workshopReady')
     expect(new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams.get('statuses')).toBe('COMPLETED')
+  })
+
+  const urlFor = (key: string, today: string) => {
+    const template = workshopTemplates.find((entry) => entry.templateKey === key)
+    const request = resolveWidgetRequest(template?.href ?? '', today)
+    expect(request?.queryParams.filters).toEqual([])
+    expect(request?.hasClientOnlyFilters).toBe(false)
+    expect(request?.unsupportedFilters).toEqual([])
+    return new URL(request?.apiUrl ?? '', 'http://localhost')
+  }
+
+  it('WHEN the pickup widget loads THEN the API gets the Vienna day as pickup range and no cancelled orders (AUT-2860)', () => {
+    const url = urlFor('workshopPickupToday', '2026-12-20')
+    expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED,INVOICED')
+    expect(url.searchParams.get('pickupFrom')).toBe('2026-12-19T23:00:00.000Z')
+    expect(url.searchParams.get('pickupBefore')).toBe('2026-12-20T23:00:00.000Z')
+    expect(url.searchParams.get('scheduledFrom')).toBeNull()
+  })
+
+  it('WHEN the estimate widget loads THEN only open orders with an unanswered estimate are asked for (AUT-2860)', () => {
+    const url = urlFor('workshopEstimatePending', '2026-12-20')
+    expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
+    expect(url.searchParams.get('estimateStates')).toBe('PENDING')
+  })
+
+  it('WHEN the waiting widget loads THEN the API gets the same filters as the list quick filter (AUT-2860)', () => {
+    const url = urlFor('workshopWaiting', '2026-12-20')
+    expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
+    expect(url.searchParams.get('waitingTasks')).toBe('true')
   })
 })
