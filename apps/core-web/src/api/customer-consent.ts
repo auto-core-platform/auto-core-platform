@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { customerKeys } from './customers'
-import { CUSTOMER_CONSENT_QUERY_ROOT } from './customer-consent-query-root'
 
 export type CommunicationPreferenceRow = {
   channel: string
@@ -39,7 +38,7 @@ export type CommunicationEventSummary = {
 }
 
 export const consentKeys = {
-  all: [CUSTOMER_CONSENT_QUERY_ROOT] as const,
+  all: ['customer-consent'] as const,
   preferencesCustomer: (customerId: string) =>
     ['customer-consent', 'preferences', customerId] as const,
   preferences: (customerId: string, controllerLegalEntityId?: string | null) =>

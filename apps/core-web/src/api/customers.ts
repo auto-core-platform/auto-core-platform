@@ -12,9 +12,6 @@ import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
-import { workshopKeys } from './workshop'
-import { estimateSignatureKeys } from './estimate-signature'
-import { CUSTOMER_CONSENT_QUERY_ROOT } from './customer-consent-query-root'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -204,12 +201,15 @@ const updateCustomerOptimistic = optimisticMutationOptions<unknown, UpdateCustom
     ],
 })
 
-/** Views outside the customer keys that carry the address or its confirmation (AUT-2834). */
-const emailConfirmationViews = () => [
-    [CUSTOMER_CONSENT_QUERY_ROOT], // privacy card: send link by e-mail
-    workshopKeys.details(), // "Fertigmelden"
-    workshopKeys.searches(), // planner: send appointment confirmation
-    estimateSignatureKeys.allOptions(), // estimate signature by e-mail
+/**
+ * Views outside the customer keys that show the address or its confirmation (AUT-2834). Written out here because
+ * importing their API modules would add them to the startup bundle; the hook's test checks them against the real keys.
+ */
+const EMAIL_CONFIRMATION_VIEW_ROOTS = [
+    ['customer-consent'], // privacy card: send link by e-mail
+    ['workshop', 'order'], // "Fertigmelden"
+    ['workshop', 'search'], // planner: send appointment confirmation
+    ['workshop', 'estimates', 'signature-options'], // estimate signature by e-mail
 ]
 
 export function useUpdateCustomer() {
@@ -234,7 +234,7 @@ export function useUpdateCustomer() {
             if ('email' in variables.data || 'contact_email_ok' in variables.data) {
                 return Promise.all([
                     refreshed,
-                    ...emailConfirmationViews().map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+                    ...EMAIL_CONFIRMATION_VIEW_ROOTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
                 ])
             }
         },

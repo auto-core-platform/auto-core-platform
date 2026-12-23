@@ -83,8 +83,7 @@ export const workshopKeys = {
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
-  searches: () => [...workshopKeys.all, 'search'] as const,
-  search: (query: string) => [...workshopKeys.searches(), query] as const,
+  search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
     from && to
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const

@@ -15,8 +15,7 @@ const SIGNATURE_API = '/api/signature-requests'
 /** Under the estimate keys, so a `signature_request` realtime event (it reloads the workshop family) refreshes them. */
 export const estimateSignatureKeys = {
   requests: (versionId: string) => [...workshopEstimateKeys.all, 'signature-requests', versionId] as const,
-  allOptions: () => [...workshopEstimateKeys.all, 'signature-options'] as const,
-  options: (versionId: string) => [...estimateSignatureKeys.allOptions(), versionId] as const,
+  options: (versionId: string) => [...workshopEstimateKeys.all, 'signature-options', versionId] as const,
   detail: (requestId: string) => [...workshopEstimateKeys.all, 'signature-detail', requestId] as const,
 }
 
