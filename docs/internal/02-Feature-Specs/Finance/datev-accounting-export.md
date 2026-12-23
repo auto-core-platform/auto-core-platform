@@ -107,7 +107,7 @@ Produce one EXTF administration header, the complete official column-name row an
 | Gegenkonto | Frozen revenue account |
 | BU-Schlüssel | Frozen explicit key when mapping uses manual tax handling; empty for approved automatic-tax account; never both mechanisms |
 | Belegdatum | Frozen document date in required DATEV representation, interpreted in header fiscal year |
-| Belegfeld 1 | This invoice/credit's own number |
+| Belegfeld 1 | This invoice/credit's own number, at most 36 characters of `A-Z a-z 0-9 $ & % * + - /` (umlauts transliterated, others `-`); a shortened number ends in a hash of the full number (`datev-belegfeld.ts`) |
 | Belegfeld 2 | Left empty in slice 1; do not misuse a due-date-sensitive field for original reference |
 | Buchungstext | Bounded deterministic document reference; credits include original invoice number; verbose labels remain in manifest |
 | Generalumkehr | Unset; credit polarity alone reverses posting; no double reversal |
