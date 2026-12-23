@@ -172,7 +172,8 @@ control, its size and the fix.
   dialogs and menus: `src/components/ui/touch-floor.guard.test.ts` keeps it that way. They need no height check anywhere.
 - Still check by hand, with `expect.poll(heightOf(...))`: other controls that show up only after an action (dialog, menu, expanded
   row), widths, checkbox and radio labels, and tablet sizes.
-- `phone-layout-exceptions.json` lists the known problems and the pages not visited. It may only get shorter.
+- `phone-layout-exceptions.json` lists the known problems and the pages not visited. It may only get shorter. An entry
+  cannot be renamed: when a listed control gets a new name, fix the control and remove the entry.
 
 **3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
 passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow

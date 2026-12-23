@@ -407,6 +407,7 @@ describe('Phone layout exceptions ratchet', () => {
     }
     const head = JSON.parse(readFileSync(resolve(repoRoot, file), 'utf8'))
     const result = checkA11yRouteExceptionsRatchet(phoneExceptionKeys(JSON.parse(baseRaw)), phoneExceptionKeys(head))
-    assert.equal(result.ok, true, result.message)
+    const hint = `${file} may only get shorter. Renaming an entry does not work, it counts as a new one. Fix the control or the page and remove the entry.`
+    assert.equal(result.ok, true, `${result.message}\n${hint}`)
   })
 })

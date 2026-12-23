@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { E2E_SHELL_API_DEFAULTS } from '../../vite-plugins/e2e-shell-api-defaults'
 import { elementsPastTheScreen, pageOverflow } from './phone-layout'
 
 /** What the central phone check (phone-layout.spec.ts) reads from one rendered page. */
@@ -67,21 +66,4 @@ export function without(list: readonly string[], other: readonly string[]): stri
     if (index >= 0) rest.splice(index, 1)
     return index < 0
   })
-}
-
-/**
- * Answers every /api request that no mock of the route answers, and returns the list of them. No request leaves the
- * browser, so the page never waits for the missing backend. Call it before all other mocks: later ones win.
- */
-export async function recordUnmockedApi(page: Page): Promise<string[]> {
-  const unmocked: string[] = []
-  await page.context().route(/^https?:\/\/[^/]+\/api\//, (route) => {
-    const { pathname } = new URL(route.request().url())
-    if (route.request().method() === 'GET' && Object.hasOwn(E2E_SHELL_API_DEFAULTS, pathname)) {
-      return route.fulfill({ json: E2E_SHELL_API_DEFAULTS[pathname] })
-    }
-    unmocked.push(`${route.request().method()} ${pathname}`)
-    return route.fulfill({ status: 404, json: { message: 'no mock' } })
-  })
-  return unmocked
 }
