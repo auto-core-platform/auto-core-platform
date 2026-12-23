@@ -9172,6 +9172,240 @@
         ]
       }
     },
+    "/api/finance/payment-journal": {
+      "get": {
+        "operationId": "PaymentJournalController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateBasis",
+            "required": false,
+            "in": "query",
+            "description": "Which date the period filters: day of recording (default) or value date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recorded",
+                "value"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, default today (Vienna).",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (inclusive), default today (Vienna).",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPaymentJournalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/payment-journal/summary": {
+      "get": {
+        "operationId": "PaymentJournalController_summary",
+        "parameters": [
+          {
+            "name": "dateBasis",
+            "required": false,
+            "in": "query",
+            "description": "Which date the period filters: day of recording (default) or value date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recorded",
+                "value"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, default today (Vienna).",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (inclusive), default today (Vienna).",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentJournalSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/payment-journal/export.csv": {
+      "get": {
+        "operationId": "PaymentJournalController_exportCsv",
+        "parameters": [
+          {
+            "name": "dateBasis",
+            "required": false,
+            "in": "query",
+            "description": "Which date the period filters: day of recording (default) or value date.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recorded",
+                "value"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, default today (Vienna).",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (inclusive), default today (Vienna).",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -49063,6 +49297,217 @@
           "totalCustomerCredit",
           "creditInvoiceCount",
           "buckets"
+        ]
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "CARD",
+          "BANK_TRANSFER",
+          "CREDIT_REFUND",
+          "CREDIT_OFFSET"
+        ]
+      },
+      "PaymentJournalRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique per row, also for reversal rows."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PAYMENT",
+              "REVERSAL"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "description": "Day of the chosen date basis."
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valueDate": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Signed decimal, e.g. \"-20.00\"."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "countsAsMoney": {
+            "type": "boolean",
+            "description": "False for credit offsets, which are not money received."
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "The payment of this row was reversed later."
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "userName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who recorded the payment."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "date",
+          "recordedAt",
+          "valueDate",
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "siteName",
+          "method",
+          "amount",
+          "currency",
+          "countsAsMoney",
+          "reversed",
+          "reference",
+          "receiptNumber",
+          "userName"
+        ]
+      },
+      "ListPaymentJournalResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentJournalRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "PaymentJournalTotalsDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "cash": {
+            "type": "string"
+          },
+          "card": {
+            "type": "string"
+          },
+          "bankTransfer": {
+            "type": "string"
+          },
+          "payout": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string",
+            "description": "Money received less payouts and reversals."
+          },
+          "offset": {
+            "type": "string",
+            "description": "Credit offsets, not part of the total."
+          }
+        },
+        "required": [
+          "currency",
+          "cash",
+          "card",
+          "bankTransfer",
+          "payout",
+          "total",
+          "offset"
+        ]
+      },
+      "PaymentJournalSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "PaymentJournalSummaryDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "entryCount": {
+            "type": "number"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentJournalTotalsDto"
+            }
+          },
+          "sites": {
+            "description": "Sites the caller may filter on.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentJournalSiteDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "entryCount",
+          "totals",
+          "sites"
         ]
       },
       "PreviewAccountingExportDto": {

@@ -790,6 +790,7 @@
     "PART_REQUEST_DESCRIPTION_TOO_LONG": "Beschreibung ist zu lang.",
     "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
     "PART_REQUEST_VALIDATION_FAILED": "Einige Felder sind ungültig.",
+    "PAYMENT_JOURNAL_TOO_LARGE": "Der Zeitraum enthält mehr als 50.000 Zahlungen. Bitte einen kürzeren Zeitraum wählen.",
     "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
     "PICKERL_CONSENT_BLOCKED": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
     "PICKERL_CONTACT_IN_FUTURE": "Der Kontaktzeitpunkt darf nicht in der Zukunft liegen.",

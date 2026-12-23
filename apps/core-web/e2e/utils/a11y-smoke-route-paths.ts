@@ -35,6 +35,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'legacy open items': '/finance/legacy-open-items',
   'receivables': '/finance/receivables',
   'payables': '/finance/payables',
+  'payment journal': '/finance/payment-journal',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
   'mechanic leave': '/mechanic/leave',

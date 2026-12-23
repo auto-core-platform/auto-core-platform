@@ -3308,6 +3308,10 @@
       "public": true,
       "params": []
     },
+    "PAYMENT_JOURNAL_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_57A_PREP": {
       "public": false,
       "params": []

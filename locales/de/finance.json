@@ -1637,6 +1637,58 @@
       "skonto": "Skonto bis {{date}}"
     }
   },
+  "paymentJournal": {
+    "title": "Zahlungsjournal",
+    "saveViewTitle": "Zahlungsjournal",
+    "export": "CSV exportieren",
+    "exportFailed": "CSV-Export fehlgeschlagen",
+    "summaryFailed": "Summen konnten nicht geladen werden",
+    "empty": "Heute keine Zahlungen",
+    "emptyFiltered": "Keine Zahlungen für diesen Filter",
+    "hintLabel": "So zählt das Journal",
+    "hint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "recordedAt": "Erfasst {{at}}",
+    "valueDate": "Wertstellung {{date}}",
+    "filters": {
+      "region": "Filter",
+      "from": "Von",
+      "to": "Bis",
+      "dateBasis": "Datumsart",
+      "recorded": "Erfassungsdatum",
+      "value": "Wertstellung",
+      "method": "Zahlungsart",
+      "allMethods": "Alle Zahlungsarten",
+      "site": "Standort",
+      "allSites": "Alle Standorte",
+      "reset": "Zurücksetzen"
+    },
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung",
+      "CREDIT_REFUND": "Auszahlung Guthaben",
+      "CREDIT_OFFSET": "Verrechnung Guthaben"
+    },
+    "totals": {
+      "region": "Summen",
+      "total": "Summe",
+      "offset": "Verrechnet: {{amount}} (nicht in der Summe)"
+    },
+    "columns": {
+      "date": "Datum",
+      "invoice": "Rechnung",
+      "customer": "Kunde",
+      "method": "Art",
+      "amount": "Betrag",
+      "reference": "Beleg / Referenz",
+      "user": "Benutzer"
+    },
+    "flags": {
+      "reversal": "Storno",
+      "reversed": "Storniert",
+      "notMoney": "Kein Geldeingang"
+    }
+  },
   "receivables": {
     "title": "Offene Posten",
     "asOf": "Stand {{date}}",

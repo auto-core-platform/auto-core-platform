@@ -10,6 +10,8 @@ import { DunningSettingsController } from './dunning/dunning-settings.controller
 import { DunningSettingsService } from './dunning/dunning-settings.service.js';
 import { DunningProposalController } from './dunning/proposal/dunning-proposal.controller.js';
 import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
+import { PaymentJournalController } from './payment-journal/payment-journal.controller.js';
+import { PaymentJournalService } from './payment-journal/payment-journal.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
 
 @Global()
@@ -20,6 +22,7 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
     DunningSettingsController,
     DunningProposalController,
     ReceivablesController,
+    PaymentJournalController,
   ],
   providers: [
     FinanceService,
@@ -28,6 +31,7 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
     DunningProposalService,
     DunningEnabledGuard,
     ReceivablesService,
+    PaymentJournalService,
   ],
   exports: [FinanceService, AccountingExportModule],
 })

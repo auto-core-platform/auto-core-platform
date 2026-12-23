@@ -1637,6 +1637,58 @@
       "skonto": "Discount until {{date}}"
     }
   },
+  "paymentJournal": {
+    "title": "Payment journal",
+    "saveViewTitle": "Payment journal",
+    "export": "Export CSV",
+    "exportFailed": "CSV export failed",
+    "summaryFailed": "Could not load the totals",
+    "empty": "No payments today",
+    "emptyFiltered": "No payments for this filter",
+    "hintLabel": "How the journal counts",
+    "hint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "recordedAt": "Recorded {{at}}",
+    "valueDate": "Value date {{date}}",
+    "filters": {
+      "region": "Filters",
+      "from": "From",
+      "to": "To",
+      "dateBasis": "Date type",
+      "recorded": "Recording date",
+      "value": "Value date",
+      "method": "Payment type",
+      "allMethods": "All payment types",
+      "site": "Site",
+      "allSites": "All sites",
+      "reset": "Reset"
+    },
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer",
+      "CREDIT_REFUND": "Credit payout",
+      "CREDIT_OFFSET": "Credit offset"
+    },
+    "totals": {
+      "region": "Totals",
+      "total": "Total",
+      "offset": "Offset: {{amount}} (not in the total)"
+    },
+    "columns": {
+      "date": "Date",
+      "invoice": "Invoice",
+      "customer": "Customer",
+      "method": "Type",
+      "amount": "Amount",
+      "reference": "Receipt / reference",
+      "user": "User"
+    },
+    "flags": {
+      "reversal": "Reversal",
+      "reversed": "Reversed",
+      "notMoney": "Not money received"
+    }
+  },
   "receivables": {
     "title": "Receivables",
     "asOf": "As of {{date}}",
