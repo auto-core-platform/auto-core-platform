@@ -49686,6 +49686,10 @@
           "remaining_amount": {
             "type": "string"
           },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          },
           "by_customer": {
             "type": "array",
             "items": {
@@ -49695,6 +49699,7 @@
         },
         "required": [
           "remaining_amount",
+          "overdue_amount",
           "by_customer"
         ]
       },
