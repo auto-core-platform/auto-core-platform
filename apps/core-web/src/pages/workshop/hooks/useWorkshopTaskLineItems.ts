@@ -30,6 +30,8 @@ export interface TaskLineItemInput {
   internalCostRate?: number | null
   catalogItemId?: string | null
   partExecutionStatus?: string | null
+  standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
+  standardTimeFitmentId?: string | null
 }
 
 export function buildUiLineItems(
@@ -48,12 +50,30 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    standardTimeSource: item.standardTimeSource ?? null,
+    standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+function newLineFields({
+  type,
+  catalogItemId,
+  standardTimeSource,
+  standardTimeFitmentId,
+}: Pick<
+  TaskLineItemInput,
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId'
+>): Partial<ReplaceWorkshopTaskLineItemPayload> {
+  return {
+    ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
+    ...(standardTimeSource ? { standardTimeSource } : {}),
+    ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
+  }
 }
 
 export function buildApiLineItemsPayload(
@@ -72,6 +92,8 @@ export function buildApiLineItemsPayload(
       actualHours,
       internalCostRate,
       catalogItemId,
+      standardTimeSource,
+      standardTimeFitmentId,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -87,9 +109,12 @@ export function buildApiLineItemsPayload(
 
       if (id && !isClientTempLineItemId(id)) {
         payload.id = id
-      } else if (type === 'PART' && catalogItemId) {
-        // Only new lines send the stock link; saved lines keep theirs on the server.
-        payload.catalogItemId = catalogItemId
+      } else {
+        // Only new lines send these; saved lines keep theirs on the server.
+        Object.assign(
+          payload,
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId }),
+        )
       }
 
       return payload

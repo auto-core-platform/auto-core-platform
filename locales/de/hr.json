@@ -99,7 +99,17 @@
       "negativeCancel": "Abbrechen",
       "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "entitlementFull": "Voller Anspruch {{year}} (Eintritt {{date}})",
+      "serviceFrom": "Dienstzeit für Urlaub ab",
+      "serviceFromSave": "Dienstzeit speichern",
+      "serviceFromSaved": "Dienstzeit gespeichert",
+      "serviceFromFailed": "Dienstzeit nicht gespeichert",
+      "raiseAllowance": "Anspruch auf {{days}} Tage erhöhen",
+      "raiseSaved": "Urlaubsanspruch erhöht",
+      "raiseFailed": "Anspruch nicht erhöht",
+      "raiseHintLabel": "Info zu 25 Dienstjahren",
+      "raiseHint": "Ab 25 Dienstjahren stehen 36 statt 30 Werktage zu (§ 2 UrlG). Vordienstzeiten im Feld „Dienstzeit für Urlaub ab“ eintragen."
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
@@ -540,7 +550,10 @@
       "days_one": "{{count}} Arbeitstag",
       "days_other": "{{count}} Arbeitstage",
       "hoursMinutes": "{{hours}} h {{minutes}} min",
-      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage",
+      "accrued": "Erst {{days}} Tage erworben – Buchung möglich",
+      "accruedHintLabel": "Info zum erworbenen Urlaub",
+      "accruedHint": "In den ersten 6 Monaten entsteht der Urlaubsanspruch erst nach und nach."
     },
     "grid": {
       "employee": "Mitarbeiter",

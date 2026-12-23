@@ -111,6 +111,8 @@ export async function resolveExecutorOrFail(
         data: {
           status: AgentProposalStatus.FAILED,
           reason: error instanceof Error ? error.message : 'Unsupported action',
+          decided_by: approverId,
+          decided_at: new Date(),
         },
       });
       if (failed.count === 0) return;

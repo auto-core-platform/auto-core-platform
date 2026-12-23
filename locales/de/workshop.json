@@ -1178,6 +1178,11 @@
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
       "closeClaim": "Antrag schließen",
+      "deleteDraft": "Entwurf löschen",
+      "deleteTitle": "Diesen Entwurf löschen?",
+      "deleteDescription": "Der Entwurf wird endgültig gelöscht.",
+      "draftDeleted": "Entwurf gelöscht",
+      "deleteFailed": "Entwurf nicht gelöscht",
       "claimType": "Antragstyp",
       "claimTypeAria": "Antragstyp",
       "complaint": "Beanstandung",
@@ -2453,7 +2458,23 @@
       "notANumber": "Zahl eingeben, z. B. 2,5",
       "tooManyDecimals": "Zu viele Nachkommastellen",
       "tooLarge": "Wert zu hoch"
-    }
+    },
+    "timeChoice": {
+      "several": "Zeit wählen",
+      "title": {
+        "SEVERAL_TIMES": "Mehrere Zeiten – bitte wählen",
+        "ENGINE_CODE_MISSING": "Motorcode fehlt – Zeit wählen"
+      },
+      "general": "Allgemeine Zeit",
+      "fromYear": "ab {{year}}",
+      "toYear": "bis {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Zeit: Fahrzeug",
+      "GENERAL": "Zeit: allgemein",
+      "CHOSEN": "Zeit: gewählt"
+    },
+    "addNeedsTime": "Erst eine Zeit wählen"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -3200,6 +3221,7 @@
     "warrantyApprove": "Genehmigung des Garantieantrags erfassen",
     "warrantyReject": "Ablehnung des Garantieantrags erfassen",
     "warrantyClose": "Garantieantrag schließen",
+    "warrantyDelete": "Garantieantrag-Entwurf löschen",
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",

@@ -12,6 +12,7 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
+import { SalesOrderRetrySaveButton } from './SalesOrderRetrySaveButton'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Order lines stay editable until an invoice exists for the order. */
@@ -37,15 +38,15 @@ export function SalesOrderLinesEditor({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, flush, hasUnsavedEntries, discardOnLeave, conflict, saveOwnChanges } =
-    useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
+  const draft = useSyncedSalesOrderDraft(form, toItemsPayload, order, lines)
+  const { saveStatus, flush, conflict, saveOwnChanges } = draft
+  const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
   const blocked = Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid'
   useEffect(() => registerOrderFlush(order.id, flush))
   useEffect(() => {
     onBlockedChange(blocked)
     return () => onBlockedChange(false)
   }, [blocked, onBlockedChange])
-  const leaveDialog = useSalesOrderLeaveGuard({ held: Boolean(conflict), flush, hasUnsavedEntries, discardOnLeave })
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])
@@ -64,7 +65,9 @@ export function SalesOrderLinesEditor({
     <div className="space-y-2">
       <div className="flex items-center justify-end gap-2">
         <DocumentSaveIndicator status={saveStatus} />
+        {saveStatus === 'error' && !conflict && <SalesOrderRetrySaveButton onRetry={() => void flush()} />}
       </div>
+      {leaveDialog}
       {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
       <SalesOrderLinesCard
         form={form}
@@ -76,7 +79,6 @@ export function SalesOrderLinesEditor({
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,
         }}
       />
-      {leaveDialog}
     </div>
   )
 }

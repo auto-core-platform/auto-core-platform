@@ -45,6 +45,7 @@ function MechanicDayCell({
   day,
   timezone,
   bookings,
+  allBookings,
   awayDayPart,
   onShowDay,
 }: {
@@ -52,12 +53,14 @@ function MechanicDayCell({
   timezone: string
   day: DayRange
   bookings: PlannerBooking[]
+  /** Unfiltered: a row also owns hours of tasks on other mechanics' bookings. */
+  allBookings: PlannerBooking[]
   awayDayPart: LeaveDayPart | null
   onShowDay: (date: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const sorted = [...bookings].sort((a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt))
-  const hours = plannedHours(bookings, day.from, day.to)
+  const hours = plannedHours(allBookings, rowId, day.from, day.to)
   const isFullAway = awayDayPart === 'FULL'
   const tone = isFullAway ? 'bg-muted text-muted-foreground' : day.isClosed ? 'bg-muted/50' : 'bg-card'
   const awayLabel = formatAwayLabel(awayDayPart, t)
@@ -131,6 +134,7 @@ export function PlannerMechanicWeekGrid({ dates, timezone, openings, holidays, b
                     Date.parse(booking.scheduledStartAt) < day.to &&
                     Date.parse(booking.scheduledEndAt) > day.from,
                 )}
+                allBookings={bookings}
                 awayDayPart={row.id !== NO_MECHANIC_ROW_ID ? mechanicAwayDayPartOn(row.id, day.date, employeesAway) : null}
                 onShowDay={onShowDay}
               />

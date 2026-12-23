@@ -7,6 +7,10 @@ import type {
   Prisma,
 } from '@prisma/client';
 import type { LeaveRequestResponseDto } from './dto/hr-leave.dto.js';
+import {
+  leaveEntitlementMonths,
+  type LeaveCountry,
+} from './hr-leave.entitlement.js';
 
 export interface ValidatedDateRange {
   startOnStr: string;
@@ -209,28 +213,19 @@ export function calculateRemainingLeaveMinutes(
 }
 
 /**
- * Annual allowance by hire date. Rule: no entitlement before the hire year;
- * in the hire year pro rata by full calendar months from the hire month on
- * (the hire month counts in full); full entitlement afterwards. Without a
- * hire date the full allowance applies.
+ * Annual allowance by hire date and leave law (see `leaveEntitlementMonths`): none before the hire year, full or
+ * pro rata in the hire year, full afterwards. Without a hire date the full allowance applies.
  */
 export function entitledAllowanceMinutes(
   allowanceMinutes: number,
   hiredOn: Date | null | undefined,
   year: number,
+  country: LeaveCountry,
 ): number {
-  if (!hiredOn) {
-    return allowanceMinutes;
-  }
-  const hireYear = hiredOn.getUTCFullYear();
-  if (year < hireYear) {
-    return 0;
-  }
-  if (year > hireYear) {
-    return allowanceMinutes;
-  }
-  const monthsEmployed = 12 - hiredOn.getUTCMonth();
-  return Math.round((allowanceMinutes * monthsEmployed) / 12);
+  const months = leaveEntitlementMonths(hiredOn, year, country);
+  return months === 12
+    ? allowanceMinutes
+    : Math.round((allowanceMinutes * months) / 12);
 }
 
 export function assertNotBeforeHireDate(
