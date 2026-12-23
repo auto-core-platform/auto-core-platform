@@ -678,11 +678,11 @@ export function useCreateVehiclePurchase() {
   })
 }
 
-export function useUpdateVehiclePurchase(id: string) {
+export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'update'],
-    mutationFn: async (data: PatchVehiclePurchaseInput) => {
+    mutationFn: async ({ id, data }: { id: string; data: PatchVehiclePurchaseInput }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
