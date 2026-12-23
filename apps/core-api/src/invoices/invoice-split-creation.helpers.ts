@@ -366,8 +366,15 @@ export async function findUninvoicedBearers(
     invoicesOfCurrentRound(params.order).map((invoice) => invoice.cost_bearer),
   );
   const goodwillPayer = await resolveGoodwillPayer(tx, params, invoiced);
+  // The drafts of this round carry their lines already: only what earlier rounds billed is left out.
+  const thisRound = new Set(invoicesOfCurrentRound(params.order));
   const { groups } = planSplit(
-    params.order,
+    {
+      ...params.order,
+      invoices: params.order.invoices?.filter(
+        (invoice) => !thisRound.has(invoice),
+      ),
+    },
     goodwillPayer?.laborHourlyRate ?? null,
   );
   return groups
