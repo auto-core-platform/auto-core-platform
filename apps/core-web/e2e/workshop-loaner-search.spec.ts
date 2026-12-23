@@ -65,6 +65,7 @@ async function setupRoutes(page: Page) {
     ['/api/workshop/loaner-bookings', { data: bookings }],
     ['/api/workshop/loaner-bookings/overdue', { data: [] }],
     ['/api/workshop/loaner-bookings/not-picked-up', { data: [] }],
+    ['/api/workshop/loaner-fees', { data: [] }],
   ]
   for (const [path, body] of answers) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>

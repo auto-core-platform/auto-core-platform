@@ -144,6 +144,7 @@ test('WHEN the overdue return is opened THEN the bookings of exactly that loaner
     ['/api/workshop/loaner-bookings', { data: [booking(1, 'Moser'), booking(2, 'Huber')] }],
     ['/api/workshop/loaner-bookings/overdue', { data: [] }],
     ['/api/workshop/loaner-bookings/not-picked-up', { data: [] }],
+    ['/api/workshop/loaner-fees', { data: [] }],
   ]
   for (const [path, body] of answers) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)))
