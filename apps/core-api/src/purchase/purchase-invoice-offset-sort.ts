@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 
 type SortOrder = 'asc' | 'desc';
 
@@ -24,7 +25,7 @@ export function purchaseInvoiceOffsetOrderBy(
 ): Prisma.PurchaseInvoiceOrderByWithRelationInput[] {
   if (!Object.hasOwn(OFFSET_SORTS, sortBy)) {
     throw new BadRequestException(
-      `Invalid sortBy field: ${sortBy}. Allowed: ${Object.keys(OFFSET_SORTS).join(', ')}`,
+      `Invalid sortBy field: ${sortBy}. Allowed: ${[...Object.keys(OFFSET_SORTS), SKONTO_DEADLINE_SORT].join(', ')}`,
     );
   }
   return [OFFSET_SORTS[sortBy](order), { id: order }];

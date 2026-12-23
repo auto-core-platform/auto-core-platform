@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { DateCsvValue, DueCsvValues, OpenCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
+import { DueCsvValues, OpenCsvValues, SkontoCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
 import { getPayReason } from '@/pages/purchase-bills/purchase-bill-due'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { PayablesSkontoCell } from './payables-skonto-cell'
 
 function DateCell({ value }: { value: string | null | undefined }) {
   const { t } = useTranslation('common')
@@ -115,13 +116,22 @@ export function usePayablesColumns(showReason: boolean): ColumnDef<PurchaseInvoi
       },
       {
         accessorKey: 'skonto_deadline',
-        meta: { mobile: 'additional', csv: { parts: [{ id: 'skonto', header: t('payables.columns.skontoDeadline') }] } },
-        enableSorting: false,
-        header: t('payables.columns.skontoDeadline'),
+        meta: {
+          mobile: 'additional',
+          label: t('payables.columns.skontoDeadline'),
+          csv: {
+            parts: [
+              { id: 'deadline', header: t('payables.columns.skontoDeadline') },
+              { id: 'rate', header: t('payables.columns.skontoRate') },
+              { id: 'amount', header: t('payables.columns.skontoAmount') },
+            ],
+          },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.skontoDeadline')} />,
         cell: ({ row }) => (
           <>
-            <DateCell value={row.original.skonto_deadline} />
-            <DateCsvValue part='skonto' value={row.original.skonto_deadline} />
+            <PayablesSkontoCell bill={row.original} />
+            <SkontoCsvValues bill={row.original} />
           </>
         ),
       },

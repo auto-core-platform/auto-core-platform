@@ -1555,6 +1555,13 @@
     }
   },
   "payables": {
+    "sortSkonto": "Skonto-Frist",
+    "skonto": {
+      "today": "heute",
+      "tomorrow": "morgen",
+      "expired": "abgelaufen",
+      "partPaid": "Teilzahlung: kein Skonto"
+    },
     "title": "Verbindlichkeiten",
     "saveViewTitle": "Verbindlichkeiten",
     "empty": "Keine offenen Eingangsrechnungen",
@@ -1564,6 +1571,8 @@
       "dueDate": "Fällig",
       "openAmount": "Offen",
       "skontoDeadline": "Skonto-Frist",
+      "skontoRate": "Skonto-Satz",
+      "skontoAmount": "Skontobetrag",
       "reason": "Grund"
     },
     "filter": {
