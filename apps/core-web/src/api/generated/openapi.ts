@@ -8328,6 +8328,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members/{memberId}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformAdminController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}": {
         parameters: {
             query?: never;
@@ -22067,6 +22083,11 @@ export interface components {
             displayName: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -41109,6 +41130,28 @@ export interface operations {
                 "application/json": components["schemas"]["InvitePlatformTenantAdminDto"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {

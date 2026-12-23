@@ -27088,6 +27088,44 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/members/{memberId}/resend-invite": {
+      "post": {
+        "operationId": "PlatformAdminController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/tenants/{id}": {
       "patch": {
         "operationId": "PlatformAdminController_update",
@@ -71778,6 +71816,15 @@
           "isActive": {
             "type": "boolean"
           },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -71790,6 +71837,7 @@
           "displayName",
           "role",
           "isActive",
+          "invitationStatus",
           "createdAt"
         ]
       },

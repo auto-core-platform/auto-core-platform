@@ -2615,6 +2615,7 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "fuelQuickPick": "Fuel level quick pick",
     "reason": {
       "registration": "Confirm the registration above",
       "vehicle": "Select a vehicle",
@@ -2685,6 +2686,7 @@
     "toastFrontRequired": "Upload the front of the Zulassungsschein.",
     "toastConfirmed": "Customer and vehicle confirmed",
     "toastOdometerRequired": "Enter a valid odometer reading before creating the order.",
+    "toastFuelRequired": "Enter the fuel level (0–100 %) before creating the order.",
     "toastOrderCreated": "Workshop order created",
     "toastCheckInReady": "Workshop order created — start vehicle check-in",
     "extractionFailed": "The document could not be read. Delete it and upload it again.",
@@ -3251,7 +3253,9 @@
       "name": "Please enter your name.",
       "email": "Please enter a valid email.",
       "plate": "Please enter the plate.",
-      "code": "Please enter the 6-digit code."
+      "code": "Please enter the 6-digit code.",
+      "phone": "Please enter a valid phone number.",
+      "invalid": "Please check this entry."
     },
     "submit": "Continue",
     "submitting": "Checking …",
