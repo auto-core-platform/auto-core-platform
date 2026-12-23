@@ -54,7 +54,7 @@ export function isFleetVehicleBookable(vehicle: Pick<LoanerVehicle, 'status' | '
 }
 
 function isFreeNow(vehicle: LoanerVehicle, bookings: LoanerBooking[], now: Date) {
-  if (!isFleetVehicleBookable(vehicle) || occupancyOf(bookings, vehicle.id, now).current) return false
+  if (!isFleetVehicleBookable(vehicle) || vehicle.status === 'ON_LOAN' || occupancyOf(bookings, vehicle.id, now).current) return false
   return !bookings.some(
     (booking) =>
       booking.loanerVehicleId === vehicle.id &&

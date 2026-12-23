@@ -2306,7 +2306,8 @@
       "emptyFilter": "No vehicles for this filter.",
       "weekAria": "Week view",
       "gapAria": "Book {{name}} on {{day}}",
-      "barAria": "{{customer}}, {{from}} to {{to}}"
+      "barAria": "{{customer}}, {{from}} to {{to}}",
+      "bookingsFailed": "Bookings could not be loaded."
     }
   },
   "taskList": {

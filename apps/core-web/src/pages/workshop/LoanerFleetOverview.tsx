@@ -7,7 +7,19 @@ import type { LoanerPeriod } from './loaner-datetime'
 import type { LoanerFleetButtonProps } from './LoanerBookVehicleButton'
 import { LoanerFleetToolbar } from './LoanerFleetToolbar'
 import { LoanerWeekView } from './LoanerWeekView'
-import type { LoanerFleetFinder } from './use-loaner-fleet-finder'
+import type { BookingsPhase, LoanerFleetFinder } from './use-loaner-fleet-finder'
+
+function BookingsMessage({ phase }: { phase: BookingsPhase }) {
+  const { t } = useTranslation('workshop')
+  if (phase === 'known') return null
+  return phase === 'failed' ? (
+    <p role='alert' className='text-sm text-destructive'>
+      {t('loaner.finder.bookingsFailed')}
+    </p>
+  ) : (
+    <p className='text-sm text-muted-foreground'>{t('loaner.availability.loading')}</p>
+  )
+}
 
 /** The toolbar and, below it, the fleet as list (`list`) or as week. */
 export function LoanerFleetOverview({
@@ -32,7 +44,8 @@ export function LoanerFleetOverview({
   return (
     <div className='space-y-4'>
       <LoanerFleetToolbar finder={finder} />
-      {finder.view === 'list' ? (
+      <BookingsMessage phase={finder.bookingsPhase} />
+      {finder.unresolved ? null : finder.view === 'list' ? (
         list
       ) : (
         <>
@@ -40,6 +53,7 @@ export function LoanerFleetOverview({
           <LoanerWeekView
             vehicles={finder.rows.flatMap((row) => byId.get(row.id) ?? [])}
             bookings={bookings ?? []}
+            bookingsKnown={finder.bookingsPhase === 'known'}
             days={weekDays(finder.period.from)}
             buttonProps={buttonProps}
             onBook={onBook}

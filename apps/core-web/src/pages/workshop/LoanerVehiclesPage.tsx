@@ -47,7 +47,7 @@ export default function LoanerVehiclesPage() {
   const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
-  const { data: bookingsData } = useLoanerBookings()
+  const { data: bookingsData, isError: bookingsFailed } = useLoanerBookings()
 
   const [addVehicleOpen, setAddVehicleOpen] = useState(false)
   const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
@@ -70,7 +70,7 @@ export default function LoanerVehiclesPage() {
   }, [bookingsData, selectedVehicleId])
 
   const rows = useMemo(() => buildFleetRows(fleetData?.data ?? [], bookingsData?.data ?? [], t), [fleetData, bookingsData, t])
-  const finder = useLoanerFleetFinder(rows, fleetData?.data, bookingsData?.data)
+  const finder = useLoanerFleetFinder(rows, fleetData?.data, bookingsData?.data, bookingsFailed)
   const bookVehicle = (vehicleId: string | null, range: LoanerPeriod | undefined = finder.bookingRange) =>
     setBookingTarget({ kind: 'create', vehicleId, range })
 

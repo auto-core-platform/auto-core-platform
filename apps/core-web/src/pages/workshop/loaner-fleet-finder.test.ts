@@ -69,6 +69,7 @@ describe('status filter', () => {
     expect(matchesFleetState('free', vehicle(), [reservedNow], null, NOW)).toBe(false)
     expect(matchesFleetState('free', vehicle(), [loan], null, NOW)).toBe(false)
     expect(matchesFleetState('free', vehicle({ status: 'MAINTENANCE' }), [], null, NOW)).toBe(false)
+    expect(matchesFleetState('free', vehicle({ status: 'ON_LOAN' }), [], null, NOW)).toBe(false)
   })
   it('free with a period follows the availability answer', () => {
     expect(matchesFleetState('free', vehicle(), [loan], new Set(['v1']), NOW)).toBe(true)

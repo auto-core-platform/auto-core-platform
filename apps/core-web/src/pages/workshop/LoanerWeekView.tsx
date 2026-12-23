@@ -13,6 +13,8 @@ const ROW_CLASS = 'gap-1 p-2 sm:grid sm:grid-cols-[10rem_1fr] sm:gap-3'
 type WeekViewProps = {
   vehicles: LoanerVehicle[]
   bookings: LoanerBooking[]
+  /** While bookings are unknown no day counts as free. */
+  bookingsKnown: boolean
   days: Date[]
   buttonProps: LoanerFleetButtonProps
   onBook: (vehicleId: string, range: LoanerPeriod) => void
@@ -58,7 +60,7 @@ function BookingBar({ bar, onSelect }: { bar: WeekBar; onSelect: () => void }) {
 }
 
 /** The free days of one vehicle: a click opens the booking for that day. */
-function Gaps({ vehicle, bars, days, buttonProps, onBook }: Omit<WeekViewProps, 'vehicles' | 'bookings' | 'onSelect'> & { vehicle: LoanerVehicle; bars: WeekBar[] }) {
+function Gaps({ vehicle, bars, days, buttonProps, onBook }: Omit<WeekViewProps, 'vehicles' | 'bookings' | 'bookingsKnown' | 'onSelect'> & { vehicle: LoanerVehicle; bars: WeekBar[] }) {
   const { t } = useTranslation('workshop')
   const dayLabel = useDayLabel()
   return days.map((day, index) => {
@@ -92,7 +94,7 @@ function VehicleWeek({ vehicle, ...props }: Omit<WeekViewProps, 'vehicles'> & { 
         ) : null}
       </div>
       <div className={cn(GRID_CLASS, 'grid-flow-row-dense auto-rows-[2.75rem]')}>
-        {isFleetVehicleBookable(vehicle) ? <Gaps vehicle={vehicle} bars={bars} {...props} /> : null}
+        {props.bookingsKnown && isFleetVehicleBookable(vehicle) ? <Gaps vehicle={vehicle} bars={bars} {...props} /> : null}
         {bars.map((bar) => (
           <BookingBar key={bar.booking.id} bar={bar} onSelect={() => props.onSelect(vehicle.id)} />
         ))}

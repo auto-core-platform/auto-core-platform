@@ -869,6 +869,48 @@ describe('LoanerVehiclesPage', () => {
       expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
     })
 
+    describe.each([
+      { name: 'failed', isError: true, role: 'alert', text: 'Buchungen konnten nicht geladen werden.' },
+      { name: 'pending', isError: false, role: 'paragraph', text: 'Lädt…' },
+    ])('bookings $name', ({ isError, role, text }) => {
+      beforeEach(() => {
+        mockTwoVehicles()
+        vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+          data: undefined,
+          isLoading: !isError,
+          isError,
+        } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+      })
+      const message = () => screen.getAllByRole(role).find((node) => node.textContent === text)
+
+      it('WHEN the week view is open THEN no day is offered as free', () => {
+        renderPage('/workshop/loaner-vehicles')
+        fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+        expect(message()).toBeDefined()
+        expect(within(screen.getByTestId('loaner-week-view')).queryAllByRole('button')).toHaveLength(0)
+      })
+
+      it.each(['free', 'loaned', 'overdue'])('WHEN the URL filters %s THEN no list and no "no vehicles" answer shows', (state) => {
+        renderPage(`/workshop/loaner-vehicles?state=${state}`)
+        expect(message()).toBeDefined()
+        expect(screen.queryByRole('table')).not.toBeInTheDocument()
+        expect(screen.queryByText('Golf Ersatz')).not.toBeInTheDocument()
+        expect(screen.queryByText('Keine Fahrzeuge für diesen Filter.')).not.toBeInTheDocument()
+      })
+    })
+
+    it.each([
+      { name: 'loads', extra: { data: undefined, isLoading: true }, text: 'Lädt…' },
+      { name: 'fails', extra: { data: undefined, isError: true }, text: 'Verfügbarkeit konnte nicht geladen werden.' },
+    ])('WHEN "Frei" is filtered and availability $name THEN it does not say there are no vehicles', ({ extra, text }) => {
+      mockTwoVehicles(null, extra)
+      renderPage('/workshop/loaner-vehicles?state=free')
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+      expect(screen.getByText(text)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(screen.queryByText('Keine Fahrzeuge für diesen Filter.')).not.toBeInTheDocument()
+    })
+
     it('WHEN the role cannot book THEN neither "Buchen" nor free days are offered', () => {
       accessRole.current = 'TECH'
       mockTwoVehicles()
