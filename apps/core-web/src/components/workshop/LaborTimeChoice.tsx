@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +27,7 @@ interface LaborTimeChoiceProps {
 /** The possible times of an ambiguous operation; ACP never preselects one. */
 export function LaborTimeChoice({ draft, onChoose }: LaborTimeChoiceProps) {
   const { t } = useTranslation('workshop')
+  const groupName = useId()
   if (!draft?.timeCandidates || draft.isResolving) return null
   return (
     <fieldset className='mt-2 space-y-1' data-testid='labor-time-choice'>
@@ -39,7 +41,7 @@ export function LaborTimeChoice({ draft, onChoose }: LaborTimeChoiceProps) {
         >
           <input
             type='radio'
-            name='labor-time'
+            name={groupName}
             className='h-4 w-4 shrink-0'
             checked={
               draft.standardTimeSource === 'CHOSEN' &&
