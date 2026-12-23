@@ -151,7 +151,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await expect(dialog).not.toBeVisible()
     await page.reload()
     const swapButton = page.getByRole('button', { name: swap.open, exact: true })
-    const stored = page.getByRole('link', { name: /Winter 18"/ })
+    const stored = page.getByRole('link', { name: /Winter 18/ })
     await expect(stored).toContainText('Eingelagert')
     await swapButton.scrollIntoViewIfNeeded()
     // The screenshot must show the outcome: toBeVisible also passes below the fold.
