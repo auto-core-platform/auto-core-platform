@@ -79,4 +79,17 @@ describe('cancelOpenPartRequest', () => {
       workshop_task_id: 'task-9',
     });
   });
+
+  it('AUT-4393 refuses to cancel a part line on an issued invoice and changes nothing', async () => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue(line);
+    tx.invoiceItem.findFirst.mockReturnValueOnce({ id: 'item-1' });
+
+    await expect(
+      cancelOpenPartRequest(tx as never, params),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED' },
+    });
+    expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
 });
