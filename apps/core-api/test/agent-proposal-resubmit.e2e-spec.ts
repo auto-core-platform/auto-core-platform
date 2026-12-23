@@ -8,6 +8,7 @@ import {
   cleanupTestTenantGraph,
   createMemberBearer,
   createTenantAwarePrisma,
+  createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
@@ -141,8 +142,13 @@ describe('Agent proposal resubmit (e2e)', () => {
   });
 
   it('names the reason when the task of a line proposal was deleted', async () => {
-    const owner = await bearerFor('OWNER');
+    // A line proposal runs in the active site: the tenant's admin works in MAIN.
     const siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    await basePrisma.user.update({
+      where: { firebaseUid: tenant.firebaseUid },
+      data: { active_site_id: siteId },
+    });
+    const admin = `Bearer ${createTestAuthToken(authService, tenant)}`;
     const { customer } = await seed(60 * 60 * 1000);
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -186,7 +192,7 @@ describe('Agent proposal resubmit (e2e)', () => {
       },
     });
 
-    const res = await resubmit(proposal.id, owner).expect(409);
+    const res = await resubmit(proposal.id, admin).expect(409);
 
     expect(res.body).toMatchObject({
       code: 'AGENT_PROPOSAL_TARGET_CHANGED',
