@@ -96,6 +96,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   async function setupLoanerRoutes(page: Page, notPickedUp: unknown[] = []) {
     await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/damages'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ atHandover: [], newAtReturn: [] }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
