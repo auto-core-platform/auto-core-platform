@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { MANUAL_PARTY_ROLES, formatVehiclePartyRole, type VehiclePartyRole } from './vehicle-party-model'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type AddVehiclePartyDialogProps = {
   vehicleId: string
@@ -94,7 +95,7 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
             <Button variant='outline' onClick={close}>
               {t('parties.dialog.cancel')}
             </Button>
-            <Button onClick={() => void save()} disabled={addParty.isPending}>
+            <Button onClick={guardDateSave(save)} disabled={addParty.isPending}>
               {t('parties.dialog.save')}
             </Button>
           </DialogFooter>

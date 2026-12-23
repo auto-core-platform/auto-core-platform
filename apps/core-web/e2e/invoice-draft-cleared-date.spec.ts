@@ -93,6 +93,56 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
   })
 })
 
+test.describe('Invoice draft date entry (AUT-3256)', () => {
+  test('WHEN short and impossible dates are typed at 375px THEN they are completed or stay and block issuing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const patches: Array<Record<string, unknown>> = []
+    // Registered before openDraft: its GET mocks hand every other method on to this one.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+    })
+    const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
+    const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
+    // Next year, so the completed due date never lies before the issue day, which would block issuing on its own.
+    const year = new Date().getFullYear() + 1
+
+    for (const field of ['dueDate', 'supplyDate', 'supplyDateTo'] as const) {
+      const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
+      const before = await input.inputValue()
+
+      await input.fill('31.11.2026')
+      await input.press('Tab')
+
+      await expect(input).toHaveValue('31.11.2026')
+      await expect(input).toHaveAccessibleDescription(deCommon.dateField.nonexistent)
+      await expect(finalize).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.invoices.draft.blockReason.invalidDate)
+      await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+      // Past the autosave debounce: nothing may be sent while the field is invalid.
+      const sent = patches.length
+      await page.waitForTimeout(1200)
+      expect(patches).toHaveLength(sent)
+      if (field === 'dueDate') {
+        await testInfo.attach('aut3256-invoice-draft-impossible-date-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      await input.fill(before)
+      await expect(finalize).toBeEnabled()
+    }
+
+    for (const field of ['supplyDate', 'supplyDateTo', 'dueDate'] as const) {
+      const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
+      await input.fill(`1.12.${year % 100}`)
+      await input.press('Tab')
+      await expect(input).toHaveValue(`01.12.${year}`)
+    }
+    await expect(finalize).toBeEnabled()
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: `${year}-12-01`, supplyDateFrom: `${year}-12-01` })
+    await testInfo.attach('aut3256-invoice-draft-completed-dates-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({ pageErrors: [], consoleErrors: [], failedRequests: [], httpErrors: [] })
+  })
+})
+
 test.describe('Invoice finalize toast (AUT-1604)', () => {
   test('WHEN a draft is finalized at 375px THEN the detail page opens and the toast offers no Öffnen action', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })

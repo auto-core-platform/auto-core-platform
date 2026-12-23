@@ -41,6 +41,7 @@ import {
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
+import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -82,10 +83,12 @@ function useVehicleSaleRegistryActions({
   isDownloading,
   saveStatus,
   confirmSummary,
+  purchasePriceMissing,
   buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
@@ -117,9 +120,10 @@ function useVehicleSaleRegistryActions({
       canOpenStock,
       invoiceId,
       confirmSummary,
+      purchasePriceMissing,
       buyerBlocked,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -164,7 +168,7 @@ export default function VehicleSalePage() {
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
+  const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
@@ -203,6 +207,7 @@ export default function VehicleSalePage() {
     isDownloading: kaufvertrag.isDownloadingKaufvertrag,
     saveStatus: draft.saveStatus,
     confirmSummary,
+    purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
     onDownload,
     onFinalize,
@@ -225,6 +230,7 @@ export default function VehicleSalePage() {
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
+          purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
           onDownload={onDownload}
           onFinalize={onFinalize}
@@ -287,7 +293,8 @@ export default function VehicleSalePage() {
             onFirstRegistrationSaved={() => {
               draft.setShorteningSaveError(null)
               // The refused sale save is retried now that the server knows the date; a new refusal shows inline.
-              void draft.saveIfChanged().catch(() => undefined)
+              // Not with an invalid contract or handover date; the autosave sends it once that is corrected.
+              if (!hasInvalidDateText()) void draft.saveIfChanged().catch(() => undefined)
             }}
           />
           <CapabilityGate capability="nova">
