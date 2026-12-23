@@ -72,10 +72,7 @@ async function replanUnit(
     headers: parsed.headers,
     cells: parsed.rows[rowNo - 1],
   }));
-  const sparse = toParsedCsvFromRecords(
-    records,
-    parsed.sha256 ?? 'test-sha',
-  );
+  const sparse = toParsedCsvFromRecords(records, parsed.sha256 ?? 'test-sha');
   const replanned = await plan(
     {
       ...input,
@@ -98,6 +95,7 @@ type ParityTestPrisma = {
   vehicle: { findMany: jest.Mock };
   vehicleParty: { findMany: jest.Mock };
   laborOperation: { findMany: jest.Mock };
+  $queryRaw: jest.Mock;
   laborCategory: { findMany: jest.Mock };
   marginRule: { findMany: jest.Mock };
   brand: { findMany: jest.Mock };
@@ -116,6 +114,7 @@ function emptyParityPrisma(): ParityTestPrisma {
     vehicle: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
     laborOperation: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     laborCategory: { findMany: jest.fn().mockResolvedValue([]) },
     marginRule: { findMany: jest.fn().mockResolvedValue([]) },
     brand: { findMany: jest.fn().mockResolvedValue([]) },
