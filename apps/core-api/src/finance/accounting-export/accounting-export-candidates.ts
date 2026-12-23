@@ -265,6 +265,7 @@ export function collectBlockersForInvoice(
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({
@@ -389,6 +390,7 @@ export function collectBlockersForCreditNote(
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({

@@ -36,6 +36,10 @@ vi.mock('@/api/useLegacyOpenItems', () => ({
 }))
 vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/components/finance/CustomerCreditNotice', () => ({ CustomerReceivablesCredit: () => null }))
+// The open amounts have their own spec (CustomerInvoicesTab.test.tsx).
+vi.mock('./useCustomerOpenInvoices', () => ({
+  useCustomerOpenInvoices: () => ({ state: 'hidden', items: [], totals: null, retry: () => {} }),
+}))
 vi.mock('@/api/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/customers')>()
   return {

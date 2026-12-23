@@ -150,11 +150,11 @@ function finalizeRows(
     tax_breakdown?: readonly InvoiceSnapshotV2TaxBucket[];
   },
 ): AccountingExportBookingRow[] {
-  return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-    ? rows
-    : reverseNegativeLines(
-        reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown),
-      );
+  return reverseNegativeLines(
+    snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+      ? rows
+      : reconcileRowsWithTaxBreakdown(rows, snapshot.tax_breakdown),
+  );
 }
 
 export function buildInvoiceRows(
@@ -204,6 +204,7 @@ export function buildInvoiceRows(
           revenueAccount: allocation.revenueAccount,
           debtorAccount: allocation.debtorAccount,
           vatAccount: rules.marginScheme.vatAccount,
+          tradeInAccount: rules.marginScheme.tradeInAccount,
         }),
       );
       continue;
@@ -279,6 +280,7 @@ export function buildCreditRows(
           revenueAccount: allocation.revenueAccount,
           debtorAccount: allocation.debtorAccount,
           vatAccount: rules.marginScheme.vatAccount,
+          tradeInAccount: rules.marginScheme.tradeInAccount,
         }),
       );
       continue;

@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import type { StorageLocation } from '@/api/locations'
 import { useMySites } from '@/api/sites'
 import {
+  useAcceptReturnStockTransfer,
   useApproveStockTransfer,
   useCancelStockTransfer,
   useReceiveStockTransfer,
@@ -15,7 +16,7 @@ import {
   useReturnStockTransfer,
   useShipStockTransfer,
 } from '@/api/stock-transfers'
-import type { ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
+import type { AcceptReturnStockTransferPayload, ReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -214,12 +215,25 @@ export function useFulfilmentActions(
   const shipMutation = useShipStockTransfer(id)
   const receiveMutation = useReceiveStockTransfer(id)
   const returnMutation = useReturnStockTransfer(id)
+  const acceptReturnMutation = useAcceptReturnStockTransfer(id)
   const failed = t('inventory:stockTransfers.detail.toast.actionFailed')
 
   return {
     shipPending: shipMutation.isPending,
     receivePending: receiveMutation.isPending,
     returnPending: returnMutation.isPending,
+    acceptReturnPending: acceptReturnMutation.isPending,
+    acceptReturn: (transfer: StockTransfer, lines: AcceptReturnStockTransferPayload['lines']) => {
+      if (acceptReturnMutation.isPending) return
+      return runAction(t('inventory:stockTransfers.detail.toast.returnAccepted'), failed, () =>
+        acceptReturnMutation.mutateAsync({
+          expectedVersion: transfer.version,
+          idempotencyKey: generateId(),
+          lines,
+        }),
+        inputs.setLineError,
+      )
+    },
     ship: (transfer: StockTransfer) => {
       if (shipMutation.isPending) return
       if (!access.canShip) {
@@ -280,9 +294,13 @@ export function useFulfilmentActions(
       toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))
       return false
     },
-    returnUnreceived: (transfer: StockTransfer, reason: ReturnStockTransferPayload['reason']) => {
+    returnUnreceived: (
+      transfer: StockTransfer,
+      reason: ReturnStockTransferPayload['reason'],
+      wrongItemNotes: Record<string, string> = {},
+    ) => {
       if (returnMutation.isPending) return
-      const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
+      const lines = buildReturnLines(transfer, inputs.returnQtyByLine, wrongItemNotes)
       return runAction(t('inventory:stockTransfers.detail.toast.returned'), failed, () =>
         returnMutation.mutateAsync({
           expectedVersion: transfer.version,

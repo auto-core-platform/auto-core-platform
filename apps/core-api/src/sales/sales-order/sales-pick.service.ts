@@ -20,6 +20,10 @@ import {
   PICK_LOCATION_LABEL,
   planPickAllocation,
 } from './sales-pick.helpers.js';
+import {
+  SALES_ORDER_CANCELLED_CODE,
+  SALES_ORDER_CANCELLED_MESSAGE,
+} from '../helpers/sales-order-cancel.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -344,6 +348,12 @@ export class SalesPickService {
       select: { id: true, status: true, invoice: { select: { id: true } } },
     });
     if (!order) throw new NotFoundException('Sales order not found');
+    if (order.status === SalesOrderStatus.CANCELLED) {
+      throw new UnprocessableEntityException({
+        code: SALES_ORDER_CANCELLED_CODE,
+        message: SALES_ORDER_CANCELLED_MESSAGE,
+      });
+    }
     if (order.status === SalesOrderStatus.INVOICED || order.invoice) {
       throw new UnprocessableEntityException({
         code: 'SALES_PICK_ORDER_CLOSED',

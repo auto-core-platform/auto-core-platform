@@ -103,6 +103,7 @@ type StockRow = PrimaryLocationStock & {
 const EXCLUDED_LOCATION_TYPES = [
   LocationType.staging_tote,
   LocationType.in_transit,
+  LocationType.blocked,
 ];
 
 /** Available quantity at the site and the primary bin (same rule as the parts list); stocks must already be eligible. */
