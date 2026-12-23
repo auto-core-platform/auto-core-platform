@@ -362,11 +362,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: ss.pickup.tomorrow }))
     const dateInput = screen.getByLabelText(ss.pickup.label)
-    fireEvent.change(dateInput, { target: { value: '19.12.20' } })
+    fireEvent.change(dateInput, { target: { value: '19.12.2' } })
     fireEvent.blur(dateInput)
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
-    expect(dateInput).toHaveValue('19.12.20')
+    expect(dateInput).toHaveValue('19.12.2')
     expect(createOrder).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })

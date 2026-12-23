@@ -94,7 +94,8 @@ function useScannerMutation<TVariables, TResult>(
       const { path, init } = build(variables)
       return scannerFetch<TResult>(path, init, fallback)
     },
-    onSuccess: () => {
+    // Also after an error: a refused removal means the entry was used since the list was loaded.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: scannerKeys.all })
     },
   })
@@ -140,6 +141,13 @@ export const useRemoveScannerInstallation = () =>
     'remove-installation',
     ({ id, installationRowId }) => ({ path: `/api/scanner-integrations/${id}/installations/${installationRowId}`, init: jsonInit('DELETE') }),
     'Failed to remove scanner installation',
+  )
+
+export const useSetScannerEntryBlocked = () =>
+  useScannerMutation<{ id: string; kind: 'installations' | 'user-links'; entryId: string; blocked: boolean }, ScannerIntegration>(
+    'set-entry-blocked',
+    ({ id, kind, entryId, blocked }) => ({ path: `/api/scanner-integrations/${id}/${kind}/${entryId}`, init: jsonInit('PATCH', { blocked }) }),
+    'Failed to change scanner entry',
   )
 
 export const useAddScannerMapping = () =>

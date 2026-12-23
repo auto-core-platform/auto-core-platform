@@ -207,6 +207,7 @@
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
+        "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
