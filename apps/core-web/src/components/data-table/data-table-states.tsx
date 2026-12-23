@@ -14,7 +14,12 @@ import { DataTableSuggestionContext, DataTableSuggestions } from './data-table-s
 export type { DataTablePendingRowMeta } from './data-table-loading'
 export { isDataTablePendingRow } from './data-table-loading'
 
-export type DataTableEmptyState = { message: string; action?: ReactNode }
+export type DataTableEmptyState = {
+  message: string
+  action?: ReactNode
+  /** Label of the reset button under "no matches"; defaults to "Reset filters". */
+  resetLabel?: string
+}
 
 interface DataTableEmptyRowProps {
   colSpan: number
@@ -32,6 +37,17 @@ interface DataTableEmptyRowProps {
 function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFiltersState, globalFilter?: string): string {
   const fromColumn = searchColumn ? columnFilters.find((filter) => filter.id === searchColumn)?.value : undefined
   return typeof fromColumn === 'string' ? fromColumn : (globalFilter ?? '')
+}
+
+function DataTableFilterReset({ label, onReset }: { label?: string; onReset: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <EmptyContent>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
+        {label ?? t('dataTable.resetFilters')}
+      </Button>
+    </EmptyContent>
+  )
 }
 
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
@@ -57,11 +73,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
           {isFiltered && isDefaultMessage && onReset ? (
-            <EmptyContent>
-              <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
-                {t('dataTable.resetFilters')}
-              </Button>
-            </EmptyContent>
+            <DataTableFilterReset label={emptyState?.resetLabel} onReset={onReset} />
           ) : null}
           {suggestions?.type && term && onApplySearch ? (
             <DataTableSuggestions term={term} onApplySearch={onApplySearch} />

@@ -253,6 +253,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_RESERVATION_CHANGED:
+    'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:
     'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
@@ -428,6 +430,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation description is missing. Enter a description for this row.',
   IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED:
     'The fitment make or model is missing. Enter both values.',
+  IMPORT_MILEAGE_INVALID:
+    'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
   IMPORT_MAKE_REQUIRED:
     'The vehicle make is missing. Enter the make for this row.',
   IMPORT_MAPPING_PROFILE_EXISTS:
