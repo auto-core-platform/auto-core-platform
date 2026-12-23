@@ -6,6 +6,7 @@ import {
   normalizeVehicleIdentityValue,
   normalizeVehicleVin,
 } from './vehicle-identity.util.js';
+import { UNKNOWN_VEHICLE_YEAR } from './vehicle-incomplete.util.js';
 
 export interface ExistingVehicleIdentity {
   id: string;
@@ -23,6 +24,8 @@ export function buildVehicleCreatePayload(
 
   return {
     ...scalarData,
+    // AUT-2836: a year nobody knows is stored as "unknown", never invented.
+    year: scalarData.year ?? UNKNOWN_VEHICLE_YEAR,
     ...(vin !== undefined ? { vin: normalizeVehicleVin(vin) } : {}),
     ...(custom_fields !== undefined
       ? { custom_fields: custom_fields as Prisma.InputJsonValue }

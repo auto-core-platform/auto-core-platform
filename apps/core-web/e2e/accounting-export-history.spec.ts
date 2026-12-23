@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';

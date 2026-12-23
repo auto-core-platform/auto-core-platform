@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import {
   bankTransaction,

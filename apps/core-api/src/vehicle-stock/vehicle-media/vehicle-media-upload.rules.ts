@@ -3,11 +3,12 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { DEFAULT_UPLOAD_IMAGE_LIMIT_INPUT_PIXELS } from '../../common/media/image-processing.js';
-
-export const VEHICLE_MEDIA_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** Phone cameras deliver 12-48 MP files, so vehicle photos allow more than the shared image default. */
+export const VEHICLE_MEDIA_MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1']);
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -23,7 +24,7 @@ export function requireVehiclePhotoUpload(
   ) {
     throw new PayloadTooLargeException({
       code: 'VEHICLE_PHOTO_TOO_LARGE',
-      message: 'Vehicle photo exceeds the 10 MiB upload limit.',
+      message: 'Vehicle photo exceeds the 20 MiB upload limit.',
     });
   }
   return file.buffer;
@@ -46,6 +47,13 @@ export function detectVehiclePhotoMimeType(bytes: Buffer): string {
   ) {
     return 'image/webp';
   }
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(4, 8).toString('ascii') === 'ftyp' &&
+    HEIC_BRANDS.has(bytes.subarray(8, 12).toString('ascii'))
+  ) {
+    return 'image/heic';
+  }
   return 'application/octet-stream';
 }
 
@@ -53,10 +61,9 @@ export function assertVehiclePhotoMimeType(mimeType: string): void {
   if (!ALLOWED_MIME_TYPES.has(mimeType)) {
     throw new UnsupportedMediaTypeException({
       code: 'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
-      message: 'Vehicle photos must be JPEG, PNG, or WebP.',
+      message: 'Vehicle photos must be JPEG, PNG, WebP, or HEIC.',
     });
   }
 }
 
-export const VEHICLE_MEDIA_MAX_INPUT_PIXELS =
-  DEFAULT_UPLOAD_IMAGE_LIMIT_INPUT_PIXELS;
+export const VEHICLE_MEDIA_MAX_INPUT_PIXELS = 50_000_000;
