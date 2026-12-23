@@ -109,7 +109,7 @@ function CheckoutPanel({
       />
       <CheckoutSummary
         {...summaryProps}
-        issueBlockKind={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : null}
+        issueBlocked={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : summaryProps.issueBlocked}
       />
     </div>
   )

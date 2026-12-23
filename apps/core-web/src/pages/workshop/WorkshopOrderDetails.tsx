@@ -132,8 +132,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     order,
     isLocked: taskWriteBlocked,
     tasks: checkout.tasks,
-    // A draft locks no task (AUT-4051); an unknown status (still loading) does.
-    hasIssuedInvoice: checkout.hasLinkedInvoice && checkout.fetchedInvoice?.status !== "DRAFT",
+    hasIssuedInvoice: checkout.hasIssuedInvoice,
     expandedTaskId,
     onExpandedTaskIdChange: setExpandedTaskId,
     clearTaskLineItemOverrides,

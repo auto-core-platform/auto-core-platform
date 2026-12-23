@@ -86,6 +86,16 @@ export function getIssueBlockReason(params: {
   return reason && { ...reason, step: 'issue' }
 }
 
+/** The one reason the checkout shows: creating is blocked without a draft, issuing with one. */
+export function getCheckoutBlockReason(params: {
+  orderStatus?: string
+  activeInvoiceId: string | null
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  return params.activeInvoiceId ? getIssueBlockReason(params) : getDraftBlockReason(params)
+}
+
 function orderNotCompletedReason(
   orderStatus: string | undefined,
   allTasks: Array<{ id: string; title: string; status: string }>,
@@ -122,6 +132,8 @@ export function getCheckoutCapabilities(params: {
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    // A draft locks no task (AUT-4051); an unknown status (still loading) does.
+    hasIssuedInvoice: !!params.activeInvoiceId && params.invoiceStatus !== 'DRAFT',
     primaryCheckoutActionLabel,
   }
 }

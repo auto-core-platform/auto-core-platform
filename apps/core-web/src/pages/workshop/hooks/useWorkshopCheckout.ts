@@ -16,7 +16,7 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason, getIssueBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutBlockReason, getCheckoutCapabilities } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 
 export interface UseWorkshopCheckoutOptions {
@@ -78,6 +78,7 @@ export function useWorkshopCheckout({
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    hasIssuedInvoice,
     primaryCheckoutActionLabel,
   } = getCheckoutCapabilities({
     orderStatus: order?.status,
@@ -88,8 +89,7 @@ export function useWorkshopCheckout({
     isIssuePending: issueInvoice.isPending,
   })
 
-  const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
-  const issueBlockReason = getIssueBlockReason({ orderStatus: order?.status, invoiceStatus, tasks })
+  const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,
@@ -101,7 +101,7 @@ export function useWorkshopCheckout({
     setIssueMissingFields: issueConfirm.setMissingFields,
     setIssueNumberTaken: issueConfirm.setNumberTaken,
     canCreateDraftInCheckout,
-    canIssueInvoiceInCheckout: canIssueInvoiceInCheckout && !issueBlockReason,
+    canIssueInvoiceInCheckout,
     orderId: order?.id,
     createDraftInvoice,
     estimateGate,
@@ -134,7 +134,7 @@ export function useWorkshopCheckout({
     isInvoiceLoading,
     isLocked,
     canCreateDraftInCheckout,
-    draftBlockReason: draftBlockReason ?? issueBlockReason,
+    draftBlockReason,
     canIssueInvoiceInCheckout,
     createDraftPending: createDraftInvoice.isPending,
     issuePending: issueInvoice.isPending,
@@ -161,6 +161,7 @@ export function useWorkshopCheckout({
     isInvoiceLoading,
     isInvoicePending,
     hasLinkedInvoice,
+    hasIssuedInvoice,
     isInvoicedWithLinkedInvoice,
     isCheckoutOpen,
     setIsCheckoutOpen,
