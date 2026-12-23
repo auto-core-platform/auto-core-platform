@@ -353,13 +353,21 @@
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
-      "amountUnit": "Eingabe",
-      "unitEur": "Betrag (€ netto)",
-      "unitPercent": "Prozent (vom Rest netto)",
+      "unitPercent": "%",
       "noAmountLines": "Keine Position mit offenem Betrag.",
       "remainingNet": "Rest netto",
       "discountAmount": "Nachlass netto",
-      "discountPercent": "Nachlass in %"
+      "totalDiscount": "Nachlass gesamt",
+      "discountUnit": "Eingabeart",
+      "unitGross": "€ brutto",
+      "unitNet": "€ netto",
+      "discountInfoLabel": "Hinweis zum Nachlass gesamt",
+      "discountInfoText": "Wird anteilig auf alle Positionen ohne Rückgabemenge verteilt. Einzelne Zeilen bleiben änderbar.",
+      "discountCleared": "Eingabe geleert. Bitte neu eingeben.",
+      "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
+      "discountPending": "Nachlass wird verteilt …",
+      "discountBlocked": "Bitte Nachlass gesamt korrigieren",
+      "returnQuantity": "Menge zurück"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -1420,7 +1428,8 @@
       },
       "toBeforeFrom": "Bis liegt vor Von.",
       "account": "Konto",
-      "allAccounts": "Alle Konten"
+      "allAccounts": "Alle Konten",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1457,7 +1466,11 @@
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
       "unknownUser": "Unbekannt",
-      "account": "Konto {{iban}}"
+      "account": "Konto {{iban}}",
+      "gapShort": "Lücke",
+      "accountCount_one": "{{count}} Konto",
+      "accountCount_other": "{{count}} Konten",
+      "summaryUntil": "Stand {{date}}"
     },
     "accounting": {
       "open": "Abgleich-Export",
@@ -1568,6 +1581,10 @@
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",
+    "asOfAge_one": "vor {{count}} Tag",
+    "asOfAge_other": "vor {{count}} Tagen",
+    "asOfToday": "heute",
+    "asOfNote": "Zahlungen nach diesem Tag sind nicht enthalten.",
     "export": "CSV exportieren",
     "showSettled": "Ausgeglichene anzeigen",
     "settled": "Ausgeglichen",
@@ -1581,7 +1598,8 @@
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "empty": "Keine offenen Posten.",
-    "total": "Summe offen: {{amount}}",
+    "total": "Offen: {{amount}}",
+    "overdueTotal": "davon überfällig: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
@@ -1692,7 +1710,9 @@
       "reset": "Zurücksetzen",
       "invalidAmount": "Gültigen Betrag eingeben.",
       "region": "Filter",
-      "customerActive": "Kunde gewählt"
+      "customerActive": "Kunde gewählt",
+      "search": "Offene Posten durchsuchen",
+      "searchPlaceholder": "Nummer, Kunde oder Betrag"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
