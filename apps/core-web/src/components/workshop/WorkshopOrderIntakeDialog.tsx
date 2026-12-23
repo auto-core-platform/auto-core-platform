@@ -62,6 +62,7 @@ import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlo
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
+import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -290,11 +291,14 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
+  const singleFlight = useSingleFlight()
+
   async function handleCreateOrder(
     customerChoice?: CustomerMatchChoice,
     confirmPickerlOtherSite = false,
     checkInLater = checkInLaterRef.current,
   ) {
+    if (singleFlight.isBusy()) return
     checkInLaterRef.current = checkInLater
     setExistingOrderConflict(null)
     setOtherSiteOrder(null)
@@ -307,7 +311,7 @@ export function WorkshopOrderIntakeDialog({
     if (odometerConfirm.confirmIfNeeded()) return
     attemptRef.current += 1
     const attempt = attemptRef.current
-    await submitWorkshopIntakeOrder({
+    await singleFlight.run(() => submitWorkshopIntakeOrder({
       activeTab,
       selectedVehicle,
       selectedCustomer,
@@ -362,7 +366,7 @@ export function WorkshopOrderIntakeDialog({
             }),
           ),
       },
-    })
+    }))
   }
 
   const activeConflict = visibleConflict(existingOrderConflict, {
