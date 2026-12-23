@@ -182,6 +182,13 @@ export class AccountingExportReadinessDocumentDto {
   @ApiProperty({
     type: String,
     nullable: true,
+    description: 'Supplier of an incoming bill; null for other documents.',
+  })
+  vendorId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
     example: '18900.00',
     description: 'Gross total from the frozen snapshot; credit notes negative.',
   })

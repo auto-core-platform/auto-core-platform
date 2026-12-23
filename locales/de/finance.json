@@ -109,6 +109,15 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Kreditorenkonto eintragen",
+      "label": "Kreditorennr. *",
+      "save": "Speichern",
+      "saved": "Gespeichert, Belege neu geprüft",
+      "failed": "Speichern fehlgeschlagen.",
+      "invalid": "Nur Ziffern, höchstens 9.",
+      "emptyReason": "Kreditorennummer eingeben"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -1021,6 +1030,7 @@
       "vendorNameAria": "Lieferantenname",
       "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberRule": "Für den Buchhaltungsexport nur Ziffern (höchstens 9).",
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",
       "accountNumberAria": "Lieferanten-Kreditorennummer",
@@ -1174,7 +1184,7 @@
       "title": "Lieferant anlegen",
       "accountNumber": "Kreditorennummer (Buchhaltung)",
       "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
-      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Für den Export nur Ziffern (höchstens 9). Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",

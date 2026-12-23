@@ -109,6 +109,15 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Enter creditor account",
+      "label": "Creditor # *",
+      "save": "Save",
+      "saved": "Saved, documents rechecked",
+      "failed": "Saving failed.",
+      "invalid": "Digits only, 9 at most.",
+      "emptyReason": "Enter the creditor number"
+    },
     "title": "Accounting export readiness",
     "pageHint": "Which documents in a period can be exported, and why the rest are blocked.",
     "legalEntity": "Legal entity",
@@ -1021,6 +1030,7 @@
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
+      "accountNumberRule": "Digits only (9 at most) for the accounting export.",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
@@ -1174,7 +1184,7 @@
       "title": "Add vendor",
       "accountNumber": "Creditor number (accounting)",
       "accountNumberHintLabel": "About the creditor number",
-      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Digits only (9 at most) for the export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
