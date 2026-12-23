@@ -57,6 +57,12 @@ export class AgentProposalService {
     return this.decisions.rejectProposal(id, dto);
   }
 
+  async completeProposalManually(
+    id: string,
+  ): Promise<AgentProposalResponseDto> {
+    return this.decisions.completeProposalManually(id);
+  }
+
   async approveProposal(id: string): Promise<AgentProposalResponseDto> {
     return this.decisions.approveProposal(id);
   }

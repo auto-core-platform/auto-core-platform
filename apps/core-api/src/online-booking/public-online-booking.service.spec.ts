@@ -12,12 +12,22 @@ const QUERY = {
   to: '2026-12-15T00:00:00.000Z',
 };
 
-const site = (limits = { minLeadHours: 24, maxDaysAhead: 42 }) => ({
+const CAPACITY = { dailyOnlineCap: 4, onlineSharePercent: 100 };
+
+const site = (window = { minLeadHours: 24, maxDaysAhead: 42 }) => ({
   tenantId: TENANT_ID,
   siteId: SITE_ID,
   onlineBookingEnabled: true,
-  limits,
+  limits: { ...CAPACITY, ...window },
 });
+
+/** Every weekday open 08:00-18:00, so the tests do not depend on which day a date falls on. */
+const OPENING_HOURS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+  weekday,
+  is_closed: false,
+  open_time: '08:00',
+  close_time: '18:00',
+}));
 
 describe('PublicOnlineBookingService', () => {
   const lookup = { findBySlug: jest.fn() };
@@ -25,7 +35,10 @@ describe('PublicOnlineBookingService', () => {
   const prisma = {
     workshopAppointmentType: { findFirst: jest.fn(), findMany: jest.fn() },
     site: { findFirst: jest.fn() },
-    bay: { findMany: jest.fn() },
+    bay: { findMany: jest.fn(), count: jest.fn() },
+    workshopHoliday: { findMany: jest.fn() },
+    workshopBookingRequest: { findMany: jest.fn() },
+    workshopOrder: { findMany: jest.fn() },
   };
   const settings = { getSettingsForSite: jest.fn() };
   const planner = { listAvailableSlots: jest.fn() };
@@ -41,7 +54,14 @@ describe('PublicOnlineBookingService', () => {
       default_duration_minutes: 45,
       required_bay_kind: null,
     });
-    settings.getSettingsForSite.mockResolvedValue({ slot_minutes: 30 });
+    settings.getSettingsForSite.mockResolvedValue({
+      slot_minutes: 30,
+      openingHours: OPENING_HOURS,
+    });
+    prisma.bay.count.mockResolvedValue(2);
+    prisma.workshopHoliday.findMany.mockResolvedValue([]);
+    prisma.workshopBookingRequest.findMany.mockResolvedValue([]);
+    prisma.workshopOrder.findMany.mockResolvedValue([]);
     planner.listAvailableSlots.mockResolvedValue({
       timezone: 'Europe/Vienna',
       slots: [
@@ -112,6 +132,110 @@ describe('PublicOnlineBookingService', () => {
         timezone: 'Europe/Vienna',
         slots: [slotAt(NOW + 48 * H), slotAt(NOW + 800 * H)],
       });
+      expect(await starts()).toEqual([]);
+    });
+  });
+
+  describe('full days (AUT-3432)', () => {
+    const slotOn = (startIso: string) => ({
+      bayId: 'bay-1',
+      startAt: new Date(startIso),
+      endAt: new Date(Date.parse(startIso) + 3_600_000),
+    });
+    const booking = (startIso: string, minutes = 60) => ({
+      scheduled_start_at: new Date(startIso),
+      scheduled_end_at: new Date(Date.parse(startIso) + minutes * 60_000),
+    });
+    const starts = async () =>
+      (await service.listSlots('my-shop', QUERY)).slots.map((s) => s.startAt);
+    const capped = (limits: Partial<typeof CAPACITY>) =>
+      lookup.findBySlug.mockResolvedValue({
+        ...site(),
+        limits: { ...site().limits, ...limits },
+      });
+
+    beforeEach(() => {
+      planner.listAvailableSlots.mockResolvedValue({
+        timezone: 'Europe/Vienna',
+        slots: [
+          slotOn('2026-12-14T08:00:00.000Z'),
+          slotOn('2026-12-14T12:00:00.000Z'),
+          slotOn('2026-12-15T08:00:00.000Z'),
+        ],
+      });
+    });
+
+    it('drops every slot of a day at the daily cap and loads the bookings once', async () => {
+      capped({ dailyOnlineCap: 1 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z'),
+      ]);
+
+      expect(await starts()).toEqual(['2026-12-15T08:00:00.000Z']);
+      expect(prisma.workshopBookingRequest.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.workshopBookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+            // Local days 14 and 15 December in Vienna.
+            scheduled_start_at: {
+              gte: new Date('2026-12-13T23:00:00.000Z'),
+              lt: new Date('2026-12-15T23:00:00.000Z'),
+            },
+          }),
+        }),
+      );
+    });
+
+    it('drops a day whose online share has no room for one more booking of this duration', async () => {
+      // 2 bays x 600 min x 10 % = 120 min; 90 booked plus the 60 min type is too much.
+      capped({ onlineSharePercent: 10 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z', 90),
+      ]);
+
+      expect(await starts()).toEqual(['2026-12-15T08:00:00.000Z']);
+    });
+
+    it('counts orders created from online requests with the holds, without cancelled ones (AUT-3781)', async () => {
+      capped({ dailyOnlineCap: 2 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z'),
+      ]);
+      prisma.workshopOrder.findMany.mockResolvedValue([
+        booking('2026-12-14T11:00:00.000Z'),
+      ]);
+
+      expect(await starts()).toEqual(['2026-12-15T08:00:00.000Z']);
+      expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+            online_booking_request_id: { not: null },
+            status: { not: 'CANCELLED' },
+          }),
+        }),
+      );
+    });
+
+    it('keeps a day that the new booking fills exactly', async () => {
+      capped({ dailyOnlineCap: 2, onlineSharePercent: 10 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z', 60),
+      ]);
+
+      expect(await starts()).toHaveLength(3);
+    });
+
+    it('returns an empty list when every day is full', async () => {
+      capped({ dailyOnlineCap: 1 });
+      prisma.workshopBookingRequest.findMany.mockResolvedValue([
+        booking('2026-12-14T10:00:00.000Z'),
+        booking('2026-12-15T10:00:00.000Z'),
+      ]);
+
       expect(await starts()).toEqual([]);
     });
   });
@@ -294,6 +418,7 @@ describe('PublicOnlineBookingService', () => {
         maxDaysAhead: 42,
         minLeadHours: 24,
         holdTtlHours: 24,
+        retention: { unverifiedDays: 7, decidedDays: 90 },
         emailDeliveryAvailable: false,
         appointmentTypes: [
           { id: TYPE_ID, name: 'Inspection', durationMinutes: 60 },

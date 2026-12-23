@@ -7,6 +7,7 @@ import {
 import { fetchWithAuth } from './client'
 import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from './sales'
+import { workshopKeys } from './workshop'
 import { throwHttpError } from '@/lib/error-utils'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -127,6 +128,22 @@ export function useInvoiceCreditContext(invoiceId: string) {
   })
 }
 
+/** Read-only proposal: one total discount spread over the invoice lines. */
+export async function fetchCreditDiscountProposal(
+  invoiceId: string,
+  payload: components['schemas']['DistributeCreditDiscountDto'],
+) {
+  const response = await fetchWithAuth(`/api/invoices/${invoiceId}/credit-notes/distribution`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    await parseError(response, 'Failed to distribute the discount')
+  }
+  return response.json() as Promise<components['schemas']['CreditDiscountDistributionResponseDto']>
+}
+
 export function useCreateCreditNote() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -221,6 +238,8 @@ export function useFinalizeCreditNote() {
       queryClient.invalidateQueries({
         queryKey: creditNoteKeys.invoiceContext(creditNote.originalInvoiceId),
       })
+      // AUT-4049: a full credit reopens the workshop order behind the invoice.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
       refreshReceivables(queryClient)
     },
   })

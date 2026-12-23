@@ -8,6 +8,7 @@ function build(transfer: unknown) {
     stockTransfer: { findFirst: jest.fn().mockResolvedValue(transfer) },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferCommand: { findMany: jest.fn().mockResolvedValue([]) },
     tenantMember: {
       findMany: jest.fn().mockResolvedValue([
         {
@@ -67,6 +68,9 @@ describe('StockTransferHistoryService', () => {
     expect(
       prisma.inventoryTransaction.findMany.mock.calls[0][0].where.tenant_id,
     ).toBe('tenant-1');
+    expect(prisma.stockTransferCommand.findMany.mock.calls[0][0].where).toEqual(
+      { tenant_id: 'tenant-1', transfer_id: 't1', action: 'RETURN' },
+    );
     expect(prisma.tenantMember.findMany.mock.calls[0][0].where.tenant_id).toBe(
       'tenant-1',
     );

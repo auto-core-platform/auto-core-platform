@@ -95,6 +95,29 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
     }
   });
 
+  // The role without write rights sees the photos and can change nothing.
+  it.each(['list', 'content'])('keeps DEMO read on photos (%s)', async (h) => {
+    const { ctx } = routeOf([VehicleMediaController, h], 'GET');
+    await expect(guardFor('DEMO').canActivate(ctx)).resolves.toBe(true);
+  });
+
+  it.each(['upload', 'reorder', 'setCover', 'remove'])(
+    'refuses DEMO on photo %s with 403',
+    async (h) => {
+      const { ctx } = routeOf([VehicleMediaController, h], 'POST');
+      await expect(guardFor('DEMO').canActivate(ctx)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(['list', 'content'])('refuses TECH on photo %s', async (h) => {
+    const { ctx } = routeOf([VehicleMediaController, h], 'GET');
+    await expect(guardFor('TECH').canActivate(ctx)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
   it.each(READS)('keeps ACCOUNTING read on %p.%s', async (c, h) => {
     const { ctx } = routeOf([c, h], 'GET');
     await expect(guardFor('ACCOUNTING').canActivate(ctx)).resolves.toBe(true);

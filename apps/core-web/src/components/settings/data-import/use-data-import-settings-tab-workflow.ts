@@ -57,6 +57,7 @@ export function useDataImportSettingsTabWorkflow(core: Core) {
       selectedSourceIsCurrent && wizard.dryRunJob?.source_system === sourceSystem,
     acceptAllPriceJumps: wizard.acceptAllPriceJumps,
     acceptedRowNumbers: wizard.acceptedRowNumbers,
+    priceLosses: wizard.priceLosses,
     onApplied: wizard.applyAppliedResult,
   })
 

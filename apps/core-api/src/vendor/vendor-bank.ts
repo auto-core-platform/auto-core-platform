@@ -8,6 +8,7 @@ export const VENDOR_BANK_ERROR_CODES = {
   VALIDATION_FAILED: 'VENDOR_VALIDATION_FAILED',
   IBAN_INVALID: 'VENDOR_IBAN_INVALID',
   BIC_INVALID: 'VENDOR_BIC_INVALID',
+  CONFIRMATION_REQUIRED: 'VENDOR_BANK_CONFIRMATION_REQUIRED',
 } as const;
 
 export type VendorBankInput = {
@@ -75,6 +76,13 @@ export type VendorBankChange = {
   newValue: string | null;
   actorEmail: string | null;
   occurredAt: Date;
+  /** Phone confirmation of an IBAN change (AUT-3702). */
+  confirmation: VendorBankConfirmationView | null;
+};
+
+export type VendorBankConfirmationView = {
+  contactName: string;
+  confirmedOn: string;
 };
 
 type AuditRow = {
@@ -92,10 +100,29 @@ function readString(snapshot: unknown, key: string): string | null {
 
 const MASKERS = { iban: maskIban, bic: maskBic } as const;
 
+/** Confirmation ids named by the audited rows. */
+export function bankConfirmationIds(rows: AuditRow[]): string[] {
+  return rows
+    .map((row) => readString(row.after, 'bank_confirmation_id'))
+    .filter((id): id is string => id !== null);
+}
+
+/** Only IBAN changes are confirmed by phone. */
+function confirmationOf(
+  field: 'iban' | 'bic',
+  row: AuditRow,
+  confirmationById: ReadonlyMap<string, VendorBankConfirmationView>,
+): VendorBankConfirmationView | null {
+  if (field !== 'iban') return null;
+  const id = readString(row.after, 'bank_confirmation_id');
+  return (id && confirmationById.get(id)) || null;
+}
+
 /** One entry per changed bank field of the audited vendor updates. Values are masked. */
 export function toVendorBankChanges(
   rows: AuditRow[],
   emailByUid: ReadonlyMap<string, string> = new Map(),
+  confirmationById: ReadonlyMap<string, VendorBankConfirmationView> = new Map(),
 ): VendorBankChange[] {
   const changes: VendorBankChange[] = [];
   for (const row of rows) {
@@ -111,6 +138,7 @@ export function toVendorBankChanges(
         actorEmail:
           (row.actor_user_id && emailByUid.get(row.actor_user_id)) || null,
         occurredAt: row.occurred_at,
+        confirmation: confirmationOf(field, row, confirmationById),
       });
     }
   }

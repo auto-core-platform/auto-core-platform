@@ -64,6 +64,8 @@ interface UseWorkshopCalculationsInput {
   lineDiscountOverrides: Record<string, DiscountState>
   /** The fetched invoice (if any) used for discount seeding and tax rates. */
   fetchedInvoice: Invoice | null | undefined
+  /** AUT-4049: lines an earlier invoice already billed; the checkout leaves them out. */
+  billedLineItemIds?: string[]
   /** Whether the checkout view is currently active (affects which totals to surface). */
   isCheckoutView: boolean
 }
@@ -129,6 +131,12 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
   }
 }
 
+export function withoutBilledLines<T extends { lineItem: { id?: string } }>(rows: T[], billedLineItemIds?: string[]): T[] {
+  if (!billedLineItemIds?.length) return rows
+  const billed = new Set(billedLineItemIds)
+  return rows.filter((row) => !row.lineItem.id || !billed.has(row.lineItem.id))
+}
+
 export function buildDiscountSeedFromInvoice(
   checkoutLineRows: Array<{ rowKey: string; lineItem: WorkshopTaskLineItem }>,
   fetchedInvoice: Invoice,
@@ -166,7 +174,7 @@ export function createCheckoutLineSummary(
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined
-  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem)
+  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem, lineItem.taxRate)
   const baseAmount = roundMoney(lineGrossAmount({ quantity: lineItem.qty, unitPrice: lineItem.unitPrice }))
   const lineNet = roundMoney(
     lineNetBeforeGlobalDiscount({
@@ -258,6 +266,7 @@ export function useWorkshopCalculations({
   taskLineItemOverrides,
   lineDiscountOverrides,
   fetchedInvoice,
+  billedLineItemIds,
   isCheckoutView,
 }: UseWorkshopCalculationsInput) {
   // ── Normalize tasks with overrides ────────────────────────────────────
@@ -295,7 +304,10 @@ export function useWorkshopCalculations({
   }, [rawTaskTotals])
 
   // ── Flat list of checkout line rows ───────────────────────────────────
-  const checkoutLineRows = useMemo(() => buildBillableCheckoutLineRows(tasks), [tasks])
+  const checkoutLineRows = useMemo(
+    () => withoutBilledLines(buildBillableCheckoutLineRows(tasks), billedLineItemIds),
+    [tasks, billedLineItemIds],
+  )
 
   // ── Discount seed from existing invoice ───────────────────────────────
   const discountSeedFromInvoice = useMemo(

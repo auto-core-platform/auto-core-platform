@@ -7,6 +7,7 @@ import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateSave } from '@/components/ui/date-guard'
 import {
   Dialog,
   DialogContent,
@@ -174,7 +175,7 @@ export function ReservationDialog({
               {conflict.customerName ? t('reservation.confirm.change.action') : t('reservation.conflict.continue')}
             </Button>
           ) : (
-            <Button className="h-11 md:h-9" disabled={!customer || form.depositInvalid || pending} onClick={() => void submit()}>
+            <Button className="h-11 md:h-9" disabled={!customer || form.depositInvalid || pending} onClick={guardDateSave(submit)}>
               {t('reservation.save')}
             </Button>
           )}

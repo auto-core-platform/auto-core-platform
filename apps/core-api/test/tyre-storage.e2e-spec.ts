@@ -430,6 +430,38 @@ describe('Tyre storage (e2e)', () => {
     expect(checkOutRes.body.locationId).toBeNull();
   });
 
+  it('AUT-4164: rim type stays null until someone says, then follows edit and check-in', async () => {
+    const server = app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const created = await request(server)
+      .post('/api/tyre-sets')
+      .set('Authorization', auth)
+      .send({ customerId, vehicleId, label: 'Rim set', season: 'WINTER' })
+      .expect(201);
+    expect(created.body.rimType).toBeNull();
+    const path = `/api/tyre-sets/${created.body.id}`;
+
+    const checkedIn = await request(server)
+      .post(`${path}/check-in`)
+      .set('Authorization', auth)
+      .send({ locationId: storageLocationId, rimType: 'ALLOY' })
+      .expect(200);
+    expect(checkedIn.body.rimType).toBe('ALLOY');
+
+    const edited = await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'NONE' })
+      .expect(200);
+    expect(edited.body.rimType).toBe('NONE');
+
+    await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'CHROME' })
+      .expect(400);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -2770,9 +2802,7 @@ describe('Tyre storage (e2e)', () => {
         .expect(201);
       const saveLines = (expectedLineItemsVersion: number) =>
         request(app.getHttpServer())
-          .patch(
-            `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`,
-          )
+          .patch(`/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`)
           .set('Authorization', bearer())
           .send({
             expectedLineItemsVersion,
@@ -2856,6 +2886,29 @@ describe('Tyre storage (e2e)', () => {
         .expect(201);
       return res.body.id as string;
     }
+
+    it('AUT-4164: stores the rim type of the removed set, known or new', async () => {
+      const order = await createOrder();
+      const shared = {
+        workshopOrderId: order.id,
+        locationId: storageLocationId,
+      };
+      const known = await post({
+        ...shared,
+        outgoingId: await createSet('Rim out', storageLocationId),
+        incomingId: await createSet('Rim in'),
+        rimType: 'STEEL',
+      }).expect(200);
+      expect(known.body.rimType).toBe('STEEL');
+
+      const created = await post({
+        ...shared,
+        outgoingId: known.body.id,
+        newSet: { customerId, vehicleId, label: 'Rim new', season: 'SUMMER' },
+        rimType: 'ALLOY',
+      }).expect(200);
+      expect(created.body.rimType).toBe('ALLOY');
+    });
 
     async function ledger(tyreSetId: string) {
       const set = await tenantPrisma.tyreSet.findFirstOrThrow({

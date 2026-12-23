@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
       "prefixPlaceholder": "INV-{YYYY}-",
-      "nextNumberTooHigh": "At most 999999999."
+      "nextNumberTooHigh": "At most 999999999.",
+      "creditNotePrefix": "Credit note series",
+      "creditNotePrefixHintLabel": "Credit note prefix info",
+      "creditNotePrefixHint": "Own prefix per company. {YYYY} = current year; the number keeps counting.",
+      "creditNotePreview": "Next credit note: {{number}}"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -402,7 +406,8 @@
       "customer_storage": "Customer storage",
       "staging_tote": "Staging tote",
       "vehicle_lot": "Vehicle lot",
-      "in_transit": "In transit"
+      "in_transit": "In transit",
+      "blocked": "Blocked"
     },
     "deleteConfirm": "Delete {{name}}?",
     "deleteAria": "Delete storage location {{name}} ({{code}})",
@@ -704,6 +709,7 @@
     "emptyState": "No integration yet. Create one.",
     "usernameLabel": "Username",
     "lastUsed": "Last used",
+    "blocked": "Blocked",
     "never": "Never",
     "sections": {
       "modules": "Modules",
@@ -724,6 +730,8 @@
       "rotate": "Rotate key",
       "revoke": "Revoke",
       "remove": "Remove",
+      "block": "Block",
+      "unblock": "Unblock",
       "copy": "Copy"
     },
     "toast": {
@@ -2479,7 +2487,16 @@
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
-      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateAllowedValues": "Allowed values:",
+      "allowedValues": {
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT.",
+        "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
+        "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
+        "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
+        "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
+        "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
+        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY)."
+      },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
@@ -2632,7 +2649,9 @@
         "error": "Errors",
         "create": "Create",
         "update": "Update",
-        "skip": "Skip"
+        "skip": "Skip",
+        "belowCost": "Below cost",
+        "noMarkup": "No markup"
       },
       "errorRowsCsv": "Error rows CSV",
       "showing": "Showing {{shown}} of {{total}} rows (page {{page}} of {{pages}})",
@@ -2657,6 +2676,12 @@
       "purged": {
         "title": "Import data purged",
         "description": "The rows for this import have been purged. Please upload the file again."
+      },
+      "priceLosses": {
+        "accept_one": "Confirm loss row ({{count}})",
+        "accept_other": "Confirm loss rows ({{count}})",
+        "acceptedRows": "({{rows}} rows confirmed)",
+        "acceptRow": "Confirm loss"
       },
       "rowState": {
         "created": "Created",
@@ -2690,7 +2715,8 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",
@@ -2720,6 +2746,7 @@
       "loadFailed": "Could not load import history.",
       "notApplied": "Not applied",
       "currentSnapshot": "Current snapshot",
+      "partiallyUndone": "Partially undone ({{open}} open)",
       "anonymousUser": "Unknown",
       "rowAria": "Import {{file}}",
       "totals": "New {{create}} · Updated {{update}} · Skipped {{skip}} · Errors {{error}}",
@@ -2813,6 +2840,12 @@
         "partial": "Import partially undone ({{blockedCount}} records blocked).",
         "started": "Undo started.",
         "failed": "Failed to undo import."
+      },
+      "prices": {
+        "title": "Prices",
+        "cost": "Cost",
+        "retail": "Retail",
+        "removed": "New article will be removed"
       }
     }
   },
@@ -3151,6 +3184,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Decided booking requests",
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
     "allSites": "For all sites",
@@ -3241,7 +3275,19 @@
     "turnedOn": "Online booking turned on.",
     "turnedOff": "Online booking turned off.",
     "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
-    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled.",
+    "retention": {
+      "title": "Data retention",
+      "infoLabel": "About data retention",
+      "info": "Never confirmed requests are deleted {{unverified}} days after they expire, decided ones are anonymised after {{decided}} days. A legal hold on the request prevents this.",
+      "due": "Due: {{toDelete}} to delete, {{toAnonymize}} to anonymise",
+      "approve": "Approve deletion",
+      "approved": "Deletion approved",
+      "confirmTitle": "Approve deletion?",
+      "confirmBody": "Deleted data cannot be restored.",
+      "loadFailed": "Retention not loaded",
+      "approveFailed": "Approval not saved"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",

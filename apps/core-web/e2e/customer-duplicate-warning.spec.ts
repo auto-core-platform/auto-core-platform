@@ -1,9 +1,10 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import { agentProposal, openSupervision, watchErrors } from './helpers/agent-proposals'
 import { DE_AGENT } from './helpers/de-agent'
+import { heightOf } from './utils/height-of'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-2822: the customer dialog and the assistant's approval warn about a taken phone number or UID. */
@@ -73,9 +74,9 @@ for (const viewport of [
         await expect(warning(page)).toContainText('Max Mustermann, +43 664 1234567 gibt es schon')
         const open = warning(page).getByRole('link', { name: D.duplicate.open })
         await expect(open).toHaveAttribute('href', '/customers/cust-existing')
-        expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        await expect.poll(heightOf(open)).toBeGreaterThanOrEqual(44)
         const anyway = warning(page).getByRole('button', { name: D.duplicate.createAnyway })
-        expect((await anyway.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        await expect.poll(heightOf(anyway)).toBeGreaterThanOrEqual(44)
         await expectNoPageScroll(page)
         await testInfo.attach(`customer-duplicate-phone-spelling${index + 1}-de-${viewport.width}`, {
           body: await page.screenshot(),

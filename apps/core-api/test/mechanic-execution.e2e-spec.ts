@@ -21,6 +21,7 @@ import {
 } from './tenant-test-utils.js';
 import { REQUEST_PART_DESCRIPTION_MAX_LENGTH } from '../src/mechanic/dto/request-part.dto.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { formatLocalDate } from '../src/workshop/workshop-planner.time.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /**
@@ -1776,6 +1777,139 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .expect(409);
 
       expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+    });
+  });
+
+  describe('booked vacation blocks the task clock-in (AUT-3004)', () => {
+    let leaveTaskId: string;
+    let leaveNextTaskId: string;
+    let leaveId: string;
+
+    const punch = (type: 'CLOCK_OUT' | 'PAUSE', offsetMs: number) =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(Date.now() + offsetMs),
+          },
+        }),
+      );
+    const written = () =>
+      runWithTenantContext(tenantId, async () => ({
+        attendance: await basePrisma.attendanceEvent.count({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+        }),
+        openLabor: await basePrisma.laborEntry.findMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          select: { workshop_task_id: true },
+        }),
+      }));
+    const send = (id: string, action: 'start' | 'switch', body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${id}/${action}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    beforeAll(async () => {
+      // The day the clock-in check looks at: today in the site's zone.
+      const site = await runWithTenantContext(tenantId, () =>
+        basePrisma.site.findFirstOrThrow({
+          where: { id: mainSiteId, tenant_id: tenantId },
+        }),
+      );
+      const today = new Date(
+        `${formatLocalDate(new Date(), site.timezone)}T00:00:00Z`,
+      );
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.laborEntry.updateMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          data: { ended_at: new Date() },
+        });
+        const task = (title: string, sequence: number) =>
+          basePrisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: orderId,
+              title,
+              sequence,
+            },
+          });
+        leaveTaskId = (await task('Leave day check', 21)).id;
+        leaveNextTaskId = (await task('Leave day switch', 22)).id;
+        leaveId = (
+          await basePrisma.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: mechanicId,
+              start_on: today,
+              end_on: today,
+              minutes_charged: 480,
+            },
+          })
+        ).id;
+      });
+    });
+
+    afterAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.laborEntry.updateMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            ended_at: null,
+          },
+          data: { ended_at: new Date() },
+        });
+        await basePrisma.leaveRequest.deleteMany({
+          where: { id: leaveId, tenant_id: tenantId },
+        });
+      });
+    });
+
+    it('refuses start with clockIn with 409 ATTENDANCE_ON_LEAVE_DAY and writes nothing', async () => {
+      await punch('CLOCK_OUT', 5_000);
+      const before = await written();
+
+      const res = await send(leaveTaskId, 'start', { clockIn: true }).expect(
+        409,
+      );
+
+      expect(res.body.code).toBe('ATTENDANCE_ON_LEAVE_DAY');
+      expect(await written()).toEqual(before);
+    });
+
+    it('lets a mechanic return from a pause with clockIn on the vacation day', async () => {
+      await punch('PAUSE', 7_000);
+
+      await send(leaveTaskId, 'start', { clockIn: true }).expect(200);
+
+      expect((await written()).openLabor).toEqual([
+        { workshop_task_id: leaveTaskId },
+      ]);
+    });
+
+    it('refuses switch with clockIn after clocking out and keeps the running time', async () => {
+      await punch('CLOCK_OUT', 10_000);
+      const before = await written();
+
+      const res = await send(leaveNextTaskId, 'switch', {
+        previousPauseReason: 'SWITCHED_TO_HIGHER_PRIORITY',
+        clockIn: true,
+      }).expect(409);
+
+      expect(res.body.code).toBe('ATTENDANCE_ON_LEAVE_DAY');
+      expect(await written()).toEqual(before);
     });
   });
 

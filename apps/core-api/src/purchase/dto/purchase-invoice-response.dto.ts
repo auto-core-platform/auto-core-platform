@@ -186,6 +186,16 @@ export class PurchaseInvoiceResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+    description:
+      'Skonto still to be had while the deadline runs (list rows only); null after a payment.',
+  })
+  skonto_amount?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 

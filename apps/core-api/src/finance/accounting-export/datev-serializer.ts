@@ -25,6 +25,7 @@ import {
   joinDatevRow,
   quoteDatevField,
 } from './datev-csv.util.js';
+import { toDatevBelegfeld1 } from './datev-belegfeld.js';
 import type {
   AccountingExportBookingRow,
   AccountingExportProfileSnapshot,
@@ -107,7 +108,7 @@ function buildDataRow(row: AccountingExportBookingRow): string[] {
     row.documentDate,
   );
   fields[DATEV_DATA_COLUMN_INDEX.BELEGFELD_1] = quoteDatevField(
-    row.documentNumber,
+    toDatevBelegfeld1(row.documentNumber),
   );
   fields[DATEV_DATA_COLUMN_INDEX.BELEGFELD_2] = '';
   fields[DATEV_DATA_COLUMN_INDEX.BUCHUNGSTEXT] = quoteDatevField(
