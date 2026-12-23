@@ -58,7 +58,7 @@ function resolveTarget(proposal: AgentProposal, payload: Payload) {
   }
 }
 
-const resolveAmountEur = (proposal: AgentProposal, payload: Payload) =>
+export const resolveAmountEur = (proposal: AgentProposal, payload: Payload) =>
   proposal.effective_summary?.amount_eur ??
   (typeof payload.amount_cents === 'number' ? payload.amount_cents / 100 : undefined)
 
