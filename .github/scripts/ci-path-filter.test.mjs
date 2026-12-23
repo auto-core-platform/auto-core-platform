@@ -99,7 +99,7 @@ test('non-pull_request events always enable all jobs', () => {
 })
 
 test('golden-tag guard, flaky test guards and the full UI workflow count as frontend', () => {
-  for (const file of ['tools/check-e2e-flake.mjs', 'tools/e2e-flake-baseline.json', '.github/workflows/ui-burn-in.yaml', 'tools/flaky-report-lib.mjs', '.github/workflows/flaky-report.yaml', 'tools/check-golden-tags.mjs', 'tools/golden-tags-lib.mjs', '.github/workflows/ui-e2e-full.yaml']) {
+  for (const file of ['tools/check-e2e-flake.mjs', 'tools/e2e-flake-lib.mjs', '.github/workflows/ui-burn-in.yaml', 'tools/flaky-report-lib.mjs', '.github/workflows/flaky-report.yaml', 'tools/check-golden-tags.mjs', 'tools/golden-tags-lib.mjs', '.github/workflows/ui-e2e-full.yaml']) {
     assert.deepEqual(classifyChangedPaths([file]), { ...classifyChangedPaths(['apps/core-web/src/main.tsx']) }, file)
   }
 })
