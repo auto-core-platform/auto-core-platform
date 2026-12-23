@@ -12,6 +12,7 @@ import { WorkshopKpiReportsService } from '../../workshop/workshop-kpi-reports.s
 import { localDateStartUtc } from '../../workshop/workshop-kpi-reports.math.js';
 import type { WeeklyReportPeriod } from './weekly-report-period.util.js';
 import { isWorkshopOrderStatusCompletionTransition } from './weekly-report-completion-audit.util.js';
+import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
 
 const AUDIT_LOG_PAGE_SIZE = 500;
 
@@ -182,7 +183,7 @@ export class WeeklyReportDataService {
           occurred_at: true,
           diff: true,
         },
-        orderBy: { occurred_at: 'asc' },
+        orderBy: withIdTieBreak({ occurred_at: 'asc' }),
         skip,
         take: AUDIT_LOG_PAGE_SIZE,
       });

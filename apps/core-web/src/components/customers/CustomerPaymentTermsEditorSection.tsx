@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
+import { ValueOrDash } from '@/components/ui/empty-value'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -14,16 +15,42 @@ import {
   validatePaymentTermsDays,
 } from './customer-payment-terms'
 
-/** Detail-page editor for the customer's own payment terms; empty fields mean the legal-entity default applies. */
-export function CustomerPaymentTermsEditorSection({
-  customerId,
-  days,
-  text,
-}: {
+function PaymentTermsText({ days, text }: { days?: number | null; text?: string | null }) {
+  const { t } = useTranslation('customers')
+  return (
+    <div className="pt-2 border-t space-y-2" data-testid="customer-payment-terms-readonly">
+      <span className="text-sm font-medium">{t('dialog.paymentTerms.section')}</span>
+      <dl className="space-y-1 text-sm">
+        <div>
+          <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.days')}</dt>
+          <dd>
+            <ValueOrDash value={days === null || days === undefined ? null : String(days)} />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.text')}</dt>
+          <dd className="break-words">
+            <ValueOrDash value={text} />
+          </dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
+type PaymentTermsProps = {
   customerId: string
   days?: number | null
   text?: string | null
-}) {
+}
+
+/** The customer's own payment terms; plain text for members who may not change the customer (AUT-2826). */
+export function CustomerPaymentTermsEditorSection({ readOnly = false, ...terms }: PaymentTermsProps & { readOnly?: boolean }) {
+  return readOnly ? <PaymentTermsText days={terms.days} text={terms.text} /> : <PaymentTermsEditor {...terms} />
+}
+
+/** Detail-page editor for the customer's own payment terms; empty fields mean the legal-entity default applies. */
+function PaymentTermsEditor({ customerId, days, text }: PaymentTermsProps) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const [daysValue, setDaysValue] = useState(days === null || days === undefined ? '' : String(days))

@@ -1,11 +1,13 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
+import { Readable } from 'node:stream';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -20,9 +22,34 @@ jest.setTimeout(60000);
 
 const BILLS = '/api/purchase-invoices';
 
+/** In-memory stand-in for the two storage calls of the bill document. */
+function memoryStorage() {
+  const objects = new Map<string, { body: Buffer; contentType: string }>();
+  return {
+    publishImmutableObject: (params: {
+      key: string;
+      body: Buffer;
+      contentType: string;
+    }) => {
+      objects.set(params.key, params);
+      return Promise.resolve();
+    },
+    getPdfStream: ({ key }: { key: string }) => {
+      const object = objects.get(key);
+      if (!object) return Promise.reject(new Error(`no object ${key}`));
+      return Promise.resolve({
+        stream: Readable.from([object.body]),
+        contentType: object.contentType,
+        contentLength: object.body.length,
+      });
+    },
+  };
+}
+
 /**
  * AUT-1520: PurchaseInvoiceController and VendorUnbilledController enforce the operation table.
- * AUT-1521: ACCOUNTING reads, posts, cancels and pays; create, update, copy and delete stay closed; unbilled receipts open since AUT-1826.
+ * AUT-1521: ACCOUNTING reads, posts, cancels and pays; unbilled receipts open since AUT-1826.
+ * AUT-3257: ACCOUNTING also creates, updates, copies, deletes drafts and attaches the document; SALES no longer pays.
  */
 describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   let app: INestApplication;
@@ -31,6 +58,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   let tenant: Awaited<ReturnType<typeof createTestTenant>>;
   let vendorId: string;
   let invoiceId: string;
+  let previousBucket: string | undefined;
   const bearers = {} as Record<
     'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'TECH',
     string
@@ -59,9 +87,14 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   };
 
   beforeAll(async () => {
+    previousBucket = process.env.INVOICE_PDF_BUCKET;
+    process.env.INVOICE_PDF_BUCKET = 'e2e-purchase-documents';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PdfStorage)
+      .useValue(memoryStorage())
+      .compile();
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -84,7 +117,8 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       where: { tenant_id: tenant.tenantId },
       select: { id: true },
     });
-    for (const role of ['ADMIN', 'SALES']) {
+    // Capturing a bill is site-scoped: the member needs an active site, ACCOUNTING too (AUT-3257).
+    for (const role of ['ADMIN', 'SALES', 'ACCOUNTING']) {
       const user = await prisma.user.findFirstOrThrow({
         where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenant.tenantId}` },
         select: { id: true },
@@ -124,14 +158,24 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   afterAll(async () => {
     await cleanupTestTenantGraph(prisma, tenant.tenantId);
     await teardownTestApp(app);
+    if (previousBucket === undefined) delete process.env.INVOICE_PDF_BUCKET;
+    else process.env.INVOICE_PDF_BUCKET = previousBucket;
   });
 
-  const denied: Array<
-    [string, 'get' | 'post' | 'patch' | 'delete', () => string, boolean]
-  > = [
+  type Method = 'get' | 'post' | 'patch' | 'delete';
+  /** Every route under /purchase-invoices plus the unbilled receipts. */
+  const endpoints: Array<[string, Method, () => string, boolean]> = [
     ['offset list', 'get', () => `${BILLS}?status=DRAFT&page=1`, false],
     ['capped count', 'get', () => `${BILLS}/capped-count`, false],
     ['summary', 'get', () => `${BILLS}/summary`, false],
+    ['tax policy', 'get', () => `${BILLS}/tax-policy`, false],
+    [
+      'duplicate check',
+      'get',
+      () =>
+        `${BILLS}/duplicate-check?vendorId=${vendorId}&vendorInvoiceNumber=x`,
+      false,
+    ],
     ['detail', 'get', () => `${BILLS}/${invoiceId}`, false],
     ['create', 'post', () => BILLS, true],
     ['update', 'patch', () => `${BILLS}/${invoiceId}`, true],
@@ -141,8 +185,16 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       () => `${BILLS}/${invoiceId}/legal-entity`,
       true,
     ],
+    ['upload document', 'post', () => `${BILLS}/${invoiceId}/document`, false],
+    ['download document', 'get', () => `${BILLS}/${invoiceId}/document`, false],
     ['post', 'patch', () => `${BILLS}/${invoiceId}/post`, false],
     ['pay', 'patch', () => `${BILLS}/${invoiceId}/pay`, false],
+    [
+      'cancel payment',
+      'patch',
+      () => `${BILLS}/${invoiceId}/payments/none/cancel`,
+      false,
+    ],
     ['cancel', 'patch', () => `${BILLS}/${invoiceId}/cancel`, true],
     [
       'copy as draft',
@@ -160,31 +212,18 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     ],
   ];
 
-  const accountingAllowed = new Set([
-    'offset list',
-    'capped count',
-    'summary',
-    'detail',
-    'assign legal entity',
-    'post',
-    'pay',
-    'cancel',
-    'unbilled receipts',
-  ]);
-
-  describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(
-      denied.filter(
-        ([name]) => role !== 'ACCOUNTING' || !accountingAllowed.has(name),
-      ),
-    )('refuses %s with 403', async (_name, method, url, withBody) => {
-      await call(
-        method,
-        url(),
-        bearers[role],
-        withBody ? body(`deny-${role}`) : undefined,
-      ).expect(403);
-    });
+  describe('role TECH', () => {
+    it.each(endpoints)(
+      'refuses %s with 403',
+      async (_name, method, url, withBody) => {
+        await call(
+          method,
+          url(),
+          bearers.TECH,
+          withBody ? body('deny-TECH') : undefined,
+        ).expect(403);
+      },
+    );
 
     it('leaves the invoice untouched', async () => {
       const stored = await prisma.purchaseInvoice.findFirstOrThrow({
@@ -194,47 +233,112 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
     });
   });
 
-  describe('role ACCOUNTING (AUT-1521)', () => {
-    it('lists and reads invoices', async () => {
+  describe('role SALES (AUT-3257)', () => {
+    it.each(endpoints.filter(([name]) => ['pay', 'cancel payment'].includes(name)))(
+      'refuses %s with 403',
+      async (_name, method, url) => {
+        await call(method, url(), bearers.SALES).expect(403);
+      },
+    );
+  });
+
+  describe('role ACCOUNTING (AUT-3257)', () => {
+    const create = async (n: string, extraLine = false) => {
+      const payload = body(n);
+      const res = await call('post', BILLS, bearers.ACCOUNTING, {
+        ...payload,
+        items: extraLine
+          ? [...payload.items, { description: 'y', quantity: 1, unitPrice: 2 }]
+          : payload.items,
+      }).expect(201);
+      return res.body as { id: string; lines: Array<{ id: string }> };
+    };
+
+    it('reads lists, detail and unbilled receipts', async () => {
       const auth = bearers.ACCOUNTING;
       await call('get', `${BILLS}?status=DRAFT&page=1`, auth).expect(200);
+      await call('get', `${BILLS}/summary`, auth).expect(200);
+      await call('get', `${BILLS}/tax-policy`, auth).expect(200);
       await call('get', `${BILLS}/${invoiceId}`, auth).expect(200);
-    });
-
-    it('reads unbilled receipts (AUT-1826)', async () => {
       await call(
         'get',
         `/api/vendors/${vendorId}/unbilled-receipts`,
-        bearers.ACCOUNTING,
+        auth,
       ).expect(200);
     });
 
-    it('posts, pays and cancels an invoice created by back office', async () => {
-      const create = async (n: string) =>
-        (await call('post', BILLS, bearers.OWNER, body(n)).expect(201)).body
-          .id as string;
-      const paidId = await create('acc-pay');
-      const posted = await call(
-        'patch',
-        `${BILLS}/${paidId}/post`,
-        bearers.ACCOUNTING,
-      ).expect(200);
-      await call('patch', `${BILLS}/${paidId}/pay`, bearers.ACCOUNTING, {
-        amount: Number(posted.body.total_amount),
-      }).expect(200);
-      const cancelId = await create('acc-cancel');
+    it('uploads a document and downloads the same bytes', async () => {
+      const auth = bearers.ACCOUNTING;
+      const { id } = await create('acc-doc');
+      const file = Buffer.from('%PDF-1.4 miete');
+      await call('get', `${BILLS}/${id}/document`, auth).expect(404);
+      await request(app.getHttpServer())
+        .post(`${BILLS}/${id}/document`)
+        .set('Authorization', auth)
+        .attach('file', file, 'miete.pdf')
+        .expect(200);
+      const detail = await call('get', `${BILLS}/${id}`, auth).expect(200);
+      expect(detail.body.document).toMatchObject({
+        filename: 'miete.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: file.length,
+      });
+      const download = await call('get', `${BILLS}/${id}/document`, auth)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(download.body).toEqual(file);
+    });
+
+    it('creates, updates, removes a line and deletes a draft', async () => {
+      const auth = bearers.ACCOUNTING;
+      const draft = await create('acc-draft', true);
       await call(
         'patch',
-        `${BILLS}/${cancelId}/post`,
-        bearers.ACCOUNTING,
+        `${BILLS}/${draft.id}`,
+        auth,
+        body('acc-draft-2'),
       ).expect(200);
-      const cancelled = await call(
+      const second = await create('acc-lines', true);
+      await call(
+        'delete',
+        `${BILLS}/${second.id}/lines/${second.lines[0].id}`,
+        auth,
+      ).expect(200);
+      await call('delete', `${BILLS}/${draft.id}`, auth).expect(200);
+      await call('get', `${BILLS}/${draft.id}`, auth).expect(404);
+    });
+
+    it('posts, pays, cancels the payment, cancels and copies the bill', async () => {
+      const auth = bearers.ACCOUNTING;
+      const { id } = await create('acc-flow');
+      const posted = await call('patch', `${BILLS}/${id}/post`, auth).expect(
+        200,
+      );
+      const paid = await call('patch', `${BILLS}/${id}/pay`, auth, {
+        amount: Number(posted.body.total_amount),
+      }).expect(200);
+      const paymentId = (paid.body.payments as Array<{ id: string }>)[0].id;
+      await call(
         'patch',
-        `${BILLS}/${cancelId}/cancel`,
-        bearers.ACCOUNTING,
-        { reason: 'Zahlendreher' },
+        `${BILLS}/${id}/payments/${paymentId}/cancel`,
+        auth,
+        { reason: 'Fehlbuchung' },
       ).expect(200);
+      const cancelled = await call('patch', `${BILLS}/${id}/cancel`, auth, {
+        reason: 'Zahlendreher',
+      }).expect(200);
       expect(cancelled.body.status).toBe('CANCELLED');
+      const copy = await call(
+        'post',
+        `${BILLS}/${id}/copy-as-draft`,
+        auth,
+      ).expect(201);
+      expect(copy.body.status).toBe('DRAFT');
     });
   });
 
@@ -254,7 +358,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       await call('get', `${BILLS}/${invoiceId}`, auth).expect(200);
     });
 
-    it('creates, posts and pays an invoice', async () => {
+    it('creates and posts an invoice; only SALES may not pay it', async () => {
       const auth = bearers[role];
       const created = await call(
         'post',
@@ -268,7 +372,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       );
       await call('patch', `${BILLS}/${id}/pay`, auth, {
         amount: Number(posted.body.total_amount),
-      }).expect(200);
+      }).expect(role === 'SALES' ? 403 : 200);
     });
 
     it('cancels a posted bill and copies it as a draft (AUT-1539)', async () => {

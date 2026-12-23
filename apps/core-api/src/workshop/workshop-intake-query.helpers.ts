@@ -30,8 +30,10 @@ import {
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
+import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -88,6 +90,7 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
+  site: { select: { legal_entity: { select: { country_iso: true } } } },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
   online_booking_request: {
@@ -126,6 +129,29 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
 } satisfies Prisma.WorkshopOrderInclude;
 
+/** Non-cancelled reservations of a part line; they yield `pickedQty`, `stagedQty` and `blocksCompletion`. */
+export function buildLineReservationsInclude(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      status: { not: PartsReservationStatus.CANCELLED },
+    },
+    select: {
+      workshop_task_line_item_id: true,
+      status: true,
+      quantity: true,
+      quantity_staged: true,
+      quantity_consumed: true,
+      quantity_returned: true,
+      quantity_received: true,
+      purchase_order_item_id: true,
+      detached_at: true,
+      location_id: true,
+      location: { select: { id: true, name: true, code: true } },
+    },
+  } satisfies Prisma.WorkshopTaskLineItem$parts_reservationsArgs;
+}
+
 /** AUT-2041: order detail include with the tenant-scoped staged/consumed reservations of each line. */
 export function buildOrderDetailInclude(tenantId: string) {
   return {
@@ -137,25 +163,7 @@ export function buildOrderDetailInclude(tenantId: string) {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
             catalog_item: { select: { unit: true, ean: true } },
-            parts_reservations: {
-              where: {
-                tenant_id: tenantId,
-                status: { not: PartsReservationStatus.CANCELLED },
-              },
-              select: {
-                workshop_task_line_item_id: true,
-                status: true,
-                quantity: true,
-                quantity_staged: true,
-                quantity_consumed: true,
-                quantity_returned: true,
-                quantity_received: true,
-                purchase_order_item_id: true,
-                detached_at: true,
-                location_id: true,
-                location: { select: { id: true, name: true, code: true } },
-              },
-            },
+            parts_reservations: buildLineReservationsInclude(tenantId),
           },
         },
       },
@@ -183,10 +191,18 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** AUT-2860: promised pickup at or after this instant (ISO 8601), car not handed over. */
+  pickupFrom?: string;
+  /** AUT-2860: promised pickup before this instant (ISO 8601), car not handed over. */
+  pickupBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
   waitingTasks?: string;
+  /** AUT-2849: `true` keeps finished orders whose car was not handed over (same rule as the board). */
+  readyForPickup?: string;
+  /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
+  matchExactNumber?: string;
 }
 
 const WAITING_TASK_STATUSES: WorkshopTaskStatus[] = [
@@ -221,6 +237,19 @@ function buildScheduledStartFilter(
   if (!gte && !lt) return {};
   return {
     scheduled_start_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+  };
+}
+
+/** AUT-2860: pickups still owed, so a car already handed over never counts. */
+function buildPromisedPickupFilter(
+  params: Pick<FindAllWorkshopOrdersParams, 'pickupFrom' | 'pickupBefore'>,
+): Prisma.WorkshopOrderWhereInput {
+  const gte = params.pickupFrom ? new Date(params.pickupFrom) : undefined;
+  const lt = params.pickupBefore ? new Date(params.pickupBefore) : undefined;
+  if (!gte && !lt) return {};
+  return {
+    pickup_promised_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
+    vehicle_handed_over_at: null,
   };
 }
 
@@ -348,8 +377,12 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
+    | 'pickupFrom'
+    | 'pickupBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'readyForPickup'
+    | 'matchExactNumber'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
@@ -359,16 +392,22 @@ export function buildWorkshopOrderListWhere(
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = requested.length > 0 ? requested : LIVE_ORDER_STATUSES;
-  return {
-    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
-    site_id: siteId,
+  const owner = {
     ...(params.customerId ? { customer_id: params.customerId } : {}),
     ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
+  };
+  const filtered: Prisma.WorkshopOrderWhereInput = {
+    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
+    site_id: siteId,
+    ...owner,
     ...(hasLiveFilter || requested.length > 0
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
+    ...buildPromisedPickupFilter(params),
     ...estimateFilter,
+    // `AND`: the pickup rule and the search each bring their own `OR`.
+    ...(params.readyForPickup === 'true' ? { AND: [boardPickupWhere()] } : {}),
     ...(params.waitingTasks === 'true'
       ? {
           tasks: {
@@ -380,11 +419,24 @@ export function buildWorkshopOrderListWhere(
         }
       : {}),
   };
+  const exactNumber =
+    params.matchExactNumber === 'true' ? params.search?.trim() : undefined;
+  if (!exactNumber) return filtered;
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    ...owner,
+    OR: [
+      filtered,
+      // `in` rather than `equals`: an insensitive `equals` reads `%` and `_` as wildcards.
+      { order_number: { in: [exactNumber], mode: 'insensitive' } },
+    ],
+  };
 }
 
-export function buildWorkshopOrderOrderBy(
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
+function workshopOrderSortKey(
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
 ): Prisma.WorkshopOrderOrderByWithRelationInput {
   switch (sortField) {
     case 'status':
@@ -401,6 +453,13 @@ export function buildWorkshopOrderOrderBy(
     default:
       return { createdAt: sortDirection };
   }
+}
+
+export function buildWorkshopOrderOrderBy(
+  sortField?: string,
+  sortDirection: 'asc' | 'desc' = 'desc',
+): Prisma.WorkshopOrderOrderByWithRelationInput[] {
+  return withIdTieBreak(workshopOrderSortKey(sortField, sortDirection));
 }
 
 export function buildVehicleSearchWhere(

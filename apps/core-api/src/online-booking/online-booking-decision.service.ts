@@ -57,7 +57,6 @@ import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
-  type BookingRequestOpenOrderDto,
   BookingRequestHistoryItemDto,
   BookingRequestHistoryQueryDto,
   BookingRequestHistoryResponseDto,
@@ -73,6 +72,11 @@ import {
   splitName,
   toMatchResponse,
 } from './online-booking-match.js';
+import {
+  toOpenOrder,
+  type PlateLiveOrder,
+} from './online-booking-open-order.js';
+import { resolveSiteTimeZone } from '../workshop/workshop-intake-scheduled.helpers.js';
 import {
   OnlineBookingNotificationService,
   type OnlineBookingEmailResult,
@@ -308,6 +312,8 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
     attached,
     decidedByName: decidedByName(row.decided_by),
+    retentionHold: row.retention_hold,
+    anonymized: row.anonymized_at !== null,
   };
 }
 
@@ -460,6 +466,10 @@ export class OnlineBookingDecisionService {
       siteId,
       held.map((row) => row.plate_normalized),
     );
+    const timeZone =
+      openOrders.size > 0
+        ? await resolveSiteTimeZone(this.prisma, tenantId, siteId)
+        : '';
     return {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
@@ -478,18 +488,23 @@ export class OnlineBookingDecisionService {
         holdExpiresAt: (
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
-        openOrder: openOrders.get(row.plate_normalized) ?? null,
+        openOrder: toOpenOrder(
+          openOrders.get(row.plate_normalized),
+          { start: row.scheduled_start_at, end: row.scheduled_end_at },
+          timeZone,
+          now,
+        ),
       })),
     };
   }
 
-  /** Earliest live order per requested plate at this site, so staff see it before they decide. */
+  /** Live orders per requested plate at this site, earliest first, so staff see them before they decide. */
   private async findOpenOrders(
     tenantId: string,
     siteId: string,
     plates: string[],
-  ): Promise<Map<string, BookingRequestOpenOrderDto>> {
-    const found = new Map<string, BookingRequestOpenOrderDto>();
+  ): Promise<Map<string, PlateLiveOrder[]>> {
+    const found = new Map<string, PlateLiveOrder[]>();
     if (plates.length === 0) return found;
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
@@ -502,18 +517,16 @@ export class OnlineBookingDecisionService {
       select: {
         id: true,
         order_number: true,
+        status: true,
         scheduled_start_at: true,
+        scheduled_end_at: true,
         vehicle: { select: { plate_normalized: true } },
       },
     });
     for (const order of orders) {
       const plate = order.vehicle.plate_normalized;
-      if (!plate || found.has(plate)) continue;
-      found.set(plate, {
-        id: order.id,
-        orderNumber: order.order_number,
-        scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
-      });
+      if (!plate) continue;
+      found.set(plate, [...(found.get(plate) ?? []), order]);
     }
     return found;
   }

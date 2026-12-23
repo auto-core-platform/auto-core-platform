@@ -29,4 +29,20 @@ describe('loanerRangeForOrder', () => {
       loanerRangeForOrder({ scheduledStartAt: '2026-12-08T07:00:00.000Z', scheduledEndAt: '2026-12-09T07:00:00.000Z' }, NOW),
     ).toEqual(expected)
   })
+
+  it('ends at the promised pickup, before the planned completion', () => {
+    const range = loanerRangeForOrder(
+      { scheduled_end_at: '2026-12-12T15:00:00.000Z', pickup_promised_at: '2026-12-11T16:00:00.000Z' },
+      NOW,
+    )
+    expect(range).toEqual({ from: local(NOW.toISOString()), to: local('2026-12-11T16:00:00.000Z') })
+  })
+
+  it('ignores a promised pickup that is already over', () => {
+    const range = loanerRangeForOrder(
+      { scheduled_end_at: '2026-12-12T15:00:00.000Z', pickup_promised_at: '2026-12-09T16:00:00.000Z' },
+      NOW,
+    )
+    expect(range.to).toBe(local('2026-12-12T15:00:00.000Z'))
+  })
 })

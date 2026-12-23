@@ -12,6 +12,7 @@ export const TYRE_PREPARE_STATES = ['OK', 'TYRE_PREPARE_TOO_MANY'] as const;
 export type TyrePrepareState = (typeof TYRE_PREPARE_STATES)[number];
 
 export const TYRE_PREPARE_SET_SOURCES = [
+  'ASSIGNED',
   'ORDER_LINK',
   'SEASON',
   'ALL_STORED',
@@ -79,6 +80,17 @@ export class TyrePrepareItemDto {
 
   @ApiProperty({ enum: TYRE_PREPARE_SET_SOURCES })
   setSource!: TyrePrepareSetSource;
+
+  @ApiProperty({
+    description:
+      'Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified.',
+  })
+  needsSetChoice!: boolean;
+
+  @ApiProperty({
+    description: 'The order accepts an outgoing set assignment (customer job).',
+  })
+  setAssignable!: boolean;
 
   @ApiProperty()
   prepared!: boolean;

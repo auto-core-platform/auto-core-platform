@@ -7,7 +7,7 @@ description: "Drag jobs onto a mechanic or a bay so the floor knows who owns the
 
 To check future bay availability or book incoming appointments against the clock, use the [Workshop Planner](/en/workflows/workshop-planner) instead.
 
-Header toggle: **By Mechanic**, **By Bay**, or **By Status** (**Scheduled**, **Check-in**, **In progress**, **Waiting**, **Done**). Below it, the day with arrows and **Today**, then the search **Plate, customer, order** and the filters **Parts waiting** and **Overdue**. Without [employees](/en/settings/employees) or [bays](/en/settings/bays) the board shows **No Mechanics configured** or **No Bays configured** with **Go to Settings**. **Unassigned** stays first. In **By Mechanic**, the column header shows attendance (**in since …**, **not in yet**, **On leave until …**) and load **… / … h** or **Overload +… h**.
+Header toggle: **By Mechanic**, **By Bay**, or **By Status** (**Scheduled**, **Check-in**, **In progress**, **Waiting**, **Done**). Below it, the day with arrows and **Today**, then the search **Plate, customer, order** and the filters **Parts waiting** and **Overdue**. Search also covers the ready-for-pickup column; the match count then says **ready for pickup**. With no match, **Planned on …** (a later appointment) and **Search all orders** lead on. Without [employees](/en/settings/employees) or [bays](/en/settings/bays) the board shows **No Mechanics configured** or **No Bays configured** with **Go to Settings**. **Unassigned** stays first. In **By Mechanic**, the column header shows attendance (**in since …**, **not in yet**, **On leave until …**) and load **… / … h** or **Overload +… h**.
 
 Employee leave lives in [HR](/en/hr#book-leave), not on the workshop board.
 
@@ -16,7 +16,7 @@ Employee leave lives in [HR](/en/hr#book-leave), not on the workshop board.
     **By Mechanic**, **By Bay**, or **By Status**. **By Status** only groups cards by status; you do not assign there. **Today** jumps to the current day.
   </Step>
   <Step title="Drop the card">
-    With a mouse, drag the card onto a column. On a touch device, press the card for about a quarter of a second, then drag; the grip on the card starts immediately. A short swipe scrolls the board and does not assign. A tap does not assign. Quick-assign **Assign** on the card still works. After a successful move, a toast confirms the order and target (e.g. **WO-2026-0002 → Florian Brandl**) with the action **Undo**, which restores the previous assignment (mechanic or bay).
+    With a mouse, drag the card onto a column. On a touch device, press the card for about a quarter of a second, then drag; the grip on the card starts immediately. A short swipe scrolls the board and does not assign. A tap does not assign. Quick-assign **Assign** on the card still works. After a successful move, a toast confirms the order and target (e.g. **WO-2026-0002 → Florian Brandl**) with the action **Undo**, which restores the previous assignment (mechanic or bay). An order without an appointment needs the bay from now only for its open planned labor time; the toast then names the next booking (**Bühne 2 is booked from 14:00**). Without planned time, only whether the bay is free right now counts. On an overlap, the message names the time and the order.
   </Step>
 </Steps>
 

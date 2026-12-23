@@ -225,14 +225,14 @@ describe('vendor-import.logic', () => {
     expect(planned.action).toBe(ImportRowAction.UPDATE);
   });
 
-  it('rejects a country that is not an ISO alpha-2 code', () => {
+  it('rejects a country that is neither a known name nor an ISO alpha-2 code', () => {
     const normalized = normalizeVendorRow(
       {
         external_id: 'V-009',
         name: 'X',
         account_number: '1',
         email: 'x@example.com',
-        address_country: 'Austria',
+        address_country: 'Atlantis',
       },
       IDENTITY_MAPPING,
       emptyVendorContext(),

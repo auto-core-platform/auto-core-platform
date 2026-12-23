@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scenarios xmlns="http://www.xoev.de/de/validator/framework/1/scenarios" frameworkVersion="1.0.0">
+  <name>XRechnung 3.0.2 CII (KoSIT configuration 2026-08-31, CII scenario)</name>
+  <author>auto-core-platform (AUT-4290)</author>
+  <date>2026-08-31</date>
+  <description><p>Pinned CII rules of the private e-invoice validator.</p></description>
+  <scenario>
+    <name>EN16931 XRechnung (CII)</name>
+    <description>
+      <p>Validates UN/CEFACT XML (SCRDM - CII uncoupled) version
+                D16B</p>
+      <p>Uses UN/CEFACT (SCRDM - CII uncoupled) version
+                D16B XML Schema, Schematron rules from EN16931:2017,
+                and XRechnung Schematron rules version 3.0.2 </p>
+      <p>Download of CII uncoupled XML Schema on 2026-09-02 from
+                https://projekte.kosit.org/api/v4/projects/356/packages/maven/de/xeinkauf/D16B_SCRDM__Subset__CII/D16B/D16B_SCRDM__Subset__CII-D16B.zip</p>
+      <p>Download of CII Schematron rules on 2026-09-02 from
+                https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-1.3.16/en16931-cii-1.3.16.zip </p>
+      <p>Download of XRechnung Schematron rules on 2026-09-02 from
+                https://projekte.kosit.org/api/v4/projects/356/packages/maven/de/xeinkauf/xrechnung-3.0.2-schematron/2.6.0/xrechnung-3.0.2-schematron-2.6.0.zip</p>
+    </description>
+    <!-- CII namespaces -->
+    <namespace prefix="rsm"
+      >urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100</namespace>
+    <namespace prefix="ram"
+      >urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100</namespace>
+    <!-- Namespace for acceptMatch XPATH within validator report XML -->
+    <namespace prefix="rep">http://www.xoev.de/de/validator/varl/1</namespace>
+
+    <match>exists(/rsm:CrossIndustryInvoice[rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID/text() = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0'])</match>
+    <validateWithXmlSchema>
+      <resource>
+        <name>XML Schema for UN/CEFACT XML (SCRDM - CII
+                    uncoupled)</name>
+        <location>resources/cii/16b/xsd/CrossIndustryInvoice_100pD16B.xsd</location>
+      </resource>
+    </validateWithXmlSchema>
+    <validateWithSchematron>
+      <resource>
+        <name>Schematron rules for EN16931 (CII)</name>
+        <location>resources/cii/16b/xsl/EN16931-CII-validation.xsl</location>
+      </resource>
+    </validateWithSchematron>
+    <validateWithSchematron>
+      <resource>
+        <name>Schematron rules for CIUS XRechnung (CII)</name>
+        <location>resources/xrechnung/3.0.2/xsl/XRechnung-CII-validation.xsl</location>
+      </resource>
+    </validateWithSchematron>
+    <createReport>
+      <resource>
+        <name>Validation report for XRechnung</name>
+        <location>resources/xrechnung-report.xsl</location>
+      </resource>
+      <!-- custom level "information" for BR-CL-01 was removed as construction codes were added to Codelist 1001 with CEN 1.3.8 (see CEN issue https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/309) --> 
+      <!-- overwrites CEN severity level "fatal" for codelist values of BT-130 "Invoiced quantity unit of measure code" and BT-150 "Item price base quantity unit of measure code" -->
+      <customLevel level="warning">BR-CL-23</customLevel>
+      <!-- overwrites CEN severity level "fatal" for ISO 6523 values of BT-157 "Item standard identifier" scheme identifier -->
+      <customLevel level="warning">BR-CL-21</customLevel>
+      <!-- overwrites CEN severity level "warning" to enforce correct cardinality of BT-9 "Payment due date" and BT-20 "Payment terms" -->
+      <customLevel level="error">CII-SR-452</customLevel>
+      <!-- overwrites CEN severity level "warning" to replace BR-DE-18a in CII -->
+      <customLevel level="error">CII-SR-453</customLevel>
+       <!-- overwrites CEN severity level "warning" to enforce exactly one BG-30 within BG-25 -->
+      <customLevel level="error">CII-SR-454</customLevel>
+      <!-- overwrites CEN severity level "warning" to enforce only one BT-41 "Seller contact point" -->
+      <customLevel level="error">CII-SR-465</customLevel>
+      <!-- overwrites CEN severity level "warning" to enforce only one BT-56 "Buyer contact point" -->
+      <customLevel level="error">CII-SR-466</customLevel>
+      <!-- overwrites CEN severity level "warning" because CII-SR-475 has a wrong rule context (see https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/508); replaced by BR-TMP-4 -->
+      <customLevel level="information">CII-SR-475</customLevel>
+      <!-- overwrites CEN severity level "warning" because CII-SR-476 has a wrong rule context (see https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/508); replaced by BR-TMP-5 -->
+      <customLevel level="information">CII-SR-476</customLevel>
+    </createReport>
+    <acceptMatch>/rep:report/rep:assessment[1]/rep:accept[1]</acceptMatch>
+  </scenario>
+  <noScenarioReport>
+    <resource>
+      <name>Default Report</name>
+      <location>resources/default-report.xsl</location>
+    </resource>
+  </noScenarioReport>
+</scenarios>

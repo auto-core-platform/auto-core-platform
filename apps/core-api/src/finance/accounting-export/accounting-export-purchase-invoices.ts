@@ -57,7 +57,9 @@ export type OwnedPurchaseInvoice = {
  * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
-  invoice: ExportPurchaseInvoice,
+  invoice: Pick<ExportPurchaseInvoice, 'legal_entity_id'> & {
+    lines: Pick<PurchaseInvoiceLineFacts, 'purchase_order_item'>[];
+  },
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
   if (invoice.legal_entity_id) {
@@ -398,9 +400,11 @@ function purchaseBookingText(
   taxCode: PurchaseTaxCode,
 ): string {
   const marker = PURCHASE_TAX_CODE_MARKER[taxCode];
-  return `ER ${invoiceNumber}`
-    .slice(0, PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length)
-    .concat(marker);
+  const room = PURCHASE_BOOKING_TEXT_MAX_LENGTH - marker.length;
+  const prefixed = `ER ${invoiceNumber}`;
+  // The number outranks the prefix: Belegfeld 1 may be shortened (AUT-2900).
+  const text = prefixed.length > room ? invoiceNumber : prefixed;
+  return text.slice(0, room).concat(marker);
 }
 
 /** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */

@@ -15,6 +15,10 @@ import type {
   CancelWorkshopOrderPreviewItemDto,
   CancelWorkshopOrderPreviewResponseDto,
 } from './dto/cancel-workshop-order.dto.js';
+import {
+  findSentEstimateVersionIds,
+  withdrawOpenEstimatesInTx,
+} from './workshop-estimate-order-closed.js';
 import { appendWorkshopOrderCancelledDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { releaseActiveOrderReservations } from './workshop-intake-retarget.helpers.js';
@@ -238,6 +242,12 @@ export async function executeCancelWorkshopOrder(
     ]),
   );
 
+  const sentEstimateVersionIds = await findSentEstimateVersionIds(
+    services.prisma,
+    tenantId,
+    id,
+  );
+
   let mail: OnlineBookingEmailResult | null = null;
   const cancelled = await services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
@@ -259,6 +269,12 @@ export async function executeCancelWorkshopOrder(
     }
     await assertNothingStarted(tx, tenantId, id);
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
+    await withdrawOpenEstimatesInTx(tx, {
+      tenantId,
+      orderId: id,
+      sentBefore: sentEstimateVersionIds,
+      signatures: services.estimateSignatures,
+    });
     // A cancelled order cannot edit its lines any more, so its reserved parts go back to stock here.
     await releaseActiveOrderReservations({
       tx,

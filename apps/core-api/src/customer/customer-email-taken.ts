@@ -2,6 +2,8 @@ import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export const CUSTOMER_EMAIL_TAKEN_CODE = 'CUSTOMER_EMAIL_TAKEN';
+export const CUSTOMER_EMAIL_TAKEN_MESSAGE =
+  'Another customer already uses this email address.';
 
 /**
  * Prisma 7 with the pg adapter does not reliably fill `meta.target`, so only the code is checked here.
@@ -57,7 +59,7 @@ async function rethrowAsEmailTaken(
   }
   throw new ConflictException({
     code: CUSTOMER_EMAIL_TAKEN_CODE,
-    message: 'Another customer already uses this email address.',
+    message: CUSTOMER_EMAIL_TAKEN_MESSAGE,
     existingCustomerId: existing.id,
     existingCustomerName: displayName(existing),
   });

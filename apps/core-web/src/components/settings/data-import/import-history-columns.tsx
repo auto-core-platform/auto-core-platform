@@ -84,7 +84,14 @@ function ImportStatusBadge(props: {
   }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <StatusBadge status={job.status} />
+      <StatusBadge
+        status={job.status}
+        label={
+          job.undo_open
+            ? t('dataImport.history.partiallyUndone', { open: formatNumber(job.undo_open) })
+            : undefined
+        }
+      />
       {job.is_current_snapshot ? (
         <StatusBadge status="ACTIVE" label={t('dataImport.history.currentSnapshot')} />
       ) : null}

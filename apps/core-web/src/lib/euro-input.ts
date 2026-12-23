@@ -52,3 +52,13 @@ export function parseLocalizedAmount(raw: string, language: string): number | nu
   const text = raw.replace(/\s/g, '')
   return ENGLISH_AMOUNT.test(text) ? parseEuroInput(text.replace(/,/g, '')) : null
 }
+
+/** Whole number typed as "1200" or "1.200" (= 1200), or null when malformed. */
+export function parseIntegerInput(raw: string): number | null {
+  return parseEuroInteger(raw.trim())
+}
+
+/** Number behind a whole-number field: 0 when empty, NaN when unreadable. */
+export function readInteger(text: string): number {
+  return text.trim() ? (parseIntegerInput(text) ?? Number.NaN) : 0
+}

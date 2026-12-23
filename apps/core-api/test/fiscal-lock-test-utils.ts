@@ -3,7 +3,11 @@ import { ensureLegalEntityFinanceSettings } from '../src/finance/legal-entity-fi
 
 type LockWriter = Pick<
   Prisma.TransactionClient,
-  'legalEntity' | 'legalEntityFinanceSettings' | 'financeSettings' | 'site'
+  | 'legalEntity'
+  | 'legalEntityFinanceSettings'
+  | 'financeSettings'
+  | 'site'
+  | 'creditNoteSequence'
 >;
 
 /**

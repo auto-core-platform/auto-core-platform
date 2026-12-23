@@ -497,3 +497,38 @@ describe('split payment (AUT-3318)', () => {
     expect(recordButton()).toBeInTheDocument()
   })
 })
+
+describe('ACP register cannot take the invoice (AUT-4344)', () => {
+  const renderWith = (fiscalisationBlocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null) => {
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: {
+        rksvMode: 'REQUIRED_ACP_RKSV',
+        payment: null,
+        outstanding: '119.00',
+        fiscalisationBlocker,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    render(
+      <MemoryRouter>
+        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />
+      </MemoryRouter>,
+    )
+  }
+  const recordButton = () => screen.queryByRole('button', { name: 'Abrechnung erfassen' })
+
+  it.each(['ACP_COUNTRY', 'ACP_VAT_RATE'] as const)('%s: says so instead of showing the form', (blocker) => {
+    renderWith(blocker)
+
+    expect(screen.getByText(deFinance.settlement.blocked[blocker])).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(recordButton()).not.toBeInTheDocument()
+  })
+
+  it('shows the form when ACP can take the invoice', () => {
+    renderWith(null)
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    expect(recordButton()).toBeInTheDocument()
+  })
+})

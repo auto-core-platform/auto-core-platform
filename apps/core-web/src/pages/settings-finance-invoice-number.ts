@@ -35,7 +35,11 @@ export type InvoiceFieldState = {
   prefixErrorKey: 'finance.invoicing.prefixEmpty' | 'finance.invoicing.prefixInvalid' | null
   nextNumberInvalid: boolean
   /** Translation key of the client-side number problem; only once the user tried to save. */
-  nextNumberErrorKey: 'finance.invoicing.nextNumberInvalid' | 'finance.invoicing.nextNumberTooHigh' | null
+  nextNumberErrorKey:
+    | 'finance.invoicing.nextNumberInvalid'
+    | 'finance.invoicing.nextNumberTooHigh'
+    | 'common:inputErrors.integer'
+    | null
   /** Next invoice number as it will be issued; null while an input or the API rejects it. */
   preview: string | null
 }
@@ -48,8 +52,10 @@ export function invoiceFieldState(input: {
 }): InvoiceFieldState {
   const prefixIssue = invoicePrefixIssue(input.prefix)
   const tooHigh = input.nextNumber > MAX_NEXT_INVOICE_NUMBER
-  const nextNumberInvalid = input.nextNumber < 1 || tooHigh
-  const numberKey = tooHigh ? 'finance.invoicing.nextNumberTooHigh' : 'finance.invoicing.nextNumberInvalid'
+  // `!(>= 1)` also catches NaN: the field holds no whole number.
+  const nextNumberInvalid = !(input.nextNumber >= 1) || tooHigh
+  const belowKey = Number.isNaN(input.nextNumber) ? 'common:inputErrors.integer' : 'finance.invoicing.nextNumberInvalid'
+  const numberKey = tooHigh ? 'finance.invoicing.nextNumberTooHigh' : belowKey
   const issueKey = prefixIssue === 'empty' ? 'finance.invoicing.prefixEmpty' : 'finance.invoicing.prefixInvalid'
   return {
     prefixIssue,

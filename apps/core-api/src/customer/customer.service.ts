@@ -59,6 +59,7 @@ import {
 } from './customer-legacy-restriction.js';
 import { buildCustomerSearchWhere } from './customer-search-where.js';
 import { buildPrivacyStaleWhere } from './customer-privacy-stale-filter.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -106,7 +107,11 @@ async function queryTenantCustomers(
     tenant_id: tenantId,
   };
   const [data, total] = await Promise.all([
-    prisma.customer.findMany({ ...params, where }),
+    prisma.customer.findMany({
+      ...params,
+      where,
+      orderBy: withIdTieBreak(params.orderBy),
+    }),
     prisma.customer.count({ where }),
   ]);
   return {
@@ -456,6 +461,34 @@ export class CustomerService {
     id: string,
     options?: { historyPage?: number; historyLimit?: number },
   ) {
+    const detail =
+      (await this.loadDetail(id, options)) ??
+      (await this.loadDetail(await this.findMergeTargetId(id), options));
+    if (!detail) {
+      throw customerNotFound();
+    }
+    return detail;
+  }
+
+  /** An old link to a merged record leads to the record it was merged into (AUT-2821). */
+  private async findMergeTargetId(id: string): Promise<string> {
+    const merge = await this.prisma.customerMerge.findFirst({
+      where: {
+        tenant_id: await this.tenantContext.getTenantId(),
+        source_customer_id: id,
+      },
+      select: { target_customer_id: true },
+    });
+    if (!merge) {
+      throw customerNotFound();
+    }
+    return merge.target_customer_id;
+  }
+
+  private async loadDetail(
+    id: string,
+    options?: { historyPage?: number; historyLimit?: number },
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const pagination = resolveHistoryPagination({
@@ -497,7 +530,7 @@ export class CustomerService {
     ]);
 
     if (!customer) {
-      throw customerNotFound();
+      return null;
     }
 
     const [detail] = await attachLegacyIds(

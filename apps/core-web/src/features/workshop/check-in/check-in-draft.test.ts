@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
-import { applyOrderPrefill, buildUpdatePayload, draftFromCheckIn, hasVehicleValues } from './check-in-draft'
+import {
+  applyOrderPrefill,
+  buildUpdatePayload,
+  draftFromCheckIn,
+  hasVehicleValues,
+  reconcileVehicleValues,
+} from './check-in-draft'
 
 describe('check-in draft helpers', () => {
   it('builds patch payload with expected revision', () => {
@@ -75,5 +81,25 @@ describe('check-in draft helpers', () => {
     expect(filled.odometer).toBe(88000)
     expect(filled.fuel_level).toBe(40)
     expect(applyOrderPrefill(base, undefined)).toBe(base)
+  })
+})
+
+describe('reconcileVehicleValues (AUT-3909)', () => {
+  const seen = { odometer: 88000, fuel_level: 60 }
+  const server = { odometer: 88500, fuel_level: 60 }
+  const reconcile = (draft: typeof seen, inFlight: typeof seen | null = null) =>
+    reconcileVehicleValues({ server, seen, draft, inFlight })
+
+  it('adopts a server change for an untouched field', () => {
+    expect(reconcile(seen)).toEqual({ taken: { odometer: 88500 }, conflict: false })
+  })
+
+  it('flags a field both sides changed', () => {
+    expect(reconcile({ odometer: 88100, fuel_level: 60 })).toEqual({ taken: {}, conflict: true })
+  })
+
+  it('does not mistake its own write for a correction', () => {
+    const own = { odometer: 88500, fuel_level: 60 }
+    expect(reconcile({ odometer: 88600, fuel_level: 60 }, own)).toEqual({ taken: {}, conflict: false })
   })
 })
