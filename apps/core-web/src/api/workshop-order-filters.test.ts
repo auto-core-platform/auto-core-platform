@@ -44,6 +44,7 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
         { field: 'waiting_tasks', value: 'true' },
       ],
     ],
+    ['pickup: the shared pickup rule of the API, no status list', [{ field: 'status', value: 'pickup' }], [{ field: 'pickup_ready', value: 'true' }]],
     ['ready: completed orders only', [{ field: 'status', value: 'ready' }], [{ field: 'statuses', value: 'COMPLETED' }]],
     ['all: no restriction', [{ field: 'status', value: 'all' }], []],
     ['an order status (donut drill-down): exactly that status', [{ field: 'status', value: 'INVOICED' }], [{ field: 'statuses', value: 'INVOICED' }]],
