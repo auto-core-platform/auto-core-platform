@@ -30,6 +30,21 @@ describe('ExtraWorkDialog (AUT-3871)', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
+  it('starts with the German amount and takes a whole number too', async () => {
+    mockResolve.mockResolvedValue({})
+    renderDialog()
+    fireEvent.click(screen.getByRole('radio', { name: /zugestimmt/i }))
+    const amount = screen.getByRole('textbox', { name: /Betrag/ })
+    expect(amount).toHaveValue('611,88')
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Erika Musterfrau' } })
+    fireEvent.change(amount, { target: { value: '612' } })
+
+    fireEvent.submit(screen.getByTestId('extra-work-consent').closest('form')!)
+
+    await waitFor(() => expect(mockResolve).toHaveBeenCalled())
+    expect(mockResolve.mock.calls[0][0].body).toMatchObject({ amount_gross: '612.00' })
+  })
+
   it('accepts the amount with a decimal comma and sends it with a point', async () => {
     mockResolve.mockResolvedValue({})
     renderDialog()

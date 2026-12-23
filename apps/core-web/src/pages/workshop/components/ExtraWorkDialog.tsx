@@ -13,7 +13,6 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/ui/time-field'
 import type { ExtraWorkRequest } from '@/features/workshop/extra-work'
-import { normalizeGrossAmount } from '@/features/workshop/workshop-estimate-decision'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 
@@ -29,6 +28,12 @@ interface Consent {
   amount: string
 }
 
+/** A typed gross amount with a comma or point and up to two decimals, as two decimals; null when it is not one. */
+function grossAmountOf(input: string): string | null {
+  const candidate = input.trim().replace(',', '.')
+  return /^\d{1,8}(\.\d{1,2})?$/.test(candidate) ? Number(candidate).toFixed(2) : null
+}
+
 function initialConsent(amount: string): Consent {
   const now = new Date()
   const pad = (value: number) => String(value).padStart(2, '0')
@@ -42,7 +47,7 @@ function initialConsent(amount: string): Consent {
 }
 
 function consentComplete(consent: Consent): boolean {
-  return consent.name.trim().length >= 2 && consent.date !== '' && consent.time !== '' && normalizeGrossAmount(consent.amount) !== null
+  return consent.name.trim().length >= 2 && consent.date !== '' && consent.time !== '' && grossAmountOf(consent.amount) !== null
 }
 
 function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkBody {
@@ -52,7 +57,7 @@ function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkB
     agreed_by_name: consent.name.trim(),
     agreed_at: new Date(`${consent.date}T${consent.time}`).toISOString(),
     channel: consent.channel,
-    amount_gross: normalizeGrossAmount(consent.amount) ?? consent.amount,
+    amount_gross: grossAmountOf(consent.amount) ?? consent.amount,
   }
 }
 
@@ -138,10 +143,12 @@ function Amounts({ conflict }: { conflict: ExtraWorkRequest['conflict'] }) {
 
 /** AUT-3871: declined or unconfirmed extra work is never invoiced without one of these two answers. */
 export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: ExtraWorkRequest & { onClose: () => void }) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const resolve = useResolveWorkshopExtraWork()
   const [mode, setMode] = useState<Mode>('LIMIT_TO_APPROVED')
-  const [consent, setConsent] = useState(() => initialConsent(conflict.currentGross))
+  const [consent, setConsent] = useState(() =>
+    initialConsent(i18n.language.startsWith('de') ? conflict.currentGross.replace('.', ',') : conflict.currentGross),
+  )
   const [dateInvalid, setDateInvalid] = useState(false)
   const [timeInvalid, setTimeInvalid] = useState(false)
   const preselected = useRef<HTMLInputElement>(null)

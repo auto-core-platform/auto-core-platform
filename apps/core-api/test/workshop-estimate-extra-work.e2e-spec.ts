@@ -495,6 +495,16 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       where: { workshop_order_id: orderId },
     });
     expect(invoice.total_gross.toFixed(2)).toBe('323.88');
+    expect(entry.changed_fields).toEqual([
+      'extra_work_answer',
+      'total_gross',
+      'removed_lines',
+    ]);
+    expect(entry.diff).toMatchObject({
+      extra_work_answer: { before: null, after: 'LIMIT_TO_APPROVED' },
+      total_gross: { before: '611.88', after: '323.88' },
+      removed_lines: { before: ['LAB-EXTRA'], after: [] },
+    });
   });
 
   it('records the consent with name, time, channel and amount, and then invoices the full amount', async () => {
@@ -511,7 +521,8 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
 
     const answer = consent('611.88');
     await resolve(orderId, answer).expect(201);
-    expect((await protocolOf(orderId)).after).toMatchObject({
+    const entry = await protocolOf(orderId);
+    expect(entry.after).toMatchObject({
       mode: 'CUSTOMER_AGREED',
       agreed_by_name: 'Erika Musterfrau',
       agreed_at: answer.agreed_at,
@@ -520,6 +531,19 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     });
     await finish(orderId, taskId).expect(200);
     await draftInvoice(orderId).expect(201);
+    expect(entry.changed_fields).toEqual([
+      'extra_work_answer',
+      'total_gross',
+      'agreed_by_name',
+      'agreed_at',
+      'channel',
+      'amount_gross',
+    ]);
+    expect(entry.diff).toMatchObject({
+      agreed_by_name: { before: null, after: 'Erika Musterfrau' },
+      channel: { before: null, after: 'PHONE' },
+      amount_gross: { before: null, after: '611.88' },
+    });
   });
 
   it('asks for new work below the threshold, and not once the notice says the customer agreed', async () => {

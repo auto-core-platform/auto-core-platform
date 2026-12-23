@@ -182,7 +182,7 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
     await dialog.getByRole('radio', { name: copy.modes.CUSTOMER_AGREED }).check()
     await expect(dialog.getByRole('button', { name: copy.confirm })).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(copy.fieldsMissing)
-    await expect(dialog.getByLabel(copy.amount)).toHaveValue('611.88')
+    await expect(dialog.getByLabel(copy.amount)).toHaveValue('611,88')
     await dialog.getByLabel(copy.name).fill('Erika Musterfrau')
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'aut-3871-consent-filled-de-375')
