@@ -16,7 +16,7 @@ function answer(slots: (typeof slot)[] | undefined, isFetching = false) {
 function run(patch: Partial<Parameters<typeof usePlannerFreeTimeSuggestion>[0]> = {}) {
   const setStartAt = vi.fn()
   const setEndAt = vi.fn()
-  const initialProps = { open: true, prefill, bayId: 'bay-1', startAt: '', endAt: '', setStartAt, setEndAt, ...patch }
+  const initialProps = { open: true, prefill, bayId: 'bay-1', baysLoading: false, startAt: '', endAt: '', setStartAt, setEndAt, ...patch }
   const hook = renderHook((props) => usePlannerFreeTimeSuggestion(props), { initialProps })
   return { setStartAt, setEndAt, initialProps, ...hook }
 }
@@ -58,9 +58,10 @@ describe('usePlannerFreeTimeSuggestion', () => {
     expect(setEndAt).not.toHaveBeenCalled()
   })
 
-  it('asks for nothing while closed or without a day', () => {
+  it('asks for nothing while closed, while the bays load or without a day', () => {
     answer(undefined)
     run({ open: false })
+    run({ baysLoading: true })
     run({ prefill: { bayId: 'bay-1' } as typeof prefill })
     expect(vi.mocked(useWorkshopFreeSlots).mock.calls.every(([search]) => search === null)).toBe(true)
   })

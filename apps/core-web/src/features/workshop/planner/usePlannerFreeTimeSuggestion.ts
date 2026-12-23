@@ -10,6 +10,8 @@ type Suggestion = {
   open: boolean
   prefill: PlannerCreatePrefill | null
   bayId: string
+  /** Until the site's bays are known, the link's bay may still turn out to be unknown. */
+  baysLoading: boolean
   startAt: string
   endAt: string
   setStartAt: (iso: string) => void
@@ -30,9 +32,9 @@ function slotOnDay(result: FreeSlotsResult, date: string) {
  * A link with day and bay but no time (capacity cell): fills the first free time of that bay on that day, once, and
  * only while the advisor has neither typed a time nor picked another bay. Without a free time the fields stay empty.
  */
-export function usePlannerFreeTimeSuggestion({ open, prefill, bayId, startAt, endAt, setStartAt, setEndAt }: Suggestion) {
+export function usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt }: Suggestion) {
   // Only while the link's bay is the chosen one: a bay of another site (AUT-3823) is never looked up.
-  const date = open && bayId === prefill?.bayId ? prefill?.suggestDate : undefined
+  const date = open && !baysLoading && bayId === prefill?.bayId ? prefill?.suggestDate : undefined
   const { data, isFetching } = useWorkshopFreeSlots(
     date ? { durationMinutes: SUGGESTED_MINUTES, fromDate: date, bayId } : null,
   )

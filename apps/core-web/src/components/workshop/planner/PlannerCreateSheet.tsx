@@ -116,7 +116,7 @@ export function PlannerCreateSheet({
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill, setBayId])
-  usePlannerFreeTimeSuggestion({ open, prefill, bayId: baysLoading ? '' : bayId, startAt, endAt, setStartAt, setEndAt })
+  usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,
