@@ -173,7 +173,8 @@ test.describe('Kunde → Einwilligungen: letzter Versuch (AUT-2829)', () => {
           const resend = line.getByRole('button', { name: copy.privacy.actions.resend })
           await expect(resend).toBeEnabled()
           expect((await resend.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-          await shot(page, line, testInfo, `privacy-attempt-${attempt.name}-${language}-${viewport.width}`)
+          await line.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await testInfo.attach(`privacy-attempt-${attempt.name}-${language}-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
         })
       }
     }
@@ -187,7 +188,8 @@ test.describe('Kunde → Einwilligungen: letzter Versuch (AUT-2829)', () => {
       await expect(card.getByTestId('privacy-status')).toContainText('Anfrage offen seit')
       await expect(card.getByTestId('privacy-last-attempt')).toHaveCount(0)
       expect(state.created).toEqual([{ controllerLegalEntityId: LE_ID, channel: 'LINK_EMAIL' }])
-      await shot(page, card, testInfo, `privacy-attempt-resent-de-${viewport.width}`)
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await testInfo.attach(`privacy-attempt-resent-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test(`WHEN the customer signed after the failed attempt THEN no hint is shown (${viewport.width}px)`, async ({ page }, testInfo) => {
@@ -197,7 +199,8 @@ test.describe('Kunde → Einwilligungen: letzter Versuch (AUT-2829)', () => {
       await expect(card.getByTestId('privacy-status')).toContainText('Aktuell: Fassung v1')
       await expect(card.getByTestId('privacy-last-attempt')).toHaveCount(0)
       await expect(card.getByRole('button', { name: P.actions.resend })).toHaveCount(0)
-      await shot(page, card, testInfo, `privacy-attempt-signed-later-de-${viewport.width}`)
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await testInfo.attach(`privacy-attempt-signed-later-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })
