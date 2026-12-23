@@ -654,7 +654,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
   function scheduledParams() {
     return requestedUrls().map((url) => {
       const params = new URL(url, 'http://localhost').searchParams
-      return `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
+      return params.get('workshopDay') ?? `${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`
     })
   }
 
@@ -667,7 +667,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     ]
     renderGrid()
     await waitFor(() => expect(requestedUrls().length).toBe(2))
-    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-18T23:00:00.000Z|2026-12-19T23:00:00.000Z', '|2026-12-18T23:00:00.000Z']))
+    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-19', '|2026-12-18T23:00:00.000Z']))
 
     // 20.12. 07:45 Vienna (06:45 UTC): the interval tick finds the new site day.
     await act(async () => {
@@ -675,7 +675,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
       vi.advanceTimersByTime(60_000)
     })
     await waitFor(() => expect(requestedUrls().length).toBe(4))
-    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-19T23:00:00.000Z|2026-12-20T23:00:00.000Z', '|2026-12-19T23:00:00.000Z']))
+    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-20', '|2026-12-19T23:00:00.000Z']))
   })
 
   it.each([

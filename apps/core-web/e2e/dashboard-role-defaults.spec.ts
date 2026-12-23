@@ -349,7 +349,12 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
   })
 
   test('AUT-2872: a failing order read shows an error on the card, not 0', async ({ page }, testInfo) => {
-    const requests = await mockDashboard(page)
+    // Only the stored day tile: creating the defaults would wait for every card to load, which failing reads delay.
+    const widget = {
+      id: 'today', name: 'workshopToday', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+      href: '/workshop/orders?filter_status=today', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-10-01T00:00:00.000Z',
+    }
+    const requests = await mockDashboard(page, { store: { defaultsOffered: true, widgets: [widget] } })
     requests.failList = true
     await page.goto('/dashboard')
 

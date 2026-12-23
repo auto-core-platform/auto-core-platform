@@ -113,6 +113,23 @@ export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterPar
   })
 }
 
+/** The "today" link from before the workshop day: its filters name appointments only. */
+const DUE_TODAY_LINK_FILTERS: FilterParam[] = [
+  { field: 'statuses', value: OPEN_STATUSES },
+  { field: 'scheduled_from', value: 'today' },
+  { field: 'scheduled_before', value: 'tomorrow' },
+]
+
+/**
+ * Reads exactly that stored link or bookmark as the "today" view, so it keeps pressing its chip (AUT-2869) and
+ * holds the walk-ins too (AUT-2872). Any other schedule filter stays as it is.
+ */
+export function upgradeDueTodayLink(queryParams: DataTableQueryParams): DataTableQueryParams {
+  if (statusScopeSignature(queryParams.filters) !== statusScopeSignature(DUE_TODAY_LINK_FILTERS)) return queryParams
+  const others = queryParams.filters.filter((filter) => !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  return { ...queryParams, filters: [...others, ...quickFilterApiFilters('today')] }
+}
+
 /**
  * Turns the `status` quick filter of the URL into the API filters. Explicit API filters (dashboard links with
  * `filter_statuses`, an order status from the donut) win: the default "open" never narrows them.
@@ -120,7 +137,7 @@ export function unpressedWorkshopOrderFilters(filters: FilterParam[]): FilterPar
 export function resolveWorkshopOrderQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
   const rest = queryParams.filters.filter((filter) => filter.field !== 'status')
   const orderStatus = orderStatusValue(queryParams.filters)
-  if (hasStatusScope(rest)) return { ...queryParams, filters: rest }
+  if (hasStatusScope(rest)) return upgradeDueTodayLink({ ...queryParams, filters: rest })
   const added = orderStatus
     ? [{ field: 'statuses', value: orderStatus }]
     : quickFilterApiFilters(parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value))
