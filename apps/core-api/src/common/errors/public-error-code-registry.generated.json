@@ -5439,6 +5439,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5454,6 +5458,12 @@
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_ODOMETER_LOWER": {
+      "public": true,
+      "params": [
+        "lastOdometer"
+      ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,

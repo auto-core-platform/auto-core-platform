@@ -12257,6 +12257,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/intake-changes": {
+      "get": {
+        "operationId": "WorkshopController_intakeChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderIntakeChangesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "History of callback number, approval limit, odometer and fuel level changes",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -54071,6 +54102,74 @@
           "orderNumber"
         ]
       },
+      "WorkshopOrderIntakeChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "callbackPhone",
+              "approvalLimitCents",
+              "odometer",
+              "fuelLevel"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "WorkshopOrderIntakeChangeEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "actorName",
+          "changes"
+        ]
+      },
+      "WorkshopOrderIntakeChangesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -54093,6 +54192,29 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (ISO 8601); null clears it."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40,
+            "description": "Callback number for this order; null or blank clears it."
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Extra work up to this amount (cents) needs no callback; null clears it."
+          },
+          "odometer": {
+            "type": "number",
+            "description": "Odometer in km; cannot be cleared."
+          },
+          "fuelLevel": {
+            "type": "number",
+            "description": "Fuel level in percent; cannot be cleared."
+          },
+          "confirmLowerOdometer": {
+            "type": "boolean",
+            "description": "Saves an odometer below the last known reading."
           },
           "bayId": {
             "type": "string",
