@@ -1,6 +1,9 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 
 import { isCalendarDateString } from '../../common/validation/calendar-date.js';
+import { zonedWallClockToUtc } from '../../workshop/workshop-planner.time.js';
+
+const BUSINESS_TIME_ZONE = 'Europe/Vienna';
 
 export function parseIsoDateOnly(value: string): Date {
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -24,6 +27,32 @@ export function buildExportDocumentDateFilter(
   return {
     gte: dateFrom,
     lt: exclusiveUtcEndOfDateOnly(dateTo),
+  };
+}
+
+/** 00:00 business-zone time of the calendar day held by a UTC-midnight date. */
+function businessMidnight(day: Date): Date {
+  return zonedWallClockToUtc(
+    BUSINESS_TIME_ZONE,
+    day.getUTCFullYear(),
+    day.getUTCMonth() + 1,
+    day.getUTCDate(),
+    0,
+    0,
+  );
+}
+
+/**
+ * Range for timestamp columns such as a stock adjustment's `createdAt`: the days of the export period
+ * in business time (AUT-2895). Document date columns use `buildExportDocumentDateFilter`.
+ */
+export function buildExportInstantFilter(
+  dateFrom: Date,
+  dateTo: Date,
+): { gte: Date; lt: Date } {
+  return {
+    gte: businessMidnight(dateFrom),
+    lt: businessMidnight(exclusiveUtcEndOfDateOnly(dateTo)),
   };
 }
 

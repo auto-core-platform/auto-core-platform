@@ -6,7 +6,8 @@
     "deleteOutDir": true,
     "watchAssets": true,
     "assets": [
-      { "include": "document-branding/assets/**/*", "outDir": "dist" }
+      { "include": "document-branding/assets/**/*", "outDir": "dist" },
+      { "include": "pdf-typst/assets/**/*", "outDir": "dist" }
     ]
   }
 }

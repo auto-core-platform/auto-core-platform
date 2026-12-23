@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom'
+import { hasInvalidDateText, reportInvalidDateField } from '@/components/ui/date-guard'
 import { useEffect, useState, type FormEvent, type RefObject } from 'react'
 import { useCustomer } from '@/api/customers'
 import type { components } from '@/api/generated/openapi'
@@ -60,11 +62,20 @@ export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: E
   }
   /** Runs `submit` when every required field is set; otherwise shows the errors on the first step that misses one. */
   const guardSubmit = (event: FormEvent<HTMLFormElement>, submit: (event: FormEvent<HTMLFormElement>) => void) => {
-    if (!invalidStep) return submit(event)
-    event.preventDefault()
-    setShowErrors(true)
-    setStep(invalidStep)
-    setFocusTick((tick) => tick + 1)
+    const form = event.currentTarget
+    if (invalidStep) {
+      event.preventDefault()
+      setShowErrors(true)
+      setStep(invalidStep)
+      setFocusTick((tick) => tick + 1)
+    } else if (hasInvalidDateText(form)) {
+      // The form has `noValidate`: without this the suggested swap date would be sent for the invalid text.
+      event.preventDefault()
+      flushSync(() => setStep('set'))
+      reportInvalidDateField(form)
+    } else {
+      submit(event)
+    }
   }
   return { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep }
 }

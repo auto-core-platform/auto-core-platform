@@ -7,6 +7,15 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 WORKDIR /usr/src/app
 
+# Pinned Typst binary (SHA-256 verified) and its sandbox launcher for the worker (ADR-0055).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+COPY apps/core-api/scripts/install-typst.mjs /tmp/typst/scripts/
+COPY apps/core-api/native /tmp/typst/native
+COPY apps/core-api/src/pdf-typst/assets/typst-pin.json /tmp/typst/src/pdf-typst/assets/
+RUN node /tmp/typst/scripts/install-typst.mjs --home /opt/typst
+
 COPY package.json package-lock.json ./
 COPY apps/core-api/package.json ./apps/core-api/
 COPY apps/core-web/package.json ./apps/core-web/
@@ -53,7 +62,9 @@ ENV NODE_ENV=production
 ENV ACP_WORKER_MODE=pdf
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV TYPST_HOME=/opt/typst
 
+COPY --from=builder /opt/typst /opt/typst
 COPY --from=prod-deps /usr/src/app ./
 
 RUN ./node_modules/.bin/playwright install-deps chromium \
