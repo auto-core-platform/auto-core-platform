@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DisplayLanguage } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -9,7 +10,6 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { CustomerResponseDto } from '../dto/customer-response.dto.js';
 
 const SIDES = ['source', 'target'] as const;
 type Side = (typeof SIDES)[number];
@@ -76,9 +76,61 @@ export class CustomerMergeRecordCountsDto {
   @ApiProperty() notes!: number;
 }
 
+/**
+ * Only what the dialog compares. Not the full customer: `custom_fields` holds hidden keys that the
+ * customer reads mask.
+ */
+export class CustomerMergeMasterDataDto {
+  @ApiProperty() id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  company_name!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  title!: string | null;
+
+  @ApiProperty() first_name!: string;
+
+  @ApiProperty() last_name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  title_suffix!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_street!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_zip!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address_city!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vat_id!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  payment_terms_days!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  payment_terms_text!: string | null;
+
+  @ApiProperty({
+    enum: DisplayLanguage,
+    enumName: 'DisplayLanguage',
+    nullable: true,
+  })
+  preferred_language!: DisplayLanguage | null;
+}
+
 export class CustomerMergePartyDto {
-  @ApiProperty({ type: CustomerResponseDto })
-  customer!: CustomerResponseDto;
+  @ApiProperty({ type: CustomerMergeMasterDataDto })
+  customer!: CustomerMergeMasterDataDto;
 
   @ApiProperty({ type: CustomerMergeRecordCountsDto })
   counts!: CustomerMergeRecordCountsDto;

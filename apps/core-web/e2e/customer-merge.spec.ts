@@ -36,22 +36,24 @@ async function mockApi(page: Page, { role = 'ADMIN', blockedBy = null, merged = 
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
     route.fulfill({ json: createMockListResponse([createMockCustomer(SOURCE), createMockCustomer(TARGET)]) }),
   )
+  // After the POST the API behaves like the real one: the source id answers with the target, its preview is gone.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${SOURCE.id}`), (route) =>
-    route.fulfill({ json: createMockCustomerDetailResponse(merged ? TARGET : SOURCE) }),
+    route.fulfill({ json: createMockCustomerDetailResponse(merged || merges.length > 0 ? TARGET : SOURCE) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${TARGET.id}`), (route) =>
     route.fulfill({ json: createMockCustomerDetailResponse(TARGET) }),
   )
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${SOURCE.id}/merge/preview`), (route) =>
-    route.fulfill({
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${SOURCE.id}/merge/preview`), (route) => {
+    if (merges.length > 0) return route.fulfill({ status: 404, json: { code: 'CUSTOMER_NOT_FOUND' } })
+    return route.fulfill({
       json: {
         source: { customer: createMockCustomer(SOURCE), counts: COUNTS },
         target: { customer: createMockCustomer(TARGET), counts: COUNTS },
         defaultFieldSources: { name: 'target', email: 'target', phone: 'source' },
         blockedBy,
       },
-    }),
-  )
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${SOURCE.id}/merge`), (route) => {
     merges.push(route.request().postDataJSON())
     return route.fulfill({ json: { targetCustomerId: TARGET.id } })
@@ -89,10 +91,23 @@ for (const { code, copy, width } of [
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await testInfo.attach(`customer-merge-preview-${code}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
+    // Also catches an error that is only shown for a moment while queries reload. Alerts of the page
+    // itself that were there before the merge do not count.
+    const alertsBefore = await page.getByRole('alert').allTextContents()
+    await page.evaluate(() => {
+      const seen: string[] = []
+      Object.assign(window, { seenAlerts: seen })
+      new MutationObserver(() => {
+        document.querySelectorAll('[role="alert"]').forEach((node) => seen.push(node.textContent ?? ''))
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
     await confirm.click()
     await expect(page).toHaveURL(new RegExp(`/customers/${TARGET.id}$`))
     await expect(page.getByRole('heading', { name: /Maximilian Mustermann/ })).toBeVisible()
     expect(merges).toEqual([{ targetCustomerId: TARGET.id, fieldSources: { email: 'source' } }])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const seenAlerts = await page.evaluate(() => (window as unknown as { seenAlerts: string[] }).seenAlerts)
+    expect(seenAlerts.filter((text) => !alertsBefore.includes(text))).toEqual([])
     await testInfo.attach(`customer-merge-done-${code}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }

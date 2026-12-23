@@ -547,6 +547,19 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     expect(kept.body).toMatchObject({ id: source.id, email: source.email });
   });
 
+  it('previews only the compared master data, without custom fields', async () => {
+    const source = await createCustomer();
+    const target = await createCustomer();
+    await prisma.customer.updateMany({
+      where: { tenant_id: tenant.tenantId, id: source.id },
+      data: { custom_fields: { privacyObjection: true, mailStop: true } },
+    });
+    const shown = await preview(source.id, target.id).expect(200);
+    expect(shown.body.source.customer).toMatchObject({ id: source.id });
+    expect(shown.body.source.customer).not.toHaveProperty('custom_fields');
+    expect(shown.body.target.customer).not.toHaveProperty('custom_fields');
+  });
+
   it('refuses when both have an open privacy signature request', async () => {
     const source = await createCustomer();
     const target = await createCustomer();

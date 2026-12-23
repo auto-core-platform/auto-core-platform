@@ -14210,6 +14210,23 @@ export interface components {
             /** @description Cancel the open loaner reservations of the customer and erase (AUT-3987). */
             confirmOpenReservations?: boolean;
         };
+        CustomerMergeMasterDataDto: {
+            id: string;
+            company_name: string | null;
+            title: string | null;
+            first_name: string;
+            last_name: string;
+            title_suffix: string | null;
+            email: string | null;
+            phone: string | null;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+            vat_id: string | null;
+            payment_terms_days: number | null;
+            payment_terms_text: string | null;
+            preferred_language: components["schemas"]["DisplayLanguage"] | null;
+        };
         CustomerMergeRecordCountsDto: {
             vehicles: number;
             workshopOrders: number;
@@ -14220,7 +14237,7 @@ export interface components {
             notes: number;
         };
         CustomerMergePartyDto: {
-            customer: components["schemas"]["CustomerResponseDto"];
+            customer: components["schemas"]["CustomerMergeMasterDataDto"];
             counts: components["schemas"]["CustomerMergeRecordCountsDto"];
         };
         CustomerMergeFieldSourcesDto: {

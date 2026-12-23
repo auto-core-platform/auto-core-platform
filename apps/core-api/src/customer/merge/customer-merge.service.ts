@@ -12,7 +12,10 @@ import {
   mergeSameCustomer,
 } from './customer-merge.checks.js';
 import { mergeCustomerConsents } from './customer-merge.consent.js';
-import type { MergeCustomerDto } from './customer-merge.dto.js';
+import type {
+  CustomerMergeMasterDataDto,
+  MergeCustomerDto,
+} from './customer-merge.dto.js';
 import {
   buildMergedCustomerData,
   resolveFieldSources,
@@ -111,6 +114,26 @@ async function countRecords(
   };
 }
 
+function toMasterData(customer: Customer): CustomerMergeMasterDataDto {
+  return {
+    id: customer.id,
+    company_name: customer.company_name,
+    title: customer.title,
+    first_name: customer.first_name,
+    last_name: customer.last_name,
+    title_suffix: customer.title_suffix,
+    email: customer.email,
+    phone: customer.phone,
+    address_street: customer.address_street,
+    address_zip: customer.address_zip,
+    address_city: customer.address_city,
+    vat_id: customer.vat_id,
+    payment_terms_days: customer.payment_terms_days,
+    payment_terms_text: customer.payment_terms_text,
+    preferred_language: customer.preferred_language,
+  };
+}
+
 @Injectable()
 export class CustomerMergeService {
   constructor(
@@ -133,8 +156,8 @@ export class CustomerMergeService {
       findMergeBlocker(this.prisma, { tenantId, sourceId, targetId }),
     ]);
     return {
-      source: { customer: source, counts: sourceCounts },
-      target: { customer: target, counts: targetCounts },
+      source: { customer: toMasterData(source), counts: sourceCounts },
+      target: { customer: toMasterData(target), counts: targetCounts },
       defaultFieldSources: resolveFieldSources(source, target),
       blockedBy,
     };
