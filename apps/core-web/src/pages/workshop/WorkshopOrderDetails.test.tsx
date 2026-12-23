@@ -1982,7 +1982,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       await waitFor(() => expect(start.mock.calls).toEqual([[invoicedOrder.id]]));
     });
 
-    it("shows the server's reason when Nachberechnen fails", async () => {
+    it("shows an error message when Nachberechnen fails", async () => {
       const start = vi.fn().mockRejectedValue(new Error("Auftrag nicht verrechnet"));
       setupDefaultMocks({ ...invoicedOrder, invoices: [issuedInvoice] });
       asMock(invoicesApi.useStartSupplementaryBilling).mockReturnValue(createMutationMock({ mutateAsync: start }));
