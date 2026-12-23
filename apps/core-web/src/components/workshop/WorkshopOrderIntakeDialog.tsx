@@ -230,7 +230,7 @@ export function WorkshopOrderIntakeDialog({
     setNewCustomer(emptyCustomerForm())
     setOdometer('')
     odometerConfirm.reset()
-    setFuelLevel('50')
+    setFuelLevel('')
     setNotes('')
     setInternalNote('')
     blockOverride.reset()
