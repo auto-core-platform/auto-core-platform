@@ -41,6 +41,7 @@ const ROUTES: Row[] = [
   { controller: WorkshopOrdersController, handler: 'cancelPreview', method: 'GET', path: '/api/workshop/orders/o1/cancel-preview', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'cancelOrder', method: 'POST', path: '/api/workshop/orders/o1/cancel', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'createInvoiceFromOrder', method: 'POST', path: '/api/workshop/orders/o1/create-invoice', allowed: BACK_OFFICE },
+  { controller: WorkshopOrdersController, handler: 'startSupplementaryBilling', method: 'POST', path: '/api/workshop/orders/o1/supplementary-billing', allowed: BACK_OFFICE },
 ];
 
 const CASES = ROUTES.flatMap((route) =>

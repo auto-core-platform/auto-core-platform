@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthSession } from '@/api/auth-session'
+import { useOnBackOnline } from '@/hooks/useOnlineStatus'
+import type { CheckInSendTurn } from './check-in-send'
 import type { WorkshopCheckIn, WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import { snapshotsEqual } from './check-in-draft'
@@ -56,6 +58,12 @@ type Options = {
   onRefreshRevision: () => Promise<number | undefined>
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
   onUploadConflict?: () => void
+  sendTurn?: CheckInSendTurn
+}
+
+/** An unsent draft keeps the revision it was typed on, not the latest one seen. */
+function draftBaseRevision(options: { baseRevision?: number } | undefined, latest: number): number {
+  return options?.baseRevision ?? latest
 }
 
 export function useCheckInOffline({
@@ -70,6 +78,7 @@ export function useCheckInOffline({
   onRefreshRevision,
   onPhotoUploaded,
   onUploadConflict,
+  sendTurn,
 }: Options) {
   const sessionQuery = useAuthSession()
   const [localSaveStatus, setLocalSaveStatus] =
@@ -187,6 +196,7 @@ export function useCheckInOffline({
     }
     return {
       scope,
+      sendTurn,
       getExpectedRevision: () => revisionRef.current,
       onRevisionChange: (revision: number) => {
         revisionRef.current = revision
@@ -212,7 +222,7 @@ export function useCheckInOffline({
         onUploadConflictRef.current?.()
       },
     }
-  }, [refreshQueuedPhotos, scope])
+  }, [refreshQueuedPhotos, scope, sendTurn])
 
   useEffect(() => {
     if (!scope) {
@@ -272,7 +282,7 @@ export function useCheckInOffline({
     async (
       snapshot: CheckInDraftSnapshot,
       dirty: boolean,
-      options?: { announce?: boolean },
+      options?: { announce?: boolean; baseRevision?: number },
     ) => {
       if (!scope || readOnly) {
         return
@@ -280,7 +290,7 @@ export function useCheckInOffline({
       try {
         await saveCheckInOfflineDraft({
           scope,
-          serverBaseRevision: revisionRef.current,
+          serverBaseRevision: draftBaseRevision(options, revisionRef.current),
           draft: snapshot,
           dirty,
           pendingServerSync: dirty,
@@ -321,6 +331,11 @@ export function useCheckInOffline({
       })
       setLocalSaveStatus(stillDirty ? 'savedLocally' : 'saved')
     },
+    [scope],
+  )
+
+  const pendingPhotoIds = useCallback(
+    async () => (scope ? (await listQueuedPhotosForScope(scope)).map((photo) => photo.clientUploadId) : []),
     [scope],
   )
 
@@ -402,6 +417,13 @@ export function useCheckInOffline({
     void flushPhotoQueueRetries(scope, queueContext)
   }, [buildQueueContext, scope])
 
+  useOnBackOnline(() => {
+    const queueContext = buildQueueContext()
+    if (scope && queueContext && !readOnly && !queuePausedRef.current) {
+      void flushPhotoQueueRetries(scope, queueContext)
+    }
+  })
+
   const discardLocalDraft = useCallback(async () => {
     if (!scope) {
       return
@@ -452,6 +474,7 @@ export function useCheckInOffline({
     persistDraftLocally,
     markDraftSynced,
     enqueuePhoto,
+    pendingPhotoIds,
     queuedPhotos,
     retryFailedUploads,
     discardLocalDraft,

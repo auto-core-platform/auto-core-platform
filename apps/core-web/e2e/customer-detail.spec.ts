@@ -985,41 +985,35 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     ['de', DE_CUSTOMERS, DE_CONSENT_PURPOSE, 1280],
     ['en', enCustomers, enEnums.consentPurpose, 375],
   ] as const) {
-    test(`WHEN the consent dialog is opened at ${width} (${language}) THEN purposes show labels, no raw enum and no text version (AUT-2471)`, async ({ page }, testInfo) => {
+    test(`WHEN the consent dialog is opened at ${width} (${language}) THEN purposes show labels, no raw enum and nothing to type (AUT-2471)`, async ({ page }, testInfo) => {
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
       await mockCustomerDetailForPhone(page);
-      let recorded: Record<string, unknown> | null = null;
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/communication-events`), async (route) => {
-        recorded = route.request().postDataJSON() as Record<string, unknown>;
-        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
-      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/consent-texts`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            templateVersionId: '44444444-4444-4444-8444-444444444444',
+            textVersion: '2026-1',
+            texts: [{ purpose: 'PICKERL_REMINDER', channel: 'EMAIL', text: 'Ich stimme zu' }],
+          }),
+        }),
+      );
       await page.setViewportSize({ width, height: 812 });
       await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
       await page.getByRole('button', { name: copy.consent.grantDialogTitle }).click();
       const dialog = page.getByRole('dialog');
-      const select = dialog.getByLabel(copy.consent.purpose, { exact: true });
-      await expect(select).toBeVisible();
-      const options = await select.locator('option').allTextContents();
-      expect(options).toEqual(CONSENT_PURPOSES.map((purpose) => labels[purpose]));
-      for (const purpose of CONSENT_PURPOSES) expect(options).not.toContain(purpose);
-      // Anti-criterion: no text-version control or text anywhere in the dialog.
+      const rows = dialog.getByTestId('consent-grant-grid').locator('tbody th');
+      await expect(rows).toHaveText(CONSENT_PURPOSES.map((purpose) => labels[purpose]));
+      for (const purpose of CONSENT_PURPOSES) await expect(dialog.getByText(purpose, { exact: true })).toHaveCount(0);
       await expect(dialog.getByText(/Textversion|Text version|mkt-v1/)).toHaveCount(0);
-      await expect(dialog.getByRole('textbox')).toHaveCount(1);
-      await expect(dialog.locator('input')).toHaveCount(0);
-      await select.selectOption('PICKERL_REMINDER');
-      await expect(select).toHaveValue('PICKERL_REMINDER');
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
       await expectNoPageScroll(page);
       await testInfo.attach(`consent-dialog-purpose-labels-${language}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-
-      // The hidden text version is still stored with the consent.
-      await dialog.getByLabel(copy.consent.textShown).fill('Ich stimme zu');
-      await dialog.getByRole('button', { name: copy.consent.confirmGrant }).click();
-      await expect.poll(() => recorded?.text_version).toBe('mkt-v1');
-      expect(recorded).toMatchObject({ purpose: 'PICKERL_REMINDER', status: 'GRANTED' });
     });
   }
 
