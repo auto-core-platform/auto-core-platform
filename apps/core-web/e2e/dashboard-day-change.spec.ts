@@ -11,7 +11,7 @@ const DAY_19_START = '2026-12-18T23:00:00.000Z'
 const DAY_20_START = '2026-12-19T23:00:00.000Z'
 
 const WIDGETS = [
-  { id: 'today', name: 'Heute geplant', href: `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_from=today&filter_scheduled_before=tomorrow` },
+  { id: 'today', name: 'workshopToday', href: `/workshop/orders?filter_statuses=${OPEN}&filter_workshop_day=today` },
   { id: 'overdue', name: 'Überfällig', href: `/workshop/orders?filter_statuses=${OPEN}&filter_scheduled_before=today` },
 ].map((widget) => ({
   ...widget,
@@ -21,16 +21,13 @@ const WIDGETS = [
   createdAt: '2026-01-01T00:00:00.000Z',
 }))
 
-const DAY_20_END = '2026-12-20T23:00:00.000Z'
-
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 /** The mocked orders by site day: five planned on the 19th and one overdue on the 20th, none planned on the 20th. */
 function totalFor(params: URLSearchParams): number {
-  const from = params.get('scheduledFrom')
   const before = params.get('scheduledBefore')
-  if (from === DAY_19_START) return 5
-  if (from === DAY_20_START) return 1
+  if (params.get('workshopDay') === '2026-12-19') return 5
+  if (params.get('workshopDay') === '2026-12-20') return 1
   if (before === DAY_19_START) return 0
   if (before === DAY_20_START) return 4
   return 0
@@ -51,7 +48,7 @@ function card(page: Page, title: string): Locator {
 }
 
 async function attachCards(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, name: string) {
-  const today = card(page, 'Heute geplant')
+  const today = card(page, 'Heute in der Werkstatt')
   await today.scrollIntoViewIfNeeded()
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -64,7 +61,7 @@ async function mockApis(page: Page, requestedDays: string[]) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     const params = new URL(route.request().url()).searchParams
-    requestedDays.push(`${params.get('scheduledFrom') ?? ''}|${params.get('scheduledBefore') ?? ''}`)
+    requestedDays.push(`${params.get('workshopDay') ?? ''}|${params.get('scheduledBefore') ?? ''}`)
     const total = totalFor(params)
     await route.fulfill({
       status: 200,
@@ -76,13 +73,13 @@ async function mockApis(page: Page, requestedDays: string[]) {
 
 test.describe('AUT-2846 dashboard across midnight', () => {
   for (const width of [375, 1280]) {
-    test(`WHEN the dashboard stays open past midnight THEN "Heute geplant" and "Überfällig" show the new day without reload (${width}px)`, async ({ page }, testInfo) => {
+    test(`WHEN the dashboard stays open past midnight THEN "Heute in der Werkstatt" and "Überfällig" show the new day without reload (${width}px)`, async ({ page }, testInfo) => {
       const requestedDays: string[] = []
       await page.setViewportSize({ width, height: 900 })
       await page.clock.install({ time: EVENING })
       await mockApis(page, requestedDays)
       await page.goto('/dashboard')
-      await expect(card(page, 'Heute geplant').getByText('5', { exact: true })).toBeVisible()
+      await expect(card(page, 'Heute in der Werkstatt').getByText('5', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('0', { exact: true })).toBeVisible()
       await attachCards(page, testInfo, `dashboard-evening-before-midnight-de-${width}`)
 
@@ -90,9 +87,9 @@ test.describe('AUT-2846 dashboard across midnight', () => {
       await page.clock.setFixedTime(MORNING)
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
-      await expect.poll(() => requestedDays).toContain(`${DAY_20_START}|${DAY_20_END}`)
+      await expect.poll(() => requestedDays).toContain('2026-12-20|')
       await expect.poll(() => requestedDays).toContain(`|${DAY_20_START}`)
-      await expect(card(page, 'Heute geplant').getByText('1', { exact: true })).toBeVisible()
+      await expect(card(page, 'Heute in der Werkstatt').getByText('1', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('4', { exact: true })).toBeVisible()
       await expect(page.getByText('Konnte nicht geladen werden')).toHaveCount(0)
       await attachCards(page, testInfo, `dashboard-morning-new-day-de-${width}`)

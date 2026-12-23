@@ -402,6 +402,30 @@ describe('Dashboard widgets (AUT-1256)', () => {
       expect(await save('Zu verrechnen', 'Fertig zur Abholung')).toBe(outdated);
     });
 
+    it('repairs the outdated "planned today" link when the widget is edited (AUT-2872)', async () => {
+      const tenant = await createTestTenant(prisma, 'dw-today');
+      tenantIds.push(tenant.tenantId);
+      const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-today');
+      const open = 'filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS';
+      const outdated = `/workshop/orders?${open}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`;
+      const repaired = `/workshop/orders?${open}&filter_workshop_day=today`;
+      const save = async (stored: string) => {
+        const widget = { ...widgetBody(stored), href: outdated };
+        await postWidget(member.token, widget);
+        const edited = await patchWidget(member.token, widget.id, {
+          name: 'Heute',
+          displayType: 'metric',
+          metricCalculation: 'count',
+        });
+        return (edited.body as { href: string }).href;
+      };
+
+      expect(await save('workshopToday')).toBe(repaired);
+      expect(await save('Heute geplant')).toBe(repaired);
+      expect(await save('Planned today')).toBe(repaired);
+      expect(await save('Meine Termine')).toBe(outdated);
+    });
+
     it('swaps two widgets that look identical without losing either', async () => {
       const tenant = await createTestTenant(prisma, 'dw-swap');
       tenantIds.push(tenant.tenantId);

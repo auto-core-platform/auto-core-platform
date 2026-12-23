@@ -17,6 +17,7 @@ export type DashboardWidgetTemplate = Pick<
 
 const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
 const READY_HREF = '/workshop/orders?filter_status=pickup'
+const TODAY_HREF = `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_workshop_day=today`
 
 /** Role defaults in display order. A role gets exactly the templates whose read permission it holds. */
 export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
@@ -25,7 +26,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     rolePermission: 'workshop.order.update',
     sourceKey: 'workshop-orders',
-    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
+    href: TODAY_HREF,
     displayType: 'metric',
     metricCalculation: 'count',
   },
@@ -89,18 +90,31 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   },
 ]
 
-/** The link of `workshopReady` widgets stored before AUT-2849: it also counted cars already handed over. */
-const LEGACY_READY_HREF = '/workshop/orders?filter_statuses=COMPLETED'
-/** The template key, and the DE/EN titles the edit dialog stored as the name. The API repairs the link on edit. */
-const LEGACY_READY_NAMES: readonly string[] = ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup']
+/**
+ * Links of role defaults stored before they changed: `workshopReady` also counted cars already handed over
+ * (AUT-2849), `workshopToday` missed walk-ins without appointment (AUT-2872). `names` holds the template key and the
+ * DE/EN titles the edit dialog stored as the name. The API repairs the link on edit.
+ */
+const OUTDATED_TEMPLATE_LINKS: readonly { names: readonly string[]; href: string; currentHref: string }[] = [
+  {
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    currentHref: READY_HREF,
+  },
+  {
+    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
+    currentHref: TODAY_HREF,
+  },
+]
 
 /**
  * Role defaults are stored with their link, so an old stored one is read with today's. The server keeps the template
  * key or title as `name`; a link the member saved under an own name stays as it is.
  */
 export function withCurrentTemplateHref<T extends Pick<DashboardWidget, 'name' | 'href'>>(widget: T): T {
-  if (!LEGACY_READY_NAMES.includes(widget.name) || widget.href !== LEGACY_READY_HREF) return widget
-  return { ...widget, href: READY_HREF }
+  const outdated = OUTDATED_TEMPLATE_LINKS.find((link) => link.href === widget.href && link.names.includes(widget.name))
+  return outdated ? { ...widget, href: outdated.currentHref } : widget
 }
 
 /** The widgets put in on a member's first visit: the templates their permissions allow. */

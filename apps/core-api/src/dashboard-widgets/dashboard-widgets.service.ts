@@ -57,16 +57,23 @@ function isInAppHref(href: string): boolean {
 }
 
 /**
- * The "ready for pickup" role default used to link to all COMPLETED orders (AUT-2849). It is recognised by its
- * stored name (template key, or the DE/EN title the edit dialog saved), so an edit must repair the link before
- * the name changes.
+ * Role defaults whose link changed: "ready for pickup" used to list all COMPLETED orders (AUT-2849), "in the
+ * workshop today" missed walk-ins without appointment (AUT-2872). They are recognised by their stored name (template
+ * key, or the DE/EN title the edit dialog saved), so an edit must repair the link before the name changes.
  */
-const OUTDATED_READY_WIDGET = {
-  source_key: 'workshop-orders',
-  href: '/workshop/orders?filter_statuses=COMPLETED',
-  name: { in: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'] },
-};
-const READY_WIDGET_HREF = '/workshop/orders?filter_status=pickup';
+const OUTDATED_WIDGET_LINKS = [
+  {
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    currentHref: '/workshop/orders?filter_status=pickup',
+  },
+  {
+    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    href: '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow',
+    currentHref:
+      '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_workshop_day=today',
+  },
+];
 
 function invalidWidget(): UnprocessableEntityException {
   return new UnprocessableEntityException({
@@ -249,15 +256,19 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
-      await tx.dashboardWidget.updateMany({
-        where: {
-          id,
-          tenant_id: tenantId,
-          user_id: userId,
-          ...OUTDATED_READY_WIDGET,
-        },
-        data: { href: READY_WIDGET_HREF },
-      });
+      for (const { names, href, currentHref } of OUTDATED_WIDGET_LINKS) {
+        await tx.dashboardWidget.updateMany({
+          where: {
+            id,
+            tenant_id: tenantId,
+            user_id: userId,
+            source_key: 'workshop-orders',
+            href,
+            name: { in: names },
+          },
+          data: { href: currentHref },
+        });
+      }
       const { count } = await tx.dashboardWidget.updateMany({
         where: { id, tenant_id: tenantId, user_id: userId },
         data: {

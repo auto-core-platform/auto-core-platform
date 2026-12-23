@@ -81,7 +81,8 @@ export function useWorkshopOrderListColumns(
         enableSorting: false,
         cell: ({ row }) => {
           const order = row.original
-          if (isDataTablePendingRow(order) || !order.scheduledStartAt) return '–'
+          if (isDataTablePendingRow(order)) return '–'
+          if (!order.scheduledStartAt) return <span className="text-muted-foreground">{t('orders.list.noAppointment')}</span>
           return (
             <span className="flex flex-wrap items-center gap-2">
               <span>{formatDateTime(order.scheduledStartAt)}</span>

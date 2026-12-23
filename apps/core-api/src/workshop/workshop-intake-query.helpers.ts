@@ -31,6 +31,11 @@ import {
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
+import {
+  resolveWorkshopDayWindow,
+  workshopDayWhere,
+  type WorkshopDayWindow,
+} from './workshop-order-day-filter.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
@@ -190,6 +195,8 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** AUT-2872: site day (`YYYY-MM-DD`): its appointments plus orders taken in without one. */
+  workshopDay?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
@@ -364,6 +371,7 @@ export function buildWorkshopOrderListWhere(
     | 'readyForPickup'
     | 'matchExactNumber'
   >,
+  dayWindow?: WorkshopDayWindow,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
   const estimateFilter = estimateStates
@@ -376,6 +384,11 @@ export function buildWorkshopOrderListWhere(
     ...(params.customerId ? { customer_id: params.customerId } : {}),
     ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
   };
+  // `AND`: the day, the pickup rule and the search each bring their own `OR`.
+  const combined: Prisma.WorkshopOrderWhereInput[] = [
+    ...(dayWindow ? [workshopDayWhere(dayWindow)] : []),
+    ...(params.readyForPickup === 'true' ? [boardPickupWhere()] : []),
+  ];
   const filtered: Prisma.WorkshopOrderWhereInput = {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
     site_id: siteId,
@@ -385,8 +398,7 @@ export function buildWorkshopOrderListWhere(
       : {}),
     ...buildScheduledStartFilter(params),
     ...estimateFilter,
-    // `AND`: the pickup rule and the search each bring their own `OR`.
-    ...(params.readyForPickup === 'true' ? { AND: [boardPickupWhere()] } : {}),
+    ...(combined.length > 0 ? { AND: combined } : {}),
     ...(params.waitingTasks === 'true'
       ? {
           tasks: {
@@ -545,17 +557,27 @@ export async function executeFindAllWorkshopOrders(
     params.sortField,
     params.sortDirection,
   );
+  const dayWindow = await resolveWorkshopDayWindow(
+    prisma,
+    tenantId,
+    siteId,
+    params.workshopDay,
+  );
+  const where = buildWorkshopOrderListWhere(
+    tenantId,
+    siteId,
+    params,
+    dayWindow,
+  );
   const [data, total] = await Promise.all([
     prisma.workshopOrder.findMany({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
+      where,
       include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
       orderBy,
     }),
-    prisma.workshopOrder.count({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
-    }),
+    prisma.workshopOrder.count({ where }),
   ]);
 
   return {

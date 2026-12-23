@@ -19,6 +19,26 @@ describe('resolveWorkshopOrderDays', () => {
   })
 })
 
+describe('workshop day filter (AUT-2872)', () => {
+  const query = (filters: { field: string; value: string }[]) => ({ page: 1, pageSize: 10, filters })
+
+  it('WHEN the link says today THEN the API gets the site date, not an instant', () => {
+    expect(resolveWorkshopOrderDays(query([{ field: 'workshop_day', value: 'today' }]), '2026-12-20').filters).toEqual([
+      { field: 'workshop_day', value: '2026-12-20' },
+    ])
+  })
+
+  it('WHEN the dashboard link is opened THEN no quick filter narrows it and "all" drops the day', () => {
+    const linked = query([
+      { field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' },
+      { field: 'workshop_day', value: 'today' },
+    ])
+    expect(activeWorkshopOrderQuickFilter(linked.filters)).toBeUndefined()
+    expect(resolveWorkshopOrderQuickFilter(linked).filters).toEqual(linked.filters)
+    expect(allViewWorkshopOrderQuery(linked).filters).toEqual([])
+  })
+})
+
 describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
   const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
   const resolve = (filters: { field: string; value: string }[]) =>

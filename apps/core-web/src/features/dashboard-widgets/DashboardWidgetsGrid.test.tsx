@@ -622,7 +622,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     expect(mocks.addWidget).not.toHaveBeenCalled()
   })
 
-  it('WHEN the shipped "Heute geplant" default loads THEN it shows the server total as a number with a translated title', async () => {
+  it('WHEN the shipped "Heute in der Werkstatt" default loads THEN it shows the server total as a number with a translated title', async () => {
     const today = defaultWidgetsForAccess(accessWith('workshop.order.read', 'workshop.order.update')).find((entry) => entry.templateKey === 'workshopToday')
     expect(today?.displayType).toBe('metric')
     mocks.widgets = [{ ...(today as Omit<DashboardWidget, 'id' | 'createdAt'>), id: 'w1', createdAt: '2026-12-07T00:00:00.000Z' }]
@@ -631,11 +631,11 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
       json: async () => ({ data: [{ id: 'o1', status: 'SCHEDULED' }, { id: 'o2', status: 'IN_PROGRESS' }], meta: { total: 2 } }),
     })
     renderGrid()
-    expect(await screen.findByText('Heute geplant')).toBeInTheDocument()
+    expect(await screen.findByText('Heute in der Werkstatt')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('scheduledFrom')).toMatch(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(url.searchParams.get('workshopDay')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 })
 
