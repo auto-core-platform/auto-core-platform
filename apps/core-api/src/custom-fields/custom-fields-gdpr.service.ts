@@ -239,6 +239,8 @@ export class CustomFieldsGdprService {
           status: true,
           total_amount: true,
           notes: true,
+          cancel_reason: true,
+          cancelled_at: true,
           vehicle_id: true,
           createdAt: true,
           updatedAt: true,

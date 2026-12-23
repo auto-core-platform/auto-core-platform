@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -20,6 +19,8 @@ import type { AccountingExportScope } from './accounting-export-links'
 import { useAccountingExportRun } from './useAccountingExportRun'
 
 const REASON_ID = 'accounting-export-run-reason'
+// Entity and period are data, not helper copy, so no DialogDescription (compact copy, AUT-1036).
+const SCOPE_ID = 'accounting-export-run-scope'
 
 type ExportRun = ReturnType<typeof useAccountingExportRun>
 
@@ -120,16 +121,16 @@ export function AccountingExportRunDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent aria-describedby={SCOPE_ID} className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('actions.createExport')}</DialogTitle>
-          <DialogDescription>
+          <p id={SCOPE_ID} className="text-sm text-muted-foreground">
             {entityName ? `${entityName} · ` : null}
             {t('accountingExportReadiness.runPeriod', {
               from: formatIsoDateOnly(scope.dateFrom),
               to: formatIsoDateOnly(scope.dateTo),
             })}
-          </DialogDescription>
+          </p>
         </DialogHeader>
         <RunPreview run={run} scope={scope} onClose={onClose} />
         <RunFooter run={run} />

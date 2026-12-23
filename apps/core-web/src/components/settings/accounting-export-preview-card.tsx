@@ -31,6 +31,7 @@ function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | nu
     case 'ACCOUNTING_MAPPING_INCOMPLETE':
     case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
     case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
+    case 'TRADE_IN_ACCOUNT_MISSING':
     case 'EXPORT_PROFILE_NOT_READY':
     case 'EXPORT_PROFILE_DISABLED':
       return 'legal-entities'
@@ -120,7 +121,7 @@ export function AccountingExportPreviewCard({
               return (
                 <li
                   key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
-                  className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                  className="rounded-md border border-destructive bg-muted/40 p-3 text-sm text-destructive"
                 >
                   <p>{getErrorMessage({ data: blocker })}</p>
                   {blocker.documentNumber ? (
@@ -188,7 +189,7 @@ export function AccountingExportPreviewCard({
       ) : null}
 
       {preview.overlaps.length > 0 ? (
-        <div className="rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
+        <div className="rounded-md border border-warning bg-muted/40 p-4 text-sm text-foreground">
           <div className="flex items-center gap-1.5">
             <p className="font-medium">{t('accountingExport.overlap.title')}</p>
             <InfoHint label={t('accountingExport.overlap.infoAria')}>

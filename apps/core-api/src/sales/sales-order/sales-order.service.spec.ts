@@ -36,6 +36,8 @@ function foundSalesOrder(
     status: SalesOrderStatus.DRAFT,
     total_amount: new Prisma.Decimal(20),
     notes: null,
+    cancel_reason: null,
+    cancelled_at: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     customer: {

@@ -42,9 +42,11 @@ async function mockDetail(page: Page, openWorkshopOrders: unknown[]) {
   await mockNoLegacyDocuments(page);
   await ensureDefaultScopeContextHandshake(page);
   // Shell calls this flow does not care about answer empty, so the error check only sees real failures.
-  for (const path of ['/api/me/sites', '/api/saved-views', `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, `/api/customers/${CUSTOMER_ID}/notes`, '/api/finance/receivables/summary']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, `/api/customers/${CUSTOMER_ID}/notes`]) {
     await mockJson(page, path, []);
   }
+  await mockJson(page, '/api/finance/receivables/summary', { totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0 });
+  await mockJson(page, /\/api\/finance\/receivables(\?.*)?$/, { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 50 } });
   await mockJson(page, /\/api\/tyre-sets\/by-customer\/.*/, []);
   await mockJson(page, new RegExp(`/api/customers/${CUSTOMER_ID}/activity`), {
     data: [],
