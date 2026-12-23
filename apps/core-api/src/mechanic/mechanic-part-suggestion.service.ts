@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicPartSuggestionDto } from './dto/request-part.dto.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessible } from './mechanic-task-access.js';
+import { NON_SELLABLE_LOCATION_TYPES } from '../inventory/non-sellable-location-types.js';
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_SUGGESTIONS = 8;
@@ -78,6 +79,7 @@ export class MechanicPartSuggestionService {
         tenant_id: tenantId,
         site_id: siteId ?? '',
         catalog_item_id: { in: items.map((item) => item.id) },
+        location: { type: { notIn: NON_SELLABLE_LOCATION_TYPES } },
       },
       select: {
         catalog_item_id: true,

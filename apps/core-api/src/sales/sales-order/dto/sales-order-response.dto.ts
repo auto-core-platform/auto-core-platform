@@ -105,6 +105,17 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+  })
+  cancelled_at?: Date | null;
+
   @ApiProperty({ type: [SalesOrderItemResponseDto] })
   items!: SalesOrderItemResponseDto[];
 

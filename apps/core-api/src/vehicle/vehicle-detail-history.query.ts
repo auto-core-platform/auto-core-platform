@@ -8,6 +8,7 @@ import {
   type HistoryPagination,
 } from '../common/utils/history-pagination.util.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 
 export interface VehicleDetailHistoryScope {
   tenantId: string;
@@ -63,7 +64,7 @@ export async function loadVehicleOpenOrdersAndTotals(
         where: {
           ...byVehicle,
           site_id: { in: siteIds },
-          status: { not: 'INVOICED' },
+          status: { notIn: SALES_ORDER_CLOSED_STATUSES },
         },
         orderBy: { createdAt: 'desc' },
       }),

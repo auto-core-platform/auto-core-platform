@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockBay, createMockListResponse } from './utils/mock-factories';
+import { heightOf } from './utils/height-of';
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
@@ -36,7 +37,7 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
     await expect(bar(page).getByRole('link', { name: NAV.orders })).toBeVisible();
     await expect(bar(page).getByRole('link', { name: NAV.appointments })).toBeVisible();
     for (const control of await bar(page).locator('a, button').all()) {
-      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(control)).toBeGreaterThanOrEqual(44);
     }
 
     // Safe area and content: the bar sits on the bottom edge and the page reserves its height.
@@ -133,9 +134,12 @@ test.describe('Phone bottom navigation (AUT-736)', () => {
     await bar(page).getByRole('button', { name: NAV.create }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: new RegExp(deNav.globalSearch.quickActions.createWorkOrder.label) })).toBeVisible();
+    // The planner takes ?action=create out of the URL as soon as it has opened the sheet: listen before the click.
+    const opened = page.waitForURL(/\/workshop\/planner\?action=create/, { waitUntil: 'commit' });
     await sheet.getByRole('button', { name: new RegExp(deNav.globalSearch.quickActions.createAppointment.label) }).click();
 
-    await expect(page).toHaveURL(/\/workshop\/planner\?action=create/);
+    await opened;
+    await expect(page).toHaveURL(/\/workshop\/planner/);
     await expect(page.getByRole('dialog').getByText(deWorkshop.planner.createSheet.title)).toBeVisible();
   });
 

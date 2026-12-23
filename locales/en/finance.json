@@ -162,6 +162,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
+      "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
     "documentKind": {
@@ -191,6 +192,7 @@
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
+      "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
     "profileGaps": {
@@ -384,7 +386,8 @@
       "reversed": "Reversed",
       "sourceTransfer": "Bank transfer (manual)",
       "reverse": "Reverse",
-      "reversalReason": "Reason: {{reason}}"
+      "reversalReason": "Reason: {{reason}}",
+      "reversedBy": "Reversed by {{name}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
     "blocked": {
@@ -428,6 +431,13 @@
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",
       "recorded": "Settlement recorded"
+    },
+    "externalReversal": {
+      "title": "Reverse payment",
+      "hintLabel": "Cash register hint",
+      "registerHint": "Also reverse it in the cash register.",
+      "reversed": "Payment reversed.",
+      "failed": "The payment could not be reversed."
     },
     "transfer": {
       "record": "Record transfer",
@@ -1157,7 +1167,13 @@
           "bic": "BIC"
         },
         "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unknown"
+        "unknownActor": "unknown",
+        "readOnlyHint": "Only accounting or admins can change this",
+        "confirmTitle": "Confirmed with the supplier by phone?",
+        "confirmName": "Spoke with",
+        "confirmDate": "Date",
+        "confirmMissing": "Confirmation name and date are missing",
+        "confirmedBy": "Confirmed by phone: {{name}}, {{date}}"
       },
       "conflict": {
         "title": "Changed meanwhile by {{actor}}",

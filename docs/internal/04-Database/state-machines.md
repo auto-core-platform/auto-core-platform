@@ -127,8 +127,20 @@ stateDiagram-v2
     CONFIRMED --> IN_PROGRESS: Picking parts
     IN_PROGRESS --> COMPLETED: Goods handed over
     COMPLETED --> INVOICED: Invoice finalized
+    DRAFT --> CANCELLED: Cancelled with a reason
+    CONFIRMED --> CANCELLED: Cancelled with a reason
+    IN_PROGRESS --> CANCELLED: Cancelled with a reason
+    COMPLETED --> CANCELLED: Cancelled with a reason
     
     INVOICED --> [*]
+    CANCELLED --> [*]
+
+    note right of CANCELLED
+      Only while the order has no invoice,
+      draft included (AUT-3360).
+      POST /sales-orders/:id/cancel releases
+      the picks. PATCH cannot set CANCELLED.
+    end note
 
     note right of COMPLETED
       COMPLETED is a transitional state.
@@ -265,8 +277,7 @@ stateDiagram-v2
 
 ## Open Questions
 
-1. **Cancellation for parent orders:** Should `SalesOrder` and `WorkshopOrder` support a `CANCELLED` state? Currently only `Invoice` has a cancellation path. If cancellation is needed, what are the preconditions (e.g., no linked invoices, no inventory consumed)?
-2. **Partial payments:** Does the Invoice lifecycle need intermediate payment states (e.g., `PARTIALLY_PAID`) or is `PAID` always a single terminal event?
+1. **Partial payments:** Does the Invoice lifecycle need intermediate payment states (e.g., `PARTIALLY_PAID`) or is `PAID` always a single terminal event?
 
 ---
 

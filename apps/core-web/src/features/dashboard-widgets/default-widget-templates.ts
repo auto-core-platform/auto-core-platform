@@ -1,4 +1,5 @@
 import { can, type Access, type PermissionId } from '@/access/access'
+import { OPEN_ORDERS_BY_STATUS_HREF } from '@/features/dashboard-widgets/open-orders-by-status'
 import type { DashboardWidget, DashboardWidgetTemplateKey } from '@/features/dashboard-widgets/types'
 
 export type DashboardWidgetTemplate = Pick<
@@ -51,7 +52,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     templateKey: 'workshopByStatus',
     permission: 'workshop.capacity.read',
     sourceKey: 'workshop-orders',
-    href: '/workshop/orders',
+    href: OPEN_ORDERS_BY_STATUS_HREF,
     displayType: 'donut',
     groupByField: 'status',
   },
@@ -89,18 +90,31 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
   },
 ]
 
-/** The link of `workshopReady` widgets stored before AUT-2849: it also counted cars already handed over. */
-const LEGACY_READY_HREF = '/workshop/orders?filter_statuses=COMPLETED'
-/** The template key, and the DE/EN titles the edit dialog stored as the name. The API repairs the link on edit. */
-const LEGACY_READY_NAMES: readonly string[] = ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup']
+/**
+ * Links role defaults were stored with before: all completed orders, handed over or not (AUT-2849), and every order
+ * ever invoiced (AUT-2863). `names` are the template key and the DE/EN titles the edit dialog stored as the name.
+ * The API repairs the same links on edit.
+ */
+const OUTDATED_TEMPLATE_LINKS: readonly { names: readonly string[]; href: string; current: string }[] = [
+  {
+    names: ['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'],
+    href: '/workshop/orders?filter_statuses=COMPLETED',
+    current: READY_HREF,
+  },
+  {
+    names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
+    href: '/workshop/orders',
+    current: OPEN_ORDERS_BY_STATUS_HREF,
+  },
+]
 
 /**
- * Role defaults are stored with their link, so an old stored one is read with today's. The server keeps the template
- * key or title as `name`; a link the member saved under an own name stays as it is.
+ * Role defaults are stored with their link, so an old stored one is read with today's. A link the member saved under
+ * an own name stays as it is.
  */
 export function withCurrentTemplateHref<T extends Pick<DashboardWidget, 'name' | 'href'>>(widget: T): T {
-  if (!LEGACY_READY_NAMES.includes(widget.name) || widget.href !== LEGACY_READY_HREF) return widget
-  return { ...widget, href: READY_HREF }
+  const outdated = OUTDATED_TEMPLATE_LINKS.find((link) => link.href === widget.href && link.names.includes(widget.name))
+  return outdated ? { ...widget, href: outdated.current } : widget
 }
 
 /** The widgets put in on a member's first visit: the templates their permissions allow. */

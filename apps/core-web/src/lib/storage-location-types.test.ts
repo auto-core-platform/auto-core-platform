@@ -16,6 +16,7 @@ const LOCATION_TYPES: Record<LocationType, true> = {
   staging_tote: true,
   vehicle_lot: true,
   in_transit: true,
+  blocked: true,
 }
 
 describe('storage location type labels', () => {

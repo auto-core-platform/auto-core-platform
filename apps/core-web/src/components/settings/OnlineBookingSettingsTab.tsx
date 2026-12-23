@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Copy, ExternalLink, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
@@ -35,6 +36,8 @@ import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
+import { BookingRetentionCard } from './BookingRetentionCard'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { customerDurationMinutes } from './appointment-type-duration'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
@@ -295,6 +298,18 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
   )
 }
 
+/** Switched off, the navigation entry is gone; decided requests and their Sperrvermerk stay reachable here. */
+function DecidedRequestsLink({ bookingOn }: { bookingOn: boolean }) {
+  const { t } = useTranslation(['settings'])
+  const access = useAccess()
+  if (bookingOn || !can(access, 'online_booking.request.read')) return null
+  return (
+    <Button asChild variant="outline" className="max-sm:min-h-11">
+      <Link to={`${APP_ROUTE_PATHS.workshopBookingRequests}?tab=done`}>{t('settings:onlineBooking.decidedRequests')}</Link>
+    </Button>
+  )
+}
+
 export function OnlineBookingSettingsTab() {
   const { t } = useTranslation(['settings', 'common'])
   const access = useAccess()
@@ -397,6 +412,8 @@ export function OnlineBookingSettingsTab() {
           <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
+      <DecidedRequestsLink bookingOn={settings.enabled} />
+      <BookingRetentionCard canManage={canManage} />
     </div>
   )
 }
