@@ -29,6 +29,7 @@ import {
   assertDraftMatchesOrder,
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
+import { assertNoLineMissingOnIssuedInvoices } from '../workshop/workshop-billed-lines.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 
@@ -166,6 +167,7 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

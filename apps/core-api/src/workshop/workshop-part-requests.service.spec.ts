@@ -8,6 +8,7 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
+    invoice: { findMany: jest.fn().mockResolvedValue([]) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),

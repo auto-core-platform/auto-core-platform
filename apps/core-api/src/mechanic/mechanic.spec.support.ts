@@ -27,6 +27,7 @@ export const mockPrisma = {
     updateMany: jest.fn(),
     count: jest.fn().mockResolvedValue(0),
   },
+  invoice: { findMany: () => Promise.resolve([]) },
   workshopTaskLineItem: {
     create: jest.fn(),
     findMany: jest.fn().mockResolvedValue([]),

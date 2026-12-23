@@ -161,6 +161,7 @@ export const mockPrisma = {
     updateMany: jest.fn(),
     deleteMany: jest.fn(),
   },
+  invoice: { findMany: () => Promise.resolve([]) },
   workshopTaskLineItem: {
     deleteMany: jest.fn(),
     createMany: jest.fn(),

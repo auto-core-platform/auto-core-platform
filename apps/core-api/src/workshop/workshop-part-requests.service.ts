@@ -21,6 +21,8 @@ import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overr
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import { assertLineNotBilled } from './workshop-billed-lines.js';
+import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 
 const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -183,6 +185,8 @@ export class WorkshopPartRequestsService {
           'The workshop order no longer takes parts.',
         );
       }
+      await lockRequisitionTask(tx, tenantId, line.workshop_task_id);
+      await assertLineNotBilled(tx, tenantId, line.workshop_task_id, line.id);
       const catalogItem = await tx.catalogItem.findFirst({
         where: { id: dto.catalogItemId, tenant_id: tenantId },
         select: { id: true, sku: true, name: true, retail_price: true },

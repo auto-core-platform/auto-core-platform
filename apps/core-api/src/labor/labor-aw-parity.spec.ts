@@ -32,6 +32,7 @@ describe('labor AW parity (AUT-1917)', () => {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),

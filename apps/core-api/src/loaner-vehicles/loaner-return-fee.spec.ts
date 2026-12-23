@@ -70,6 +70,9 @@ function setup(options: {
       findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
       create: jest.fn(),
     },
+    invoice: {
+      findMany: jest.fn().mockResolvedValue([] as unknown[]),
+    },
     workshopTaskLineItem: { create: lineCreate },
     loanerVehicleDamage: {
       createMany: jest.fn().mockImplementation(({ data }: { data: unknown[] }) =>
@@ -239,6 +242,17 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     for (const s of [zero, none, invoiced]) {
       expect(s.lineCreate).not.toHaveBeenCalled();
     }
+  });
+
+  it('AUT-4050: adds no fee line once the invoice of its cost bearer is issued', async () => {
+    const { service, lineCreate, tx } = setup({ orderId: 'o-1' });
+    tx.invoice.findMany.mockResolvedValue([
+      { cost_bearer: CostBearer.CUSTOMER, items: [] },
+    ]);
+    expect((await service.returnBooking('b-1', dto)).feeOutcome).toBe(
+      'ORDER_INVOICED',
+    );
+    expect(lineCreate).not.toHaveBeenCalled();
   });
 
   it('rejects goodwill/warranty when split invoicing is off and books nothing', async () => {

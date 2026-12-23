@@ -26,6 +26,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AddWorkshopTaskPackageResponseDto } from './dto/add-workshop-task-package.dto.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import { assertNewLineNotBilled } from './workshop-billed-lines.js';
 
 const MAX_ATTEMPTS = 2;
 
@@ -164,6 +165,7 @@ export class WorkshopPackageLineService {
       orderId,
       added: lines.map(toCapAmounts),
     });
+    await assertNewLineNotBilled(tx, tenantId, taskId);
     const created = [];
     // Distinct, increasing timestamps keep the package's item order stable on documents.
     const startedAt = Date.now();

@@ -21,6 +21,7 @@ import { assertOrderEditable } from './workshop-order.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import { assertLineNotBilled } from './workshop-billed-lines.js';
 
 export const WORKSHOP_PART_NOT_STAGED = 'WORKSHOP_PART_NOT_STAGED';
 
@@ -132,6 +133,8 @@ export class WorkshopPartLineActionsService {
         },
       });
       assertOpenPartLine(line, lineItemId);
+      await lockRequisitionTask(tx, tenantId, taskId);
+      await assertLineNotBilled(tx, tenantId, taskId, line.id);
       const total = await undoIssuedLineQuantity(tx, {
         tenantId,
         siteId,
@@ -200,6 +203,7 @@ export class WorkshopPartLineActionsService {
       assertOpenPartLine(line, lineItemId);
       const order = line.workshop_task.workshop_order;
 
+      await assertLineNotBilled(tx, tenantId, taskId, line.id);
       const result = await returnStagedLineQuantity(tx, {
         tenantId,
         siteId,

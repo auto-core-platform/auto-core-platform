@@ -2291,6 +2291,10 @@
         "legalEntityId"
       ]
     },
+    "INVOICE_ORDER_HAS_UNBILLED_LINES": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": [
@@ -5363,6 +5367,10 @@
       "params": []
     },
     "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_ITEM_BILLED": {
       "public": true,
       "params": []
     },

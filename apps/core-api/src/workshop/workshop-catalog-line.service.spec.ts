@@ -80,6 +80,7 @@ describe('WorkshopCatalogLineService', () => {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),

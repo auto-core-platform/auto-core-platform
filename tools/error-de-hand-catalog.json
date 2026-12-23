@@ -546,6 +546,8 @@
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
   "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
   "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
+  "INVOICE_ORDER_HAS_UNBILLED_LINES": "Positionen fehlen auf der ausgestellten Rechnung. Entfernen oder Kostenträger ändern.",
+  "WORKSHOP_LINE_ITEM_BILLED": "Rechnung für diesen Kostenträger ist ausgestellt. Positionen sind gesperrt.",
   "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
   "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Werkstatt-Rechnungsentwürfe werden im Werkstatt-Rechnungsablauf geändert.",
   "INVOICE_LINE_ORDER_MISMATCH": "Eine Rechnungsposition verweist auf eine Werkstattposition eines anderen Auftrags.",

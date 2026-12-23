@@ -20,6 +20,7 @@ import {
   asRecord,
   StaleProposalTargetException,
 } from './pending-action-executor.util.js';
+import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 
 export function proposeLinePolicyContext(
   input: unknown,
@@ -198,6 +199,7 @@ export async function addLineItemWithoutSync(
   if (bumped.count !== 1) {
     throw new StaleProposalTargetException();
   }
+  await assertNewLineNotBilled(prisma, tenantId, task.id);
   const lineType = resolveWorkshopLineItemType(String(line.type));
   const isLabor = lineType === WorkshopLineItemType.LABOR;
   const created = await prisma.workshopTaskLineItem.create({

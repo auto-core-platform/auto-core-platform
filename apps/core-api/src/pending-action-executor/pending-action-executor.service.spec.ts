@@ -21,6 +21,7 @@ describe('PendingActionExecutorService', () => {
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    invoice: { findMany: () => Promise.resolve([]) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),

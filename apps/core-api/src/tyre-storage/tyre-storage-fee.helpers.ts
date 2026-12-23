@@ -10,6 +10,7 @@ import {
 } from '@prisma/client';
 import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.types.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
+import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 
 type FeePeriodSettings = TyreSwapSettingsSlice &
   Pick<TyreStorageSettings, 'due_for_swap_days'>;
@@ -134,6 +135,7 @@ export async function applyStorageFee(
       },
       select: { id: true },
     }));
+  await assertNewLineNotBilled(tx, tenantId, task.id);
   await tx.workshopTaskLineItem.create({
     data: {
       tenant_id: tenantId,

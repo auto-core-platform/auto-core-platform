@@ -538,6 +538,10 @@ export const CANONICAL_EN_MESSAGES = {
     'No payer is set for this cost bearer. Set one in the finance settings.',
   COST_BEARER_PAYER_AMBIGUOUS:
     'Several payers are set for this cost bearer. Clean up the finance settings.',
+  INVOICE_ORDER_HAS_UNBILLED_LINES:
+    'Lines are missing on the issued invoice. Remove them or change their cost bearer.',
+  WORKSHOP_LINE_ITEM_BILLED:
+    'The invoice for this cost bearer is issued. Its lines are locked.',
   SPLIT_INVOICING_DISABLED:
     'Split invoicing is not enabled. Only the cost bearer customer is possible.',
   SPLIT_INVOICING_USE_APP:
