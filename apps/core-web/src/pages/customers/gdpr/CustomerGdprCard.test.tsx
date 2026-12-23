@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { triggerBlobDownload } from '@/lib/download'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { CustomerDetailResponse } from '../customer-detail-model'
@@ -76,7 +77,7 @@ describe('CustomerGdprCard', () => {
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: label }))
     await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
-    expect(fetchWithAuth).toHaveBeenCalledWith(`/api/customers/c1/${path}`)
+    expect(fetchWithAuth).toHaveBeenCalledWith(`/api/customers/c1/${path}`, { timeoutMs: EXPORT_REQUEST_TIMEOUT_MS })
     expect(vi.mocked(triggerBlobDownload).mock.calls[0]![1].startsWith(prefix)).toBe(true)
   })
 

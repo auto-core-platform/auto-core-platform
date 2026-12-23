@@ -3,12 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import { customerKeys } from './customers'
 import { throwApiResponseError } from './api-error'
+import { EXPORT_REQUEST_TIMEOUT_MS } from './request-timeout'
 import type { components } from './generated/openapi'
 
 export type CustomerDataPackage = 'art15-export' | 'art20-export'
 
 export async function fetchCustomerDataPackage(customerId: string, kind: CustomerDataPackage): Promise<Blob> {
-  const response = await fetchWithAuth(`/api/customers/${customerId}/${kind}`)
+  const response = await fetchWithAuth(`/api/customers/${customerId}/${kind}`, { timeoutMs: EXPORT_REQUEST_TIMEOUT_MS })
   if (!response.ok) await throwApiResponseError(response, `Customer ${kind} failed`)
   return response.blob()
 }

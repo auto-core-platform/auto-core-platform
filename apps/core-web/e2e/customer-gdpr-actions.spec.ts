@@ -130,7 +130,10 @@ for (const { code, gdpr } of LANGUAGES) {
   }
 }
 
-for (const { code, list } of [{ code: 'de', list: deCustomers.list }, { code: 'en', list: enCustomers.list }] as const) {
+for (const { code, gdpr, list, notes } of [
+  { code: 'de', ...deCustomers },
+  { code: 'en', ...enCustomers },
+] as const) {
   for (const width of WIDTHS) {
     test(`WHEN SALES opens the record THEN no action and a refused delete says to ask an admin (${code}, ${width}px)`, async ({
       page,
@@ -138,6 +141,8 @@ for (const { code, list } of [{ code: 'de', list: deCustomers.list }, { code: 'e
       await open(page, width, code, 'SALES')
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Alpin')
       await expect(page.getByTestId('customer-gdpr-card')).toHaveCount(0)
+      // Admins see "Datenschutz" below the notes, at the end of the left column: show that place.
+      await page.getByText(notes.title, { exact: true }).evaluate((title) => title.scrollIntoView({ block: 'center' }))
       await attach(page, testInfo, `customer-gdpr-sales-record-${code}-${width}`)
 
       await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), (route) =>
@@ -147,6 +152,11 @@ for (const { code, list } of [{ code: 'de', list: deCustomers.list }, { code: 'e
       )
       await page.keyboard.press('ControlOrMeta+k')
       const palette = page.getByRole('dialog')
+      await palette.getByRole('combobox').fill('DSGVO')
+      for (const name of [gdpr.access, gdpr.export, gdpr.erase]) {
+        await expect(palette.getByRole('option', { name })).toHaveCount(0)
+      }
+      await attach(page, testInfo, `customer-gdpr-sales-palette-${code}-${width}`)
       await palette.getByRole('combobox').fill(list.delete)
       await palette.getByRole('option', { name: list.delete }).first().click()
       await page.getByRole('alertdialog').getByRole('button', { name: list.delete, exact: true }).click()

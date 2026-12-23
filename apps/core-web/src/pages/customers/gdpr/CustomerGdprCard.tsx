@@ -52,7 +52,7 @@ export function CustomerGdprCard({ customer }: { customer: CustomerDetailRespons
     <Card data-testid='customer-gdpr-card'>
       <CardHeader>
         <div className='flex items-center gap-2'>
-          <CardTitle>{t('gdpr.title')}</CardTitle>
+          <CardTitle className='text-base font-semibold'>{t('gdpr.title')}</CardTitle>
           <InfoHint label={t('gdpr.infoLabel')}>{t('gdpr.infoText')}</InfoHint>
         </div>
       </CardHeader>
