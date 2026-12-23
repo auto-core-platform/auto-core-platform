@@ -233,6 +233,7 @@ export default function BankReconciliationPage() {
                     checks={review.checks}
                     availableAmount={review.availableAmount}
                     manual={review.manual}
+                    writeOff={review.writeOff}
                     canConfirm={review.canConfirm}
                     onConfirm={() => void review.handleConfirm()}
                     onIgnore={review.requestIgnore}

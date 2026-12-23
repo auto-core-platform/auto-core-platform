@@ -114,3 +114,14 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 ### Amendment 2026-12-20 (review): ignoring and restoring debits
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
+
+## Amendment (2026-12-20) — A small rest can be written off with the confirmation
+
+[AUT-2915](https://linear.app/auto-core-platform/issue/AUT-2915): a customer deducts Skonto or a few cents stay open. The person who confirms can write that rest off in the same step; "keep the rest open" stays preselected.
+
+- **What it is.** A price reduction. The VAT drops in the month of the payment, no document goes to the customer, and ACP keeps an `InvoiceWriteOff` entry with person, booking day, reason and the frozen VAT split. A receipt can be printed on request.
+- **When.** Only when the transfer is fully used and one invoice keeps a rest within the limit: small amount (default 5 EUR) or Skonto (default 3 % of the gross). Both limits are finance settings. Higher rests need a credit note.
+- **VAT.** Split over the still invoiced gross per rate, rounding rest on the largest amount. Margin scheme: the VAT contained in the rest, never above the margin VAT. Invoices without frozen VAT facts cannot be written off.
+- **Balance.** A standing write-off counts as settled for the open amount. It is never money to refund.
+- **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit; one that was already exported gets a counter booking on the day of the undo. A full credit note is refused while a write-off stands.
+- **Not part of it.** The revenue report does not yet subtract write-offs.

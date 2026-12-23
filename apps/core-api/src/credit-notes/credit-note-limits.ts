@@ -2,7 +2,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CreditNoteStatus, Prisma } from '@prisma/client';
 import type {
   InvoiceSnapshotV2,
   InvoiceSnapshotV2TaxBucket,
@@ -92,6 +92,42 @@ export function assertCreditWithinInvoiceTotals(input: {
         'Credit amount exceeds the invoice amount. Include the negative line to credit it.',
       );
     }
+  }
+}
+
+/**
+ * AUT-2915: a rest written off as Skonto/Kleinbetrag already lowered revenue and VAT. Crediting it again would
+ * lower both twice, so the bank allocation has to be undone first.
+ */
+export async function assertCreditLeavesWriteOff(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string;
+    invoice: { id: string; total_gross: Prisma.Decimal };
+    creditGross: Prisma.Decimal;
+  },
+): Promise<void> {
+  const { tenantId, invoice } = input;
+  const writtenOff = await tx.invoiceWriteOff.aggregate({
+    where: { tenant_id: tenantId, invoice_id: invoice.id, reversed_on: null },
+    _sum: { amount: true },
+  });
+  if (!writtenOff._sum.amount) return;
+  const credited = await tx.creditNote.aggregate({
+    where: {
+      tenant_id: tenantId,
+      original_invoice_id: invoice.id,
+      status: CreditNoteStatus.FINALIZED,
+    },
+    _sum: { total_gross: true },
+  });
+  const total = input.creditGross
+    .plus(writtenOff._sum.amount)
+    .plus(credited._sum.total_gross ?? 0);
+  if (total.gt(invoice.total_gross)) {
+    throw limitExceeded(
+      'Part of this invoice is written off (Skonto or small amount). Undo the bank allocation before crediting it.',
+    );
   }
 }
 

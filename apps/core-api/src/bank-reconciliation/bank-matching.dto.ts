@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BankTransactionStatus } from '@prisma/client';
+import { BankTransactionStatus, InvoiceWriteOffReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -38,6 +39,15 @@ class ConfirmBankAllocationDto {
   @IsString()
   @Matches(ALLOCATION_AMOUNT)
   amount!: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceWriteOffReason,
+    description:
+      'Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open.',
+  })
+  @IsOptional()
+  @IsEnum(InvoiceWriteOffReason)
+  writeOff?: InvoiceWriteOffReason;
 }
 
 const BANK_VERSION_MISMATCH = 'BANK_VERSION_MISMATCH';
@@ -111,6 +121,15 @@ export class ConfirmBankTransactionDto extends BankTransactionVersionDto {
   @IsOptional()
   @IsUUID()
   invoiceId?: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceWriteOffReason,
+    description:
+      'With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open.',
+  })
+  @IsOptional()
+  @IsEnum(InvoiceWriteOffReason)
+  writeOff?: InvoiceWriteOffReason;
 
   @ApiPropertyOptional({
     type: [ConfirmBankAllocationDto],
@@ -219,6 +238,18 @@ class BankMatchReasonDto {
   value!: string;
 }
 
+class BankWriteOffLimitsDto {
+  @ApiProperty({
+    description: 'Highest rest (EUR) to write off as Kleinbetrag (AUT-2915).',
+  })
+  smallAmount!: string;
+
+  @ApiProperty({
+    description: 'Highest rest (EUR) of this invoice to write off as Skonto.',
+  })
+  skontoAmount!: string;
+}
+
 class BankSuggestionDto {
   @ApiProperty({ format: 'uuid' })
   invoiceId!: string;
@@ -237,6 +268,9 @@ class BankSuggestionDto {
 
   @ApiProperty()
   unallocatedTransferAmount!: string;
+
+  @ApiPropertyOptional({ type: BankWriteOffLimitsDto })
+  writeOffLimits?: BankWriteOffLimitsDto;
 
   @ApiProperty()
   score!: number;
@@ -351,6 +385,9 @@ class BankCandidateDto {
 
   @ApiProperty()
   suggestedAmount!: string;
+
+  @ApiPropertyOptional({ type: BankWriteOffLimitsDto })
+  writeOffLimits?: BankWriteOffLimitsDto;
 }
 
 export class BankCandidatesDto {

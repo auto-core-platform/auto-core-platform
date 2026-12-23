@@ -16,6 +16,7 @@ import {
 import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
 import {
   computeInvoiceBalance,
+  type InvoiceBalanceWriteOff,
   computeInvoiceCredit,
   derivePaymentState,
 } from '../finance/receivables/invoice-balance.js';
@@ -61,6 +62,7 @@ export type McpInvoiceListRecord = {
   customer: McpInvoiceCustomer;
   credit_notes: Array<Pick<McpCreditNoteRecord, 'status' | 'total_gross'>>;
   payments: McpBalancePayment[];
+  write_offs?: InvoiceBalanceWriteOff[];
 };
 
 export type McpInvoiceLine = {
@@ -150,7 +152,7 @@ const RECEIVABLE_STATUSES = new Set<InvoiceStatus>([
 export function toMcpPayment(
   record: Pick<
     McpInvoiceListRecord,
-    'status' | 'total_gross' | 'credit_notes' | 'payments'
+    'status' | 'total_gross' | 'credit_notes' | 'payments' | 'write_offs'
   >,
 ) {
   if (!RECEIVABLE_STATUSES.has(record.status)) return null;

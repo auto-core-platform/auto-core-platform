@@ -136,6 +136,25 @@ export async function persistAccountingExport(
       },
     });
 
+    // AUT-2915: from now on an undo is exported as a counter booking.
+    // Counter bookings carry a suffixed id that matches no row.
+    const writeOffIds = context.candidates
+      .filter(
+        (candidate) =>
+          candidate.kind === 'WRITE_OFF' && candidate.rows.length > 0,
+      )
+      .map(({ id }) => id);
+    if (writeOffIds.length > 0) {
+      await tx.invoiceWriteOff.updateMany({
+        where: {
+          tenant_id: tenantId,
+          id: { in: writeOffIds },
+          exported_at: null,
+        },
+        data: { exported_at: createdAt },
+      });
+    }
+
     await createGeneratedAuditLog(tx, tenantContext, input, row.id, filename);
 
     return row;

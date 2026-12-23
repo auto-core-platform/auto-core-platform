@@ -2,6 +2,8 @@ import {
   PaymentMethod,
   type BankTransaction,
   type FiscalReceipt,
+  type InvoiceWriteOff,
+  type LegalEntity,
   type FiscalReceiptState,
   type Invoice,
   type Payment,
@@ -9,6 +11,7 @@ import {
   type User,
 } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import type { BankDisplayUser } from '../bank-reconciliation/bank-user-display-name.js';
 
 export type FiscalReceiptSummaryDto = {
   id: string;
@@ -160,6 +163,22 @@ type PaymentHistoryRow = Pick<
 > & {
   fiscal_receipts: Pick<FiscalReceipt, 'response_body'>[];
   bank_transaction: Pick<BankTransaction, 'booking_date' | 'bank_ref'> | null;
+  write_off?:
+    | (Pick<
+        InvoiceWriteOff,
+        | 'id'
+        | 'reason'
+        | 'amount'
+        | 'net'
+        | 'tax'
+        | 'booked_on'
+        | 'reversed_on'
+        | 'createdAt'
+      > & {
+        created_by_user: BankDisplayUser | null;
+        legal_entity: Pick<LegalEntity, 'name' | 'vat_id'>;
+      })
+    | null;
 };
 
 const CREDIT_METHODS: PaymentMethod[] = [
@@ -200,6 +219,23 @@ function historyReference(row: PaymentHistoryRow): string | null {
   );
 }
 
+/** AUT-2915: who wrote off which rest, why and with which VAT correction. */
+function mapWriteOff(writeOff: NonNullable<PaymentHistoryRow['write_off']>) {
+  return {
+    id: writeOff.id,
+    reason: writeOff.reason,
+    amount: writeOff.amount.toFixed(2),
+    net: writeOff.net.toFixed(2),
+    tax: writeOff.tax.toFixed(2),
+    bookedOn: writeOff.booked_on.toISOString().slice(0, 10),
+    createdAt: writeOff.createdAt.toISOString(),
+    createdByName: userDisplayName(writeOff.created_by_user),
+    reversed: writeOff.reversed_on !== null,
+    issuerName: writeOff.legal_entity.name,
+    issuerVatId: writeOff.legal_entity.vat_id,
+  };
+}
+
 export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
   const manual = isManualEntry(row);
   return {
@@ -212,5 +248,6 @@ export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
     bookingDate: historyDate(row),
     reference: historyReference(row),
     reversalReason: manual ? row.reversal_reason : null,
+    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off) } : {}),
   };
 }

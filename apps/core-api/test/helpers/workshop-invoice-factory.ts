@@ -16,7 +16,13 @@ export async function createWorkshopInvoiceViaApi(
     customerId,
     vehicleId,
     issue = true,
-  }: { customerId: string; vehicleId: string; issue?: boolean },
+    unitPrice = 50,
+  }: {
+    customerId: string;
+    vehicleId: string;
+    issue?: boolean;
+    unitPrice?: number;
+  },
 ) {
   const orderRes = await request(app.getHttpServer())
     .post('/api/workshop/orders')
@@ -49,7 +55,7 @@ export async function createWorkshopInvoiceViaApi(
           itemNo: 'LAB-FACTORY',
           description: 'Brake labor',
           qty: 2,
-          unitPrice: 50,
+          unitPrice,
         },
       ],
     })

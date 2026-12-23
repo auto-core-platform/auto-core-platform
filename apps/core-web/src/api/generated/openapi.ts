@@ -14763,6 +14763,10 @@ export interface components {
             split_invoicing_enabled: boolean;
             /** @description AUT-3871: overrun threshold in gross percent, as a decimal string. */
             estimate_overrun_threshold_pct: string;
+            /** @description AUT-2915: Kleinbetrag write-off limit in EUR. */
+            write_off_small_amount_limit: string;
+            /** @description AUT-2915: Skonto write-off limit in percent of the invoice. */
+            write_off_skonto_percent_limit: string;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
             default_revenue_group_labor_id: number | null;
@@ -14780,6 +14784,10 @@ export interface components {
             split_invoicing_enabled?: boolean;
             /** @description AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked. */
             estimate_overrun_threshold_pct?: number;
+            /** @description AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag. */
+            write_off_small_amount_limit?: number;
+            /** @description AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross. */
+            write_off_skonto_percent_limit?: number;
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
@@ -15086,7 +15094,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -15112,7 +15120,7 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentNumber?: string | null;
         };
         AccountingExportOverlapSummaryDto: {
@@ -15227,7 +15235,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -15269,7 +15277,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -15371,6 +15379,12 @@ export interface components {
             customer_id: string;
             has_overdue: boolean;
         };
+        BankWriteOffLimitsDto: {
+            /** @description Highest rest (EUR) to write off as Kleinbetrag (AUT-2915). */
+            smallAmount: string;
+            /** @description Highest rest (EUR) of this invoice to write off as Skonto. */
+            skontoAmount: string;
+        };
         BankMatchReasonDto: {
             /** @enum {string} */
             code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
@@ -15384,6 +15398,7 @@ export interface components {
             suggestedAmount: string;
             remainingInvoiceAmount: string;
             unallocatedTransferAmount: string;
+            writeOffLimits?: components["schemas"]["BankWriteOffLimitsDto"];
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
@@ -15462,6 +15477,7 @@ export interface components {
             customerName: string;
             outstandingAmount: string;
             suggestedAmount: string;
+            writeOffLimits?: components["schemas"]["BankWriteOffLimitsDto"];
         };
         BankCandidatesDto: {
             data: components["schemas"]["BankCandidateDto"][];
@@ -15471,6 +15487,11 @@ export interface components {
             invoiceId: string;
             /** @example 120.00 */
             amount: string;
+            /**
+             * @description Write off the rest of this invoice (AUT-2915). Omitted: the rest stays open.
+             * @enum {string}
+             */
+            writeOff?: "SKONTO" | "SMALL_AMOUNT";
         };
         ConfirmBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -15485,6 +15506,11 @@ export interface components {
              * @description Allocate the available amount up to the invoice balance. Supply either invoiceId or allocations.
              */
             invoiceId?: string;
+            /**
+             * @description With invoiceId: write off the rest after this allocation (AUT-2915). Omitted: the rest stays open.
+             * @enum {string}
+             */
+            writeOff?: "SKONTO" | "SMALL_AMOUNT";
             allocations?: components["schemas"]["ConfirmBankAllocationDto"][];
             /**
              * @default MANUAL
@@ -24719,6 +24745,24 @@ export interface components {
             recordedByName?: string | null;
             fiscalReceipts: components["schemas"]["FiscalReceiptSummaryDto"][];
         };
+        PaymentWriteOffDto: {
+            id: string;
+            /** @enum {string} */
+            reason: "SKONTO" | "SMALL_AMOUNT";
+            amount: string;
+            net: string;
+            /** @description VAT correction contained in the amount. */
+            tax: string;
+            /** @description Booking date of the payment (YYYY-MM-DD). */
+            bookedOn: string;
+            createdAt: string;
+            createdByName: string | null;
+            /** @description Taken back with the bank allocation. */
+            reversed: boolean;
+            /** @description Company that issues the correction receipt. */
+            issuerName: string;
+            issuerVatId: string | null;
+        };
         BankPaymentHistoryItemDto: {
             id: string;
             /** @enum {string} */
@@ -24737,6 +24781,8 @@ export interface components {
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
+            /** @description Rest written off with this allocation (AUT-2915). */
+            writeOff?: components["schemas"]["PaymentWriteOffDto"];
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -31729,7 +31775,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;

@@ -230,6 +230,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
           },
         ]),
       },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
@@ -317,6 +318,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ]),
       },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
@@ -873,6 +875,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
         legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
@@ -913,6 +916,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     const prismaMock = {
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([valuedNew, alreadyExported]),
       },
@@ -985,6 +989,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
           findMany: jest.fn().mockResolvedValue([
@@ -1057,6 +1062,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       const prismaMock = {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([tx]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
         legalEntity: { findMany: jest.fn().mockResolvedValue([]) },

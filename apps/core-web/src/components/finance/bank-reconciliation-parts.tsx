@@ -37,6 +37,8 @@ import { BankReturnDebitPanel, ReturnDebitBadge } from './bank-return-debit-pane
 import type { BankReturnDebitState } from '@/pages/finance/useBankReturnDebit'
 import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
+import { BankWriteOffChoiceSection } from './bank-write-off-choice'
+import type { BankWriteOffChoice } from '@/pages/finance/useBankWriteOffChoice'
 import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -935,6 +937,7 @@ type DetailPaneProps = {
   checks: BankSuggestionChecks
   availableAmount: string
   manual: BankManualMatch
+  writeOff: BankWriteOffChoice
   canConfirm: boolean
   onConfirm: () => void
   onIgnore: () => void
@@ -959,6 +962,7 @@ function OpenTransactionPanel({
   checks,
   availableAmount,
   manual,
+  writeOff,
   canConfirm,
   onConfirm,
   onIgnore,
@@ -994,6 +998,7 @@ function OpenTransactionPanel({
         onToggle={onToggleSuggestion}
       />
       <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
+      <BankWriteOffChoiceSection writeOff={writeOff} disabled={isConfirming || isIgnoring} />
       <DetailActionFooter
         canIgnore={canIgnore}
         canConfirm={canConfirm}

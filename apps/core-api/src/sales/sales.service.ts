@@ -189,13 +189,15 @@ export class SalesService {
   async findAll(limit: number, page: number) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteWhere = await this.invoiceReadScope.siteWhere();
-    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+    const { credit_notes, payments, write_offs } =
+      invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
       where: { tenant_id: tenantId, ...siteWhere },
       include: {
         customer: true,
         credit_notes,
         payments,
+        write_offs,
         vehicle: true,
         site: { select: { name: true } },
         sales_order: { select: { order_number: true } },
@@ -211,7 +213,8 @@ export class SalesService {
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteWhere = await this.invoiceReadScope.siteWhere();
-    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+    const { credit_notes, payments, write_offs } =
+      invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId, ...siteWhere },
       include: {
@@ -226,6 +229,7 @@ export class SalesService {
         workshop_order: { select: { order_number: true } },
         credit_notes,
         payments,
+        write_offs,
         legal_entity: {
           select: {
             country_iso: true,

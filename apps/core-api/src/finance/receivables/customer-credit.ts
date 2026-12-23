@@ -28,7 +28,7 @@ export async function sumCustomerCredit(
     site_id: { in: [...siteIds] },
     status: { notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED] },
   };
-  const [paid, credited] = await Promise.all([
+  const [paid, credited, writtenOff] = await Promise.all([
     prisma.payment.groupBy({
       by: ['invoice_id'],
       where: {
@@ -49,7 +49,19 @@ export async function sumCustomerCredit(
       },
       _sum: { total_gross: true },
     }),
+    prisma.invoiceWriteOff.groupBy({
+      by: ['invoice_id'],
+      where: {
+        tenant_id: tenantId,
+        reversed_on: null,
+        invoice: invoiceScope,
+      },
+      _sum: { amount: true },
+    }),
   ]);
+  const writtenOffBy = new Map(
+    writtenOff.map((row) => [row.invoice_id, row._sum.amount]),
+  );
   const paidBy = new Map(paid.map((row) => [row.invoice_id, row._sum.amount]));
   const creditedBy = new Map(
     credited.map((row) => [row.original_invoice_id, row._sum.total_gross]),
@@ -76,6 +88,7 @@ export async function sumCustomerCredit(
             amount: paidBy.get(invoice.id) ?? 0,
           },
         ],
+        write_offs: [{ amount: writtenOffBy.get(invoice.id) ?? 0 }],
       });
       return sum.plus(computeInvoiceCredit(balance));
     }, new Prisma.Decimal(0))

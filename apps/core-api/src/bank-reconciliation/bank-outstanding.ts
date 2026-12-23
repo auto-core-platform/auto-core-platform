@@ -21,6 +21,7 @@ export function bankOutstanding(
       status: PaymentStatus.SETTLED,
       amount,
     })),
+    write_offs: [],
   }).outstanding;
 }
 

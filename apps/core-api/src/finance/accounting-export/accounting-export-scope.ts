@@ -25,8 +25,13 @@ export async function listAccountingExportSites(
   });
   const entitySiteIds = entitySites.map((site) => site.id);
 
-  const [invoiceSiteIds, creditSiteIds, adjustmentSiteIds, purchaseSiteIds] =
-    await Promise.all([
+  const [
+    invoiceSiteIds,
+    creditSiteIds,
+    adjustmentSiteIds,
+    purchaseSiteIds,
+    writeOffSiteIds,
+  ] = await Promise.all([
       prisma.invoice.findMany({
         where: {
           tenant_id: tenantId,
@@ -75,11 +80,25 @@ export async function listAccountingExportSites(
         dateFrom,
         dateTo,
       ),
+      prisma.invoiceWriteOff.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          OR: [{ booked_on: dateFilter }, { reversed_on: dateFilter }],
+        },
+        select: { site_id: true },
+        distinct: ['site_id'],
+      }),
     ]);
 
   const siteIds = [
     ...new Set(
-      [...invoiceSiteIds, ...creditSiteIds, ...adjustmentSiteIds]
+      [
+        ...invoiceSiteIds,
+        ...creditSiteIds,
+        ...adjustmentSiteIds,
+        ...writeOffSiteIds,
+      ]
         .map((row) => row.site_id)
         .concat(purchaseSiteIds)
         .filter((siteId): siteId is string => Boolean(siteId)),

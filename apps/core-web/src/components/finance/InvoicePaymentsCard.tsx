@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
@@ -13,6 +14,7 @@ import { isSettleableStatus } from '@/components/finance/invoice-settlement-stat
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { BankPaymentHistoryItem, SettlementResponse } from '@/api/useInvoiceSettlement'
+import { InvoiceWriteOffDetails, WriteOffReceiptPrintSheet, type WriteOff } from '@/components/finance/InvoiceWriteOff'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 
@@ -28,10 +30,36 @@ function isCreditMovement(item: BankPaymentHistoryItem): boolean {
   return item.method === 'CREDIT_REFUND' || item.method === 'CREDIT_OFFSET'
 }
 
+function WriteOffBlock({ writeOff, invoiceId, onPrint }: { writeOff: WriteOff; invoiceId: string; onPrint: (writeOff: WriteOff) => void }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
+  return (
+    <div className="flex basis-full flex-wrap items-center justify-between gap-2">
+      <InvoiceWriteOffDetails writeOff={writeOff} />
+      {writeOff.reversed ? null : (
+        <RegistryActionButton
+          action={createInvoiceSettlementActions(t).printWriteOffReceipt}
+          record={record}
+          runContext={{ run: () => onPrint(writeOff) }}
+          access={access}
+          size="sm"
+          variant="outline"
+          className="max-sm:min-h-11"
+        />
+      )}
+    </div>
+  )
+}
+
 function PaymentRow({
   item,
   onReverse,
+  invoiceId,
+  onPrint,
 }: {
+  invoiceId: string
+  onPrint: (writeOff: WriteOff) => void
   item: BankPaymentHistoryItem
   onReverse: ((payment: { id: string; credit: boolean }) => void) | undefined
 }) {
@@ -54,6 +82,7 @@ function PaymentRow({
         status={item.status}
         label={reversed ? t('settlement.payments.reversed') : t('settlement.payments.booked')}
       />
+      {item.writeOff ? <WriteOffBlock writeOff={item.writeOff} invoiceId={invoiceId} onPrint={onPrint} /> : null}
       {reversed && item.manual && item.reversalReason ? (
         <span className="basis-full text-xs text-muted-foreground">
           {t('settlement.payments.reversalReason', { reason: item.reversalReason })}
@@ -79,6 +108,9 @@ type CardProps = {
   settlement: SettlementResponse | undefined
   invoiceId: string
   invoiceStatus: string
+  /** Named on the printed write-off receipt. */
+  invoiceNumber?: string | null
+  customerName?: string
 }
 
 /**
@@ -86,7 +118,7 @@ type CardProps = {
  * Also the place to record a bank transfer without a statement and to reverse it (AUT-2640), and to pay out or offset
  * the customer credit of the invoice (AUT-2945).
  */
-export function InvoicePaymentsCard({ settlement, invoiceId, invoiceStatus }: CardProps) {
+export function InvoicePaymentsCard({ settlement, invoiceId, invoiceStatus, invoiceNumber, customerName }: CardProps) {
   const access = useAccess()
   const payments = settlement?.bankPayments ?? []
   const outstanding = settlement?.outstanding === undefined ? undefined : Number(settlement.outstanding)
@@ -101,6 +133,7 @@ export function InvoicePaymentsCard({ settlement, invoiceId, invoiceStatus }: Ca
       <InvoicePaymentsCardLoaded
         payments={payments}
         invoiceId={invoiceId}
+        receipt={{ invoiceNumber: invoiceNumber ?? '', customerName: customerName ?? '' }}
         outstanding={outstanding}
         canRecord={canRecord}
         credit={credit}
@@ -118,6 +151,7 @@ type LoadedProps = {
   /** Customer credit of this invoice the user may pay out or offset; 0 hides both actions. */
   credit: number
   canReverse: boolean
+  receipt: { invoiceNumber: string; customerName: string }
 }
 
 type Reversing = { id: string; credit: boolean }
@@ -130,11 +164,14 @@ function CardActions({
   canRecord,
   credit,
   contexts,
+  printable,
 }: {
   invoiceId: string
   canRecord: boolean
   credit: number
-  contexts: { record: RunContext; payout: RunContext; offset: RunContext }
+  contexts: { record: RunContext; payout: RunContext; offset: RunContext; print: RunContext }
+  /** Strg+K prints the receipt of the latest write-off that still stands. */
+  printable: boolean
 }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
@@ -143,6 +180,7 @@ function CardActions({
   usePublishCurrentRecordActions('invoice', record, canRecord ? [actions.recordTransfer] : [], contexts.record, access, '')
   usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.payoutCredit] : [], contexts.payout, access, '')
   usePublishCurrentRecordActions('invoice', record, credit > 0 ? [actions.offsetCredit] : [], contexts.offset, access, '')
+  usePublishCurrentRecordActions('invoice', record, printable ? [actions.printWriteOffReceipt] : [], contexts.print, access, '')
   const entries = [
     { show: credit > 0, action: actions.payoutCredit, context: contexts.payout, outline: true },
     { show: credit > 0, action: actions.offsetCredit, context: contexts.offset, outline: true },
@@ -206,12 +244,19 @@ function CardDialogs({ invoiceId, outstanding, canRecord, credit, canReverse, op
   )
 }
 
-function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord, credit, canReverse }: LoadedProps) {
+function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord, credit, canReverse, receipt }: LoadedProps) {
   const { t } = useTranslation('finance')
   const [recordOpen, setRecordOpen] = useState(false)
   const [payoutOpen, setPayoutOpen] = useState(false)
   const [offsetOpen, setOffsetOpen] = useState(false)
   const [reversing, setReversing] = useState<Reversing | null>(null)
+  const [printing, setPrinting] = useState<WriteOff | null>(null)
+  const standing = payments.find((item) => item.writeOff && !item.writeOff.reversed)?.writeOff
+  const printReceipt = (writeOff: WriteOff) => {
+    // The sheet has to be in the document before the print dialog reads it.
+    flushSync(() => setPrinting(writeOff))
+    window.print()
+  }
   const contexts = useMemo(
     () => ({
       record: { run: () => setRecordOpen(true) },
@@ -220,19 +265,33 @@ function InvoicePaymentsCardLoaded({ payments, invoiceId, outstanding, canRecord
     }),
     [],
   )
+  const printContext = { run: () => standing && printReceipt(standing) }
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('settlement.payments.title')}</CardTitle>
-        <CardActions invoiceId={invoiceId} canRecord={canRecord} credit={credit} contexts={contexts} />
+        <CardActions
+          invoiceId={invoiceId}
+          canRecord={canRecord}
+          credit={credit}
+          contexts={{ ...contexts, print: printContext }}
+          printable={Boolean(standing)}
+        />
       </CardHeader>
       <CardContent>
         <ul className="divide-y">
           {payments.map((item) => (
-            <PaymentRow key={item.id} item={item} onReverse={canReverse ? setReversing : undefined} />
+            <PaymentRow
+              key={item.id}
+              item={item}
+              invoiceId={invoiceId}
+              onPrint={printReceipt}
+              onReverse={canReverse ? setReversing : undefined}
+            />
           ))}
         </ul>
       </CardContent>
+      {printing ? <WriteOffReceiptPrintSheet writeOff={printing} {...receipt} /> : null}
       <CardDialogs
         invoiceId={invoiceId}
         outstanding={outstanding}

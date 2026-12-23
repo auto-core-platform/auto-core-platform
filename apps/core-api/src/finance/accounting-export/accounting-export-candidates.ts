@@ -29,6 +29,11 @@ import {
 } from './accounting-export-margin.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
+import {
+  buildWriteOffRows,
+  loadWriteOffExportEntries,
+  type WriteOffExportEntry,
+} from './accounting-export-write-offs.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -686,6 +691,41 @@ function withDocumentRounding(
   };
 }
 
+/** AUT-2915: checked and booked with the credit-note rules, listed as its own document kind. */
+function buildWriteOffCandidate(
+  entry: WriteOffExportEntry,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(
+    {
+      id: entry.id,
+      credit_number: entry.invoiceNumber,
+      snapshot: entry.snapshot,
+    },
+    rules,
+  ).map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
+
+  return withRowAmountBlocker(
+    withRowTextBlocker(
+      {
+        id: entry.id,
+        kind: 'WRITE_OFF' as const,
+        number: entry.invoiceNumber,
+        date: entry.date,
+        siteId: entry.siteId,
+        invoiceId: entry.invoiceId,
+        snapshotHash: computeSnapshotHash({ ...entry.snapshot }),
+        rows: blockers.length > 0 ? [] : buildWriteOffRows(entry, rules),
+        blockers,
+        partyName: documentFacts(entry.invoiceSnapshot, 1).partyName,
+        grossTotal: `${entry.isReversal ? '' : '-'}${entry.amount}`,
+      },
+      rules,
+    ),
+    rules,
+  );
+}
+
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -696,8 +736,13 @@ export async function loadAccountingExportCandidates(
   authorizedSiteIds?: Set<string>,
 ): Promise<AccountingExportCandidate[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
-  const [invoices, creditNotes, stockAdjustments, purchaseCandidates] =
-    await Promise.all([
+  const [
+    invoices,
+    creditNotes,
+    stockAdjustments,
+    purchaseCandidates,
+    writeOffs,
+  ] = await Promise.all([
       prisma.invoice.findMany({
         where: {
           tenant_id: tenantId,
@@ -748,6 +793,13 @@ export async function loadAccountingExportCandidates(
         dateFrom,
         dateTo,
         rules,
+      ),
+      loadWriteOffExportEntries(
+        prisma,
+        tenantId,
+        legalEntityId,
+        dateFrom,
+        dateTo,
       ),
     ]);
 
@@ -866,9 +918,14 @@ export async function loadAccountingExportCandidates(
       );
     });
 
+  const writeOffCandidates = writeOffs.map((entry) =>
+    buildWriteOffCandidate(entry, rules),
+  );
+
   return [
     ...invoiceCandidates,
     ...creditCandidates,
+    ...writeOffCandidates,
     ...stockAdjustmentCandidates,
     ...purchaseCandidates.map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),

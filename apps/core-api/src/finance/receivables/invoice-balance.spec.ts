@@ -240,3 +240,24 @@ describe('derivePaymentState (AUT-2660)', () => {
     },
   );
 });
+
+describe('computeInvoiceBalance with a written-off rest (AUT-2915)', () => {
+  const balance = (writeOffs: { amount: string; reversed_on?: Date }[]) =>
+    computeInvoiceBalance({
+      total_gross: '2565.12',
+      credit_notes: [],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '2513.82' }],
+      write_offs: writeOffs,
+    });
+
+  it('counts the write-off as settled', () => {
+    const result = balance([{ amount: '51.30' }]);
+    expect(result.outstanding.toFixed(2)).toBe('0.00');
+    expect(result.writtenOff.toFixed(2)).toBe('51.30');
+  });
+
+  it('ignores a reversed write-off', () => {
+    const result = balance([{ amount: '51.30', reversed_on: new Date() }]);
+    expect(result.outstanding.toFixed(2)).toBe('51.30');
+  });
+});

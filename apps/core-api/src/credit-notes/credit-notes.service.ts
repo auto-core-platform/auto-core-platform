@@ -77,6 +77,7 @@ import {
 import {
   assertCreditRefundsMoney,
   assertCreditWithinInvoiceTotals,
+  assertCreditLeavesWriteOff,
 } from './credit-note-limits.js';
 import type {
   CreateCreditNoteDto,
@@ -610,6 +611,11 @@ export class CreditNotesService {
           originalLines,
           isFullCredit,
           priorCreditTaxBuckets,
+        });
+        await assertCreditLeavesWriteOff(tx, {
+          tenantId,
+          invoice,
+          creditGross: totals.gross,
         });
 
         const committedAt = new Date();

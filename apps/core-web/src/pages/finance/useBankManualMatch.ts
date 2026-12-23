@@ -13,6 +13,8 @@ export type ConfirmTarget = {
   amount: string | null
   /** Several invoices confirmed in one request (multi-select); invoiceId is the first of them. */
   allocations?: { invoiceId: string; invoiceNumber: string; amount: string }[]
+  /** Write off the rest of this invoice with the confirmation (AUT-2915). */
+  writeOff?: { invoiceId: string; reason: 'SKONTO' | 'SMALL_AMOUNT' }
 }
 
 export function normalizeAmount(raw: string): string | null {

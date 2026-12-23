@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { Printer } from 'lucide-react'
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -69,5 +70,14 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
-  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit }
+  const printWriteOffReceipt: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoicePrintWriteOffReceipt,
+    kind: 'run',
+    label: t('settlement.writeOff.print'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'invoice.transfer.record'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit, printWriteOffReceipt }
 }
