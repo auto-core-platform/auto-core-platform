@@ -153,7 +153,14 @@
       "owningHook": "useReturnStockTransfer",
       "sourceFile": "api/stock-transfers.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Returning unreceived quantity writes a compensating stock movement under a version check."
+      "serverConfirmedReason": "Announcing a return puts the unreceived quantity on the way back under a version check. Quantities stay server-confirmed."
+    },
+    {
+      "operationId": "stock-transfer.acceptReturn",
+      "owningHook": "useAcceptReturnStockTransfer",
+      "sourceFile": "api/stock-transfers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Accepting a return books the stock movement into a bin or the blocked location under a version check."
     },
     {
       "operationId": "purchase-order.create",
