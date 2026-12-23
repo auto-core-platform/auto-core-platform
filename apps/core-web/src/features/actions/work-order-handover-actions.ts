@@ -33,12 +33,12 @@ function runOnPageOrOpenOrder(
   context.navigate(buildActionDialogHref(workOrderDetailPath(orderId), actionId))
 }
 
-/** A COMPLETED order that was not handed over yet; invoice and payment never matter (AUT-2650). */
+/** A COMPLETED or INVOICED order that was not handed over yet; payment never matters (AUT-2650, AUT-3325). */
 export function canHandOverVehicle(record: WorkOrderHandoverActionRecord): boolean {
-  return record.orderStatus === 'COMPLETED' && !record.handedOverAt
+  return (record.orderStatus === 'COMPLETED' || record.orderStatus === 'INVOICED') && !record.handedOverAt
 }
 
-/** A recorded handover can be taken back, except on an invoiced order where it could not be recorded again (AUT-3750). */
+/** A recorded handover can be taken back, except on an invoiced order (AUT-3750). */
 export function canRevertVehicleHandover(record: WorkOrderHandoverActionRecord): boolean {
   return Boolean(record.handedOverAt) && record.orderStatus !== 'INVOICED'
 }

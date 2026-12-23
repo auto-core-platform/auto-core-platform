@@ -24,7 +24,7 @@ import { WorkshopOrderHandoverService } from './workshop-order-handover.service.
 export class WorkshopOrderHandoverController {
   constructor(private readonly handover: WorkshopOrderHandoverService) {}
 
-  /** Records that the customer took the car (AUT-2650). Only COMPLETED; repeated calls return the first handover. */
+  /** Records that the customer took the car (AUT-2650). COMPLETED or INVOICED; repeated calls return the first handover. */
   @Post('orders/:id/handover')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ operationId: 'WorkshopController_handOverVehicle' })
