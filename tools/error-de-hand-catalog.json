@@ -511,6 +511,7 @@
   "IMPORT_UNIT_REQUIRED": "Die Einheit fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
   "IMPORT_UNKNOWN_BRAND": "Die Marke wurde nicht gefunden. Bitte prüfen Sie die Schreibweise oder legen Sie die Marke zuerst an.",
   "IMPORT_UNKNOWN_CUSTOMER": "Der Kunde wurde nicht gefunden. Bitte prüfen Sie die externe Kundennummer oder importieren Sie den Kunden zuerst.",
+  "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": "Möglicher Doppelbeleg, siehe Zeile {{row}}.",
   "IMPORT_SNAPSHOT_DATE_IN_FUTURE": "Das Stichtagsdatum liegt in der Zukunft. Bitte geben Sie ein Datum bis heute an.",
   "IMPORT_SNAPSHOT_OLDER_THAN_CURRENT": "Die aktuellen offenen Posten sind neuer als diese Datei. Beim Anwenden werden sie nur nach Bestätigung ersetzt.",
   "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
