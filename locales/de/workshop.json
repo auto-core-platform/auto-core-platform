@@ -2802,6 +2802,12 @@
     "licenceCheckedBy": "Ja, geprüft von {{name}}"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Letzter Stand nicht verfügbar",
+      "confirm": "Stand bestätigen",
+      "confirmPalette": "Kilometerstand bestätigen",
+      "nextBlocked": "Kilometerstand prüfen"
+    },
     "flowLabel": "Fahrzeugannahme",
     "pageTitle": "Annahme {{orderNumber}}",
     "pageTitleFallback": "Fahrzeugannahme",
