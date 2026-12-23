@@ -1928,7 +1928,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     it('WHEN more than 25 invoices are overdue THEN the aggregate equals the SQL sum of all of them and ignores other tenants (AUT-2850)', async () => {
       const overdue = {
         status: InvoiceStatus.ISSUED,
-        due_date: new Date('2020-01-31T00:00:00.000Z'),
+        due_date: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
       };
       await prisma.invoice.createMany({
         data: Array.from({ length: 45 }, (_, index) =>
