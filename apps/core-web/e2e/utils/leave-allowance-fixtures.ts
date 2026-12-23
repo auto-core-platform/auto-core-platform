@@ -15,6 +15,7 @@ export const employee = {
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: OLD_MINUTES,
   entitledLeaveMinutes: OLD_MINUTES,
+  leaveEntitlementMonths: 12,
   averageWorkdayMinutes: AVG_MINUTES,
 }
 
@@ -61,6 +62,7 @@ export const futureHireEmployee = {
   annualLeaveMinutes: FUTURE_OLD_DAYS * FUTURE_AVG_MINUTES,
   remainingLeaveMinutes: FUTURE_OLD_DAYS * FUTURE_AVG_MINUTES,
   entitledLeaveMinutes: 0,
+  leaveEntitlementMonths: 0,
   averageWorkdayMinutes: FUTURE_AVG_MINUTES,
 }
 export const futureSchedule = {

@@ -41,6 +41,7 @@ describe('HrLeaveService', () => {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     user: { findFirst: jest.fn() },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     tenant: {
       findUnique: jest
         .fn()
@@ -767,6 +768,7 @@ describe('HrLeaveService', () => {
             remainingBeforeMinutes: 10000,
             remainingAfterMinutes: 5680,
             bookable: true,
+            accruedMinutes: null,
           },
         ],
       });
@@ -821,15 +823,30 @@ describe('HrLeaveService', () => {
       mockPrisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
         annual_leave_minutes: 12000,
+        hired_on: new Date('2026-09-01T00:00:00.000Z'),
+      });
+
+      const result = await service.previewLeave(query);
+
+      // 4 of 12 months = 4000 minutes, minus 2000 already booked
+      expect(result.parts[0].remainingBeforeMinutes).toBe(2000);
+      expect(result.parts[0].remainingAfterMinutes).toBe(-2320);
+      expect(result.bookable).toBe(false);
+    });
+
+    it('only hints when a booking exceeds the leave earned in the first six months', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
         hired_on: new Date('2026-07-01T00:00:00.000Z'),
       });
 
       const result = await service.previewLeave(query);
 
-      // 6 of 12 months = 6000 minutes, minus 2000 already booked
-      expect(result.parts[0].remainingBeforeMinutes).toBe(4000);
-      expect(result.parts[0].remainingAfterMinutes).toBe(-320);
-      expect(result.bookable).toBe(false);
+      // AT: 6 started months by 21 December = 6000 minutes, 2000 booked + 4320 requested
+      expect(result.parts[0].accruedMinutes).toBe(6000);
+      expect(result.parts[0].remainingBeforeMinutes).toBe(10000);
+      expect(result.bookable).toBe(true);
     });
 
     it('rejects a start before the hire date like the booking', async () => {
@@ -917,6 +934,7 @@ describe('HrLeaveService', () => {
           remainingBeforeMinutes: 12000,
           remainingAfterMinutes: 11000,
           bookable: true,
+          accruedMinutes: null,
         },
         {
           year: 2027,
@@ -925,6 +943,7 @@ describe('HrLeaveService', () => {
           remainingBeforeMinutes: 2000,
           remainingAfterMinutes: -1000,
           bookable: false,
+          accruedMinutes: null,
         },
       ]);
       expect(result.bookable).toBe(false);
@@ -1855,6 +1874,7 @@ describe('HrLeaveService', () => {
         };
 
         const realPrisma = {
+          site: { findFirst: jest.fn().mockResolvedValue(null) },
           employee: {
             findFirst: jest.fn().mockResolvedValue(existingLeave.employee),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
