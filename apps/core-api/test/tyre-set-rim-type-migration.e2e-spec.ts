@@ -5,12 +5,12 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
-  createTenantAwarePrisma,
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
+import { createTyreSetOwner } from './tyre-set-owner-fixture.js';
 
 const MIGRATION_PATH = resolve(
   process.cwd(),
@@ -38,25 +38,18 @@ describe('AUT-4164 tyre rim type data migration (e2e)', () => {
 
   it('clears the never-asked default and keeps real and imported answers', async () => {
     const { tenantId } = tenant;
-    const db = createTenantAwarePrisma(basePrisma, tenantId);
-    const site = await db.site.findFirstOrThrow({
-      where: { tenant_id: tenantId, code: 'MAIN' },
-    });
-    const customer = await db.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Customer',
-        last_name: 'Rim',
-        type: 'PRIVATE',
-      },
-    });
+    const { db, siteId, customerId } = await createTyreSetOwner(
+      basePrisma,
+      tenantId,
+      'Rim',
+    );
     const seed = async (rimType: 'NONE' | 'ALLOY', imported = false) => {
       const set = await db.tyreSet.create({
         data: {
           number: testTyreSetNumber(),
           tenant_id: tenantId,
-          site_id: site.id,
-          customer_id: customer.id,
+          site_id: siteId,
+          customer_id: customerId,
           label: 'Rim',
           season: 'WINTER',
           rim_type: rimType,

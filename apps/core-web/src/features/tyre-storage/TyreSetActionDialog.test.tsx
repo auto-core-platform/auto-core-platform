@@ -126,7 +126,7 @@ describe('TyreSetActionDialog', () => {
   })
 
   it('preselects the known rim type on Einlagern and sends only a changed one', async () => {
-    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" currentRimType="STEEL" />)
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" currentSet={{ rimType: 'STEEL' }} />)
     expect(await screen.findByRole('radio', { name: 'Stahlfelge' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'Nur Reifen' }))
     fireEvent.click(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
@@ -164,7 +164,7 @@ describe('TyreSetActionDialog', () => {
   })
 
   it.each([' b-03 ', ''])('rejects the same rack with the bin "%s" at the bin field and accepts a changed bin', async (typed) => {
-    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentBinLabel="B-03" />)
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentSet={{ binLabel: 'B-03' }} />)
     fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: typed } })

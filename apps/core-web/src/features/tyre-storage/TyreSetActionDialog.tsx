@@ -46,10 +46,8 @@ type Props = {
   tyreSetId: string
   action: ActionKind
   currentLocationId?: string | null
-  /** Umlagern: same rack and same bin as now is no move. */
-  currentBinLabel?: string | null
-  /** Einlagern: the set's known rim type is preselected. */
-  currentRimType?: components['schemas']['TyreRimType'] | null
+  /** The set as stored: its bin for Umlagern, its rim type preselected on Einlagern. */
+  currentSet?: { binLabel?: string | null; rimType?: components['schemas']['TyreRimType'] | null }
   vehicleId?: string | null
   customerId?: string | null
   initialMeasurement?: components['schemas']['TyreMeasurementResponseDto']
@@ -180,7 +178,7 @@ function HotelEventFields({
   )
 }
 
-function ActionEventSection({ fields, onChange, bin, sameBin, requiresLocation, storageLocations, hasAnyRack, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt, currentRimType }: {
+function ActionEventSection({ fields, onChange, bin, sameBin, requiresLocation, storageLocations, hasAnyRack, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt }: {
   fields: HotelEventFields
   onChange: (fields: HotelEventFields) => void
   bin: BinOccupancyGate
@@ -196,20 +194,30 @@ function ActionEventSection({ fields, onChange, bin, sameBin, requiresLocation, 
   includeMeasurement: boolean
   onIncludeMeasurement: (include: boolean) => void
   lastMeasuredAt?: string | null
-  currentRimType: Props['currentRimType']
 }) {
   return (
     <div className="space-y-3">
-      {action === 'check-in' && (
-        <RimTypeChoice id="tyre-action-rim" disabled={pending} value={fields.rimType || currentRimType}
-          onChange={(rimType) => onChange({ ...fields, rimType })} />
-      )}
       <HotelEventFields fields={fields} onChange={onChange} requiresLocation={requiresLocation}
         storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId}
         preselectToday={action === 'check-in' || action === 'check-out'} disabled={pending} bin={bin} sameBin={sameBin} />
       {supportsMeasurement && <MeasurementToggle checked={includeMeasurement} disabled={pending} onChange={onIncludeMeasurement}
         lastMeasuredAt={action === 'check-out' ? (lastMeasuredAt ?? null) : undefined} />}
     </div>
+  )
+}
+
+/** Only an Einlagern stores a rim type; the other actions ask nothing. */
+function CheckInRimChoice({ action, fields, onChange, storedRimType, disabled }: {
+  action: ActionKind
+  fields: HotelEventFields
+  onChange: (fields: HotelEventFields) => void
+  storedRimType?: components['schemas']['TyreRimType'] | null
+  disabled: boolean
+}) {
+  if (action !== 'check-in') return null
+  return (
+    <RimTypeChoice id="tyre-action-rim" disabled={disabled} value={fields.rimType || storedRimType}
+      onChange={(rimType) => onChange({ ...fields, rimType })} />
   )
 }
 
@@ -367,8 +375,7 @@ export function TyreSetActionDialog({
   tyreSetId,
   action,
   currentLocationId,
-  currentBinLabel,
-  currentRimType,
+  currentSet,
   vehicleId,
   customerId,
   initialMeasurement,
@@ -381,7 +388,7 @@ export function TyreSetActionDialog({
   useKeyboardInset(open)
 
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
-    useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentBinLabel)
+    useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentSet?.binLabel)
   const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
   const binReason = binBlockedReason(bin, t)
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: binReason })
@@ -403,7 +410,8 @@ export function TyreSetActionDialog({
             storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId} action={action}
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
             includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement}
-            lastMeasuredAt={lastMeasuredAt} currentRimType={currentRimType} />
+            lastMeasuredAt={lastMeasuredAt} />
+          <CheckInRimChoice action={action} fields={eventFields} onChange={setEventFields} storedRimType={currentSet?.rimType} disabled={runAction.isPending} />
           {tail}
         </form>
       </DialogContent>
