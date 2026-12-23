@@ -1610,7 +1610,8 @@
       "no": "No",
       "nextDue": "Next due",
       "overdueInstalments": "Overdue instalments",
-      "overdueAmount": "Overdue amount"
+      "overdueAmount": "Overdue amount",
+      "daysOverdue": "Days overdue"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
@@ -1619,6 +1620,23 @@
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
       "toggle": "Instalments ({{count}})",
       "number": "Instalment {{n}}"
+    },
+    "overdueSince_one": "Overdue by {{count}} day",
+    "overdueSince_other": "Overdue by {{count}} days",
+    "firstPage": "First page",
+    "lastPage": "Last page",
+    "aging": {
+      "region": "Age groups"
+    },
+    "sort": {
+      "label": "Sort order",
+      "default": "Default",
+      "customerAsc": "Customer A–Z",
+      "customerDesc": "Customer Z–A",
+      "dueDateAsc": "Oldest first",
+      "dueDateDesc": "Newest first",
+      "remainingDesc": "Largest balance",
+      "remainingAsc": "Smallest balance"
     }
   },
   "payables": {
