@@ -877,6 +877,8 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
     // A manual pick or checked invoices (incl. the pre-checked exact-sum combination) skip the weak-suggestion Enter gate.
     canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
     tiedCount: manual.pick || picking.isMulti ? 0 : data.tiedCount,
+    // A manual pick replaces the suggestion, so no card stays highlighted.
+    selectedSuggestionIndex: manual.pick ? -1 : data.selectedSuggestionIndex,
   }
 }
 
@@ -960,7 +962,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     compact,
   )
   const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
-  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount } =
+  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm, tiedCount, selectedSuggestionIndex } =
     useBankConfirmTarget(data)
   const showOpenTransactions = useCallback(() => setStatusFilter('UNMATCHED'), [setStatusFilter])
   const mutations = useBankReconciliationMutations({
@@ -1034,6 +1036,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     selectTx,
     closeDetail,
     ...data,
+    selectedSuggestionIndex,
     selectSuggestion,
     toggleSuggestion,
     checks,

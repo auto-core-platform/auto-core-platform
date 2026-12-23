@@ -999,7 +999,7 @@ function OpenTransactionPanel({
         isLoading={isLoadingSuggestions}
         isError={isSuggestionsError}
         onRetry={onRetrySuggestions}
-        selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
+        selectedIndex={selectedSuggestionIndex}
         onSelect={onSelectSuggestion}
         checks={checks}
         availableAmount={availableAmount}
