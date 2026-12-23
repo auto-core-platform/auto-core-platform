@@ -46,9 +46,7 @@ export default function LegacyOpenItemsPage() {
         actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
       />
       <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
-      {list.data && !list.isError ? (
-        <LegacyOpenItemAging aging={list.data.aging} active={state.bucket} onChange={state.setBucket} />
-      ) : null}
+      <LegacyOpenItemAging list={list} active={state.bucket} onChange={state.setBucket} />
       <LegacyOpenItemsBody
         sort={state.sort}
         onSortChange={state.setSort}

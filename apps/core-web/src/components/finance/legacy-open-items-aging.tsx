@@ -4,17 +4,22 @@ import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import type { LegacyOpenItemAgeBucket } from '@/lib/legacy-open-items-view'
 import { formatCurrency } from '@/lib/utils'
 
-/** Overdue sum split by age; a click filters the list to that group, a second click removes the filter. */
+/**
+ * Overdue sum split by age; a click filters the list to that group, a second click removes the filter.
+ * Stays up when the chosen group is empty; hidden while loading and after a failed load.
+ */
 export function LegacyOpenItemAging({
-  aging,
+  list,
   active,
   onChange,
 }: {
-  aging: LegacyOpenItemList['aging']
+  list: { data: LegacyOpenItemList | undefined; isError: boolean }
   active: LegacyOpenItemAgeBucket | undefined
   onChange: (bucket: LegacyOpenItemAgeBucket | undefined) => void
 }) {
   const { t } = useTranslation('finance')
+  if (list.isError || !list.data) return null
+  const { aging } = list.data
   return (
     <section aria-label={t('legacyOpenItems.aging.region')} className='space-y-2' data-testid='legacy-open-items-aging'>
       <p className='text-sm font-medium' data-testid='legacy-open-items-overdue-total'>
