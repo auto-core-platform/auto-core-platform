@@ -106,6 +106,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'is_active',
     'sort_order',
     'hired_on',
+    'leave_service_from',
     'annual_leave_minutes',
     ...TIMESTAMPS,
   ],

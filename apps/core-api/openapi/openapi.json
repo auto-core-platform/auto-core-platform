@@ -69254,6 +69254,29 @@
             "format": "date",
             "nullable": true
           },
+          "leaveServiceFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Service time for leave from; null means the hire date applies."
+          },
+          "leaveCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "leaveEntitlementMonths": {
+            "type": "number",
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "example": 12
+          },
+          "leaveRaiseMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
+          },
           "annualLeaveMinutes": {
             "type": "number"
           },
@@ -69268,7 +69291,7 @@
           },
           "entitledLeaveMinutes": {
             "type": "number",
-            "description": "Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.",
+            "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
@@ -69303,6 +69326,9 @@
           "role",
           "isActive",
           "sortOrder",
+          "leaveCountry",
+          "leaveEntitlementMonths",
+          "leaveRaiseMinutes",
           "annualLeaveMinutes",
           "carryoverMinutes",
           "leaveBalanceYear",
@@ -69501,6 +69527,11 @@
             "example": "pl-PL"
           },
           "hiredOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "leaveServiceFrom": {
             "type": "string",
             "format": "date",
             "nullable": true
@@ -70458,6 +70489,12 @@
           "bookable": {
             "type": "boolean",
             "example": true
+          },
+          "accruedMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).",
+            "example": null
           }
         },
         "required": [
@@ -70466,7 +70503,8 @@
           "minutesCharged",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
-          "bookable"
+          "bookable",
+          "accruedMinutes"
         ]
       },
       "LeavePreviewResponseDto": {

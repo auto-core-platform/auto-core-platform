@@ -307,6 +307,8 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionUndo: 'bankTransaction.undo',
   hrEmployeeCreate: 'hrEmployee.create',
   hrEmployeeDeactivate: 'hrEmployee.deactivate',
+  hrEmployeeRaiseLeave: 'hrEmployee.raiseLeave',
+  hrEmployeeSaveServiceDate: 'hrEmployee.saveServiceDate',
   hrLeaveBook: 'hrLeave.book',
   hrLeavePreviousMonth: 'hrLeave.previousMonth',
   hrLeaveNextMonth: 'hrLeave.nextMonth',
