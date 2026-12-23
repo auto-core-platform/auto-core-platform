@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import { useUpdateInvoiceDiscount } from '@/api/invoices'
 import { invoiceKeys } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
@@ -11,10 +12,7 @@ import { changedDiscounts, hasUnplacedDiscount, unsavedDiscountUpdates, type Che
 import type { InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
 import type { DiscountState, GroupedCheckoutTask } from './useWorkshopCalculations'
 
-type SaveDiscounts = (args: {
-  invoiceId: string
-  payload: { lineItems: InvoiceLineDiscountUpdate[] }
-}) => Promise<unknown>
+type SaveDiscountsArgs = { invoiceId: string; payload: { lineItems: InvoiceLineDiscountUpdate[] } }
 
 export interface CheckoutDiscountState {
   invoiceId: string | null | undefined
@@ -59,9 +57,10 @@ function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => b
  * entered before the draft exists is written right after the draft is created, and leaving with a discount
  * that is not stored asks first.
  */
-export function useCheckoutDiscountPersistence(saveDiscounts: SaveDiscounts, latest: CheckoutDiscountState) {
+export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
+  const { mutateAsync: saveDiscounts } = useUpdateInvoiceDiscount()
   const state = useRef<CheckoutDiscountState | null>(null)
   const queue = useRef<Promise<boolean>>(Promise.resolve(true))
   useEffect(() => {
@@ -103,7 +102,7 @@ export function useCheckoutDiscountPersistence(saveDiscounts: SaveDiscounts, lat
 
   /** For the issue flow: waits for a running save, sends only what the draft lacks and passes a failure on. */
   const saveForIssue = useCallback(
-    (args: Parameters<SaveDiscounts>[0]) => {
+    (args: SaveDiscountsArgs) => {
       const run = queue.current.then(async () => {
         const current = state.current
         const invoice = current && storedInvoice(current)

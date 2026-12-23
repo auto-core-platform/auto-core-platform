@@ -45,6 +45,8 @@ function renderSupervisionPage(initialEntry = '/agent/supervision') {
   )
 }
 
+const mutateSeen = vi.hoisted(() => vi.fn())
+
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -69,6 +71,7 @@ vi.mock('@/api/agent-proposals', () => ({
 
 vi.mock('@/api/agent-supervision-triage', () => ({
   useAgentSupervisionTriage: vi.fn(),
+  useMarkTriageSeen: () => ({ mutate: mutateSeen, isPending: false }),
 }))
 
 vi.mock('@/api/agent-actions', () => ({
@@ -651,7 +654,7 @@ describe('AgentSupervisionPage', () => {
 
     expect(screen.getByTestId('activity-tab')).toBeInTheDocument()
     expect(screen.getByTestId('activity-row-log-1')).toBeInTheDocument()
-    expect(screen.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
+    expect(screen.getByTestId('activity-row-log-1')).toHaveTextContent(deAgent.actionTypes.sales_order_apply_discount.label)
     expect(screen.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
 
     // Click trace button

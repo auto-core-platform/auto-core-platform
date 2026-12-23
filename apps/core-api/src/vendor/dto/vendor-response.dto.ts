@@ -130,6 +130,14 @@ export class VendorDuplicateCandidateDto {
   matchedOn!: Array<'name' | 'email'>;
 }
 
+export class VendorBankConfirmationResponseDto {
+  @ApiProperty()
+  contactName!: string;
+
+  @ApiProperty({ description: 'Day of the phone call, YYYY-MM-DD' })
+  confirmedOn!: string;
+}
+
 export class VendorBankChangeResponseDto {
   @ApiProperty({ enum: ['iban', 'bic'] })
   field!: 'iban' | 'bic';
@@ -145,6 +153,9 @@ export class VendorBankChangeResponseDto {
 
   @ApiProperty()
   occurredAt!: Date;
+
+  @ApiProperty({ type: VendorBankConfirmationResponseDto, nullable: true })
+  confirmation!: VendorBankConfirmationResponseDto | null;
 }
 
 export class VendorOpenOrderSiteDto {

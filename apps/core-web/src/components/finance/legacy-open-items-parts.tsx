@@ -8,6 +8,7 @@ import type { LegacyOpenItem } from '@/api/useLegacyOpenItems'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { InstalmentList, InstalmentOverdueSummary } from './legacy-open-item-instalments'
+import { SortableHead, type LegacyOpenItemSortProps } from './legacy-open-items-sort'
 
 function useItemLabels() {
   const { t } = useTranslation('finance')
@@ -50,7 +51,9 @@ function CustomerName({ item }: { item: LegacyOpenItem }) {
 
 function OverdueBadge({ item }: { item: LegacyOpenItem }) {
   const { t } = useTranslation('finance')
-  return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
+  return item.overdue ? (
+    <Badge variant='destructive'>{t('legacyOpenItems.overdueSince', { count: item.days_overdue })}</Badge>
+  ) : null
 }
 
 /** Loading placeholder shaped like the list: table rows on desktop, cards on mobile. */
@@ -84,7 +87,11 @@ function SettledBadge({ item }: { item: LegacyOpenItem }) {
   ) : null
 }
 
-export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
+export function LegacyOpenItemsTable({
+  items,
+  sort,
+  onSortChange,
+}: LegacyOpenItemSortProps & { items: LegacyOpenItem[] }) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
   return (
@@ -92,13 +99,19 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('legacyOpenItems.columns.customer')}</TableHead>
+            <SortableHead field='customer' label={t('legacyOpenItems.columns.customer')} sort={sort} onSortChange={onSortChange} />
             <TableHead>{t('legacyOpenItems.columns.docType')}</TableHead>
             <TableHead>{t('legacyOpenItems.columns.docNo')}</TableHead>
             <TableHead className='hidden xl:table-cell'>{t('legacyOpenItems.columns.docDate')}</TableHead>
-            <TableHead>{t('legacyOpenItems.columns.dueDate')}</TableHead>
+            <SortableHead field='dueDate' label={t('legacyOpenItems.columns.dueDate')} sort={sort} onSortChange={onSortChange} />
             <TableHead className='hidden text-right xl:table-cell'>{t('legacyOpenItems.columns.original')}</TableHead>
-            <TableHead className='text-right'>{t('legacyOpenItems.columns.remaining')}</TableHead>
+            <SortableHead
+              field='remaining'
+              label={t('legacyOpenItems.columns.remaining')}
+              className='text-right'
+              sort={sort}
+              onSortChange={onSortChange}
+            />
           </TableRow>
         </TableHeader>
         <TableBody>

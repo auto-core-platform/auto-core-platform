@@ -42,10 +42,12 @@ import {
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
+import { DuplicateLineHint, ProposalEstimateImpact } from './ApprovalsTab.orderImpact'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 import { ExpiryInfo, ResubmitProposalAction, ResubmittedState } from './ApprovalsTab.expiry'
 import { isResubmittable } from '../proposal-expiry'
+import { ProposalWarnings } from './ApprovalsTab.warnings'
 
 type Payload = Record<string, unknown>
 
@@ -751,6 +753,8 @@ export function ProposalCard({
       className={cardClassName(compactLine)}
       data-testid={`proposal-card-${proposal.id}`}
     >
+      <ProposalWarnings proposal={proposal} />
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           {selection ? <SelectBox proposal={proposal} selection={selection} /> : null}
@@ -771,6 +775,10 @@ export function ProposalCard({
       </div>
 
       <ReasonNotices proposal={proposal} failureReason={failureReason} />
+
+      {/* In an order group the group header carries the estimate notice. */}
+      <ProposalEstimateImpact proposal={proposal} hidden={compactLine} />
+      <DuplicateLineHint proposal={proposal} />
 
       <HumanOnlyNotice proposal={proposal} />
 

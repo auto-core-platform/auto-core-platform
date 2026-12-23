@@ -126,7 +126,7 @@ describe('sales order list cursor helpers', () => {
     });
   });
 
-  it.each(['', 'OPEN', 'CANCELLED', 'draft', 'DRAFT,OPEN'])(
+  it.each(['', 'OPEN', 'VOID', 'draft', 'DRAFT,OPEN'])(
     'WHEN status is %s (not in SalesOrderStatus) THEN it is rejected with LIST_STATUS_INVALID',
     (status) => {
       expect(() => resolveSalesOrderCursorRequest({ status })).toThrow(

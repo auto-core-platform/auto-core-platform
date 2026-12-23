@@ -101,6 +101,23 @@ export function createRetryCheckInUploadsAction(
   }
 }
 
+/** `workOrder.removeRejectedCheckInPhotos`: discards the queued photos the API refused. */
+export function createRemoveRejectedCheckInPhotosAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderRemoveRejectedCheckInPhotos,
+    kind: 'run',
+    label: t('checkIn.actions.removeRejectedPhotos'),
+    paletteLabel: t('checkIn.actions.removeRejectedPhotosPalette'),
+    icon: Trash2,
+    isAllowed: (access) => can(access, 'workshop.check_in.media.upload'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
 function createFormAction(
   id: string,
   label: string,

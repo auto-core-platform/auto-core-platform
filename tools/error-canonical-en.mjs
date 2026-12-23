@@ -5,6 +5,7 @@ export const CANONICAL_EN_MESSAGES = {
   AGENT_PROPOSAL_DATA_CHANGED: "The data changed in the meantime.",
   AGENT_PROPOSAL_EMAIL_TAKEN: "The email address or VAT ID is already taken.",
   AGENT_PROPOSAL_VEHICLE_EXISTS: "The vehicle already exists.",
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
@@ -266,8 +267,12 @@ export const CANONICAL_EN_MESSAGES = {
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
     "The sale invoice is not fully credited.",
+  VEHICLE_SALE_PURCHASE_PRICE_MISSING:
+    'No purchase price is recorded for this vehicle, so it cannot be invoiced.',
   VEHICLE_SALE_REVERSAL_TRADE_IN:
     "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
+  TRADE_IN_ACCOUNT_MISSING:
+    'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
     "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
@@ -341,6 +346,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
   INVOICE_PREFIX_IN_USE:
     'Another legal entity already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  CREDIT_NOTE_PREFIX_IN_USE:
+    'Another number series already uses this prefix. Choose a different one.',
+  CREDIT_NOTE_NUMBER_ALREADY_USED:
+    '{{takenNumber}} is already used. Free from {{nextFreeNumber}}.',
+  INVOICE_PREFIX_USED_BY_CREDIT_NOTES:
+    'Credit notes already use this prefix. Choose a different one.',
   INVOICE_NEXT_NUMBER_TOO_LOW:
     'The next number must be higher than the highest issued number ({{highestIssued}}).',
   INVOICE_NUMBER_ALREADY_USED:
@@ -437,6 +450,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The dry-run has expired. Upload the file again and run the dry-run again.',
   IMPORT_JOB_NOT_FOUND:
     'The import was not found. Open an existing import or upload the file again.',
+  IMPORT_JOB_UNDO_FAILED: 'The import could not be undone. Nothing was changed.',
   IMPORT_JOB_PURGED:
     'The prepared import data was deleted. Upload the file again and run the dry-run again.',
   IMPORT_JOB_STALE:
@@ -454,7 +468,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_LABOR_FITMENT_OVERLAP:
     'The years overlap another standard time for this operation, model and engine. Separate the year ranges.',
   IMPORT_MILEAGE_INVALID:
-    'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
+    'The mileage is invalid. Enter whole kilometers from 0 to 5,000,000, such as 125000.',
   IMPORT_MAKE_REQUIRED:
     'The vehicle make is missing. Enter the make for this row.',
   IMPORT_MAPPING_PROFILE_EXISTS:
@@ -633,6 +647,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE:
+    'Possible duplicate document, see row {{row}}.',
   IMPORT_QUANTITY_NOT_WHOLE:
     'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
@@ -671,6 +687,12 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs still outstanding.',
   STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
+  STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING:
+    '{{sku}}: only {{outstanding}} pcs are on the way back.',
+  STOCK_TRANSFER_ACCEPT_BIN_REQUIRED:
+    '{{sku}}: choose a bin for the returned goods.',
+  STOCK_TRANSFER_DAMAGED_MUST_BLOCK:
+    '{{sku}}: damaged goods can only be blocked.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
   STOCK_TRANSFER_BIN_WRONG_SITE:
@@ -914,6 +936,8 @@ export const CANONICAL_EN_MESSAGES = {
   BRAND_REQUESTER_UNAVAILABLE:
     'The person who requested the extraction is no longer available.',
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
+  SETTLEMENT_NOT_REVERSIBLE:
+    'Only a cash or card payment with an external receipt can be reversed here.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:
@@ -1033,6 +1057,9 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_DRAFT_VERSION_STALE: "The draft was changed in the meantime. Reload it.",
+  WORKSHOP_ORDER_NOTHING_NEW_TO_BILL: "Nothing new to invoice. Add a new line for extra parts or hours.",
+  WORKSHOP_ORDER_NOT_INVOICED: "Only an invoiced order can be billed additionally.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
   SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",

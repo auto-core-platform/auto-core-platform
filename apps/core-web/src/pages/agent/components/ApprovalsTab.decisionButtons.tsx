@@ -5,6 +5,9 @@ import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import type { AgentProposal } from '@/api/agent-proposals'
 import { useDecisionButton } from './use-decision-button'
+import { WARNING } from '@/components/status/status-class-map'
+import { cn } from '@/lib/utils'
+import { hasProposalWarnings } from '../agent-proposal-warnings'
 
 type DecisionButtonProps = {
   proposal: AgentProposal
@@ -17,6 +20,8 @@ type DecisionButtonProps = {
 /** "Approve" of a pending proposal: the registry child action of that proposal, the same entry Cmd+K offers. */
 export function ApproveProposalButton({ proposal, disabled, onDecide, className, pending }: DecisionButtonProps & { pending: boolean }) {
   const { t, access, definitions, record, runContext } = useDecisionButton({ proposal, onDecide })
+  const warned = hasProposalWarnings(proposal)
+  const idleLabel = warned ? t('approvals.warning.approveAnyway') : t('approvals.approve')
   return (
     <RegistryActionByIdButton
       definitions={definitions.approveList}
@@ -26,12 +31,12 @@ export function ApproveProposalButton({ proposal, disabled, onDecide, className,
       access={access}
       variant="default"
       size="sm"
-      label={pending ? t('approvals.approving') : t('approvals.approve')}
+      label={pending ? t('approvals.approving') : idleLabel}
       icon={CheckCircle2}
       iconClassName="mr-1.5"
       disabled={disabled}
       whenUnavailable="disable"
-      className={className}
+      className={warned ? cn('border', WARNING, 'border-warning text-foreground hover:bg-muted pointer-coarse:min-h-11') : className}
       data-testid={`approve-btn-${proposal.id}`}
     />
   )

@@ -41,6 +41,10 @@ import { loadSuccessors } from './agent-proposal-successor.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
+import {
+  loadOrderImpacts,
+  ORDER_IMPACT_SELECT,
+} from './agent-proposal-order-impact.js';
 import type {
   AgentProposalListResponseDto,
   AgentProposalResponseDto,
@@ -158,10 +162,8 @@ export class AgentProposalReadService {
           take: limit,
         });
 
-    const workshopOrderSummaries = await this.loadWorkshopOrderSummaries(
-      tenantId,
-      proposals,
-    );
+    const { summaries: workshopOrderSummaries, duplicates } =
+      await this.loadWorkshopOrderContext(tenantId, proposals);
     const deciders = await loadTenantUserContacts(
       this.prisma,
       tenantId,
@@ -184,6 +186,7 @@ export class AgentProposalReadService {
         ),
         approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
         resubmitted_as: successors.get(proposal.id) ?? null,
+        duplicates_order_line: duplicates.has(proposal.id),
       })),
     };
   }
@@ -282,10 +285,8 @@ export class AgentProposalReadService {
       proposal.status = AgentProposalStatus.EXPIRED;
     }
 
-    const workshopOrderSummaries = await this.loadWorkshopOrderSummaries(
-      tenantId,
-      [proposal],
-    );
+    const { summaries: workshopOrderSummaries, duplicates } =
+      await this.loadWorkshopOrderContext(tenantId, [proposal]);
     const successors = await loadSuccessors(this.prisma, tenantId, [proposal]);
     return {
       resubmitted_as: successors.get(proposal.id) ?? null,
@@ -295,6 +296,7 @@ export class AgentProposalReadService {
         workshopOrderSummaries,
       )),
       approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
+      duplicates_order_line: duplicates.has(proposal.id),
     };
   }
 
@@ -333,19 +335,22 @@ export class AgentProposalReadService {
    * site-owned, so only orders in sites the caller may operate on are loaded.
    * Anything else resolves to null and the card shows plain fallbacks.
    */
-  private async loadWorkshopOrderSummaries(
+  private async loadWorkshopOrderContext(
     tenantId: string,
     proposals: AgentProposal[],
-  ): Promise<Map<string, AgentProposalWorkshopOrderSummaryDto>> {
+  ): Promise<{
+    summaries: Map<string, AgentProposalWorkshopOrderSummaryDto>;
+    duplicates: Set<string>;
+  }> {
     const summaries = new Map<string, AgentProposalWorkshopOrderSummaryDto>();
     const orderIds = collectOrderIds(proposals);
     if (orderIds.length === 0) {
-      return summaries;
+      return { summaries, duplicates: new Set() };
     }
 
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     if (siteIds.length === 0) {
-      return summaries;
+      return { summaries, duplicates: new Set() };
     }
 
     const activeSiteId = await this.siteContext.resolveSiteId();
@@ -375,13 +380,24 @@ export class AgentProposalReadService {
         vehicle: {
           select: { plate: true, year: true, make: true, model: true },
         },
+        ...ORDER_IMPACT_SELECT,
       },
     });
 
+    const impacts = await loadOrderImpacts(
+      this.prisma,
+      tenantId,
+      orders,
+      proposals,
+    );
     for (const order of orders) {
-      summaries.set(order.id, toWorkshopOrderSummary(order, activeSiteId));
+      const impact = impacts.estimates.get(order.id);
+      summaries.set(order.id, {
+        ...toWorkshopOrderSummary(order, activeSiteId),
+        ...(impact ? { estimate_impact: impact } : {}),
+      });
     }
-    return summaries;
+    return { summaries, duplicates: impacts.duplicates };
   }
 
   /**

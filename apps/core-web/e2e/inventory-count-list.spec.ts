@@ -45,6 +45,11 @@ function filterRows(rows: Row[], params: URLSearchParams) {
 async function openList(page: Page, rows: Row[] = ROWS, path = '/inventory-counts') {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  // The table loads the detail of the row under the mouse in advance: scrolling can put any row there.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/inventory-counts\/[^/?]+$/), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    return route.fulfill({ json: { ...rows.find((row) => row.id === id), lines: [] } })
+  })
   const requests = await mockCursorList(page, { path: '/api/inventory-counts', rows, filterRows })
   await page.goto(path)
   await expect(page.getByRole('heading', { name: T.list.title, exact: true })).toBeVisible()
@@ -84,6 +89,9 @@ test.describe('Inventory count list: every stocktake reachable, server-side filt
   test('WHEN the user searches an old stocktake THEN the server filters, with no client-side filtering', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const requests = await openList(page)
+    // Typing before the first block is there would cancel its request.
+    await expect(page.getByTestId('data-table-count')).toHaveText(`${TOTAL} Treffer`)
+    await expect(page.getByText('IV-2026-0260')).toBeVisible()
     await page.getByPlaceholder(T.list.searchPlaceholder).fill('Jahresinventur')
     await expect(page.getByText('IV-2026-0001', { exact: true })).toBeVisible()
     await expect(page.getByText('IV-2026-0260')).toHaveCount(0)
