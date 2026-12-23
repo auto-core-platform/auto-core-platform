@@ -16,6 +16,7 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
+import { assertNoStoredTyreSets } from './customer-erasure-tyre-sets.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 export interface Art15CustomFieldEntry {
@@ -480,6 +481,9 @@ export class CustomFieldsGdprService {
         if (await this.isCustomerErased(tenantId, customerId, tx)) {
           throw new CustomerAlreadyErasedError();
         }
+
+        // Rolls the anonymisation back while wheels of the customer are still in storage (AUT-4169).
+        await assertNoStoredTyreSets(tx, tenantId, customerId);
 
         // Open signature requests end here; a new one for this customer is refused afterwards (AUT-2818).
         await this.signatureRequests.cancelOpenInTx(

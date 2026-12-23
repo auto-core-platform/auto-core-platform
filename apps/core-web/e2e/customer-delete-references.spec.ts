@@ -39,7 +39,7 @@ async function mockCustomer(page: Page) {
         contentType: 'application/json',
         body: JSON.stringify({
           code: 'CUSTOMER_HAS_ACTIVE_REFERENCES',
-          message: 'Customer cannot be deleted because it has linked orders or invoices.',
+          message: 'Customer cannot be deleted because it has linked orders, invoices or tyre sets.',
         }),
       })
     }
@@ -75,6 +75,7 @@ for (const language of LANGUAGES) {
       await expect(toast).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       await expect(toast).not.toContainText(/archiv|deaktiv|deactivate/i)
+      await expect(toast).toContainText(/Reifensätze|tyre sets/)
       await testInfo.attach(`customer-delete-references-${language.code}-${viewport.name}`, {
         body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',

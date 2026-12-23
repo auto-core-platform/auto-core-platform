@@ -69,7 +69,7 @@ describe('useCustomerDeleteHandler', () => {
     await act(() => result.current('cust-1'))
 
     expect(toast.error).toHaveBeenCalledWith(
-      'Dieser Kunde hat verknüpfte Aufträge oder Rechnungen und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung.',
+      'Dieser Kunde hat verknüpfte Aufträge, Rechnungen oder Reifensätze und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung.',
     )
   })
 

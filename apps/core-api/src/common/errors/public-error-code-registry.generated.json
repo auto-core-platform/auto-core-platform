@@ -862,6 +862,13 @@
         "existingCustomerName"
       ]
     },
+    "CUSTOMER_ERASE_TYRE_SETS_STORED": {
+      "public": true,
+      "params": [
+        "count",
+        "numbers"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
