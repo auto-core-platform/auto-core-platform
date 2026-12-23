@@ -1,6 +1,6 @@
 import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopOrder } from '@/api/types'
 import { customerShare } from '@/features/workshop/customer-share'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { createCheckoutLineSummary, type DiscountState } from '../hooks/useWorkshopCalculations'
 import type { CheckoutFixedTotals } from './checkout-vat'
@@ -65,7 +65,7 @@ export function pendingCustomerDiscount(params: {
           unitPrice: part,
           taxRate: saved.lineTaxRate,
           discountType: discount.type,
-          discountValue: parseDiscountValue(discount.value),
+          discountValue: parseDecimalInput(discount.value),
         }),
       )
     const [liveNet, savedNet] = [netOf(live), netOf(saved)]

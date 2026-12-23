@@ -56,13 +56,17 @@ describe('cost bearer view (AUT-4047)', () => {
     ['PERCENTAGE', '10', { net: -15, tax: -3 }],
     ['FLAT_AMOUNT', '10', { net: -10, tax: -2 }],
     ['FLAT_AMOUNT', '200', { net: -150, tax: -30 }],
-  ] as const)('applies an unsaved %s discount of %s to the customer part', (type, value, expected) => {
+    ['PERCENTAGE', '7,5', { net: -11.25, tax: -2.25 }],
+    ['FLAT_AMOUNT', '7,5', { net: -7.5, tax: -1.5 }],
+    // The draft already stores it, written with a dot: nothing is left to apply.
+    ['PERCENTAGE', '7,5', { net: 0, tax: 0 }, '7.5'],
+  ] as const)('applies an unsaved %s discount of %s to the customer part', (type, value, expected, stored?: string) => {
     const lineItem = { id: 'l1', qty: 1, unitPrice: 300, type: 'LABOR', costBearer: 'GOODWILL', customerSharePct: 50 }
     const pending = pendingCustomerDiscount({
       rows: [{ rowKey: 't1:l1', taskId: 't1', lineItem: lineItem as never }],
       tasks: [{ id: 't1' }],
       overrides: { 't1:l1': { type, value } },
-      seed: {},
+      seed: stored ? { 't1:l1': { type, value: stored } } : {},
       invoice: null,
     })
     expect(pending).toEqual(expected)
