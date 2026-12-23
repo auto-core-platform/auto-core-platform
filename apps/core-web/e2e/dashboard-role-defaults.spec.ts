@@ -754,7 +754,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     test('without the finance rights the stored cards are absent and no refused request is sent', async ({ page }, testInfo) => {
       const problems = trackProblems(page)
-      const stored = ['invoicesOverdue', 'purchaseBillsDue', 'bankOpenLines', 'dunningDue'].map((name, index) => ({
+      const stored = ['invoicesOverdue', 'invoicesOpen', 'purchaseBillsDue', 'bankOpenLines', 'dunningDue'].map((name, index) => ({
         id: `w${index}`,
         name,
         sourceKey: 'purchase-bills',
@@ -766,13 +766,19 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       const mocks = await mockDashboard(page, {
         permissions: ['customer.read'],
         finance: FINANCE,
-        store: { defaultsOffered: true, widgets: stored.filter((widget) => widget.name !== 'invoicesOverdue') },
+        store: { defaultsOffered: true, widgets: stored },
+      })
+      const invoiceCalls: string[] = []
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname
+        if (path.startsWith('/api/sales/invoices')) invoiceCalls.push(path)
       })
       await page.goto('/dashboard')
 
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       for (const title of titles) await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0)
       expect(mocks.finance.requests).toEqual([])
+      expect(invoiceCalls).toEqual([])
       await attach(page, testInfo, 'dashboard-finance-cards-no-right-de-desktop')
       expect(problems).toEqual([])
     })

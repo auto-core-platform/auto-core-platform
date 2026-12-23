@@ -22,10 +22,7 @@ export function useWidgetRemoval(
   const record = useMemo(
     () => ({
       id: 'dashboard',
-      lines: widgets.map((widget) => {
-        const source = sourcesByKey[widget.sourceKey]
-        return { key: widget.id, label: source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name }
-      }),
+      lines: widgets.map((widget) => ({ key: widget.id, label: resolveDashboardWidgetDisplayName(widget, sourcesByKey[widget.sourceKey], t) })),
     }),
     [widgets, sourcesByKey, t],
   )

@@ -12,8 +12,8 @@ type FinanceCardRule = FinanceCard & {
   permissions: readonly PermissionId[]
   /** The tenant switch the card's endpoint sits behind. */
   flag?: 'bankReconciliationEnabled' | 'dunningEnabled'
-  /** The source a member without the card's permissions still reads keeps the plain widget. */
-  plainWidgetOtherwise?: true
+  /** The right of the widget's own source: without the card's permissions it keeps the plain widget. */
+  plainWidgetPermission?: PermissionId
 }
 
 export const OVERDUE_RECEIVABLES_HREF = `${APP_ROUTE_PATHS.receivables}?overdueOnly=true`
@@ -25,13 +25,13 @@ const FINANCE_CARD_RULES: Partial<Record<DashboardWidgetTemplateKey, FinanceCard
     kind: 'overdueInvoices',
     href: OVERDUE_RECEIVABLES_HREF,
     permissions: ['finance.receivables.read'],
-    plainWidgetOtherwise: true,
+    plainWidgetPermission: 'invoice.read',
   },
   invoicesOpen: {
     kind: 'openInvoices',
     href: APP_ROUTE_PATHS.receivables,
     permissions: ['finance.receivables.read'],
-    plainWidgetOtherwise: true,
+    plainWidgetPermission: 'invoice.read',
   },
   purchaseBillsDue: { kind: 'billsDue', href: BILLS_DUE_HREF, permissions: ['purchase.invoice.read'] },
   bankOpenLines: {
@@ -70,5 +70,5 @@ export function resolveFinanceCard(
   if (!rule) return null
   const allowed = rule.permissions.every((permission) => can(access, permission)) && (!rule.flag || session?.[rule.flag] === true)
   if (allowed) return { kind: rule.kind, href: rule.href }
-  return rule.plainWidgetOtherwise && access.ready ? null : 'hidden'
+  return rule.plainWidgetPermission && can(access, rule.plainWidgetPermission) ? null : 'hidden'
 }

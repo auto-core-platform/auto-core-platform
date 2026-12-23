@@ -42,8 +42,8 @@ describe('resolveFinanceCard', () => {
     expect(cards(access)).toEqual([null, null, { kind: 'billsDue', href: '/finance/payables?filter_due=pay_week' }, 'hidden', 'hidden'])
   })
 
-  it('WHEN TECH opens a stored finance widget THEN no card that needs a finance right is shown (role matrix)', () => {
-    expect(cards(accessForRole('TECH'))).toEqual([null, null, 'hidden', 'hidden', 'hidden'])
+  it('WHEN TECH opens a stored finance widget THEN every finance widget is hidden (role matrix)', () => {
+    expect(cards(accessForRole('TECH'))).toEqual(['hidden', 'hidden', 'hidden', 'hidden', 'hidden'])
   })
 
   it('WHEN the permissions are not loaded yet THEN nothing is requested', () => {

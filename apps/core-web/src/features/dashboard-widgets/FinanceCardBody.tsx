@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useDunningDueSummary } from '@/api/dunning-due'
 import { usePurchaseInvoiceSummary } from '@/api/purchase-invoice-summary'
-import { useReceivableInvoices, useReceivablesSummary, type ReceivableRow, type ReceivablesSort } from '@/api/receivables'
+import { useOldestOpenReceivables, useReceivablesSummary, type ReceivableRow } from '@/api/receivables'
 import { NO_BANK_FILTERS, useBankTransactionSummary } from '@/api/useBankReconciliation'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -13,8 +13,6 @@ import { BILLS_DUE_HREF, BILLS_SKONTO_HREF, type FinanceCard, type FinanceCardKi
 
 const ROW_LIMIT = 5
 const OVERDUE_FILTER: ReceivablesFilter = { overdueOnly: true }
-const EVERY_OPEN_ITEM: ReceivablesFilter = {}
-const OLDEST_DUE_FIRST: ReceivablesSort = { field: 'dueDate', direction: 'asc' }
 
 const LINK_CLASS = 'rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -75,10 +73,9 @@ function OpenInvoiceRow({ row }: { row: ReceivableRow }) {
 
 function OpenInvoicesBody({ href }: { href: string }) {
   const { t } = useTranslation('common')
-  const { query, rows } = useReceivableInvoices(EVERY_OPEN_ITEM, OLDEST_DUE_FIRST)
-  const data = useMemo(() => (query.data ? rows.slice(0, ROW_LIMIT) : undefined), [query.data, rows])
+  const query = useOldestOpenReceivables(ROW_LIMIT)
   return (
-    <CardData query={{ data, isError: query.isError, refetch: query.refetch }}>
+    <CardData query={query}>
       {(shown) =>
         shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('dashboard.noWidgetData')}</p>
