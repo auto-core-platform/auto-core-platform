@@ -47,6 +47,8 @@ describe('tyre swap model', () => {
     const free = { blocked: false, pending: false }
     expect(swapBlockedReason(draft, free)).toBeNull()
     expect(swapBlockedReason({ ...draft, outgoingId: '' }, free)).toBe('tyreStorage.swap.outgoingRequired')
+    expect(swapBlockedReason(draft, free, 'pending')).toBe('tyreStorage.swap.checkPending')
+    expect(swapBlockedReason(draft, free, 'failed')).toBe('tyreStorage.swap.checkFailed')
     expect(swapBlockedReason({ ...draft, season: '' }, free)).toBe('tyreStorage.einlagern.errors.season')
     expect(swapBlockedReason({ ...draft, label: ' ' }, free)).toBe('tyreStorage.einlagern.errors.label')
     expect(swapBlockedReason({ ...draft, locationId: '' }, free)).toBe('tyreStorage.einlagern.errors.rack')

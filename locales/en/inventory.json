@@ -1244,7 +1244,9 @@
       "partial": "Check-out booked. Check-in still pending.",
       "measure": "Measure removed wheels",
       "unmeasured": "Set is marked as not yet measured",
-      "outgoingRequired": "Choose the set to hand out"
+      "outgoingRequired": "Choose the set to hand out",
+      "checkPending": "Checking the set …",
+      "checkFailed": "The set could not be checked"
     }
   },
   "unit": {

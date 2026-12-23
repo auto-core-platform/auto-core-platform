@@ -45,8 +45,13 @@ export type SwapDraft = {
 
 type BlockedBin = { blocked: boolean; pending: boolean }
 
+/** State of the detail lookup the safety warning of the outgoing set comes from. */
+export type OutgoingCheck = 'pending' | 'failed' | 'ready'
+
 type BlockedReasonKey =
   | 'tyreStorage.swap.outgoingRequired'
+  | 'tyreStorage.swap.checkPending'
+  | 'tyreStorage.swap.checkFailed'
   | 'tyreStorage.einlagern.errors.season'
   | 'tyreStorage.einlagern.errors.label'
   | 'tyreStorage.einlagern.errors.rack'
@@ -55,9 +60,11 @@ type BlockedReasonKey =
   | 'tyreStorage.actionDialog.odometerInvalid'
 
 /** What the user still has to fix before the swap can be booked (i18n key in `inventory`), or null. */
-export function swapBlockedReason(draft: SwapDraft, bin: BlockedBin): BlockedReasonKey | null {
+export function swapBlockedReason(draft: SwapDraft, bin: BlockedBin, check: OutgoingCheck = 'ready'): BlockedReasonKey | null {
   const isNew = draft.incomingId === NEW_SET
   if (!draft.outgoingId) return 'tyreStorage.swap.outgoingRequired'
+  if (check === 'pending') return 'tyreStorage.swap.checkPending'
+  if (check === 'failed') return 'tyreStorage.swap.checkFailed'
   if (isNew && !draft.season) return 'tyreStorage.einlagern.errors.season'
   if (isNew && !draft.label.trim()) return 'tyreStorage.einlagern.errors.label'
   if (!draft.locationId) return 'tyreStorage.einlagern.errors.rack'

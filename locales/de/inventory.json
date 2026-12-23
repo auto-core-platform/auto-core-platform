@@ -1244,7 +1244,9 @@
       "partial": "Auslagerung gebucht. Einlagerung steht noch aus.",
       "measure": "Abmontierte Räder messen",
       "unmeasured": "Satz wird als noch nicht gemessen markiert",
-      "outgoingRequired": "Satz zum Ausgeben wählen"
+      "outgoingRequired": "Satz zum Ausgeben wählen",
+      "checkPending": "Satz wird geprüft …",
+      "checkFailed": "Satz konnte nicht geprüft werden"
     }
   },
   "unit": {

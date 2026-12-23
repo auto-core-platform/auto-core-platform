@@ -138,19 +138,19 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
   const { onSubmit: onMeasuredSubmit, ...formProps } = measurement.formProps
   return (
     <Dialog open onOpenChange={onOpenChange}>
+      {/* `relative` body: the hidden file, select and checkbox inputs stay in its scroll area, so focusing a field
+          never scrolls the dialog itself and pushes title and close button out of view. */}
       <DialogContent fullScreenOnPhone
-        className="max-h-[90dvh] sm:max-w-3xl max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px)+var(--kb-inset,0px))]">
+        className="max-h-[90dvh] sm:max-w-3xl [&_.dialog-body]:relative max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px)+var(--kb-inset,0px))]">
         <form {...formProps}
           onSubmit={measure ? onMeasuredSubmit : (event) => { event.preventDefault(); void swap.submit() }}>
           <DialogHeader><DialogTitle>{t('tyreStorage.swap.title')}</DialogTitle></DialogHeader>
-          <TyreOutboundWarningNotice warning={swap.warning} />
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <TyreOutboundWarningNotice warning={swap.warning} />
             {swap.checkedOut ? <p role="alert" className="text-sm text-destructive">{t('tyreStorage.swap.partial')}</p> : null}
             <SetSection swap={swap} />
             <MeasureToggle checked={measure} disabled={swap.pending} lastMeasuredAt={lastMeasuredAt} onChange={setMeasure} />
-          </div>
-          {measure ? measurement.body : null}
-          <div className="space-y-3">
+            {measure ? measurement.body : null}
             <StorageSection swap={swap} />
           </div>
           {measure ? measurement.footer : (

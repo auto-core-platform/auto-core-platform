@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -26,9 +27,16 @@ const storedWinter = tyreSet(WINTER_ID, {
 })
 const summerOnVehicle = tyreSet(SUMMER_ID, { label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE' })
 
-type Options = { sets: unknown[]; failCheckIn?: boolean; occupiedBin?: string; feeCents?: number }
+type Options = {
+  sets: Array<{ id: string }>
+  /** Detail responses that differ from the vehicle list: only the detail carries `recordedEvaluation`. */
+  details?: Record<string, unknown>
+  failCheckIn?: boolean
+  occupiedBin?: string
+  feeCents?: number
+}
 
-async function mockSwapOrder(page: Page, { sets, failCheckIn = false, occupiedBin, feeCents }: Options) {
+async function mockSwapOrder(page: Page, { sets, details = {}, failCheckIn = false, occupiedBin, feeCents }: Options) {
   const calls: Array<{ path: string; body: Record<string, unknown> }> = []
   const state = { failCheckIn }
   const vehicle = createMockVehicle({ id: VEHICLE_ID, plate: 'W-SWAP-97' })
@@ -58,6 +66,8 @@ async function mockSwapOrder(page: Page, { sets, failCheckIn = false, occupiedBi
       return json({ occupants: taken ? [{ id: 'other', number: 'TS-000028' }] : [], suggestedBinLabel: occupiedBin ? 'A4' : '' })
     }
     if (path === '/api/tyre-sets/settings') return json({ storageFeeCents: feeCents ?? null, storageFeeCurrentPeriod: 'current' })
+    const detailId = method === 'GET' ? /^\/api\/tyre-sets\/([0-9a-f-]{36})$/.exec(path)?.[1] : undefined
+    if (detailId) return json(details[detailId] ?? sets.find((set) => set.id === detailId))
     if (path === '/api/inventory/locations') return json([{ id: RACK_ID, code: 'R1', name: 'R1', type: 'customer_storage' }])
     if (path === '/api/search/stream') return route.fulfill({ contentType: 'application/x-ndjson', body: '' })
     if (path === '/api/workshop/resources') return json({ mechanics: [], bays: [] })
@@ -181,9 +191,25 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
 
 const warningDe = deInventory.tyreStorage.actionDialog.outboundWarning
 const binDe = deInventory.tyreStorage.binOccupancy
-const wornWinter = {
-  ...storedWinter,
-  recordedEvaluation: { FL: { status: 'URGENT', reasonCodes: ['TREAD_BELOW_LEGAL_MINIMUM'], minimumTreadMm: 1.4 } },
+const wornEvaluation = { status: 'URGENT', reasonCodes: ['TREAD_BELOW_LEGAL_MINIMUM'], minimumTreadMm: 1.4 }
+/** Recorded, never measured: the detail response evaluates it, the vehicle list does not. */
+const wornWinterDetail = { ...storedWinter, recordedEvaluation: { FL: wornEvaluation } }
+
+function measurement(patch: Record<string, unknown>, wheel: (position: string) => Record<string, unknown>) {
+  return {
+    id: '90970000-0000-4000-8000-000000000007', measuredAt: '2026-04-01T08:00:00.000Z', weightClass: 'UP_TO_3500_KG',
+    wheels: ['FL', 'FR', 'RL', 'RR'].map((position) => ({
+      position, construction: 'RADIAL', winterMarking: 'NONE', brand: 'Michelin', model: '', size: '225/45 R17', dot: '2323',
+      season: 'SUMMER', evaluation: { status: 'GOOD', reasonCodes: [], minimumTreadMm: 6 }, ...wheel(position),
+    })),
+    ...patch,
+  }
+}
+
+const measuredWornWinter = { ...storedWinter, latestMeasurement: measurement({}, () => ({ season: 'WINTER', evaluation: wornEvaluation })) }
+const mixedAxlesSummer = {
+  ...summerOnVehicle,
+  latestMeasurement: measurement({ weightClass: 'OVER_3500_KG' }, (position) => (position.startsWith('R') ? { size: '255/40 R17' } : {})),
 }
 
 function collectErrors(page: Page) {
@@ -195,7 +221,7 @@ function collectErrors(page: Page) {
 
 test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Auslagern', () => {
   test('WHEN the outgoing set is below the legal tread THEN the safety warning shows and the check-out notes it (375px)', async ({ page }, testInfo) => {
-    const state = await mockSwapOrder(page, { sets: [wornWinter, summerOnVehicle] })
+    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], details: { [WINTER_ID]: wornWinterDetail } })
     const errors = collectErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     const dialog = await openSwap(page)
@@ -207,6 +233,39 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
     expect(state.calls[0].body.note).toContain(warningDe.belowLegal)
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the outgoing set was measured below the legal tread THEN the safety warning shows too', async ({ page }, testInfo) => {
+    await mockSwapOrder(page, { sets: [measuredWornWinter, summerOnVehicle] })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const dialog = await openSwap(page)
+    await expect(dialog.getByTestId('tyre-outbound-warning')).toContainText(warningDe.belowLegal)
+    await testInfo.attach('aut-4167-swap-outgoing-measured-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the removed set has other rear sizes THEN they show and a front edit leaves them (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter, mixedAxlesSummer] })
+    const errors = collectErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    const front = dialog.locator('input[id="wheels.0.size"]')
+    const rear = dialog.locator('input[id="wheels.2.size"]')
+    await expect(front).toHaveValue('225/45 R17')
+    await expect(rear).toHaveValue('255/40 R17')
+    await expect(dialog.locator('#tyre-weight-class')).toHaveValue('OVER_3500_KG')
+    await front.fill('215/45 R17')
+    await expect(rear).toHaveValue('255/40 R17')
+    await rear.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-rear-size-differs-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await fillTreads(dialog, ['5', '5', '6', '6'])
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    const wheels = state.calls[1].body.wheels as Array<Record<string, unknown>>
+    expect(wheels.map((wheel) => wheel.size)).toEqual(['215/45 R17', '215/45 R17', '255/40 R17', '255/40 R17'])
+    expect(state.calls[1].body.weightClass).toBe('OVER_3500_KG')
     expect(errors).toEqual([])
   })
 
@@ -263,6 +322,8 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await expect(dialog.getByRole('button', { name: swap.submit, exact: true })).toBeEnabled()
     await dialog.locator('[data-tread-warning="belowLegal"]').scrollIntoViewIfNeeded()
     await testInfo.attach('aut-4167-swap-measurement-below-legal-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.locator('input[id="wheels.0.dot"]').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4167-swap-measurement-size-dot-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
     const wheels = state.calls[1].body.wheels as Array<Record<string, unknown>>
@@ -273,12 +334,18 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
 
   test('WHEN treads are missing THEN nothing is booked; WHEN the measurement is skipped THEN the set is saved unmeasured', async ({ page }, testInfo) => {
     const state = await mockSwapOrder(page, { sets: [storedWinter] })
+    const errors = collectErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     const dialog = await openSwap(page)
     const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
     await submit.click()
     await expect(dialog.getByText(deWorkshop.tyreReport.treadRequired).first()).toBeVisible()
     expect(state.calls).toEqual([])
+    /* Focusing the empty tread scrolls only the body: title, close button and footer stay put. */
+    await expect(dialog.getByRole('heading', { name: swap.title })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('button', { name: deCommon.actions.close })).toBeInViewport({ ratio: 1 })
+    const footer = (await submit.boundingBox())!
+    expect(footer.y + footer.height).toBeGreaterThan(760)
     await testInfo.attach('aut-4167-swap-treads-required-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await skipMeasurement(dialog)
     await expect(dialog.getByTestId('tyre-swap-unmeasured')).toHaveText(swap.unmeasured)
@@ -287,5 +354,6 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await submit.click()
     await expect(page.getByText(swap.success)).toBeVisible()
     expect(state.calls[1].body.wheels).toBeUndefined()
+    expect(errors).toEqual([])
   })
 })

@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import type { UseFormReturn } from 'react-hook-form'
 import type { components } from '@/api/generated/openapi'
 import type { TyreSet } from '@/api/tyre-storage'
 import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
-import type { TyreMeasurementValues } from '@/features/tyre-report/tyre-axle-model'
 import { pickPrefillMeasurement } from './tyre-einlagern-model'
-import { fillWheelDetails, useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
+import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
 import { useEinlagernPhotos } from './use-einlagern-photos'
 import type { SwapDraft } from './tyre-swap-model'
 
 type Prefill = components['schemas']['TyreMeasurementResponseDto'] | undefined
 
-/** Another incoming set brings its own brand, model, size and DOT; typed tread values stay with the wheels. */
-function useDetailsFollowIncoming(form: UseFormReturn<TyreMeasurementValues>, incomingId: string, prefill: Prefill) {
-  const shownFor = useRef(incomingId)
+/**
+ * Another incoming set, or another measurement to prefill from, replaces brand, model, size, DOT, weight class and the
+ * axle layout. Typed tread values stay with the wheels.
+ */
+function useFormFollowsIncoming(applyPrefill: (source: Prefill) => void, incomingId: string, prefill: Prefill) {
+  const source = `${incomingId}:${prefill?.measuredAt ?? ''}`
+  const shown = useRef(`${incomingId}:`)
   useEffect(() => {
-    if (shownFor.current === incomingId) return
-    shownFor.current = incomingId
-    fillWheelDetails(form, prefill)
-  }, [form, incomingId, prefill])
+    if (shown.current === source) return
+    shown.current = source
+    applyPrefill(prefill)
+  }, [applyPrefill, source, prefill])
 }
 
 type Input = {
@@ -47,7 +49,8 @@ export function useTyreSwapMeasurement({ draft, sets, incoming, pending, submitL
     onPhoto: photos.onPhoto,
     mediaUrls: photos.mediaUrls,
   })
-  useDetailsFollowIncoming(measurement.form, draft.incomingId, prefill)
-  useEinlagernMeasurementSync(measurement.form, season, prefill)
+  useFormFollowsIncoming(measurement.applyPrefill, draft.incomingId, prefill)
+  /** Season only: the prefill is applied above, together with the axle layout. */
+  useEinlagernMeasurementSync(measurement.form, season, undefined)
   return { measurement, measure, setMeasure, lastMeasuredAt: incoming?.latestMeasurement?.measuredAt }
 }

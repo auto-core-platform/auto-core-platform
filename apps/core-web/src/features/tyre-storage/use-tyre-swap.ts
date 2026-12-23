@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
-import { useCreateTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
+import { useCreateTyreSet, useTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
@@ -20,6 +20,7 @@ import {
   swapBlockedReason,
   pickIncoming,
   pickOutgoingSet,
+  type OutgoingCheck,
   type SwapDraft,
 } from './tyre-swap-model'
 
@@ -66,15 +67,27 @@ function usePrefill(sets: readonly TyreSet[], draft: SwapDraft, patch: (p: Parti
   }, [sets, draft, patch])
 }
 
+/**
+ * Safety findings of the outgoing set, from its detail: only that response carries the recorded evaluation of a set
+ * without a measurement (the vehicle list does not).
+ */
+function useOutgoingWarning(outgoingId: string) {
+  const { data, isError } = useTyreSet(outgoingId || undefined)
+  const unchecked: OutgoingCheck = isError ? 'failed' : 'pending'
+  return {
+    warning: data ? tyreOutboundWarning('check-out', data) : null,
+    check: data ? ('ready' as const) : unchecked,
+  }
+}
+
 /** Occupancy of the incoming bin, warning for the outgoing set and the fee offer of the incoming set. */
 function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDraft) {
   /** The outgoing set leaves its bin with this swap, so it never counts as an occupant. */
   const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: draft.outgoingId || undefined })
-  const outgoing = sets.find((set) => set.id === draft.outgoingId)
   const incoming = sets.find((set) => set.id === draft.incomingId)
-  const warning = outgoing ? tyreOutboundWarning('check-out', outgoing) : null
+  const { warning, check } = useOutgoingWarning(draft.outgoingId)
   const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeePeriod, draft.billStorageFee)
-  return { bin, incoming, warning, feeCents, billFee }
+  return { bin, incoming, warning, check, feeCents, billFee }
 }
 
 type BookingInput = {
@@ -146,7 +159,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
     if (!labelEdited && suggested !== draft.label) setDraft((current) => ({ ...current, label: suggested }))
   }, [labelEdited, suggested, draft.label])
 
-  const blockedReason = swapBlockedReason(draft, checks.bin)
+  const blockedReason = swapBlockedReason(draft, checks.bin, checks.check)
   const booking = useSwapBooking({ order, draft, checks, blockedReason, onClose })
 
   return {
