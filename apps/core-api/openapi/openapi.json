@@ -29564,6 +29564,48 @@
         ]
       }
     },
+    "/api/tyre-sets/swap": {
+      "post": {
+        "operationId": "TyreStorageController_swap",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Repeats of a booked swap return the stored set without booking again.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreSetSwapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Räderwechsel: hand out the stored set and store the removed one, both or nothing",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/{id}/check-in": {
       "post": {
         "operationId": "TyreStorageController_checkIn",
@@ -75812,6 +75854,70 @@
           "customerId",
           "label",
           "season"
+        ]
+      },
+      "TyreSwapNewSetDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number",
+            "default": 4
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId",
+          "label",
+          "season"
+        ]
+      },
+      "TyreSetSwapDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "outgoingId": {
+            "type": "string",
+            "description": "Stored set that is handed out."
+          },
+          "locationId": {
+            "type": "string",
+            "description": "Rack of the removed set."
+          },
+          "binLabel": {
+            "type": "string"
+          },
+          "odometer": {
+            "type": "number"
+          },
+          "incomingId": {
+            "type": "string"
+          },
+          "newSet": {
+            "$ref": "#/components/schemas/TyreSwapNewSetDto"
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "outgoingId",
+          "locationId"
         ]
       },
       "UpdateTyreSetDto": {

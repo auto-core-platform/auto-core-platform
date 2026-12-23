@@ -9144,6 +9144,23 @@ export interface paths {
         patch: operations["TyreStorageController_update"];
         trace?: never;
     };
+    "/api/tyre-sets/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Räderwechsel: hand out the stored set and store the removed one, both or nothing */
+        post: operations["TyreStorageController_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/{id}/check-in": {
         parameters: {
             query?: never;
@@ -23390,6 +23407,25 @@ export interface components {
             odometer?: number;
             /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
             billStorageFee?: boolean;
+        };
+        TyreSwapNewSetDto: {
+            customerId: string;
+            vehicleId: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            /** @default 4 */
+            tyreCount: number;
+        };
+        TyreSetSwapDto: {
+            workshopOrderId: string;
+            /** @description Stored set that is handed out. */
+            outgoingId: string;
+            /** @description Rack of the removed set. */
+            locationId: string;
+            binLabel?: string;
+            odometer?: number;
+            incomingId?: string;
+            newSet?: components["schemas"]["TyreSwapNewSetDto"];
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -42619,6 +42655,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTyreSetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_swap: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeats of a booked swap return the stored set without booking again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSetSwapDto"];
             };
         };
         responses: {

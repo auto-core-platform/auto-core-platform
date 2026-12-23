@@ -39,14 +39,15 @@ function SelectField({ id, label, value, onChange, disabled, placeholder, childr
 
 function SetSection({ swap }: { swap: SwapState }) {
   const { t } = useTranslation('inventory')
-  const { draft, patch, sets, checkedOut, pending } = swap
-  const stored = sets.filter((set) => set.status === 'IN_STORAGE')
-  const onVehicle = sets.filter((set) => set.status === 'ON_VEHICLE' && set.id !== draft.outgoingId)
+  const { draft, patch, sets, pending } = swap
+  // A chosen set stays listed when a reload shows that an unconfirmed swap was booked after all.
+  const stored = sets.filter((set) => set.status === 'IN_STORAGE' || set.id === draft.outgoingId)
+  const onVehicle = sets.filter((set) => set.id !== draft.outgoingId && (set.status === 'ON_VEHICLE' || set.id === draft.incomingId))
   return (
     <>
       <SelectField id="tyre-swap-out" label={t('tyreStorage.swap.outgoing')} value={draft.outgoingId}
-        onChange={(outgoingId) => patch({ outgoingId })} disabled={pending || checkedOut}>
-        {(checkedOut ? sets : stored).map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
+        onChange={(outgoingId) => patch({ outgoingId })} disabled={pending}>
+        {stored.map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
         onChange={(incomingId) => patch({ incomingId })} disabled={pending}>
@@ -108,7 +109,7 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
         <form onSubmit={(event) => { event.preventDefault(); void swap.submit() }}>
           <DialogHeader><DialogTitle>{t('tyreStorage.swap.title')}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            {swap.checkedOut ? <p role="alert" className="text-sm text-destructive">{t('tyreStorage.swap.partial')}</p> : null}
+            {swap.unconfirmed ? <p role="alert" className="text-sm text-destructive">{t('tyreStorage.swap.unconfirmed')}</p> : null}
             <SetSection swap={swap} />
             <StorageSection swap={swap} />
           </div>
