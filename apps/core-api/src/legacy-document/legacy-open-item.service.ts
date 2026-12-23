@@ -302,7 +302,8 @@ export class LegacyOpenItemService {
 
   /**
    * Whether the customer has anything overdue, in the legacy snapshot or in ACP invoices; one yes/no for
-   * both and no amounts, safe for every role with customer access.
+   * both and no amounts, safe for every role with customer access. `as_of` is the snapshot date of the legacy
+   * balances, set only when legacy items are among the overdue ones (ACP invoices are live).
    */
   async customerOverdueFlag(customerId: string) {
     const { tenantId, today, where } = await this.scope({
@@ -310,10 +311,15 @@ export class LegacyOpenItemService {
       overdue: true,
       includeSettled: true,
     });
+    const hasLegacy = (await this.prisma.legacyDocument.count({ where })) > 0;
     const hasOverdue =
-      (await this.prisma.legacyDocument.count({ where })) > 0 ||
+      hasLegacy ||
       (await hasOverdueInvoice(this.prisma, tenantId, customerId, today));
-    return { customer_id: customerId, has_overdue: hasOverdue };
+    return {
+      customer_id: customerId,
+      has_overdue: hasOverdue,
+      as_of: hasLegacy ? await this.snapshotAsOf(where) : null,
+    };
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */
