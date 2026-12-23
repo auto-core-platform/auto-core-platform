@@ -15,6 +15,11 @@
     "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
+  "discardChanges": {
+    "title": "Eingaben verwerfen?",
+    "keep": "Weiter bearbeiten",
+    "confirm": "Verwerfen"
+  },
   "peek": {
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
@@ -144,6 +149,8 @@
     "nameSearch": "Suche „{{term}}“",
     "widgetDuplicateHint": "Dieses Widget ist schon auf dem Dashboard",
     "widgetDuplicateLink": "Zum Dashboard",
+    "widgetLimitReached": "{{current}} von {{max}} Widgets. Entfernen Sie zuerst eines.",
+    "widgetSaving": "Widget wird gespeichert…",
     "groupByRequired": "Bitte wählen Sie ein Feld für „Gruppieren nach“.",
     "sumColumnRequired": "Bitte wählen Sie eine Spalte für die Summe.",
     "widgetAdded": "Widget zum Dashboard hinzugefügt.",

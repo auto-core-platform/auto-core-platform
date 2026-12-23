@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth } from './api-error'
 import { authSessionKeys } from './auth-session'
-import { workshopKeys } from './workshop'
+import { dropGewaehrleistungDueLists, workshopKeys } from './workshop'
 import { i18n } from '@/lib/i18n'
 
 export type OnlineBookingSettings = components['schemas']['OnlineBookingSettingsResponseDto']
@@ -213,6 +213,7 @@ export function useAcceptBookingRequest() {
         predicate: (query) => query.queryKey[2] !== 'match',
       })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }

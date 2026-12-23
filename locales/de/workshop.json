@@ -287,7 +287,11 @@
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
-      "matches_other": "{{count}} Treffer"
+      "matches_other": "{{count}} Treffer",
+      "ready": "abholbereit",
+      "readySome": "{{count}} abholbereit",
+      "searchAll": "In allen Aufträgen suchen",
+      "plannedOn": "Am {{date}} geplant"
     }
   },
   "mechanic": {
@@ -1094,6 +1098,7 @@
         "open": "Offen",
         "today": "Heute fällig",
         "waiting": "Wartet (Teile/Kunde)",
+        "pickup": "Fertig zur Abholung",
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
@@ -1605,7 +1610,8 @@
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
-      "meterLabel": "{{bay}} gebuchte Stunden",
+      "dayOccupied": "{{hours}} belegt",
+      "meterLabel": "{{bay}} belegte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
       "plan": "Planen",
@@ -1652,7 +1658,7 @@
       "weekTotal": "Woche gesamt",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
-      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten des Arbeitsplatzes.",
+      "overbookedHint": "Rote Zellen sind überbucht: Die Arbeit passt nicht in die Termin- oder Öffnungszeit.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Arbeitsplätze vorhanden.",
@@ -2591,7 +2597,23 @@
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
-    "waitingToStart": "Wartet auf Arbeitsbeginn"
+    "waitingToStart": "Wartet auf Arbeitsbeginn",
+    "openDrafts_one": "{{count}} Entwurf noch offen",
+    "openDrafts_other": "{{count}} Entwürfe noch offen"
+  },
+  "billingNotice": {
+    "label": "Rechnungen zum Auftrag",
+    "invoice": "Rechnung {{number}}",
+    "credited": "Rechnung {{number}} gutgeschrieben",
+    "creditNote": "Gutschrift {{number}}",
+    "creditNotePending": "Gutschrift",
+    "onlyNew": "Verrechnet werden nur neue Positionen.",
+    "supplementary": "Nachberechnen",
+    "supplementaryTitle": "Auftrag nachberechnen?",
+    "supplementaryDescription": "Der Auftrag geht zurück auf „Abgeschlossen“. Die neue Rechnung enthält nur neue Positionen.",
+    "supplementaryConfirm": "Nachberechnen",
+    "supplementaryCancel": "Abbrechen",
+    "supplementaryFailed": "Nachberechnen nicht möglich"
   },
   "checkout": {
     "discountLeave": {
@@ -2605,6 +2627,7 @@
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
+    "rebill": "Neu abrechnen",
     "toast": {
       "discountSaveFailed": "Rabatt konnte nicht gespeichert werden",
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
@@ -3010,6 +3033,7 @@
       "pending": "Wird verarbeitet…"
     },
     "complete": {
+      "offline": "Ohne Netz: Abschluss nicht möglich",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {
@@ -3364,6 +3388,7 @@
       "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "dayFull": "Dieser Tag ist ausgebucht. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {
       "400": "Eingaben prüfen und erneut versuchen.",
@@ -3389,7 +3414,7 @@
     "empty": "Kein passendes Paket",
     "added": "Paket hinzugefügt",
     "addFailed": "Paket konnte nicht hinzugefügt werden",
-    "more": "Weitere Pakete über die Suche eingrenzen"
+    "loadMore": "Mehr laden"
   },
   "bookingRequests": {
     "title": "Buchungsanfragen",
@@ -3807,6 +3832,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "costBearers": {
+    "customerPays": "Kunde zahlt",
+    "invoicesTitle": "Rechnungen",
+    "invoice": "Rechnung {{number}}",
+    "noDraft": "Noch kein Entwurf",
+    "payerMissing": "Zahler fehlt in den Einstellungen",
+    "internal": "Intern, keine Rechnung",
+    "net": "{{amount}} netto",
+    "loading": "Beträge werden geladen",
+    "loadFailed": "Beträge je Kostenträger fehlen",
+    "retry": "Erneut laden",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",

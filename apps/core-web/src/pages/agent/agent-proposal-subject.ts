@@ -3,6 +3,7 @@ import { formatCurrency, formatPercent, formatSlotRange } from '@/lib/format'
 import type { AgentProposal } from '@/api/agent-proposals'
 import {
   formatCustomerProposalFieldName,
+  formatProposalFieldValue,
   formatProposalFieldWarning,
   parseCustomerProposalDiff,
 } from './agent-proposal-customer-preview'
@@ -128,9 +129,11 @@ function buildChanges(
       {
         field,
         label: fieldLabel(field, t),
-        before: displayValue(field, before, proposal),
-        after: shownAfter,
-        warning: entry?.warning ? formatProposalFieldWarning(entry.warning) : null,
+        before: formatProposalFieldValue(field, displayValue(field, before, proposal)),
+        after: formatProposalFieldValue(field, shownAfter),
+        // A pending card names warnings in its warning box above the buttons.
+        warning:
+          proposal.status !== 'PENDING' && entry?.warning ? formatProposalFieldWarning(entry.warning) : null,
       },
     ]
   })

@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatInvoiceNumber } from '@/lib/format'
 
 /** A second click on a hash link whose hash is already set does not navigate; scroll to the target again instead. */
 function scrollIfSameHash(to: To) {
@@ -71,11 +71,32 @@ function billingAction(t: Translate): ReactNode {
   )
 }
 
+/** One link per open draft; members without invoice access only read the line. */
+function DraftLinks({ drafts }: Pick<StepOf<'OPEN_DRAFTS'>, 'drafts'>) {
+  const { t } = useTranslation(['workshop', 'enums'])
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {drafts.map((draft) => (
+        <SecondaryLink key={draft.id} to={`/sales/invoices/${draft.id}`} testId="next-step-action">
+          {t('workshop:costBearers.openDraft', {
+            number: formatInvoiceNumber(draft),
+            bearer: t(`enums:costBearer.${draft.cost_bearer ?? 'CUSTOMER'}`),
+          })}
+        </SecondaryLink>
+      ))}
+    </span>
+  )
+}
+
 /** Sentence and (secondary) action per step kind. The page footer keeps the primary action. */
 /** What the line may link to for this member: the check-in path, and whether the footer offers checkout at all. */
 type LineContext = { checkInHref: string | null; canCheckout: boolean }
 
 const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context: LineContext) => Line } = {
+  OPEN_DRAFTS: (t, step, { canCheckout }) => ({
+    text: t('nextStep.openDrafts', { count: step.drafts.length }),
+    action: canCheckout ? <DraftLinks drafts={step.drafts} /> : null,
+  }),
   CHECK_IN_OPEN: (t, _step, { checkInHref }) => ({ text: t('nextStep.checkInOpen'), action: checkInAction(t, checkInHref) }),
   AWAITING_APPROVAL: (t, step) => ({ text: t('nextStep.awaitingApproval'), since: step.since, action: estimateAction(t, step.estimateVersion) }),
   // Links the latest version: that is where a supplement for the extra costs is prepared and sent.

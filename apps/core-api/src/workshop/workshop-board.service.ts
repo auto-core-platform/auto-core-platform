@@ -512,7 +512,7 @@ export class WorkshopBoardService {
         status: true,
         invoices: {
           where: { tenant_id: tenantId },
-          select: { status: true },
+          select: { status: true, fully_credited_at: true },
         },
         updatedAt: true,
         pickup_promised_at: true,

@@ -10,6 +10,7 @@ type GateInput = {
   hasSignature: boolean
   step: 'vehicle' | 'condition' | 'review'
   readOnly: boolean
+  online: boolean
   odometerPending: boolean
 }
 
@@ -25,6 +26,7 @@ export function checkInCompletionGate(input: GateInput) {
     requiredChecksOpen: input.requiredChecksOpen,
     reviewing: input.step === 'review' && !input.readOnly,
     missingFields,
+    online: input.online,
   })
   return { missingFields, nextBlocked: nextBlockedByChecklist || odometerPending, reason }
 }
@@ -34,6 +36,7 @@ export function CheckInFooterReasonLine({ reason }: { reason: CheckInFooterReaso
   const { t } = useTranslation('workshop')
   if (!reason) return null
   const text = () => {
+    if (reason.kind === 'offline') return t('checkIn.complete.offline')
     if (reason.kind === 'odometer') return t('checkIn.odometer.nextBlocked')
     if (reason.kind === 'next') return t('checkIn.actions.nextBlockedChecklist', { count: reason.count })
     return t('checkIn.complete.missing', {

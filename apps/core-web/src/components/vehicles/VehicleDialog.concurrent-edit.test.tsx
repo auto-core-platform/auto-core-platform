@@ -55,6 +55,26 @@ describe('VehicleDialog edit by two people (AUT-3634)', () => {
     expect(mutateAsync.mock.calls[0][0].data).toEqual({ model: 'Dreier', expected_values: { model: 'Zweier' } })
   })
 
+  it('closes an untouched edit without asking and asks after a change', () => {
+    const onOpenChange = vi.fn()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <VehicleDialog open onOpenChange={onOpenChange} vehicle={vehicle()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const cancel = () => fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    cancel()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+
+    onOpenChange.mockClear()
+    type('Zweier', 'Dreier')
+    cancel()
+    expect(screen.getByRole('alertdialog', { name: deCommon.discardChanges.title })).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
   it('never removes the owner when the dialog is reopened after a save that was cancelled while pending', async () => {
     let succeed: () => void = () => undefined
     mutateAsync.mockReturnValueOnce(new Promise((resolve) => { succeed = () => resolve({}) }))
@@ -113,6 +133,7 @@ describe('VehicleDialog edit by two people (AUT-3634)', () => {
     save()
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    fireEvent.click(screen.getByRole('button', { name: deCommon.discardChanges.confirm }))
     fireEvent.click(screen.getByRole('button', { name: 'open' }))
 
     await act(async () => refuse())

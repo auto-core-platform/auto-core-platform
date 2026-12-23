@@ -5,6 +5,7 @@ import { createMockInventoryItem, createMockListResponse, createMockSalesOrder }
 import { pageOverflow } from './utils/phone-layout'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 const PHONE = { width: 375, height: 812 }
@@ -60,10 +61,12 @@ async function mockOrder(
     lines: Line[]
     patches?: Patch[]
     failPatch?: boolean | (() => boolean)
+    /** PATCH is rejected because an invoice was created in the meantime (AUT-3357). */
+    invoicedMeanwhile?: boolean
     events?: string[]
   },
 ) {
-  const { overrides = {}, patches = [], failPatch = false, events } = options
+  const { overrides = {}, patches = [], failPatch = false, invoicedMeanwhile = false, events } = options
   const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-2', name: 'Motoroil', price: 25 })
   let items = options.lines
   const order = () => ({
@@ -85,6 +88,10 @@ async function mockOrder(
       return
     }
     events?.push('PATCH')
+    if (invoicedMeanwhile) {
+      await route.fulfill({ status: 409, json: { code: 'SALES_ORDER_INVOICED_MEANWHILE' } })
+      return
+    }
     if (typeof failPatch === 'function' ? failPatch() : failPatch) {
       await route.fulfill({ status: 500, json: { message: 'boom' } })
       return
@@ -299,6 +306,23 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await expect(page.locator('span', { hasText: deCommon.documentSave.error })).toBeVisible({ timeout: 15_000 })
     await testInfo.attach('sales-order-detail-save-error-de-375', {
       body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('a change that comes too late says that an invoice was just created (AUT-3357)', async ({ page }, testInfo) => {
+    await mockOrder(page, {
+      overrides: { status: 'CONFIRMED' },
+      lines: [line('line-1', 'Bremsscheibe', 1, 100)],
+      invoicedMeanwhile: true,
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('500')
+
+    await expect(page.getByText(deErrors.codes.SALES_ORDER_INVOICED_MEANWHILE)).toBeVisible({ timeout: 15_000 })
+    await testInfo.attach('sales-order-invoiced-meanwhile-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
   })
