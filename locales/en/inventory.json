@@ -223,8 +223,7 @@
     "siteQuantity": "{{site}}: {{count}} pcs",
     "request": "Request transfer",
     "requestAria": "Request transfer from {{site}}",
-    "failed": "Stock at other sites could not be loaded",
-    "requestFailed": "Transfer could not be created"
+    "failed": "Stock at other sites could not be loaded"
   },
   "moveStock": {
     "action": "Move",
@@ -709,6 +708,8 @@
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
       "receiveQtyRequired": "Quantity missing",
+      "shipBlockedBin": "Choose a source bin",
+      "shipBlockedNothingApproved": "No quantity approved",
       "destinationBinRequired": "Select a bin",
       "destinationFixed": "Destination fixed",
       "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
@@ -726,6 +727,7 @@
       "switchSiteAction": "Switch to {{site}}",
       "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
+        "reasonRequired": "Enter a reason",
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reason": "Reason",
@@ -737,6 +739,7 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Choose a reason",
         "title": "Return unreceived stock?",
         "effect": "The stock counts as back at the source site.",
         "hintLabel": "Return info",
@@ -768,6 +771,7 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
+        "qtyInvalid": "Check the quantity",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
       "availability": {
@@ -934,12 +938,16 @@
             "NO_EMAIL": "No email address",
             "NO_CONSENT": "No consent",
             "NOT_AVAILABLE": "No longer in storage",
-            "SELLER_INCOMPLETE": "Company details missing"
+            "SELLER_INCOMPLETE": "Company details missing",
+            "CUSTOMER_BLOCKED": "Customer blocked",
+            "HAS_APPOINTMENT": "Has appointment on {{date}}",
+            "RECENTLY_REMINDED": "Already reminded {{date}}"
           },
           "sampleTitle": "Sample message",
           "confirm": "Send ({{count}})",
           "sending": "Sending…",
           "sendError": "Sending failed.",
+          "nobody": "Nobody to notify.",
           "done_one": "{{count}} reminder sent.",
           "done_other": "{{count}} reminders sent.",
           "close": "Done",
@@ -1237,7 +1245,7 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
-      "partial": "Check-out booked. Check-in still pending."
+      "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
     }
   },
   "unit": {
@@ -1284,6 +1292,7 @@
     "negative": "Quantity must not be negative",
     "zero": "Quantity must not be 0",
     "notWhole": "Whole pieces only",
+    "aboveRequested": "At most {{max}}",
     "tooManyDecimals": "At most 3 decimal places"
   }
 }

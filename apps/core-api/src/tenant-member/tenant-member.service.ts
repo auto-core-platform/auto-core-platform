@@ -36,10 +36,12 @@ import {
   assignInviteSites,
   replaceMemberSites,
 } from './tenant-member.sites.js';
+import { assertSiteRemovalAllowed } from '../site/site-removal.guard.js';
 import { mapTenantMember } from './tenant-member.mapper.js';
 import {
   invitationRoleLabel,
   TenantInvitationService,
+  type InvitationContext,
   type InvitationDelivery,
 } from './tenant-member.invitation.js';
 import {
@@ -73,6 +75,7 @@ import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncMemberShadowFromLegacy } from '../permissions/shadow-roles.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 type MembershipGuardClient = Pick<
   Prisma.TransactionClient,
@@ -145,7 +148,7 @@ export class TenantMemberService {
       this.systemPrisma.tenantMember.findMany({
         where,
         include: { user: true },
-        orderBy: [{ createdAt: 'asc' }],
+        orderBy: withIdTieBreak([{ createdAt: 'asc' }]),
         skip,
         take: limit,
       }),
@@ -198,14 +201,58 @@ export class TenantMemberService {
     caller: AuthenticatedUser,
   ) {
     const actor = platformMembershipAuditActor(caller, tenantId);
-    return this.inviteIntoTenant(tenantId, dto, actor, caller.email ?? null);
+    const inviterEmail = caller.email ?? null;
+    const result = await this.inviteIntoTenant(
+      tenantId,
+      dto,
+      actor,
+      inviterEmail,
+    );
+    if (result.invitationStatus !== 'ACCEPTED') return result;
+    // AUT-3223: no invitation link for an existing account, so tell the person where they now have access.
+    const context = await this.buildInvitationContext({
+      tenantId,
+      email: result.email,
+      role: result.role,
+      inviterEmail,
+      idempotencyKey: `tenant-access:${result.id}:${randomUUID()}`,
+    });
+    return {
+      ...result,
+      emailSent: await this.invitations.notifyExistingAccount(context),
+    };
+  }
+
+  /** Platform resend of an open invitation; the role stays as it is. Callers must authorise the caller. */
+  async resendInviteAsPlatformAdmin(
+    tenantId: string,
+    id: string,
+    caller: AuthenticatedUser,
+  ) {
+    return this.resendInvitation(tenantId, id, caller.email ?? null);
+  }
+
+  /** Sign-in status per Firebase uid, for member lists outside this service. */
+  resolveMemberInvitationStatuses(firebaseUids: ReadonlyArray<string | null>) {
+    return resolveInvitationStatuses(this.getFirebaseAuth(), firebaseUids);
   }
 
   /** Sends the invitation again while the member has not signed in yet. */
   async resendInvite(id: string) {
     this.assertTenantAdminAccess();
 
-    const tenantId = this.tenantContext.getRequiredTenantId();
+    return this.resendInvitation(
+      this.tenantContext.getRequiredTenantId(),
+      id,
+      this.tenantContext.getAuthenticatedUser()?.email ?? null,
+    );
+  }
+
+  private async resendInvitation(
+    tenantId: string,
+    id: string,
+    inviterEmail: string | null,
+  ) {
     const membership = await this.findMembershipOrThrow(id, tenantId);
     const firebaseUid = membership.user.firebaseUid;
     const status = firebaseUid
@@ -223,7 +270,7 @@ export class TenantMemberService {
       userId: membership.user_id,
       email: membership.user.email,
       role: membership.role,
-      inviterEmail: this.tenantContext.getAuthenticatedUser()?.email ?? null,
+      inviterEmail,
       idempotencyKey: `tenant-invite:${membership.id}:${randomUUID()}`,
     });
     return { ...mapTenantMember(membership, 'INVITED'), ...delivery };
@@ -241,6 +288,28 @@ export class TenantMemberService {
     }
   }
 
+  private async buildInvitationContext(input: {
+    tenantId: string;
+    email: string;
+    role: string;
+    inviterEmail: string | null;
+    idempotencyKey: string;
+  }): Promise<InvitationContext> {
+    const tenant = await this.systemPrisma.tenant.findFirst({
+      where: { id: input.tenantId },
+      select: { name: true, default_locale: true },
+    });
+    const language = tenant?.default_locale ?? 'de';
+    return {
+      email: input.email,
+      tenantName: tenant?.name ?? '',
+      inviterLabel: input.inviterEmail ?? tenant?.name ?? '',
+      roleLabel: invitationRoleLabel(input.role, language),
+      language,
+      idempotencyKey: input.idempotencyKey,
+    };
+  }
+
   private async deliverInvitation(input: {
     tenantId: string;
     userId: string;
@@ -249,19 +318,10 @@ export class TenantMemberService {
     inviterEmail: string | null;
     idempotencyKey: string;
   }): Promise<InvitationDelivery> {
-    const tenant = await this.systemPrisma.tenant.findFirst({
-      where: { id: input.tenantId },
-      select: { name: true, default_locale: true },
-    });
-    const language = tenant?.default_locale ?? 'de';
-    const delivery = await this.invitations.deliver(this.getFirebaseAuth(), {
-      email: input.email,
-      tenantName: tenant?.name ?? '',
-      inviterLabel: input.inviterEmail ?? tenant?.name ?? '',
-      roleLabel: invitationRoleLabel(input.role, language),
-      language,
-      idempotencyKey: input.idempotencyKey,
-    });
+    const delivery = await this.invitations.deliver(
+      this.getFirebaseAuth(),
+      await this.buildInvitationContext(input),
+    );
     // The link sets the account's password. An account that also belongs to other tenants must not
     // hand that credential to this tenant's admin; they only get the e-mail.
     const otherTenants = await this.systemPrisma.tenantMember.count({
@@ -412,6 +472,13 @@ export class TenantMemberService {
         tenantId,
         userId,
         siteIds: dto.siteIds,
+        beforeRemove: (removedSiteIds) =>
+          assertSiteRemovalAllowed(tx, {
+            tenantId,
+            userId,
+            caller: this.getCaller(),
+            removedSiteIds,
+          }),
       });
       if (outcome.changed) {
         await advanceScopeEpoch(tx, { kind: 'member', tenantId, userId });

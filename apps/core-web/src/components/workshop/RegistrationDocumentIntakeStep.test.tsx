@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as customersApi from '@/api/customers'
+import { toast } from 'sonner'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { deWorkshop } from '@/test/de-workshop'
 
@@ -119,5 +120,28 @@ describe('RegistrationDocumentIntakeStep', () => {
       data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
     })
     expect(screen.queryByTestId('intake-blocked-reason')).not.toBeInTheDocument()
+  })
+
+  it.each(['', '999'])('asks for the fuel level instead of sending a made-up one (AUT-3920, typed "%s")', async (fuelLevel) => {
+    const openIntake = { ...appliedIntake, appliedWorkshopOrderId: null }
+    ;(workshopApi.useRegistrationIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: openIntake })
+    render(<RegistrationDocumentIntakeStep odometer="12000" fuelLevel={fuelLevel} notes="" onOrderCreated={onOrderCreated} />)
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.registrationReview.startCheckIn }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.registrationIntake.toastFuelRequired))
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('sends exactly the typed fuel level, also 0 (AUT-3920)', async () => {
+    const openIntake = { ...appliedIntake, appliedWorkshopOrderId: null }
+    ;(workshopApi.useRegistrationIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: openIntake })
+    createOrder.mockResolvedValue({ workshopOrderId: 'order-2' })
+    render(<RegistrationDocumentIntakeStep odometer="12000" fuelLevel="0" notes="" onOrderCreated={onOrderCreated} />)
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.registrationReview.startCheckIn }))
+
+    await waitFor(() => expect(onOrderCreated).toHaveBeenCalledWith('order-2'))
+    expect(createOrder).toHaveBeenCalledWith({ id: 'intake-1', odometer: 12000, fuelLevel: 0, notes: undefined })
   })
 })

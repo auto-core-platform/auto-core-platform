@@ -37,9 +37,19 @@ describe('purchase invoice payment helpers', () => {
   });
 
   it('replaces the payment rows by the summary in list rows', () => {
-    const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments });
+    const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments, lines: [] });
     expect(row).not.toHaveProperty('payments');
+    expect(row).not.toHaveProperty('lines');
     expect(row.open_amount).toBe('48.00');
+  });
+
+  it('derives net from the per line rounded amounts and VAT as the rest of the total (AUT-2771)', () => {
+    const lines = [
+      { quantity: '3', unit_price: '0.335' },
+      { quantity: '2', unit_price: '10.00' },
+    ];
+    const row = toListRowWithPaymentSummary({ total_amount: '25.21', payments: [], lines });
+    expect(row).toMatchObject({ net_amount: '21.01', tax_amount: '4.20' });
   });
 
   it('uses the UTC calendar day of the clock when no date is given', () => {

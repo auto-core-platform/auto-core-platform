@@ -16,11 +16,11 @@ export type MasterDraft = {
   sortOrder: string
 }
 
-export type EmployeeSection = 'master' | 'schedule' | 'leave'
+export type EmployeeSection = 'master' | 'productivity' | 'schedule' | 'leave'
 
 export type DirtySections = Record<EmployeeSection, boolean>
 
-export const CLEAN_SECTIONS: DirtySections = { master: false, schedule: false, leave: false }
+export const CLEAN_SECTIONS: DirtySections = { master: false, productivity: false, schedule: false, leave: false }
 
 export function masterDraftFromEmployee(employee: Employee): MasterDraft {
   return {

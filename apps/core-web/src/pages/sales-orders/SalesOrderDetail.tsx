@@ -30,6 +30,7 @@ import {
 } from './SalesOrderLinesEditor'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
@@ -69,6 +70,9 @@ export function SalesOrderHeaderActions({
     )
   }
 
+  // The invoice draft stays possible; issuing it is what the block refuses (AUT-3361).
+  const blocked = isCustomerBlocked(order.customer.block_level)
+
   return (
     <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
@@ -82,7 +86,13 @@ export function SalesOrderHeaderActions({
       className="gap-2 max-sm:min-h-11"
       disabled={pending}
       aria-busy={pending}
+      aria-describedby={blocked ? 'create-invoice-block-hint' : undefined}
     />
+    {blocked ? (
+      <p id="create-invoice-block-hint" className="text-xs text-destructive" data-testid="create-invoice-block-hint">
+        {t('orders.detail.createInvoiceBlocked')}
+      </p>
+    ) : null}
     {isSalesOrderInvoiceBlockedByNoItems(order) ? (
       <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
         {t('orders.detail.createInvoiceNoItems')}
@@ -251,7 +261,7 @@ export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
+  const { data: order, isLoading } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,

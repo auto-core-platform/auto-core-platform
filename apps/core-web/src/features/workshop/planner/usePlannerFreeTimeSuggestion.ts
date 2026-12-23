@@ -31,13 +31,13 @@ function slotOnDay(result: FreeSlotsResult, date: string) {
  * only while the advisor has neither typed a time nor picked another bay. Without a free time the fields stay empty.
  */
 export function usePlannerFreeTimeSuggestion({ open, prefill, bayId, startAt, endAt, setStartAt, setEndAt }: Suggestion) {
-  const date = open ? prefill?.suggestDate : undefined
+  // Only while the link's bay is the chosen one: a bay of another site (AUT-3823) is never looked up.
+  const date = open && bayId === prefill?.bayId ? prefill?.suggestDate : undefined
   const { data, isFetching } = useWorkshopFreeSlots(
-    date ? { durationMinutes: SUGGESTED_MINUTES, fromDate: date, bayId: prefill?.bayId } : null,
+    date ? { durationMinutes: SUGGESTED_MINUTES, fromDate: date, bayId } : null,
   )
   const handled = useRef<PlannerCreatePrefill | null>(null)
-  // `bayId` is still empty in the commit that applies the prefill: wait for it.
-  const answer = isFetching || !bayId ? undefined : data
+  const answer = isFetching ? undefined : data
 
   useEffect(() => {
     if (!date || !answer || handled.current === prefill) return

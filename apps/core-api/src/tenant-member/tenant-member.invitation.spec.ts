@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Auth } from 'firebase-admin/auth';
 import type { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
 import { EmailProviderError } from '../notifications/email/email-provider.js';
@@ -72,6 +73,32 @@ describe('TenantInvitationService', () => {
 
     expect(result.emailSent).toBe(false);
     expect(result.inviteLink).toBe('https://auth/reset?x=1');
+  });
+
+  it('tells an existing account about the access without a password link', async () => {
+    expect(await service.notifyExistingAccount(ctx)).toBe(true);
+
+    expect(auth.generatePasswordResetLink).not.toHaveBeenCalled();
+    expect(fake.sent[0]?.message.subject).toBe('Zugang zu Autohaus Muster');
+    expect(fake.sent[0]?.message.text).toContain('bestehenden Konto');
+    expect(fake.sent[0]?.message.text).not.toContain('https://');
+  });
+
+  it('keeps the link out of the log when a provider error repeats it', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    fake.failNext(
+      new EmailProviderError(
+        'permanent',
+        'BOOM',
+        'rejected: https://auth/reset?x=1',
+      ),
+    );
+
+    await service.deliver(auth, ctx);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain('https://auth');
+    warn.mockRestore();
   });
 
   it('returns no link and no e-mail when Firebase cannot create the link', async () => {

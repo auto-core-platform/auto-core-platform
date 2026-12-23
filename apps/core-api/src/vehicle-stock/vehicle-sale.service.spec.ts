@@ -709,7 +709,8 @@ describe('VehicleSaleService', () => {
     expect(prisma.vehicleLedgerEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          posting_date: { gte: stockReceivedAt },
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
           vehicle: { is: { tenant_id: tenantId, site_id: 'site-1' } },
         }),
       }),

@@ -47,7 +47,12 @@ function mockList(bills: PurchaseInvoice[]) {
 
 function Location() {
   const location = useLocation()
-  return <div data-testid='location'>{location.pathname + location.search}</div>
+  return (
+    <>
+      <div data-testid='location'>{location.pathname + location.search}</div>
+      <div data-testid='location-state'>{JSON.stringify(location.state)}</div>
+    </>
+  )
 }
 
 function renderPage(initial = '/finance/payables') {
@@ -125,5 +130,17 @@ describe('PayablesPage (AUT-2587)', () => {
     renderPage()
     fireEvent.click(screen.getByText('ER-100'))
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
+  })
+
+  it('WHEN a row of page 2 is clicked THEN the bill carries filter, search, page and list order (AUT-2769)', () => {
+    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })])
+    renderPage('/finance/payables?filter_due=skonto&search=ER&page=2')
+    fireEvent.click(screen.getByText('ER-100'))
+    const { listOrigin } = JSON.parse(screen.getByTestId('location-state').textContent!)
+    expect(listOrigin.path).toBe('/finance/payables')
+    expect(Object.fromEntries(new URLSearchParams(listOrigin.search))).toMatchObject({
+      filter_due: 'skonto', search: 'ER', page: '2',
+    })
+    expect(listOrigin.ids).toEqual(['bill-1', 'bill-2'])
   })
 })

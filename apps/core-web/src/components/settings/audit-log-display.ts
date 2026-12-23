@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDateTime } from '@/lib/format'
 import type { AuditLog } from '@/api/audit'
 
 type AuditT = TFunction<'enums'>
@@ -81,8 +81,25 @@ export function buildAuditDiffRows(log: Pick<AuditLog, 'diff' | 'before' | 'afte
   return { rows, technical }
 }
 
-export function formatAuditValue(t: AuditT, value: unknown): string {
+/** Where a value comes from, for the fields that are stored as codes, timestamps or lists. */
+export type AuditValueContext = { entityType: string; field: string; timezone: string }
+
+/** AUT-3871: the answer to extra work is the proof of consent, so it reads as text and not as stored data. */
+function formatExtraWorkValue(t: AuditT, value: unknown, { entityType, field, timezone }: AuditValueContext): string | null {
+  if (entityType !== 'WorkshopOrder') return null
+  if (field === 'extra_work_answer' || field === 'channel') {
+    return t(`auditValueByField.${field}.${String(value)}`, { defaultValue: String(value) })
+  }
+  if (field === 'agreed_at') return formatAuditTimestamp(String(value), timezone)
+  if (field === 'amount_gross' || field === 'total_gross') return formatCurrency(Number(value))
+  if (field === 'removed_lines' && Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—'
+  return null
+}
+
+export function formatAuditValue(t: AuditT, value: unknown, context?: AuditValueContext): string {
   if (value === null || value === undefined || value === '') return '—'
+  const readable = context ? formatExtraWorkValue(t, value, context) : null
+  if (readable !== null) return readable
   if (value === true) return t('auditValue.yes')
   if (value === false) return t('auditValue.no')
   if (typeof value === 'object') return JSON.stringify(value)
@@ -100,7 +117,7 @@ export function useAuditLabels() {
     () => ({
       field: (field: string, entityType?: string) => auditFieldLabel(t, field, entityType),
       actorType: (actorType: string) => auditActorTypeLabel(t, actorType),
-      value: (value: unknown) => formatAuditValue(t, value),
+      value: (value: unknown, context?: AuditValueContext) => formatAuditValue(t, value, context),
     }),
     [t],
   )

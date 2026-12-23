@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import {
   useRemoveVehicleSaleTradeIn,
   useUpsertVehicleSaleTradeIn,
@@ -25,6 +26,7 @@ import {
   type TradeInDraft,
   type TradeInField,
 } from '@/lib/vehicle-sale-trade-in'
+import { tradeInUnsaved, type TradeInUnsaved } from './trade-in-unsaved'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 const VALIDATION_MESSAGE_ID = 'trade-in-validation-message'
@@ -34,6 +36,8 @@ export type VehicleSaleTradeInHandle = {
    * is incomplete or the save fails, so the sale is not invoiced without a trade-in the user has entered.
    */
   flush: () => Promise<void>
+  /** What is on the form but not stored: the page asks or saves before it is left. */
+  unsaved: () => TradeInUnsaved
 }
 
 /** Runs tasks one after another. A failed task does not block the tasks queued after it. */
@@ -45,6 +49,8 @@ function runInOrder<T>(queue: { current: Promise<void> }, task: () => Promise<T>
   )
   return run
 }
+
+type TradeInSnapshot = { saleId: string; input: VehicleSaleTradeInInput; serialized: string; draft: string }
 
 export type TradeInSummary = { make: string; model: string; purchase_price: number }
 
@@ -79,6 +85,10 @@ export function VehicleSaleTradeInSection({
   // Hydrate from the server once per trade-in, so autosave responses never overwrite typing.
   const hydratedPurchaseId = useRef<string | null | undefined>(undefined)
   const lastSavedSerialized = useRef<string | null>(null)
+  // The form as last loaded or saved, and the last refused save: they tell an open edit from a stored one.
+  const savedDraft = useRef(JSON.stringify(draft))
+  const lastFailedSerialized = useRef<string | null>(null)
+  const savingCount = useRef(0)
   const saveTimer = useRef<number | null>(null)
   // Saves and removals share this queue, so an autosave, a finalize flush and a removal never interleave.
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
@@ -93,6 +103,7 @@ export function VehicleSaleTradeInSection({
     hydratedPurchaseId.current = purchaseId
     const hydrated = tradeInDraftFromPurchase(purchase)
     setDraft(hydrated)
+    savedDraft.current = JSON.stringify(hydrated)
     // A stored trade-in is already saved: seeding the last-saved value stops autosave from rewriting it on open.
     const stored = buildTradeInInput(hydrated, salePrice)
     lastSavedSerialized.current = stored.status === 'valid' ? JSON.stringify(stored.input) : null
@@ -111,20 +122,26 @@ export function VehicleSaleTradeInSection({
     )
   }, [currentMake, currentModel, currentAllowance, onCurrentChange])
 
-  const saveTradeIn = (snapshot: { saleId: string; input: VehicleSaleTradeInInput; serialized: string }) =>
-    runInOrder(saveQueue, async () => {
+  const saveTradeIn = (snapshot: TradeInSnapshot) => {
+    savingCount.current += 1
+    return runInOrder(saveQueue, async () => {
       if (snapshot.serialized === lastSavedSerialized.current) return
       setSaveStatus('saving')
       try {
         const sale = await upsertTradeIn({ id: snapshot.saleId, data: takeover.payload(snapshot.input) })
         hydratedPurchaseId.current = sale.trade_in_purchase?.id ?? null
         lastSavedSerialized.current = snapshot.serialized
+        savedDraft.current = snapshot.draft
         setSaveStatus('saved')
       } catch (error) {
+        lastFailedSerialized.current = snapshot.serialized
         setSaveStatus(takeover.capture(error, snapshot.input) ? 'idle' : 'error')
         throw error
       }
+    }).finally(() => {
+      savingCount.current -= 1
     })
+  }
 
   const reportSaveError = (error: unknown) => {
     // A refusal that asks for confirmation shows the dialog instead.
@@ -133,14 +150,15 @@ export function VehicleSaleTradeInSection({
 
   const confirmTakeover = () => {
     const input = takeover.confirm()
-    if (input) saveTradeIn({ saleId, input, serialized: JSON.stringify(input) }).catch(reportSaveError)
+    if (!input) return
+    saveTradeIn({ saleId, input, serialized: JSON.stringify(input), draft: JSON.stringify(draft) }).catch(reportSaveError)
   }
 
   useEffect(() => {
     if (!canEdit || result.status !== 'valid') return
     const serialized = JSON.stringify(result.input)
     if (serialized === lastSavedSerialized.current) return
-    const snapshot = { saleId, input: result.input, serialized }
+    const snapshot = { saleId, input: result.input, serialized, draft: JSON.stringify(draft) }
     const handle = window.setTimeout(() => {
       saveTimer.current = null
       saveTradeIn(snapshot).catch(reportSaveError)
@@ -173,14 +191,27 @@ export function VehicleSaleTradeInSection({
         }
         return
       }
+      // Nothing to send, but a running save must finish first: the leave guard retries until none is left.
+      if (result.status !== 'valid') await saveQueue.current
       if (result.status === 'invalid') throw new Error(result.message)
       if (result.status === 'empty') {
         // A blank form with a stored trade-in would still be netted on the invoice, so stop instead.
         if (purchase) throw new Error(t('sale.tradeIn.storedIncomplete'))
         return
       }
-      await saveTradeIn({ saleId, input: result.input, serialized: JSON.stringify(result.input) })
+      const serialized = JSON.stringify(result.input)
+      await saveTradeIn({ saleId, input: result.input, serialized, draft: JSON.stringify(draft) })
     },
+    unsaved: () =>
+      tradeInUnsaved({
+        input: result.status === 'valid' ? JSON.stringify(result.input) : null,
+        lastSaved: lastSavedSerialized.current,
+        formChanged: JSON.stringify(draft) !== savedDraft.current,
+        canEdit,
+        editable: editable && saleId !== '',
+        busy: savingCount.current > 0 || pendingRemoval.current !== null,
+        lastFailed: lastFailedSerialized.current,
+      }),
   }))
 
   const handleRemoveTradeIn = async () => {
@@ -192,6 +223,7 @@ export function VehicleSaleTradeInSection({
     const removal = runInOrder(saveQueue, () => removeTradeIn(saleId)).then(() => {
       hydratedPurchaseId.current = null
       lastSavedSerialized.current = null
+      savedDraft.current = JSON.stringify(EMPTY_TRADE_IN_DRAFT)
       setDraft(EMPTY_TRADE_IN_DRAFT)
       setSaveStatus('idle')
       toast.success(t('sale.tradeIn.removed'))
@@ -210,6 +242,9 @@ export function VehicleSaleTradeInSection({
 
   const handleFieldChange = (field: keyof TradeInDraft) => (event: ChangeEvent<HTMLInputElement>) =>
     setDraft((current) => ({ ...current, [field]: event.target.value }))
+
+  const handleNumberChange = (field: keyof TradeInDraft) => (value: string) =>
+    setDraft((current) => ({ ...current, [field]: value }))
 
   const validationMessage = result.status === 'invalid' ? result.message : null
   const invalidField = result.status === 'invalid' ? result.field : null
@@ -240,14 +275,12 @@ export function VehicleSaleTradeInSection({
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.allowanceLabel')}</span>
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
+          <NumberField
+            kind="amount"
             disabled={!canEdit}
             {...fieldErrorProps('allowance')}
             value={draft.allowance}
-            onChange={handleFieldChange('allowance')}
+            onValueChange={handleNumberChange('allowance')}
           />
         </label>
         <label className="space-y-1 text-sm">
@@ -264,17 +297,16 @@ export function VehicleSaleTradeInSection({
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.year')}</span>
-          <Input type="number" disabled={!canEdit} {...fieldErrorProps('year')} value={draft.year} onChange={handleFieldChange('year')} />
+          <NumberField kind="year" disabled={!canEdit} {...fieldErrorProps('year')} value={draft.year} onValueChange={handleNumberChange('year')} />
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.mileage')}</span>
-          <Input
-            type="number"
-            min={0}
+          <NumberField
+            kind="integer"
             disabled={!canEdit}
             {...fieldErrorProps('mileage')}
             value={draft.mileage}
-            onChange={handleFieldChange('mileage')}
+            onValueChange={handleNumberChange('mileage')}
           />
         </label>
         <label className="space-y-1 text-sm">

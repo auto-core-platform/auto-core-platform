@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type PlatformTenantInvite,
   type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
@@ -27,6 +28,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { announceInvite } from '@/components/platform/platform-invite-text'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -170,6 +172,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [createSlugTaken, setCreateSlugTaken] = React.useState<SlugTaken | null>(null)
   const [editSlugTaken, setEditSlugTaken] = React.useState<SlugTaken | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  const [inviteResult, setInviteResult] = React.useState<PlatformTenantInvite | null>(null)
 
   const detailTenant = resolveDetailTenant(loadedTenants, selectedTenant)
 
@@ -243,9 +246,10 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const inviteFirstAdmin = async (tenantId: string, email: string) => {
     try {
-      await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
+      const invite = await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
       toast.success(t('tenants.toast.created'))
-      toast.success(t('tenants.toast.invited'))
+      announceInvite(invite, t)
+      setInviteResult(invite)
     } catch {
       // One toast names both facts: tenant exists, invitation failed (AUT-2384).
       toast.error(t('tenants.toast.createdInviteFailed', { email }))
@@ -389,7 +393,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         open={sheetOpen}
         onOpenChange={(open) => {
           setSheetOpen(open)
-          if (!open) setEditSlugTaken(null)
+          if (open) return
+          setEditSlugTaken(null)
+          setInviteResult(null)
         }}
       >
         <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
@@ -452,7 +458,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           ) : null}
           {detailTenant ? (
             <>
-              <PlatformTenantPeopleSections tenant={detailTenant} />
+              <PlatformTenantPeopleSections
+                tenant={detailTenant}
+                inviteResult={inviteResult}
+                onInviteResult={setInviteResult}
+              />
               <TenantFeaturesSection
                 tenant={detailTenant}
                 isPending={updateMutation.isPending}

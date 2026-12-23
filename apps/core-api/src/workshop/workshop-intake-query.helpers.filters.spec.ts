@@ -244,3 +244,52 @@ describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
     });
   });
 });
+
+describe('exact order number in any status (AUT-4021)', () => {
+  const narrowed = {
+    search: ' WO-2026-0065 ',
+    statuses: 'SCHEDULED,INTAKE,IN_PROGRESS',
+    waitingTasks: 'true',
+  };
+
+  it('keeps the filtered matches and adds the exact number inside tenant, site and customer scope', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      ...narrowed,
+      customerId: 'c1',
+      matchExactNumber: 'true',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      customer_id: 'c1',
+    });
+    expect(where.OR).toEqual([
+      expect.objectContaining({
+        status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+      }),
+      { order_number: { in: ['WO-2026-0065'], mode: 'insensitive' } },
+    ]);
+    expect(where).not.toHaveProperty('status');
+    expect(where).not.toHaveProperty('tasks');
+  });
+
+  it.each([{}, { matchExactNumber: 'true', search: '  ' }])(
+    'keeps the status restriction without the opt-in or without a search (%j)',
+    (extra) => {
+      const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+        ...narrowed,
+        matchExactNumber: undefined,
+        ...extra,
+      });
+      expect(where.status).toEqual({
+        in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'],
+      });
+    },
+  );
+
+  it('resets the cursor chain when the exact match is switched on', () => {
+    expect(
+      workshopOrderListFilterContext({ matchExactNumber: 'true' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+});

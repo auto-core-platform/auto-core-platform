@@ -50,6 +50,14 @@ export function cellToText(value: unknown): string {
   return String(value)
 }
 
+/**
+ * A decimal string or number from the API ("-500.00") as Excel (de-AT) calculates with it ("-500,00"):
+ * decimal comma, no thousands separator, no unit. For numeric cells only, never for texts.
+ */
+export function csvDecimal(value: string | number | null | undefined): string {
+  return cellToText(value).replace('.', ',')
+}
+
 export function serializeCsv(rows: readonly (readonly unknown[])[], separator = CSV_DEFAULT_SEPARATOR): string {
   return rows
     .map((row) => row.map((cell) => escapeCsvField(cellToText(cell), separator)).join(separator))

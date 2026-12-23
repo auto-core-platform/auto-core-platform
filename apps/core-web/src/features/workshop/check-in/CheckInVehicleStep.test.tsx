@@ -1,0 +1,47 @@
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import { CheckInVehicleStep } from './CheckInVehicleStep'
+import type { CheckInDraftSnapshot } from './check-in-draft'
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
+vi.mock('@/api/workshop', () => ({ useLastKnownOdometer: () => ({ data: undefined, isLoading: false }) }))
+vi.mock('./WorkshopCheckInInspectionChecklist', () => ({ WorkshopCheckInInspectionChecklist: () => null }))
+
+afterEach(cleanup)
+
+const initial: CheckInDraftSnapshot = {
+  odometer: null,
+  fuel_level: 50,
+  items_left: '',
+  key_count: 0,
+  warning_lights: [],
+  condition: { tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+  damage_markers: [],
+}
+
+describe('CheckInVehicleStep km (AUT-3903)', () => {
+  it('hands "125.000" to the draft as 125000', () => {
+    const saved = vi.fn()
+    function Harness() {
+      const [draft, setDraft] = useState(initial)
+      return (
+        <CheckInVehicleStep
+          orderId="order-1"
+          vehicleId="vehicle-1"
+          draft={draft}
+          readOnly={false}
+          showChecklistErrors={false}
+          onPatch={(patch) => { saved(patch.odometer); setDraft((current) => ({ ...current, ...patch })) }}
+          onPatchCondition={() => {}}
+          onOdometerPendingChange={() => {}}
+        />
+      )
+    }
+    render(<Harness />)
+    fireEvent.change(document.getElementById('check-in-odometer') as HTMLInputElement, { target: { value: '125.000' } })
+    expect(saved).toHaveBeenLastCalledWith(125000)
+  })
+})
