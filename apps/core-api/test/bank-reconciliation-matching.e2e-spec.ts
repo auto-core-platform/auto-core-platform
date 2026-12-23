@@ -1435,7 +1435,7 @@ describe('Bank reconciliation matching (e2e)', () => {
       ).toEqual(['RE-2026-7011:CANCELLED', 'RE-2026-7012:PAID']);
     });
 
-    it('does not reveal an invoice of a site the admin cannot access', async () => {
+    it('names an invoice of an inaccessible site by number only (AUT-2923)', async () => {
       const hidden = await fixture.invoice('RE-2026-7021', 80);
       const { tenant_id } = fixture.ownership;
       const site = await prisma.site.create({
@@ -1450,9 +1450,18 @@ describe('Bank reconciliation matching (e2e)', () => {
         where: { id: hidden.id },
         data: { site_id: site.id, status: 'PAID' },
       });
-      const transfer = await fixture.transfer('RE-2026-7021');
+      // RE-2026-7029 does not exist: it stays silent, unlike the inaccessible one.
+      const transfer = await fixture.transfer('RE-2026-7021 RE-2026-7029');
       const { body } = await listSuggestions(transfer.id).expect(200);
-      expect(body.referencedInvoices).toEqual([]);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: null,
+          invoiceNumber: 'RE-2026-7021',
+          reason: 'NO_SITE_ACCESS',
+          creditNoteNumbers: [],
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toContain(hidden.id);
     });
 
     it('finds a custom number format and ignores the same number in another tenant', async () => {

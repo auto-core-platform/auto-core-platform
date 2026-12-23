@@ -1313,7 +1313,8 @@
         "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
         "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
         "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
-        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
+        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung.",
+        "NO_SITE_ACCESS": "{{number}}: Standort ohne Zugriff. Bitte zuordnen lassen."
       }
     },
     "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",

@@ -13,8 +13,12 @@ const transfer = (reference: string | null) =>
     reference_text: reference,
   }) as unknown as BankTransaction;
 
-function dbReturning(rows: unknown[]) {
-  const findMany = jest.fn().mockResolvedValue(rows);
+function dbReturning(rows: unknown[], hidden: unknown[] = []) {
+  // First query: permitted sites. Second: the number-only lookup of other sites.
+  const findMany = jest
+    .fn()
+    .mockResolvedValueOnce(rows)
+    .mockResolvedValueOnce(hidden);
   return { db: { invoice: { findMany } } as never, findMany };
 }
 
@@ -75,6 +79,36 @@ describe('loadReferencedInvoices', () => {
       tenant_id: 't1',
       site_id: { in: ['s1'] },
       invoice_number: { in: ['RE-2026-0009'] },
+    });
+  });
+
+  it('names an invoice of an inaccessible site by number only', async () => {
+    const { db, findMany } = dbReturning(
+      [],
+      [{ invoice_number: 'RE-2026-0009' }],
+    );
+    expect(await loadReferencedInvoices(db, scope('RE-2026-0009'))).toEqual([
+      {
+        invoiceId: null,
+        invoiceNumber: 'RE-2026-0009',
+        reason: 'NO_SITE_ACCESS',
+        creditNoteNumbers: [],
+      },
+    ]);
+    expect(findMany.mock.calls[1][0]).toEqual({
+      where: {
+        tenant_id: 't1',
+        site_id: { not: null, notIn: ['s1'] },
+        invoice_number: { in: ['RE-2026-0009'] },
+        payments: {
+          none: {
+            tenant_id: 't1',
+            bank_transaction_id: 'bt1',
+            status: 'SETTLED',
+          },
+        },
+      },
+      select: { invoice_number: true },
     });
   });
 

@@ -15584,11 +15584,14 @@ export interface components {
             transferDate: string | null;
         };
         BankReferencedInvoiceDto: {
-            /** Format: uuid */
-            invoiceId: string;
+            /**
+             * Format: uuid
+             * @description Null for NO_SITE_ACCESS: nothing but the number is disclosed.
+             */
+            invoiceId: string | null;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
         BankSuggestionsDto: {
