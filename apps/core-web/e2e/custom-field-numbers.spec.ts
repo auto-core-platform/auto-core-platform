@@ -3,6 +3,8 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCustomer } from './utils/mock-factories'
+import { openContactMore } from './utils/open-contact-more';
+import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 
 /** AUT-3526: German numbers in custom NUMBER fields are saved with their value and shown in German format. */
 const definition = {
@@ -43,6 +45,10 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 async function mockCustomerFile(page: Page, initial?: number) {
   let stored: unknown = initial
   const saved: unknown[] = []
+  // The contact card sits below the tabs on phones (AUT-2837): a late history error there would move it mid-click.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/cust-1\/activity/), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } } }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), async (route) => {
     if (route.request().method() === 'PATCH') {
       stored = route.request().postDataJSON().custom_fields.laenge
@@ -67,6 +73,7 @@ test.describe('Custom number fields (AUT-3526)', () => {
     const problems = await setup(page)
     const saved = await mockCustomerFile(page)
     await page.goto('/customers/cust-1')
+    await openContactMore(page);
     const section = page.getByTestId('custom-fields-section-customer')
     const input = section.getByRole('textbox', { name: 'Länge' })
     const edit = async (current: string, typed: string) => {
@@ -102,6 +109,7 @@ test.describe('Custom number fields (AUT-3526)', () => {
     const problems = await setup(page, 'en')
     const saved = await mockCustomerFile(page, 12.5)
     await page.goto('/customers/cust-1')
+    await openContactMore(page, enCustomers.detail.contactMore);
     const section = page.getByTestId('custom-fields-section-customer')
     await section.getByRole('button', { name: '12.5', exact: true }).click()
     const input = section.getByRole('textbox', { name: 'Länge' })

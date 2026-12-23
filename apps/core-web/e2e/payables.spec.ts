@@ -1,6 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { readFileSync } from 'node:fs'
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
@@ -252,3 +254,105 @@ test('Cmd+K "Verbindlichkeiten" opens the page', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { level: 1, name: t.title })).toBeVisible()
   await attach(testInfo, 'payables-cmdk-de-1280', page)
 })
+
+/** A posted bill of 3000 with 2 % Skonto ending `offset` days from today; the amount is the server's. */
+function skontoBill(number: string, offset: number) {
+  return {
+    ...createMockPurchaseBill({ id: `pay-${number}`, vendor_invoice_number: number, vendor, vendor_id: vendor.id, status: 'POSTED', due_date: viennaDay(30), skonto_deadline: viennaDay(offset) }),
+    skonto_percent: '2.00',
+    skonto_amount: offset < 0 ? null : '60.00',
+    total_amount: '3000.00',
+    paid_amount: '0.00',
+    open_amount: '3000.00',
+  }
+}
+
+// Default order (by due date) is deliberately not the deadline order; 8 old bills push the list onto a second page.
+const DEADLINES = [
+  skontoBill('ER-IN-8', 8),
+  ...Array.from({ length: 8 }, (_, index) => skontoBill(`ER-OLD-${index + 1}`, -(index + 10))),
+  skontoBill('ER-YESTERDAY', -1),
+  skontoBill('ER-IN-7', 7),
+  skontoBill('ER-TODAY', 0),
+]
+
+/** The server's order for `sortBy=skonto_deadline`: running deadlines first (closest first when ascending), then expired. */
+function serverSkontoSort(all: typeof DEADLINES, params: URLSearchParams) {
+  if (params.get('sortBy') !== 'skonto_deadline') return all
+  const today = viennaDay(0)
+  const direction = params.get('order') === 'desc' ? -1 : 1
+  const byDay = (sign: number) => (a: (typeof all)[number], b: (typeof all)[number]) => sign * String(a.skonto_deadline).localeCompare(String(b.skonto_deadline))
+  const running = all.filter((row) => String(row.skonto_deadline) >= today).sort(byDay(direction))
+  const expired = all.filter((row) => String(row.skonto_deadline) < today).sort(byDay(-direction))
+  return [...running, ...expired]
+}
+
+const germanDay = (offset: number) => viennaDay(offset).split('-').reverse().join('.')
+
+for (const width of [375, 1280]) {
+  test.describe(`Skonto at stake (AUT-2766) at ${width}px`, () => {
+    test.use({ viewport: { width, height: 812 } })
+
+    async function openSorted(page: Page) {
+      await mockPage(page)
+      // The pointer may rest on a row after the sort click, which prefetches that bill.
+      await page.route('**/api/purchase-invoices/pay-*', (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DEADLINES[0]) }),
+      )
+      const requests = await mockCursorList(page, { path: '/api/purchase-invoices', rows: DEADLINES, filterRows: serverSkontoSort })
+      await new AutoCorePage(page, t.title).navigate('/finance/payables')
+      const sort = width < 768 ? page.getByTestId('payables-sort-skonto') : page.getByRole('button', { name: t.columns.skontoDeadline, exact: true })
+      await sort.click()
+      await expect(rowLocator(page, width).first()).toContainText('ER-TODAY')
+      return requests
+    }
+
+    test('sorting by deadline shows running first with rate and amount, expired grey and named, across pages', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests = await openSorted(page)
+      const rows = rowLocator(page, width)
+      for (const [index, number] of ['ER-TODAY', 'ER-IN-7', 'ER-IN-8', 'ER-YESTERDAY'].entries()) {
+        await expect(rows.nth(index)).toContainText(number)
+      }
+      const cell = (number: string) => rows.filter({ hasText: number }).getByTestId('payable-skonto')
+      // 2 % of the bill's 3000.00
+      await expect(cell('ER-TODAY')).toContainText(germanDay(0))
+      await expect(cell('ER-TODAY')).toContainText(/2\s%.*=.*60,00/)
+      await expect(cell('ER-TODAY')).toContainText(t.skonto.today)
+      await expect(cell('ER-IN-7')).toContainText(/2\s%.*=.*60,00/)
+      await expect(cell('ER-IN-8')).toContainText(/2\s%.*=.*60,00/)
+      await expect(cell('ER-YESTERDAY')).toContainText(t.skonto.expired)
+      await expect(cell('ER-YESTERDAY')).not.toContainText('60,00')
+      const sent = requests.list.at(-1)!.searchParams
+      expect(sent.get('sortBy')).toBe('skonto_deadline')
+      expect(sent.get('order')).toBe('asc')
+      if (width < 768) await expectNoPageScroll(page)
+      await attach(testInfo, `payables-skonto-sorted-de-${width}`, page)
+
+      await page.getByRole('button', { name: deCommon.dataTable.next }).click()
+      await expect(rows).toHaveCount(2)
+      await expect(cell('ER-OLD-8')).toContainText(t.skonto.expired)
+      expect(requests.list.at(-1)!.searchParams.get('page')).toBe('2')
+      expect(errors).toEqual([])
+      await attach(testInfo, `payables-skonto-sorted-page2-de-${width}`, page)
+    })
+
+    if (width >= 768) {
+      test('CSV of the sorted list holds every page, with deadline, rate and amount as separate columns', async ({ page }) => {
+        await openSorted(page)
+        const download = page.waitForEvent('download')
+        await page.getByRole('button', { name: deCommon.dataTable.exportCsv }).click()
+        const csv = readFileSync(await (await download).path(), 'utf8')
+        // Spaces inside formatted values may be non-breaking.
+        const [header, ...body] = csv.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.replace(/[^\S\r\n]/g, ' ').replace(/"/g, '').split(';'))
+        // 12 bills on two pages of 10: the file holds all of them.
+        expect(body.filter((row) => row.length > 1)).toHaveLength(DEADLINES.length)
+        expect(body.flat()).toContain('ER-OLD-8')
+        const valueOf = (title: string) => body[0][header.indexOf(title)]
+        expect(valueOf(t.columns.skontoDeadline)).toBe(germanDay(0))
+        expect(valueOf(t.columns.skontoRate)).toBe('2 %')
+        expect(valueOf(t.columns.skontoAmount)).toBe('60,00')
+      })
+    }
+  })
+}
