@@ -31,6 +31,8 @@ for (const width of [375, 390, 1280] as const) {
       expect(widths.scroll).toBeLessThanOrEqual(widths.inner)
 
       for (const box of [settled.fitment, settled.del]) {
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x).toBeGreaterThanOrEqual(settled.row.x)
         expect(box.x + box.width).toBeLessThanOrEqual(width)
         expect(box.x + box.width).toBeLessThanOrEqual(settled.row.x + settled.row.width)
         if (width < 768) expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)

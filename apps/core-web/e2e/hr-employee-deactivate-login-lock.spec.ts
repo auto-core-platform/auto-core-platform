@@ -91,6 +91,7 @@ async function setupMocks(
 }
 
 async function openRowMenu(page: Page, name: string) {
+  await expect(page.getByText(name).first()).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: name })
   if (await isTableRow(page, name)) {
     await row.first().getByRole('cell').last().click({ button: 'right' })
