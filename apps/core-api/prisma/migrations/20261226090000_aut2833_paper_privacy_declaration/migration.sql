@@ -39,6 +39,8 @@ ALTER TABLE "customer_privacy_notice_receipts"
       )
     ));
 
+-- Replaces the function of 20261224130000_aut2821_customer_merge and keeps its rule: customer_id may only follow a
+-- recorded merge.
 -- The one change to a stored scan: the retention purge removes the pointer to the deleted object, once, and never
 -- under a legal hold. The hash and the recording person stay as proof.
 CREATE OR REPLACE FUNCTION "privacy_notice_receipt_append_only"() RETURNS trigger AS $$
@@ -55,7 +57,11 @@ BEGIN
   IF NEW."id" IS DISTINCT FROM OLD."id"
      OR NEW."tenant_id" IS DISTINCT FROM OLD."tenant_id"
      OR NEW."controller_legal_entity_id" IS DISTINCT FROM OLD."controller_legal_entity_id"
-     OR NEW."customer_id" IS DISTINCT FROM OLD."customer_id"
+     OR (NEW."customer_id" IS DISTINCT FROM OLD."customer_id" AND NOT EXISTS (
+       SELECT 1 FROM "customer_merges" m
+       WHERE m."tenant_id" = OLD."tenant_id"
+         AND m."source_customer_id" = OLD."customer_id"
+         AND m."target_customer_id" = NEW."customer_id"))
      OR NEW."template_version_id" IS DISTINCT FROM OLD."template_version_id"
      OR NEW."notice_text_version" IS DISTINCT FROM OLD."notice_text_version"
      OR NEW."notice_sha256" IS DISTINCT FROM OLD."notice_sha256"

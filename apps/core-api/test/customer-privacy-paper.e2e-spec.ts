@@ -505,6 +505,31 @@ describe('customer privacy declaration signed on paper (e2e, AUT-2833)', () => {
     );
   });
 
+  it('WHEN the customer is merged into another THEN receipt, scan and consent move with them', async () => {
+    const source = await newCustomer();
+    const target = await newCustomer();
+    await record(source.id, adminA, {
+      granted: ['SERVICE_REMINDER:EMAIL'],
+      file: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 3]),
+    }).expect(201);
+    const [receipt] = await receipts(source.id);
+
+    await request(app.getHttpServer())
+      .post(`/api/customers/${source.id}/merge`)
+      .set('Authorization', adminA)
+      .send({ targetCustomerId: target.id, fieldSources: {} })
+      .expect(200);
+
+    expect((await receipts(target.id)).map((row) => row.id)).toEqual([
+      receipt.id,
+    ]);
+    expect(await ledger(target.id)).toHaveLength(1);
+    await get(
+      `/api/customers/${target.id}/privacy-declarations/receipts/${receipt.id}/document`,
+      adminA,
+    ).expect(200);
+  });
+
   it('WHEN anything else tries to drop the scan THEN the database refuses', async () => {
     const customer = await newCustomer();
     await record(customer.id, adminA).expect(201);
