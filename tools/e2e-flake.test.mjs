@@ -18,6 +18,12 @@ describe('baseline', () => {
     assert.deepEqual(newFindings([finding(3), otherText, finding(9), added, otherFile], baseline), [otherText, added, otherFile])
   })
 
+  it('accepts what either the baseline or the base branch already contains, without adding both up', () => {
+    const atBase = JSON.parse(toBaselineJson([finding(3), finding(9), finding(4, 'expect(gets).toEqual')]))
+    const added = finding(120)
+    assert.deepEqual(newFindings([finding(3), finding(9), finding(4, 'expect(gets).toEqual'), added], baseline, atBase), [added])
+  })
+
   it('accepts fixed findings', () => {
     assert.deepEqual(newFindings([], baseline), [])
   })
