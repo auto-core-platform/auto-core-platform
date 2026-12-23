@@ -9,16 +9,40 @@ const NOW = new Date('2026-10-09T10:00:00.000Z');
 function createHarness() {
   const prisma = {
     site: {
-      findMany: jest.fn().mockResolvedValue(ACTIVE_SITE_IDS.map((id) => ({ id }))),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(ACTIVE_SITE_IDS.map((id) => ({ id }))),
     },
-    customer: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
-    vehicle: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
-    invoice: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
-    workshopOrder: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
-    inventoryStock: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+    customer: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn(),
+    },
+    vehicle: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn(),
+    },
+    invoice: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn(),
+    },
+    workshopOrder: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn(),
+    },
+    inventoryStock: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    },
   };
   const tenantContext = { getTenantId: jest.fn(async () => TENANT_ID) };
-  const service = new PublicApiReadService(prisma as never, tenantContext as never);
+  const service = new PublicApiReadService(
+    prisma as never,
+    tenantContext as never,
+  );
   return { service, prisma };
 }
 
@@ -62,13 +86,19 @@ describe('PublicApiReadService', () => {
       prisma.customer.findFirst.mockResolvedValue(null);
 
       await service.listCustomers({});
-      await expect(service.getCustomer('cust-1')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getCustomer('cust-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
 
       expect(prisma.customer.findMany.mock.calls[0]?.[0]).toEqual(
-        expect.objectContaining({ where: expect.objectContaining({ tenant_id: TENANT_ID }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
+        }),
       );
       expect(prisma.customer.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'cust-1', tenant_id: TENANT_ID } }),
+        expect.objectContaining({
+          where: { id: 'cust-1', tenant_id: TENANT_ID },
+        }),
       );
     });
 
@@ -76,9 +106,13 @@ describe('PublicApiReadService', () => {
       const { service, prisma } = createHarness();
       prisma.workshopOrder.findFirst.mockResolvedValue(null);
 
-      await expect(service.getWorkshopOrder('wo-1')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.getWorkshopOrder('wo-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
 
-      const where = prisma.workshopOrder.findFirst.mock.calls[0]?.[0] as { where: unknown };
+      const where = prisma.workshopOrder.findFirst.mock.calls[0]?.[0] as {
+        where: unknown;
+      };
       expect(JSON.stringify(where.where)).toContain(
         JSON.stringify({ site_id: { in: ACTIVE_SITE_IDS } }).slice(1, -1),
       );
@@ -92,7 +126,9 @@ describe('PublicApiReadService', () => {
 
       await service.listInvoices({});
 
-      const where = prisma.invoice.findMany.mock.calls[0]?.[0] as { where: unknown };
+      const where = prisma.invoice.findMany.mock.calls[0]?.[0] as {
+        where: unknown;
+      };
       expect(where.where).toEqual(
         expect.objectContaining({ tenant_id: TENANT_ID }),
       );
@@ -107,12 +143,14 @@ describe('PublicApiReadService', () => {
 
       await service.listStockLevels({});
 
-      const args = prisma.inventoryStock.findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
+      const args = prisma.inventoryStock.findMany.mock.calls[0]?.[0] as {
+        where: Record<string, unknown>;
+      };
       expect(args.where).toEqual(
         expect.objectContaining({
           tenant_id: TENANT_ID,
           site_id: { in: ACTIVE_SITE_IDS },
-          location: { deletedAt: null },
+          location: { deletedAt: null, type: { notIn: ['in_transit', 'blocked'] } },
         }),
       );
     });
@@ -147,7 +185,12 @@ describe('PublicApiReadService', () => {
         city: 'Wien',
         country: 'AT',
       });
-      expect(page.meta).toEqual({ total: 1, page: 1, pageSize: 25, pageCount: 1 });
+      expect(page.meta).toEqual({
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        pageCount: 1,
+      });
       expect(JSON.stringify(page)).not.toContain('tenant_id');
     });
 
@@ -246,7 +289,11 @@ describe('PublicApiReadService', () => {
           quantity_on_hand: new Prisma.Decimal('5'),
           quantity_reserved: new Prisma.Decimal('1.5'),
           updatedAt: NOW,
-          catalog_item: { id: 'cat-1', sku: 'FILTER-DEMO-01', name: 'Demo filter' },
+          catalog_item: {
+            id: 'cat-1',
+            sku: 'FILTER-DEMO-01',
+            name: 'Demo filter',
+          },
           location: { id: 'loc-1', code: 'A-01', name: 'Aisle A' },
         },
       ]);

@@ -15,7 +15,16 @@ function flattenPickerlDueRow(row: unknown): unknown {
   }
 }
 
+/** `GET /api/vehicle-stock/gewaehrleistung-due` nests make and model; the list shows them as one text, also without a plate. */
+function withVehicleLabel(row: unknown): unknown {
+  const vehicle = (row as { vehicle?: Partial<VehicleRow> | null } | null)?.vehicle
+  if (!vehicle) return row
+  return { ...(row as object), vehicle: { ...vehicle, label: [vehicle.make, vehicle.model].filter(Boolean).join(' ') } }
+}
+
 /** Maps the rows of sources whose API shape differs from the fields the widget source reads. */
 export function normalizeWidgetRows(sourceKey: string, rows: unknown[]): unknown[] {
-  return sourceKey === 'pickerl-due' ? rows.map(flattenPickerlDueRow) : rows
+  if (sourceKey === 'pickerl-due') return rows.map(flattenPickerlDueRow)
+  if (sourceKey === 'gewaehrleistung-due') return rows.map(withVehicleLabel)
+  return rows
 }

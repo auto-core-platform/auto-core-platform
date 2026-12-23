@@ -21,4 +21,8 @@ describe('receiptProgress', () => {
   it('computes the open quantity', () => {
     expect(outstandingQty({ shippedQty: '3', receivedQty: '2', returnedQty: '0.5' })).toBe(0.5)
   })
+
+  it('leaves no float remainder on a finished line', () => {
+    expect(outstandingQty({ shippedQty: '0.8', receivedQty: '0.7', returnedQty: '0.1' })).toBe(0)
+  })
 })

@@ -339,6 +339,7 @@ export type PermissionId =
   | 'vehicle_stock.report.margin'
   | 'vehicle_stock.report.read'
   | 'vehicle_stock.update'
+  | 'vendor.bank.manage'
   | 'vendor.create'
   | 'vendor.delete'
   | 'vendor.read'

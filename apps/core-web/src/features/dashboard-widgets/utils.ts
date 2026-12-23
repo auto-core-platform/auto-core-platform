@@ -1,7 +1,8 @@
 import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
 import { estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { formatIsoMonth } from '@/lib/format'
+import { formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format'
+import { i18n } from '@/lib/i18n'
 import { formatPickerlStatusLabel, formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n/enum-labels'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 import type { DashboardWidgetEnumFormat, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
@@ -33,6 +34,8 @@ export function formatFieldValue(value: unknown, source: DashboardWidgetTableSou
   if (format === 'status') return formatStatusLabel(text)
   if (format === 'estimateStatus') return estimateVersionStatusLabel(text as WorkshopEstimateStatus)
   if (format === 'isoMonth') return formatIsoMonth(text)
+  // Date-only values arrive as UTC midnight timestamps: the day is read from the text, never shifted by a timezone.
+  if (format === 'calendarDay') return formatIsoDateOnlyLocalized(text, i18n.language)
   if (format === 'pickerlStatus') return formatPickerlStatusLabel(text)
   return translateEnumWithGenericFallback('customerType', text)
 }

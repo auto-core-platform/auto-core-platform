@@ -461,6 +461,34 @@ export class CustomerService {
     id: string,
     options?: { historyPage?: number; historyLimit?: number },
   ) {
+    const detail =
+      (await this.loadDetail(id, options)) ??
+      (await this.loadDetail(await this.findMergeTargetId(id), options));
+    if (!detail) {
+      throw customerNotFound();
+    }
+    return detail;
+  }
+
+  /** An old link to a merged record leads to the record it was merged into (AUT-2821). */
+  private async findMergeTargetId(id: string): Promise<string> {
+    const merge = await this.prisma.customerMerge.findFirst({
+      where: {
+        tenant_id: await this.tenantContext.getTenantId(),
+        source_customer_id: id,
+      },
+      select: { target_customer_id: true },
+    });
+    if (!merge) {
+      throw customerNotFound();
+    }
+    return merge.target_customer_id;
+  }
+
+  private async loadDetail(
+    id: string,
+    options?: { historyPage?: number; historyLimit?: number },
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const pagination = resolveHistoryPagination({
@@ -502,7 +530,7 @@ export class CustomerService {
     ]);
 
     if (!customer) {
-      throw customerNotFound();
+      return null;
     }
 
     const [detail] = await attachLegacyIds(

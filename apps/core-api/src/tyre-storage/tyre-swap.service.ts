@@ -56,14 +56,24 @@ export class TyreSwapService {
     idempotency: TyreSetCreateIdempotency | null,
   ): Promise<string> {
     const { workshopOrderId, odometer, locationId, binLabel, rimType } = dto;
+    const { note, wheels, weightClass, billStorageFee } = dto;
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
-      { workshopOrderId, odometer, confirmOtherSet: dto.confirmOtherSet },
+      { workshopOrderId, odometer, note, confirmOtherSet: dto.confirmOtherSet },
     );
     const storeRemoved = await this.planRemovedSet(
       dto,
-      { workshopOrderId, odometer, locationId, binLabel, rimType },
+      {
+        workshopOrderId,
+        odometer,
+        locationId,
+        binLabel,
+        rimType,
+        wheels,
+        weightClass,
+        billStorageFee,
+      },
       scope,
       idempotency,
     );
@@ -75,13 +85,17 @@ export class TyreSwapService {
 
   private async planRemovedSet(
     dto: TyreSetSwapDto,
-    placement: {
-      workshopOrderId: string;
-      odometer?: number;
-      locationId: string;
-      binLabel?: string;
-      rimType?: TyreSetSwapDto['rimType'];
-    },
+    placement: Pick<
+      TyreSetSwapDto,
+      | 'workshopOrderId'
+      | 'odometer'
+      | 'locationId'
+      | 'binLabel'
+      | 'rimType'
+      | 'wheels'
+      | 'weightClass'
+      | 'billStorageFee'
+    >,
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
   ) {
