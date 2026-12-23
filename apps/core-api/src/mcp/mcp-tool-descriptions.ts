@@ -95,7 +95,7 @@ export const MCP_TOOL_DESCRIPTIONS: Record<McpToolName, string> = {
   propose_registration_intake:
     'Propose applying a reviewed registration document intake (never executes; records a pending proposal) | DE: Schlägt vor, einen geprüften Zulassungsschein-Import zu übernehmen (führt nie aus; legt einen offenen Vorschlag an)',
   propose_workshop_booking:
-    'Propose a scheduled workshop order with an optional reserved loaner booking and optional loaner_charge FEE line (never executes alone; records one pending proposal) | DE: Schlägt einen terminierten Werkstattauftrag mit optional reserviertem Leihwagen und optionaler loaner_charge-FEE-Position vor (führt nie allein aus; legt einen offenen Vorschlag an)',
+    'Propose a scheduled workshop order with an optional reserved loaner booking and optional loaner_charge FEE line, price incl. VAT (never executes alone; records one pending proposal) | DE: Schlägt einen terminierten Werkstattauftrag mit optional reserviertem Leihwagen und optionaler loaner_charge-FEE-Position (Preis inkl. USt) vor (führt nie allein aus; legt einen offenen Vorschlag an)',
   propose_purchase_order:
     'Propose a DRAFT purchase order from verified local parts requisition demand (never sends externally; records one pending proposal) | DE: Schlägt eine Bestellung als ENTWURF aus geprüftem lokalem Teilebedarf vor (sendet nie extern; legt einen offenen Vorschlag an)',
   propose_workshop_order_completion:

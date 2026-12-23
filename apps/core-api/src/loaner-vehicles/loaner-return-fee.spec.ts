@@ -117,7 +117,8 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
       cost_bearer: CostBearer.CUSTOMER,
     });
     expect(Number(data.quantity)).toBe(3);
-    expect(Number(data.unit_price)).toBe(39);
+    expect(Number(data.unit_price)).toBe(32.5);
+    expect(Number(data.gross_unit_price)).toBe(39);
   });
 
   it('puts the vehicle into PREPARATION on return when the vehicle asks for it (AUT-2018)', async () => {
@@ -189,7 +190,8 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     });
     const data = lineCreate.mock.calls[0][0].data;
     expect(Number(data.quantity)).toBe(1);
-    expect(Number(data.unit_price)).toBe(50);
+    expect(Number(data.unit_price)).toBe(41.67);
+    expect(Number(data.gross_unit_price)).toBe(50);
     expect(data.fitment_notes).toBe('Tankdifferenz');
     expect(updateMany.mock.calls[0][0].data.notes).toContain('Tankdifferenz');
   });

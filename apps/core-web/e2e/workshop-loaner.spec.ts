@@ -274,8 +274,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       returnBody = body
       return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
     })
-    await expect(page.getByLabel('Betrag (€)')).toHaveValue('117,00')
+    await expect(page.getByLabel('Betrag (€) inkl. USt')).toHaveValue('117,00')
     await expect(page.getByTestId('loaner-cost-breakdown')).toContainText('80 % → 25 %')
+    // AUT-3986: rate and proposal are the amounts the invoice shows.
+    await expect(page.getByTestId('loaner-cost-breakdown')).toContainText(/Tagessatz inkl\. USt\s*€\s*39,00/)
+    await expect(page.getByTestId('loaner-cost-breakdown')).toContainText(/Vorschlag inkl\. USt\s*€\s*117,00/)
     await page.getByLabel('Betrag (€)').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-cost-proposal-de-desktop', {
       body: await page.screenshot(),
@@ -815,7 +818,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveValue('39,00')
+    await expect(page.getByRole('textbox', { name: 'Tagessatz inkl. USt' })).toHaveValue('39,00')
+    await expect(page.getByRole('columnheader', { name: 'Tagessatz inkl. USt' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Tagessatz' }).scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
@@ -2508,7 +2512,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByRole('menuitem', { name: 'Bearbeiten' }).click()
       const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug bearbeiten' })
       await dialog.getByLabel('Name').fill('Scala Ersatz')
-      await dialog.getByLabel('Tagessatz').fill('45')
+      await dialog.getByLabel('Tagessatz inkl. USt').fill('45')
       await dialog.getByLabel('Versicherungshinweis').fill('Vollkasko, SB 500')
       await dialog.getByLabel('Aufbereitung nach Rückgabe').check()
       await testInfo.attach('loaner-edit-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
