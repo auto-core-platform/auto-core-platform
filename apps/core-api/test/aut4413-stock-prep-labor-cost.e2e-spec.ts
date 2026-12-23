@@ -13,31 +13,23 @@ import { createMemberBearer } from './tenant-test-utils.js';
 
 /** AUT-4413: a preparation order with labor needs an internal cost rate, and the user can enter it. */
 describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
+  let suite: VehicleStockSuite;
   let app: INestApplication;
-  let basePrisma: PrismaService;
   let prisma: PrismaService;
   let tenantId: string;
-  let otherTenantId: string;
   let owner: string;
   let sales: string;
-  let createAndReceive: VehicleStockSuite['createAndReceive'];
 
   const api = (method: 'get' | 'post' | 'patch', url: string, as = owner) =>
     request(app.getHttpServer())[method](url).set('Authorization', as);
 
   beforeAll(async () => {
-    const suite = await createVehicleStockSuite({
+    suite = await createVehicleStockSuite({
       configureApp: (instance) =>
         instance.useGlobalFilters(new GlobalExceptionFilter()),
     });
-    ({
-      app,
-      basePrisma,
-      prisma,
-      tenantId,
-      otherTenantId,
-      createAndReceive,
-    } = suite);
+    ({ app, prisma, tenantId } = suite);
+    const { basePrisma } = suite;
     owner = `Bearer ${suite.authToken}`;
     const tenant = await basePrisma.tenant.findUniqueOrThrow({
       where: { id: tenantId },
@@ -72,13 +64,7 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
   });
 
   afterAll(async () => {
-    await disposeVehicleStockSuite({
-      app,
-      basePrisma,
-      prisma,
-      tenantId,
-      otherTenantId,
-    });
+    await disposeVehicleStockSuite(suite);
   });
 
   async function createCategory(name: string): Promise<string> {
@@ -96,7 +82,7 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
   }
 
   async function startPrep(tag: string) {
-    const { received } = await createAndReceive({
+    const { received } = await suite.createAndReceive({
       vin: vin(tag),
       sellerType: 'VENDOR',
     });

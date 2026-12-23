@@ -20794,6 +20794,9 @@ export interface components {
             isActive: boolean;
         };
         LaborCategoryChildDto: {
+            default_hourly_rate?: Record<string, never> | null;
+            /** @description Omitted without vehicle_stock.cost.read */
+            default_internal_cost_rate?: number | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -20801,9 +20804,6 @@ export interface components {
             sort_order?: Record<string, never> | null;
             /** Format: uuid */
             parent_id: Record<string, never> | null;
-            default_hourly_rate?: Record<string, never> | null;
-            /** @description Omitted without vehicle_stock.cost.read */
-            default_internal_cost_rate?: number | null;
             is_active: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -20811,6 +20811,9 @@ export interface components {
             updatedAt: string;
         };
         LaborCategoryResponseDto: {
+            default_hourly_rate?: Record<string, never> | null;
+            /** @description Omitted without vehicle_stock.cost.read */
+            default_internal_cost_rate?: number | null;
             /** Format: uuid */
             id: string;
             name: string;
@@ -20818,9 +20821,6 @@ export interface components {
             sort_order?: Record<string, never> | null;
             /** Format: uuid */
             parent_id?: Record<string, never> | null;
-            default_hourly_rate?: Record<string, never> | null;
-            /** @description Omitted without vehicle_stock.cost.read */
-            default_internal_cost_rate?: number | null;
             is_active: boolean;
             /** Format: date-time */
             createdAt: string;

@@ -67241,6 +67241,15 @@
       "LaborCategoryChildDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -67260,15 +67269,6 @@
             "type": "object",
             "format": "uuid",
             "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
-            "nullable": true
-          },
-          "default_internal_cost_rate": {
-            "type": "number",
-            "nullable": true,
-            "description": "Omitted without vehicle_stock.cost.read"
           },
           "is_active": {
             "type": "boolean"
@@ -67294,6 +67294,15 @@
       "LaborCategoryResponseDto": {
         "type": "object",
         "properties": {
+          "default_hourly_rate": {
+            "type": "object",
+            "nullable": true
+          },
+          "default_internal_cost_rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "Omitted without vehicle_stock.cost.read"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -67313,15 +67322,6 @@
             "type": "object",
             "format": "uuid",
             "nullable": true
-          },
-          "default_hourly_rate": {
-            "type": "object",
-            "nullable": true
-          },
-          "default_internal_cost_rate": {
-            "type": "number",
-            "nullable": true,
-            "description": "Omitted without vehicle_stock.cost.read"
           },
           "is_active": {
             "type": "boolean"

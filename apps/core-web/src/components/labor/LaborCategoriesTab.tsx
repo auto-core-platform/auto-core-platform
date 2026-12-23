@@ -31,22 +31,11 @@ import { cn } from "@/lib/utils"
 import { categoryRateToText, readCategoryRate } from "./category-rate"
 import { CategoryRateInput } from "./CategoryRateInput"
 import { CategoryCostRateField } from "./CategoryCostRateField"
-import { canSeeCostRates, categoryCostRatePayload } from "./cost-rate"
+import { canSeeCostRates, readCategoryRates } from "./cost-rate"
+import { toCategoryRows, type CategoryRow } from "./category-rows"
 import { useAccess } from "@/access/use-access"
 
 // ── Internal Types ─────────────────────────────────────────────────────────
-
-interface CategoryRow {
-  id: string
-  name: string
-  description: string | null
-  sort_order: number | null
-  parent_id: string | null
-  default_hourly_rate: number | null
-  default_internal_cost_rate: number | null
-  is_active: boolean
-  children: CategoryRow[]
-}
 
 interface CategoryFormState {
   name: string
@@ -349,6 +338,34 @@ function CategoryTreeRow({
   )
 }
 
+// ── Category Tree ──────────────────────────────────────────────────────────
+
+type CategoryTreeProps = Omit<React.ComponentProps<typeof CategoryTreeRow>, "category" | "level"> & {
+  isLoading: boolean
+  categories: CategoryRow[]
+}
+
+function CategoryTree({ isLoading, categories, ...rowProps }: CategoryTreeProps) {
+  const { t } = useTranslation("settings")
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8 text-muted-foreground">
+        <Loader2 className="animate-spin h-6 w-6 mr-2" /> {t("labor.categories.loading")}
+      </div>
+    )
+  }
+  if (categories.length === 0) {
+    return <div className="text-center p-8 text-muted-foreground">{t("labor.categories.empty")}</div>
+  }
+  return (
+    <div className="space-y-0.5">
+      {categories.map(cat => (
+        <CategoryTreeRow key={cat.id} category={cat} {...rowProps} />
+      ))}
+    </div>
+  )
+}
+
 // ── Main Component ─────────────────────────────────────────────────────────
 
 export function LaborCategoriesTab() {
@@ -359,31 +376,7 @@ export function LaborCategoriesTab() {
   const deleteMutation = useDeleteLaborCategory()
   const showCostRate = canSeeCostRates(useAccess())
 
-  // Normalise the raw API response to our internal type (handles nullable quirks)
-  const categories: CategoryRow[] = React.useMemo(() => {
-    if (!categoriesData?.data) return []
-    return categoriesData.data.map(cat => ({
-      id: cat.id,
-      name: cat.name,
-      description: (cat.description as unknown as string | null) ?? null,
-      sort_order: (cat.sort_order as unknown as number | null) ?? null,
-      parent_id: (cat.parent_id as unknown as string | null) ?? null,
-      default_hourly_rate: (cat.default_hourly_rate as unknown as number | null) ?? null,
-      default_internal_cost_rate: cat.default_internal_cost_rate ?? null,
-      is_active: cat.is_active,
-      children: (cat.children || []).map(child => ({
-        id: child.id,
-        name: child.name,
-        description: (child.description as unknown as string | null) ?? null,
-        sort_order: (child.sort_order as unknown as number | null) ?? null,
-        parent_id: (child.parent_id as unknown as string | null) ?? null,
-        default_hourly_rate: (child.default_hourly_rate as unknown as number | null) ?? null,
-        default_internal_cost_rate: child.default_internal_cost_rate ?? null,
-        is_active: child.is_active,
-        children: [],
-      })),
-    }))
-  }, [categoriesData])
+  const categories: CategoryRow[] = React.useMemo(() => toCategoryRows(categoriesData), [categoriesData])
 
   // ── Add form ──
   const [addForm, setAddForm] = React.useState<CategoryFormState>(defaultFormState)
@@ -431,10 +424,9 @@ export function LaborCategoriesTab() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!addForm.name.trim()) return
-    const rate = readCategoryRate(addForm.default_hourly_rate)
-    const costRate = categoryCostRatePayload(addForm.default_internal_cost_rate, showCostRate, null)
-    if (rate === undefined || costRate === undefined) {
-      document.getElementById(rate === undefined ? "add-category-rate" : "add-category-cost-rate")?.focus()
+    const rates = readCategoryRates(addForm, showCostRate, null)
+    if (!rates.ok) {
+      document.getElementById(`add-category-${rates.invalid}`)?.focus()
       return
     }
     setIsAddPending(true)
@@ -444,8 +436,8 @@ export function LaborCategoriesTab() {
         ...(addForm.description.trim() ? { description: addForm.description.trim() } : {}),
         ...(addForm.sort_order ? { sort_order: parseInt(addForm.sort_order, 10) } : {}),
         ...(addForm.parent_id !== "none" ? { parent_id: addForm.parent_id } : {}),
-        ...(rate !== null ? { default_hourly_rate: rate } : {}),
-        ...costRate,
+        ...(rates.rate !== null ? { default_hourly_rate: rates.rate } : {}),
+        ...rates.cost,
         is_active: addForm.is_active,
       })
       toast.success(t("labor.categories.toast.created"))
@@ -474,11 +466,10 @@ export function LaborCategoriesTab() {
 
   const handleEditSave = async (e: React.MouseEvent) => {
     if (!editCategory || !editForm.name.trim()) return
-    const rate = readCategoryRate(editForm.default_hourly_rate)
-    const costRate = categoryCostRatePayload(editForm.default_internal_cost_rate, showCostRate, editCategory.default_internal_cost_rate)
-    if (rate === undefined || costRate === undefined) {
+    const rates = readCategoryRates(editForm, showCostRate, editCategory.default_internal_cost_rate)
+    if (!rates.ok) {
       e.preventDefault() // keep the dialog open
-      document.getElementById(rate === undefined ? "edit-category-rate" : "edit-category-cost-rate")?.focus()
+      document.getElementById(`edit-category-${rates.invalid}`)?.focus()
       return
     }
     try {
@@ -489,8 +480,8 @@ export function LaborCategoriesTab() {
           ...(editForm.description.trim() ? { description: editForm.description.trim() } : { description: "" }),
           ...(editForm.sort_order ? { sort_order: parseInt(editForm.sort_order, 10) } : {}),
           ...(editForm.parent_id !== "none" ? { parent_id: editForm.parent_id } : { parent_id: null }),
-          default_hourly_rate: rate,
-          ...costRate,
+          default_hourly_rate: rates.rate,
+          ...rates.cost,
           is_active: editForm.is_active,
         },
       })
@@ -663,30 +654,16 @@ export function LaborCategoriesTab() {
 
         <Card>
           <CardContent className="p-4">
-            {isLoading ? (
-              <div className="flex items-center justify-center p-8 text-muted-foreground">
-                <Loader2 className="animate-spin h-6 w-6 mr-2" /> {t("labor.categories.loading")}
-              </div>
-            ) : categories.length === 0 ? (
-              <div className="text-center p-8 text-muted-foreground">
-                {t("labor.categories.empty")}
-              </div>
-            ) : (
-              <div className="space-y-0.5">
-                {categories.map(cat => (
-                  <CategoryTreeRow
-                    key={cat.id}
-                    category={cat}
-                    onEdit={handleEditOpen}
-                    onDelete={handleDeleteCategory}
-                    onContextMenu={handleContextMenu}
-                    onActiveToggle={handleActiveToggle}
-                    onRateSave={handleRateSave}
-                    dragProps={dragProps}
-                  />
-                ))}
-              </div>
-            )}
+            <CategoryTree
+              isLoading={isLoading}
+              categories={categories}
+              onEdit={handleEditOpen}
+              onDelete={handleDeleteCategory}
+              onContextMenu={handleContextMenu}
+              onActiveToggle={handleActiveToggle}
+              onRateSave={handleRateSave}
+              dragProps={dragProps}
+            />
           </CardContent>
         </Card>
       </div>
