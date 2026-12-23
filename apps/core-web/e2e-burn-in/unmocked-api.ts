@@ -21,12 +21,18 @@ type RecordedContext = Pick<BrowserContext, 'on' | 'route' | 'pages'>
 export function recordUnmockedApi(context: RecordedContext) {
   const open = new Set<Request>()
   const unmocked = new Set<string>()
+  const withQuery = new Set<string>()
   let onSettled = () => {}
   const close = (request: Request) => {
     if (open.delete(request) && open.size === 0) onSettled()
   }
   // The path only: query values can be long and differ between runs.
-  const add = (request: Request) => unmocked.add(`${request.method()} ${new URL(request.url()).pathname}`)
+  const add = (request: Request) => {
+    const { pathname, search } = new URL(request.url())
+    const name = `${request.method()} ${pathname}`
+    unmocked.add(name)
+    if (search) withQuery.add(name)
+  }
 
   // A live backend answers what the specs do not mock.
   if (process.env.E2E_LIVE_BACKEND !== 'true') {
@@ -69,6 +75,8 @@ export function recordUnmockedApi(context: RecordedContext) {
   }
 
   return {
+    /** The recorded requests that had a query: a mock for the bare path does not match them. */
+    withQuery,
     /**
      * Call it after the test body, with the context still open: a passing test often ends before the page sent its last
      * request or before the 502 arrives, and that is the case to make visible.

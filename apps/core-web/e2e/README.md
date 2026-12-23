@@ -111,16 +111,21 @@ import { expect, test, type Page } from './fixtures/test' // not '@playwright/te
 ```
 
 This is Playwright's `test` with one more rule: when the app sends an `/api/` request that has no mock, the test fails, also when
-its body passed. The message names the request. So the spec fails in your PR and not now and then in the merge queue. Contexts
-from `browser.newContext()` are checked too, unless `beforeAll` opens them. The lint below rejects a new spec with the old import.
+its body passed. The message names the request. So the spec fails in your PR and not now and then in the merge queue. One gap:
+a request that starts after a timer, or after a longer chain of requests at the very end of a test, can slip through and be caught
+in a slower run. The burn-in on your PR helps to find it. Contexts from `browser.newContext()` are checked too, unless `beforeAll`
+opens them. The lint below rejects a new spec with the old import. File missing in your branch? Merge main first.
 
-- `No mock for GET /api/x`: mock it before `page.goto()`. For a GET that the app shell sends on every page, see "API requests without a mock".
+- `No mock for GET /api/x`: before `page.goto()`, call
+  `page.route(AutoCorePage.apiRouteMatcher('/api/x'), (route) => route.fulfill({ json: ... }))` (`pom/AutoCorePage.ts`). It also
+  matches a query; a plain `'**/api/x'` does not. For a GET that the app shell sends on every page, see "API requests without a mock".
+- `No mock for POST /api/auth/scope-context`: `await mockScopeContextHandshake(page)` from `utils/scope-context-handshake.ts`.
 - In a mock that handles only some methods or paths, answer the rest or call `route.fallback()`. `route.continue()` sends it to the server.
 - After the body, the test waits until open requests are answered: a few milliseconds, or 1 s when a mock never answers on purpose.
 - Only for a test about the missing backend: `test.use({ allowUnmockedApi: ['GET /api/x'] })`, exact method and path.
 
-**Migrate an old spec:** change the import in the first line, run the burn-in for it (command below), and mock what the message
-names. Do it when you change the spec anyway, not for many specs at once: that conflicts with other open PRs.
+**Migrate an old spec:** change the import in the first line, mock what the message names, and run the burn-in for it (command
+below). It is done when all 10 runs of every test pass and the summary lists no request without a mock. Do it when you change the spec anyway, not for many specs at once: that conflicts with other open PRs.
 `strict-test.spec.ts` tests the base itself.
 
 ---

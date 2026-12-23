@@ -446,12 +446,15 @@ const oneOffCapture = {
 }
 
 const isTypeOnly = (node) => node.importKind === 'type'
+const isTypeOnlyExport = (node) => node.exportKind === 'type'
 
 /** The runtime `test`: named, or reachable through a default or namespace import. */
 function importsTest(specifier) {
   if (specifier.type !== 'ImportSpecifier') return true
   return !isTypeOnly(specifier) && specifier.imported.name === 'test'
 }
+
+const isPlaywright = (source) => /^@?playwright\/test$/.test(source?.value)
 
 const strictTestImport = {
   meta: {
@@ -461,18 +464,29 @@ const strictTestImport = {
     messages: {
       strictTest:
         "Import `test`, `expect` and the types from './fixtures/test' (apps/core-web/e2e/fixtures/test.ts) instead: " +
-        'the test then fails in every run when an /api request has no mock, and not only now and then.',
+        'the test then fails when an /api request has no mock, and not only now and then. ' +
+        'If that file is missing in your branch, merge main first.',
     },
   },
   create(context) {
     let reported = false
+    function report(node) {
+      if (reported) return
+      reported = true
+      // Only the module name: the check compares source text with the merge base, and older specs may still change their import list.
+      context.report({ node: node.source, messageId: 'strictTest' })
+    }
     return {
       ImportDeclaration(node) {
-        if (reported || isTypeOnly(node) || !/^@?playwright\/test$/.test(node.source.value)) return
-        if (!node.specifiers.some(importsTest)) return
-        reported = true
-        // Only the module name: the check compares source text with the merge base, and older specs may still change their import list.
-        context.report({ node: node.source, messageId: 'strictTest' })
+        if (!isTypeOnly(node) && isPlaywright(node.source) && node.specifiers.some(importsTest)) report(node)
+      },
+      // A helper that passes the plain `test` on to the specs.
+      ExportNamedDeclaration(node) {
+        const passesTest = node.specifiers.some((specifier) => !isTypeOnlyExport(specifier) && specifier.local.name === 'test')
+        if (!isTypeOnlyExport(node) && isPlaywright(node.source) && passesTest) report(node)
+      },
+      ExportAllDeclaration(node) {
+        if (!isTypeOnlyExport(node) && isPlaywright(node.source)) report(node)
       },
     }
   },

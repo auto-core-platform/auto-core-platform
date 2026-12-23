@@ -155,6 +155,8 @@ describe(STRICT_TEST, () => {
     ['the named import', `import { expect, test, type Page } from '@playwright/test'`],
     ['a renamed import', `import { test as base } from '@playwright/test'`],
     ['a namespace import', `import * as playwright from '@playwright/test'`],
+    ['a passed on test', `export { test, expect } from '@playwright/test'`],
+    ['a passed on module', `export * from '@playwright/test'`],
     ['two imports, once', `import { test } from '@playwright/test'; import playwright from 'playwright/test'`],
   ])('reports %s', async (_name, code) => {
     expect(await rulesFor(code)).toEqual([STRICT_TEST])
@@ -163,9 +165,14 @@ describe(STRICT_TEST, () => {
   it.each([
     ['the strict test', `import { expect, test, type Page } from './fixtures/test'`],
     ['types', `import type { Page } from '@playwright/test'; import { type test } from '@playwright/test'`],
+    ['passed on types', `export type { Page } from '@playwright/test'; export { expect } from '@playwright/test'`],
     ['other values', `import { devices, expect } from '@playwright/test'`],
   ])('accepts %s', async (_name, code) => {
     expect(await rulesFor(code)).toEqual([])
+  })
+
+  it.each(['e2e/utils/helper.ts', 'e2e/a.test.ts'])('applies to %s', async (file) => {
+    expect(await rulesFor(`export { test } from '@playwright/test'`, file)).toEqual([STRICT_TEST])
   })
 
   it.each(['e2e/fixtures/test.ts', 'e2e/visual/a.visual.spec.ts', 'e2e/perf/a.perf.spec.ts'])('does not apply to %s', async (file) => {
