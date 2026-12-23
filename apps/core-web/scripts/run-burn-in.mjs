@@ -25,6 +25,7 @@ const DEFAULT_SPEC_WEIGHT = 15
 /** Normal test time (seconds, e2e-shard-weights.json) for one burn-in job. Measured in CI: 100 s take 14 minutes, so this is about 9. */
 export const BUDGET_SECONDS = 60
 const ERROR_LENGTH = 200
+const MAX_UNMOCKED_ROWS = 60
 
 const words = (value) => (value ?? '').split(/\s+/).filter(Boolean)
 
@@ -64,6 +65,25 @@ function failureTable(failed) {
   ].join('\n')
 }
 
+/** One row per test. A test that passed is listed too: whether the 502 arrives before its last check is a race. */
+function unmockedSection(tests) {
+  const affected = tests.filter((test) => Object.keys(test.unmocked ?? {}).length > 0)
+  if (affected.length === 0) return false
+  const specs = new Set(affected.map((test) => test.file)).size
+  const rows = affected.slice(0, MAX_UNMOCKED_ROWS).map((test) => {
+    const requests = Object.entries(test.unmocked).map(([request, runs]) => `${cell(request)}${runs < test.runs ? ` (${runs}/${test.runs})` : ''}`)
+    return `| ${cell(`${test.file} › ${test.title}`)} (${test.project}) | ${requests.join('<br>')} |`
+  })
+  return [
+    `**API requests without a mock: ${affected.length} tests in ${specs} specs**`,
+    'They got the 502 of the missing backend. A check like `expect(errors).toEqual([])` fails when it arrives in time, also if every run passed here.',
+    ['| Test | Unmocked requests |', '|---|---|', ...rows].join('\n'),
+    affected.length > rows.length && `${affected.length - rows.length} more tests: \`burn-in-results.json\` in the artifact \`ui-burn-in-report\`.`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 function headline(tests, failed, errors) {
   const [runs, planned] = [runsOf(tests), plannedOf(tests)]
   if (runs === 0) return 'UI burn-in did not run any test'
@@ -88,12 +108,13 @@ export function toBurnInSummary({ errors, tests }, { selected, leftOut }) {
     errors.length > 0 && `**Errors outside of tests**\n\n${list(errors.map((error) => cell(firstErrorLine(error))))}`,
     unfinished.length > 0 &&
       `**Did not finish**\n\n${list(unfinished.map(([file, group]) => `\`${file}\`: ${runsOf(group)} of ${plannedOf(group)} test runs`))}`,
+    unmockedSection(tests),
     notRun.length > 0 &&
       `**No test ran: all skipped, or none belongs to the UI smoke projects**\n\n${list(notRun.map((spec) => `\`${spec}\``))}`,
     leftOut.length > 0 &&
       `**Left out: more changed specs than one job can run**\n\n${list(leftOut.map((spec) => `\`${spec}\``))}\n\n` +
         `Run them with \`gh workflow run ui-burn-in.yaml --ref <branch> -f specs="${leftOut[0]}"\`.`,
-    failed.length > 0 && 'How to react: `apps/core-web/e2e/README.md`, section "Flaky test guards".',
+    (failed.length > 0 || unmockedSection(tests)) && 'How to react: `apps/core-web/e2e/README.md`, section "Flaky test guards".',
   ]
     .filter(Boolean)
     .join('\n\n')

@@ -5,6 +5,7 @@ import { useRecordSettlement } from '@/api/useInvoiceSettlement'
 import { todayInputValue } from '@/lib/date-utils'
 import { settlementAmount } from './settlement-amount'
 import { useSettlementToasts } from './useSettlementToasts'
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 /** Amount, method and external receipt fields of the record-settlement form, and its submit. */
 export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt: boolean, outstanding?: string) {
@@ -20,6 +21,7 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
 
   const submit = (paymentMethod = method) => {
     if (amount.blocker) return
+    if (holdsForInvalidDate()) return
     if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {
       toast.error(t('settlement.toast.externalFieldsRequired'))
       return

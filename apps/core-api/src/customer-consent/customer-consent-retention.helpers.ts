@@ -7,6 +7,11 @@ import { consentProofRetainUntil } from './customer-consent-retention-core.helpe
 
 export { consentProofRetainUntil } from './customer-consent-retention-core.helpers.js';
 
+/** The start of every idempotency key of the choices recorded from one paper receipt (AUT-2833). */
+export function paperChoiceKeyPrefix(receiptId: string): string {
+  return `paper:${receiptId}:`;
+}
+
 export async function stampProofChainRetainUntil(
   tx: Prisma.TransactionClient,
   params: {
@@ -54,15 +59,20 @@ export async function extendReceiptRetention(
       controller_legal_entity_id: params.controllerLegalEntityId,
       customer_id: params.customerId,
       retain_until: null,
-      signature_request_id: { not: null },
     },
-    select: { id: true, signature_request_id: true },
+    select: { id: true, signature_request_id: true, source: true },
   });
   for (const receipt of receipts) {
+    if (receipt.source !== 'PAPER' && !receipt.signature_request_id) continue;
     const consents = await tx.customerConsent.findMany({
       where: {
         tenant_id: params.tenantId,
-        signature_request_id: receipt.signature_request_id,
+        ...(receipt.source === 'PAPER'
+          ? {
+              customer_id: params.customerId,
+              idempotency_key: { startsWith: paperChoiceKeyPrefix(receipt.id) },
+            }
+          : { signature_request_id: receipt.signature_request_id }),
       },
       select: { retain_until: true },
     });

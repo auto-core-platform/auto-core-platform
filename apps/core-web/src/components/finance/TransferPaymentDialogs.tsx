@@ -30,6 +30,7 @@ import {
   transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type RecordProps = {
   invoiceId: string
@@ -117,7 +118,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
               className="min-h-11"
               disabled={Boolean(blocker) || record.isPending}
               aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={submit}
+              onClick={guardDateSave(submit)}
             >
               {t('settlement.transfer.submit')}
             </Button>

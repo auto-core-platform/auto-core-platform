@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import type { VehicleListApiRow } from '@/api/vehicles'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
@@ -207,6 +208,7 @@ function VehicleListCreate({ onSaved }: Pick<ComponentProps<typeof VehicleDialog
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('list.title')}</h1>
+          <ListSiteScopeNote />
         </div>
         <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} />
       </div>
