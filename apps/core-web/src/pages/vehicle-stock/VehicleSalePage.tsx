@@ -83,10 +83,12 @@ function useVehicleSaleRegistryActions({
   isDownloading,
   saveStatus,
   confirmSummary,
+  purchasePriceMissing,
   buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
@@ -118,9 +120,10 @@ function useVehicleSaleRegistryActions({
       canOpenStock,
       invoiceId,
       confirmSummary,
+      purchasePriceMissing,
       buyerBlocked,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -204,6 +207,7 @@ export default function VehicleSalePage() {
     isDownloading: kaufvertrag.isDownloadingKaufvertrag,
     saveStatus: draft.saveStatus,
     confirmSummary,
+    purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
     onDownload,
     onFinalize,
@@ -226,6 +230,7 @@ export default function VehicleSalePage() {
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
+          purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
           onDownload={onDownload}
           onFinalize={onFinalize}

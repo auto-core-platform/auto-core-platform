@@ -24,7 +24,20 @@ function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   return <p className="text-xs text-muted-foreground" data-testid="odometer-last-known">{text}</p>
 }
 
-export function IntakeOdometerField({ value, onChange, last, warning, confirmed, id = 'order-intake-odometer', disabled, className }: {
+function PlausibilityAlert({ warning, confirmed }: { warning: OdometerWarning | null; confirmed: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!warning) return null
+  return (
+    <Alert role="alert">
+      <AlertDescription>
+        {t(warning === 'lower' ? 'orderIntake.odometerLower' : 'orderIntake.odometerJump')}
+        {confirmed ? ` ${t('orderIntake.odometerConfirmed')}` : ''}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function IntakeOdometerField({ value, onChange, last, warning, confirmed, id = 'order-intake-odometer', disabled, className, required = true }: {
   value: string
   onChange: (value: string) => void
   last: LastKnownOdometerResponse | undefined
@@ -33,18 +46,20 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
   id?: string
   disabled?: boolean
   className?: string
+  /** False for a planned order: the odometer is read when the car is accepted (AUT-2836). */
+  required?: boolean
 }) {
   const { t } = useTranslation('workshop')
   const parsed = parseOdometer(value)
   const invalid = !parsed.valid
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{t('orderIntake.odometerPlaceholder')}</Label>
+      <Label htmlFor={id} className={required ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.odometerPlaceholder')}</Label>
       <Input
         id={id}
         disabled={disabled}
         className={className}
-        aria-required
+        aria-required={required}
         type="text"
         inputMode="numeric"
         autoComplete="off"
@@ -59,14 +74,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
           {t(PROBLEM_KEYS[parsed.problem ?? 'format'])}
         </span>
       ) : null}
-      {warning ? (
-        <Alert role="alert">
-          <AlertDescription>
-            {t(warning === 'lower' ? 'orderIntake.odometerLower' : 'orderIntake.odometerJump')}
-            {confirmed ? ` ${t('orderIntake.odometerConfirmed')}` : ''}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <PlausibilityAlert warning={warning} confirmed={confirmed} />
     </div>
   )
 }

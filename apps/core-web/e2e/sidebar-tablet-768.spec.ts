@@ -6,6 +6,7 @@ import { mockCursorList } from './utils/cursor-list-mock';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
+import { trackRequests } from './utils/settled-requests';
 import { trackErrors } from './utils/track-errors';
 
 /**
@@ -83,11 +84,14 @@ test.describe('AUT-1457: sidebar on a tablet', () => {
 
   test('WHEN a tablet visitor expands the sidebar THEN it stays expanded after a reload', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
+    const requestsSettled = trackRequests(page);
     await page.setViewportSize({ width: 768, height: 1024 });
     await openParts(page);
     await expect(iconRail(page)).toHaveAttribute('data-state', 'collapsed');
     await page.locator('[data-sidebar="trigger"]').first().click();
     await expect(iconRail(page)).toHaveAttribute('data-state', 'expanded');
+    // The page still loads text bundles in the background; a reload would cancel them.
+    await requestsSettled();
     await page.reload();
     await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
 

@@ -17668,6 +17668,28 @@
         ]
       }
     },
+    "/api/vehicle-stock/reports/margin-vat-corrections": {
+      "get": {
+        "operationId": "VehicleStockController_marginVatCorrections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMarginVatCorrectionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List invoiced vehicle sales whose stored margin VAT is wrong",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
       "get": {
         "operationId": "VehicleStockController_gewaehrleistungDueCappedCount",
@@ -53337,7 +53359,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "customerId": {
             "type": "string"
@@ -53376,8 +53399,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleListItemDto": {
@@ -63120,6 +63142,72 @@
           "totals"
         ]
       },
+      "VehicleMarginVatCorrectionRowDto": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sale_price": {
+            "type": "string",
+            "description": "Gross sale price."
+          },
+          "purchase_price": {
+            "type": "string",
+            "nullable": true
+          },
+          "tax_old": {
+            "type": "string",
+            "description": "Margin VAT stored on the invoice."
+          },
+          "tax_new": {
+            "type": "string",
+            "nullable": true,
+            "description": "Margin VAT on sale minus purchase price; null without a purchase price."
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          },
+          "exported": {
+            "type": "boolean",
+            "description": "Part of an accounting export run."
+          }
+        },
+        "required": [
+          "sale_id",
+          "invoice_number",
+          "invoice_date",
+          "sale_price",
+          "purchase_price",
+          "tax_old",
+          "tax_new",
+          "difference",
+          "exported"
+        ]
+      },
+      "VehicleMarginVatCorrectionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMarginVatCorrectionRowDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "PatchVehicleStockDto": {
         "type": "object",
         "properties": {
@@ -68533,7 +68621,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "engine_code": {
             "type": "string",
@@ -68560,8 +68649,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleValuationResponseDto": {

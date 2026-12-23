@@ -135,6 +135,8 @@ export type InvoiceSnapshotV2TaxBucket = {
 
 export type InvoiceSnapshotV2Margin = {
   cost_basis: string;
+  /** Einkaufspreis the margin VAT deducts (`vehicle-margin-v2`); absent on v1 documents. */
+  purchase_price?: string;
   margin_tax: string;
   tax_rate: string;
   calculation_profile: string;
