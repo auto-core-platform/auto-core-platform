@@ -59,15 +59,29 @@ function usePrefill(sets: readonly TyreSet[], draft: SwapDraft, patch: (p: Parti
   }, [sets, draft, patch])
 }
 
+/** The swap's check-out: booked once, and confirmed first when another set is assigned to the order (AUT-4162). */
+function useSwapCheckOut(action: ReturnType<typeof useTyreSetAction>) {
+  const [checkedOut, setCheckedOut] = useState(false)
+  const otherSet = useOtherSetConfirm()
+  /** `false`: the member declined to hand out this set. A retry after a booked check-out skips it. */
+  const handOut = async (id: string, body: ReturnType<typeof buildCheckOutBody>) => {
+    if (checkedOut) return true
+    const booked = await otherSet.runConfirmed((confirmation) =>
+      action.mutateAsync({ id, action: 'check-out', body: { ...body, ...confirmation } }))
+    if (booked) setCheckedOut(true)
+    return booked
+  }
+  return { checkedOut, handOut, confirmDialog: otherSet.dialog }
+}
+
 export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const { t } = useTranslation('inventory')
   const sets = useTyreSetsByVehicle(order.vehicleId).data?.data ?? []
   const racks = (useLocations().data ?? []).filter((loc) => loc.type === 'customer_storage')
   const [draft, setDraft] = useState(() => initialDraft(order))
   const [labelEdited, setLabelEdited] = useState(false)
-  const [checkedOut, setCheckedOut] = useState(false)
   const action = useTyreSetAction()
-  const otherSet = useOtherSetConfirm()
+  const outgoing = useSwapCheckOut(action)
   const create = useCreateTyreSet()
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
@@ -85,12 +99,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const submit = async () => {
     if (pending || !isSwapValid(draft)) return
     try {
-      if (!checkedOut) {
-        const handedOut = await otherSet.runConfirmed((confirmation) =>
-          action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: { ...buildCheckOutBody(draft, ctx), ...confirmation } }))
-        if (!handedOut) return
-        setCheckedOut(true)
-      }
+      if (!(await outgoing.handOut(draft.outgoingId, buildCheckOutBody(draft, ctx)))) return
       if (draft.incomingId === NEW_SET) {
         await create.mutateAsync({ body: buildCreateBody(draft, ctx), idempotencyKey: idempotencyKey.current })
       } else {
@@ -105,8 +114,9 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   }
 
   return {
-    draft, patch, sets, racks, pending, checkedOut, submit,
-    confirmDialog: otherSet.dialog,
+    draft, patch, sets, racks, pending, submit,
+    checkedOut: outgoing.checkedOut,
+    confirmDialog: outgoing.confirmDialog,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
