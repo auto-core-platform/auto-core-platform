@@ -13,6 +13,7 @@ import { expiresToday, isExpiringSoon, resubmittedFromDate } from '../proposal-e
 import { isLockedOrderProposal } from '../proposal-reason'
 import { isOtherSiteProposal, isRoleBlockedProposal } from '../proposal-groups'
 import { useDecisionButton } from './use-decision-button'
+import { useResubmitProposal } from './use-resubmit-proposal'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 
 /** When a proposal lapses or lapsed, with a warning on the last day, and where a resubmitted one came from. */
@@ -56,15 +57,9 @@ function useBlockedReason(proposal: AgentProposal): string | null {
 }
 
 /** "Submit again" of an expired proposal: the registry child action of that proposal, the same entry Cmd+K offers. */
-export function ResubmitProposalAction({
-  proposal,
-  pending,
-  onResubmit,
-}: {
-  proposal: AgentProposal
-  pending: boolean
-  onResubmit: (proposal: AgentProposal) => void
-}) {
+export function ResubmitProposalAction({ proposal }: { proposal: AgentProposal }) {
+  const { resubmitMutation, handleResubmit: onResubmit } = useResubmitProposal()
+  const pending = resubmitMutation.isPending
   const { t, access, definitions, record, runContext } = useDecisionButton({ proposal, onDecide: onResubmit })
   const reason = useBlockedReason(proposal)
   const reasonId = useId()

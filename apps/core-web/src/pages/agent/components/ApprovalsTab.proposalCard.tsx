@@ -318,18 +318,8 @@ function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
 }
 
 /** A decided or lapsed card: only an expired one still has something to do. */
-function SettledActions({
-  proposal,
-  isResubmitPending,
-  onResubmit,
-}: {
-  proposal: AgentProposal
-  isResubmitPending: boolean
-  onResubmit: (proposal: AgentProposal) => void
-}) {
-  if (isResubmittable(proposal)) {
-    return <ResubmitProposalAction proposal={proposal} pending={isResubmitPending} onResubmit={onResubmit} />
-  }
+function SettledActions({ proposal }: { proposal: AgentProposal }) {
+  if (isResubmittable(proposal)) return <ResubmitProposalAction proposal={proposal} />
   return <div className="flex items-center gap-2">{proposal.tier === 'HUMAN_ONLY' ? <ManualHint /> : null}</div>
 }
 
@@ -338,20 +328,16 @@ function ProposalActions({
   isActionPending,
   onApprove,
   onReject,
-  onResubmit,
-  isResubmitPending,
 }: {
   proposal: AgentProposal
   isActionPending: boolean
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
-  onResubmit: (proposal: AgentProposal) => void
-  isResubmitPending: boolean
 }) {
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
 
   if (proposal.status !== 'PENDING') {
-    return <SettledActions proposal={proposal} isResubmitPending={isResubmitPending} onResubmit={onResubmit} />
+    return <SettledActions proposal={proposal} />
   }
 
   return (
@@ -638,8 +624,6 @@ interface ProposalCardProps {
   onExpandedChange: (id: string | null) => void
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
-  onResubmit: (proposal: AgentProposal) => void
-  isResubmitPending: boolean
   onSelectTraceId?: (traceId: string) => void
   selection?: ProposalCardSelection
   /** Why the last bulk approval of this card failed. */
@@ -703,8 +687,6 @@ export function ProposalCard({
   onExpandedChange,
   onApprove,
   onReject,
-  onResubmit,
-  isResubmitPending,
   onSelectTraceId,
   selection,
   failureReason,
@@ -736,8 +718,6 @@ export function ProposalCard({
           isActionPending={isActionPending}
           onApprove={onApprove}
           onReject={onReject}
-          onResubmit={onResubmit}
-          isResubmitPending={isResubmitPending}
         />
       </div>
 

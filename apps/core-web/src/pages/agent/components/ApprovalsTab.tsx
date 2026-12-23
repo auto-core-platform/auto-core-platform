@@ -19,7 +19,6 @@ import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
 import { useResubmitProposal } from './use-resubmit-proposal'
-import { expiringSoonFirst } from '../proposal-expiry'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
@@ -89,7 +88,7 @@ export function ApprovalsTab({
 
   const { approveMutation, handleApprove } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
-  const { resubmitMutation, handleResubmit } = useResubmitProposal()
+  const { handleResubmit } = useResubmitProposal()
   const localize = useReasonLocalizer()
 
   const proposals = useMemo(
@@ -123,7 +122,7 @@ export function ApprovalsTab({
     void refetchTriage()
   }
 
-  const flatRows = useMemo<DisplayRow[]>(() => expiringSoonFirst<DisplayRow>(pendingOnly
+  const flatRows = useMemo<DisplayRow[]>(() => (pendingOnly
     ? triageItems.flatMap((item): DisplayRow[] => {
         if (item.kind === 'PENDING_APPROVAL') {
           const proposal = proposalById.get(item.entity_id)
@@ -286,11 +285,9 @@ export function ApprovalsTab({
             canBatch={canBatch}
             expandedId={expandedId}
             approve={approveMutation}
-            resubmit={resubmitMutation}
             onExpandedChange={setExpandedId}
             onApprove={handleApprove}
             onReject={setRejectingProposal}
-            onResubmit={handleResubmit}
             onSelectTraceId={onSelectTraceId}
           />
         </div>

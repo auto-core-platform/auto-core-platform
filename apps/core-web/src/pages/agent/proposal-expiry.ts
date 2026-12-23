@@ -15,12 +15,13 @@ export function expiresToday(proposal: AgentProposal, now: Date = new Date()): b
 }
 
 /** Expiring proposals move to the top, the soonest first; all other rows keep their order. */
-export function expiringSoonFirst<T extends { type: string; proposal?: AgentProposal }>(
-  rows: T[],
-  now: number = Date.now(),
-): T[] {
-  const isSoon = (row: T) => Boolean(row.proposal && isExpiringSoon(row.proposal, now))
-  const lapsesAt = (row: T) => Date.parse(row.proposal?.expires_at ?? '')
+export function expiringSoonFirst<T extends object>(rows: T[], now: number = Date.now()): T[] {
+  const proposalOf = (row: T) => (row as { proposal?: AgentProposal }).proposal
+  const isSoon = (row: T) => {
+    const proposal = proposalOf(row)
+    return proposal !== undefined && isExpiringSoon(proposal, now)
+  }
+  const lapsesAt = (row: T) => Date.parse(proposalOf(row)?.expires_at ?? '')
   return [
     ...rows.filter(isSoon).sort((a, b) => lapsesAt(a) - lapsesAt(b)),
     ...rows.filter((row) => !isSoon(row)),
