@@ -102,15 +102,11 @@ function EmployeeDetailSections({
   onSaveMaster,
   onSaveLeave,
   dirty,
-  onMasterDirty,
-  onProductivityDirty,
-  onScheduleDirty,
+  report,
 }: SectionProps & {
   employee: Employee
   dirty: DirtySections
-  onMasterDirty: (dirty: boolean) => void
-  onProductivityDirty: (dirty: boolean) => void
-  onScheduleDirty: (dirty: boolean) => void
+  report: Record<'master' | 'productivity' | 'schedule', (dirty: boolean) => void>
 }) {
   const { t } = useTranslation('hr')
   return (
@@ -129,7 +125,7 @@ function EmployeeDetailSections({
           saving={masterSaving}
           accounts={accounts}
           accountError={accountError}
-          onDirtyChange={onMasterDirty}
+          onDirtyChange={report.master}
           onSave={onSaveMaster}
         />
       </EmployeeDetailSection>
@@ -138,7 +134,7 @@ function EmployeeDetailSections({
         employeeId={employee.id}
         canEdit={canEditMaster}
         dirty={dirty.productivity}
-        onDirtyChange={onProductivityDirty}
+        onDirtyChange={report.productivity}
       />
 
       <EmployeeDetailSection
@@ -151,7 +147,7 @@ function EmployeeDetailSections({
           employeeId={employee.id}
           canEdit={canEdit}
           defaultEffectiveFrom={employee.hiredOn ?? undefined}
-          onDirtyChange={onScheduleDirty}
+          onDirtyChange={report.schedule}
         />
       </EmployeeDetailSection>
 
@@ -212,9 +208,7 @@ export function EmployeeDetailSheet({ open, onOpenChange, employee, ...sectionPr
               {...sectionProps}
               employee={employee}
               dirty={dirty}
-              onMasterDirty={reportMaster}
-              onProductivityDirty={reportProductivity}
-              onScheduleDirty={reportSchedule}
+              report={{ master: reportMaster, productivity: reportProductivity, schedule: reportSchedule }}
             />
           ) : null}
         </SheetContent>
