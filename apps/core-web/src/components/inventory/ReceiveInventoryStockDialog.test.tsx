@@ -99,6 +99,14 @@ describe('ReceiveInventoryStockDialog customer return (AUT-2949)', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4, creditNoteId: 'cn-1' }))
   })
 
+  it('sends a double click only once', async () => {
+    mutateAsync.mockReturnValueOnce(new Promise(() => undefined))
+    await open('4')
+    fireEvent.click(submit())
+    fireEvent.click(submit())
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['2', 'Höchstens 2 offen'],
     ['0', 'Bereits vollständig eingebucht'],

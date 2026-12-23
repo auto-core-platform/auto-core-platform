@@ -219,6 +219,19 @@ function useReceiveSubmit({
   return { submit, isPending: receiveMutation.isPending }
 }
 
+/** A double click must not send the receipt twice: the button turns busy only after the next render. */
+function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
+  const busy = React.useRef(false)
+  return (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!open || busy.current) return
+    busy.current = true
+    void submit(event).finally(() => {
+      busy.current = false
+    })
+  }
+}
+
 type DefaultLocations = Parameters<typeof isDefaultBin>[0]
 type LocationList = React.ComponentProps<typeof BinPicker>['locations']
 
@@ -322,11 +335,12 @@ export function ReceiveInventoryStockDialog({
     onQuantityError: setQuantityError,
     afterReceive: retail.afterReceive,
   })
+  const submitOnce = useSingleSubmit(open, handleSubmit.submit)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={handleSubmit.submit} noValidate>
+        <form onSubmit={submitOnce} noValidate>
           <DialogHeader>
             <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
