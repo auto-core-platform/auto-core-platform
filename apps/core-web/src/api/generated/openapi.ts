@@ -16639,28 +16639,28 @@ export interface components {
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
             qty: number;
-            /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
+            /** @description Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty. */
             pickedQty?: number;
-            /** @description Quantity currently staged in the job tote (order detail only). */
+            /** @description Quantity currently staged in the job tote (order detail and pick list). */
             stagedQty?: number;
-            /** @description Quantity already consumed/issued from the job tote (order detail only). */
+            /** @description Quantity already consumed/issued from the job tote (order detail and pick list). */
             consumedQty?: number;
-            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail only). */
+            /** @description Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list). */
             returnLocationId?: string | null;
-            /** @description Display label of the return storage bin (order detail only). */
+            /** @description Display label of the return storage bin (order detail and pick list). */
             returnLocationLabel?: string | null;
-            /** @description Quantity still on order for this line, only when above zero (order detail only). */
+            /** @description Quantity still on order for this line, only when above zero (order detail and pick list). */
             onOrderQty?: number;
-            /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
+            /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
-            /** @description Unit of the catalog item (order detail only); decides whether fractional quantities can be picked. */
+            /** @description Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked. */
             unit?: string;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
-            /** @description Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate. */
+            /** @description Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate. */
             blocksCompletion?: boolean;
             laborOperationId?: string | null;
             standardAw?: number | null;

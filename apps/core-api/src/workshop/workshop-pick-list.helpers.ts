@@ -1,6 +1,7 @@
 import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  buildLineReservationsInclude,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
   ORDER_WITH_RELATIONS,
@@ -92,10 +93,23 @@ export function buildPickListWhere(
 }
 
 /** The pick queue shows open lines per order; sorting by it needs the lines, so it ranks in memory. */
-const PICK_LIST_INCLUDE = {
-  ...ORDER_WITH_RELATIONS,
-  mechanic: { select: { name: true } },
-} as const;
+function buildPickListInclude(tenantId: string) {
+  return {
+    ...ORDER_WITH_RELATIONS,
+    tasks: {
+      include: {
+        line_items: {
+          ...ORDER_WITH_RELATIONS.tasks.include.line_items,
+          include: {
+            // AUT-4076: the queue shows "2 von 3" from `pickedQty`; one batched query per page.
+            parts_reservations: buildLineReservationsInclude(tenantId),
+          },
+        },
+      },
+    },
+    mechanic: { select: { name: true } },
+  } as const;
+}
 
 const AGGREGATE_SORT_FIELDS = new Set(['partLines', 'pickProgress']);
 
@@ -221,7 +235,7 @@ export async function executePickList(
     );
     const loaded = await prisma.workshopOrder.findMany({
       where: { tenant_id: tenantId, site_id: siteId, id: { in: ranked.ids } },
-      include: PICK_LIST_INCLUDE,
+      include: buildPickListInclude(tenantId),
     });
     const byId = new Map(loaded.map((order) => [order.id, order]));
     orders = ranked.ids.flatMap((id) => byId.get(id) ?? []);
@@ -230,7 +244,7 @@ export async function executePickList(
     const [data, count] = await Promise.all([
       prisma.workshopOrder.findMany({
         where: { ...where, tenant_id: tenantId, site_id: siteId },
-        include: PICK_LIST_INCLUDE,
+        include: buildPickListInclude(tenantId),
         skip,
         take: pageSize,
         orderBy: buildPickListOrderBy(params.sortField, params.sortDirection),
