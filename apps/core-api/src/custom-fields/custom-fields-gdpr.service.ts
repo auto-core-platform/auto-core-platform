@@ -239,6 +239,8 @@ export class CustomFieldsGdprService {
           status: true,
           total_amount: true,
           notes: true,
+          cancel_reason: true,
+          cancelled_at: true,
           vehicle_id: true,
           createdAt: true,
           updatedAt: true,
@@ -527,6 +529,26 @@ export class CustomFieldsGdprService {
           existing.email,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
+        // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
+        const merged = await tx.customerMerge.findMany({
+          where: { tenant_id: tenantId, target_customer_id: customerId },
+          select: { source_customer_id: true },
+        });
+        for (const { source_customer_id: mergedId } of merged) {
+          await anonymizeImportRows(tx, tenantId, mergedId);
+          await this.auditService.recordTenantMutation(
+            {
+              entityType: 'Customer',
+              entityId: mergedId,
+              action: AuditLogAction.UPDATE,
+              actorUserId,
+              source: GDPR_ERASURE_AUDIT_SOURCE,
+              after: { erased: true },
+              redactedFields: [...ERASED_CUSTOMER_FIELDS],
+            },
+            tx,
+          );
+        }
 
         await tx.customerContactPoint.updateMany({
           where: { tenant_id: tenantId, customer_id: customerId },

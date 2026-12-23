@@ -28,7 +28,7 @@ import type { CommunicationEventSummary, useCustomerCommunicationHistory } from 
 import type { PrivacyControllerState } from '@/api/customer-privacy-declarations'
 import type { ConsentLegalEntityOption } from './customer-consent-controller'
 import { ConsentPreferencesMatrix, type ConsentPreferenceRow } from './consent-preferences-matrix'
-import { TimelineEventDetail, TimelineReceiptDetail } from './privacy/ConsentTimelineParts'
+import { TimelineEventDetail, TimelineReceiptDetail, TimelineReceiptTime } from './privacy/ConsentTimelineParts'
 import { buildConsentTimeline, type TimelineEntry } from './privacy/privacy-declaration-view'
 
 export const MARKETING_PURPOSES = new Set([
@@ -87,7 +87,9 @@ function ConsentHistoryMobileList({ timeline, context }: { timeline: TimelineEnt
         {timeline.map((entry) =>
           entry.kind === 'receipt' ? (
             <li key={entry.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
-              <div className='text-xs text-foreground'>{formatDateTime(entry.at)}</div>
+              <div className='text-xs text-foreground'>
+                <TimelineReceiptTime receipt={entry.receipt} />
+              </div>
               <TimelineReceiptDetail customerId={context.customerId} state={context.state} receipt={entry.receipt} />
             </li>
           ) : (
@@ -172,7 +174,9 @@ function HistoryBody({
               <TableCell colSpan={3}>
                 <TimelineReceiptDetail customerId={context.customerId} state={context.state} receipt={entry.receipt} />
               </TableCell>
-              <TableCell>{formatDateTime(entry.at)}</TableCell>
+              <TableCell>
+                <TimelineReceiptTime receipt={entry.receipt} />
+              </TableCell>
             </TableRow>
           ) : (
             <EventRow key={entry.id} event={entry.event} />

@@ -28,7 +28,8 @@ type ImportResult = components['schemas']['ImportDashboardWidgetsResponseDto']
 
 type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
-  addWidget: (input: CreateDashboardWidgetInput) => void
+  /** Returns the id of the new widget. */
+  addWidget: (input: CreateDashboardWidgetInput) => string
   /** Like `addWidget`, but the list changes only once the server accepted the widget; rejects otherwise. */
   createWidget: (input: CreateDashboardWidgetInput) => Promise<void>
   removeWidget: (id: string) => void
@@ -219,8 +220,8 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     (input: CreateDashboardWidgetInput) => {
       const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
       patchList((list) => [...list, widget].slice(-MAX_WIDGETS))
-      if (!tenantId) return
-      settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
+      if (tenantId) settle(postWidget(widget), (error) => rollbackWidget(widget.id, error))
+      return widget.id
     },
     [patchList, rollbackWidget, settle, tenantId],
   )

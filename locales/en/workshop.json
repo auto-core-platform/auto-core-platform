@@ -1602,6 +1602,11 @@
       "unassignedMechanic": "No mechanic",
       "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
+    "openOrders": {
+      "title_one": "Still open from this week: {{count}} order · {{hours}}",
+      "title_other": "Still open from this week: {{count}} orders · {{hours}}",
+      "countedOn": "Counted on {{date}}"
+    },
     "dayView": {
       "days": "Days of the week"
     },
@@ -3018,6 +3023,8 @@
       "backToOrder": "Go to order",
       "retry": "Try again",
       "retryCreatePalette": "Retry creating check-in",
+      "removeRejectedPhotos": "Remove photo",
+      "removeRejectedPhotosPalette": "Remove unreadable photos",
       "retryUploadsPalette": "Retry photo upload",
       "addDamageMarker": "Add damage"
     },
@@ -3030,6 +3037,10 @@
       "pendingUpload": "Upload pending",
       "pendingUploads_one": "{{count}} upload pending",
       "pendingUploads_other": "{{count}} uploads pending",
+      "rejected_one": "Photo unreadable, please retake it",
+      "rejected_other": "{{count}} photos unreadable, please retake them",
+      "rejectedAlt": "Unreadable photo",
+      "addMarkerBlocked": "Photo is still processing.",
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…"
@@ -3279,7 +3290,10 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
-    "orderLoanerBook": "Book loaner"
+    "orderLoanerBook": "Book loaner",
+    "bookingRequestRetentionHold": "Legal hold on booking request",
+    "bookingRequestHoldSet": "Set legal hold: {{request}}",
+    "bookingRequestHoldLift": "Lift legal hold: {{request}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -3359,7 +3373,7 @@
       "title": "Privacy",
       "controller": "Controller: {{name}}{{address}}.",
       "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
-      "retention": "Retention: unverified 7 days, otherwise up to 90 days after completion.",
+      "retention": "We keep your request only as long as needed. If you do not confirm it, we delete it {{unverifiedDays}} days after it expires. Otherwise we remove your data from the request {{decidedDays}} days after the decision. If it becomes an order, the retention periods of the order apply.",
       "noMarketing": "No marketing."
     },
     "validation": {
@@ -3544,7 +3558,14 @@
     "historyEmpty": "No done requests yet",
     "historyNoMatch": "No matches",
     "dashboardTitle": "Online requests",
-    "dashboardNextExpiry": "Expires: {{time}}"
+    "dashboardNextExpiry": "Expires: {{time}}",
+    "anonymized": "Anonymised",
+    "holdBadge": "Legal hold",
+    "holdAdd": "Set legal hold",
+    "holdLift": "Lift legal hold",
+    "holdSet": "Legal hold set",
+    "holdLifted": "Legal hold lifted",
+    "holdFailed": "Legal hold not saved"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",
@@ -3577,6 +3598,9 @@
     "templates": {
       "workshopToday": "Planned today",
       "workshopReady": "Ready for pickup",
+      "workshopPickupToday": "Pickup promised today",
+      "workshopEstimatePending": "Estimate awaiting reply",
+      "workshopWaiting": "Waiting (parts/customer)",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",

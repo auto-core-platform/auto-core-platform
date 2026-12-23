@@ -5,6 +5,7 @@ import {
   useAgentSupervisionTriage,
   type AgentSupervisionTriageItem,
 } from '@/api/agent-supervision-triage'
+import { useTriageSeenPalette } from './use-triage-seen'
 
 type DisplayRow =
   | { type: 'proposal'; proposal: AgentProposal }
@@ -25,6 +26,7 @@ export function useApprovalInbox(pendingOnly: boolean, filters: Parameters<typeo
     () => triageData?.data ?? [],
     [triageData?.data],
   )
+  useTriageSeenPalette(triageItems, pendingOnly)
   const pendingApprovalIds = useMemo(
     () =>
       triageItems

@@ -401,6 +401,35 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
   });
 
+  it('AUT-3360: a cancelled order is refused by number and by id and is in no summary', async () => {
+    const f = await fixture(3);
+    await update(clerk, f, '1');
+    await http('post', `/sales-orders/${f.orderId}/cancel`)
+      .send({ reason: 'Kunde hat abgesagt' })
+      .expect(200);
+
+    const byNumber = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+    const picked = await update(clerk, f, '2');
+    const init = await call(clerk, 'InitCustomerOrder', { Id: f.orderId });
+    const summaries = await call(clerk, 'GetCustomerOrderSummaries', {
+      Type: 'PartSalesOrder',
+    });
+
+    for (const result of [byNumber, picked, init]) {
+      expect(result['StatusCode']).toBe('A20712');
+      expect(result['DisplayMessage']).toMatch(/storniert|cancelled/i);
+    }
+    const numbers = asList<Result>(
+      summaries['CustomerOrderSummaries']?.CustomerOrderSummary,
+    ).map((s) => s['Number']);
+    expect(numbers).not.toContain(`S:${f.orderNumber}`);
+    expect(await statusOf(f.orderId)).toBe('CANCELLED');
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+    await expectBooksClean();
+  });
+
   it('8: not enough free stock is a type-2 error and picks nothing', async () => {
     const f = await fixture(9);
 

@@ -24,6 +24,9 @@ export interface SerializedTransferLine {
   shippedQty: string;
   receivedQty: string;
   returnedQty: string;
+  returningQty: string;
+  blockedQty: string;
+  wrongItemNote: string | null;
   sourceLocationId: string | null;
   destLocationId: string | null;
   fromBinCode: string | null;
@@ -163,6 +166,9 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      returningQty: line.returning_qty.toString(),
+      blockedQty: line.blocked_qty.toString(),
+      wrongItemNote: line.wrong_item_note,
       sourceBins: includeSourceBin ? (line.source_split ?? null) : null,
       availableQty: null,
       availableByBin: null,
@@ -208,6 +214,9 @@ type TransferRow = {
     shipped_qty: Prisma.Decimal;
     received_qty: Prisma.Decimal;
     returned_qty: Prisma.Decimal;
+    returning_qty: Prisma.Decimal;
+    blocked_qty: Prisma.Decimal;
+    wrong_item_note: string | null;
   }>;
 };
 

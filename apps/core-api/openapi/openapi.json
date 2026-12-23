@@ -7423,6 +7423,84 @@
         ]
       }
     },
+    "/api/customers/{id}/merge/preview": {
+      "get": {
+        "operationId": "CustomerMergeController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetCustomerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
+        ]
+      }
+    },
+    "/api/customers/{id}/merge": {
+      "post": {
+        "operationId": "CustomerMergeController_merge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMergeResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerMerge"
+        ]
+      }
+    },
     "/api/customers/{customerId}/notes": {
       "get": {
         "operationId": "CustomerNotesController_list",
@@ -9278,6 +9356,7 @@
                 "PURCHASE_TAX_RATE_UNSUPPORTED",
                 "PURCHASE_EXPORT_TAX_KEY_MISSING",
                 "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+                "TRADE_IN_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -10776,7 +10855,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -10839,7 +10918,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.",
+            "description": "One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -11008,6 +11087,47 @@
           }
         },
         "summary": "Part search with stock and bins of the order's site (AUT-3362)",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/cancel": {
+      "post": {
+        "operationId": "SalesOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelSalesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an order without an invoice; picked parts return to stock",
         "tags": [
           "SalesOrder"
         ]
@@ -12003,6 +12123,24 @@
             }
           },
           {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "readyForPickup",
             "required": false,
             "in": "query",
@@ -12174,6 +12312,24 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -18086,6 +18242,57 @@
           }
         },
         "summary": "Upload a vehicle stock photo (processed variants)",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/content": {
+      "get": {
+        "operationId": "VehicleMediaController_content",
+        "parameters": [
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "thumbnail"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the image bytes of a vehicle stock photo",
         "tags": [
           "vehicle-stock"
         ]
@@ -26877,7 +27084,48 @@
             }
           }
         },
-        "summary": "Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN)",
+        "summary": "Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN)",
+        "tags": [
+          "stock-transfers"
+        ]
+      }
+    },
+    "/api/stock-transfers/{id}/accept-return": {
+      "post": {
+        "operationId": "StockTransferController_acceptReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptReturnStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept returned stock into a bin or the blocked location (from-site membership)",
         "tags": [
           "stock-transfers"
         ]
@@ -31732,6 +31980,55 @@
         ]
       }
     },
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseExternalSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-payouts": {
       "post": {
         "operationId": "SettlementController_recordCreditPayout",
@@ -32846,6 +33143,47 @@
         ]
       }
     },
+    "/api/online-booking/requests/{id}/retention-hold": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_setRetentionHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBookingRetentionHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionHoldResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or lift the Sperrvermerk that keeps a request from retention",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}": {
       "get": {
         "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
@@ -32949,6 +33287,50 @@
         "summary": "Free start times of one appointment type",
         "tags": [
           "public-online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention": {
+      "get": {
+        "operationId": "OnlineBookingRetentionController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retention periods, approval and due requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention/approve": {
+      "post": {
+        "operationId": "OnlineBookingRetentionController_approve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve the deletion of due booking requests",
+        "tags": [
+          "online-booking"
         ]
       }
     },
@@ -33292,6 +33674,31 @@
           }
         },
         "summary": "Deterministic read-only supervision triage inbox",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
+    "/api/agent-supervision/triage/seen": {
+      "post": {
+        "operationId": "AgentSupervisionController_markTriageSeen",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSupervisionTriageSeenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a triage hint as seen (hides it for the team)",
         "tags": [
           "Agent Supervision"
         ]
@@ -35335,6 +35742,175 @@
         ]
       }
     },
+    "/api/customers/{id}/privacy-declarations/paper": {
+      "post": {
+        "operationId": "CustomerPrivacyDeclarationController_recordPaper",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "controllerLegalEntityId",
+                  "templateVersionId",
+                  "signedOn"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "controllerLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "templateVersionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "signedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "granted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer or controller not found."
+          },
+          "409": {
+            "description": "No such published version, or the paper is already recorded."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/template-pdf": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_templatePdf",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/receipts/{receiptId}/document": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_paperDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No paper declaration with this id."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
@@ -35776,7 +36352,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -35832,7 +36409,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -35896,7 +36474,8 @@
               "customer_storage",
               "staging_tote",
               "vehicle_lot",
-              "in_transit"
+              "in_transit",
+              "blocked"
             ]
           },
           "parent_id": {
@@ -40089,6 +40668,12 @@
             "nullable": true,
             "maxLength": 9,
             "description": "Ledger account for the frozen margin VAT (1 to 9 digits). Required when enabled."
+          },
+          "tradeInAccount": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 9,
+            "description": "Ledger account for the trade-in line of a margin-scheme sale (1 to 9 digits). Required to export such a sale."
           }
         }
       },
@@ -40946,7 +41531,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ],
             "nullable": true
           },
@@ -41075,7 +41661,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -41192,7 +41779,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "contact_address": {
@@ -41291,7 +41879,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -41846,6 +42435,18 @@
           "matchedOn"
         ]
       },
+      "VendorBankConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "confirmedOn": {
+            "type": "string",
+            "description": "Day of the phone call, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "confirmedOn"
+        ]
+      },
       "VendorExpectedDto": {
         "type": "object",
         "properties": {
@@ -41865,6 +42466,9 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "bankConfirmation": {
+            "$ref": "#/components/schemas/VendorBankConfirmationDto"
           },
           "expected": {
             "$ref": "#/components/schemas/VendorExpectedDto"
@@ -42173,6 +42777,22 @@
           "meta"
         ]
       },
+      "VendorBankConfirmationResponseDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string"
+          },
+          "confirmedOn": {
+            "type": "string",
+            "description": "Day of the phone call, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "contactName",
+          "confirmedOn"
+        ]
+      },
       "VendorBankChangeResponseDto": {
         "type": "object",
         "properties": {
@@ -42200,6 +42820,15 @@
           "occurredAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "confirmation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorBankConfirmationResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -42207,7 +42836,8 @@
           "oldValue",
           "newValue",
           "actorEmail",
-          "occurredAt"
+          "occurredAt",
+          "confirmation"
         ]
       },
       "CreateInvoiceItemDto": {
@@ -45443,7 +46073,8 @@
               "CONFIRMED",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "total_amount": {
@@ -45934,6 +46565,244 @@
             "description": "Cancel the open loaner reservations of the customer and erase (AUT-3987)."
           }
         }
+      },
+      "CustomerMergeMasterDataDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_language": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayLanguage"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "title",
+          "first_name",
+          "last_name",
+          "title_suffix",
+          "email",
+          "phone",
+          "address_street",
+          "address_zip",
+          "address_city",
+          "vat_id",
+          "payment_terms_days",
+          "payment_terms_text",
+          "preferred_language"
+        ]
+      },
+      "CustomerMergeRecordCountsDto": {
+        "type": "object",
+        "properties": {
+          "vehicles": {
+            "type": "number"
+          },
+          "workshopOrders": {
+            "type": "number"
+          },
+          "salesOrders": {
+            "type": "number"
+          },
+          "invoices": {
+            "type": "number"
+          },
+          "legacyDocuments": {
+            "type": "number"
+          },
+          "tyreSets": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vehicles",
+          "workshopOrders",
+          "salesOrders",
+          "invoices",
+          "legacyDocuments",
+          "tyreSets",
+          "notes"
+        ]
+      },
+      "CustomerMergePartyDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerMergeMasterDataDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CustomerMergeRecordCountsDto"
+          }
+        },
+        "required": [
+          "customer",
+          "counts"
+        ]
+      },
+      "CustomerMergeFieldSourcesDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "vatId": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "paymentTerms": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ]
+          }
+        }
+      },
+      "CustomerMergePreviewDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CustomerMergePartyDto"
+          },
+          "defaultFieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          },
+          "blockedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Error code that would refuse this merge, if any."
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "defaultFieldSources",
+          "blockedBy"
+        ]
+      },
+      "MergeCustomerDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string",
+            "description": "The record that stays."
+          },
+          "fieldSources": {
+            "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
+      },
+      "CustomerMergeResultDto": {
+        "type": "object",
+        "properties": {
+          "targetCustomerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetCustomerId"
+        ]
       },
       "CustomerNoteRetentionClass": {
         "type": "string",
@@ -48467,6 +49336,7 @@
               "PURCHASE_TAX_RATE_UNSUPPORTED",
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "TRADE_IN_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -48567,6 +49437,7 @@
               "PURCHASE_TAX_RATE_UNSUPPORTED",
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "TRADE_IN_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -50316,7 +51187,8 @@
           "CONFIRMED",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "SalesOrderItemResponseDto": {
@@ -50457,6 +51329,15 @@
           },
           "notes": {
             "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "items": {
@@ -50637,6 +51518,19 @@
             "description": "updatedAt of the order as the client loaded it. A save based on an older version is rejected with 409 SALES_ORDER_STALE."
           }
         }
+      },
+      "CancelSalesOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order is cancelled (mandatory).",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "ReleaseSalesOrderPicksDto": {
         "type": "object",
@@ -52255,6 +53149,33 @@
           "days"
         ]
       },
+      "WorkshopCapacityOpenOrdersDto": {
+        "type": "object",
+        "properties": {
+          "totalHours": {
+            "type": "number",
+            "example": 5.4,
+            "description": "Planned hours of these orders."
+          },
+          "countedOnDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          }
+        },
+        "required": [
+          "totalHours",
+          "countedOnDate",
+          "orders"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -52305,6 +53226,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "openFromThisWeek": {
+            "nullable": true,
+            "description": "Only for the week after the current one: cars still on the floor or overdue that have no planned day in it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityOpenOrdersDto"
+              }
+            ]
           }
         },
         "required": [
@@ -72510,6 +73441,18 @@
             "type": "string",
             "example": "0.000"
           },
+          "returningQty": {
+            "type": "string",
+            "description": "Announced return not yet accepted by the source site"
+          },
+          "blockedQty": {
+            "type": "string",
+            "description": "Part of returnedQty held in the blocked location"
+          },
+          "wrongItemNote": {
+            "type": "string",
+            "nullable": true
+          },
           "sourceLocationId": {
             "type": "string",
             "nullable": true
@@ -72569,6 +73512,9 @@
           "shippedQty",
           "receivedQty",
           "returnedQty",
+          "returningQty",
+          "blockedQty",
+          "wrongItemNote",
           "sourceLocationId",
           "destLocationId",
           "fromBinCode",
@@ -72769,6 +73715,8 @@
               "CANCELLED",
               "SHIPPED",
               "RECEIVED",
+              "RETURN_ANNOUNCED",
+              "RETURN_BLOCKED",
               "RETURNED"
             ]
           },
@@ -73028,6 +73976,11 @@
           },
           "returnQty": {
             "type": "number"
+          },
+          "wrongItemNote": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "WRONG_DELIVERY: part number or free text of the part found instead"
           }
         },
         "required": [
@@ -73064,6 +74017,56 @@
           "expectedVersion",
           "idempotencyKey",
           "reason",
+          "lines"
+        ]
+      },
+      "AcceptReturnStockTransferLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "acceptQty": {
+            "type": "number"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "RESTOCK",
+              "BLOCKED"
+            ]
+          },
+          "locationId": {
+            "type": "string",
+            "description": "Bin on the source site; required for RESTOCK"
+          }
+        },
+        "required": [
+          "id",
+          "acceptQty",
+          "disposition"
+        ]
+      },
+      "AcceptReturnStockTransferDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "lines": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptReturnStockTransferLineDto"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "idempotencyKey",
           "lines"
         ]
       },
@@ -79106,7 +80109,7 @@
           "reference": {
             "type": "string",
             "nullable": true,
-            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+            "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
           "manual": {
             "type": "boolean",
@@ -79115,6 +80118,11 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "reversedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who reversed a cash or card payment."
           }
         },
         "required": [
@@ -79179,7 +80187,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
@@ -80602,6 +81610,14 @@
               "ONLINE_BOOKING_DISABLED"
             ]
           },
+          "retentionHold": {
+            "type": "boolean",
+            "description": "Sperrvermerk: retention leaves the request"
+          },
+          "anonymized": {
+            "type": "boolean",
+            "description": "Retention removed the personal data"
+          },
           "decidedAt": {
             "type": "string",
             "description": "Decision time; the hold expiry for a lapsed hold."
@@ -80635,6 +81651,8 @@
           "requestedStartAt",
           "status",
           "reason",
+          "retentionHold",
+          "anonymized",
           "decidedAt",
           "orderId",
           "orderNumber",
@@ -80761,6 +81779,47 @@
           "reason"
         ]
       },
+      "SetBookingRetentionHoldDto": {
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hold"
+        ]
+      },
+      "BookingRetentionHoldResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "retentionHold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "retentionHold"
+        ]
+      },
+      "BookingRetentionPeriodsDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -80824,6 +81883,14 @@
             "type": "boolean",
             "description": "False while no email can be sent: the confirmation code would not reach the customer"
           },
+          "retention": {
+            "description": "Retention periods the privacy notice names (ADR-0041 §9.3)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionPeriodsDto"
+              }
+            ]
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -80842,6 +81909,7 @@
           "minLeadHours",
           "holdTtlHours",
           "emailDeliveryAvailable",
+          "retention",
           "appointmentTypes"
         ]
       },
@@ -80880,6 +81948,35 @@
           "timezone",
           "appointmentType",
           "slots"
+        ]
+      },
+      "BookingRetentionStatusDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "toDelete": {
+            "type": "number"
+          },
+          "toAnonymize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays",
+          "approvedAt",
+          "toDelete",
+          "toAnonymize"
         ]
       },
       "AltchaChallengeResponseDto": {
@@ -81616,6 +82713,50 @@
           "intent"
         ]
       },
+      "AgentSupervisionTriageSubjectDto": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the customer's vehicle on the order."
+          },
+          "order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the owning site when it is not the active one; its record opens only after switching."
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "vehicle_plate",
+          "order_number",
+          "loaner_name",
+          "loaner_plate",
+          "other_site_name"
+        ]
+      },
       "AgentSupervisionTriageItemDto": {
         "type": "object",
         "properties": {
@@ -81657,6 +82798,16 @@
               "APPROVE_REJECT",
               "OPEN_RECORD"
             ]
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Who and what the hint is about; null for agent proposals.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentSupervisionTriageSubjectDto"
+              }
+            ]
           }
         },
         "required": [
@@ -81666,7 +82817,8 @@
           "reason",
           "created_at",
           "record_link",
-          "allowed_action"
+          "allowed_action",
+          "subject"
         ]
       },
       "AgentSupervisionTriageListResponseDto": {
@@ -81685,6 +82837,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MarkSupervisionTriageSeenDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_WAITING",
+              "CUSTOMER_DECISION",
+              "OVERDUE_LOANER"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
         ]
       },
       "AgentSupervisionTriageSummaryResponseDto": {
@@ -84110,6 +85283,64 @@
           "noticeTextVersion"
         ]
       },
+      "PrivacyPaperConsentDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The wording of the box in this version."
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "PrivacyPaperVersionDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperConsentDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "noticeTextVersion",
+          "consents"
+        ]
+      },
       "PrivacyDeclarationFieldOutcomeDto": {
         "type": "object",
         "properties": {
@@ -84169,18 +85400,32 @@
             "type": "string",
             "format": "date-time"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SIGNATURE",
+              "PAPER"
+            ]
+          },
           "deliveryChannel": {
             "type": "string",
             "enum": [
               "TABLET",
               "LINK_EMAIL",
               "LINK_HANDOUT"
-            ]
+            ],
+            "nullable": true,
+            "description": "Null for a signature on paper."
           },
           "signatureRequestId": {
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who recorded a signature on paper."
           },
           "fields": {
             "type": "array",
@@ -84196,8 +85441,10 @@
           "noticeTextVersion",
           "language",
           "suppliedAt",
+          "source",
           "deliveryChannel",
           "signatureRequestId",
+          "recordedByName",
           "fields"
         ]
       },
@@ -84228,6 +85475,13 @@
               }
             ]
           },
+          "paperVersions": {
+            "description": "Published and retired versions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperVersionDto"
+            }
+          },
           "newVersionOpen": {
             "type": "boolean",
             "description": "Computed: the latest receipt is older than a published version that requires a new signature."
@@ -84250,6 +85504,7 @@
           "controllerName",
           "customerType",
           "currentVersion",
+          "paperVersions",
           "newVersionOpen",
           "receipts",
           "requests"

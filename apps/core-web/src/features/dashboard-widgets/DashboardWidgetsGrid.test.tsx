@@ -75,11 +75,11 @@ const VEHICLES = [
   { id: 'v2', make: 'Audi', model: 'A4', plate: 'W-2' },
 ]
 
-function renderGrid() {
+function renderGrid(entry = '/dashboard') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <DashboardWidgetsGrid sourcesByKey={dashboardWidgetSourcesByKey} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -582,6 +582,22 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('WHEN the dashboard already has the list of a source THEN the picker shows the duplicate hint for it (AUT-2855)', () => {
+    mocks.access = accessWith('customer.read', 'vehicle.read')
+    mocks.widgets = [widget('c1', '/customers', { sourceKey: 'customers', displayType: 'list' })]
+    renderGrid('/dashboard?action=dashboard.addWidget')
+    expect(screen.getAllByText('Dieses Widget ist schon auf dem Dashboard')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Kunden' }).closest('li')?.textContent).toContain('Zum Dashboard')
+  })
+
+  it('WHEN two widgets share a name THEN their remove buttons name the position (AUT-2855)', () => {
+    mocks.access = accessWith('vehicle.read')
+    mocks.widgets = [widget('a', '/vehicles', { name: 'Fuhrpark' }), widget('b', '/vehicles', { name: 'Werkstatt' }), widget('c', '/vehicles', { name: 'Fuhrpark' })]
+    renderGrid()
+    const names = screen.getAllByRole('button', { name: /entfernen$/ }).map((button) => button.getAttribute('aria-label'))
+    expect(names).toEqual(['Widget Fuhrpark (Position 1) entfernen', 'Widget Werkstatt entfernen', 'Widget Fuhrpark (Position 3) entfernen'])
+  })
+
   it('WHEN a role may not read a source THEN the picker does not offer it (role matrix)', () => {
     mocks.access = accessWith('workshop.order.read', 'customer.read')
     renderGrid()
@@ -596,7 +612,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
-    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 
