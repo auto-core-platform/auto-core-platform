@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { mockAccountingExportReadiness } from './utils/accounting-export-readiness-mocks';
@@ -45,6 +45,7 @@ async function installExportMocks(page: Page) {
   await json(page, '/api/brands', () => createMockListResponse([]));
   await json(page, '/api/tenant-members', () => createMockListResponse([]));
   await json(page, '/api/legal-entities', () => [ENTITY]);
+  await json(page, '/api/finance/accounting-export-readiness/drafts', () => ({ purchaseInvoices: 0, creditNotes: 0 }));
   await json(page, `/api/legal-entities/${ENTITY.id}/accounting-profile`, () =>
     createMockAccountingProfile({ legal_entity_id: ENTITY.id, is_enabled: true }),
   );
