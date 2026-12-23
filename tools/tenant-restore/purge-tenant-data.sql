@@ -652,6 +652,7 @@ VALUES
   ('purchase_invoice_payments', 'users', 'recorded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('purchase_invoices', 'purchase_invoices', 'tenant_id,reverses_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoices', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1167,6 +1168,9 @@ SET "default_bill_to_customer_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."inspector_evidence_revisions"
 SET "predecessor_revision_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."purchase_invoices"
+SET "reverses_invoice_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."attendance_events"
 SET "corrects_event_id" = NULL

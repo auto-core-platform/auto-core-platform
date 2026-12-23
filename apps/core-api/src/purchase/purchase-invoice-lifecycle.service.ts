@@ -73,6 +73,51 @@ function fail(code: string, message: string): never {
   throw new BadRequestException({ code, message });
 }
 
+/** Touch-lock the bill in one of the statuses; concurrent payments/cancels serialize here. */
+async function lockBillOrFail(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  statuses: PurchaseInvoiceStatus[],
+  code: string,
+  message: string,
+  now: Date,
+): Promise<void> {
+  const locked = await tx.purchaseInvoice.updateMany({
+    where: { id, tenant_id: tenantId, status: { in: statuses } },
+    data: { updatedAt: now },
+  });
+  if (locked.count > 0) return;
+  const exists = await tx.purchaseInvoice.findFirst({
+    where: { id, tenant_id: tenantId },
+    select: { id: true },
+  });
+  if (!exists) throw new NotFoundException('Invoice not found');
+  fail(code, message);
+}
+
+/** Gives the invoiced quantities of the bill lines back to their order items. */
+async function releaseOrderQuantities(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lines: Array<{
+    purchase_order_item_id: string | null;
+    quantity: Prisma.Decimal;
+  }>,
+): Promise<void> {
+  await chunkedPromiseAll(
+    lines.filter((l) => l.purchase_order_item_id),
+    async (line) =>
+      tx.purchaseOrderItem.updateMany({
+        where: {
+          id: line.purchase_order_item_id as string,
+          tenant_id: tenantId,
+        },
+        data: { quantity_invoiced: { decrement: line.quantity } },
+      }),
+  );
+}
+
 @Injectable()
 export class PurchaseInvoiceLifecycleService {
   constructor(private readonly prisma: PrismaService) {}
@@ -158,26 +203,15 @@ export class PurchaseInvoiceLifecycleService {
       );
     }
     await this.prisma.$transaction(async (tx) => {
-      // Touch-lock: only POSTED bills, and concurrent payments/cancels serialize here.
-      const locked = await tx.purchaseInvoice.updateMany({
-        where: {
-          id,
-          tenant_id: tenantId,
-          status: PurchaseInvoiceStatus.POSTED,
-        },
-        data: { updatedAt: now },
-      });
-      if (locked.count === 0) {
-        const exists = await tx.purchaseInvoice.findFirst({
-          where: { id, tenant_id: tenantId },
-          select: { id: true },
-        });
-        if (!exists) throw new NotFoundException('Invoice not found');
-        fail(
-          PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
-          'Only posted, unpaid bills can be cancelled.',
-        );
-      }
+      await lockBillOrFail(
+        tx,
+        tenantId,
+        id,
+        [PurchaseInvoiceStatus.POSTED],
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
+        'Only posted, unpaid bills can be cancelled.',
+        now,
+      );
 
       const bill = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
@@ -202,17 +236,7 @@ export class PurchaseInvoiceLifecycleService {
       const lines = await tx.purchaseInvoiceLine.findMany({
         where: { purchase_invoice_id: id, tenant_id: tenantId },
       });
-      await chunkedPromiseAll(
-        lines.filter((l) => l.purchase_order_item_id),
-        async (line) =>
-          tx.purchaseOrderItem.updateMany({
-            where: {
-              id: line.purchase_order_item_id as string,
-              tenant_id: tenantId,
-            },
-            data: { quantity_invoiced: { decrement: line.quantity } },
-          }),
-      );
+      await releaseOrderQuantities(tx, tenantId, lines);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -269,27 +293,15 @@ export class PurchaseInvoiceLifecycleService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const locked = await tx.purchaseInvoice.updateMany({
-        where: {
-          id,
-          tenant_id: tenantId,
-          status: {
-            in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
-          },
-        },
-        data: { updatedAt: now },
-      });
-      if (locked.count === 0) {
-        const exists = await tx.purchaseInvoice.findFirst({
-          where: { id, tenant_id: tenantId },
-          select: { id: true },
-        });
-        if (!exists) throw new NotFoundException('Invoice not found');
-        fail(
-          PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_REVERSIBLE,
-          'Only posted or paid bills can be reversed with a counter-entry.',
-        );
-      }
+      await lockBillOrFail(
+        tx,
+        tenantId,
+        id,
+        [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_REVERSIBLE,
+        'Only posted or paid bills can be reversed with a counter-entry.',
+        now,
+      );
 
       const original = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
@@ -353,17 +365,7 @@ export class PurchaseInvoiceLifecycleService {
         select: { id: true },
       });
 
-      await chunkedPromiseAll(
-        original.lines.filter((l) => l.purchase_order_item_id),
-        async (line) =>
-          tx.purchaseOrderItem.updateMany({
-            where: {
-              id: line.purchase_order_item_id as string,
-              tenant_id: tenantId,
-            },
-            data: { quantity_invoiced: { decrement: line.quantity } },
-          }),
-      );
+      await releaseOrderQuantities(tx, tenantId, original.lines);
 
       return created;
     });

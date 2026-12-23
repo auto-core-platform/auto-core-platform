@@ -751,6 +751,13 @@
       "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
     },
     {
+      "operationId": "purchase-invoice.counterEntry",
+      "owningHook": "useCreatePurchaseInvoiceCounterEntry",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter-entry is a new posted bill that releases order quantities. The server checks the fiscal lock and confirms the new bill."
+    },
+    {
       "operationId": "purchase-invoice.copyAsDraft",
       "owningHook": "useCopyPurchaseInvoiceAsDraft",
       "sourceFile": "api/usePurchaseInvoices.ts",

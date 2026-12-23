@@ -4927,7 +4927,7 @@ model PurchaseInvoice {
 
   /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
   reverses_invoice_id String?
-  reverses_invoice    PurchaseInvoice?  @relation("PurchaseInvoiceReversal", fields: [reverses_invoice_id], references: [id], onDelete: SetNull)
+  reverses_invoice    PurchaseInvoice?  @relation("PurchaseInvoiceReversal", fields: [tenant_id, reverses_invoice_id], references: [tenant_id, id], onDelete: Restrict)
   reversals           PurchaseInvoice[] @relation("PurchaseInvoiceReversal")
 
   lines    PurchaseInvoiceLine[]

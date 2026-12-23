@@ -63,6 +63,7 @@ export class CounterEntryPurchaseInvoiceDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(10)
   invoiceDate!: string;
 
   @ApiProperty({

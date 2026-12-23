@@ -170,6 +170,17 @@ function needsPaymentCancelFirst(status: string, activePaymentCount: number): bo
     return status === 'PAID' || (status === 'POSTED' && activePaymentCount > 0)
 }
 
+/** Record the cancel actions are decided on: status, open payments and counter-entries. */
+function useCancelRecord(invoice: PurchaseInvoice) {
+    const activePaymentCount = (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length
+    const hasReversal = (invoice.reversals?.length ?? 0) > 0
+    const record = useMemo(
+        () => ({ id: invoice.id, status: invoice.status, activePaymentCount, hasReversal }),
+        [invoice.id, invoice.status, activePaymentCount, hasReversal],
+    )
+    return { activePaymentCount, record }
+}
+
 /** "Stornieren" of a posted, unpaid bill and "Als Entwurf kopieren" of a cancelled one: page buttons and Cmd+K. */
 export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
@@ -177,12 +188,7 @@ export function PurchaseBillCancelControls({ invoice }: { invoice: PurchaseInvoi
     const copy = useCopyAsDraft(invoice.id)
     const [dialogOpen, setDialogOpen] = useState(false)
     const actions = useMemo(() => createPurchaseInvoiceCancelActions(t), [t])
-    const activePaymentCount = (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length
-    const hasReversal = (invoice.reversals?.length ?? 0) > 0
-    const record = useMemo(
-        () => ({ id: invoice.id, status: invoice.status, activePaymentCount, hasReversal }),
-        [invoice.id, invoice.status, activePaymentCount, hasReversal],
-    )
+    const { activePaymentCount, record } = useCancelRecord(invoice)
     const cancelList = useMemo(() => [actions.cancel], [actions])
     const copyList = useMemo(() => [actions.copyAsDraft], [actions])
     const cancelContext = useMemo(() => ({ run: () => setDialogOpen(true) }), [])
