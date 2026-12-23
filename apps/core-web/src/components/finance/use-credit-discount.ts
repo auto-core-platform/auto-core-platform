@@ -65,6 +65,54 @@ function withShares(lines: AmountCreditLine[], shares: DiscountProposal['lines']
   }))
 }
 
+/** The total field: typed text, the unit it is shown in, and the request it stands for. */
+function useDiscountTotal(open: boolean) {
+  const [state, setState] = React.useState(EMPTY)
+  React.useEffect(() => {
+    if (open) setState(EMPTY)
+  }, [open])
+
+  /** Returns false when the text is no usable total, so the rows filled from the last one are stale. */
+  const type = (text: string) => {
+    const next = readDiscountInput(text, state.unit)
+    const request = next && 'request' in next ? next.request : null
+    setState({ unit: state.unit, text, request, cleared: false })
+    return request !== null || state.request === null
+  }
+
+  /** Converts the shown total; without a proposal to convert from, the field is cleared and says so. */
+  const changeUnit = (unit: DiscountUnit, proposal: DiscountProposal | undefined) => {
+    const convertible = state.request !== null && proposal !== undefined
+    if (convertible || !state.text) setState({ ...state, unit, cleared: false })
+    else setState({ unit, text: '', request: null, cleared: true })
+  }
+
+  const forget = () => setState((current) => ({ ...current, text: '', request: null, cleared: false }))
+
+  return { state, type, changeUnit, forget }
+}
+
+/** Why the draft cannot be created yet: the rows would not match the total. */
+function useBlockReason(pending: boolean, errorText: string | null) {
+  const { t } = useTranslation('finance')
+  if (pending) return t('creditNotes.createDialog.discountPending')
+  return errorText ? t('creditNotes.createDialog.discountBlocked') : null
+}
+
+/** The message at the total field: unusable text first, else what the server refused. */
+function useTotalError(state: DiscountState, error: unknown) {
+  const { t } = useTranslation('finance')
+  const input = readDiscountInput(state.text, state.unit)
+  if (input && 'error' in input) return t(input.error)
+  return error ? getErrorMessage(error, t('creditNotes.validation.invalidAmount')) : null
+}
+
+/** The entered gross and the gross actually credited, when a cent value cannot be hit. */
+function inexactGross(request: DiscountRequest | null, proposal: DiscountProposal | undefined) {
+  if (request?.unit !== 'GROSS' || !proposal || proposal.discountGross === request.value) return null
+  return Number(proposal.discountGross)
+}
+
 /**
  * The price-reduction part of the credit-note dialog: the rows plus "one total discount", which the server
  * spreads over them.
@@ -76,13 +124,11 @@ export function useCreditDiscount(
   context: InvoiceCreditContextResponseDto | undefined,
   items: readonly InvoiceItem[],
 ) {
-  const { t, i18n } = useTranslation('finance')
+  const { i18n } = useTranslation('finance')
   const rows = useAmountCreditLines(open, enabled, context, items)
   const { setLines, quantityLines } = rows
-  const [state, setState] = React.useState(EMPTY)
-  React.useEffect(() => {
-    if (open) setState(EMPTY)
-  }, [open])
+  const total = useDiscountTotal(open)
+  const { state } = total
   const proposal = useProposal(invoiceId, enabled ? state.request : null, quantityLines)
 
   const { data, error } = proposal
@@ -91,21 +137,11 @@ export function useCreditDiscount(
     setLines((current) => withShares(current, data?.lines ?? [], i18n.language))
   }, [context, data, enabled, error, i18n.language, setLines])
 
-  const input = readDiscountInput(state.text, state.unit)
-  const inputError = input && 'error' in input ? t(input.error) : null
-  const errorText = inputError ?? (error ? getErrorMessage(error, t('creditNotes.validation.invalidAmount')) : null)
+  const errorText = useTotalError(state, error)
+  const blockReason = useBlockReason(proposal.pending, errorText)
 
   const type = (text: string) => {
-    const next = readDiscountInput(text, state.unit)
-    const request = next && 'request' in next ? next.request : null
-    if (!request && state.request) setLines((current) => withShares(current, [], i18n.language))
-    setState({ unit: state.unit, text, request, cleared: false })
-  }
-
-  const changeUnit = (unit: DiscountUnit) => {
-    const convertible = state.request !== null && data !== undefined
-    if (convertible || !state.text) setState({ ...state, unit, cleared: false })
-    else setState({ unit, text: '', request: null, cleared: true })
+    if (!total.type(text)) setLines((current) => withShares(current, [], i18n.language))
   }
 
   /** A row typed by hand: the total no longer describes the rows. */
@@ -116,10 +152,9 @@ export function useCreditDiscount(
       current.map((line) => (line.originalItemId === originalItemId ? { ...line, ...row } : line)),
     )
     // A returned quantity keeps the total, which is then spread over the other rows.
-    if ('value' in patch) setState((current) => ({ ...current, text: '', request: null, cleared: false }))
+    if ('value' in patch) total.forget()
   }
 
-  const exact = state.request?.unit !== 'GROSS' || !data || data.discountGross === state.request.value
   return {
     ...rows,
     editLine,
@@ -129,17 +164,10 @@ export function useCreditDiscount(
       text: shownText(state, data, i18n.language),
       cleared: state.cleared,
       error: errorText,
-      inexactGross: exact ? null : Number(data.discountGross),
+      inexactGross: inexactGross(state.request, data),
       type,
-      changeUnit,
+      changeUnit: (unit: DiscountUnit) => total.changeUnit(unit, data),
     },
-    /** Why the draft cannot be created yet; the rows would not match the total. */
-    blockReason: !enabled
-      ? null
-      : proposal.pending
-        ? t('creditNotes.createDialog.discountPending')
-        : errorText
-          ? t('creditNotes.createDialog.discountBlocked')
-          : null,
+    blockReason: enabled ? blockReason : null,
   }
 }

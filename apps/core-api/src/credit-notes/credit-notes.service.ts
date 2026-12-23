@@ -152,15 +152,21 @@ export class CreditNotesService {
     private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
-  async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
-    const reason = requireCreditNoteReason(dto.reason);
+  /** The issued invoice a credit note may be written for, checked for write access. */
+  private async loadCreditableInvoice(invoiceId: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
-
     this.assertInvoiceIssued(invoice);
     const originalSnapshot = this.requireV2Snapshot(invoice);
     this.assertEligibleOriginal(invoice);
+    return { tenantId, invoice, originalSnapshot };
+  }
+
+  async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
+    const reason = requireCreditNoteReason(dto.reason);
+    const { tenantId, invoice, originalSnapshot } =
+      await this.loadCreditableInvoice(invoiceId);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -242,12 +248,8 @@ export class CreditNotesService {
     invoiceId: string,
     dto: DistributeCreditDiscountDto,
   ) {
-    const tenantId = await this.tenantContext.getTenantId();
-    const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
-    await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
-    this.assertInvoiceIssued(invoice);
-    const originalSnapshot = this.requireV2Snapshot(invoice);
-    this.assertEligibleOriginal(invoice);
+    const { tenantId, invoice, originalSnapshot } =
+      await this.loadCreditableInvoice(invoiceId);
     if (isMarginSchemeSnapshot(originalSnapshot)) {
       throw new UnprocessableEntityException({
         code: 'UNSUPPORTED_TAX_PROFILE',
