@@ -387,6 +387,10 @@
       "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
+    "blocked": {
+      "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+    },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "outstanding": "Offen: {{amount}}",
