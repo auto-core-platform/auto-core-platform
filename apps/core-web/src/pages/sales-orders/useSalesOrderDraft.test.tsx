@@ -276,3 +276,65 @@ describe('useSalesOrderDraft leaving the detail page (AUT-3358)', () => {
     expect(update).not.toHaveBeenCalled()
   })
 })
+
+describe('useSalesOrderDraft saves only what changed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  /** In small steps, because React renders only between them. */
+  const wait = async (ms: number) => {
+    for (let passed = 0; passed < ms; passed += 50) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50)
+      })
+    }
+  }
+  const answerAfter = (ms: number, answer: () => Promise<unknown>) =>
+    vi.fn(() => new Promise((resolve) => setTimeout(resolve, ms)).then(answer))
+
+  const setup = (create: ReturnType<typeof vi.fn>, update: ReturnType<typeof vi.fn>, orderId?: string) => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update })
+    return renderHook(() => {
+      const form = useForm<SalesOrderForm>({ defaultValues: { customer_id: 'cust-1', notes: '', items: [row] } })
+      return { form, draft: useSalesOrderDraft(form, toSalesOrderPayload, orderId) }
+    }).result
+  }
+
+  it('sends a failed save again only after the next change or on request', async () => {
+    const update = answerAfter(150, () => Promise.reject(new Error('boom')))
+    const result = setup(vi.fn(), update, 'so-1')
+
+    act(() => result.current.form.setValue('items.0.quantity', 5))
+    await wait(5000)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(result.current.draft.saveStatus).toBe('error')
+
+    act(() => void result.current.draft.flush())
+    await wait(5000)
+    expect(update).toHaveBeenCalledTimes(2)
+
+    act(() => result.current.form.setValue('items.0.quantity', 6))
+    await wait(5000)
+    expect(update).toHaveBeenCalledTimes(3)
+  })
+
+  it('sends the removal of the last line that was made while the order was being created', async () => {
+    const create = answerAfter(2000, () => Promise.resolve({ id: 'so-1', items: [{ id: 'line-1' }] }))
+    const update = answerAfter(50, () => Promise.resolve({ id: 'so-1', items: [] }))
+    const result = setup(create, update)
+
+    act(() => result.current.form.setValue('notes', 'a'))
+    await wait(1000)
+    expect(create).toHaveBeenCalledTimes(1)
+    act(() => result.current.form.setValue('items', []))
+    await wait(5000)
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledWith({ id: 'so-1', data: expect.objectContaining({ items: [] }) })
+  })
+})
