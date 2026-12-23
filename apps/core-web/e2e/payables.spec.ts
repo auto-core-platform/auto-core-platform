@@ -220,14 +220,17 @@ for (const width of [375, 1280]) {
     })
 
     if (width >= 768) {
-      test('CSV has deadline, rate and amount as separate columns', async ({ page }) => {
+      test('CSV of the sorted list holds every page, with deadline, rate and amount as separate columns', async ({ page }) => {
         await openSorted(page)
         const download = page.waitForEvent('download')
         await page.getByRole('button', { name: deCommon.dataTable.exportCsv }).click()
         const csv = readFileSync(await (await download).path(), 'utf8')
         // Spaces inside formatted values may be non-breaking.
-        const [header, first] = csv.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.replace(/[^\S\r\n]/g, ' ').replace(/"/g, '').split(';'))
-        const valueOf = (title: string) => first[header.indexOf(title)]
+        const [header, ...body] = csv.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.replace(/[^\S\r\n]/g, ' ').replace(/"/g, '').split(';'))
+        // 12 bills on two pages of 10: the file holds all of them.
+        expect(body.filter((row) => row.length > 1)).toHaveLength(DEADLINES.length)
+        expect(body.flat()).toContain('ER-OLD-8')
+        const valueOf = (title: string) => body[0][header.indexOf(title)]
         expect(valueOf(t.columns.skontoDeadline)).toBe(germanDay(0))
         expect(valueOf(t.columns.skontoRate)).toBe('2 %')
         expect(valueOf(t.columns.skontoAmount)).toBe('€ 60,00')

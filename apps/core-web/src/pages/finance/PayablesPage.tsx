@@ -53,6 +53,7 @@ export default function PayablesPage() {
         saveViewTitle={t('payables.saveViewTitle')}
         emptyStateMessage={t('payables.empty')}
         {...list.tableProps}
+        exportAllRows={list.exportAllRows}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
             <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />

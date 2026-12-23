@@ -6,6 +6,7 @@ import * as purchaseListApi from '@/api/purchase-invoice-list'
 import type { PurchaseInvoice } from '@/api/types'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -183,5 +184,17 @@ describe('PayablesPage (AUT-2587)', () => {
     fireEvent.click(button())
     await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'))
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('skonto_deadline'))
+  })
+
+  it('WHEN a sorted list has several pages THEN the CSV button asks for all of them', () => {
+    const exportAllRows = vi.fn(() => Promise.resolve({ rows: [], capped: false }))
+    listState.mockReturnValue({
+      bills: [bill()],
+      exportAllRows,
+      tableProps: { pageCount: 2, isLoading: false },
+    } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+    expect(exportAllRows).toHaveBeenCalledWith(2000)
   })
 })

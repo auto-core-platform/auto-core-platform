@@ -160,4 +160,24 @@ describe('purchase invoice list state (AUT-960)', () => {
     await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
     expect(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams.has('sortBy')).toBe(false)
   })
+
+  it('WHEN a sorted offset list is exported THEN every page is read with the same filters and sort, up to the cap', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+      const page = Number(new URL(String(url), 'http://localhost').searchParams.get('page'))
+      const body = { data: [{ id: `pi-${page}` }], meta: { total: 3, page, pageSize: 100, pageCount: 3, scopeContextDigest: DIGEST } }
+      return jsonResponse(body)
+    })
+    const { result } = renderHook(
+      () => usePurchaseInvoiceListState(query({ page: 2, sortField: 'skonto_deadline', sortDirection: 'asc', filters: [{ field: 'status', value: 'POSTED' }] })),
+      { wrapper: wrapper() },
+    )
+    await waitFor(() => expect(result.current.exportAllRows).toBeDefined())
+    vi.mocked(fetchWithAuth).mockClear()
+
+    await expect(result.current.exportAllRows!(2000)).resolves.toEqual({ rows: [{ id: 'pi-1' }, { id: 'pi-2' }, { id: 'pi-3' }], capped: false })
+    expect(vi.mocked(fetchWithAuth).mock.calls.map((call) => Object.fromEntries(urlOf(call).searchParams))).toEqual(
+      ['1', '2', '3'].map((page) => ({ page, pageSize: '100', status: 'POSTED', sortBy: 'skonto_deadline', order: 'asc' })),
+    )
+    await expect(result.current.exportAllRows!(2)).resolves.toEqual({ rows: [{ id: 'pi-1' }, { id: 'pi-2' }], capped: true })
+  })
 })
