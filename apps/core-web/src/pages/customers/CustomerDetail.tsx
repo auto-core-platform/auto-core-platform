@@ -139,12 +139,13 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
-        <div className='lg:col-span-1 space-y-6'>
+        {/* Below lg the tabs come first (AUT-2837): orders and history must not sit under the whole card. */}
+        <div className='order-2 min-w-0 space-y-6 lg:order-1 lg:col-span-1'>
           <CustomerContactCard customer={customer} />
           {showNotes ? <CustomerNotesCard customerId={customer.id} /> : null}
           <CustomerGdprCard customer={customer} />
         </div>
-        <div className='lg:col-span-2'>
+        <div className='order-1 min-w-0 lg:order-2 lg:col-span-2'>
           <CustomerDetailTabs customer={customer} />
         </div>
       </div>

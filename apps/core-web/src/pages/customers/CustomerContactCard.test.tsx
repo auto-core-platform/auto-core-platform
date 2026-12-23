@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import * as customersApi from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { deCustomers } from '@/test/de-customers'
+import enCustomers from '../../../../../locales/en/customers.json'
 import deCommon from '../../../../../locales/de/common.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import { CustomerContactCard } from './CustomerContactCard'
@@ -18,7 +19,8 @@ vi.mock('sonner', () => ({
     dismiss: vi.fn(),
   },
 }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const signedIn = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(signedIn.role) }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { customFieldsEnabled: false } }),
 }))
@@ -77,6 +79,7 @@ describe('CustomerContactCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     tyreSummary.hidden = false
+    signedIn.role = 'ADMIN'
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
   })
 
@@ -461,5 +464,67 @@ describe('CustomerContactCard', () => {
     }
     expect(screen.getByRole('button', { name: 'Österreich' })).toBeInTheDocument()
     expect(screen.queryByText('AT')).not.toBeInTheDocument()
+  })
+
+  describe('e-mail confirmation next to the address (AUT-2834)', () => {
+    const copy = deCustomers.detail.emailConfirmation
+    const card = (overrides: Record<string, unknown>) => <CustomerContactCard customer={{ ...CUSTOMER, ...overrides } as never} />
+
+    it('has every text in DE and EN', () => {
+      const en = enCustomers.detail.emailConfirmation
+      expect(Object.keys(en)).toEqual(Object.keys(copy))
+      expect(Object.values(en).every(Boolean)).toBe(true)
+    })
+
+    it.each([
+      { stored: false, name: copy.confirm, sent: true },
+      { stored: true, name: copy.confirmed, sent: false },
+    ])('shows the state $stored and changes it to $sent with one click', async ({ stored, name, sent }) => {
+      const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+      mockUpdate({ mutateAsync })
+      render(card({ contact_email_ok: stored }))
+
+      const box = screen.getByRole('checkbox', { name })
+      expect(box).toHaveAttribute('aria-checked', String(stored))
+      fireEvent.click(box)
+
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: sent } })
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deCustomers.detail.updated))
+    })
+
+    it('asks again when the address changes and the server withdrew the confirmation', () => {
+      const { rerender } = render(card({ contact_email_ok: true }))
+      rerender(card({ email: 'neu@example.test', contact_email_ok: false }))
+
+      expect(screen.getByRole('checkbox', { name: copy.confirmNew })).toHaveAttribute('aria-checked', 'false')
+    })
+
+    it('asks right after the first address is entered', () => {
+      const { rerender } = render(card({ email: null, contact_email_ok: false }))
+      expect(screen.queryByTestId('customer-email-confirmation')).not.toBeInTheDocument()
+      rerender(card({ email: 'neu@example.test', contact_email_ok: false }))
+
+      expect(screen.getByRole('checkbox', { name: copy.confirmNew })).toBeInTheDocument()
+    })
+
+    it('keeps the stored state and reports a refused save', async () => {
+      mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to fetch')) })
+      render(card({ contact_email_ok: false }))
+      fireEvent.click(screen.getByRole('checkbox', { name: copy.confirm }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.detail.updateFailed))
+      expect(screen.getByRole('checkbox', { name: copy.confirm })).toHaveAttribute('aria-checked', 'false')
+    })
+
+    it.each([
+      { stored: true, text: copy.confirmed },
+      { stored: false, text: copy.unconfirmed },
+    ])('shows a role without write access only the state $stored', ({ stored, text }) => {
+      signedIn.role = 'ACCOUNTING'
+      render(card({ contact_email_ok: stored }))
+
+      expect(screen.getByTestId('customer-email-confirmation')).toHaveTextContent(text)
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    })
   })
 })

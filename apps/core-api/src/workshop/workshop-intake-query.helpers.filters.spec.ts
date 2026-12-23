@@ -2,6 +2,7 @@ import {
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderListWhere,
 } from './workshop-intake-query.helpers.js';
+import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { workshopOrderListFilterContext } from './workshop-order-list-cursor.js';
 
 describe('buildWorkshopOrderListWhere status and schedule filters', () => {
@@ -16,6 +17,28 @@ describe('buildWorkshopOrderListWhere status and schedule filters', () => {
       site_id: 'site-1',
       status: { in: ['COMPLETED'] },
     });
+  });
+
+  it('AUT-2849: readyForPickup applies the board rule beside search, tenant and site', () => {
+    const where = buildWorkshopOrderListWhere(base.tenantId, base.siteId, {
+      search: 'Muster',
+      readyForPickup: 'true',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      AND: [boardPickupWhere()],
+    });
+    expect(where.OR).toBeDefined();
+    expect(
+      buildWorkshopOrderListWhere(base.tenantId, base.siteId, {}).AND,
+    ).toBeUndefined();
+  });
+
+  it('AUT-2849: the cursor chain resets when readyForPickup changes', () => {
+    expect(
+      workshopOrderListFilterContext({ readyForPickup: 'true' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
   });
 
   it('filters several statuses and ignores unknown ones', () => {
