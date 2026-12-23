@@ -178,7 +178,9 @@ export class AttendanceShiftSliceDto {
   @ApiProperty()
   doctorMinutes!: number;
 
-  @ApiProperty({ description: 'The shift is still open today' })
+  @ApiProperty({
+    description: 'The shift is still open (also before midnight)',
+  })
   running!: boolean;
 }
 
@@ -203,7 +205,7 @@ export class AttendanceDayTotalsDto {
 
   @ApiProperty({
     description:
-      'Past day whose last interval is never closed (a shift over midnight closed later is complete)',
+      'Past day whose last interval is never closed and not running any more (a shift closed later is complete)',
   })
   incomplete!: boolean;
 }

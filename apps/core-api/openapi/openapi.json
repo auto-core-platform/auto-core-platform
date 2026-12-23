@@ -72215,7 +72215,7 @@
           },
           "running": {
             "type": "boolean",
-            "description": "The shift is still open today"
+            "description": "The shift is still open (also before midnight)"
           }
         },
         "required": [
@@ -72259,7 +72259,7 @@
           },
           "incomplete": {
             "type": "boolean",
-            "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
+            "description": "Past day whose last interval is never closed and not running any more (a shift closed later is complete)"
           }
         },
         "required": [

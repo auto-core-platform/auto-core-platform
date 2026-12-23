@@ -140,7 +140,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)

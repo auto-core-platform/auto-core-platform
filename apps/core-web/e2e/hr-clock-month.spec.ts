@@ -198,11 +198,15 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   const outAt = stamp(prevYear, prevMonthNo, 1, '06:00')
   const ev = (id: string, type: string, occurredAt: string) => ({ ...event(id, ANNA.id, type, 1, '00:00'), occurredAt, createdAt: occurredAt })
   const shift = [ev('m1', 'CLOCK_IN', inAt), ev('m2', 'CLOCK_OUT', outAt)]
-  const day = (m: string, d: number, minutes: number) => ({ employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, shifts: [] })
+  const midnight = stamp(prevYear, prevMonthNo, 1, '00:00')
+  const day = (m: string, d: number, minutes: number, startAt: string, endAt: string) => ({
+    employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false,
+    shifts: [{ startAt, endAt, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, running: false }],
+  })
   await mockHr(page, {
     byMonth: {
-      [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120)] },
-      [secondMonth]: { events: [shift[1]], totals: [day(secondMonth, 1, 360)] },
+      [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120, inAt, midnight)] },
+      [secondMonth]: { events: [shift[1]], totals: [day(secondMonth, 1, 360, midnight, outAt)] },
     },
   })
   const region = page.getByRole('region', { name: 'Monatsauswertung' })

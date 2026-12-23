@@ -22240,7 +22240,7 @@ export interface components {
             workMinutes: number;
             pauseMinutes: number;
             doctorMinutes: number;
-            /** @description The shift is still open today */
+            /** @description The shift is still open (also before midnight) */
             running: boolean;
         };
         AttendanceDayTotalsDto: {
@@ -22258,7 +22258,7 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
-            /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
+            /** @description Past day whose last interval is never closed and not running any more (a shift closed later is complete) */
             incomplete: boolean;
         };
         CreateHrAttendanceDto: {

@@ -1,4 +1,5 @@
 import { AttendanceEventType } from '@prisma/client';
+import { openShiftCutoff } from '../scheduler/open-shift-max-age.js';
 import type { AttendanceDaySummaryDto } from './dto/hr-clock.dto.js';
 
 /** Working time without a recorded break above this many minutes triggers the break hint. */
@@ -18,13 +19,27 @@ function wholeMinutes(ms: number): number {
   return Math.max(0, Math.floor(ms / 60000));
 }
 
+const toMinute = (at: Date): Date =>
+  new Date(Math.floor(at.getTime() / 60000) * 60000);
+
+/** Orders by the stored time, then counts in whole minutes (one rule for tile, team row, month and KPIs). */
+function toWholeMinutes(events: readonly SummaryEvent[]) {
+  return [...events]
+    .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+    .map((e) => ({
+      type: e.type,
+      occurredAt: toMinute(e.occurredAt),
+      storedAt: e.occurredAt,
+    }));
+}
+
 /**
  * Day totals for the local day [dayStart, dayEnd) (single source for UI, export and KPIs).
  * `events` are the effective events around the day, including the last one before `dayStart` (carry-in) and the
  * first one after `dayEnd`: every interval (work = CLOCK_IN, pause = PAUSE, doctor likewise, each until the next
  * event) is cut to the day, so a shift over midnight counts on both days (AUT-2589). An interval still open at the
  * last event counts up to `now` only when `now` lies inside the day; on a past day it stays uncounted
- * (auto-close or a manager entry ends it).
+ * (auto-close or a manager entry ends it). Event times and `now` count in whole minutes.
  */
 export function summarizeAttendanceDay(
   events: readonly SummaryEvent[],
@@ -32,9 +47,8 @@ export function summarizeAttendanceDay(
   dayStart: Date,
   dayEnd: Date,
 ): AttendanceDaySummaryDto {
-  const sorted = [...events].sort(
-    (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
-  );
+  const sorted = toWholeMinutes(events);
+  const minuteNow = toMinute(now);
   const totals: Record<Bucket, number> = { work: 0, pause: 0, doctor: 0 };
   let runningSince: Date | null = null;
   const nowInDay =
@@ -46,9 +60,12 @@ export function summarizeAttendanceDay(
     const next = sorted[index + 1];
     if (!next && !nowInDay) return;
     const from = Math.max(event.occurredAt.getTime(), dayStart.getTime());
-    const to = Math.min((next?.occurredAt ?? now).getTime(), dayEnd.getTime());
+    const to = Math.min(
+      (next?.occurredAt ?? minuteNow).getTime(),
+      dayEnd.getTime(),
+    );
     if (to > from) totals[bucket] += to - from;
-    if (!next && bucket === 'work') runningSince = event.occurredAt;
+    if (!next && bucket === 'work') runningSince = event.storedAt;
   });
 
   const workMinutes = wholeMinutes(totals.work);
@@ -75,9 +92,6 @@ export type AttendanceShiftSlice = {
   doctorMinutes: number;
   running: boolean;
 };
-
-const toMinute = (at: Date): Date =>
-  new Date(Math.floor(at.getTime() / 60000) * 60000);
 
 type ShiftPart = { from: Date; to: Date; open: boolean };
 
@@ -151,13 +165,39 @@ function sliceShifts(
   return shifts;
 }
 
+/** Start of the still open shift while it is young enough to be running (the auto-close limit), else null. */
+function runningShiftStart(
+  sorted: readonly SummaryEvent[],
+  now: Date,
+): Date | null {
+  const lastOut = sorted
+    .map((e) => e.type)
+    .lastIndexOf(AttendanceEventType.CLOCK_OUT);
+  const first = sorted[lastOut + 1];
+  if (!first || first.occurredAt < openShiftCutoff(now)) return null;
+  return first.occurredAt;
+}
+
+/** Every day slice of a running shift is open, also the one before midnight. */
+function markRunning(
+  shifts: AttendanceShiftSlice[],
+  since: Date | null,
+): AttendanceShiftSlice[] {
+  if (!since) return shifts;
+  return shifts.map((shift) =>
+    shift.endAt && shift.endAt <= since
+      ? shift
+      : { ...shift, endAt: null, running: true },
+  );
+}
+
 export type AttendanceDayTotals = {
   day: string;
   shifts: AttendanceShiftSlice[];
   workMinutes: number;
   pauseMinutes: number;
   doctorMinutes: number;
-  /** Past day whose last interval is never closed by a CLOCK_OUT (a shift over midnight closed later is complete). */
+  /** Past day whose last interval is never closed and not running any more (a shift closed later is complete). */
   incomplete: boolean;
 };
 
@@ -172,10 +212,9 @@ export function summarizeAttendanceDays(
   days: readonly AttendanceDayWindow[],
   now: Date,
 ): AttendanceDayTotals[] {
-  const sorted = events
-    .map((e) => ({ type: e.type, occurredAt: toMinute(e.occurredAt) }))
-    .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  const sorted = toWholeMinutes(events);
   const minuteNow = toMinute(now);
+  const runningSince = runningShiftStart(sorted, minuteNow);
   const out: AttendanceDayTotals[] = [];
   for (const { day, start, end } of days) {
     const summary = summarizeAttendanceDay(sorted, minuteNow, start, end);
@@ -195,15 +234,20 @@ export function summarizeAttendanceDays(
     const nowInDay =
       minuteNow.getTime() >= start.getTime() &&
       minuteNow.getTime() < end.getTime();
+    const shifts = markRunning(
+      sliceShifts(sorted, minuteNow, start, end),
+      runningSince,
+    );
     out.push({
       day,
-      shifts: sliceShifts(sorted, minuteNow, start, end),
+      shifts,
       workMinutes: summary.workMinutes,
       pauseMinutes: summary.pauseMinutes,
       doctorMinutes: summary.doctorMinutes,
       incomplete:
         !nowInDay &&
         !hasLater &&
+        !shifts.some((shift) => shift.running) &&
         last !== undefined &&
         last.type !== AttendanceEventType.CLOCK_OUT,
     });
