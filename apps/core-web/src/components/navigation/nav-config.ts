@@ -27,6 +27,7 @@ import {
   LogIn,
   Package,
   PackageCheck,
+  PackageSearch,
   ReceiptEuro,
   ReceiptText,
   Scale,
@@ -357,7 +358,17 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: APP_ROUTE_PATHS.purchaseOrders,
         icon: ShoppingCart,
         isVisible: (context) => hasPermission(context, 'purchase.order.read'),
-        isActive: prefixMatch('/purchase-orders'),
+        // The shortage list has its own entry below.
+        isActive: (pathname) =>
+          pathname.startsWith('/purchase-orders') && !pathname.startsWith(APP_ROUTE_PATHS.purchaseOrderShortages),
+      },
+      {
+        id: 'parts-demand',
+        labelKey: 'modules.partsDemand',
+        to: APP_ROUTE_PATHS.purchaseOrderShortages,
+        icon: PackageSearch,
+        isVisible: (context) => hasPermission(context, 'parts.requisition.purchase'),
+        isActive: prefixMatch(APP_ROUTE_PATHS.purchaseOrderShortages),
       },
       {
         id: 'purchase-bills',

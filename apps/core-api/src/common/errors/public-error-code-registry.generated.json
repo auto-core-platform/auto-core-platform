@@ -2304,6 +2304,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DRAFT_VERSION_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []

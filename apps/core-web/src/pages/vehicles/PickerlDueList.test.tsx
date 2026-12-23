@@ -405,7 +405,7 @@ describe("PickerlDueList", () => {
     );
   });
 
-  function mockOpenOrderRow(isActiveSite: boolean) {
+  function mockOpenOrderRow(isActiveSite: boolean, scheduledStartAt: string | null = null) {
     vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
       data: {
         data: [
@@ -422,6 +422,7 @@ describe("PickerlDueList", () => {
               site_id: "site-vienna",
               site_name: "Wien",
               is_active_site: isActiveSite,
+              scheduled_start_at: scheduledStartAt,
             },
           },
         ],
@@ -455,6 +456,22 @@ describe("PickerlDueList", () => {
     expect(await screen.findByText("order-detail-page")).toBeInTheDocument();
     expect(mockSetActiveSite).not.toHaveBeenCalled();
     expect(screen.queryByTestId("pickerl-open-order-site")).not.toBeInTheDocument();
+  });
+
+  it("offers Termin planen for an open order without appointment, and only then", async () => {
+    mockOpenOrderRow(true);
+    renderList();
+
+    const plan = await screen.findByRole("link", { name: "Termin planen" });
+    expect(plan.getAttribute("href")).toContain("orderId=order-existing");
+    expect(screen.getByRole("button", { name: "§57a-Auftrag öffnen" })).toBeInTheDocument();
+    cleanup();
+
+    mockOpenOrderRow(true, "2027-01-08T08:00:00.000Z");
+    renderList();
+
+    expect(await screen.findByRole("button", { name: "§57a-Auftrag öffnen" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Termin planen" })).not.toBeInTheDocument();
   });
 
   it("renders last contact date, channel, and actor name and enables tel: link when phone consent is active", async () => {

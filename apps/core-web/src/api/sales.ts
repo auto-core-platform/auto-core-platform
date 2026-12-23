@@ -5,6 +5,7 @@ import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { useCursorList } from './cursor-list'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
+import { saveInvoiceDraftInOrder } from './invoice-draft-version'
 import { isInvoiceUpdateOptimisticEligible } from '@/features/interaction/invoice-update-eligibility'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
@@ -129,16 +130,16 @@ export function useUpdateInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         ...updateInvoiceOptimistic,
-        mutationFn: async ({ id, payload, signal }: UpdateInvoiceVariables) => {
-            const response = await fetchWithAuth(`/api/sales/invoices/${id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-                signal,
-            })
-            await throwIfSalesResponseNotOk(response, 'Failed to update invoice')
-            return response.json() as Promise<Invoice>
-        },
+        mutationFn: ({ id, payload, signal }: UpdateInvoiceVariables) =>
+            saveInvoiceDraftInOrder(id, signal, async (expectedUpdatedAt) => {
+                const response = await fetchWithAuth(`/api/sales/invoices/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...payload, expectedUpdatedAt }),
+                })
+                await throwIfSalesResponseNotOk(response, 'Failed to update invoice')
+                return response.json() as Promise<Invoice>
+            }),
         onSuccess: (data, variables) => {
             queryClient.setQueryData(invoiceKeys.detail(data.id), data)
             if (!isInvoiceUpdateOptimisticEligible(variables)) {

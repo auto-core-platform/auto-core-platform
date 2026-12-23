@@ -13,6 +13,7 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/hr/leave/pending': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],
+  '/api/parts-requisitions/shortages': { data: [], meta: { total: 0, page: 1, pageSize: 1, pageCount: 1 } },
 }
 
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
