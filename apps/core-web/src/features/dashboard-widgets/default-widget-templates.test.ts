@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import workshopDe from '../../../../../locales/de/workshop.json' with { type: 'json' }
+import workshopEn from '../../../../../locales/en/workshop.json' with { type: 'json' }
 import { can, toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess, withCurrentTemplateHref } from './default-widget-templates'
@@ -68,6 +70,15 @@ describe('defaultWidgetsForAccess', () => {
       permissionsVersion: 'v3',
     })
     expect(keys(access)).toContain('workshopByStatus')
+  })
+})
+
+describe('default widget titles', () => {
+  it.each([
+    ['DE', workshopDe.dashboard.templates],
+    ['EN', workshopEn.dashboard.templates],
+  ])('WHEN the language is %s THEN every role default has a title (AUT-2860)', (_language, titles: Record<string, string>) => {
+    for (const template of DASHBOARD_WIDGET_TEMPLATES) expect(titles[template.templateKey]).toBeTruthy()
   })
 })
 

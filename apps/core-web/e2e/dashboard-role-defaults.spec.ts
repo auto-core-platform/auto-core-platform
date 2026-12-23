@@ -500,6 +500,39 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       })
     }
 
+    test('workshopOverdue: the number matches the list it opens with one click', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const { storedWidgetsServed } = await mockDashboard(page, { role: 'SALES' })
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      const title = grid.getByRole('button', { name: TEMPLATES.workshopOverdue, exact: true })
+      await expect.poll(storedWidgetsServed).toBe(true)
+      await expect(grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopOverdue, exact: true }) }).getByText('1', { exact: true })).toBeVisible()
+      await title.click()
+      await expect(page).toHaveURL(/filter_scheduled_before=today/)
+      await expect(page.getByText('WA-4', { exact: true })).toBeVisible()
+      for (const number of ['WA-1', 'WA-2', 'WA-3']) await expect(page.getByText(number, { exact: true })).toHaveCount(0)
+      await attach(page, testInfo, 'dashboard-sales-overdue-list-de-desktop')
+      expect(problems).toEqual([])
+    })
+
+    test('a failing order API shows the error on the new widgets, not a zero', async ({ page }, testInfo) => {
+      const { storedWidgetsServed } = await mockDashboard(page, { role: 'SALES' })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+      )
+      await page.goto('/dashboard')
+
+      const grid = page.locator('.dashboard-widgets-grid')
+      await expect.poll(storedWidgetsServed).toBe(true)
+      const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true }) })
+      await expect(card.getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
+      await expect(card.getByText('0', { exact: true })).toHaveCount(0)
+      await card.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, 'dashboard-sales-counter-error-de-desktop')
+    })
+
     test('no counter cases: the new widgets show a real zero', async ({ page }, testInfo) => {
       const problems = trackProblems(page)
       const { storedWidgetsServed } = await mockDashboard(page, { role: 'SALES', orders: [] })
