@@ -5,15 +5,19 @@ import {
 } from './vehicle-sale.loaner.js';
 
 describe('assertVehicleNotOnLoan (AUT-3982)', () => {
-  const makeTx = (fleetRow: unknown, loan: unknown) => ({
-    loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetRow) },
+  const makeTx = (openBooking: unknown, loan: unknown) => ({
     vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    loanerBooking: { findFirst: jest.fn().mockResolvedValue(loan) },
+    loanerBooking: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValueOnce(openBooking)
+        .mockResolvedValueOnce(loan),
+    },
   });
   const run = (tx: ReturnType<typeof makeTx>) =>
     assertVehicleNotOnLoan(tx as never, 'tenant-1', 'veh-1');
 
-  it('does nothing for a car that is not a loaner', async () => {
+  it('does nothing for a car without an open loaner booking', async () => {
     const tx = makeTx(null, null);
 
     await expect(run(tx)).resolves.toBeUndefined();
@@ -22,7 +26,7 @@ describe('assertVehicleNotOnLoan (AUT-3982)', () => {
   });
 
   it('allows the sale of a loaner that is not out, reading only this tenant', async () => {
-    const tx = makeTx({ id: 'lv-1' }, null);
+    const tx = makeTx({ id: 'b-1' }, null);
 
     await expect(run(tx)).resolves.toBeUndefined();
 
@@ -39,7 +43,7 @@ describe('assertVehicleNotOnLoan (AUT-3982)', () => {
 
   it('refuses with the customer and the return date while the car is out', async () => {
     const tx = makeTx(
-      { id: 'lv-1' },
+      { id: 'b-1' },
       {
         planned_to: new Date('2026-01-05T09:30:00.000Z'),
         customer: {

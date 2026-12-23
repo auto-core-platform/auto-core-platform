@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
+import { ACTIVE_LOANER_BOOKING_STATUSES } from '../loaner-vehicles/loaner.constants.js';
 import { formatLoanerPeriodBound } from '../loaner-vehicles/loaner.errors.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 
@@ -11,19 +12,23 @@ export async function assertVehicleNotOnLoan(
   tenantId: string,
   vehicleId: string,
 ): Promise<void> {
-  const inFleet = await tx.loanerVehicle.findFirst({
-    where: { tenant_id: tenantId, vehicle_id: vehicleId },
+  // Across sites on purpose: a loan from any site blocks the sale.
+  const carBookings = {
+    tenant_id: tenantId,
+    loaner_vehicle: { vehicle_id: vehicleId },
+  };
+  const open = await tx.loanerBooking.findFirst({
+    where: {
+      ...carBookings,
+      status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+    },
     select: { id: true },
   });
-  if (!inFleet) return;
+  if (!open) return;
   // Same row lock as the hand-over, so a loan cannot start while the car is invoiced.
   await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
   const loan = await tx.loanerBooking.findFirst({
-    where: {
-      tenant_id: tenantId,
-      loaner_vehicle: { vehicle_id: vehicleId },
-      status: LoanerBookingStatus.HANDED_OVER,
-    },
+    where: { ...carBookings, status: LoanerBookingStatus.HANDED_OVER },
     select: {
       planned_to: true,
       customer: {
