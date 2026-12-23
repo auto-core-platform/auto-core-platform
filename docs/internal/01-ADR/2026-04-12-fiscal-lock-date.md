@@ -51,8 +51,8 @@ The fiscal lock date moves forward through the normal finance settings. It moves
 
 | Rule | Detail |
 |------|--------|
-| **Who can advance it** | Only users with the Finance Settings permission (currently any authenticated user with Settings access; a future Feature Spec may restrict this to a dedicated `FINANCE_ADMIN` role). |
-| **Direction** | A settings update (`PATCH /finance/settings`) may only move the lock date **forward**; an earlier date or `null` is rejected with `FISCAL_LOCK_DATE_CANNOT_REWIND`. Moving back is the separate action described below. |
+| **Who can advance it** | Only users with the Finance Settings permission (currently any authenticated user with Settings access; a future Feature Spec may restrict this to a dedicated `FINANCE_ADMIN` role). Since AUT-2891, `finance.lock_date.advance` (OWNER, ADMIN, ACCOUNTING) also advances it through `PATCH /finance/settings/lock-date`, which changes nothing else. |
+| **Direction** | A settings update (`PATCH /finance/settings`, `PATCH /finance/settings/lock-date`) may only move the lock date **forward**; an earlier date or `null` is rejected with `FISCAL_LOCK_DATE_CANNOT_REWIND`. Moving back is the separate action described below. |
 | **Confirmation** | Advancing the lock date seals a period, so the frontend presents a confirmation dialog. The backend does not require a confirmation token for forward moves. |
 | **Granularity** | The lock date is a specific calendar date (not a fiscal period). This allows flexible period closings (e.g., closing January while February remains open) without requiring a period-based calendar configuration. |
 

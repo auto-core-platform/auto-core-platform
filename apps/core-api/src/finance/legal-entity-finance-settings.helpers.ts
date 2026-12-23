@@ -2,11 +2,20 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 export const DEFAULT_INVOICE_PREFIX = 'RE-{YYYY}-';
+export const DEFAULT_CREDIT_NOTE_PREFIX = 'GS-{YYYY}-';
+/** Prefix of the circle that existed before AUT-2948; an entity that carries counters keeps it. */
+const LEGACY_CREDIT_NOTE_STEM = 'CN';
 export const INVOICE_PREFIX_IN_USE_CODE = 'INVOICE_PREFIX_IN_USE';
+export const INVOICE_PREFIX_USED_BY_CREDIT_NOTES_CODE =
+  'INVOICE_PREFIX_USED_BY_CREDIT_NOTES';
 
 type Db = Pick<
   Prisma.TransactionClient,
-  'legalEntity' | 'legalEntityFinanceSettings' | 'financeSettings' | 'site'
+  | 'legalEntity'
+  | 'legalEntityFinanceSettings'
+  | 'financeSettings'
+  | 'site'
+  | 'creditNoteSequence'
 >;
 
 export type LegalEntityFinanceSettingsRow = {
@@ -14,6 +23,7 @@ export type LegalEntityFinanceSettingsRow = {
   legal_entity_id: string;
   invoice_prefix: string;
   next_invoice_number: number;
+  credit_note_prefix: string;
   lock_date: Date | null;
 };
 
@@ -70,6 +80,28 @@ function nextFreePrefix(used: ReadonlySet<string>, count: number): string {
 }
 
 /**
+ * Credit note prefix of a new settings row: GS-, or CN- when the entity already counts credit notes;
+ * a taken one gets the next rank (GS2-, ...), as numbers are unique per tenant.
+ */
+async function newCreditNotePrefix(
+  db: Pick<Db, 'creditNoteSequence'>,
+  tenantId: string,
+  legalEntityId: string,
+  used: ReadonlySet<string>,
+): Promise<string> {
+  const counted = await db.creditNoteSequence.findFirst({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { id: true },
+  });
+  const stem = counted ? LEGACY_CREDIT_NOTE_STEM : 'GS';
+  let prefix = `${stem}-{YYYY}-`;
+  for (let rank = 2; used.has(prefix); rank += 1) {
+    prefix = `${stem}${rank}-{YYYY}-`;
+  }
+  return prefix;
+}
+
+/**
  * Settings row of one legal entity, created on first use. The first entity of a tenant takes over the
  * tenant-wide values; later entities get their own prefix (RE2-, RE3-, ...) so invoice numbers stay
  * unique per tenant.
@@ -88,8 +120,11 @@ export async function ensureLegalEntityFinanceSettings(
     }
     const others = await db.legalEntityFinanceSettings.findMany({
       where: { tenant_id: tenantId },
-      select: { invoice_prefix: true },
+      select: { invoice_prefix: true, credit_note_prefix: true },
     });
+    const usedPrefixes = new Set(
+      others.flatMap((row) => [row.invoice_prefix, row.credit_note_prefix]),
+    );
     const tenantWide =
       others.length === 0
         ? await db.financeSettings.findFirst({
@@ -109,10 +144,13 @@ export async function ensureLegalEntityFinanceSettings(
           invoice_prefix:
             others.length === 0
               ? (tenantWide?.invoice_prefix ?? DEFAULT_INVOICE_PREFIX)
-              : nextFreePrefix(
-                  new Set(others.map((row) => row.invoice_prefix)),
-                  others.length,
-                ),
+              : nextFreePrefix(usedPrefixes, others.length),
+          credit_note_prefix: await newCreditNotePrefix(
+            db,
+            tenantId,
+            legalEntityId,
+            usedPrefixes,
+          ),
           next_invoice_number: tenantWide?.next_invoice_number ?? 1,
           lock_date: tenantWide?.lock_date ?? null,
         },

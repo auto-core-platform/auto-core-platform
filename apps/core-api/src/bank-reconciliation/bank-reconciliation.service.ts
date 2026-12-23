@@ -11,12 +11,11 @@ import {
   bankStatementInvalidEntry,
   bankStatementUnknownAccount,
   bankStatementUnsupportedFormat,
+  bankStatementUnsupportedEncoding,
 } from './bank-matching.errors.js';
 import {
   type BankStatementImport,
   BankTransactionStatus,
-  PaymentMethod,
-  PaymentStatus,
   Prisma,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -42,6 +41,10 @@ import {
 import {
   bankTransactionSearchWhere,
   bookingDateWhere,
+  hasAmountTerm,
+  SETTLED_BANK_PAYMENTS,
+  unallocatedRemainder,
+  type BankRemainder,
 } from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
@@ -61,6 +64,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { Camt053EncodingError } from './camt053.encoding.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -79,6 +83,7 @@ function listFilterHashInput(
     q: query.q?.trim() || null,
     dateFrom: query.dateFrom ?? null,
     dateTo: query.dateTo ?? null,
+    transaction_id: query.transaction_id ?? null,
   };
 }
 
@@ -370,11 +375,6 @@ function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
   return direction === 'CREDIT' ? { NOT: PLAIN_DEBIT } : PLAIN_DEBIT;
 }
 
-const SETTLED_BANK_PAYMENTS = {
-  method: PaymentMethod.BANK_TRANSFER,
-  status: PaymentStatus.SETTLED,
-} as const;
-
 /**
  * A re-upload of a stored file only adds something when entries rejected as
  * future-dated are acceptable by now (AUT-2927).
@@ -454,6 +454,20 @@ function existingImportResult(
   };
 }
 
+/** The public error code for a file the parser refused. */
+function statementRefusal(error: BadRequestException): BadRequestException {
+  if (error instanceof Camt053EmptyError) return bankStatementEmpty();
+  if (error instanceof Camt053EncodingError) {
+    return bankStatementUnsupportedEncoding();
+  }
+  if (error instanceof Camt053ContentError) {
+    return error.entry === null || error.field === null
+      ? bankStatementAccountMissing()
+      : bankStatementInvalidEntry(error.entry, error.field);
+  }
+  return bankStatementUnsupportedFormat();
+}
+
 @Injectable()
 export class BankReconciliationService {
   private readonly logger = new Logger(BankReconciliationService.name);
@@ -476,13 +490,7 @@ export class BankReconciliationService {
           ? `camt.053 import rejected: entry ${error.entry ?? '-'}, field ${error.field ?? '-'}`
           : 'camt.053 import rejected',
       );
-      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
-      if (error instanceof Camt053ContentError) {
-        throw error.entry === null || error.field === null
-          ? bankStatementAccountMissing()
-          : bankStatementInvalidEntry(error.entry, error.field);
-      }
-      throw bankStatementUnsupportedFormat();
+      throw statementRefusal(error);
     }
   }
 
@@ -654,8 +662,9 @@ export class BankReconciliationService {
       query.followUp === true
         ? { ...BANK_FOLLOW_UP_WHERE }
         : this.statusWhere(query, includePartial);
+    const remainders = await this.searchRemainders(tenantId, query.q);
     const baseWhere = {
-      ...this.listWhere(tenantId, query, statusWhere),
+      ...this.listWhere(tenantId, query, statusWhere, remainders),
       ...directionWhere(query.direction),
     };
 
@@ -692,9 +701,10 @@ export class BankReconciliationService {
   ): Promise<BankTransactionSummaryDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const openWhere = this.listWhere(
-      tenantId,
-      query,
+    const remainders = await this.searchRemainders(tenantId, query.q);
+    const listWhere = (statusWhere: Record<string, unknown>) =>
+      this.listWhere(tenantId, query, statusWhere, remainders);
+    const openWhere = listWhere(
       this.statusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
     );
     const [
@@ -707,19 +717,19 @@ export class BankReconciliationService {
     ] = await Promise.all([
       this.prisma.bankTransaction.count({ where: openWhere }),
       this.prisma.bankTransaction.count({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
         }),
       }),
       this.prisma.bankTransaction.count({
         // The Ignored tab lists manually ignored credits and return debits only.
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.IGNORED,
           NOT: PLAIN_DEBIT,
         }),
       }),
       this.prisma.bankTransaction.aggregate({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.UNMATCHED,
           is_credit: true,
           // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
@@ -728,7 +738,7 @@ export class BankReconciliationService {
         _sum: { amount: true },
       }),
       this.prisma.bankTransaction.findMany({
-        where: this.listWhere(tenantId, query, {
+        where: listWhere({
           status: BankTransactionStatus.MATCHED,
           has_open_remainder: true,
           non_eur: false,
@@ -742,14 +752,11 @@ export class BankReconciliationService {
         },
       }),
       this.prisma.bankTransaction.count({
-        where: this.listWhere(tenantId, query, { ...BANK_FOLLOW_UP_WHERE }),
+        where: listWhere({ ...BANK_FOLLOW_UP_WHERE }),
       }),
     ]);
     const remainder = partial.reduce(
-      (sum, row) =>
-        sum.plus(
-          row.payments.reduce((paid, p) => paid.minus(p.amount), row.amount),
-        ),
+      (sum, row) => sum.plus(unallocatedRemainder(row)),
       new Prisma.Decimal(0),
     );
     return {
@@ -767,19 +774,44 @@ export class BankReconciliationService {
     tenantId: string,
     query: BankTransactionFilterQueryDto,
     statusWhere: Record<string, unknown>,
+    remainders: BankRemainder[],
   ): Record<string, unknown> {
     return {
       tenant_id: tenantId,
       AND: [
         statusWhere,
         bookingDateWhere(query.dateFrom, query.dateTo),
-        ...bankTransactionSearchWhere(query.q),
+        ...bankTransactionSearchWhere(query.q, tenantId, remainders),
       ],
       ...(query.legal_entity_id
         ? { legal_entity_id: query.legal_entity_id }
         : {}),
       ...(query.receiving_iban ? { receiving_iban: query.receiving_iban } : {}),
+      ...(query.transaction_id ? { id: query.transaction_id } : {}),
     };
+  }
+
+  /** Open remainders are computed, so an amount search needs them up front. */
+  private async searchRemainders(
+    tenantId: string,
+    q: string | undefined,
+  ): Promise<BankRemainder[]> {
+    if (!hasAmountTerm(q)) return [];
+    const rows = await this.prisma.bankTransaction.findMany({
+      where: { tenant_id: tenantId, has_open_remainder: true },
+      select: {
+        id: true,
+        amount: true,
+        payments: {
+          where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+          select: { amount: true },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      remainder: unallocatedRemainder(row),
+    }));
   }
 
   private async findPage(

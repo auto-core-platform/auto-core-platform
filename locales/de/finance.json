@@ -109,6 +109,12 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -222,10 +228,19 @@
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
     "lockHintLabel": "Hinweis zur Periodensperre",
-    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
+    "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Zurücksetzen können es nur Inhaber oder Admin.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
-    "lockDateOnly": "Sperrdatum: {{date}}"
+    "lockDateOnly": "Sperrdatum: {{date}}",
+    "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
+    "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
+    "closeMonth": {
+      "label": "Vormonat abschließen",
+      "action": "{{month}} abschließen",
+      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
+      "confirmButton": "Abschließen",
+      "done": "{{month}} ist abgeschlossen"
+    }
   },
   "creditNotes": {
     "list": {
@@ -344,13 +359,21 @@
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
       "modeAmount": "Preisnachlass (Betrag oder %)",
-      "amountUnit": "Eingabe",
-      "unitEur": "Betrag (€ netto)",
-      "unitPercent": "Prozent (vom Rest netto)",
+      "unitPercent": "%",
       "noAmountLines": "Keine Position mit offenem Betrag.",
       "remainingNet": "Rest netto",
       "discountAmount": "Nachlass netto",
-      "discountPercent": "Nachlass in %"
+      "totalDiscount": "Nachlass gesamt",
+      "discountUnit": "Eingabeart",
+      "unitGross": "€ brutto",
+      "unitNet": "€ netto",
+      "discountInfoLabel": "Hinweis zum Nachlass gesamt",
+      "discountInfoText": "Wird anteilig auf alle Positionen ohne Rückgabemenge verteilt. Einzelne Zeilen bleiben änderbar.",
+      "discountCleared": "Eingabe geleert. Bitte neu eingeben.",
+      "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
+      "discountPending": "Nachlass wird verteilt …",
+      "discountBlocked": "Bitte Nachlass gesamt korrigieren",
+      "returnQuantity": "Menge zurück"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -1411,7 +1434,8 @@
       },
       "toBeforeFrom": "Bis liegt vor Von.",
       "account": "Konto",
-      "allAccounts": "Alle Konten"
+      "allAccounts": "Alle Konten",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1448,14 +1472,18 @@
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
       "unknownUser": "Unbekannt",
-      "account": "Konto {{iban}}"
+      "account": "Konto {{iban}}",
+      "gapShort": "Lücke",
+      "accountCount_one": "{{count}} Konto",
+      "accountCount_other": "{{count}} Konten",
+      "summaryUntil": "Stand {{date}}"
     },
     "accounting": {
       "open": "Abgleich-Export",
       "title": "Abgleich-Export",
       "exportHeading": "Exporte",
       "exportHintLabel": "Hinweis zum Abgleich-Export",
-      "exportHint": "Jeder Export enthält alle neuen Zuordnungen und Rücknahmen seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
+      "exportHint": "Jeder Export enthält alle neuen Zuordnungen, von Hand erfassten Überweisungen (Art „Manuell“) und Rücknahmen (Betrag mit Minus) seit dem letzten Export dieses Rechtsträgers. Ein Eintrag wird genau einmal exportiert. Alte Dateien bleiben unverändert abrufbar.",
       "account": "Konto {{iban}}",
       "export": "Abgleich exportieren",
       "exported": "Export {{number}} erstellt",
@@ -1527,6 +1555,10 @@
     "title": "Offene Posten Vorsystem",
     "readOnly": "Nur Ansicht",
     "asOf": "Stand {{date}}",
+    "asOfAge_one": "vor {{count}} Tag",
+    "asOfAge_other": "vor {{count}} Tagen",
+    "asOfToday": "heute",
+    "asOfNote": "Zahlungen nach diesem Tag sind nicht enthalten.",
     "export": "CSV exportieren",
     "showSettled": "Ausgeglichene anzeigen",
     "settled": "Ausgeglichen",
@@ -1540,10 +1572,12 @@
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "empty": "Keine offenen Posten.",
-    "total": "Summe offen: {{amount}}",
+    "total": "Offen: {{amount}}",
+    "overdueTotal": "davon überfällig: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
+    "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
       "customer": "Kunde",
       "docType": "Art",
@@ -1566,7 +1600,8 @@
       "no": "Nein",
       "nextDue": "Nächste Fälligkeit",
       "overdueInstalments": "Überfällige Raten",
-      "overdueAmount": "Überfälliger Betrag"
+      "overdueAmount": "Überfälliger Betrag",
+      "daysOverdue": "Tage überfällig"
     },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
@@ -1575,6 +1610,23 @@
       "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
       "toggle": "Raten ({{count}})",
       "number": "Rate {{n}}"
+    },
+    "overdueSince_one": "Überfällig seit {{count}} Tag",
+    "overdueSince_other": "Überfällig seit {{count}} Tagen",
+    "firstPage": "Erste Seite",
+    "lastPage": "Letzte Seite",
+    "aging": {
+      "region": "Altersgruppen"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "default": "Standard",
+      "customerAsc": "Kunde A–Z",
+      "customerDesc": "Kunde Z–A",
+      "dueDateAsc": "Älteste zuerst",
+      "dueDateDesc": "Neueste zuerst",
+      "remainingDesc": "Größter Rest",
+      "remainingAsc": "Kleinster Rest"
     }
   },
   "payables": {
@@ -1651,7 +1703,9 @@
       "reset": "Zurücksetzen",
       "invalidAmount": "Gültigen Betrag eingeben.",
       "region": "Filter",
-      "customerActive": "Kunde gewählt"
+      "customerActive": "Kunde gewählt",
+      "search": "Offene Posten durchsuchen",
+      "searchPlaceholder": "Nummer, Kunde oder Betrag"
     },
     "columns": {
       "invoiceNumber": "Rechnung",

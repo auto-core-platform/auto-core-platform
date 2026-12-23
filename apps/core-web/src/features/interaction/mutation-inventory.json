@@ -847,6 +847,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.lock-date.advance",
+      "owningHook": "useAdvanceLockDate",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
+    },
+    {
       "operationId": "finance.period-unlock",
       "owningHook": "useUnlockFiscalPeriod",
       "sourceFile": "api/useFiscalPeriodUnlock.ts",

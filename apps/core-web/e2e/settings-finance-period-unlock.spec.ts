@@ -1,9 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { createMockFinanceSettings } from './utils/mock-factories';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { expectPaletteActions, openPalette } from './utils/palette';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { mockCommonSettingsApi } from './utils/settings-api-mocks';
 
 /** AUT-2921: "Periode entsperren" on /settings/finance, OWNER and ADMIN only. */
 const unlock = DE_SETTINGS.finance.unlock;
@@ -23,9 +25,15 @@ async function openFinanceSettings(page: Page, options: Options, path = '/settin
   });
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
-  for (const listPath of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
-    await page.route(AutoCorePage.apiRouteMatcher(listPath), (route) => route.fulfill(json([])));
-  }
+  await ensureDefaultScopeContextHandshake(page);
+  await mockCommonSettingsApi(page);
+  // The export sub tab loads its history; the lock dialog counts drafts once an entity is known.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-exports'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } })),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness/drafts'), (route) =>
+    route.fulfill(json({ purchaseInvoices: 0, creditNotes: 0 })),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { lock_date?: string };
@@ -200,6 +208,8 @@ for (const subTab of ['fiscal', 'accountingExport'] as const) {
 }
 
 test('ACCOUNTING gets no unlock action, neither in settings nor at the export lock card', async ({ page }, testInfo) => {
+  // First, so that the readiness mocks win where both answer a path.
+  await mockCommonSettingsApi(page);
   await mockAccountingReadinessPage(page);
   await page.goto('/finance/accounting-export-readiness');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
