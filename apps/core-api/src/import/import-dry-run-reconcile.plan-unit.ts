@@ -16,6 +16,7 @@ import {
   oversizedRowNosFromImportJobRows,
   oversizedRowNosFromParsedCsv,
 } from './import-dry-run-group-limit.js';
+import { readImportCsvFileSlices } from './import-csv-stream.util.js';
 import { applyImportNumberFormat } from './import-number-format.js';
 
 function allRowsOversized(rowNos: number[], oversized: Set<number>): boolean {
@@ -92,7 +93,16 @@ export async function replanImportDryRunUnit(params: {
   }
 
   const planned = await params.handler.planDryRun(
-    { ...params.input, planBudget },
+    {
+      ...params.input,
+      planBudget,
+      fileSlices: () =>
+        readImportCsvFileSlices(
+          (start, end) =>
+            params.fileStorage.readByteRange(params.upload, start, end),
+          params.fileSha256,
+        ),
+    },
     applyImportNumberFormat(parsed, params.input.mapping, params.input.options),
   );
   const unitSet = new Set(rowNos);
