@@ -9,8 +9,10 @@ The orchestrator reviewer only sees screenshots that a test attaches with `testI
 
 ## Rules
 
-1. **One named screenshot per scenario that the ticket or DoD lists.** Cover the THEN state of each WHEN/THEN, plus the error, empty, and role-gated variants you claim in the PR body.
-2. **Attach with a stable, descriptive name:** `<feature>-<state>-de-<width>`, for example `planner-mechanic-reassigned-de-375`. Attach at 375 and 1280 when the layout differs.
+A screenshot is evidence, not a test. The logic of a scenario (input checks, formats, error texts, permissions, states) is tested in a vitest component test, see "Browser test or component test" in `agents.md`.
+
+1. **One named screenshot per UI scenario that the ticket or DoD lists, not one browser test per screenshot.** Attach them in the existing spec of the page. One test may walk through several THEN states and attach each of them. Add error, empty, and role-gated variants only when the ticket lists them as a scenario.
+2. **Attach with a stable, descriptive name:** `<feature>-<state>-de-<width>`, for example `planner-mechanic-reassigned-de-375`. Use one width; add the second one (375 and 1280) only when the ticket names it or the change is about the layout.
 3. **The PR body line must match the code.** `Screenshots: Playwright attachments – name1, name2, ...` lists every attachment name. Template literals such as `` `${name}-${width}` `` are allowed, but the body must list the resulting names. `.github/scripts/ui-screenshots-check.mjs` checks this. Run its test after you change names: `node --test .github/scripts/ui-screenshots-check.test.mjs`.
 4. **The screenshot must show the evidence.** `page.screenshot()` only captures the viewport. If the THEN text is below the fold, use `{ fullPage: true }`, or screenshot the container with `locator.screenshot()`, or scroll the element into view first. Assert the text in the same test, then capture.
 5. **Capture after the state is reached.** Await the assertion for the THEN state, and for open menus and dialogs await them being visible, before you take the screenshot. Do not capture the same page twice under two names. Reviewers compare images and reject identical ones.

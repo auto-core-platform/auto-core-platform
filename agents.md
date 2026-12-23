@@ -9,6 +9,15 @@ Work in this repository. Implement only the requested change.
 - Action registry parity (`features/actions/registry-parity.test.ts`, ADR-0036): every page `Button`, menu item or `AlertDialogTrigger` with `onClick` is a registered action (`RegistryActionButton` or a registered `data-action-id`), so it is also in Strg+K. A page change is a `<Link>` / `Button asChild`, not an action. Only switches that do not change data may carry `data-action-exempt="ui-state"` (reload, load more, filter, expand, wizard step, clear a drawing, open a file picker, local draft edits such as a damage marker that are only autosaved): anything that saves, sends, uploads, retries a send, deletes or books is registered. The guard accepts only the literal value `ui-state`, never together with a `data-action-id`; the review checks every new mark. Path exceptions exist only for pages without Strg+K (public, login, demo), each with a comment.
 - No ad-hoc info icons: do not import lucide `Info` outside `info-hint.tsx` (guarded by `info-hint.guard.test.ts`). `InfoHint` is placed next to a heading, never inside it, once per column header or section, not per list row.
 
+## Browser test or component test
+
+- Playwright (`apps/core-web/e2e`) only for a flow across pages, or for something only a real browser can show: layout, scrolling, focus, drag and drop, file or camera input, offline, reload.
+- Input checks, number and date formats, error and empty texts, DE/EN texts, permissions of single controls and state logic: vitest component test next to the component, with one case per variant. Do not repeat these cases in Playwright.
+- First extend the existing spec of the same page (search `apps/core-web/e2e` for its route). Add a spec file only when no spec covers the page or flow.
+- One width per test. Use a second width only when the layout itself is the subject; do not loop a whole spec over widths or languages.
+- A screenshot for the review is no reason for a new spec or an extra test: attach it in a test that already reaches the state.
+- New specs follow "Flaky test guards" in `apps/core-web/e2e/README.md`.
+
 ## E2E screenshots
 
 - Before writing or changing Playwright `testInfo.attach` screenshots in `apps/core-web/e2e`, or filling the PR body "Screenshots:" line, follow `.claude/skills/e2e-screenshots/SKILL.md`.

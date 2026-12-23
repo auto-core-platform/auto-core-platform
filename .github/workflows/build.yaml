@@ -861,7 +861,8 @@ jobs:
         run: npm run lint --workspace=core-web
 
       - name: Check for new flaky test patterns in UI specs
-        # Fails on patterns that the pull request adds, not on older ones in the same file. See apps/core-web/e2e/README.md.
+        # Fails on patterns that the pull request adds compared with its merge base. Also prints a notice with the number of
+        # new browser tests, which never fails. See apps/core-web/e2e/README.md.
         if: matrix.shard == 1 && github.event_name == 'pull_request'
         timeout-minutes: 3
         env:
