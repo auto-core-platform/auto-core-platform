@@ -1,7 +1,7 @@
-import { UnprocessableEntityException } from '@nestjs/common';
 import { AgentPolicyTier, type AgentProposal } from '@prisma/client';
 import type { PendingActionExecutor } from '../pending-action-executor/pending-action-executor.types.js';
 import type { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
+import { proposalManualOnly } from './agent-proposal-decision-errors.js';
 
 export async function assertPolicyAllowsApproval(
   policyEvaluator: AgentProposalPolicyEvaluator,
@@ -14,7 +14,7 @@ export async function assertPolicyAllowsApproval(
     executor,
   );
   if (evaluation.tier === AgentPolicyTier.HUMAN_ONLY) {
-    throw new UnprocessableEntityException(
+    throw proposalManualOnly(
       'Action requires human execution or exceeds policy limits: ' +
         evaluation.reasons.join(', '),
     );

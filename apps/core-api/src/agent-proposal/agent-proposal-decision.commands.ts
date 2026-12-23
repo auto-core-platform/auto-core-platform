@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
 import { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -14,6 +10,11 @@ import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.
 import { AgentProposalReadService } from './agent-proposal-read.service.js';
 import { assertRoleMayApprove } from './agent-proposal.authorization.js';
 import { claimAndExecuteProposal } from './agent-proposal-decision-claim.js';
+import {
+  assertOwnDecision,
+  proposalAlreadyDecided,
+  proposalManualOnly,
+} from './agent-proposal-decision-errors.js';
 import { loadSupervisorDecisionContext } from './agent-proposal-decision-context.js';
 import { resolveUnclaimedRejection } from './agent-proposal-decision-lifecycle.js';
 import {
@@ -73,6 +74,7 @@ export class AgentProposalDecisionService {
       );
 
     if (proposal.status === AgentProposalStatus.REJECTED) {
+      assertOwnDecision(proposal, currentUser.id);
       return this.reads.toResponseWithDecider(tenantId, proposal);
     }
     assertRejectable(proposal);
@@ -96,6 +98,7 @@ export class AgentProposalDecisionService {
       proposal,
       tenantId,
       now,
+      currentUser.id,
     );
   }
 
@@ -112,6 +115,7 @@ export class AgentProposalDecisionService {
       proposal.status === AgentProposalStatus.APPROVED ||
       proposal.status === AgentProposalStatus.EXECUTED
     ) {
+      assertOwnDecision(proposal, currentUser.id);
       return this.reads.toResponseWithDecider(tenantId, proposal);
     }
 
@@ -119,7 +123,7 @@ export class AgentProposalDecisionService {
       proposal.status === AgentProposalStatus.REJECTED ||
       proposal.status === AgentProposalStatus.FAILED
     ) {
-      throw new ConflictException(
+      throw proposalAlreadyDecided(
         `Proposal is in status ${proposal.status} and cannot be approved`,
       );
     }
@@ -127,7 +131,7 @@ export class AgentProposalDecisionService {
     assertRoleMayApprove(role, proposal.action_type);
 
     if (proposal.tier === AgentPolicyTier.HUMAN_ONLY) {
-      throw new UnprocessableEntityException(
+      throw proposalManualOnly(
         'HUMAN_ONLY proposals must be performed manually',
       );
     }

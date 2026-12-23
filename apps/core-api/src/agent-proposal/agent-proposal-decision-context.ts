@@ -1,7 +1,4 @@
-import {
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { AgentProposal } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -10,6 +7,7 @@ import {
   isSiteScopedSupervisor,
   readSupervisorRole,
 } from './agent-proposal.authorization.js';
+import { proposalExpired } from './agent-proposal-decision-errors.js';
 import {
   expirePendingProposal,
   proposalIsExpired,
@@ -50,7 +48,7 @@ export async function loadSupervisorDecisionContext(
   }
   if (proposalIsExpired(proposal)) {
     await expirePendingProposal(prisma, proposal, tenantId);
-    throw new UnprocessableEntityException('Proposal has expired');
+    throw proposalExpired();
   }
   return { role, tenantId, currentUser, proposal };
 }

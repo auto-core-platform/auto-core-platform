@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 
 // The activity log stays with OWNER and ADMIN (AUT-2792). SALES decides proposals
@@ -17,9 +18,7 @@ export class AgentActionLogAuthorization {
         role as (typeof AGENT_ACTION_LOG_ROLES)[number],
       )
     ) {
-      throw new ForbiddenException(
-        'Tenant supervisor or admin access is required.',
-      );
+      throw forbiddenPermission();
     }
   }
 

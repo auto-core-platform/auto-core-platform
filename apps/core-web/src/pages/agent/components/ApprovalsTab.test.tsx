@@ -1418,6 +1418,17 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
     expect(reason).not.toHaveTextContent(deAgent.approvals.batch.unknownError)
   })
 
+  it.each([
+    ['AGENT_PROPOSAL_ALREADY_DECIDED', deAgent.approvals.batch.reasonNotPending],
+    ['AGENT_PROPOSAL_MANUAL_ONLY', deAgent.approvals.batch.reasonHumanOnly],
+  ])('names the reason of a bulk failure with code %s', async (error_code, text) => {
+    mutateBatch.mockResolvedValue([{ id: 'line-a', status: 'failed', error: 'Refused', error_code }])
+    renderTab({ proposals: [orderLine('line-a', 10), orderLine('line-b', 20)] })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    expect(await screen.findByTestId('batch-failure-line-a')).toHaveTextContent(text)
+  })
+
   it('keeps the reason of a failed proposal visible after a reload under "all statuses"', () => {
     renderTab({
       proposals: [

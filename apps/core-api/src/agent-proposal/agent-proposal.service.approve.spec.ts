@@ -299,7 +299,7 @@ describe('AgentProposalService approve', () => {
       });
       const executedProposal = createMockProposal({
         status: AgentProposalStatus.EXECUTED,
-        decided_by: 'concurrent-user',
+        decided_by: userId,
         decided_at: new Date(),
       });
 
@@ -321,7 +321,7 @@ describe('AgentProposalService approve', () => {
       });
       const approvedProposal = createMockProposal({
         status: AgentProposalStatus.APPROVED,
-        decided_by: 'concurrent-user',
+        decided_by: userId,
         decided_at: new Date(),
       });
 
@@ -362,6 +362,7 @@ describe('AgentProposalService approve', () => {
     it('returns existing proposal idempotently if already APPROVED or EXECUTED', async () => {
       const proposal = createMockProposal({
         status: AgentProposalStatus.EXECUTED,
+        decided_by: userId,
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
 
@@ -369,6 +370,38 @@ describe('AgentProposalService approve', () => {
 
       expect(result.status).toBe(AgentProposalStatus.EXECUTED);
       expect(mockAgentPolicyService.evaluate).not.toHaveBeenCalled();
+    });
+
+    it.each([AgentProposalStatus.APPROVED, AgentProposalStatus.EXECUTED])(
+      'answers AGENT_PROPOSAL_ALREADY_DECIDED to a second person when the proposal is %s',
+      async (status) => {
+        mockPrisma.agentProposal.findFirst.mockResolvedValue(
+          createMockProposal({ status, decided_by: 'other-user' }),
+        );
+
+        await expect(
+          service.approveProposal(proposalId),
+        ).rejects.toMatchObject({
+          response: { code: 'AGENT_PROPOSAL_ALREADY_DECIDED' },
+        });
+        expect(mockAgentActionLog.recordInTransaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers AGENT_PROPOSAL_ALREADY_DECIDED when another person wins the approval race', async () => {
+      mockPrisma.agentProposal.findFirst
+        .mockResolvedValueOnce(createMockProposal())
+        .mockResolvedValueOnce(
+          createMockProposal({
+            status: AgentProposalStatus.EXECUTED,
+            decided_by: 'other-user',
+          }),
+        );
+      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.approveProposal(proposalId)).rejects.toMatchObject({
+        response: { code: 'AGENT_PROPOSAL_ALREADY_DECIDED' },
+      });
     });
   });
 });

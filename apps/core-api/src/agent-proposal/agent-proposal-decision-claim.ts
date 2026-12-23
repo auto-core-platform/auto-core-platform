@@ -130,6 +130,7 @@ export async function claimAndExecuteProposal(
       proposal,
       tenantId,
       now,
+      approverId,
     );
   } catch (rawError) {
     const error = sanitizeValidatorError(rawError);

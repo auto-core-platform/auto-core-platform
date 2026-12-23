@@ -29,6 +29,8 @@ function failureReason(
 ): string {
   const known = localize(result.error_code, result.error)
   if (known) return known
+  if (result.error_code === 'AGENT_PROPOSAL_ALREADY_DECIDED') return t('approvals.batch.reasonNotPending')
+  if (result.error_code === 'AGENT_PROPOSAL_MANUAL_ONLY') return t('approvals.batch.reasonHumanOnly')
   if (result.error && /cannot be approved/i.test(result.error)) return t('approvals.batch.reasonNotPending')
   if (result.error && /HUMAN_ONLY/.test(result.error)) return t('approvals.batch.reasonHumanOnly')
   return t('approvals.batch.unknownError')

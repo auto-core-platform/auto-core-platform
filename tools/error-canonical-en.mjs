@@ -1,6 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
+  AGENT_PROPOSAL_ALREADY_DECIDED: "This proposal was already decided.",
+  AGENT_PROPOSAL_EXPIRED: "The proposal has expired.",
+  AGENT_PROPOSAL_MANUAL_ONLY: "Perform this action manually.",
+  AGENT_PROPOSAL_NOT_EXECUTABLE: "This cannot run automatically.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:
     'This estimate is no longer valid because the order is cancelled or invoiced.',
