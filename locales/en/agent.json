@@ -4,7 +4,8 @@
     "infoAria": "Show supervision mode note"
   },
   "header": {
-    "title": "Agent Supervision"
+    "title": "Agent Supervision",
+    "rulesLink": "What may the assistant do?"
   },
   "tabs": {
     "approvals": "Approvals",

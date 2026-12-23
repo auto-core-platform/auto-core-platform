@@ -5,6 +5,7 @@ import {
   AGENT_POLICY_AUDIT_SOURCE,
   AGENT_POLICY_ENTITY_TYPE,
 } from './agent-policy.constants.js';
+import { isHumanOnlyFloorAction } from './agent-policy-floor.js';
 import type { AgentPolicyRuleResponseDto } from './dto/agent-policy.dto.js';
 import type {
   AgentPolicyConditions,
@@ -27,6 +28,7 @@ export function toAgentPolicyRuleResponseDto(
   return {
     id: rule.id,
     action_type: rule.action_type,
+    manual_only: isHumanOnlyFloorAction(rule.action_type),
     tier: rule.tier,
     conditions: rule.conditions,
     enabled: rule.enabled,
@@ -67,6 +69,7 @@ export function buildAgentPolicyUpdateAudit(params: {
     after,
     diff: {
       tier: { before: before.tier, after: after.tier },
+      enabled: { before: before.enabled, after: after.enabled },
       version: { before: before.version, after: after.version },
     },
   };

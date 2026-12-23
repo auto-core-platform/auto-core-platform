@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useVisibleSupervisionTab } from './use-supervision-tab'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
+import { AgentRulesLink } from './components/AgentRulesLink'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -34,7 +35,7 @@ export default function AgentSupervisionPage() {
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)} data-testid="agent-supervision-page">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div className="flex items-center gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
@@ -47,6 +48,7 @@ export default function AgentSupervisionPage() {
             </div>
           </div>
         </div>
+        <AgentRulesLink />
       </div>
 
       <Tabs

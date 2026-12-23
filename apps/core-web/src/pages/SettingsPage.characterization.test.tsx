@@ -159,6 +159,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/margin-rules',
+      '/settings/assistant',
       '/settings/voice-translation',
       '/settings/data-import',
       '/settings/api-keys',

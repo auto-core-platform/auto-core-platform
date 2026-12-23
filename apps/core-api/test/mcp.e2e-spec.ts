@@ -1321,6 +1321,48 @@ describe('MCP server (e2e)', () => {
     expect(log?.tier).toBe('PROPOSE');
   });
 
+  it('a rule switched on lets the assistant propose, switched off refuses the next call', async () => {
+    // The bodies are what the settings page sends for "Nur Vorschlag" and "Aus".
+    await putPolicyRule('workshop_order.propose_line', {
+      tier: 'PROPOSE',
+      enabled: true,
+      conditions: {},
+    });
+    const task = await createOpenTask('Rule Toggle Test Task');
+    await proposeLineItem({
+      clientName: 'e2e-rule-toggle-on',
+      task,
+      itemNo: 'TOGGLE-ON',
+      description: 'Rule toggle line',
+    });
+
+    await putPolicyRule('workshop_order.propose_line', {
+      tier: 'PROPOSE',
+      enabled: false,
+      conditions: {},
+    });
+    const refused = await withMcpSession(
+      adminHeaderA,
+      'e2e-rule-toggle-off',
+      ({ call }) =>
+        call('propose_line_item', {
+          workshop_order_id: fixtures.workshopOrderId,
+          workshop_task_id: task.id,
+          expected_line_items_version: task.line_items_version,
+          line_item: {
+            type: 'PART',
+            item_no: 'TOGGLE-OFF',
+            description: 'Rule toggle line',
+            quantity: 1,
+            unit_price_cents: 100,
+          },
+        }),
+    );
+
+    expect(refused.isError).toBe(true);
+    expect(toolPayloadText(refused)).toContain('not_permitted');
+  });
+
   it('returns one generated trace ID for PROPOSE when X-Trace-Id is absent', async () => {
     await setPolicyTier('workshop_order.propose_line', 'PROPOSE');
     const task = await createOpenTask('Generated Trace Test Task');

@@ -25,3 +25,13 @@ Regardless of table content, actions in these categories evaluate to `HUMAN_ONLY
 - `GET /api/agent-policy/rules` — effective rules for the tenant
 - `PUT /api/agent-policy/rules/:actionType` — new tenant rule version (audited)
 - `POST /api/agent-policy/evaluate` — dry-run evaluation
+
+## Settings page (AUT-2804)
+
+`/settings/assistant` ("Was darf der Assistent?" / "What may the assistant do?"), OWNER/ADMIN, linked from Agent supervision.
+
+- One row per action with a plain name and the choice **Off** (`enabled: false`) or **Propose only** (`tier: PROPOSE`, `enabled: true`). Stored conditions are sent back unchanged.
+- A rule that is enabled with `AUTO` shows "runs without approval" until one of the two choices is saved; the page cannot set `AUTO`.
+- Hard-floor actions are listed as **Manual only** without a switch (`manual_only` in the rule response).
+- Rules that no assistant path asks for are not listed (`workshop_order.read`, `document.sort`, `import.apply`, `sales_order.apply_discount`).
+- Every change is in the audit log with the rule's tier, enabled state and version.

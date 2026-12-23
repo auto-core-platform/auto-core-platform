@@ -254,6 +254,7 @@ function expectedDto(overrides: Record<string, unknown> = {}) {
   return {
     id: 'rule-row-1',
     action_type: ACTION_TYPE,
+    manual_only: false,
     tier: AgentPolicyTier.AUTO,
     conditions: { amount_max: 250 },
     enabled: true,
@@ -285,6 +286,7 @@ function auditEntry(
     after,
     diff: {
       tier: { before: before.tier, after: after.tier },
+      enabled: { before: before.enabled, after: after.enabled },
       version: { before: before.version, after: after.version },
     },
   };
@@ -571,6 +573,28 @@ describe('AgentPolicyService.listRules', () => {
   );
 });
 
+describe('AgentPolicyService manual_only', () => {
+  it('marks hard-floor actions as manual-only and others as changeable', async () => {
+    const h = buildHarness();
+    h.systemPrisma.agentPolicyRule.findMany.mockResolvedValue([
+      ruleRow({
+        id: 'platform-finalize',
+        action_type: 'invoice.finalize',
+        tier: AgentPolicyTier.HUMAN_ONLY,
+      }),
+      ruleRow({ id: 'platform-ipr' }),
+    ]);
+
+    const { data } = await h.service.listRules();
+    const manualOnly = Object.fromEntries(
+      data.map((rule) => [rule.action_type, rule.manual_only]),
+    );
+
+    expect(manualOnly['invoice.finalize']).toBe(true);
+    expect(manualOnly[ACTION_TYPE]).toBe(false);
+  });
+});
+
 describe('AgentPolicyService.upsertRule', () => {
   it('rejects non-admin callers before any lookup or write', async () => {
     const h = buildHarness({ role: 'SALES' });
@@ -807,6 +831,7 @@ describe('AgentPolicyService.upsertRule', () => {
     ).resolves.toEqual({
       id: NEW_ROW_ID,
       action_type: ACTION_TYPE,
+      manual_only: false,
       tier: AgentPolicyTier.PROPOSE,
       conditions: { amount_max: 100 },
       enabled: true,

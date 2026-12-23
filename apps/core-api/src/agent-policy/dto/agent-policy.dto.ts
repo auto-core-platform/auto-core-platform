@@ -43,6 +43,12 @@ export class AgentPolicyRuleResponseDto {
   @ApiProperty()
   action_type!: string;
 
+  @ApiProperty({
+    description:
+      'True for actions a person always performs; no rule can change that.',
+  })
+  manual_only!: boolean;
+
   @ApiProperty({ enum: AgentPolicyTier })
   tier!: AgentPolicyTier;
 

@@ -51,6 +51,7 @@ import { WebhooksSection } from "@/components/settings/WebhooksSection"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
 import { AutosignSettingsTab } from "@/components/settings/autosign/AutosignSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
+import { AgentRulesSettingsTab } from "@/components/settings/AgentRulesSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
 import { LegalEntitiesSettingsTab } from "@/components/settings/LegalEntitiesSettingsTab"
@@ -317,6 +318,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         </div>
     ),
     "notifications": () => <NotificationsSettingsTab />,
+    "assistant": () => <AgentRulesSettingsTab />,
 }
 
 function SettingsSectionPanel({

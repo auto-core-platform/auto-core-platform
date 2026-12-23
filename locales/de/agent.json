@@ -4,7 +4,8 @@
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
   "header": {
-    "title": "Agentenüberwachung"
+    "title": "Agentenüberwachung",
+    "rulesLink": "Was darf der Assistent?"
   },
   "tabs": {
     "approvals": "Genehmigungen",
