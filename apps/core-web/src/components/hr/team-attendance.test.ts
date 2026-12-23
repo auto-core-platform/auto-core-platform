@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent, LeaveRequest } from '@/api/hr'
-import { buildTeamAttendanceRows, formatMinutes, isOnLeaveOn } from './team-attendance'
+import { formatMinutes } from './format-minutes'
+import { buildTeamAttendanceRows, isOnLeaveOn } from './team-attendance'
 
 const base = { source: 'SELF', createdAt: '2026-08-23T00:00:00Z', voided: false, needsReview: false } as const
 

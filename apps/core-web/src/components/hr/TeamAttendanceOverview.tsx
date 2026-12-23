@@ -13,11 +13,11 @@ import { cn } from '@/lib/utils'
 
 import {
   buildTeamAttendanceRows,
-  formatMinutes,
   matchesFilter,
   type TeamAttendanceFilter,
   type TeamAttendanceRow,
 } from './team-attendance'
+import { formatMinutes } from './format-minutes'
 import { shiftReviewLabel } from './shift-review'
 
 const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']

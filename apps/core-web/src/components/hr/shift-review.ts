@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 
 import type { AttendanceEvent } from '@/api/hr'
 
-import { formatMinutes } from './team-attendance'
+import { formatMinutes } from './format-minutes'
 
 /** A shift somebody has to check: closed by the auto-close job, or longer than the server threshold. */
 export type ShiftReview = {
