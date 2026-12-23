@@ -38,7 +38,8 @@ type DryRunIssue = {
 
 function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue): string {
   const message = getErrorMessage({ data: issue })
-  if (!issue.field) return message
+  // The quantity text names its column itself, and opening stock has no wizard field labels.
+  if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
 
   const fieldLabel = issue.field.startsWith('custom_fields.')
     ? issue.field.slice('custom_fields.'.length)

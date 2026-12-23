@@ -50,6 +50,11 @@ async function openDashboard(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
+  // The pointer still rests where the donut segment was, so the opened list prefetches the part row under it.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/inventory\/[pb]-\d(\?.*)?$/), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    return route.fulfill(json(PARTS.find((part) => part.id === id)))
+  })
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
   return errors
