@@ -9,6 +9,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { formatIsoDateOnly } from '@/lib/format'
 import { getCustomerName, type ActiveOrderRow } from './vehicle-detail-model'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type ChangeCustomerDialogProps = {
   open: boolean
@@ -168,7 +169,7 @@ export function ChangeCustomerDialog({
             </Button>
             <Button
               className='min-h-11'
-              onClick={() => void onSave()}
+              onClick={guardDateSave(onSave)}
               disabled={pending || unchanged}
               aria-describedby={disabledReasonDescribedBy(SAVE_REASON_ID, saveReason)}
             >

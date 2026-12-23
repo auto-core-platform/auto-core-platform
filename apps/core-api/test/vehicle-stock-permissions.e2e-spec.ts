@@ -129,6 +129,12 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     },
     { name: 'margin report', method: 'get', url: () => MARGIN, success: 200 },
     {
+      name: 'margin VAT corrections',
+      method: 'get',
+      url: () => `${STOCK}/reports/margin-vat-corrections`,
+      success: 200,
+    },
+    {
       name: 'gewaehrleistung due',
       method: 'get',
       url: () => `${STOCK}/gewaehrleistung-due?endsWithinDays=30`,
@@ -170,7 +176,9 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
   };
   const allRoutes = [...routes, moveRoute];
   // Purchase cost and margin need vehicle_stock.cost.read (AUT-1714): ADMIN and OWNER, not SALES.
-  const costRoutes = routes.filter((route) => route.name === 'margin report');
+  const costRoutes = routes.filter((route) =>
+    ['margin report', 'margin VAT corrections'].includes(route.name),
+  );
   const salesRoutes = routes.filter((route) => !costRoutes.includes(route));
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
