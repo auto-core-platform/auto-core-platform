@@ -495,8 +495,8 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
     return Number(stock.quantity_reserved);
   }
 
-  it('gives back the surplus reservation of a part line that grew', async () => {
-    const catalogItemId = await stockedPart(5);
+  /** A part line approved with 1 piece that grew to `qty` afterwards. */
+  async function grownPartOrder(catalogItemId: string, qty: number) {
     const { orderId, taskId } = await createOrderWithTask({
       app,
       prisma,
@@ -514,8 +514,14 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       where: { workshop_task_id: taskId },
     });
     await replaceLines(orderId, taskId, [
-      { ...partLine(catalogItemId, 3), id: line.id },
+      { ...partLine(catalogItemId, qty), id: line.id },
     ]);
+    return { orderId, taskId, line };
+  }
+
+  it('gives back the surplus reservation of a part line that grew', async () => {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId, line } = await grownPartOrder(catalogItemId, 3);
     expect(await reservedOf(catalogItemId)).toBe(3);
 
     await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
@@ -736,23 +742,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
 
   it('names an issued approved line that grew as not movable (AUT-4400)', async () => {
     const catalogItemId = await stockedPart(5);
-    const { orderId, taskId } = await createOrderWithTask({
-      app,
-      prisma,
-      headers: admin(),
-      tenantId,
-      customerId,
-    });
-    await replaceLines(orderId, taskId, [partLine(catalogItemId, 1)]);
-    const created = await api()
-      .post(`/api/workshop/orders/${orderId}/estimates`)
-      .set(admin())
-      .expect(201);
-    await sendAndDecide(created.body.versions[0].id, 'APPROVED', '120.00');
-    const [line] = await currentLines(taskId);
-    await replaceLines(orderId, taskId, [
-      { ...partLine(catalogItemId, 2), id: line.id },
-    ]);
+    const { orderId, taskId, line } = await grownPartOrder(catalogItemId, 2);
     await issueLine(orderId, taskId);
 
     expect((await issuedOf(orderId).expect(200)).body.issued_lines).toEqual([

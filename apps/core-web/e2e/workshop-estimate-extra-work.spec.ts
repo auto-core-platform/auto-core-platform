@@ -202,7 +202,7 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(copy.issued.reasonMissing)
     await expectNoPageScroll(page)
     const link = dialog.getByRole('link', { name: /Entnahme zurücknehmen/ })
-    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+    await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await shot(page, testInfo, 'aut-4400-issued-part-dialog-de-375')
 
     await link.click()
