@@ -23,4 +23,10 @@ export default defineConfig([
       'playwright/no-networkidle': 'error',
     },
   },
+  {
+    files: ['e2e/**/*.spec.ts'],
+    // Screenshot and perf specs run in their own projects and answer the API themselves.
+    ignores: ['e2e/visual/**', 'e2e/perf/**'],
+    rules: { 'e2e-flake/strict-test-import': 'error' },
+  },
 ])

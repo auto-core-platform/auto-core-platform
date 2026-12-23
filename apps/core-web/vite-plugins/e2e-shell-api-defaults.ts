@@ -26,6 +26,11 @@ function defaultAnswer(path: string): { body: unknown } | null {
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 
+/** True for a request that `vite preview` answers with a default, so a spec needs no mock for it. */
+export function isShellApiDefault(method: string, path: string): boolean {
+  return method === 'GET' && defaultAnswer(path) !== null
+}
+
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
 export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
   return {
