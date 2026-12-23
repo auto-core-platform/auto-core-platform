@@ -3,6 +3,7 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import {
   cappedPurchaseInvoiceListCount,
   fetchKeysetListPage,
+  listCursorSortUnsupportedException,
 } from '../common/list-cursor/index.js';
 import { toListRowWithPaymentSummary } from './purchase-invoice-payment.helpers.js';
 import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
@@ -39,6 +40,10 @@ export class PurchaseInvoiceListService {
           query.sortField,
           query.sortDirection,
         );
+        // "Pay this week" orders by the next pay date, which no keyset can express: offset pages only.
+        if (query.due === 'pay_week' && field === 'due_date') {
+          throw listCursorSortUnsupportedException();
+        }
         return fetchKeysetListPage(
           {
             endpoint: PURCHASE_INVOICE_CURSOR_ENDPOINT,

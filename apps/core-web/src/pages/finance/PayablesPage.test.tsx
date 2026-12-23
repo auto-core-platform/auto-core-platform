@@ -126,4 +126,24 @@ describe('PayablesPage (AUT-2587)', () => {
     fireEvent.click(screen.getByText('ER-100'))
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
   })
+
+  it('WHEN "pay this week" is tapped THEN the URL carries it, sorted by date again', async () => {
+    mockList([bill()])
+    renderPage('/finance/payables?sortField=vendor_invoice_number&sortDirection=desc')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.payables.filter.payWeek }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=pay_week'))
+    expect(screen.getByTestId('location')).toHaveTextContent('sortField=due_date&sortDirection=asc')
+  })
+
+  it('WHEN "pay this week" is active THEN each row states its reason', () => {
+    mockList([bill({ due_date: '2001-01-31' })])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payable-reason')).toHaveTextContent(deFinance.payables.reason.overdue)
+  })
+
+  it('WHEN another due filter is active THEN there is no reason column', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    expect(screen.queryByTestId('payable-reason')).not.toBeInTheDocument()
+  })
 })

@@ -1557,12 +1557,19 @@
       "billNumber": "Rechnungsnr.",
       "dueDate": "Fällig",
       "openAmount": "Offen",
-      "skontoDeadline": "Skonto-Frist"
+      "skontoDeadline": "Skonto-Frist",
+      "reason": "Grund"
     },
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
-      "skonto": "Skonto läuft ab"
+      "skonto": "Skonto läuft ab",
+      "payWeek": "Diese Woche zahlen"
+    },
+    "reason": {
+      "overdue": "Überfällig",
+      "due": "Fällig {{date}}",
+      "skonto": "Skonto bis {{date}}"
     }
   },
   "receivables": {

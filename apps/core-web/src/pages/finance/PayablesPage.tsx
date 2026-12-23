@@ -5,7 +5,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
-import { purchaseInvoiceDueFilter, purchaseInvoiceVendorFilter } from '@/api/purchase-invoice-filters'
+import {
+  purchaseInvoiceDueFilter,
+  purchaseInvoiceVendorFilter,
+  type PurchaseInvoiceDueFilter,
+} from '@/api/purchase-invoice-filters'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTable } from '@/components/data-table/DataTable'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
@@ -29,17 +33,23 @@ export default function PayablesPage() {
   }, [])
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const columns = usePayablesColumns()
   const { queryParams, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
     initialSorting: [{ id: 'due_date', desc: false }],
   })
+  const due = purchaseInvoiceDueFilter(queryParams)
+  const columns = usePayablesColumns(due === 'pay_week')
   const list = usePurchaseInvoiceListState({
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
   const setFilter = (id: string, value: string | undefined) =>
     tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
+  const setDueFilter = (value: PurchaseInvoiceDueFilter | undefined) => {
+    // "Pay this week" starts in the order of the next pay date, whatever column was sorted before.
+    if (value === 'pay_week') tableState.setSorting([{ id: 'due_date', desc: false }])
+    setFilter('due', value)
+  }
 
   return (
     <>
@@ -54,7 +64,7 @@ export default function PayablesPage() {
         {...list.tableProps}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
-            <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />
+            <PayablesDueFilter active={due} onChange={setDueFilter} />
             <VendorCombobox
               value={purchaseInvoiceVendorFilter(queryParams)}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}

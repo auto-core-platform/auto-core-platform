@@ -1557,12 +1557,19 @@
       "billNumber": "Bill no.",
       "dueDate": "Due",
       "openAmount": "Open",
-      "skontoDeadline": "Discount deadline"
+      "skontoDeadline": "Discount deadline",
+      "reason": "Reason"
     },
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
-      "skonto": "Discount expiring"
+      "skonto": "Discount expiring",
+      "payWeek": "Pay this week"
+    },
+    "reason": {
+      "overdue": "Overdue",
+      "due": "Due {{date}}",
+      "skonto": "Discount until {{date}}"
     }
   },
   "receivables": {
