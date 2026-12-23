@@ -11,6 +11,7 @@ import type {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
+import { findErasedCustomerIds } from '../audit/audit-erased-customers.js';
 import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -94,6 +95,8 @@ export class CustomerPrivacyPaperService {
     const day = signingDay(dto.signedOn, new Date());
     const choices = paperChoices(version.field_manifest, dto.granted ?? []);
     const actor = await this.actor();
+    // Before the upload, so no new personal data is stored for an erased customer.
+    await this.assertNotErased(this.prisma, scope);
     const scan = await this.storeScan(scope, file);
     await this.prisma.$transaction((tx) =>
       this.writeReceipt(tx, { scope, version, day, choices, actor, scan }),
@@ -282,7 +285,7 @@ export class CustomerPrivacyPaperService {
     input: {
       scope: Scope;
       version: PrivacyDeclarationTemplateVersion;
-      day: { suppliedAt: Date; dayEnd: Date };
+      day: { suppliedAt: Date; dayStart: Date; dayEnd: Date };
       choices: SignatureConsentChoice[];
       actor: { id: string; name: string };
       scan: StoredScan;
@@ -303,6 +306,7 @@ export class CustomerPrivacyPaperService {
       controllerId,
       customer.id,
     );
+    await this.assertNotErased(tx, scope);
     await this.assertNotRecorded(tx, scope, version.id, scan.sha256);
     await this.cancelOpenRequests(tx, scope, actor.id);
     const receiptId = randomUUID();
@@ -315,7 +319,7 @@ export class CustomerPrivacyPaperService {
       tenantId,
       controllerLegalEntityId: controllerId,
       customer,
-      origin: { source: 'PAPER', receiptId },
+      origin: { source: 'PAPER', receiptId, signingDayStart: day.dayStart },
       sentAt: day.dayEnd,
       signedAt: day.suppliedAt,
       templateVersionLabel: version.consent_text_version,
@@ -352,11 +356,28 @@ export class CustomerPrivacyPaperService {
         paper_content_type: scan.contentType,
         recorded_by_user_id: actor.id,
         recorded_by_name: actor.name,
+        // Counted from the recording: an old paper must not be due for deletion as soon as it is stored.
         retain_until: granted
           ? null
-          : consentProofRetainUntil(day.suppliedAt, controller?.country_iso),
+          : consentProofRetainUntil(new Date(), controller?.country_iso),
       },
     });
+  }
+
+  /** A customer erased under GDPR Art. 17 gets no new declaration, as for a signature request (AUT-2818). */
+  private async assertNotErased(
+    db: Pick<Prisma.TransactionClient, 'auditLog'>,
+    scope: Scope,
+  ): Promise<void> {
+    const erased = await findErasedCustomerIds(db, scope.tenantId, [
+      scope.customer.id,
+    ]);
+    if (erased.has(scope.customer.id)) {
+      throw new ConflictException({
+        code: 'SIGNATURE_CUSTOMER_ERASED',
+        message: 'No signed declaration for an erased customer.',
+      });
+    }
   }
 
   private async assertNotRecorded(

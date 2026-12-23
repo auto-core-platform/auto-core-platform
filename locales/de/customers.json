@@ -526,6 +526,7 @@
       "receiptNote": "Hinweis zur Kenntnis genommen, keine Einwilligung.",
       "version": "Fassung {{version}}",
       "showText": "Gezeigten Text anzeigen",
+      "signedOn": "Unterschrieben am {{date}}",
       "paperRecordedBy": "Quelle: Papier – erfasst von {{name}}"
     },
     "paper": {

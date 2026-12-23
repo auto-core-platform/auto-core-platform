@@ -46,7 +46,7 @@ export type SignatureChoiceResult = {
 
 export type SignatureChoiceOrigin =
   | { source: 'SIGNATURE'; signatureRequestId: string }
-  | { source: 'PAPER'; receiptId: string };
+  | { source: 'PAPER'; receiptId: string; signingDayStart: Date };
 
 export type ApplySignatureChoicesParams = {
   tenantId: string;
@@ -233,7 +233,7 @@ export class CustomerConsentSignatureLedgerService {
     const newer = await tx.customerConsent.findFirst({
       where: {
         ...ledgerKey(params, choice),
-        ...newerThanSignature(params),
+        ...newerThanSignature(params, choice),
       },
       select: { id: true },
     });
@@ -270,13 +270,22 @@ export class CustomerConsentSignatureLedgerService {
 
 /**
  * A request is compared by when a choice was recorded. A paper signature is often recorded long after it was
- * signed, so it is compared by when the other choice was made.
+ * signed, so it is compared by when the other choice was made. A withdrawal on the signing day itself also wins
+ * over a ticked box: which of the two came first is unknown.
  */
 function newerThanSignature(
   params: ApplySignatureChoicesParams,
+  choice: SignatureConsentChoice,
 ): Prisma.CustomerConsentWhereInput {
   if (params.origin.source === 'PAPER') {
-    return { occurred_at: { gt: params.sentAt } };
+    const after = { occurred_at: { gt: params.sentAt } };
+    if (!choice.selected) return after;
+    const sameDayWithdrawal = {
+      status: 'REVOKED' as const,
+      source: { not: 'PAPER' as const },
+      occurred_at: { gte: params.origin.signingDayStart },
+    };
+    return { OR: [after, sameDayWithdrawal] };
   }
   return {
     recorded_at: { gt: params.sentAt },

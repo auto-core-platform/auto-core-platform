@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { CommunicationEventSummary } from '@/api/customer-consent'
 import type { PrivacyControllerState, PrivacyReceipt } from '@/api/customer-privacy-declarations'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
 import { notAppliedFields, notAppliedReason } from './privacy-declaration-view'
 import { PrivacyEvidenceButton } from './PrivacyEvidenceButton'
@@ -35,6 +36,14 @@ export function TimelineEventDetail({ event }: { event: CommunicationEventSummar
       ) : null}
     </div>
   )
+}
+
+/** When a receipt was signed. Paper has only a day, so no time is shown and it is named as the signing day. */
+export function TimelineReceiptTime({ receipt }: { receipt: PrivacyReceipt }) {
+  const { t } = useTranslation('customers')
+  return receipt.source === 'PAPER'
+    ? t('privacy.timeline.signedOn', { date: formatDate(receipt.suppliedAt) })
+    : formatDateTime(receipt.suppliedAt)
 }
 
 /** The receipt of a signed declaration: Fassung, delivery channel, the fields not applied with reason, the proof. */

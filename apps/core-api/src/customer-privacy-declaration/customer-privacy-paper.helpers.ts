@@ -4,6 +4,10 @@ import {
   readManifest,
   type ManifestEntry,
 } from '../settings/privacy-declaration/privacy-declaration-manifest.js';
+import {
+  addIsoDays,
+  zonedWallClockToUtc,
+} from '../workshop/workshop-planner.time.js';
 
 /** A photo of a signed page or a scan; the same limit as other original documents. */
 export const MAX_PAPER_DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -53,21 +57,29 @@ export function paperChoices(
   }));
 }
 
+const SIGNING_TIME_ZONE = 'Europe/Vienna';
+
 const VIENNA_DAY = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Vienna',
+  timeZone: SIGNING_TIME_ZONE,
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
 });
 
+/** Midnight at the start of a calendar day in Vienna. */
+function viennaDayStart(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return zonedWallClockToUtc(SIGNING_TIME_ZONE, year, month, date, 0, 0);
+}
+
 /**
- * The signing day as two instants: `suppliedAt` (noon UTC, or now for a signature of today) orders the receipt,
- * `dayEnd` is the point after which another choice is newer than the paper.
+ * The signing day as instants: `suppliedAt` (noon UTC, or now for a signature of today) orders the receipt;
+ * `dayStart` and `dayEnd` bound the Vienna calendar day, so a choice made after it is newer than the paper.
  */
 export function signingDay(
   signedOn: string,
   now: Date,
-): { suppliedAt: Date; dayEnd: Date } {
+): { suppliedAt: Date; dayStart: Date; dayEnd: Date } {
   const noon = new Date(`${signedOn}T12:00:00.000Z`);
   const valid =
     !Number.isNaN(noon.getTime()) && noon.toISOString().startsWith(signedOn);
@@ -79,6 +91,7 @@ export function signingDay(
   }
   return {
     suppliedAt: noon > now ? now : noon,
-    dayEnd: new Date(`${signedOn}T23:59:59.999Z`),
+    dayStart: viennaDayStart(signedOn),
+    dayEnd: new Date(viennaDayStart(addIsoDays(signedOn, 1)).getTime() - 1),
   };
 }

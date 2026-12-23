@@ -6,6 +6,8 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { stampProofChainRetainUntil } from '../src/customer-consent/customer-consent-retention.helpers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RequestContextService } from '../src/common/services/request-context.service.js';
+import { SignatureEvidenceRetentionService } from '../src/signature/signature-evidence-retention.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import {
@@ -72,6 +74,10 @@ describe('customer privacy declaration signed on paper (e2e, AUT-2833)', () => {
     return { stream: Readable.from(stored?.body ?? Buffer.alloc(0)) };
   });
 
+  const deleteArchiveObject = async (params: { key: string }) => {
+    storage.objectsByKey.delete(params.key);
+  };
+
   let previousBucket: string | undefined;
 
   beforeAll(async () => {
@@ -82,7 +88,7 @@ describe('customer privacy declaration signed on paper (e2e, AUT-2833)', () => {
       (builder) =>
         builder
           .overrideProvider(PdfStorage)
-          .useValue({ ...storage, getPdfStream: stream }),
+          .useValue({ ...storage, getPdfStream: stream, deleteArchiveObject }),
       { productionErrorFilter: true },
     );
     basePrisma = app.get(PrismaService);
@@ -341,6 +347,175 @@ describe('customer privacy declaration signed on paper (e2e, AUT-2833)', () => {
       outcome: 'NOT_APPLIED_NEWER_CHOICE',
     });
     expect(await ledger(customer.id)).toHaveLength(1);
+  });
+
+  const revoked = (customerId: string, occurredAt: Date) =>
+    prisma.customerConsent.create({
+      data: {
+        id: randomUUID(),
+        tenant_id: tenantA.tenantId,
+        controller_legal_entity_id: entityA,
+        customer_id: customerId,
+        channel: 'POST',
+        purpose: 'SEASONAL_OFFERS',
+        status: 'REVOKED',
+        sequence: 1,
+        occurred_at: occurredAt,
+        source: 'PROFILE',
+      },
+    });
+
+  // A summer day in Vienna (UTC+2) of last year: 00:30 the next night is still the signing day in UTC.
+  const summer = `${new Date().getUTCFullYear() - 1}-07-01`;
+
+  it.each([
+    ['after midnight', `${summer}T22:30:00.000Z`],
+    ['on the signing day itself', `${summer}T07:00:00.000Z`],
+  ])(
+    'WHEN the customer withdrew %s THEN the paper does not grant again',
+    async (_label, at) => {
+      const customer = await newCustomer();
+      await revoked(customer.id, new Date(at));
+
+      const response = await record(customer.id, adminA, {
+        signedOn: summer,
+        granted: ['SEASONAL_OFFERS:POST'],
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.controllers[0].receipts[0].fields).toContainEqual({
+        purpose: 'SEASONAL_OFFERS',
+        channel: 'POST',
+        outcome: 'NOT_APPLIED_NEWER_CHOICE',
+      });
+      expect(await ledger(customer.id)).toHaveLength(1);
+    },
+  );
+
+  it('WHEN the customer was erased THEN no scan is stored and nothing is recorded', async () => {
+    const customer = await newCustomer();
+    await prisma.auditLog.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        entity_type: 'Customer',
+        entity_id: customer.id,
+        action: 'UPDATE',
+        actor_type: 'SYSTEM',
+        source: 'GDPR_ERASURE',
+      },
+    });
+    const storedBefore = storage.objectsByKey.size;
+
+    const response = await record(customer.id, adminA, {
+      granted: ['SERVICE_REMINDER:EMAIL'],
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('SIGNATURE_CUSTOMER_ERASED');
+    expect(storage.objectsByKey.size).toBe(storedBefore);
+    expect(await receipts(customer.id)).toHaveLength(0);
+    expect(await ledger(customer.id)).toHaveLength(0);
+  });
+
+  const purge = (now: Date) =>
+    app
+      .get(RequestContextService)
+      .runAsWorker(
+        tenantA.tenantId,
+        () =>
+          app
+            .get(SignatureEvidenceRetentionService)
+            .purgeForTenant(tenantA.tenantId, now),
+        { workerId: 'autosign-evidence-purge' },
+      );
+
+  const inYears = (years: number) =>
+    new Date(Date.now() + years * 366 * 86_400_000);
+
+  it('WHEN the proof of a paper signature has expired THEN the scan is deleted once and the receipt stays', async () => {
+    const customer = await newCustomer();
+    const scan = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 1]);
+    // Older than the retention period and without a consent: not due on its first night.
+    await record(customer.id, adminA, {
+      signedOn: daysAgo(3650),
+      file: scan,
+    }).expect(201);
+    const [before] = await receipts(customer.id);
+    const key = before.paper_storage_key ?? '';
+
+    await purge(new Date());
+    expect(storage.objectsByKey.has(key)).toBe(true);
+
+    await prisma.customerPrivacyNoticeReceipt.updateMany({
+      where: { tenant_id: tenantA.tenantId, id: before.id },
+      data: { legal_hold: true },
+    });
+    await purge(inYears(10));
+    expect(storage.objectsByKey.has(key)).toBe(true);
+    await prisma.customerPrivacyNoticeReceipt.updateMany({
+      where: { tenant_id: tenantA.tenantId, id: before.id },
+      data: { legal_hold: false },
+    });
+
+    await purge(inYears(10));
+
+    expect(storage.objectsByKey.has(key)).toBe(false);
+    const [after] = await receipts(customer.id);
+    expect(after).toMatchObject({
+      paper_storage_bucket: null,
+      paper_storage_key: null,
+      paper_filename: null,
+      paper_content_type: null,
+      paper_sha256: before.paper_sha256,
+      recorded_by_user_id: before.recorded_by_user_id,
+    });
+    expect(after.paper_purged_at).not.toBeNull();
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          tenant_id: tenantA.tenantId,
+          entity_type: 'CustomerPrivacyNoticeReceipt',
+          entity_id: before.id,
+        },
+      }),
+    ).toBe(1);
+    await get(
+      `/api/customers/${customer.id}/privacy-declarations/receipts/${before.id}/document`,
+      adminA,
+    ).expect(404);
+  });
+
+  it('WHEN a consent from the paper is still active THEN its scan is kept', async () => {
+    const customer = await newCustomer();
+    const scan = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, 2]);
+    await record(customer.id, adminA, {
+      granted: ['SERVICE_REMINDER:EMAIL'],
+      file: scan,
+    }).expect(201);
+    const [receipt] = await receipts(customer.id);
+    await prisma.customerPrivacyNoticeReceipt.updateMany({
+      where: { tenant_id: tenantA.tenantId, id: receipt.id },
+      data: { retain_until: new Date(Date.now() - 86_400_000) },
+    });
+
+    await purge(new Date());
+
+    expect(storage.objectsByKey.has(receipt.paper_storage_key ?? '')).toBe(
+      true,
+    );
+  });
+
+  it('WHEN anything else tries to drop the scan THEN the database refuses', async () => {
+    const customer = await newCustomer();
+    await record(customer.id, adminA).expect(201);
+    const [receipt] = await receipts(customer.id);
+
+    await expect(
+      prisma.customerPrivacyNoticeReceipt.updateMany({
+        where: { tenant_id: tenantA.tenantId, id: receipt.id },
+        data: { paper_storage_key: null },
+      }),
+    ).rejects.toThrow();
   });
 
   it('WHEN an autosign request is open and the connection is paused THEN the paper replaces the request', async () => {

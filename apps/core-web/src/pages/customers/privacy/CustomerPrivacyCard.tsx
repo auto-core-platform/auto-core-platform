@@ -74,7 +74,7 @@ function PrivacyStatusLine({ status }: { status: PrivacyCardStatus }) {
           <span className='block text-xs font-normal text-muted-foreground'>
             {t('privacy.status.lastSigned', {
               version: status.receipt.noticeTextVersion,
-              date: formatDateTime(status.receipt.suppliedAt),
+              date: status.receipt.source === 'PAPER' ? formatDate(status.receipt.suppliedAt) : formatDateTime(status.receipt.suppliedAt),
             })}
           </span>
         </p>

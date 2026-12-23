@@ -526,6 +526,7 @@
       "receiptNote": "Notice acknowledged, not a consent.",
       "version": "Edition {{version}}",
       "showText": "Show text shown",
+      "signedOn": "Signed on {{date}}",
       "paperRecordedBy": "Source: paper – recorded by {{name}}"
     },
     "paper": {

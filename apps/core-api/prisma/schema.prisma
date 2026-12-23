@@ -8580,6 +8580,8 @@ model CustomerPrivacyNoticeReceipt {
   /// Who recorded the paper signature. A snapshot without FK: the receipt never changes.
   recorded_by_user_id        String?
   recorded_by_name           String?
+  /// When the retention purge deleted the scan; the paper_storage_*, filename and content type are null from then on.
+  paper_purged_at            DateTime?
   retain_until               DateTime?
   legal_hold                 Boolean                           @default(false)
   created_at                 DateTime                          @default(now())

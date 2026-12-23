@@ -8,6 +8,7 @@ import { DE_STATUS } from './helpers/de-enums'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 
 /**
  * AUT-2736: Kunde → Einwilligungen: card "Datenschutzerklärung", proof, history. The API is mocked; the backend
@@ -129,6 +130,10 @@ async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
     history: () => {
       const grant = { id: 'ev-1', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'GRANTED', sequence: 1, recorded_at: SIGNED_AT, occurred_at: SIGNED_AT, source: 'SIGNATURE', revoked_at: null, text_version: 'v1', text_snapshot: null, signature_request_id: REQUEST_ID }
       const revoke = { id: 'ev-2', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'REVOKED', sequence: 2, recorded_at: '2026-10-11T08:00:00.000Z', occurred_at: '2026-10-11T08:00:00.000Z', source: 'PROFILE', revoked_at: null, text_version: null, text_snapshot: null, signature_request_id: null }
+      // A saved paper writes its ticked consent into the same ledger (AUT-2833).
+      if (state.receipts.some((entry) => entry.source === 'PAPER')) {
+        return [{ ...grant, id: 'ev-paper', source: 'PAPER', signature_request_id: null }]
+      }
       return mocks.revoked ? [revoke, grant] : state.signed ? [grant] : []
     },
   })
@@ -342,11 +347,23 @@ test.describe('Kunde → Einwilligungen: Unterschrift auf Papier (AUT-2833)', ()
         expect(bodies[0]).toContain('unterschrieben.pdf')
         const detail = page.getByTestId('consent-receipt-detail').first()
         await expect(detail).toContainText('Quelle: Papier – erfasst von Sabine Berger')
+        // The signing day is named as such and has no time of day.
+        const receiptRow = page.getByRole('tabpanel').locator('li, tr').filter({ has: detail })
+        await expect(receiptRow).toContainText('Unterschrieben am 10.10.2026')
+        await expect(receiptRow).not.toContainText('10.10.2026,')
+        const entry = page
+          .getByRole('tabpanel')
+          .locator('li, tr')
+          .filter({ has: page.getByTestId('consent-event-detail').getByText(P.source.paper) })
+        await expect(entry).toContainText(deEnums.consentPurpose.PICKERL_REMINDER)
+        await expect(entry).toContainText(DE_STATUS.GRANTED)
+        await expect(entry).toContainText('Unterschrift (Papier)')
         await expect(detail.getByRole('button', { name: P.actions.paperProof })).toBeVisible()
         await expect(card.getByRole('button', { name: P.actions.signedPdf })).toHaveCount(0)
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
         await paperShot(page, card, testInfo, `privacy-paper-signed-de-${viewport.width}`)
         await paperShot(page, detail, testInfo, `privacy-paper-history-de-${viewport.width}`)
+        await paperShot(page, entry, testInfo, `privacy-paper-history-entry-de-${viewport.width}`)
       })
 
       test('WHEN there is no autosign connection THEN "Vorlage drucken" opens the published PDF', async ({ page }, testInfo) => {
