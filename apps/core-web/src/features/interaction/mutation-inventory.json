@@ -869,6 +869,13 @@
       "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
     },
     {
+      "operationId": "agentSupervision.markSeen",
+      "owningHook": "useMarkTriageSeen",
+      "sourceFile": "api/agent-supervision-triage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server only accepts a hint the caller can still see and hides it for the whole team; the list reloads with what is open."
+    },
+    {
       "operationId": "onlineBooking.acceptRequest",
       "owningHook": "useAcceptBookingRequest",
       "sourceFile": "api/online-booking.ts",

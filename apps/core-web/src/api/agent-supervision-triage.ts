@@ -105,6 +105,7 @@ type MarkTriageSeenBody = components['schemas']['MarkSupervisionTriageSeenDto']
 export function useMarkTriageSeen() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['agent-supervision', 'triage', 'mark-seen'],
     mutationFn: async (body: MarkTriageSeenBody) => {
       const response = await fetchWithAuth('/api/agent-supervision/triage/seen', {
         method: 'POST',
