@@ -610,6 +610,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
+  'SCHEDULED_ORDER_TEXT_CHANGED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
