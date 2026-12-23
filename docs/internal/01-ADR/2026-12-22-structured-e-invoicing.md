@@ -171,13 +171,13 @@ Existing PDF-only history and accounting exports retain their contracts. Any fut
 | Validate only in the worker | Short transaction | Reject. Invalid numbered documents could escape. |
 | Remote converter during issuance | Centralized upgrades | Reject. Network availability would control financial locks. |
 | Second HTML renderer or AGPL Ghostscript | Independent PDF production | Reject. Duplicated layouts or prohibited licensing. |
-| MIT/Apache packaging components or commercial SDK | Local conversion and embedding | Compare both in the same fixture spike. Require verified licenses and reproducible output. |
+| Commercial PDF SDK | Vendor-supported conversion and embedding | Reject. The [spike](../02-Feature-Specs/Finance/structured-e-invoicing-spike.md) selected Typst with pikepdf/qpdf under open licenses. |
 
 ## Open decisions
 
 - The [Typst spike](../02-Feature-Specs/Finance/structured-e-invoicing-spike.md) selects Typst 0.15.1 and pikepdf/qpdf per [ADR-0055](2026-12-22-unified-typst-pdf-pipeline.md). Preflight uses a separate prewarmed private KoSIT service. No commercial SDK. Keep the worker JVM-free. Run veraPDF in CI and release qualification only.
 
-- Require [all activation gates](../02-Feature-Specs/Finance/structured-e-invoicing.md#mandatory-production-activation-gates). Qualify the 512 MiB Linux worker and 1 GiB validator, the full Factur-X 1.10 bundle, and human layout and tax sign-off. Exercise transparent logos, both bands, long fields, pagination, embedded fonts, ICC, XMP, AF, byte extraction and negative controls.
+- Require [all activation gates](../02-Feature-Specs/Finance/structured-e-invoicing.md#mandatory-production-activation-gates). Qualify the 512 MiB Linux worker, synchronous renders in `core-api` and the 1 GiB validator, the full Factur-X 1.10 bundle, and human layout and tax sign-off. Exercise transparent logos, both bands, long fields, pagination, embedded fonts, ICC, XMP, AF, byte extraction and negative controls.
 - Benchmark preflight time, lock duration and stale-preview retries separately under concurrent numbering. Set a preflight timeout and bounded retry budget. On exhaustion report a retryable conflict without committing. Prove non-reserving previews for each series, including year rollover, before activation.
 - Product and tax advisers must approve recipient eligibility, transitional rules, retention schedules, tested profile releases and delivery channels per seller before activation.
 
