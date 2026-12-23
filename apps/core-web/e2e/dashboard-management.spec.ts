@@ -1,8 +1,11 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { collectBrowserErrors, KPI_SITE, kpiReport, mockWorkshopKpiApi } from './fixtures/workshop-kpi'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse } from './utils/mock-factories'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import financeDe from '../../../locales/de/finance.json' with { type: 'json' }
 import commonEn from '../../../locales/en/common.json' with { type: 'json' }
@@ -33,6 +36,26 @@ const OVERDUE_ROW = {
   lastPaymentDate: null, paymentUnderReview: false, overpayment: false, customerCredit: '0.00',
 }
 
+/** The other dashboard cards and lists answer empty: they are not under test here. */
+async function mockDashboardRest(page: Page) {
+  const emptyList = { data: [], meta: { total: 0 } }
+  const answers: Array<[string, unknown]> = [
+    ['/api/dashboard-widgets', { data: [], defaultsOffered: true }],
+    ['/api/vehicle-stock/reports/stock-age', { ...emptyList, summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }],
+    ['/api/vehicles/pickerl-due', emptyList],
+    ['/api/reports/workshop-kpi-targets', null],
+    ['/api/customers', emptyList],
+    ['/api/vehicles', emptyList],
+    ['/api/inventory', emptyList],
+    ['/api/finance/receivables/customers', createMockListResponse([])],
+  ]
+  for (const [path, body] of answers) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+  }
+  await mockCursorList(page, { path: '/api/vehicle-stock/gewaehrleistung-due', rows: [] })
+  await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
+}
+
 type Options = { revenue?: object; summary?: object; fail?: boolean; permissions?: string[]; language?: 'en' }
 
 async function openDashboard(page: Page, width: number, options: Options = {}) {
@@ -44,6 +67,8 @@ async function openDashboard(page: Page, width: number, options: Options = {}) {
   const requested: string[] = []
   page.on('request', (request) => requested.push(request.url()))
   await ensureDefaultScopeContextHandshake(page)
+  // Registered first: the mocks below win over these.
+  await mockDashboardRest(page)
   await mockWorkshopKpiApi(page, [])
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [KPI_SITE, GRAZ] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
@@ -87,10 +112,9 @@ for (const width of [375, 1280]) {
     const sites = page.getByTestId('workshop-site-column')
     await expect(sites.nth(0)).toContainText('82,6')
     await expect(sites.nth(1)).toContainText('70,5')
-    const [first, second] = [await sites.nth(0).boundingBox(), await sites.nth(1).boundingBox()]
-    expect(second!.y).toBe(first!.y)
-    const overdue = await page.getByTestId('receivables-overdue').boundingBox()
-    expect(overdue!.height).toBeGreaterThanOrEqual(44)
+    const boxes = await settledBoxes(page, { first: sites.nth(0), second: sites.nth(1) })
+    expect(boxes.second.y).toBe(boxes.first.y)
+    await expect.poll(heightOf(page.getByTestId('receivables-overdue'))).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, `aut2862-dashboard-management-de-${width}`)
     expect(errors).toEqual([])
   })
