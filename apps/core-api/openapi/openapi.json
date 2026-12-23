@@ -35694,6 +35694,175 @@
         ]
       }
     },
+    "/api/customers/{id}/privacy-declarations/paper": {
+      "post": {
+        "operationId": "CustomerPrivacyDeclarationController_recordPaper",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "controllerLegalEntityId",
+                  "templateVersionId",
+                  "signedOn"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "controllerLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "templateVersionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "signedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "granted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer or controller not found."
+          },
+          "409": {
+            "description": "No such published version, or the paper is already recorded."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/template-pdf": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_templatePdf",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/receipts/{receiptId}/document": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_paperDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No paper declaration with this id."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
@@ -41314,7 +41483,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ],
             "nullable": true
           },
@@ -41443,7 +41613,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -41560,7 +41731,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "contact_address": {
@@ -41659,7 +41831,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -85047,6 +85220,64 @@
           "noticeTextVersion"
         ]
       },
+      "PrivacyPaperConsentDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The wording of the box in this version."
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "PrivacyPaperVersionDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperConsentDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "noticeTextVersion",
+          "consents"
+        ]
+      },
       "PrivacyDeclarationFieldOutcomeDto": {
         "type": "object",
         "properties": {
@@ -85106,18 +85337,32 @@
             "type": "string",
             "format": "date-time"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SIGNATURE",
+              "PAPER"
+            ]
+          },
           "deliveryChannel": {
             "type": "string",
             "enum": [
               "TABLET",
               "LINK_EMAIL",
               "LINK_HANDOUT"
-            ]
+            ],
+            "nullable": true,
+            "description": "Null for a signature on paper."
           },
           "signatureRequestId": {
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who recorded a signature on paper."
           },
           "fields": {
             "type": "array",
@@ -85133,8 +85378,10 @@
           "noticeTextVersion",
           "language",
           "suppliedAt",
+          "source",
           "deliveryChannel",
           "signatureRequestId",
+          "recordedByName",
           "fields"
         ]
       },
@@ -85165,6 +85412,13 @@
               }
             ]
           },
+          "paperVersions": {
+            "description": "Published and retired versions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperVersionDto"
+            }
+          },
           "newVersionOpen": {
             "type": "boolean",
             "description": "Computed: the latest receipt is older than a published version that requires a new signature."
@@ -85187,6 +85441,7 @@
           "controllerName",
           "customerType",
           "currentVersion",
+          "paperVersions",
           "newVersionOpen",
           "receipts",
           "requests"
