@@ -679,7 +679,11 @@ export class CreditNotesService {
           tx,
           tenantId,
           creditNote.date,
-          { siteId: creditNote.site_id, timeZone: siteTimeZone },
+          {
+            legalEntityId: creditNote.legal_entity_id,
+            siteId: creditNote.site_id,
+            timeZone: siteTimeZone,
+          },
         );
 
         await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {
