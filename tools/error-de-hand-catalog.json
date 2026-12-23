@@ -936,7 +936,7 @@
   "VALUATION_PROVIDER_UNAVAILABLE": "Bewertungsanbieter nicht verfügbar.",
   "VALUATION_SITE_REQUIRED": "Bestandsfahrzeuge müssen einem Standort zugeordnet sein.",
   "VALUATION_TYPE_UNSUPPORTED": "Es wird nur die Marktwert-Bewertung unterstützt.",
-  "VAT_CONTAINER_UNSUPPORTED": "USt-Container wird nicht unterstützt.",
+  "VAT_CONTAINER_UNSUPPORTED": "Dieser USt.-Satz wird für diese Zahlung nicht unterstützt.",
   "VEHICLE_AMBIGUOUS": "Das Fahrzeug ist nicht eindeutig. Bitte wählen Sie das richtige Fahrzeug aus.",
   "VEHICLE_CLASS_ASSUMED_M1": "Fahrzeugklasse ist nicht gespeichert; §57a-Berechnung setzt gewöhnliche M1-(Pkw)-Intervalle voraus.",
   "VEHICLE_CO2_NEDC_OUT_OF_RANGE": "CO₂-NEDC des Fahrzeugs außerhalb des gültigen Bereichs.",

@@ -77350,6 +77350,15 @@
               "REQUIRED_ACP_RKSV"
             ]
           },
+          "fiscalisationBlocker": {
+            "type": "string",
+            "enum": [
+              "ACP_COUNTRY",
+              "ACP_VAT_RATE"
+            ],
+            "nullable": true,
+            "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
+          },
           "siteTimezone": {
             "type": "string",
             "example": "Europe/Vienna"

@@ -240,6 +240,15 @@ function SettlementAdminOnlyNotice() {
   )
 }
 
+function SettlementBlockedNotice({ blocker }: { blocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' }) {
+  const { t } = useTranslation('finance')
+  return (
+    <p className="max-w-sm text-right text-sm text-muted-foreground max-sm:max-w-none max-sm:text-left">
+      {t(`settlement.blocked.${blocker}`)}
+    </p>
+  )
+}
+
 type SettlementUiState = ReturnType<typeof settlementState>
 
 type InvoiceSettlementActionsBodyProps = {
@@ -262,9 +271,12 @@ function InvoiceSettlementActionsBody({
   showReconcile,
   showCancel,
 }: InvoiceSettlementActionsBodyProps) {
+  const blocker = useInvoiceSettlement(invoiceId).data?.fiscalisationBlocker
+  const showForm = showRecord && !blocker
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {showRecord ? (
+      {showRecord && blocker ? <SettlementBlockedNotice blocker={blocker} /> : null}
+      {showForm ? (
         <div className="flex flex-wrap items-end justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
           <AmountField form={form} />
           {needsExternalReceipt ? (
@@ -279,7 +291,7 @@ function InvoiceSettlementActionsBody({
         </div>
       ) : null}
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
-        {showRecord ? (
+        {showForm ? (
           <RecordControls
             invoiceId={invoiceId}
             access={access}

@@ -23986,6 +23986,11 @@ export interface components {
             invoiceStatus: string;
             /** @enum {string} */
             rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            /**
+             * @description Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.
+             * @enum {string|null}
+             */
+            fiscalisationBlocker?: "ACP_COUNTRY" | "ACP_VAT_RATE" | null;
             /** @example Europe/Vienna */
             siteTimezone?: string;
             /** @description Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only. */
