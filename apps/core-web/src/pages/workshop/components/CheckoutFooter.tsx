@@ -16,7 +16,7 @@ import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
-import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
+import { checkoutRounding, checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
@@ -36,6 +36,13 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
 }
 
 type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
+
+/** The rounding line below VAT, only when net + VAT do not add up to gross. */
+function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return []
+  return [{ id: 'rounding', label: t('checkout.totals.rounding'), text: formatCurrency(rounding), testId: 'checkout-rounding' }]
+}
 
 /** Net, VAT (per rate where the rates add up, else one line) and gross; an issued invoice's own server totals win. */
 function footerTotalLines(
@@ -57,7 +64,7 @@ function footerTotalLines(
     : [{ id: 'vat', label: t('checkout.totals.vat'), text: formatCurrency(taxTotal), testId: 'checkout-vat' }]
   return {
     net: { id: 'net', label: t('checkout.totals.net'), text: formatCurrency(netTotal), testId: 'checkout-net' },
-    vat,
+    vat: [...vat, ...roundingLines(t, netTotal, taxTotal, grossTotal)],
     gross: { id: 'gross', label: t('checkout.totals.gross'), text: formatCurrency(grossTotal), testId: 'checkout-gross' },
   }
 }

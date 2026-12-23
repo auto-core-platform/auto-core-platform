@@ -43,7 +43,10 @@ export class CreateLoanerVehicleDto {
   @IsEnum(LoanerVehicleStatus)
   status?: LoanerVehicleStatus;
 
-  @ApiPropertyOptional({ maximum: MAX_LOANER_DAILY_RATE_CENTS })
+  @ApiPropertyOptional({
+    maximum: MAX_LOANER_DAILY_RATE_CENTS,
+    description: 'Incl. VAT.',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -78,6 +81,7 @@ export class UpdateLoanerVehicleDto {
     type: Number,
     nullable: true,
     maximum: MAX_LOANER_DAILY_RATE_CENTS,
+    description: 'Incl. VAT.',
   })
   @IsOptional()
   @IsInt()
@@ -147,7 +151,11 @@ export class LoanerVehicleResponseDto {
   @ApiProperty({ enum: LoanerVehicleStatus })
   status!: LoanerVehicleStatus;
 
-  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Incl. VAT.',
+  })
   dailyRateCents?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })

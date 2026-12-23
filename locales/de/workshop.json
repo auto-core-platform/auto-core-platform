@@ -1797,6 +1797,7 @@
     "colQty": "Menge",
     "colUnitPrice": "Einzelpreis",
     "colDiscount": "Rabatt",
+    "rounding": "Rundung",
     "colNet": "Netto",
     "empty": "Keine abrechenbaren Zeilen in den Aufgaben.",
     "expand": "{{task}} aufklappen",
@@ -2558,6 +2559,7 @@
       "net": "Netto",
       "vat": "MwSt.",
       "vatRate": "MwSt. {{rate}} %",
+      "rounding": "Rundung",
       "gross": "Gesamt"
     }
   },

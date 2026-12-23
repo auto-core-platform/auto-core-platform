@@ -293,6 +293,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('AUT-3986: return dialog names rate, proposal and amount as incl. VAT (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackErrors(page)
     await setupReturnRoutes(page, costPreview, () => ({ status: 201, body: mockBookings.data[0] }))
     const breakdown = page.getByTestId('loaner-cost-breakdown')
     await expect(breakdown).toContainText(/Vorschlag inkl\. USt\s*€\s*117,00/)
@@ -300,6 +301,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(amount).toHaveValue('117,00')
     await amount.scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-incl-vat-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2522: WHEN the return dialog is open without split invoicing THEN "Kunde" shows once as the cost bearer (de, 1280)', async ({ page }, testInfo) => {

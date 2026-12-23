@@ -104,9 +104,11 @@ test.describe('Loaner handover protocol (AUT-2010)', () => {
     const terms = page.getByTestId('loaner-print-terms')
     await expect(terms).toContainText('Daily rate incl. VAT')
     await expect(terms).toContainText('€ 45,00')
+    // The fixed bottom navigation must not cover the rate in the screenshot.
+    await terms.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     expect(problems).toEqual([])
     await testInfo.attach('loaner-protocol-rate-incl-vat-en-375', {
-      body: await page.screenshot({ fullPage: true }),
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })

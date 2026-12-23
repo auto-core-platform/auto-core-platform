@@ -33,6 +33,8 @@ export interface MoneyLineInput {
   id: string
   quantity: number
   unitPrice: number
+  /** Set on lines priced incl. VAT: quantity × this is what the customer pays (AUT-3986). */
+  grossUnitPrice?: number | null
   /** VAT rate in percent. */
   taxRate: number
   discountType?: DiscountType | null
@@ -57,6 +59,7 @@ export interface MoneyTotals {
   buckets: MoneyTaxBucket[]
   netCents: number
   taxCents: number
+  /** Net + VAT, plus the rounding of gross-priced lines. */
   grossCents: number
 }
 
@@ -115,6 +118,28 @@ function allocateGlobalDiscount(
   )
 }
 
+/**
+ * Cents between net + VAT and the agreed amounts of the gross-priced lines, as the server's
+ * `computeGrossPriceRounding`: a discount reduces the agreed amount by its net and the VAT on it.
+ */
+function grossPriceRoundingCents(lines: MoneyLineInput[], lineNetCents: number[]): number {
+  let targetCents = 0
+  const netByRate = new Map<number, number>()
+  lines.forEach((line, index) => {
+    const netCents = lineNetCents[index]
+    if (line.grossUnitPrice == null || netCents === 0) return
+    const discountCents = roundCents(lineGrossAmount(line)) - netCents
+    targetCents +=
+      roundCents(line.quantity * line.grossUnitPrice) - discountCents - taxCentsOf(discountCents, line.taxRate)
+    netByRate.set(line.taxRate, (netByRate.get(line.taxRate) ?? 0) + netCents)
+  })
+  return [...netByRate].reduce((rest, [rate, netCents]) => rest - netCents - taxCentsOf(netCents, rate), targetCents)
+}
+
+function taxCentsOf(netCents: number, rate: number): number {
+  return roundCents((netCents / 100) * (rate / 100))
+}
+
 /** Net per line (rounded to cents) plus net / VAT per tax rate / gross, as the server states them. */
 export function computeMoneyTotals(lines: MoneyLineInput[], global?: MoneyGlobalDiscount): MoneyTotals {
   const preDiscount = lines.map(lineNetBeforeGlobalDiscount)
@@ -127,10 +152,11 @@ export function computeMoneyTotals(lines: MoneyLineInput[], global?: MoneyGlobal
   const buckets = [...netByRate.entries()]
     .sort(([a], [b]) => a - b)
     .map(([rate, netCents]) => {
-      const taxCents = roundCents((netCents / 100) * (rate / 100))
+      const taxCents = taxCentsOf(netCents, rate)
       return { rate, netCents, taxCents, grossCents: netCents + taxCents }
     })
   const netCents = buckets.reduce((sum, bucket) => sum + bucket.netCents, 0)
   const taxCents = buckets.reduce((sum, bucket) => sum + bucket.taxCents, 0)
-  return { lineNetCents, buckets, netCents, taxCents, grossCents: netCents + taxCents }
+  const grossCents = netCents + taxCents + grossPriceRoundingCents(lines, lineNetCents)
+  return { lineNetCents, buckets, netCents, taxCents, grossCents }
 }

@@ -1797,6 +1797,7 @@
     "colQty": "Qty",
     "colUnitPrice": "Unit price",
     "colDiscount": "Discount",
+    "rounding": "Rounding",
     "colNet": "Net",
     "empty": "No billable lines found in tasks.",
     "expand": "Expand {{task}}",
@@ -2558,6 +2559,7 @@
       "net": "Net",
       "vat": "VAT",
       "vatRate": "VAT {{rate}} %",
+      "rounding": "Rounding",
       "gross": "Total"
     }
   },

@@ -58399,7 +58399,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -58595,7 +58596,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string"
@@ -58628,7 +58630,8 @@
           "dailyRateCents": {
             "type": "number",
             "nullable": true,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -58781,7 +58784,8 @@
           },
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "insuranceNote": {
             "type": "string",
@@ -59128,7 +59132,8 @@
         "properties": {
           "dailyRateCents": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Incl. VAT."
           },
           "plannedDays": {
             "type": "number"
@@ -59140,7 +59145,8 @@
             "type": "number"
           },
           "suggestedCents": {
-            "type": "number"
+            "type": "number",
+            "description": "Incl. VAT."
           },
           "fuelOut": {
             "type": "number",
@@ -59204,7 +59210,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 10000000,
-            "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
+            "description": "Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate)."
           },
           "feeReason": {
             "type": "string",
