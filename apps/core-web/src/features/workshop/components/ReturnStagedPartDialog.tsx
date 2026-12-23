@@ -21,7 +21,7 @@ import { partBlockerLabel, type PartBlockerLine } from '../part-blockers'
 const RETURN_REASON_ID = 'return-staged-part-reason'
 const RETURN_SUMMARY_ID = 'return-staged-part-summary'
 
-export type ReturnStagedPartDialogMode = 'return' | 'remove'
+export type ReturnStagedPartDialogMode = 'return' | 'remove' | 'undo'
 
 interface ReturnStagedPartDialogProps {
   open: boolean
@@ -74,6 +74,9 @@ function resolveDialogDescription(
   t: TFunction<'workshop'>,
 ): string {
   if (mode === 'return') return line ? partBlockerLabel(line) : ''
+  if (mode === 'undo') {
+    return line ? t('partBlockers.returnDialog.undoDescription', { part: partBlockerLabel(line), qty: line.consumedQty ?? 0 }) : ''
+  }
   if (selectedLocationLabel) {
     return t('partBlockers.returnDialog.removeDescriptionWithLocation', {
       qty: maxQty,
@@ -84,8 +87,15 @@ function resolveDialogDescription(
 }
 
 function isReturnQtyValid(mode: ReturnStagedPartDialogMode, qty: number, maxQty: number): boolean {
-  if (mode === 'remove') return true
+  if (mode !== 'return') return true
   return Number.isFinite(qty) && qty >= 0.001 && qty <= maxQty + 1e-6
+}
+
+function dialogTitle(mode: ReturnStagedPartDialogMode, t: TFunction<'workshop'>): string {
+  if (mode === 'undo') return t('partBlockers.undoIssue')
+  return mode === 'remove'
+    ? t('partBlockers.returnDialog.removeTitle')
+    : t('partBlockers.returnDialog.returnTitle')
 }
 
 /** Bin and quantity of the form; each follows the line again when the refreshed order changes its value. */
@@ -177,11 +187,7 @@ export function ReturnStagedPartDialog({
       <DialogContent className='w-[min(28rem,calc(100vw-2rem))]' aria-describedby={RETURN_SUMMARY_ID}>
         <form onSubmit={handleSubmit} className='space-y-4'>
           <DialogHeader>
-            <DialogTitle>
-              {mode === 'remove'
-                ? t('partBlockers.returnDialog.removeTitle')
-                : t('partBlockers.returnDialog.returnTitle')}
-            </DialogTitle>
+            <DialogTitle>{dialogTitle(mode, t)}</DialogTitle>
           </DialogHeader>
           {/* The part (return) or the confirmation question (remove) is dialog content, not a subtitle. */}
           <div id={RETURN_SUMMARY_ID} className='space-y-1 text-sm'>

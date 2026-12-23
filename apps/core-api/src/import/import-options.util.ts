@@ -1,3 +1,4 @@
+import { parseIsoDay } from './canonical-csv-cell.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { normalizeLaborMakePrefixes } from './labor-operation-make.js';
 
@@ -23,6 +24,22 @@ export function isIncadeaSource(sourceSystem?: string): boolean {
     typeof sourceSystem === 'string' &&
     sourceSystem.trim().toLowerCase().startsWith('incadea')
   );
+}
+
+/** A cut-off that is no day keeps every quote out, so a typing error never lets old quotes in. */
+function openOrderOptions(options: ImportJobOptions): ImportJobOptions {
+  return options.open_order_reimport_cancelled === true
+    ? { ...openOrderQuoteOptions(options), open_order_reimport_cancelled: true }
+    : openOrderQuoteOptions(options);
+}
+
+function openOrderQuoteOptions(options: ImportJobOptions): ImportJobOptions {
+  if (options.open_order_quotes !== 'draft_estimate') return {};
+  const from = options.open_order_quotes_from;
+  if (from === undefined) return { open_order_quotes: 'draft_estimate' };
+  return typeof from === 'string' && parseIsoDay(from)
+    ? { open_order_quotes: 'draft_estimate', open_order_quotes_from: from }
+    : {};
 }
 
 /** Keeps only known option keys, with flags as strict booleans and invalid numbers dropped. */
@@ -86,6 +103,7 @@ export function normalizeImportOptions(
           ),
         }
       : {}),
+    ...openOrderOptions(options),
     ...(gdprFilter !== undefined ? { gdpr_activity_filter: gdprFilter } : {}),
   };
 }

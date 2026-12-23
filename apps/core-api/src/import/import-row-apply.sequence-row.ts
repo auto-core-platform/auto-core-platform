@@ -25,6 +25,7 @@ import {
   delayMs,
   retryableTransactionDelayMs,
 } from './import-transaction-retry.util.js';
+import { refuseRowsOfGroup } from './import-row-group-refusal.js';
 import { importTotalsAfterApplyRowTally } from './import-totals.util.js';
 import type {
   ImportApplyBatchOptions,
@@ -37,7 +38,15 @@ import type { ImportRowWriter } from './import-row-apply.legacy-row.js';
 export type SequenceApplyRowContext = {
   logger: Logger;
   prisma: PrismaService;
+  /** Told the numbers of rows that were refused together with the applied one. */
+  onRowsRefused?: (rowNos: readonly number[]) => void;
 };
+
+/** The writer of one attempt. */
+type SequenceRowWriter = (
+  tx: Prisma.TransactionClient,
+  row: ImportApplyRow,
+) => ReturnType<ImportRowWriter>;
 
 /**
  * Background apply path: the row, its freshness check and the worker cursor advance
@@ -64,12 +73,13 @@ export async function applyOneWithSequence(
     throw new Error('Background apply job has no apply_seq assigned');
   }
   for (let attempt = 0; attempt < IMPORT_ROW_TX_MAX_ATTEMPTS; attempt++) {
+    const isLastAttempt = attempt === IMPORT_ROW_TX_MAX_ATTEMPTS - 1;
     try {
       const { nextTotals } = await commitImportSequenceRow(
         ctx,
         input,
         entityType,
-        writeRow,
+        (tx, item) => writeRow(tx, item, isLastAttempt),
         row,
         totals,
         leaseToken,
@@ -79,7 +89,7 @@ export async function applyOneWithSequence(
       Object.assign(totals, nextTotals);
       return;
     } catch (error) {
-      const outcome = sequenceRowAttemptOutcome(error, attempt);
+      const outcome = sequenceRowAttemptOutcome(error, isLastAttempt);
       if (outcome === 'retry') {
         await delayMs(retryableTransactionDelayMs(attempt));
         continue;
@@ -105,14 +115,14 @@ export async function applyOneWithSequence(
 
 function sequenceRowAttemptOutcome(
   error: unknown,
-  attempt: number,
+  isLastAttempt: boolean,
 ): 'retry' | 'rethrow' | 'mark_failed' {
   const kind = classifyImportApplyError(error);
   if (kind === 'row') {
     return 'mark_failed';
   }
   if (kind === 'retryable') {
-    return attempt < IMPORT_ROW_TX_MAX_ATTEMPTS - 1 ? 'retry' : 'rethrow';
+    return isLastAttempt ? 'rethrow' : 'retry';
   }
   return 'rethrow';
 }
@@ -121,7 +131,7 @@ async function commitImportSequenceRow(
   ctx: SequenceApplyRowContext,
   input: ImportApplyInput,
   entityType: ImportEntityType,
-  writeRow: ImportRowWriter,
+  writeRow: SequenceRowWriter,
   row: ImportApplyRow,
   totals: ImportJobTotals,
   leaseToken: string,
@@ -173,7 +183,9 @@ async function markImportSequenceRowFailed(
     row.action,
     'error',
   );
+  let refused: number[] = [];
   await ctx.prisma.$transaction(async (tx) => {
+    refused = await refuseRowsOfGroup(tx, input.tenantId, input.job.id, error);
     await tx.importJobRow.update({
       where: {
         tenant_id_import_job_id_row_no: {
@@ -197,6 +209,7 @@ async function markImportSequenceRowFailed(
       rowNo: row.row_no,
     });
   }, IMPORT_SERIALIZABLE_TX);
+  ctx.onRowsRefused?.(refused);
   return nextTotals;
 }
 
@@ -204,7 +217,7 @@ async function applyRowBodyInTransaction(
   tx: Prisma.TransactionClient,
   input: ImportApplyInput,
   entityType: ImportEntityType,
-  writeRow: ImportRowWriter,
+  writeRow: SequenceRowWriter,
   row: ImportApplyRow,
 ): Promise<'error' | 'skip' | 'noop' | 'written'> {
   if (row.action === ImportRowAction.ERROR) {

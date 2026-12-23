@@ -1105,6 +1105,27 @@ describe('WorkshopIntakeService', () => {
     expect(result.tasks[0].trackedHours).toBe(0.5);
   });
 
+  it('shows the number of the old system on an imported order (AUT-631)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      status: WorkshopOrderStatus.INTAKE,
+      tasks: [],
+    });
+    mockPrisma.externalIdMapping.findMany.mockResolvedValue(
+      ['O001', 'number:O001:OLD-W01'].map((external_id) => ({
+        entity_id: 'wo-1',
+        source_system: 'legacy-dms',
+        external_id,
+      })),
+    );
+
+    const result = await service.findOne('wo-1');
+
+    expect(result.legacy_ids).toEqual([
+      { source_system: 'legacy-dms', external_id: 'OLD-W01' },
+    ]);
+  });
+
   it('scopes workshop order lists to the active site', async () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);

@@ -18,6 +18,7 @@ import { assertApplyRowIsFresh } from './import-apply.freshness.js';
 import { applySeqForRow } from './import-apply-sequence.js';
 import { commitApplyWorkerRowInTransaction } from './import-job.store.worker-lease.js';
 import { markImportRowFailed } from './import-job.store.js';
+import { refuseRowsOfGroup } from './import-row-group-refusal.js';
 import { ImportWorkerLeaseLostError } from './import-worker.errors.js';
 import {
   IMPORT_ROW_TX_MAX_ATTEMPTS,
@@ -38,17 +39,23 @@ import type {
 } from './import-type-handler.js';
 import type { ImportJobTotals } from './import.types.js';
 
-/** Writes one planned row inside the transaction that also runs the freshness check. */
+/**
+ * Writes one planned row inside the transaction that also runs the freshness check. Returns the mapping ids of other
+ * CREATE rows it wrote with it, if any. The background runner says when a write conflict is not tried again.
+ */
 export type ImportRowWriter = (
   tx: Prisma.TransactionClient,
   row: ImportApplyRow,
-) => Promise<void>;
+  isLastAttempt?: boolean,
+) => Promise<void | readonly string[]>;
 
 export type LegacyRowApplyContext = {
   logger: Logger;
   prisma: PrismaService;
   /** External IDs of CREATE rows already committed by this job in this batch or earlier. */
   prefetchedCommittedCreates?: Set<string>;
+  /** Told the numbers of rows that were refused together with the applied one. */
+  onRowsRefused?: (rowNos: readonly number[]) => void;
   /** Moves the worker cursor past a row the caller has already accounted for. */
   advanceWorkerCursor: (
     input: ImportApplyInput,
@@ -170,6 +177,19 @@ async function applyLegacyPreflightRow(
   return false;
 }
 
+function rememberCommittedCreates(
+  ctx: LegacyRowApplyContext,
+  row: ImportApplyRow,
+  writtenIds: readonly string[],
+): void {
+  if (row.action !== ImportRowAction.CREATE) return;
+  const payload = row.normalized_json as Record<string, unknown>;
+  const externalId = resolveImportExternalId(payload, row.external_id);
+  for (const id of [externalId, ...writtenIds]) {
+    if (id) ctx.prefetchedCommittedCreates?.add(id);
+  }
+}
+
 async function runLegacyRowRetryLoop(
   ctx: LegacyRowApplyContext,
   input: ImportApplyInput,
@@ -182,7 +202,7 @@ async function runLegacyRowRetryLoop(
   const maxAttempts = legacyRowTxMaxAttempts(options);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      await commitLegacyRowTransaction(
+      const writtenIds = await commitLegacyRowTransaction(
         ctx,
         input,
         entityType,
@@ -190,16 +210,7 @@ async function runLegacyRowRetryLoop(
         row,
         options,
       );
-      if (
-        row.action === ImportRowAction.CREATE &&
-        ctx.prefetchedCommittedCreates
-      ) {
-        const payload = row.normalized_json as Record<string, unknown>;
-        const externalId = resolveImportExternalId(payload, row.external_id);
-        if (externalId) {
-          ctx.prefetchedCommittedCreates.add(externalId);
-        }
-      }
+      rememberCommittedCreates(ctx, row, writtenIds);
       tallyWrittenRow(totals, row.action);
       return;
     } catch (error) {
@@ -227,7 +238,8 @@ async function commitLegacyRowTransaction(
   writeRow: ImportRowWriter,
   row: ImportApplyRow,
   options?: ImportApplyBatchOptions,
-): Promise<void> {
+): Promise<readonly string[]> {
+  let writtenIds: readonly string[] = [];
   await ctx.prisma.$transaction(async (tx) => {
     await assertApplyRowIsFresh(
       tx,
@@ -237,7 +249,7 @@ async function commitLegacyRowTransaction(
       row,
     );
     try {
-      await writeRow(tx, row);
+      writtenIds = (await writeRow(tx, row)) ?? [];
     } catch (rowError) {
       throw coerceWriteRowToDomainError(rowError);
     }
@@ -254,6 +266,7 @@ async function commitLegacyRowTransaction(
       );
     }
   }, IMPORT_SERIALIZABLE_TX);
+  return writtenIds;
 }
 
 async function handleLegacyRowAttemptFailure(
@@ -278,6 +291,9 @@ async function handleLegacyRowAttemptFailure(
     `Import apply row failed jobId=${input.job.id} rowNo=${row.row_no} cause=${describeImportApplyCause(error)}`,
   );
   totals.error += 1;
+  ctx.onRowsRefused?.(
+    await refuseRowsOfGroup(ctx.prisma, input.tenantId, input.job.id, error),
+  );
   await markImportRowFailed(
     ctx.prisma,
     input.tenantId,

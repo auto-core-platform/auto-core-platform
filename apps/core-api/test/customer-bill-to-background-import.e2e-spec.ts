@@ -1,23 +1,12 @@
-import { ImportCloudTasksService } from '../src/import/import-cloud-tasks.service.js';
-import { signImportTaskPayload } from '../src/import/import-task.payload.js';
-import { serializeCsv } from '../src/import/csv-parse.util.js';
-import { INestApplication } from '@nestjs/common';
-import { SchedulerRegistry } from '@nestjs/schedule';
-import { ImportJobStatus } from '@prisma/client';
-import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
+import { setupBackgroundImportSuite } from './helpers/background-import-suite.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
 
-const WORKER_SECRET = 'customer-bill-to-background-e2e-secret';
 const HEADERS = [
   'external_id',
   'type',
@@ -32,70 +21,22 @@ function row(externalId: string, billTo = '', email = ''): string[] {
 }
 
 describe('Customer import bill-to across background batches (AUT-4317, e2e)', () => {
-  let app: INestApplication;
-  let basePrisma: PrismaService;
+  const background = setupBackgroundImportSuite();
   let tenant: Awaited<ReturnType<typeof createTestTenant>>;
   let token: string;
-  const saved: Record<string, string | undefined> = {};
-  const env = {
-    CLOUD_TASKS_WORKER_SECRET: WORKER_SECRET,
-    IMPORT_SYNC_MAX_FILE_BYTES: '1',
-    IMPORT_UPLOAD_STORAGE: 'local',
-    CLOUD_TASKS_TARGET_BASE_URL: 'http://127.0.0.1:3000/api/',
-    IMPORT_WORKER_BATCH_SIZE: '2',
-  };
 
   beforeAll(async () => {
-    for (const [key, value] of Object.entries(env)) {
-      saved[key] = process.env[key];
-      process.env[key] = value;
-    }
-    app = await createE2eApp((builder) =>
-      builder.overrideProvider(ImportCloudTasksService).useValue({
-        isEnabled: () => true,
-        enqueueImportWorker: () => Promise.resolve(),
-      }),
-    );
-    if (isSchedulerEnabled()) {
-      app.get(SchedulerRegistry).deleteCronJob('import-job-worker-recovery');
-    }
-    basePrisma = app.get(PrismaService);
-    tenant = await createTestTenant(basePrisma, 'aut4317-bill-to');
-    token = createTestAuthToken(app.get(AuthService), tenant);
+    tenant = await createTestTenant(background.prisma, 'aut4317-bill-to');
+    token = createTestAuthToken(background.app.get(AuthService), tenant);
   });
 
   afterAll(async () => {
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
-    await teardownTestApp(app, basePrisma);
+    await cleanupTestTenantGraph(background.prisma, tenant.tenantId);
+    await background.close();
   });
 
-  const prisma = () => createTenantAwarePrisma(basePrisma, tenant.tenantId);
-
-  async function runWorker(
-    jobId: string,
-    phase: 'dry_run' | 'apply',
-    until: ImportJobStatus,
-  ) {
-    for (let attempt = 0; attempt < 40; attempt++) {
-      await request(app.getHttpServer())
-        .post(`/api/imports/${jobId}/worker`)
-        .set('x-cloud-tasks-secret', WORKER_SECRET)
-        .send(
-          signImportTaskPayload(
-            { tenantId: tenant.tenantId, jobId, phase },
-            WORKER_SECRET,
-          ),
-        )
-        .expect(204);
-      const job = await prisma().importJob.findFirst({ where: { id: jobId } });
-      if (job?.status === until) return;
-    }
-    throw new Error(`Import job did not reach ${until}`);
-  }
+  const prisma = () =>
+    createTenantAwarePrisma(background.prisma, tenant.tenantId);
 
   async function importInBackground(sourceSystem: string, rows: string[][]) {
     await prisma().importSource.createMany({
@@ -106,22 +47,12 @@ describe('Customer import bill-to across background batches (AUT-4317, e2e)', ()
         label: sourceSystem,
       },
     });
-    const mapping = Object.fromEntries(HEADERS.map((h) => [h, h]));
-    const response = await request(app.getHttpServer())
-      .post('/api/imports')
-      .set('Authorization', `Bearer ${token}`)
-      .field('entityType', 'CUSTOMER')
-      .field('sourceSystem', sourceSystem)
-      .field('mapping', JSON.stringify(mapping))
-      .attach(
-        'file',
-        Buffer.from(serializeCsv(HEADERS, rows, ';'), 'utf8'),
-        'synthetic-import.csv',
-      )
-      .expect(201);
-    const jobId = response.body.id as string;
-    await runWorker(jobId, 'dry_run', ImportJobStatus.DRY_RUN_DONE);
-    return jobId;
+    return background.dryRun(tenant, token, {
+      entityType: 'CUSTOMER',
+      sourceSystem,
+      headers: HEADERS,
+      rows,
+    });
   }
 
   async function warningCodesById(jobId: string) {
@@ -136,13 +67,7 @@ describe('Customer import bill-to across background batches (AUT-4317, e2e)', ()
     );
   }
 
-  async function apply(jobId: string) {
-    await request(app.getHttpServer())
-      .post(`/api/imports/${jobId}/apply`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(202);
-    await runWorker(jobId, 'apply', ImportJobStatus.APPLIED);
-  }
+  const apply = (jobId: string) => background.apply(tenant, token, jobId);
 
   async function billToOf(lastNames: string[]) {
     const customers = await prisma().customer.findMany({

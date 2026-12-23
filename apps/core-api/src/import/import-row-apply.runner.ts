@@ -83,6 +83,14 @@ function collectNoOpSpan(
   return rows.slice(startIndex, end);
 }
 
+/** Rows refused together with another one are done: the runner passes them like rows the preview refused. */
+function markRefused(rows: ImportApplyRow[], rowNos: readonly number[]): void {
+  const refused = new Set(rowNos);
+  for (const row of rows) {
+    if (refused.has(row.row_no)) row.action = ImportRowAction.ERROR;
+  }
+}
+
 /**
  * Applies a job one row at a time, each row in its own transaction. Row-level data problems
  * become ERROR rows; transaction contention and timeouts are retried or rethrown. A failure
@@ -301,7 +309,10 @@ export class RowByRowApplyRunner {
             row,
             totals,
             options,
-            prefetchedCommittedCreates,
+            {
+              prefetchedCommittedCreates,
+              onRowsRefused: (rowNos) => markRefused(batchRows, rowNos),
+            },
           );
           appliedInBatch += 1;
           index += 1;
@@ -569,13 +580,17 @@ export class RowByRowApplyRunner {
     writeRow: ImportRowWriter,
     row: ImportApplyRow,
     totals: ImportJobTotals,
-    options?: ImportApplyBatchOptions,
-    prefetchedCommittedCreates?: Set<string>,
+    options: ImportApplyBatchOptions | undefined,
+    batch: Pick<
+      LegacyRowApplyContext,
+      'prefetchedCommittedCreates' | 'onRowsRefused'
+    >,
   ): Promise<void> {
     if (options?.useApplySequence) {
       const ctx: SequenceApplyRowContext = {
         logger: this.logger,
         prisma: this.prisma,
+        onRowsRefused: batch.onRowsRefused,
       };
       await applyOneWithSequence(
         ctx,
@@ -589,7 +604,7 @@ export class RowByRowApplyRunner {
       return;
     }
     await applyOneLegacy(
-      this.legacyRowContext(prefetchedCommittedCreates),
+      this.legacyRowContext(batch),
       input,
       entityType,
       writeRow,
@@ -600,12 +615,15 @@ export class RowByRowApplyRunner {
   }
 
   private legacyRowContext(
-    prefetchedCommittedCreates?: Set<string>,
+    batch: Pick<
+      LegacyRowApplyContext,
+      'prefetchedCommittedCreates' | 'onRowsRefused'
+    >,
   ): LegacyRowApplyContext {
     return {
       logger: this.logger,
       prisma: this.prisma,
-      prefetchedCommittedCreates,
+      ...batch,
       advanceWorkerCursor: (input, row, options) =>
         this.advanceWorkerCursor(input, row, options),
     };

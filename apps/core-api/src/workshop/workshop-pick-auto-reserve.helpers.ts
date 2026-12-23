@@ -432,6 +432,8 @@ export async function calculatePickAvailability(
                 in: [
                   PartsReservationStatus.OPEN,
                   PartsReservationStatus.STAGED,
+                  // Issued: no longer to be picked when the line still waits for the rest (AUT-631).
+                  PartsReservationStatus.FULFILLED,
                 ],
               },
             },

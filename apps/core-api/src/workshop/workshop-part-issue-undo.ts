@@ -5,6 +5,7 @@ import {
   TransactionType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import type { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import {
   lockRequisitionLine,
@@ -16,6 +17,8 @@ import {
   sliceStatusAfterIssueChange,
 } from '../parts-requisition/parts-requisition.helpers.js';
 
+import { returnImportedIssue } from './workshop-part-issue-undo-imported.js';
+
 export const WORKSHOP_PART_NOT_ISSUED = 'WORKSHOP_PART_NOT_ISSUED';
 
 /**
@@ -23,6 +26,7 @@ export const WORKSHOP_PART_NOT_ISSUED = 'WORKSHOP_PART_NOT_ISSUED';
  * linked via `reversal_of_transaction_id` (unique per tenant, so a row is never reversed twice), and the quantity
  * goes from consumed back to staged. Returns the quantity given back and the line status; a second call finds
  * nothing left to reverse and answers 409 instead of booking again.
+ * A part issued before the cutover has no such row: it is received into the given bin once no other issue is open.
  * Note: it reverses the latest consumption rows of the line whatever their source (also a mechanic's "received").
  */
 export async function undoIssuedLineQuantity(
@@ -33,9 +37,14 @@ export async function undoIssuedLineQuantity(
     lineItemId: string;
     taskId: string;
     ledger: LedgerService;
+    valuation: Pick<InventoryValuationService, 'resolveLastEk'>;
+    /** Only for a part issued before the cutover: the bin it goes back into. */
+    returnLocationId?: string | null;
   },
 ): Promise<{
   total: Prisma.Decimal;
+  /** The bin, when the part went straight back to stock instead of being staged again. */
+  returnedTo: string | null;
   lineStatus: WorkshopPartLineExecutionStatus;
 }> {
   const { tenantId, siteId, lineItemId, taskId, ledger } = params;
@@ -55,6 +64,15 @@ export async function undoIssuedLineQuantity(
   });
   const [latest] = open;
   if (!latest) {
+    const returnLocationId = params.returnLocationId ?? null;
+    const returned = await returnImportedIssue(tx, {
+      ...params,
+      returnLocationId,
+    });
+    if (returned) {
+      const lineStatus = await finishUndo(tx, tenantId, taskId, lineItemId);
+      return { total: returned, returnedTo: returnLocationId, lineStatus };
+    }
     throw new ConflictException({
       code: WORKSHOP_PART_NOT_ISSUED,
       message: 'There is no issue to undo for this line.',
@@ -98,12 +116,22 @@ export async function undoIssuedLineQuantity(
   for (const requisitionId of requisitionIds) {
     await recomputeRequisitionStatus(tx, tenantId, requisitionId);
   }
+  const lineStatus = await finishUndo(tx, tenantId, taskId, lineItemId);
+  return { total, returnedTo: null, lineStatus };
+}
+
+async function finishUndo(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  taskId: string,
+  lineItemId: string,
+): Promise<WorkshopPartLineExecutionStatus> {
   const lineStatus = await restoreLineStatus(tx, tenantId, lineItemId);
   await tx.workshopTask.updateMany({
     where: { id: taskId, tenant_id: tenantId },
     data: { line_items_version: { increment: 1 } },
   });
-  return { total, lineStatus };
+  return lineStatus;
 }
 
 /** Moves `back` from issued to staged and restores the slice status of before the issue (AUT-4077). */

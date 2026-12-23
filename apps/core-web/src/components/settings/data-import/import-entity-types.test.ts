@@ -52,6 +52,7 @@ describe('import entity types from the core-api registry', () => {
       'LEGACY_INVOICE',
       'LEGACY_OPEN_ITEM',
       'LEGACY_SERVICE_ORDER',
+      'OPEN_WORKSHOP_ORDER',
       'STOCK_OPENING_BALANCE',
       'VEHICLE_DUE_DATE',
       'VEHICLE_NOTICE',

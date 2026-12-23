@@ -1,0 +1,76 @@
+{
+  "format_version": "1.1",
+  "source_name": "synthetic_dms",
+  "source_system": "synthetic_dms:synth_fixture",
+  "source_company_code": "synth_fixture",
+  "extracted_at": "2026-10-19T08:00:00Z",
+  "cutover_date": "2026-11-01",
+  "currency": "EUR",
+  "files": [
+    {
+      "name": "customers.csv",
+      "sha256": "eaf7657f9ab6b13373d31de0b203a4f3e26cfdd6acee6aee1eb564c7ebae3622",
+      "row_count": 8
+    },
+    {
+      "name": "vehicles.csv",
+      "sha256": "4bcff1cad4515cf4d24fd6972543d6b27d41471a9a9e3f285cbe2b397dd172e8",
+      "row_count": 6
+    },
+    {
+      "name": "parts.csv",
+      "sha256": "1b180974aaf3a5cd81b8c2cf2596d29771b4d780346d7c221decae750316cdd9",
+      "row_count": 3
+    },
+    {
+      "name": "open_orders.csv",
+      "sha256": "bf939ab197df6bbd479a6c53d327f1f8247cb75a9453e5541fd82472e880f5d5",
+      "row_count": 5
+    },
+    {
+      "name": "open_order_tasks.csv",
+      "sha256": "f91299a8147ba88dde0d259f63350c3c96e207c233fbe7c0f9d752e9f6ff4906",
+      "row_count": 5
+    },
+    {
+      "name": "open_order_lines.csv",
+      "sha256": "3bf8194a07c3c506ce92fa4dc89896db5f1d8433c277e5ea5045e1e4a82eb6e8",
+      "row_count": 7
+    }
+  ],
+  "assets": [],
+  "control_totals": {
+    "counts_by_type": {
+      "customers": 8,
+      "vehicles": 6,
+      "parts": 3,
+      "open_orders": 5,
+      "open_order_tasks": 5,
+      "open_order_lines": 7
+    },
+    "stock_value": null,
+    "open_items": null,
+    "document_totals": [],
+    "domain_counts": {
+      "vehicle_parties": null,
+      "vehicle_due_dates": null,
+      "vehicle_notices": null,
+      "tyre_sets": null,
+      "open_orders": {
+        "ORDER": 3,
+        "QUOTE": 1,
+        "SCHEDULED": 1
+      },
+      "open_order_lines": {
+        "LABOR": 3,
+        "PART": 1,
+        "FEE": 2,
+        "TEXT": 1
+      },
+      "legacy_documents": null,
+      "open_items": null
+    },
+    "open_orders_net": "731.60",
+    "open_items_as_of": null
+  }
+}

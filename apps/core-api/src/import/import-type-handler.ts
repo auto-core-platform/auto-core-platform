@@ -85,6 +85,9 @@ export type ImportApplyInput = {
 export interface ImportTypeHandler {
   readonly entityType: ImportEntityType;
 
+  /** The planner refuses groups that are too large itself; otherwise stored rows of such a group are not planned. */
+  readonly limitsOwnGroups?: boolean;
+
   /** Runs before the dry run. Supplier imports resolve the vendor and store its id on options. */
   prepareCreate(
     tenantId: string,

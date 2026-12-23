@@ -58,10 +58,9 @@ export async function replanImportDryRunUnit(params: {
   const externalByRow = new Map(
     stored.map((row) => [row.row_no, row.external_id]),
   );
-  const oversizedFromDb = oversizedRowNosFromImportJobRows(
-    params.handler.entityType,
-    stored,
-  );
+  const oversizedFromDb = params.handler.limitsOwnGroups
+    ? new Set<number>()
+    : oversizedRowNosFromImportJobRows(params.handler.entityType, stored);
   if (allRowsOversized(rowNos, oversizedFromDb)) {
     return tooLargeResults(rowNos, externalByRow);
   }

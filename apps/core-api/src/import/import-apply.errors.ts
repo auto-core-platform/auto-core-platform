@@ -39,6 +39,9 @@ export function describeImportApplyCause(error: unknown): string {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     return error.code;
   }
+  if (error instanceof ImportRowGroupError && error.causeCode) {
+    return `${error.name}(${error.causeCode})`;
+  }
   return error instanceof Error ? error.name : 'unknown';
 }
 
@@ -89,9 +92,31 @@ export class ImportRowDomainError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** Values for the translated text of `code`. */
+    readonly params?: Record<string, string>,
   ) {
     super(message);
     this.name = 'ImportRowDomainError';
+  }
+}
+
+export type RowApplyError = {
+  code: string;
+  message: string;
+  params?: Record<string, string>;
+};
+
+/** One failure that refuses several rows at once, because they are only written together. */
+export class ImportRowGroupError extends ImportRowDomainError {
+  constructor(
+    /** Error of the row that was being applied. */
+    own: RowApplyError,
+    readonly others: ReadonlyArray<{ rowNo: number; error: RowApplyError }>,
+    /** Database code behind the refusal, for the log only. */
+    readonly causeCode?: string,
+  ) {
+    super(own.code, own.message, own.params);
+    this.name = 'ImportRowGroupError';
   }
 }
 
@@ -216,10 +241,7 @@ export function coerceWriteRowToDomainError(error: unknown): unknown {
 }
 
 /** The code and message stored on a row that failed during apply. */
-export function toRowApplyError(error: unknown): {
-  code: string;
-  message: string;
-} {
+export function toRowApplyError(error: unknown): RowApplyError {
   if (error instanceof ApplyRowStaleError) {
     return { code: IMPORT_ERROR_CODES.ROW_STALE, message: error.message };
   }
@@ -230,7 +252,8 @@ export function toRowApplyError(error: unknown): {
     };
   }
   if (error instanceof ImportRowDomainError) {
-    return { code: error.code, message: error.message };
+    const { code, message, params } = error;
+    return { code, message, ...(params ? { params } : {}) };
   }
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&

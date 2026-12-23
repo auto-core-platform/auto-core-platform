@@ -21,6 +21,7 @@ describe('import type handler registry', () => {
       ImportEntityType.LEGACY_INVOICE,
       ImportEntityType.LEGACY_SERVICE_ORDER,
       ImportEntityType.LEGACY_OPEN_ITEM,
+      ImportEntityType.OPEN_WORKSHOP_ORDER,
       ImportEntityType.VEHICLE_NOTICE,
     ]) {
       expect(parseImportEntityType(entityType)).toBe(entityType);
@@ -29,7 +30,8 @@ describe('import type handler registry', () => {
   });
 
   it('rejects schema-only import entity types with IMPORT_INVALID_ENTITY_TYPE', () => {
-    for (const entityType of [ImportEntityType.OPEN_WORKSHOP_ORDER]) {
+    // Every enum value has a handler since AUT-631: a made-up value stands for the next one.
+    for (const entityType of ['SCHEMA_ONLY_TYPE' as ImportEntityType]) {
       expect(() => parseImportEntityType(entityType)).toThrow(
         expect.objectContaining({
           response: expect.objectContaining({

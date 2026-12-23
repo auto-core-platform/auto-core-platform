@@ -33,15 +33,24 @@ export function useIssueWorkshopPartLine() {
   })
 }
 
-/** Takes back the latest issue: a counter-booking on the server, never a second one (AUT-2708). */
+/**
+ * Takes back the latest issue: a counter-booking on the server, never a second one (AUT-2708). Only a part issued before
+ * the cutover needs `returnLocationId`; the server asks for it (AUT-631).
+ */
 export function useUndoIssueWorkshopPartLine() {
   const refresh = useRefreshAfterPartLineChange()
-  return useMutation<unknown, Error, PartLineTarget>({
+  return useMutation<unknown, Error, PartLineTarget & { returnLocationId?: string }>({
     mutationKey: ['workshop', 'part-line', 'undo-issue'],
-    mutationFn: async ({ orderId, taskId, lineItemId }) => {
+    mutationFn: async ({ orderId, taskId, lineItemId, returnLocationId }) => {
       const response = await fetchWithAuth(
         `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/undo-issue`,
-        { method: 'POST' },
+        returnLocationId
+          ? {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ returnLocationId }),
+            }
+          : { method: 'POST' },
       )
       if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.undoFailed'))
       return response.json()
