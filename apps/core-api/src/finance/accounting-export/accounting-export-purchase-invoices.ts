@@ -57,7 +57,9 @@ export type OwnedPurchaseInvoice = {
  * there is exactly one. Otherwise the owner stays null ("legal entity missing").
  */
 export function resolvePurchaseInvoiceOwner(
-  invoice: ExportPurchaseInvoice,
+  invoice: Pick<ExportPurchaseInvoice, 'legal_entity_id'> & {
+    lines: Pick<PurchaseInvoiceLineFacts, 'purchase_order_item'>[];
+  },
   tenantLegalEntityIds: string[],
 ): { legalEntityId: string | null; siteId: string | null } {
   if (invoice.legal_entity_id) {

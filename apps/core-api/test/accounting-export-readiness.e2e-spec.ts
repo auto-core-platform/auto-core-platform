@@ -215,6 +215,8 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   afterAll(async () => {
+    await tenantPrisma.purchaseInvoice.deleteMany();
+    await tenantPrisma.vendor.deleteMany();
     await tenantPrisma.creditNoteItem.deleteMany();
     await tenantPrisma.creditNote.deleteMany();
     await tenantPrisma.creditNoteSequence.deleteMany();
@@ -989,5 +991,70 @@ describe('Accounting export readiness (e2e)', () => {
     ).toEqual(
       expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),
     );
+  });
+
+  function draftCountsRequest(
+    query: Record<string, string> = {},
+    token = authTokenA,
+  ) {
+    return request(app.getHttpServer())
+      .get(`${READINESS_PATH}/drafts`)
+      .query({ legalEntityId: deEntityId, dateTo: '2026-04-30', ...query })
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  it('RD-11 (AUT-2894): counts draft bills and draft credit notes dated in the range, not posted ones or other days', async () => {
+    const vendor = await tenantPrisma.vendor.create({
+      data: { tenant_id: tenantA.tenantId, name: 'AUT-2894 Vendor' },
+    });
+    const bill = (day: string, status: 'DRAFT' | 'POSTED') =>
+      tenantPrisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          vendor_id: vendor.id,
+          legal_entity_id: deEntityId,
+          vendor_invoice_number: `AUT-2894-${day}-${status}`,
+          status,
+          invoice_date: new Date(`${day}T00:00:00.000Z`),
+          due_date: new Date(`${day}T00:00:00.000Z`),
+          total_amount: 316.8,
+        },
+      });
+
+    const empty = await draftCountsRequest({ dateFrom: '2026-04-01' }).expect(
+      200,
+    );
+    expect(empty.body).toEqual({ purchaseInvoices: 0, creditNotes: 0 });
+
+    await bill('2026-04-01', 'DRAFT');
+    await bill('2026-04-30', 'DRAFT');
+    await bill('2026-04-15', 'POSTED');
+    await bill('2026-05-01', 'DRAFT');
+    await createDraftCredit(ids.de2, '2026-04-10');
+
+    const april = await draftCountsRequest({ dateFrom: '2026-04-01' }).expect(
+      200,
+    );
+    expect(april.body).toEqual({ purchaseInvoices: 2, creditNotes: 1 });
+
+    const later = await draftCountsRequest({ dateFrom: '2026-04-11' }).expect(
+      200,
+    );
+    expect(later.body).toEqual({ purchaseInvoices: 1, creditNotes: 0 });
+
+    // Without a start (first lock date) every draft up to the date counts.
+    const upTo = await draftCountsRequest().expect(200);
+    expect(upTo.body).toEqual({ purchaseInvoices: 2, creditNotes: 1 });
+  });
+
+  it('RD-12 (AUT-2894): refuses draft counts for TECH and SALES and hides another tenant', async () => {
+    for (const role of ['TECH', 'SALES'] as const) {
+      const member = await seedMemberWithoutSiteAccess('aut2894', role);
+      await draftCountsRequest(
+        {},
+        createTestAuthToken(authService, member),
+      ).expect(403);
+    }
+    await draftCountsRequest({}, authTokenB).expect(404);
   });
 });
