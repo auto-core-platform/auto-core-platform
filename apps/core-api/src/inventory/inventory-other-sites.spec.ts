@@ -70,6 +70,7 @@ describe('findStockAtOtherMemberSites', () => {
     expect(stockWhere.location.type.notIn).toEqual([
       'staging_tote',
       'in_transit',
+      'blocked',
     ]);
   });
 

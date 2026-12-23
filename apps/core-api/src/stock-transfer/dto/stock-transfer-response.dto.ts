@@ -68,6 +68,19 @@ export class StockTransferLineResponseDto {
   @ApiProperty({ example: '0.000' })
   returnedQty!: string;
 
+  @ApiProperty({
+    description: 'Announced return not yet accepted by the source site',
+  })
+  returningQty!: string;
+
+  @ApiProperty({
+    description: 'Part of returnedQty held in the blocked location',
+  })
+  blockedQty!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  wrongItemNote!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   sourceLocationId!: string | null;
 
@@ -227,6 +240,8 @@ export class StockTransferHistoryEventDto {
       'CANCELLED',
       'SHIPPED',
       'RECEIVED',
+      'RETURN_ANNOUNCED',
+      'RETURN_BLOCKED',
       'RETURNED',
     ],
   })

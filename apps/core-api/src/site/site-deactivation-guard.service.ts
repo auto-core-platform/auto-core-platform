@@ -95,7 +95,7 @@ export class SiteDeactivationGuardService {
         where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
       }),
       client.salesOrder.count({
-        where: { ...where, status: { not: 'INVOICED' } },
+        where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
       }),
       client.purchaseOrder.count({
         where: { ...where, status: { notIn: ['COMPLETED', 'CANCELLED'] } },

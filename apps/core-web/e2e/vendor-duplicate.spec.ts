@@ -4,6 +4,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { createMockListResponse } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import { heightOf } from './utils/height-of'
 
 /** AUT-1833: a vendor with the same name or email is hinted before saving; a taken account number names and links the vendor. */
 
@@ -62,7 +63,7 @@ for (const viewport of [
       await expect(hint).toContainText(dialog.duplicateMatchName)
       const link = hint.getByRole('link', { name: dialog.openExisting })
       await expect(link).toHaveAttribute('href', `/vendors/${EXISTING.id}`)
-      if (viewport.width < 640) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      if (viewport.width < 640) await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
       await testInfo.attach(`vendor-duplicate-hint-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -83,7 +84,7 @@ for (const viewport of [
       await expect(alert).toContainText(`Diese Kontonummer gehört zu ${EXISTING.name}.`)
       const link = alert.getByRole('link', { name: dialog.openExisting })
       await expect(link).toHaveAttribute('href', `/vendors/${EXISTING.id}`)
-      if (viewport.width < 640) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      if (viewport.width < 640) await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
       await testInfo.attach(`vendor-account-number-taken-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

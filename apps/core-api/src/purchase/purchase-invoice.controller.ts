@@ -15,6 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
@@ -71,6 +72,7 @@ function singleQueryValue(value: unknown): string | undefined {
 }
 
 @UseGuards(PermissionGuard)
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(
