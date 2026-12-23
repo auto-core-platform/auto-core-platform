@@ -1,5 +1,6 @@
 import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { localMidnightUtc } from '../tyre-storage/tyre-prepare-list.read.js';
+import { localDateOf } from '../workshop-command/workshop-command.time.js';
 import { parseLocalDate } from './workshop-planner.time.js';
 
 /** Start (inclusive) and end (exclusive) instant of one site day. */
@@ -12,7 +13,10 @@ function nextCalendarDay(isoDate: string): string {
     .slice(0, 10);
 }
 
-/** AUT-2872: the day `workshopDay` (`YYYY-MM-DD`) in the time zone of the site; undefined without the filter. */
+/**
+ * AUT-2872: the day `workshopDay` (`YYYY-MM-DD` or `today`) in the time zone of the site; undefined without the
+ * filter. `today` is resolved here because only the site knows its time zone.
+ */
 export async function resolveWorkshopDayWindow(
   db: { site: Pick<Prisma.TransactionClient['site'], 'findMany'> },
   tenantId: string,
@@ -25,9 +29,13 @@ export async function resolveWorkshopDayWindow(
     select: { timezone: true },
     take: 1,
   });
+  const day =
+    workshopDay === 'today'
+      ? localDateOf(new Date(), site.timezone)
+      : workshopDay;
   return {
-    gte: localMidnightUtc(site.timezone, workshopDay),
-    lt: localMidnightUtc(site.timezone, nextCalendarDay(workshopDay)),
+    gte: localMidnightUtc(site.timezone, day),
+    lt: localMidnightUtc(site.timezone, nextCalendarDay(day)),
   };
 }
 

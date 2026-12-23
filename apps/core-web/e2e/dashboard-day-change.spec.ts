@@ -24,10 +24,10 @@ const WIDGETS = [
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 /** The mocked orders by site day: five planned on the 19th and one overdue on the 20th, none planned on the 20th. */
-function totalFor(params: URLSearchParams): number {
+function totalFor(params: URLSearchParams, siteDay: number): number {
   const before = params.get('scheduledBefore')
-  if (params.get('workshopDay') === '2026-12-19') return 5
-  if (params.get('workshopDay') === '2026-12-20') return 1
+  // The API resolves "today" itself (AUT-2872).
+  if (params.get('workshopDay') === 'today') return siteDay === 19 ? 5 : 1
   if (before === DAY_19_START) return 0
   if (before === DAY_20_START) return 4
   return 0
@@ -53,7 +53,7 @@ async function attachCards(page: Page, testInfo: { attach: (name: string, option
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-async function mockApis(page: Page, requestedDays: string[]) {
+async function mockApis(page: Page, requestedDays: string[], site = { day: 19 }) {
   await mockScopeContextHandshake(page)
   await mockOtherCards(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
@@ -62,7 +62,7 @@ async function mockApis(page: Page, requestedDays: string[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     const params = new URL(route.request().url()).searchParams
     requestedDays.push(`${params.get('workshopDay') ?? ''}|${params.get('scheduledBefore') ?? ''}`)
-    const total = totalFor(params)
+    const total = totalFor(params, site.day)
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -77,17 +77,19 @@ test.describe('AUT-2846 dashboard across midnight', () => {
       const requestedDays: string[] = []
       await page.setViewportSize({ width, height: 900 })
       await page.clock.install({ time: EVENING })
-      await mockApis(page, requestedDays)
+      const site = { day: 19 }
+      await mockApis(page, requestedDays, site)
       await page.goto('/dashboard')
       await expect(card(page, 'Heute in der Werkstatt').getByText('5', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('0', { exact: true })).toBeVisible()
       await attachCards(page, testInfo, `dashboard-evening-before-midnight-de-${width}`)
 
       // The tab is shown again in the morning: no timer jump, so no card request runs into its timeout.
+      site.day = 20
       await page.clock.setFixedTime(MORNING)
       await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
-      await expect.poll(() => requestedDays).toContain('2026-12-20|')
+      await expect.poll(() => requestedDays.filter((day) => day === 'today|').length).toBeGreaterThan(1)
       await expect.poll(() => requestedDays).toContain(`|${DAY_20_START}`)
       await expect(card(page, 'Heute in der Werkstatt').getByText('1', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('4', { exact: true })).toBeVisible()

@@ -22,9 +22,9 @@ describe('resolveWorkshopOrderDays', () => {
 describe('workshop day filter (AUT-2872)', () => {
   const query = (filters: { field: string; value: string }[]) => ({ page: 1, pageSize: 10, filters })
 
-  it('WHEN the link says today THEN the API gets the site date, not an instant', () => {
+  it('WHEN the link says today THEN the API gets "today": only it knows the date of the site', () => {
     expect(resolveWorkshopOrderDays(query([{ field: 'workshop_day', value: 'today' }]), '2026-12-20').filters).toEqual([
-      { field: 'workshop_day', value: '2026-12-20' },
+      { field: 'workshop_day', value: 'today' },
     ])
   })
 

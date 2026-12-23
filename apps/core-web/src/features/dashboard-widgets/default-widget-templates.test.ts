@@ -106,12 +106,12 @@ describe('invoice default widget requests', () => {
 describe('workshop default widget requests', () => {
   const workshopTemplates = DASHBOARD_WIDGET_TEMPLATES.filter((template) => template.sourceKey === 'workshop-orders')
 
-  it('WHEN the today widget loads THEN the API gets statuses and the site day, nothing is filtered twice on the client (AUT-2872)', () => {
+  it('WHEN the today widget loads THEN the API gets statuses and "today" for the site, nothing is filtered twice on the client (AUT-2872)', () => {
     const today = workshopTemplates.find((template) => template.templateKey === 'workshopToday')
     const request = resolveWidgetRequest(today?.href ?? '', '2026-12-20')
     const url = new URL(request?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('workshopDay')).toBe('2026-12-20')
+    expect(url.searchParams.get('workshopDay')).toBe('today')
     expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)

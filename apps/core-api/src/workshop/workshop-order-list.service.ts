@@ -53,7 +53,11 @@ export class WorkshopOrderListService {
             tenantId,
             siteId,
             scopeContextDigest,
-            filterHashInput: workshopOrderListFilterContext(query),
+            // The resolved day: a cursor from before site midnight must not continue on the new day of `today`.
+            filterHashInput: workshopOrderListFilterContext({
+              ...query,
+              workshopDay: dayWindow?.gte.toISOString(),
+            }),
             sortField: field,
             sortDirection: direction,
             sortConfig: config,

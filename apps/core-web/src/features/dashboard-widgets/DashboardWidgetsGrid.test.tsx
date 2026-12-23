@@ -638,7 +638,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument())
     const url = new URL(requestedUrls()[0], 'http://localhost')
     expect(url.searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
-    expect(url.searchParams.get('workshopDay')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(url.searchParams.get('workshopDay')).toBe('today')
   })
 })
 
@@ -658,7 +658,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     })
   }
 
-  it('WHEN the app stays open past Vienna midnight THEN "Heute geplant" and "Überfällig" ask again with the new day', async () => {
+  it('WHEN the app stays open past Vienna midnight THEN "Heute in der Werkstatt" and "Überfällig" ask again with the new day', async () => {
     // 19.12. 22:30 Vienna (21:30 UTC), still the 19th.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-12-19T21:30:00Z') })
     mocks.widgets = [
@@ -667,7 +667,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
     ]
     renderGrid()
     await waitFor(() => expect(requestedUrls().length).toBe(2))
-    expect(scheduledParams()).toEqual(expect.arrayContaining(['2026-12-19', '|2026-12-18T23:00:00.000Z']))
+    expect(scheduledParams()).toEqual(expect.arrayContaining(['today', '|2026-12-18T23:00:00.000Z']))
 
     // 20.12. 07:45 Vienna (06:45 UTC): the interval tick finds the new site day.
     await act(async () => {
@@ -675,7 +675,7 @@ describe('DashboardWidgetsGrid day change (AUT-2846)', () => {
       vi.advanceTimersByTime(60_000)
     })
     await waitFor(() => expect(requestedUrls().length).toBe(4))
-    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['2026-12-20', '|2026-12-19T23:00:00.000Z']))
+    expect(scheduledParams().slice(2)).toEqual(expect.arrayContaining(['today', '|2026-12-19T23:00:00.000Z']))
   })
 
   it.each([

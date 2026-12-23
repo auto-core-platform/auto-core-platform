@@ -1,6 +1,5 @@
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 import { resolveRelativeDay } from '@/lib/relative-day'
-import { viennaToday } from '@/lib/remaining-days'
 
 /** Filters the order list API applies itself; `scheduled_*` and `pickup_*` accept `today` / `tomorrow` (dashboard links stay current). */
 export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
@@ -20,16 +19,13 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
 
 /**
  * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna
- * midnight, and `today` in `workshop_day` by the date: the API turns that day into instants of the site time zone.
+ * midnight. `workshop_day=today` stays: only the API knows the date in the time zone of the site (AUT-2872).
  */
 export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, today?: string): DataTableQueryParams {
   return {
     ...queryParams,
-    filters: queryParams.filters.map((filter) => {
-      if (/^(scheduled|pickup)_/.test(filter.field)) return { ...filter, value: resolveRelativeDay(filter.value, today) }
-      if (filter.field === 'workshop_day' && filter.value === 'today') return { ...filter, value: today ?? viennaToday() }
-      return filter
-    }),
+    filters: queryParams.filters.map((filter) =>
+      /^(scheduled|pickup)_/.test(filter.field) ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter),
   }
 }
 

@@ -161,7 +161,7 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     await mockOrderList(page, requests)
     await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_status=today')
 
-    await expect.poll(() => requests.at(-1)?.searchParams.get('workshopDay')).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    await expect.poll(() => requests.at(-1)?.searchParams.get('workshopDay')).toBe('today')
     expect(requests.at(-1)?.searchParams.get('scheduledFrom')).toBeNull()
     expect(lastStatuses(requests)).toBe('SCHEDULED,INTAKE,IN_PROGRESS')
   })

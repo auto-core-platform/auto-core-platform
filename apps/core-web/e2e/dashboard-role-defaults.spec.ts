@@ -62,7 +62,7 @@ function filterOrders(rows: MockOrder[], params: URLSearchParams) {
   const from = params.get('scheduledFrom')
   const before = params.get('scheduledBefore')
   const day = params.get('workshopDay')
-  const onDay = (instant: string) => formatLocalDateInZone(new Date(instant), SITE_TIME_ZONE) === day
+  const onDay = (instant: string) => formatLocalDateInZone(new Date(instant), SITE_TIME_ZONE) === (day === 'today' ? formatLocalDateInZone(new Date(), SITE_TIME_ZONE) : day)
   const inRange = (value: string | null | undefined, gte: string | null, lt: string | null) =>
     (!gte && !lt) || (value != null && (!gte || value >= gte) && (!lt || value < lt))
   const pickupFrom = params.get('pickupFrom')
