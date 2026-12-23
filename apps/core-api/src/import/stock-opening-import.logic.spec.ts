@@ -34,6 +34,7 @@ function context(
     cutoverDate: '2026-12-31',
     options: {},
     partIdByExternalId: new Map([['P-1', 'part-1']]),
+    partById: new Map([['part-1', { sku: 'SKU-1', unit: 'l' }]]),
     siteByCode: new Map([['MAIN', { id: 'site-1' }]]),
     locationsBySite: new Map([
       [
@@ -259,6 +260,60 @@ describe('planStockOpeningRow', () => {
 
   it('skips a zero quantity with nothing posted yet', () => {
     expect(plan(record({ quantity: '0.000' })).action).toBe(
+      ImportRowAction.SKIP,
+    );
+  });
+});
+
+describe('planStockOpeningRow: whole quantities for piece units (AUT-4305)', () => {
+  const withUnit = (
+    unit: string,
+    overrides: Partial<StockOpeningPlanContext> = {},
+  ) =>
+    context({
+      partById: new Map([['part-1', { sku: 'SKU-1', unit }]]),
+      ...overrides,
+    });
+
+  it('marks a fraction on a piece item and names row, SKU, unit and quantity', () => {
+    const row = plan(record({ quantity: '4.500' }), withUnit('Stk'));
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors).toEqual([
+      {
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        message:
+          'Row 2, SKU SKU-1: quantity 4.5 is not a whole number, but unit "Stk" is counted in whole pieces',
+        field: 'quantity',
+        params: { row: '2', sku: 'SKU-1', unit: 'Stk', quantity: '4.5' },
+      },
+    ]);
+  });
+
+  it.each(['l', 'm', 'kg'])('accepts three decimals for unit %s', (unit) => {
+    const row = plan(record({ quantity: '4.125' }), withUnit(unit));
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.normalized).toMatchObject({ delta: '4.125' });
+  });
+
+  it('accepts a whole quantity on a piece item', () => {
+    const row = plan(record({ quantity: '4.000' }), withUnit('Stk'));
+    expect(row.action).toBe(ImportRowAction.CREATE);
+  });
+
+  it('leaves an unchanged fractional opening as a no-op', () => {
+    const ctx = withUnit('Stk', {
+      openingByKey: new Map([
+        [
+          stateKey('part-1', 'loc-1'),
+          {
+            quantityMillis: 4_500n,
+            unitCost: formatCostBasis(250n),
+            hasLaterMovement: false,
+          },
+        ],
+      ]),
+    });
+    expect(plan(record({ quantity: '4.5' }), ctx).action).toBe(
       ImportRowAction.SKIP,
     );
   });
