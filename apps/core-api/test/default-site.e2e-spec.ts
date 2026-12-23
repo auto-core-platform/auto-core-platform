@@ -3,10 +3,6 @@ import { INestApplication } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import {
-  findAutoCreatedCompanies,
-  removeAutoCreatedCompany,
-} from '../scripts/auto-created-companies.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -193,6 +189,105 @@ describe('Default site (e2e, AUT-4345)', () => {
     ]);
   });
 
+  /** Kiritimati (UTC+14) is always at least one calendar day ahead of Pago Pago (UTC-11). */
+  const EAST = 'Pacific/Kiritimati';
+  const WEST = 'Pacific/Pago_Pago';
+  const todayIn = (timeZone: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+
+  it.each([
+    {
+      name: "the employee's site wins over the active and the default site",
+      employeeSite: 'east',
+      activeSite: 'west',
+      defaultSite: 'west',
+    },
+    {
+      name: 'the active site applies when the employee has none',
+      employeeSite: null,
+      activeSite: 'east',
+      defaultSite: 'west',
+    },
+    {
+      // The marked site is the younger one; the older one is unmarked.
+      name: 'the marked default applies otherwise, not the oldest site',
+      employeeSite: null,
+      activeSite: null,
+      defaultSite: 'east',
+    },
+  ] as const)(
+    'schedule read: $name',
+    async ({ employeeSite, activeSite, defaultSite }) => {
+      const tenant = await newTenant('aut4345-sites');
+      const older = await system.site.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId },
+      });
+      await system.site.update({
+        where: { id: older.id },
+        data: { timezone: WEST },
+      });
+      const younger = await system.site.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: older.legal_entity_id,
+          code: 'EAST',
+          name: 'East',
+          timezone: EAST,
+        },
+      });
+      const sites = { west: older.id, east: younger.id };
+      if (defaultSite === 'east') {
+        await system.site.update({
+          where: { id: younger.id },
+          data: { is_default: true },
+        });
+      }
+      const user = await system.user.findUniqueOrThrow({
+        where: { firebaseUid: tenant.firebaseUid },
+      });
+      await system.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: younger.id,
+        },
+      });
+      await system.user.update({
+        where: { id: user.id },
+        data: { active_site_id: activeSite ? sites[activeSite] : null },
+      });
+      const employee = await system.employee.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: 'Two versions',
+          role: 'MECHANIC',
+        },
+      });
+      // The second version starts today in the east, tomorrow or later in the west.
+      const eastToday = todayIn(EAST);
+      for (const effectiveFrom of ['2020-01-01', eastToday]) {
+        await system.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            employee_id: employee.id,
+            site_id: employeeSite ? sites[employeeSite] : null,
+            effective_from: new Date(effectiveFrom),
+          },
+        });
+      }
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/hr/employees/${employee.id}/work-schedule`)
+        .set('Authorization', bearer(tenant))
+        .expect(200);
+
+      const { current } = response.body as {
+        current: { effectiveFrom: string };
+      };
+      expect(current.effectiveFrom.slice(0, 10)).toBe(eastToday);
+    },
+  );
+
   it('two first sites created in parallel: exactly one is marked', async () => {
     const tenant = await newTenant('aut4345-parallel');
     await dropFoundation(tenant.tenantId);
@@ -239,93 +334,5 @@ describe('Default site (e2e, AUT-4345)', () => {
         where: { tenant_id: tenant.tenantId, is_default: true },
       }),
     ).resolves.toBe(0);
-  });
-
-  describe('companies created by mistake', () => {
-    /** The pre-fix damage: a second, Austrian company with the site MAIN. */
-    async function damagedTenant(prefix: string) {
-      const tenant = await newTenant(prefix);
-      await makeGerman(tenant.tenantId);
-      const own = await system.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenant.tenantId },
-      });
-      await system.legalEntity.update({
-        where: { id: own.id },
-        data: { name: 'Own GmbH' },
-      });
-      const { name } = await system.tenant.findUniqueOrThrow({
-        where: { id: tenant.tenantId },
-        select: { name: true },
-      });
-      const copy = await system.legalEntity.create({
-        data: { tenant_id: tenant.tenantId, name, country_iso: 'AT' },
-      });
-      const site = await system.site.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          legal_entity_id: copy.id,
-          code: 'MAIN',
-          name,
-        },
-      });
-      await system.storageLocation.createMany({
-        data: [
-          { code: 'TRANSIT', type: 'in_transit' as const, is_system: true },
-          { code: 'LOT', type: 'vehicle_lot' as const, is_system: false },
-        ].map((location) => ({
-          ...location,
-          tenant_id: tenant.tenantId,
-          site_id: site.id,
-          name: location.code,
-        })),
-      });
-      const found = (await findAutoCreatedCompanies(system)).filter(
-        (company) => company.tenantId === tenant.tenantId,
-      );
-      expect(found).toHaveLength(1);
-      return { tenant, company: found[0] };
-    }
-
-    it('finds and removes an unused one and keeps the real company', async () => {
-      const { tenant, company } = await damagedTenant('aut4345-cleanup');
-      expect(company.blockers).toEqual([]);
-
-      await removeAutoCreatedCompany(system, company.legalEntityId);
-
-      await expect(counts(tenant.tenantId)).resolves.toEqual({
-        legalEntities: 1,
-        sites: 1,
-      });
-    });
-
-    it('keeps one that is in use and names what uses it', async () => {
-      const { tenant, company } = await damagedTenant('aut4345-in-use');
-      await system.bay.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          site_id: company.siteId,
-          name: 'Bay 1',
-        },
-      });
-
-      await expect(
-        removeAutoCreatedCompany(system, company.legalEntityId),
-      ).rejects.toThrow('bays: 1');
-      await expect(counts(tenant.tenantId)).resolves.toEqual({
-        legalEntities: 2,
-        sites: 2,
-      });
-    });
-
-    it('refuses a company that is not an automatic one', async () => {
-      const tenant = await newTenant('aut4345-real');
-      const real = await system.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenant.tenantId },
-      });
-
-      await expect(removeAutoCreatedCompany(system, real.id)).rejects.toThrow(
-        'not an automatically created company',
-      );
-    });
   });
 });

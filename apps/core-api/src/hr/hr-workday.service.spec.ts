@@ -433,7 +433,7 @@ describe('HrWorkdayService', () => {
   });
 
   describe('loadTenantCalendar', () => {
-    it('loads MAIN site settings and holidays from DB without SiteContextService', async () => {
+    it('loads default site settings and holidays from DB without SiteContextService', async () => {
       const wienHours = createOpeningHours();
       mockSettingsService.readSettings.mockResolvedValue({
         id: 's1',
