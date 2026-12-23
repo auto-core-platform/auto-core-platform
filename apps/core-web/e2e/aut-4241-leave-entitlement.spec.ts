@@ -82,7 +82,7 @@ for (const width of [375, 1280]) {
     await mockDetail(page, mock)
     const sheet = await openLeaveSection(page, width)
 
-    await expect(sheet.getByLabel('Dienstzeit für Urlaub ab')).toHaveValue('2001-03-01')
+    await expect(sheet.getByLabel('Dienstzeit für Urlaub ab')).toHaveValue('01.03.2001')
     const raise = sheet.getByRole('button', { name: 'Anspruch auf 30 Tage erhöhen' })
     await raise.scrollIntoViewIfNeeded()
     expect((await raise.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -118,10 +118,10 @@ test('AUT-4241: WHEN an earlier service date is saved THEN it is sent for this e
   const sheet = await openLeaveSection(page, 375)
 
   const field = sheet.getByLabel('Dienstzeit für Urlaub ab')
-  await field.fill('1999-05-01')
+  await field.fill('01.05.1999')
   await sheet.getByRole('button', { name: 'Dienstzeit speichern' }).click()
   await expect(sheet.getByRole('button', { name: 'Dienstzeit speichern' })).toHaveCount(0)
-  await expect(field).toHaveValue('1999-05-01')
+  await expect(field).toHaveValue('01.05.1999')
   expect(mock.writes).toEqual([{ leaveServiceFrom: '1999-05-01' }])
   await field.scrollIntoViewIfNeeded()
   await attach(page, testInfo, 'hr-leave-service-date-saved-de-375')

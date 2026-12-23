@@ -41,10 +41,13 @@ describe('EmployeeLeaveServiceSection', () => {
     update.mockResolvedValue({})
     const onDirtyChange = vi.fn()
     render(<EmployeeLeaveServiceSection employee={employee} onDirtyChange={onDirtyChange} />)
-    expect(dateField()).toHaveValue('2020-03-01')
+    expect(dateField()).toHaveValue('01.03.2020')
     expect(screen.queryByRole('button', { name: 'Dienstzeit speichern' })).not.toBeInTheDocument()
 
-    fireEvent.change(dateField(), { target: { value: '1999-05-01' } })
+    fireEvent.change(dateField(), { target: { value: '31.02.' } })
+    expect(screen.queryByRole('button', { name: 'Dienstzeit speichern' })).not.toBeInTheDocument()
+
+    fireEvent.change(dateField(), { target: { value: '01.05.1999' } })
     expect(onDirtyChange).toHaveBeenLastCalledWith(true)
     fireEvent.click(screen.getByRole('button', { name: 'Dienstzeit speichern' }))
 

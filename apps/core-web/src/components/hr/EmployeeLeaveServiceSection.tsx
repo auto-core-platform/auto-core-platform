@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { type Employee, useUpdateEmployee } from '@/api/employees'
 import { usePatchLeaveBalance } from '@/api/hr'
+import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createHrEmployeeLeaveActions } from '@/features/actions/hr-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -73,6 +73,7 @@ function LeaveServiceControls({ employee, onDirtyChange }: Props) {
   const { t } = useTranslation('hr')
   const access = useAccess()
   const controls = useLeaveServiceControls(employee, onDirtyChange)
+  const [invalidDate, setInvalidDate] = React.useState(false)
   const actions = React.useMemo(() => createHrEmployeeLeaveActions(t), [t])
   const definitions = React.useMemo(() => [actions.raise, actions.saveServiceDate], [actions])
   usePublishPageActions(definitions, controls.record, controls.context, access)
@@ -82,14 +83,16 @@ function LeaveServiceControls({ employee, onDirtyChange }: Props) {
     <div className='space-y-2'>
       <Label htmlFor='employee-leave-service-from'>{t('employees.detailSheet.serviceFrom')}</Label>
       <div className='flex flex-wrap items-center gap-2'>
-        <Input
-          id='employee-leave-service-from'
-          type='date'
-          className='h-11 w-full sm:w-48'
-          value={controls.value}
-          onChange={(event) => controls.setDraft(event.target.value)}
-        />
-        {controls.dirty ? <RegistryActionButton action={actions.saveServiceDate} {...buttonProps} /> : null}
+        <div className='w-full sm:w-56'>
+          <DateField
+            id='employee-leave-service-from'
+            className='h-11'
+            value={controls.value}
+            onChange={controls.setDraft}
+            onInvalidChange={setInvalidDate}
+          />
+        </div>
+        {controls.dirty && !invalidDate ? <RegistryActionButton action={actions.saveServiceDate} {...buttonProps} /> : null}
       </div>
       {controls.raiseDays !== null ? (
         <div className='flex flex-wrap items-center gap-2' data-testid='employee-leave-raise'>
