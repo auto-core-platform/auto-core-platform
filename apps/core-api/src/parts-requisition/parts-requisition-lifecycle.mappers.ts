@@ -184,6 +184,7 @@ export function toShortageResponse(
       orderNumber: order.orderNumber,
       quantity: order.quantity.toString(),
     })),
+    suggestedVendorIds: coverage.vendorIds,
     catalogItemBrandId: line.catalog_item?.brand_id ?? null,
     catalogItemBrandName: line.catalog_item?.brand?.name ?? null,
     catalogItemUnit: line.catalog_item?.unit ?? null,
