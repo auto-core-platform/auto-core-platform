@@ -84,9 +84,12 @@ for (const width of [375, 1280] as const) {
       const confirm = dialog.getByRole('button', { name: unlock.confirm, exact: true });
       await expect(confirm).toBeDisabled();
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(unlock.needReason);
-      const box = (await dialog.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // Inside the viewport, read in a retry: the dialog may still be animating in.
+      await expect(async () => {
+        const box = (await dialog.boundingBox())!;
+        expect(Math.round(box.x)).toBeGreaterThanOrEqual(0);
+        expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(width);
+      }).toPass();
       await testInfo.attach(`period-unlock-dialog-export-warning-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
