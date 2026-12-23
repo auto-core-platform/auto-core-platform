@@ -271,12 +271,9 @@ function InvoiceSettlementActionsBody({
   showReconcile,
   showCancel,
 }: InvoiceSettlementActionsBodyProps) {
-  const blocker = useInvoiceSettlement(invoiceId).data?.fiscalisationBlocker
-  const showForm = showRecord && !blocker
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {showRecord && blocker ? <SettlementBlockedNotice blocker={blocker} /> : null}
-      {showForm ? (
+      {showRecord ? (
         <div className="flex flex-wrap items-end justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
           <AmountField form={form} />
           {needsExternalReceipt ? (
@@ -291,7 +288,7 @@ function InvoiceSettlementActionsBody({
         </div>
       ) : null}
       <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
-        {showForm ? (
+        {showRecord ? (
           <RecordControls
             invoiceId={invoiceId}
             access={access}
@@ -307,6 +304,18 @@ function InvoiceSettlementActionsBody({
         ) : null}
         {showCancel && signedNormal ? <CancelReceiptButton invoiceId={invoiceId} access={access} receiptId={signedNormal.id} /> : null}
       </div>
+    </div>
+  )
+}
+
+/** AUT-4344: where ACP's own register cannot take the invoice, say so instead of showing the form. */
+function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
+  const blocker = useInvoiceSettlement(props.invoiceId).data?.fiscalisationBlocker
+  const blocked = props.showRecord ? blocker : null
+  return (
+    <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
+      {blocked ? <SettlementBlockedNotice blocker={blocked} /> : null}
+      <InvoiceSettlementActionsBody {...props} showRecord={props.showRecord && !blocked} />
     </div>
   )
 }
@@ -361,7 +370,7 @@ function InvoiceSettlementActionsLoaded({
   }
 
   return (
-    <InvoiceSettlementActionsBody
+    <FiscalisationGate
       invoiceId={invoiceId}
       access={access}
       needsExternalReceipt={needsExternalReceipt}
