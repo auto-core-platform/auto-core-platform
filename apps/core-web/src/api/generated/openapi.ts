@@ -8347,8 +8347,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN) */
+        /** Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN) */
         post: operations["StockTransferController_returnTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stock-transfers/{id}/accept-return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept returned stock into a bin or the blocked location (from-site membership) */
+        post: operations["StockTransferController_acceptReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11320,7 +11337,7 @@ export interface components {
             name: string;
             code: string;
             /** @enum {string} */
-            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
+            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit" | "blocked";
             parent_id?: string | null;
         };
         LocationCountsDto: {
@@ -11334,7 +11351,7 @@ export interface components {
             name: string;
             code: string;
             /** @enum {string} */
-            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
+            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit" | "blocked";
             parent_id?: string | null;
             is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
@@ -11350,7 +11367,7 @@ export interface components {
             name: string;
             code: string;
             /** @enum {string} */
-            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
+            type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit" | "blocked";
             parent_id?: string | null;
             is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
@@ -22531,6 +22548,11 @@ export interface components {
             receivedQty: string;
             /** @example 0.000 */
             returnedQty: string;
+            /** @description Announced return not yet accepted by the source site */
+            returningQty: string;
+            /** @description Part of returnedQty held in the blocked location */
+            blockedQty: string;
+            wrongItemNote: string | null;
             sourceLocationId: string | null;
             destLocationId: string | null;
             /** @example QA-BIN-MAIN-01 */
@@ -22603,7 +22625,7 @@ export interface components {
         StockTransferHistoryEventDto: {
             id: string;
             /** @enum {string} */
-            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURNED";
+            kind: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "SHIPPED" | "RECEIVED" | "RETURN_ANNOUNCED" | "RETURN_BLOCKED" | "RETURNED";
             /**
              * Format: date-time
              * @description null for steps from before step times were recorded
@@ -22678,6 +22700,8 @@ export interface components {
         ReturnStockTransferLineDto: {
             id: string;
             returnQty: number;
+            /** @description WRONG_DELIVERY: part number or free text of the part found instead */
+            wrongItemNote?: string;
         };
         ReturnStockTransferDto: {
             expectedVersion: number;
@@ -22685,6 +22709,19 @@ export interface components {
             /** @enum {string} */
             reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
+        };
+        AcceptReturnStockTransferLineDto: {
+            id: string;
+            acceptQty: number;
+            /** @enum {string} */
+            disposition: "RESTOCK" | "BLOCKED";
+            /** @description Bin on the source site; required for RESTOCK */
+            locationId?: string;
+        };
+        AcceptReturnStockTransferDto: {
+            expectedVersion: number;
+            idempotencyKey: string;
+            lines: components["schemas"]["AcceptReturnStockTransferLineDto"][];
         };
         /** @enum {string} */
         InventoryCountStatus: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
@@ -42107,6 +42144,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReturnStockTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    StockTransferController_acceptReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptReturnStockTransferDto"];
             };
         };
         responses: {

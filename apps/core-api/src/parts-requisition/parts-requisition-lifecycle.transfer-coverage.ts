@@ -1,5 +1,6 @@
-import { LocationType, Prisma, StockTransferStatus } from '@prisma/client';
+import { Prisma, StockTransferStatus } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
+import { NON_SELLABLE_LOCATION_TYPES } from '../inventory/non-sellable-location-types.js';
 import { ZERO } from './parts-requisition-lifecycle.types.js';
 
 /** Requested up to shipped: the part is expected but not yet received. */
@@ -75,7 +76,7 @@ async function loadOtherSiteStock(
       site_id: { in: sites.map((site) => site.id) },
       catalog_item_id: { in: scope.itemIds },
       location: {
-        type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+        type: { notIn: [...NON_SELLABLE_LOCATION_TYPES] },
       },
     },
     select: {
@@ -125,6 +126,7 @@ type OpenTransferLine = {
   shipped_qty: Prisma.Decimal;
   received_qty: Prisma.Decimal;
   returned_qty: Prisma.Decimal;
+  returning_qty: Prisma.Decimal;
 };
 
 /** What is still expected from one transfer line in its current step. */
@@ -134,7 +136,11 @@ function expectedQuantity(
 ): Prisma.Decimal {
   if (status === StockTransferStatus.REQUESTED) return line.requested_qty;
   if (status === StockTransferStatus.APPROVED) return line.approved_qty;
-  return line.shipped_qty.sub(line.received_qty).sub(line.returned_qty);
+  // AUT-3543: goods on the way back are no longer expected here.
+  return line.shipped_qty
+    .sub(line.received_qty)
+    .sub(line.returned_qty)
+    .sub(line.returning_qty);
 }
 
 function addTransfer(
@@ -172,6 +178,7 @@ async function loadOpenTransfers(
       shipped_qty: true,
       received_qty: true,
       returned_qty: true,
+      returning_qty: true,
       transfer: {
         select: {
           id: true,

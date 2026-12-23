@@ -669,6 +669,12 @@ export const CANONICAL_EN_MESSAGES = {
     '{{sku}}: only {{outstanding}} pcs still outstanding.',
   STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
     '{{sku}}: only {{outstanding}} pcs can still be returned.',
+  STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING:
+    '{{sku}}: only {{outstanding}} pcs are on the way back.',
+  STOCK_TRANSFER_ACCEPT_BIN_REQUIRED:
+    '{{sku}}: choose a bin for the returned goods.',
+  STOCK_TRANSFER_DAMAGED_MUST_BLOCK:
+    '{{sku}}: damaged goods can only be blocked.',
   STOCK_TRANSFER_SOURCE_BIN_INVALID:
     'The source bin is not an active bin at the sending site.',
   STOCK_TRANSFER_BIN_WRONG_SITE:
