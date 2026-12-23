@@ -1,96 +1,123 @@
-import { useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { updateWorkshopCheckInDraft, type useWorkshopCheckIn } from '@/api/workshop-check-in'
+import { RequestTimeoutError } from '@/api/request-timeout'
+import { fetchWorkshopCheckInRecord, workshopCheckInKeys, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { buildUpdatePayload, draftFromCheckIn, withoutMedia, type CheckInDraftSnapshot } from './check-in-draft'
+import { draftFromCheckIn, type CheckInDraftSnapshot } from './check-in-draft'
 import { describeWorkshopCheckInError } from './check-in-errors'
 import type { useCheckInOffline } from './useCheckInOffline'
 
+/** Longest wait for the server version while the dialog holds the page. */
+export const CONFLICT_LOAD_LIMIT_MS = 10_000
+
 type Props = {
-  open: boolean
+  /** The conflict to answer; every new conflict has a new id. */
+  conflictId: number | null
   completedRemotely: boolean
   orderId: string
+  /** The server revision this page knows. */
+  knownRevision: number
   localDraftRef: MutableRefObject<CheckInDraftSnapshot | null>
-  checkInQuery: Pick<ReturnType<typeof useWorkshopCheckIn>, 'refetch'>
   replaceDraft: (draft: CheckInDraftSnapshot, revision: number) => void
   restoreLocalDraft: (draft: CheckInDraftSnapshot, baseRevision: number) => void
-  offline: Pick<ReturnType<typeof useCheckInOffline>, 'discardLocalDraft' | 'markDraftSynced' | 'pendingPhotoIds'>
-  onClose: () => void
+  /** The conflict stays unsolved: the shown draft must not be replaced or sent over the foreign change. */
+  keepDraftUnsent: () => void
+  offline: Pick<ReturnType<typeof useCheckInOffline>, 'discardLocalDraft'>
+  /** Closes this conflict only, not one that came up meanwhile. */
+  onClose: (conflictId: number) => void
 }
 
+/** Rejects when the browser goes offline or the limit is over; a later answer is ignored. */
+function answerWhileOnline<T>(load: () => Promise<T>): Promise<T> {
+  if (!navigator.onLine) return Promise.reject(new RequestTimeoutError())
+  return new Promise<T>((resolve, reject) => {
+    const giveUp = () => reject(new RequestTimeoutError())
+    const timer = setTimeout(giveUp, CONFLICT_LOAD_LIMIT_MS)
+    window.addEventListener('offline', giveUp)
+    void load()
+      .then(resolve, reject)
+      .finally(() => {
+        clearTimeout(timer)
+        window.removeEventListener('offline', giveUp)
+      })
+  })
+}
+
+/**
+ * The dialog stays until the draft is replaced: whatever is typed before that would be lost without a word.
+ * Without an answer it lets the page go, and from then on nothing replaces the draft.
+ */
 export function CheckInConflictDialogHost({
-  open,
+  conflictId,
   completedRemotely,
   orderId,
+  knownRevision,
   localDraftRef,
-  checkInQuery,
   replaceDraft,
   restoreLocalDraft,
+  keepDraftUnsent,
   offline,
   onClose,
 }: Props) {
-  const [resolving, setResolving] = useState(false)
+  const queryClient = useQueryClient()
+  const [resolvingId, setResolvingId] = useState<number | null>(null)
+  const openIdRef = useRef(conflictId)
+  useEffect(() => {
+    openIdRef.current = conflictId
+  }, [conflictId])
 
-  const showServerVersion = async () => {
-    localDraftRef.current = null
-    const fresh = await checkInQuery.refetch()
-    if (fresh.data) {
-      replaceDraft(draftFromCheckIn(fresh.data), fresh.data.revision)
-    }
+  /** The current server version; null when a newer conflict replaced this one. */
+  const loadServerVersion = async (id: number): Promise<WorkshopCheckIn | null> => {
+    const record = await answerWhileOnline(() => fetchWorkshopCheckInRecord(orderId))
+    if (!record) throw new Error('check_in_missing')
+    const queryKey = workshopCheckInKeys.record(orderId)
+    await queryClient.cancelQueries({ queryKey })
+    if (openIdRef.current !== id) return null
+    queryClient.setQueryData(queryKey, record)
+    replaceDraft(draftFromCheckIn(record), record.revision)
+    return record
   }
 
-  const keepServer = async () => {
-    await showServerVersion()
-    await offline.discardLocalDraft()
-  }
-
-  const discardLocal = async () => {
-    await offline.discardLocalDraft()
-    await showServerVersion()
-  }
-
-  const reapplyLocal = async () => {
-    const snapshot = localDraftRef.current
-    const fresh = await checkInQuery.refetch()
-    if (!snapshot || !fresh.data) return
-    // Links to photos still queued would be refused; they follow after the upload.
-    const sent = withoutMedia(snapshot, await offline.pendingPhotoIds())
-    const updated = await updateWorkshopCheckInDraft(orderId, {
-      ...buildUpdatePayload(fresh.data.revision, sent),
-    })
-    replaceDraft(draftFromCheckIn(updated), updated.revision)
-    localDraftRef.current = null
-    if (sent === snapshot) await offline.markDraftSynced(snapshot)
-    else restoreLocalDraft(snapshot, updated.revision)
-    await checkInQuery.refetch()
-  }
-
-  /**
-   * The dialog stays until the draft is replaced: whatever is typed before that would be lost without a word.
-   * Offline the server version only comes with the network, so the page is not held back for it.
-   */
-  const holdPageDuring = async (resolve: () => Promise<void>) => {
-    const holdPage = navigator.onLine
-    if (!holdPage) onClose()
-    setResolving(true)
+  const takeServerVersion = async (id: number) => {
     try {
-      await resolve()
+      const record = await loadServerVersion(id)
+      if (!record) return
+      localDraftRef.current = null
+      await offline.discardLocalDraft()
     } catch (error: unknown) {
+      if (openIdRef.current === id) keepDraftUnsent()
       toast.error(describeWorkshopCheckInError(error))
-    } finally {
-      setResolving(false)
-      if (holdPage) onClose()
     }
+  }
+
+  /** The autosave sends the draft: it knows queued photos, lost answers and a further conflict. */
+  const reapplyLocal = async (id: number) => {
+    const snapshot = localDraftRef.current
+    if (!snapshot) return
+    const base = await loadServerVersion(id).then(
+      (record) => record?.revision,
+      () => knownRevision,
+    )
+    if (base !== undefined && openIdRef.current === id) restoreLocalDraft(snapshot, base)
+  }
+
+  const answer = async (resolve: (id: number) => Promise<void>) => {
+    if (conflictId === null) return
+    setResolvingId(conflictId)
+    await resolve(conflictId)
+    setResolvingId((current) => (current === conflictId ? null : current))
+    onClose(conflictId)
   }
 
   return (
     <CheckInConflictDialog
-      open={open}
+      open={conflictId !== null}
       completedRemotely={completedRemotely}
-      resolving={resolving}
-      onKeepServer={() => void holdPageDuring(keepServer)}
-      onReapplyLocal={() => void holdPageDuring(reapplyLocal)}
-      onDiscardLocal={() => void holdPageDuring(discardLocal)}
+      resolving={conflictId !== null && resolvingId === conflictId}
+      onKeepServer={() => void answer(takeServerVersion)}
+      onReapplyLocal={() => void answer(reapplyLocal)}
+      onDiscardLocal={() => void answer(takeServerVersion)}
     />
   )
 }

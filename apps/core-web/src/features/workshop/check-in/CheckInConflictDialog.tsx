@@ -47,15 +47,15 @@ export function CheckInConflictDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           {completedRemotely ? (
-            <AlertDialogAction className="min-h-11" disabled={resolving} onClick={onDiscardLocal}>
+            <AlertDialogAction className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onDiscardLocal}>
               {t('checkIn.offline.conflict.discardLocal')}
             </AlertDialogAction>
           ) : (
             <>
-              <AlertDialogCancel className="min-h-11" disabled={resolving} onClick={onKeepServer}>
+              <AlertDialogCancel className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onKeepServer}>
                 {t('checkIn.offline.conflict.keepServer')}
               </AlertDialogCancel>
-              <AlertDialogAction className="min-h-11" disabled={resolving} onClick={onReapplyLocal}>
+              <AlertDialogAction className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onReapplyLocal}>
                 {t('checkIn.offline.conflict.reapplyLocal')}
               </AlertDialogAction>
             </>

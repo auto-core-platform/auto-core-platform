@@ -253,12 +253,18 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
-  const [conflictOpen, setConflictOpen] = useState(false)
+  const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
+  const [conflictId, setConflictId] = useState<number | null>(null)
+  const lastConflictIdRef = useRef(0)
+  const openConflict = useCallback((completedRemotely: boolean) => {
+    lastConflictIdRef.current += 1
+    setConflictCompletedRemotely(completedRemotely)
+    setConflictId(lastConflictIdRef.current)
+  }, [])
   const [sendTurn] = useState(createCheckInSendTurn)
   const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
   const [odometerPending, setOdometerPending] = useState(false)
-  const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -339,10 +345,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     const result = await refetchCheckInRef.current()
     const fresh = result.data ?? null
     localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(fresh?.status === 'COMPLETED')
-    setConflictOpen(true)
+    openConflict(fresh?.status === 'COMPLETED')
     return fresh
-  }, [])
+  }, [openConflict])
 
   const onHydrateConflict = useCallback(
     (conflict: {
@@ -351,10 +356,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       serverRevision: number
     }) => {
       localDraftRef.current = conflict.draft
-      setConflictCompletedRemotely(checkInQuery.data?.status === 'COMPLETED')
-      setConflictOpen(true)
+      openConflict(checkInQuery.data?.status === 'COMPLETED')
     },
-    [checkInQuery.data?.status],
+    [checkInQuery.data?.status, openConflict],
   )
 
   const pendingMediaIds = useCallback(async () => (await offlineRef.current?.pendingPhotoIds()) ?? [], [])
@@ -364,6 +368,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sendUnsent,
     replaceDraft,
     restoreLocalDraft,
+    keepDraftUnsent,
     patchDraft,
     patchCondition,
     saveStatus,
@@ -412,9 +417,8 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
   const onUploadConflict = useCallback(() => {
     localDraftRef.current = latestDraftRef.current
-    setConflictCompletedRemotely(false)
-    setConflictOpen(true)
-  }, [])
+    openConflict(false)
+  }, [openConflict])
 
   const onPhotoRejected = useCallback(() => {
     toast.error(t('checkIn.media.rejected', { count: 1 }))
@@ -883,15 +887,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         </footer>
 
         <CheckInConflictDialogHost
-          open={conflictOpen}
+          conflictId={conflictId}
           completedRemotely={conflictCompletedRemotely}
           orderId={orderId}
+          knownRevision={checkInQuery.data?.revision ?? 1}
           localDraftRef={localDraftRef}
-          checkInQuery={checkInQuery}
           replaceDraft={replaceDraft}
           restoreLocalDraft={restoreLocalDraft}
+          keepDraftUnsent={keepDraftUnsent}
           offline={offline}
-          onClose={() => setConflictOpen(false)}
+          onClose={(id) => setConflictId((current) => (current === id ? null : current))}
         />
       </div>
     </CheckInChecklistContext>

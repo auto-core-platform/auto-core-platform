@@ -17,7 +17,10 @@ const facts = (salePrice: number) => buildVehicleSaleDraftFacts({
   buyerIsConsumer: true, shorteningNegotiated: false, warrantyNote: '', garantieMonths: null, garantieTerms: '',
 })
 
-beforeEach(() => vi.useFakeTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  updateSale.mockReset()
+})
 afterEach(() => vi.useRealTimers())
 
 it('sends a price once when the page re-renders while its save is running', async () => {
@@ -36,4 +39,48 @@ it('sends a price once when the page re-renders while its save is running', asyn
   await act(async () => finish())
   await act(() => vi.advanceTimersByTimeAsync(2_000))
   expect(updateSale).toHaveBeenCalledTimes(1)
+})
+
+/** The page with a stored price of 90; `answers` settles the saves in the order they were sent. */
+function openSale() {
+  const answers: Array<{ resolve: () => void; reject: (error: Error) => void }> = []
+  updateSale.mockImplementation(() => new Promise<void>((resolve, reject) => { answers.push({ resolve, reject }) }))
+  const onCreated = vi.fn()
+  const stored = { ...existing, sale_price: 90 } as VehicleSale
+  const { result, rerender } = renderHook(
+    (props: { facts: ReturnType<typeof facts> }) =>
+      useVehicleSaleAutosave({ routeSaleId: 'sale-1', existing: stored, enabled: true, onCreated, ...props }),
+    { initialProps: { facts: facts(90) }, wrapper: MemoryRouter },
+  )
+  const type = async (price: number) => {
+    rerender({ facts: facts(price) })
+    await act(() => vi.advanceTimersByTimeAsync(750))
+  }
+  return { result, type, answers, sent: () => updateSale.mock.calls.map(([input]) => input.data.sale_price) }
+}
+
+it('sends a price again when the save in between got no answer: the server may hold that one', async () => {
+  const { result, type, answers, sent } = openSale()
+  await type(100)
+  await type(200)
+  await type(100)
+  await act(async () => answers[0].resolve())
+  await act(async () => answers[1].reject(new TypeError('Failed to fetch')))
+  expect(sent()).toEqual([100, 200, 100])
+
+  await act(async () => answers[2].resolve())
+  expect(result.current.hasPendingSave()).toBe(false)
+})
+
+it('sends the last saved price again when the user returns to it after a lost answer', async () => {
+  const { result, type, answers, sent } = openSale()
+  await type(100)
+  await act(async () => answers[0].resolve())
+  await type(200)
+  await act(async () => answers[1].reject(new TypeError('Failed to fetch')))
+  await type(100)
+  expect(sent()).toEqual([100, 200, 100])
+
+  await act(async () => answers[2].resolve())
+  expect(result.current.hasPendingSave()).toBe(false)
 })

@@ -397,15 +397,29 @@ export function useCheckInDraftAutosave({
       lastSavedRef.current = snapshot
       unsentRef.current = null
       unansweredRef.current = []
+      hydrateFromServerRef.current = false
       setDraft(snapshot)
     },
     [],
   )
 
+  /**
+   * A conflict nobody could solve yet (no answer from the server): a late record must not replace the draft, and an
+   * unsaved one is sent again from its old revision, so the server reports the conflict again.
+   */
+  const keepDraftUnsent = useCallback(() => {
+    hydrateFromServerRef.current = false
+    const shown = draftRef.current
+    if (shown && lastSavedRef.current && !snapshotsEqual(lastSavedRef.current, shown)) {
+      unsentRef.current ??= { baseRevision: revisionRef.current }
+    }
+  }, [])
+
   /** A draft stored on the device that the server lacks: keep it unsent and send it (AUT-3901). */
   const restoreLocalDraft = useCallback(
     (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
       unsentRef.current = { baseRevision }
+      hydrateFromServerRef.current = false
       setDraft(snapshot)
       void triggerAutoSave(snapshot, { immediate: true })
     },
@@ -417,6 +431,7 @@ export function useCheckInDraftAutosave({
     setDraft,
     replaceDraft,
     restoreLocalDraft,
+    keepDraftUnsent,
     patchDraft,
     patchCondition,
     saveStatus,
