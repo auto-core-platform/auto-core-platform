@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockFinanceSettings, createMockWorkshopOrder } from './utils/mock-factories'
@@ -209,7 +209,7 @@ for (const width of [375, 1280]) {
 
       await panel.getByRole('button', { name: billing.switchTo.replace('{{payer}}', bearer.WARRANTY) }).click()
       await expect(panel).toContainText(billing.matches)
-      expect(state.patches).toEqual([{ costBearer: 'WARRANTY', warrantyClaimId: CLAIM_ID }])
+      await expect.poll(() => state.patches).toEqual([{ costBearer: 'WARRANTY', warrantyClaimId: CLAIM_ID }])
       await attach(page, testInfo, `aut-4204-approved-switched-de-${width}`)
 
       await openCheckout(page, W.checkout.primaryAction)
@@ -240,7 +240,7 @@ for (const width of [375, 1280]) {
 
       await panel.getByRole('button', { name: bearer.CUSTOMER, exact: true }).click()
       await expect(panel.getByRole('button', { name: bearer.CUSTOMER, exact: true })).toHaveAttribute('aria-pressed', 'true')
-      expect(state.patches).toEqual([{ costBearer: 'CUSTOMER' }])
+      await expect.poll(() => state.patches).toEqual([{ costBearer: 'CUSTOMER' }])
 
       await openCheckout(page, W.checkout.primaryAction)
       const create = page.getByRole('button', { name: W.checkoutSummary.createDraft, exact: true })
