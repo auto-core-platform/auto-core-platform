@@ -22,12 +22,12 @@ const rows = Array.from({ length: 50 }, (_, index) => {
   })
 })
 
-const suggestions = (count: number) =>
+const suggestions = (count: number, amount = '149.50') =>
   Array.from({ length: count }, (_, index) =>
-    bankSuggestion(`inv-${index + 1}`, `RE-2026-000${index + 1}`, '149.50', 90 - index),
+    bankSuggestion(`inv-${index + 1}`, `RE-2026-000${index + 1}`, amount, 90 - index),
   )
 
-async function openDesktop(page: Page, { suggestionCount = 1, listRows = rows } = {}) {
+async function openDesktop(page: Page, { suggestionCount = 1, listRows = rows, amount = '149.50' } = {}) {
   await page.addInitScript(() => {
     window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
   })
@@ -36,7 +36,7 @@ async function openDesktop(page: Page, { suggestionCount = 1, listRows = rows } 
   await page.route(/\/api\/bank-reconciliation\/transactions\/[^/]+\/suggestions$/, (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ data: suggestions(suggestionCount), referencedInvoices: [], recordedTransfers: [] }),
+      body: JSON.stringify({ data: suggestions(suggestionCount, amount), referencedInvoices: [], recordedTransfers: [] }),
     }),
   )
   await page.goto('/finance/bank-reconciliation')
@@ -107,6 +107,63 @@ test.describe('Bank reconciliation desktop workspace (AUT-2919)', () => {
     await row(page, 'tx-02').click()
     await expect.poll(() => detail(page).evaluate((el) => el.scrollTop)).toBe(0)
     expect(problems).toEqual([])
+  })
+
+  for (const [suggestionCount, state] of [
+    [1, 'short'],
+    [3, 'pinned'],
+  ] as const) {
+    test(`the undo toast stays clear of the next row's confirm button (${state} detail)`, async ({ page }, testInfo) => {
+      const problems = watchBankErrors(page)
+      // The amount of the first row, so it can be confirmed.
+      await openDesktop(page, { suggestionCount, amount: '100.50' })
+      await confirmButton(page).click()
+      await expect(row(page, 'tx-02')).toHaveAttribute('aria-selected', 'true')
+      await expect(suggestionCard(page, 0)).toBeVisible()
+      const toast = page.locator('[data-sonner-toast]')
+      await expect(toast).toHaveAttribute('data-mounted', 'true')
+      await toast.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
+      await expect(async () => {
+        const toastBox = await toast.boundingBox()
+        const buttonBox = await confirmButton(page).boundingBox()
+        expect(toastBox).not.toBeNull()
+        expect(buttonBox).not.toBeNull()
+        expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeLessThanOrEqual(buttonBox?.y ?? 0)
+      }).toPass()
+      await shot(page, testInfo, `bank-desktop-toast-${state}-de-1440`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('a partly matched transaction keeps confirm below undo, at the bottom edge', async ({ page }, testInfo) => {
+    const partial = bankTransaction({
+      id: 'tx-part',
+      status: 'MATCHED',
+      version: 2,
+      amount: '251.40',
+      allocated_amount: '204.00',
+      unallocated_amount: '47.40',
+      latest_allocation_amount: '204.00',
+      latest_allocation_invoice_number: 'RE-2026-0006',
+      allocations: [],
+    })
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+    })
+    await mockBankReconciliationApis(page, { transaction: partial, suggestions: suggestions(1, '47.40') })
+    await page.goto('/finance/bank-reconciliation')
+    await page.getByRole('tab', { name: t.filters.matched }).click()
+    const undo = detail(page).locator('[data-action-id="bankTransaction.undo"]')
+    await expect(confirmButton(page)).toBeInViewport({ ratio: 1 })
+    // At the end of the content both action rows are in their natural order, whether or not it overflows.
+    await detail(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(async () => {
+      const confirmBox = await confirmButton(page).boundingBox()
+      const undoBox = await undo.boundingBox()
+      expect((undoBox?.y ?? 999) + (undoBox?.height ?? 0)).toBeLessThanOrEqual(confirmBox?.y ?? 0)
+      expect(confirmBox?.y ?? 0).toBeGreaterThan(764)
+    }).toPass()
+    await shot(page, testInfo, 'bank-desktop-partial-actions-de-1440')
   })
 
   test('arrow keys keep the selected row visible in the list', async ({ page }, testInfo) => {

@@ -96,13 +96,18 @@ export function BankDetailColumn({
   useEffect(() => {
     const column = ref.current
     const card = column?.querySelector<HTMLElement>(`[data-suggestion-index="${suggestionIndex}"]`)
-    if (!column || !card || suggestionIndex === 0) return
+    // Index 0 on an unscrolled detail is the reset for a new transaction: keep the amount at the top.
+    if (!column || !card || (suggestionIndex === 0 && column.scrollTop === 0)) return
     const actions = column.querySelector<HTMLElement>('[data-detail-actions]')
     revealWithin(column, card, actions?.offsetHeight ?? 0)
   }, [suggestionIndex])
 
   return (
-    <div ref={ref} data-testid="bank-detail-column" className="min-w-0 lg:col-span-7 lg:min-h-0 lg:overflow-y-auto">
+    <div
+      ref={ref}
+      data-testid="bank-detail-column"
+      className="min-w-0 lg:col-span-7 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:scroll-pb-24"
+    >
       {children}
     </div>
   )

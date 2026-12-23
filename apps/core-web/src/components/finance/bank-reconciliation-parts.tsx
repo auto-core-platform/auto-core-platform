@@ -723,7 +723,7 @@ function DetailActionFooter({
   return (
     <div
       data-detail-actions
-      className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card pt-4 pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between"
+      className="sticky bottom-0 flex flex-wrap lg:order-last lg:mt-auto items-center justify-end gap-3 border-t border-border bg-card pt-4 pb-4 max-sm:scroll-mb-24 [@media(pointer:fine)]:justify-between"
     >
       <ShortcutHints canIgnore={canIgnore} />
 
@@ -767,7 +767,7 @@ function PersistentUndoFooter({
     <div
       className={cn(
         'flex items-center justify-end border-t border-border pt-4 max-sm:scroll-mb-24',
-        pinned && 'lg:sticky lg:bottom-0 lg:bg-card lg:pb-4',
+        pinned && 'lg:sticky lg:bottom-0 lg:mt-auto lg:bg-card lg:pb-4',
       )}
     >
       <Button
@@ -1032,10 +1032,11 @@ export function TransactionDetailPane({
   if (!transaction) return null
   const isOpen = isOpenBankTransaction(transaction)
 
+  // Desktop: the card fills the column, so the action bar sits at the bottom edge, below the toasts.
   return (
-    <Card>
+    <Card className="lg:flex lg:shrink-0 lg:grow lg:flex-col">
       <TransactionSummaryHeader transaction={transaction} />
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 lg:flex lg:grow lg:flex-col lg:gap-4 lg:space-y-0">
         <BankAllocationList
           allocations={transaction.allocations ?? []}
           canUndo={pane.canUndoTransaction}
