@@ -15,9 +15,11 @@ import {
   loadLegalEntityLockDate,
   INVOICE_PREFIX_IN_USE_CODE,
   mirrorPrimaryToTenantSettings,
+  primaryLegalEntityId,
   resolveLegalEntityId,
   type LegalEntityFinanceSettingsRow,
 } from './legal-entity-finance-settings.helpers.js';
+import { recordEntityLockDateAudit } from './finance-lock-date-audit.js';
 import { withNormalizedInvoicePrefix } from './finance-invoice-prefix.helpers.js';
 import { setNextInvoiceNumber } from './invoice-number-series.helpers.js';
 import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
@@ -349,6 +351,16 @@ async function updateEntitySettings(
   return updated;
 }
 
+/** Takes the finance-settings row lock, then resolves the legal entity the write applies to. */
+async function lockAndResolveEntity(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  options: { legalEntityId?: string; siteId?: string },
+): Promise<string | null> {
+  await lockFinanceSettings(tx, tenantId);
+  return resolveLegalEntityId(tx, tenantId, options);
+}
+
 /** Settings only the tenant owner may change. */
 const OWNER_ONLY_SETTINGS = [
   'bank_reconciliation_enabled',
@@ -441,8 +453,7 @@ export class FinanceService {
     });
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
-      await lockFinanceSettings(tx, tenantId);
-      const entityId = await resolveLegalEntityId(tx, tenantId, {
+      const entityId = await lockAndResolveEntity(tx, tenantId, {
         legalEntityId,
         siteId: activeSite?.id,
       });
@@ -480,6 +491,50 @@ export class FinanceService {
         },
         await listActiveLegalEntities(tx, tenantId),
       );
+    });
+  }
+
+  /**
+   * Moves the lock date of one legal entity forward and nothing else (AUT-2891): the close-month step of
+   * ACCOUNTING. Never rewinds; the role is checked by `finance.lock_date.advance`.
+   */
+  async advanceLockDate(rawLockDate: string, legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const lockDate = rawLockDate.slice(0, 10);
+    await this.ensureTenantSettings(tenantId);
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
+    return this.prisma.$transaction(async (tx) => {
+      const entityId = await lockAndResolveEntity(tx, tenantId, {
+        legalEntityId,
+        siteId: activeSite?.id,
+      });
+      if (!entityId) {
+        throw new NotFoundException('Legal entity not found.');
+      }
+      const before = await ensureLegalEntityFinanceSettings(
+        tx,
+        tenantId,
+        entityId,
+      );
+      // Read before the update: the row object may be updated in place.
+      const previousLockDate = before.lock_date;
+      const updated = await updateEntitySettings(tx, {
+        tenantId,
+        legalEntityId: entityId,
+        siteId: activeSite?.id ?? null,
+        lockDate,
+        invoicePrefix: undefined,
+        nextInvoiceNumber: undefined,
+      });
+      if ((await primaryLegalEntityId(tx, tenantId)) !== entityId) {
+        await recordEntityLockDateAudit(tx, {
+          settingsId: updated.id,
+          legalEntityId: entityId,
+          before: previousLockDate,
+          after: updated.lock_date,
+        });
+      }
+      return { legal_entity_id: entityId, lock_date: lockDate };
     });
   }
 
