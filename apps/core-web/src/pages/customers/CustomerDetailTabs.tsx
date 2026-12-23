@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -28,39 +27,17 @@ import { canReadCustomerConsent } from '@/features/actions/action-role-predicate
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
-import { useCustomerInvoiceHistory } from './useCustomerInvoiceHistory'
+import { ClickableRow } from './ClickableRow'
+import { CustomerInvoicesTab } from './CustomerInvoicesTab'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import {
   buildCustomerVehicleRows,
   getActiveOrders,
-  toNumber,
   type CustomerDetailResponse,
   type CustomerVehicleRow,
 } from './customer-detail-model'
-
-function ClickableRow({ to, ariaLabel, children }: { to: string; ariaLabel: string; children: ReactNode }) {
-  const navigate = useNavigate()
-
-  return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={() => navigate(to)}
-      tabIndex={0}
-      role='button'
-      aria-label={ariaLabel}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          navigate(to)
-        }
-      }}
-    >
-      {children}
-    </TableRow>
-  )
-}
 
 function VehicleRow({ to, ariaLabel, children }: { to: string | null; ariaLabel: string; children: ReactNode }) {
   if (!to) return <TableRow>{children}</TableRow>
@@ -143,73 +120,6 @@ function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
             )}
           </TableBody>
         </Table>
-      </CardContent>
-    </Card>
-  )
-}
-
-function InvoicesTable({ customer }: { customer: CustomerDetailResponse }) {
-  const { t } = useTranslation('customers')
-  const { invoices, totalCount, hasMore, isLoadingMore, loadFailed, loadMore } = useCustomerInvoiceHistory(customer)
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        {totalCount > 0 && (
-          <p data-testid='customer-invoices-count' className='px-4 py-2 text-sm text-muted-foreground'>
-            {t('detail.tables.invoicesCount', { shown: invoices.length, total: totalCount })}
-          </p>
-        )}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('detail.tables.invoiceNumber')}</TableHead>
-              <TableHead>{t('detail.tables.date')}</TableHead>
-              <TableHead>{t('detail.tables.status')}</TableHead>
-              <TableHead className='text-right'>{t('detail.tables.total')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invoices.map((invoice) => (
-              <ClickableRow
-                key={invoice.id}
-                to={`/sales/invoices/${invoice.id}`}
-                ariaLabel={t('detail.aria.openInvoice', {
-                  number: invoice.invoice_number || invoice.id,
-                })}
-              >
-                <TableCell className='font-medium'>{invoice.invoice_number || t('detail.tables.invoiceDraft')}</TableCell>
-                <TableCell>{formatDate(invoice.date)}</TableCell>
-                <TableCell><StatusBadge status={invoice.status} /></TableCell>
-                <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_gross))}</TableCell>
-              </ClickableRow>
-            ))}
-            {invoices.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className='text-center py-4 text-muted-foreground'>{t('detail.tables.noRecentInvoices')}</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-        {(hasMore || loadFailed) && (
-          <div className='flex flex-col items-center gap-2 p-3'>
-            {hasMore && (
-              <Button
-                type='button'
-                variant='outline'
-                className='max-sm:min-h-11'
-                data-action-exempt='ui-state'
-                disabled={isLoadingMore}
-                onClick={loadMore}
-              >
-                {t('detail.tables.invoicesLoadMore')}
-              </Button>
-            )}
-            {loadFailed && (
-              <p role='alert' className='text-sm text-destructive'>{t('detail.tables.invoicesLoadFailed')}</p>
-            )}
-          </div>
-        )}
       </CardContent>
     </Card>
   )
@@ -417,7 +327,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
 
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange}>
-      <TabsList className='flex h-auto min-h-9 w-full max-w-full flex-wrap gap-1 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:thin] max-sm:[&_[role=tab]]:min-h-11 max-sm:[&_[role=tab]]:shrink-0'>
+      <TabsList className='flex h-auto min-h-9 w-full max-w-full flex-wrap gap-1 max-lg:[&_[role=tab]]:min-h-11 max-sm:justify-start max-sm:[&_[role=tab]]:px-2 max-sm:[&_[role=tab]]:text-xs'>
         <TabsTrigger value='activity'>{t('detail.tabs.activity')}</TabsTrigger>
         <TabsTrigger value='orders'>{t('detail.tabs.activeOrders')}</TabsTrigger>
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
@@ -435,7 +345,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
       </TabsContent>
 
       <TabsContent value='invoices' className='mt-4'>
-        <InvoicesTable customer={customer} />
+        <CustomerInvoicesTab customer={customer} />
       </TabsContent>
 
       <TabsContent value='vehicles' className='mt-4'>

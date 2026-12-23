@@ -5,6 +5,8 @@ import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
 /**
@@ -100,6 +102,12 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
       await route.fulfill({ status: 204 })
       return
     }
+    if (request.method() === 'PATCH') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '')
+      stored = stored.map((widget) => (widget.id === id ? { ...widget, ...request.postDataJSON() } : widget))
+      await route.fulfill(json(stored.find((widget) => widget.id === id)))
+      return
+    }
     if (request.method() === 'POST' && path.endsWith('/import')) {
       const body = request.postDataJSON() as { widgets: Array<Record<string, unknown>> }
       const imported = body.widgets.map((widget, index) => ({ ...widget, id: `imported-${index}`, createdAt: widget.createdAt ?? new Date().toISOString() }) as StoredWidget)
@@ -138,6 +146,8 @@ async function mockWidgetStore(page: Page, { defaultsOffered: initialOffered = f
 
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
 async function mockDashboardRest(page: Page) {
+  // Strg+K also asks the server for the typed word, shortly after the last key.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => route.fulfill({ contentType: 'application/x-ndjson', body: '' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
@@ -272,7 +282,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await expect(add).toBeVisible()
-      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
       await add.scrollIntoViewIfNeeded()
       await attach(page, testInfo, `dashboard-emptied-stays-empty-de-${width}`)
       expect(defaultsCalls).toHaveLength(0)
@@ -305,7 +315,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
       const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
       await add.scrollIntoViewIfNeeded()
-      expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
 
       await add.click()
@@ -557,5 +567,134 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await attach(page, testInfo, 'dashboard-tech-no-finance-widgets-de-desktop')
       expect(problems).toEqual([])
     })
+  })
+})
+
+test.describe('AUT-2855: adding a widget from the picker is visible', () => {
+  const stored = (id: string, index: number): StoredWidget => ({ id, name: `Aufträge ${index}`, sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: `2026-10-01T00:00:0${index}.000Z` })
+  const FILLED = { defaultsOffered: true, widgets: [1, 2, 3, 4, 5, 6].map((index) => stored(`seed-${index}`, index)) }
+  const addedToast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.dashboard.widgetAddedToast })
+  const customerCards = (page: Page) => page.locator('.dashboard-widgets-grid').getByRole('group', { name: 'Kunden', exact: true })
+
+  /** Cmd+K "Widget hinzufügen" on the dashboard, as in the ticket. */
+  async function openPicker(page: Page) {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('option', { name: new RegExp(workshopDe.dashboard.addWidget) }).click()
+    await expect(page.getByRole('dialog', { name: workshopDe.dashboard.pickSourceTitle })).toBeVisible()
+  }
+
+  const pickCustomers = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Kunden', exact: true }).click()
+  /** The picker row of "Kunden": the seeded order lists carry their own hint on another row. */
+  const customerChoice = (page: Page) => page.getByRole('dialog').getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Kunden', exact: true }) })
+
+  async function openFilledDashboard(page: Page) {
+    await mockDashboard(page, { store: FILLED })
+    await page.goto('/dashboard')
+    await widgetsLoaded(page)
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN a widget is added by Cmd+K THEN it is in view with focus and the toast offers Bearbeiten at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      await openFilledDashboard(page)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+      await openPicker(page)
+      await pickCustomers(page)
+
+      await expect(customerCards(page)).toBeFocused()
+      await expect(customerCards(page)).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      const edit = addedToast(page).getByRole('button', { name: DE_COMMON.dashboard.editWidget })
+      await expect(edit).toBeVisible()
+      // Sonner slides the toast in: wait until it rests, so the screenshot shows it readable.
+      await expect(addedToast(page)).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+      await expect(addedToast(page)).toHaveCSS('opacity', '1')
+      // `toBeInViewport` ignores overlays: the toast must not lie on any part of the new card.
+      const { toast: toastBox, card: cardBox } = await settledBoxes(page, { toast: addedToast(page), card: customerCards(page) })
+      const apart =
+        toastBox.y + toastBox.height <= cardBox.y || cardBox.y + cardBox.height <= toastBox.y ||
+        toastBox.x + toastBox.width <= cardBox.x || cardBox.x + cardBox.width <= toastBox.x
+      expect(apart, JSON.stringify({ toastBox, cardBox })).toBe(true)
+      await attach(page, testInfo, `aut-2855-widget-added-focused-toast-de-${width}`)
+
+      await edit.click()
+      const dialog = page.getByRole('dialog', { name: DE_COMMON.dashboard.editWidgetTitle })
+      await expect(dialog.getByLabel(DE_COMMON.dashboard.widgetName)).toHaveValue('Kunden')
+      await attach(page, testInfo, `aut-2855-toast-edit-dialog-de-${width}`)
+      await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill('Stammkunden')
+      await dialog.getByRole('button', { name: DE_COMMON.dashboard.saveWidget }).click()
+      await expect(page.getByRole('group', { name: 'Stammkunden', exact: true })).toBeVisible()
+      expect(problems).toEqual([])
+    })
+
+    test(`WHEN the same source exists THEN the picker says so and removal tells the two apart at ${width}px`, async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      await page.setViewportSize({ width, height: 800 })
+      await openFilledDashboard(page)
+      await openPicker(page)
+      await expect(customerChoice(page).getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toHaveCount(0)
+      await pickCustomers(page)
+      await expect(customerCards(page)).toBeFocused()
+
+      await openPicker(page)
+      const choice = customerChoice(page)
+      await expect(choice.getByText(DE_COMMON.dashboard.widgetDuplicateHint)).toBeVisible()
+      await choice.getByRole('link').scrollIntoViewIfNeeded()
+      await expect.poll(heightOf(choice.getByRole('link'))).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, `aut-2855-picker-duplicate-hint-de-${width}`)
+
+      // The link of the hint shows the widget that is already there.
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await choice.getByRole('link', { name: DE_COMMON.dashboard.widgetDuplicateLink }).click()
+      await expect(customerCards(page)).toBeFocused()
+      await expect(customerCards(page)).toBeInViewport()
+
+      await openPicker(page)
+      await pickCustomers(page)
+      const position = (value: number) => DE_COMMON.dashboard.widgetPositionName.replace('{{name}}', 'Kunden').replace('{{position}}', String(value))
+      for (const value of [7, 8]) {
+        await expect(page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', position(value)) })).toBeVisible()
+      }
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.type(DE_COMMON.dashboard.removeWidgetAction)
+      await page.getByRole('option', { name: DE_COMMON.dashboard.removeWidgetAction, exact: true }).click()
+      await expect(page.getByRole('option', { name: position(7) })).toBeVisible()
+      await expect(page.getByRole('option', { name: position(8) })).toBeVisible()
+      await attach(page, testInfo, `aut-2855-remove-same-names-by-position-de-${width}`)
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('WHEN saving the new widget fails THEN only the error remains, no success toast and no card', async ({ page }, testInfo) => {
+    await openFilledDashboard(page)
+    await page.route(/.*\/api\/dashboard-widgets(\?.*)?$/, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'Internal Server Error' }) })
+        : route.fallback(),
+    )
+    await openPicker(page)
+    await pickCustomers(page)
+
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+    await expect(addedToast(page)).toHaveCount(0)
+    await expect(customerCards(page)).toHaveCount(0)
+    await attach(page, testInfo, 'aut-2855-widget-save-failed-de-desktop')
+  })
+
+  test('WHEN the first widget is added to an empty dashboard THEN it has the focus', async ({ page }, testInfo) => {
+    const problems = trackProblems(page)
+    await mockDashboard(page)
+    await seedEmptyDashboard(page)
+    await page.goto('/dashboard')
+
+    await page.getByRole('button', { name: workshopDe.dashboard.addWidget }).click()
+    await pickCustomers(page)
+
+    await expect(customerCards(page)).toBeFocused()
+    await expect(addedToast(page)).toBeVisible()
+    await attach(page, testInfo, 'aut-2855-first-widget-focused-de-desktop')
+    expect(problems).toEqual([])
   })
 })

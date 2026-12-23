@@ -5,6 +5,7 @@ import deCustomers from '../../../locales/de/customers.json' with { type: 'json'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { openContactMore } from './utils/open-contact-more'
 
 /** AUT-638: the payer (Rechnungsempfänger) on the customer and on the workshop order, synthetic data only. */
 const ORDER_ID = 'wo-bill-to'
@@ -129,6 +130,7 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
       meta: { total: 2, page: 1, pageSize: 10, pageCount: 1 },
     })
     await page.goto(`/customers/${CUSTOMER_ID}`)
+    await openContactMore(page)
     await expect(page.getByTestId('customer-bill-to')).toBeVisible()
   }
 

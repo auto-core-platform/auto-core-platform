@@ -23,6 +23,7 @@ export type TransferLineForOutstandingCheck = {
   shipped_qty: Prisma.Decimal;
   received_qty: Prisma.Decimal;
   returned_qty: Prisma.Decimal;
+  returning_qty: Prisma.Decimal;
 };
 
 export function assertCanDeleteLocationBasic(
@@ -85,7 +86,11 @@ export function hasOutstandingTransferQty(
         return true;
       }
     }
-    if (line.dest_location_id === locationId && outstanding.gt(0)) {
+    // AUT-3543: goods on the way back will not arrive in the destination bin.
+    if (
+      line.dest_location_id === locationId &&
+      outstanding.gt(line.returning_qty)
+    ) {
       return true;
     }
     return false;
@@ -120,6 +125,7 @@ export async function assertNoOutstandingStockTransfers(
       shipped_qty: true,
       received_qty: true,
       returned_qty: true,
+      returning_qty: true,
     },
   });
 

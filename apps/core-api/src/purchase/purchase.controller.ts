@@ -11,7 +11,9 @@ import {
   Headers,
   UseGuards,
   StreamableFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -55,6 +57,7 @@ import {
   ReversePurchaseReceiptDto,
 } from './dto/receipt-change.dto.js';
 
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('purchase-orders')
 @UseGuards(PermissionGuard)
 export class PurchaseController {

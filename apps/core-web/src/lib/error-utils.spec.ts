@@ -123,7 +123,7 @@ describe('getErrorMessage', () => {
     )
 
     expect(message).toBe(
-      'Das Fahrzeugfoto ist größer als 10 MB.',
+      'Das Fahrzeugfoto ist größer als 20 MB.',
     )
   })
 

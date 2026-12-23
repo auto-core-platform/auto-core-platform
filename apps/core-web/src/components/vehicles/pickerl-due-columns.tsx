@@ -47,6 +47,7 @@ export type PickerlDueRow = {
     site_id?: string | null
     site_name?: string | null
     is_active_site?: boolean
+    scheduled_start_at?: string | null
   } | null
   hidden: PickerlHiddenInfo | null
 }
@@ -240,6 +241,15 @@ function remainingText(t: TFunction<'vehicles'>, days: number): string {
   return days === 0 ? t('pickerlDue.graceLastDay') : t('pickerlDue.graceRemaining', { count: days })
 }
 
+function PickerlPlanButton({ href, label }: { href: string | null; label: string }) {
+  if (!href) return null
+  return (
+    <Button asChild variant="outline" size="sm" className="max-sm:min-h-11">
+      <Link to={href}>{label}</Link>
+    </Button>
+  )
+}
+
 export function buildPickerlDueColumns({
   t,
   emDash,
@@ -250,6 +260,7 @@ export function buildPickerlDueColumns({
   onCreateOrder,
   onHide,
   onUnhide,
+  getPlanHref,
 }: {
   t: TFunction<'vehicles'>
   emDash: string
@@ -260,6 +271,7 @@ export function buildPickerlDueColumns({
   onCreateOrder: (vehicleId: string) => void
   onHide: (row: PickerlDueRow) => void
   onUnhide: (vehicleId: string) => void
+  getPlanHref: (row: PickerlDueRow) => string | null
 }): ColumnDef<PickerlDueRow>[] {
   return [
     {
@@ -396,6 +408,7 @@ export function buildPickerlDueColumns({
         <div
           className="flex flex-wrap justify-end gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-3"
           role="presentation"
+          data-pickerl-row={row.original.id}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
         >
@@ -421,6 +434,7 @@ export function buildPickerlDueColumns({
               >
                 {t('pickerlDue.recordContact')}
               </Button>
+              <PickerlPlanButton href={getPlanHref(row.original)} label={t('dueRowActions.plan')} />
               <Button
                 variant="outline"
                 size="sm"

@@ -17,6 +17,10 @@ function stepLabel(t: ReturnType<typeof useTranslation<'inventory'[]>>['t'], kin
       return t('inventory:stockTransfers.detail.history.steps.SHIPPED')
     case 'RECEIVED':
       return t('inventory:stockTransfers.detail.history.steps.RECEIVED')
+    case 'RETURN_ANNOUNCED':
+      return t('inventory:stockTransfers.detail.history.steps.RETURN_ANNOUNCED')
+    case 'RETURN_BLOCKED':
+      return t('inventory:stockTransfers.detail.history.steps.RETURN_BLOCKED')
     case 'RETURNED':
       return t('inventory:stockTransfers.detail.history.steps.RETURNED')
     default:

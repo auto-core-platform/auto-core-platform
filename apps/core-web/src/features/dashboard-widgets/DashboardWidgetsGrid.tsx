@@ -235,7 +235,13 @@ function DashboardWidgetCard({
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
   return (
-    <Card className="h-full">
+    <Card
+      className="h-full focus-visible:ring-2 focus-visible:ring-ring data-[highlight=true]:ring-2 data-[highlight=true]:ring-primary"
+      data-widget-id={widget.id}
+      role="group"
+      aria-label={displayName}
+      tabIndex={-1}
+    >
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
         <div className="min-w-0">
           <button
@@ -249,7 +255,7 @@ function DashboardWidgetCard({
         </div>
         <div className="flex shrink-0 items-center">
           <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
-          <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
+          <WidgetRemoveButton removal={removal} widgetId={widget.id} className="size-11" />
         </div>
       </CardHeader>
       <CardContent>
@@ -336,49 +342,45 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   // The default widget titles live in the lazy workshop bundle.
   if (bundleStatus !== 'ready') return null
 
-  const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
-
-  if (visibleWidgets.length === 0) {
-    return (
-      <>
-        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
-        {picker}
-      </>
-    )
-  }
-
+  // The picker keeps its place in the tree when the first widget replaces the empty state: it has to finish adding.
   return (
     <>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-      {visibleWidgets.map((widget, index) => {
-        const source = sourcesByKey[widget.sourceKey]
-        const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
-        if (!source) {
-          return (
-            <Card key={widget.id}>
-              <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-                <CardTitle className="text-base font-semibold">{displayName}</CardTitle>
-                <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} />
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">{t('dashboard.sourceUnavailable')}</p>
-              </CardContent>
-            </Card>
-          )
-        }
-        return (
-          <DashboardWidgetCard
-            key={widget.id}
-            widget={widget}
-            source={source}
-            neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
-            removal={removal}
-          />
-        )
-      })}
-    </div>
-    <HiddenWidgetsNote count={hiddenCount} />
-    {picker}
+      {visibleWidgets.length === 0 ? (
+        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
+            {visibleWidgets.map((widget, index) => {
+              const source = sourcesByKey[widget.sourceKey]
+              const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
+              if (!source) {
+                return (
+                  <Card key={widget.id}>
+                    <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+                      <CardTitle className="text-base font-semibold">{displayName}</CardTitle>
+                      <WidgetRemoveButton removal={removal} widgetId={widget.id} />
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-muted-foreground">{t('dashboard.sourceUnavailable')}</p>
+                    </CardContent>
+                  </Card>
+                )
+              }
+              return (
+                <DashboardWidgetCard
+                  key={widget.id}
+                  widget={widget}
+                  source={source}
+                  neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
+                  removal={removal}
+                />
+              )
+            })}
+          </div>
+          <HiddenWidgetsNote count={hiddenCount} />
+        </>
+      )}
+      <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
     </>
   )
 }

@@ -109,6 +109,7 @@ VALUES
   ('sites'),
   ('tenant_member_role_assignments'),
   ('vehicle_make_aliases'),
+  ('vendor_bank_confirmations'),
   ('voice_note_rate_limits'),
   ('bank_transactions'),
   ('bays'),
@@ -117,6 +118,7 @@ VALUES
   ('customer_consent_unsubscribe_tokens'),
   ('customer_contact_points'),
   ('customer_dunning_blocks'),
+  ('customer_merges'),
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
@@ -358,6 +360,8 @@ VALUES
   ('customer_contact_points', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_merges', 'customers', 'tenant_id,target_customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('customer_merges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'tenant_members', 'tenant_id,author_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customer_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -882,6 +886,7 @@ VALUES
   ('vendor_articles', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vendor_bank_confirmations', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vendors', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('voice_note_rate_limits', 'employees', 'tenant_id,mechanic_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('voice_note_rate_limits', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1447,6 +1452,8 @@ DELETE FROM public."document_brand_extractions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_merges"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_dunning_blocks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_contact_points"
@@ -1462,6 +1469,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_note_rate_limits"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vendor_bank_confirmations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_make_aliases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
