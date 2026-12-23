@@ -26,6 +26,7 @@ import {
   assertInvoiceHasSourceDocument,
   InvoiceSnapshotCommitService,
 } from '../invoices/invoice-snapshot-commit.service.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
@@ -152,6 +153,13 @@ export class InvoiceFinalizationService {
             invoiceNumber: fullInvoice.invoice_number ?? '',
             commitmentContext,
             lockInvoiceRow: false,
+          });
+
+          await assertEInvoiceIssuanceAllowed(tx, {
+            tenantId,
+            legalEntityId: prepared.ownership.legalEntityId,
+            customer: fullInvoice.customer,
+            supplyDate: prepared.supplyTo,
           });
 
           span.setAttribute('step', 'allocate_number');

@@ -16,6 +16,7 @@ import {
   assertInvoiceHasSourceDocument,
   type InvoiceSnapshotCommitService,
 } from './invoice-snapshot-commit.service.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -191,6 +192,13 @@ export async function executeIssueInvoice(
     invoiceNumber: invoice.invoice_number ?? '',
     lockInvoiceRow: false,
     commitmentContext,
+  });
+
+  await assertEInvoiceIssuanceAllowed(tx, {
+    tenantId,
+    legalEntityId: prepared.ownership.legalEntityId,
+    customer: invoice.customer,
+    supplyDate: prepared.supplyTo,
   });
 
   const invoiceNumber =

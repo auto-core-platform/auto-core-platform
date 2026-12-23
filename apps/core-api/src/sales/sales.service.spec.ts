@@ -24,7 +24,10 @@ import { SalesService } from './sales.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
-import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
+import {
+  invoiceNumberTableMocks,
+  UNRESTRICTED_SELLER,
+} from '../finance/legal-entity-finance-settings.spec.support.js';
 
 describe('SalesService', () => {
   let service: SalesService;
@@ -90,7 +93,7 @@ describe('SalesService', () => {
       findFirst: jest.fn(),
     },
     legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
     },
     site: {
       findFirst: jest.fn(),
