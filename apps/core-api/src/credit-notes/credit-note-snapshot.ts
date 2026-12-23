@@ -5,6 +5,7 @@ import {
   INVOICE_SNAPSHOT_COUNTRY_PROFILE_VERSION,
   INVOICE_SNAPSHOT_SCHEMA_VERSION,
   INVOICE_SNAPSHOT_TEMPLATE_VERSION,
+  type InvoiceSnapshotV2Margin,
   type InvoiceSnapshotV2TaxBucket,
 } from '../invoices/invoice-snapshot-v2.js';
 import type { OriginalLineSnapshot } from './credit-note-allocation.js';
@@ -303,6 +304,8 @@ export function buildCreditNoteSnapshot(input: {
   committedAt: Date;
   timeZone?: string;
   priorCreditTaxBuckets?: readonly InvoiceSnapshotV2TaxBucket[];
+  /** Margin facts of this note; defaults to the original's (full credit). */
+  margin?: InvoiceSnapshotV2Margin | null;
 }): CreditNoteSnapshotV2 {
   const timeZone = input.timeZone ?? DEFAULT_INVOICE_TIME_ZONE;
   const { totalNet, totalTax, totalGross, taxBreakdown } =
@@ -314,6 +317,7 @@ export function buildCreditNoteSnapshot(input: {
     });
 
   const seller = input.originalSnapshot.seller;
+  const margin = input.margin ?? input.originalSnapshot.margin;
   const inheritedLocale =
     readDocumentSnapshotLocaleFields(input.originalSnapshot) ??
     buildDocumentSnapshotLocaleFields(
@@ -357,9 +361,7 @@ export function buildCreditNoteSnapshot(input: {
     ...(input.isFullCredit && input.originalSnapshot.rounding_amount
       ? { rounding_amount: input.originalSnapshot.rounding_amount }
       : {}),
-    ...(input.originalSnapshot.margin
-      ? { margin: input.originalSnapshot.margin }
-      : {}),
+    ...(margin ? { margin } : {}),
     total_net: moneyString(totalNet),
     total_tax: moneyString(totalTax),
     total_gross: moneyString(totalGross),

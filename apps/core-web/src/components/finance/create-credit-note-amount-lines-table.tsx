@@ -32,6 +32,8 @@ type CreateCreditNoteAmountLinesTableProps = {
   isCreditContextLoading: boolean
   lines: AmountCreditLine[]
   unit: AmountCreditUnit
+  /** Margin-scheme invoice: amounts are gross and no VAT column is shown (AUT-2947). */
+  gross: boolean
   errors: Map<string, AmountValidation>
   onUnitChange: (unit: AmountCreditUnit) => void
   onLinesChange: (updater: (current: AmountCreditLine[]) => AmountCreditLine[]) => void
@@ -42,16 +44,34 @@ function previewCell(line: AmountCreditLine, unit: AmountCreditUnit, hasError: b
   return net === null ? missing : formatCurrency(previewAmountGross(line, net))
 }
 
+/** Unit and column label keys; on a margin-scheme invoice every amount is gross. */
+const NET_LABELS = {
+  unitEur: 'creditNotes.createDialog.unitEur',
+  unitPercent: 'creditNotes.createDialog.unitPercent',
+  remaining: 'creditNotes.createDialog.remainingNet',
+  discount: 'creditNotes.createDialog.discountAmount',
+} as const
+
+const GROSS_LABELS = {
+  unitEur: 'creditNotes.createDialog.unitEurGross',
+  unitPercent: 'creditNotes.createDialog.unitPercentGross',
+  remaining: 'creditNotes.createDialog.remainingGross',
+  discount: 'creditNotes.createDialog.discountAmountGross',
+} as const
+
 /** Price reduction (Kulanz) per invoice line: a net amount in euros or a percentage of the remaining net. */
 export function CreateCreditNoteAmountLinesTable({
   isCreditContextLoading,
   lines,
   unit,
+  gross,
   errors,
   onUnitChange,
   onLinesChange,
 }: CreateCreditNoteAmountLinesTableProps) {
   const { t } = useTranslation('finance')
+  const labels = gross ? GROSS_LABELS : NET_LABELS
+  const previewClass = gross ? 'hidden' : 'hidden text-right sm:table-cell'
 
   return (
     <div className="space-y-2">
@@ -61,8 +81,8 @@ export function CreateCreditNoteAmountLinesTable({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="EUR">{t('creditNotes.createDialog.unitEur')}</SelectItem>
-          <SelectItem value="PERCENT">{t('creditNotes.createDialog.unitPercent')}</SelectItem>
+          <SelectItem value="EUR">{t(labels.unitEur)}</SelectItem>
+          <SelectItem value="PERCENT">{t(labels.unitPercent)}</SelectItem>
         </SelectContent>
       </Select>
       {isCreditContextLoading ? (
@@ -79,13 +99,13 @@ export function CreateCreditNoteAmountLinesTable({
           <TableHeader>
             <TableRow>
               <TableHead>{t('creditNotes.createDialog.lineItem')}</TableHead>
-              <TableHead className="text-right">{t('creditNotes.createDialog.remainingNet')}</TableHead>
+              <TableHead className="text-right">{t(labels.remaining)}</TableHead>
               <TableHead className="text-right">
                 {unit === 'PERCENT'
                   ? t('creditNotes.createDialog.discountPercent')
-                  : t('creditNotes.createDialog.discountAmount')}
+                  : t(labels.discount)}
               </TableHead>
-              <TableHead className="hidden text-right sm:table-cell">{t('creditNotes.createDialog.lineGross')}</TableHead>
+              <TableHead className={previewClass}>{t('creditNotes.createDialog.lineGross')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -122,7 +142,7 @@ export function CreateCreditNoteAmountLinesTable({
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell className="hidden text-right sm:table-cell">
+                  <TableCell className={previewClass}>
                     {previewCell(line, unit, Boolean(error), t('placeholders.missing', { ns: 'common' }))}
                   </TableCell>
                 </TableRow>
