@@ -259,6 +259,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'VehicleMediaController.content': op(
+    'vehicle_stock.photo.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'VehicleMediaController.upload': op(
     'vehicle_stock.photo.upload',
     BACK_OFFICE,
@@ -299,6 +305,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
   ),
   'VehicleStockController.marginReport': op(
+    'vehicle_stock.cost.read',
+    ADMINS,
+    'site',
+  ),
+  'VehicleStockController.marginVatCorrections': op(
     'vehicle_stock.cost.read',
     ADMINS,
     'site',

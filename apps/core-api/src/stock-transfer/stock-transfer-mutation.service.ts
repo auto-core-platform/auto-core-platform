@@ -8,6 +8,7 @@ import {
 import {
   Prisma,
   StockTransferCommandAction,
+  StockTransferReturnReason,
   StockTransferStatus,
 } from '@prisma/client';
 import type {
@@ -41,7 +42,6 @@ import {
   transferError,
 } from './stock-transfer-errors.js';
 import {
-  allocateReturn,
   resolveShipSources,
   shipSourceData,
 } from './stock-transfer-source-bins.js';
@@ -583,7 +583,8 @@ export class StockTransferMutationService {
             }
             const outstanding = line.shipped_qty
               .minus(line.received_qty)
-              .minus(line.returned_qty);
+              .minus(line.returned_qty)
+              .minus(line.returning_qty);
             if (outstanding.lt(update.receiveQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
@@ -655,6 +656,7 @@ export class StockTransferMutationService {
                 guard: {
                   received_qty: line.received_qty,
                   returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
                 },
                 data: {
                   received_qty: { increment: update.receiveQty },
@@ -775,7 +777,8 @@ export class StockTransferMutationService {
             }
             const unreceived = line.shipped_qty
               .minus(line.received_qty)
-              .minus(line.returned_qty);
+              .minus(line.returned_qty)
+              .minus(line.returning_qty);
             if (unreceived.lt(update.returnQty)) {
               throw transferError(
                 'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
@@ -788,19 +791,6 @@ export class StockTransferMutationService {
               );
             }
           }
-
-          const returns = dto.lines.map((update) => {
-            const line = linesById.get(update.id)!;
-            return { line, ...allocateReturn(line, update.returnQty), update };
-          });
-          await assertSourceBinsValid(
-            tx,
-            access.tenantId,
-            transfer.from_site_id,
-            returns.flatMap((entry) =>
-              entry.parts.map((part) => part.locationId),
-            ),
-          );
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {
@@ -820,39 +810,23 @@ export class StockTransferMutationService {
             tx,
             access.tenantId,
             id,
-            returns.map(({ line, update, sourceBins }) => ({
-              lineId: update.id,
-              guard: {
-                received_qty: line.received_qty,
-                returned_qty: line.returned_qty,
-              },
-              data: {
-                returned_qty: { increment: update.returnQty },
-                ...(sourceBins
-                  ? {
-                      source_bins:
-                        sourceBins as unknown as Prisma.InputJsonValue,
-                    }
-                  : {}),
-              },
-            })),
+            dto.lines.map((update) => {
+              const line = linesById.get(update.id)!;
+              return {
+                lineId: update.id,
+                guard: {
+                  received_qty: line.received_qty,
+                  returned_qty: line.returned_qty,
+                  returning_qty: line.returning_qty,
+                },
+                data: {
+                  returning_qty: { increment: update.returnQty },
+                  ...wrongItemData(dto.reason, update.wrongItemNote),
+                },
+              };
+            }),
             (lineId) =>
               `Line ${lineId} changed during return. Refresh and retry.`,
-          );
-
-          await this.ledgerPostingService.writeSettlementLedgerPairs(
-            tx,
-            access.tenantId,
-            {
-              transfer,
-              movements: returns.flatMap(({ line, parts }) =>
-                parts.map((part) => ({
-                  line: { ...line, source_location_id: part.locationId },
-                  quantity: part.quantity,
-                  inLocationId: part.locationId,
-                })),
-              ),
-            },
           );
 
           return await this.commandService.settleAndStoreCommand(
@@ -863,6 +837,18 @@ export class StockTransferMutationService {
             StockTransferCommandAction.RETURN,
             dto.idempotencyKey,
             dto,
+            {
+              actorUserId: access.userId,
+              lines: dto.lines.map((update) => {
+                const { catalog_item: item } = linesById.get(update.id)!;
+                return {
+                  binCode: null,
+                  sku: item?.sku ?? null,
+                  name: item?.name ?? null,
+                  quantity: String(update.returnQty),
+                };
+              }),
+            },
           );
         },
       );
@@ -956,6 +942,14 @@ async function updateTransferLines(
       throw new ConflictException(staleMessage(group[0].lineId));
     }
   }
+}
+
+/** WRONG_DELIVERY keeps what was in the parcel instead; other reasons record nothing. */
+function wrongItemData(reason: StockTransferReturnReason, note?: string) {
+  const text = note?.trim();
+  return reason === StockTransferReturnReason.WRONG_DELIVERY && text
+    ? { wrong_item_note: text }
+    : {};
 }
 
 function assertTransferLinesWhole(

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { plannerBooking } from '@/test/planner-booking.fixture'
-import { buildIntakeTodayRows, buildOverdueIntakeRows, filterIntakeTodayRows } from './intake-today'
+import {
+  buildIntakeTodayRows,
+  buildOverdueIntakeRows,
+  filterIntakeTodayRows,
+  hasHiddenIntakeAppointments,
+  intakeAppointments,
+} from './intake-today'
 
 const NOW = Date.parse('2026-12-10T07:30:00Z') // 08:30 in Vienna
 const RANGE = { fromMs: Date.parse('2026-12-09T23:00:00Z'), toMs: Date.parse('2026-12-10T23:00:00Z') }
@@ -123,5 +129,54 @@ describe('buildOverdueIntakeRows (AUT-2626)', () => {
       RANGE.fromMs,
     )
     expect(rows).toEqual([])
+  })
+})
+
+function withoutBay(id: string, scheduledStartAt: string | null) {
+  return {
+    orderId: id,
+    orderNumber: `WO-${id}`,
+    status: 'SCHEDULED' as const,
+    scheduledStartAt,
+    scheduledEndAt: scheduledStartAt,
+    customer: { id: `c-${id}`, displayName: 'Anna Muster' },
+    vehicle: { id: `v-${id}`, make: 'VW', model: 'Golf', year: 0, plate: 'W-1' },
+  }
+}
+
+describe('planned orders without a bay (AUT-2836)', () => {
+  const planner = {
+    bookings: [at('booked', '2026-12-10T10:00:00Z')],
+    unassignedOrders: [
+      withoutBay('phone', '2026-12-10T08:00:00Z'),
+      withoutBay('earlier', '2026-12-09T08:00:00Z'),
+      withoutBay('undated', null),
+    ],
+  }
+
+  it('lists them for today next to the bay bookings', () => {
+    const rows = buildIntakeTodayRows(intakeAppointments(planner), NOW, TZ, RANGE)
+    expect(rows.map((row) => [row.orderId, row.time, row.state])).toEqual([
+      ['phone', '09:00', 'expected'],
+      ['booked', '11:00', 'expected'],
+    ])
+  })
+
+  it('lists an open one of an earlier day as overdue', () => {
+    const rows = buildOverdueIntakeRows(intakeAppointments(planner), NOW, TZ, RANGE.fromMs)
+    expect(rows.map((row) => [row.orderId, row.state])).toEqual([['earlier', 'overdue']])
+  })
+
+  it('tolerates a missing vehicle', () => {
+    const appointments = intakeAppointments({ bookings: [], unassignedOrders: [{ ...withoutBay('a', '2026-12-10T08:00:00Z'), vehicle: null }] })
+    expect(buildIntakeTodayRows(appointments, NOW, TZ, RANGE)[0]).toMatchObject({ vehicleId: '', plate: '', vehicle: '' })
+  })
+
+  it('reports a cut-off list only while a hidden order could be an appointment', () => {
+    const dated = [withoutBay('a', '2026-12-10T08:00:00Z')]
+    expect(hasHiddenIntakeAppointments({ unassignedOrders: dated, unassignedTotal: 21 })).toBe(true)
+    expect(hasHiddenIntakeAppointments({ unassignedOrders: dated, unassignedTotal: 1 })).toBe(false)
+    expect(hasHiddenIntakeAppointments({ unassignedOrders: [...dated, withoutBay('b', null)], unassignedTotal: 21 })).toBe(false)
+    expect(hasHiddenIntakeAppointments(undefined)).toBe(false)
   })
 })

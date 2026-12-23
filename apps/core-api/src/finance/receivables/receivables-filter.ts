@@ -12,6 +12,8 @@ export type ReceivablesFilter = {
   dueFrom?: string;
   dueTo?: string;
   customerType?: 'PRIVATE' | 'COMPANY';
+  /** Invoice number, customer name or outstanding amount. */
+  search?: string;
 };
 
 /**

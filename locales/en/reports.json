@@ -160,6 +160,7 @@
     "compare": {
       "label": "Comparison",
       "previous": "Previous period",
+      "month": "Same period last month",
       "year": "Previous year",
       "off": "Off",
       "ppUnit": "percentage points",

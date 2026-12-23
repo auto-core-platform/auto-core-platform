@@ -15,6 +15,7 @@ import {
   computeSignedTotals,
   loadAccountingExportCandidates,
 } from './accounting-export-candidates.js';
+import { listAccountingExportSites } from './accounting-export-scope.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { buildBmdNtcsBookingFields } from './bmd-ntcs-import.serializer.js';
 import { BMD_MTF_PUBLIC_FIELD_NAMES } from './bmd-format.constants.js';
@@ -899,6 +900,84 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       expect(candidates[0].blockers[0].message).not.toMatch(/[0-9a-f]{8}-/);
     },
   );
+
+  it.each([
+    ['winter time', '2026-11-30T23:30:00.000Z', '2026-12-01'],
+    ['winter time, before midnight', '2026-11-30T22:30:00.000Z', '2026-11-30'],
+    ['summer time', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+    ['summer time, before midnight', '2026-06-30T21:30:00.000Z', '2026-06-30'],
+  ])(
+    'AUT-2895: dates a stock adjustment by the Vienna day (%s)',
+    async (_label, createdAt, expected) => {
+      const findMany = jest
+        .fn()
+        .mockResolvedValue([
+          makeAdjustmentTx({ createdAt: new Date(createdAt) }),
+        ]);
+      const prismaMock = {
+        invoice: { findMany: jest.fn().mockResolvedValue([]) },
+        creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+        inventoryTransaction: { findMany },
+        purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+        legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+        accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-12-01T00:00:00.000Z'),
+        new Date('2026-12-31T00:00:00.000Z'),
+        allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+          stockAdjustmentAccount: '5800',
+          stockAdjustmentStockAccount: '3300',
+        }),
+      );
+
+      expect(candidates[0].date).toBe(expected);
+      expect(candidates[0].rows[0].documentDate).toBe(expected);
+      expect(findMany.mock.calls[0][0]).toMatchObject({
+        where: {
+          tenant_id: 'tenant-1',
+          createdAt: {
+            gte: new Date('2026-11-30T23:00:00.000Z'),
+            lt: new Date('2026-12-31T23:00:00.000Z'),
+          },
+        },
+      });
+    },
+  );
+
+  it('AUT-2895: the site scope reads adjustments over the same Vienna days, within the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prismaMock = {
+      site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
+      invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryTransaction: { findMany },
+      purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+
+    await listAccountingExportSites(
+      prismaMock,
+      'tenant-1',
+      'le-1',
+      new Date('2026-07-01T00:00:00.000Z'),
+      new Date('2026-07-31T00:00:00.000Z'),
+    );
+
+    expect(findMany.mock.calls[0][0]).toMatchObject({
+      where: {
+        tenant_id: 'tenant-1',
+        createdAt: {
+          gte: new Date('2026-06-30T22:00:00.000Z'),
+          lt: new Date('2026-07-31T22:00:00.000Z'),
+        },
+      },
+    });
+  });
 
   it('includes already-exported valued adjustments for DATEV, RZL and BMD and still queries only valued rows (AUT-1102)', async () => {
     const valuedNew = makeAdjustmentTx({

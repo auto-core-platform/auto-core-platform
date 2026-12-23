@@ -174,7 +174,7 @@ export function createCheckoutLineSummary(
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined
-  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem)
+  const lineTaxRate = resolveCheckoutLineTaxRate(invoiceItem, lineItem.taxRate)
   const baseAmount = roundMoney(lineGrossAmount({ quantity: lineItem.qty, unitPrice: lineItem.unitPrice }))
   const lineNet = roundMoney(
     lineNetBeforeGlobalDiscount({

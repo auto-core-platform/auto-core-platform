@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BankSuggestion } from '@/api/useBankReconciliation'
-import {
-  assessBankSuggestion,
-  canConfirmWithEnter,
-  findOtherInvoiceNumber,
-} from './bank-suggestion-confidence'
+import { assessBankSuggestion, canConfirmWithEnter, findOtherInvoiceNumber, countTiedTopSuggestions } from './bank-suggestion-confidence'
+import { bankSuggestionFixture } from '@/test/bank-suggestions'
 
 function suggestion(invoiceNumber: string, codes: string[]): BankSuggestion {
   return {
@@ -67,5 +64,21 @@ describe('canConfirmWithEnter', () => {
 
   it('never confirms without a suggestion', () => {
     expect(canConfirmWithEnter(null, true)).toBe(false)
+  })
+})
+
+describe('countTiedTopSuggestions (AUT-2917)', () => {
+  const withScores = (...scores: number[]) =>
+    scores.map((score, index) => bankSuggestionFixture(`inv-${index}`, `RE-${index}`, '1.00', score))
+
+  it('counts the suggestions that share the top score', () => {
+    expect(countTiedTopSuggestions(withScores(25, 25, 5))).toBe(2)
+    expect(countTiedTopSuggestions(withScores(20, 20, 20))).toBe(3)
+  })
+
+  it('is 0 for a clear best match, a single one or none', () => {
+    expect(countTiedTopSuggestions(withScores(25, 20, 20))).toBe(0)
+    expect(countTiedTopSuggestions(withScores(25))).toBe(0)
+    expect(countTiedTopSuggestions([])).toBe(0)
   })
 })

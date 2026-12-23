@@ -84,6 +84,8 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
         },
       }}
       {...tableState}
+      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+      globalFilter=''
     />
   )
 }
@@ -113,6 +115,8 @@ export function ReceivableCustomersTable({
       emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
       rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
       {...tableState}
+      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+      globalFilter=''
     />
   )
 }

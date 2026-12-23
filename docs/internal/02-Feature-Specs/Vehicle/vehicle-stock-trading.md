@@ -241,8 +241,8 @@ Inside `prisma.$transaction`:
 1. Guard vehicle `USED` and `stock_status` in `IN_STOCK|RESERVED`. If `RESERVED`, `reserved_for_customer_id` must equal buyer (or allow override only if unset).
 2. Reject if an open `STOCK_PREP` workshop order exists for the VIN.
 3. `cost_basis = sumLedger(vehicleId)` (PURCHASE + WORKSHOP_COST + ADJUSTMENT).
-4. `marginVat = marginVatGross(sale_price, cost_basis, tax_rate)` — default tax_rate 20.
-5. Create `Invoice` `DRAFT` then transition to `FINALIZED` per existing invoice service (number, snapshot, lock date): `tax_mode=MARGIN_SCHEME`, `vehicle_id`, `customer_id`, `vehicle_sale_id`. One `InvoiceItem`: description `{year} {make} {model} VIN {vin}`, `quantity=1`, `unit_price=sale_price`, `tax_rate=20`, `line_total=sale_price`, snapshot `revenue_group_name` (use a dedicated revenue group name string `"Vehicle used (margin)"` or existing group if present).
+4. `marginVat = marginVatGross(sale_price, purchase_price, tax_rate)` (AUT-3568). `purchase_price` is the `PURCHASE` rows of the stock cycle only; `tax_rate` is 20 for an AT selling legal entity and 19 for a DE one. Without a purchase price the finalize is refused (422 `VEHICLE_SALE_PURCHASE_PRICE_MISSING`).
+5. Create `Invoice` `DRAFT` then transition to `FINALIZED` per existing invoice service (number, snapshot, lock date): `tax_mode=MARGIN_SCHEME`, `vehicle_id`, `customer_id`, `vehicle_sale_id`. One `InvoiceItem`: description `{year} {make} {model} VIN {vin}`, `quantity=1`, `unit_price=sale_price`, `tax_rate` as in step 4, `line_total=sale_price`, snapshot `revenue_group_name` (use a dedicated revenue group name string `"Vehicle used (margin)"` or existing group if present).
 6. `total_gross = sale_price`, `total_tax = marginVat`, `total_net = sale_price - marginVat`.
 7. Ledger `SALE` amount `-(sale_price)` (or 0 + notes — **must be consistent**; prefer recording sale price as negative amount).
 8. Vehicle: `stock_status=SOLD`, then `inventory_role=CUSTOMER`, `customer_id=buyer`, `reserved_for_customer_id=null`, `stock_status=null`.
@@ -254,8 +254,8 @@ Inside `prisma.$transaction`:
 
 ```ts
 export function costBasis(entries: { entry_type: string; amount: Prisma.Decimal }[]): Prisma.Decimal
-export function marginVatGross(salePrice: Prisma.Decimal, costBasis: Prisma.Decimal, taxRatePercent: Prisma.Decimal): Prisma.Decimal
-// VAT = max(sale - cost, 0) * rate / (100 + rate), rounded to 2 decimals (same rounding as invoices)
+export function marginVatGross(salePrice: Prisma.Decimal, purchasePrice: Prisma.Decimal, taxRatePercent: Prisma.Decimal): Prisma.Decimal
+// VAT = max(sale - purchase price, 0) * rate / (100 + rate), rounded to 2 decimals (same rounding as invoices)
 ```
 
 ### Modified Endpoints
@@ -385,7 +385,7 @@ Invoice PDF: if `tax_mode === MARGIN_SCHEME`, print the margin-scheme legal line
 
 ## Open Questions
 
-1. **§24 cost basis:** Does capitalized workshop cost reduce the margin VAT base, or only the original purchase price? Implementation uses the named `costBasis()` function so the rule can change.
+1. **§24 cost basis:** decided 2026-12-20 (AUT-3568): only the purchase price reduces the margin VAT base; `costBasis()` counts for gross profit only. To be confirmed by a tax advisor, together with the correction procedure for old sales.
 2. **Revenue group:** Create a seed `RevenueGroup` for used-vehicle margin sales, or snapshot a fixed string?
 3. **Invoice cancellation / restock:** Out of scope for A. Confirm before building credit notes for vehicle sales.
 4. **VIN length/checksum:** Enforce ISO 3779 17-character VIN in the DTO?
@@ -417,6 +417,8 @@ The read-only Reports view at `/vehicle-stock/reports` exposes:
 - `GET /api/vehicle-stock/reports/stock-age`: active-site dealer vehicles in `USED`, `NEW`, or `DEMO` roles except sold stock, with elapsed days, current ledger cost basis, draft asking price when present, status, and lot. Stock-in uses completed purchase `received_at`, falling back to the earliest `PURCHASE` ledger posting date. A missing date remains visible and is marked explicitly.
 - `GET /api/vehicle-stock/reports/margin?from=YYYY-MM-DD&to=YYYY-MM-DD`: finalized invoices attached to `INVOICED` vehicle sales in the period, excluding cancelled sales and invoices with finalized credit notes. Historical margin uses `VehicleSale.cost_basis_snapshot`; it never recalculates from later ledger entries.
 - Age buckets are 0–30, 31–60, 61–90, 91–180, and over 180 days. The reports are paginated and tenant/site scoped. `over_90` is an additional combined filter for the dashboard link.
+- `GET /api/vehicle-stock/reports/margin-vat-corrections` (`vehicle_stock.cost.read`): `v1` sales whose stored margin VAT differs from the purchase-price rule, as CSV with invoice, date, sale price, purchase price, old VAT, new VAT, difference and whether the invoice is in an accounting export. Read only.
+- The calculated profit at the asking price deducts all costs, and margin VAT on asking price minus purchase price.
 - CSV export contains the currently visible page, uses German headers, semicolon fields, decimal commas, and formula-injection protection.
 - Money calculations use Decimal and round only at report output. The margin percentage is gross margin divided by net sale price.
 - The aged-stock dashboard summary counts vehicles older than 90 days and sums their current cost basis.
@@ -448,7 +450,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
   | `seller.country_iso` | `AT` or `DE`, as committed | Selects the AUT-358 wording on the invoice, the Stornorechnung and the on-screen note |
   | `country_profile_version` | `legal-invoicing-v1` | Country profile version of the document |
   | `items[].accounting_allocation.profileCode` / `profileVersion` / `countryIso` | `ACP-RZL-AT-EUR-1` or `ACP-DATEV-DE-EUR-1`, with version | Accounting profile identity per line; export stays with AUT-350 and AUT-369 |
-  | `margin.calculation_profile` | `vehicle-margin-v1` | Margin calculation version; `cost_basis`, `margin_tax` and `tax_rate` are internal |
+  | `margin.calculation_profile` | `vehicle-margin-v2` | Margin calculation version; `cost_basis`, `purchase_price`, `margin_tax` and `tax_rate` are internal. `v1` documents (VAT on sale minus cost basis, 20 %) stay unchanged |
   | `tax_mode` | `MARGIN_SCHEME` | Selects the margin rendering path |
 
   Snapshots are hashed and never edited, so existing documents keep their content. The wording text is not frozen per document: it resolves from code constants at render time. Any AT or DE wording change therefore needs a new country profile version and a version-keyed resolver first (ADR-0023 deferral log).

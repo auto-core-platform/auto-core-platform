@@ -107,7 +107,7 @@ Produce one EXTF administration header, the complete official column-name row an
 | Gegenkonto | Frozen revenue account |
 | BU-Schlüssel | Frozen explicit key when mapping uses manual tax handling; empty for approved automatic-tax account; never both mechanisms |
 | Belegdatum | Frozen document date in required DATEV representation, interpreted in header fiscal year |
-| Belegfeld 1 | This invoice/credit's own number |
+| Belegfeld 1 | This invoice/credit's own number, at most 36 characters of `A-Z a-z 0-9 $ & % * + - /` (umlauts transliterated, others `-`); a shortened number ends in a hash of the full number (`datev-belegfeld.ts`) |
 | Belegfeld 2 | Left empty in slice 1; do not misuse a due-date-sensitive field for original reference |
 | Buchungstext | Bounded deterministic document reference; credits include original invoice number; verbose labels remain in manifest |
 | Generalumkehr | Unset; credit polarity alone reverses posting; no double reversal |
@@ -117,7 +117,7 @@ One row per frozen line allocation (margin lines book two rows; see the margin r
 
 Example acceptance fixture: an invoice with two allocated lines `(net 100.00, tax 19.00, gross 119.00)` and `(net 50.00, tax 3.50, gross 53.50)` produces two positive gross rows with `S`, each using its approved rate-specific mapping. A credit of the first full line produces `119,00` with `H`, its CN number and original RE reference. Signed gross totals are `172.50 − 119.00 = 53.50`; tax reconciliation is `22.50 − 19.00 = 3.50`. The specific account/BU values must come from the approved profile fixture, not sample production defaults.
 
-MARGIN_SCHEME requires a separately reviewed multi-posting recipe using the frozen cost/margin facts; a gross sale booked as ordinary VAT revenue is forbidden. Its presence in the first DE ordinary-VAT profile returns `UNSUPPORTED_EXPORT_TAX_MODE` while the entity's margin switch is off, with no partial CSV. With the switch on (AUT-369, best-effort), each margin line books two rows: the net sale to the mapped revenue account and the frozen margin VAT to the entity's margin VAT account. AT likewise requires an approved target-import profile, not just changing the currency/country label.
+MARGIN_SCHEME requires a separately reviewed multi-posting recipe using the frozen cost/margin facts; a gross sale booked as ordinary VAT revenue is forbidden. Its presence in the first DE ordinary-VAT profile returns `UNSUPPORTED_EXPORT_TAX_MODE` while the entity's margin switch is off, with no partial CSV. With the switch on (AUT-369, best-effort), each margin line books two rows: the net sale to the mapped revenue account and the frozen margin VAT to the entity's margin VAT account. A margin document holds one vehicle line, optionally with one negative trade-in line (AUT-4361). The trade-in line books one row against the debtor on `serializerParams.marginScheme.tradeInAccount`, on the opposite side of the vehicle rows, so the postings sum to the amount due. It is the only export posting of the trade-in value: `VehiclePurchase` records are not exported. Without the account the document blocks with `TRADE_IN_ACCOUNT_MISSING`. AT likewise requires an approved target-import profile, not just changing the currency/country label.
 
 ### Replay, duplicates and empty periods
 
@@ -234,7 +234,7 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`), including adjustments already recorded in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (see “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
+- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895), including adjustments already recorded in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (see “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
 - **Amount & polarity**: Exported amount is the signed extended value (`quantity × cost_basis`) rounded to 2 decimals (`ROUND_HALF_UP`), emitted as unsigned `gross` with polarity `S` (plus correction) or `H` (minus correction).
 - **Tax & account mapping**: No fixed tax code (`BU-Schlüssel` stays empty). `serializerParams.stockAdjustmentAccount` is unmapped by default so the workshop sets the Bestandsveränderung account with its Steuerberater; exports still succeed when unmapped.
 - **Reversals**: Both the original adjustment and its Gegenbuchung are exported with reversal pointers in `Buchungstext` (`rev:<id>` / `revBy:<id>`).

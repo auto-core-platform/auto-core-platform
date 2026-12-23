@@ -112,6 +112,7 @@ export function loadBankInvoices(
       invoice_number: true,
       total_gross: true,
       date: true,
+      due_date: true,
       updatedAt: true,
       credit_notes: {
         where: { ...ownership, status: CreditNoteStatus.FINALIZED },

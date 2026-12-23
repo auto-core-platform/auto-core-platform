@@ -22,6 +22,7 @@ import { formatCurrency } from '@/lib/format'
 import { creditBlocker, suggestedCreditAmount } from './credit-movement-form'
 import { ReasonDialog } from './TransferPaymentDialogs'
 import { parseTransferAmount, TRANSFER_REFERENCE_MAX_LENGTH } from './transfer-payment-form'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type Props = {
   invoiceId: string
@@ -166,7 +167,7 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
           disabled={Boolean(blocker) || payout.isPending}
           reasonId={ids.reason}
           reason={reason}
-          onClick={submit}
+          onClick={guardDateSave(submit)}
         />
       </DialogContent>
     </Dialog>
@@ -324,7 +325,7 @@ export function OffsetCreditDialog(props: Props) {
             disabled={Boolean(form.blockerKey) || form.pending}
             reasonId={ids.reason}
             reason={reason}
-            onClick={form.submit}
+            onClick={guardDateSave(form.submit)}
           />
         )}
       </DialogContent>

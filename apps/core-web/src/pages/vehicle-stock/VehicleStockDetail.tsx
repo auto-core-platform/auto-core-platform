@@ -15,6 +15,7 @@ import {
   useStartVehicleStockPrep,
 } from '@/features/actions/vehicle-stock-actions'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
+import { VehiclePhotoPanel } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { StockPrepHost } from './StockPrepDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
@@ -93,6 +94,8 @@ export default function VehicleStockDetail() {
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <StockKeyFigures vehicle={vehicle} vehicleId={vehicleId} />
+
+      <VehiclePhotoPanel vehicleId={vehicleId} entity="vehicle_stock" />
 
       <div className="grid gap-6 md:grid-cols-2">
         <StockDetailsPanel vehicle={vehicle} vehicleId={vehicleId} />

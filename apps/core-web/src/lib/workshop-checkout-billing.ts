@@ -69,10 +69,8 @@ export function findInvoiceItemForWorkshopLine(
 
 export function resolveCheckoutLineTaxRate(
   invoiceItem: InvoiceItem | undefined,
+  lineTaxRate?: number,
 ): number {
-  if (invoiceItem) {
-    const rate = Number(invoiceItem.tax_rate)
-    return Number.isFinite(rate) ? rate : WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE
-  }
-  return WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE
+  const rate = Number(invoiceItem ? invoiceItem.tax_rate : lineTaxRate)
+  return Number.isFinite(rate) ? rate : WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE
 }

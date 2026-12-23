@@ -1,0 +1,61 @@
+name: Flaky UI Test Report
+
+# Ranks the UI and frontend unit tests that failed and then passed on the same commit in the merge queue and full UI runs of the last days. CI
+# retries hide them otherwise. Result: job summary and one issue (label flaky-tests) that is rewritten in place.
+# Never on pull requests: it says nothing about a single change.
+on:
+  schedule:
+    # After the nightly full UI run (02:17).
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  # One at a time, so that there is never a second issue.
+  group: flaky-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    # The suffix keeps the orchestrator from reading a failure as red CI, should someone start it on a pull request branch.
+    name: Flaky UI Test Report (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Rank flaky tests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STATE_FILE: ${{ runner.temp }}/flaky-report/state.json
+          # Only main writes the issue; a manual run on another branch fills only the job summary.
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && '--publish' || '' }}
+        run: |
+          mkdir -p "$(dirname "$STATE_FILE")"
+          node tools/flaky-report.mjs --restore --state "$STATE_FILE" $PUBLISH
+
+      - name: Keep the results for the next run
+        # Also after a failure: the downloads are done, and the next run must not repeat them. --restore reads this artifact.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flaky-report-state
+          path: ${{ runner.temp }}/flaky-report/state.json
+          retention-days: 30
+          if-no-files-found: warn
+          # A re-run of the job writes it again.
+          overwrite: true
