@@ -627,7 +627,8 @@ describe('Supplier Price List Import (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/imports/${job.body.id}/apply`)
       .set('Authorization', `Bearer ${adminTokenA}`)
-      .send({})
+      // No UVP and no margin rule: sales price = cost price needs a confirmation.
+      .send({ accept_all_price_losses: true })
       .expect(202);
 
     await runWithTenantContext(tenantA.tenantId, async () => {
