@@ -16,7 +16,7 @@ import {
  * UI burn-in: runs the UI specs a pull request adds or changes ten times each, without retries, on a slowed down page.
  *
  *   node scripts/run-burn-in.mjs plan   picks the specs from BURN_IN_CHANGED_SPECS and writes the job outputs
- *   node scripts/run-burn-in.mjs run    runs BURN_IN_SPECS and writes the job summary
+ *   npm run test:e2e:burn-in           runs BURN_IN_SPECS and writes the job summary (npm puts vite on the PATH)
  */
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const playwrightCli = path.resolve(webRoot, '../../node_modules/@playwright/test/cli.js')

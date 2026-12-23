@@ -112,7 +112,7 @@ jobs:
         env:
           BURN_IN_SPECS: ${{ needs.plan.outputs.specs }}
           BURN_IN_LEFT_OUT: ${{ needs.plan.outputs.left_out }}
-        run: node apps/core-web/scripts/run-burn-in.mjs run
+        run: npm run test:e2e:burn-in --workspace=core-web
 
       - name: Upload the burn-in report
         if: ${{ !cancelled() }}
@@ -132,4 +132,4 @@ jobs:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
           echo "Playwright report with traces: [ui-burn-in-report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning::The UI burn-in found failing tests (advisory). See the job summary and $ARTIFACT_URL"
+          echo "::warning::The UI burn-in failed (advisory). See the job summary and $ARTIFACT_URL"
