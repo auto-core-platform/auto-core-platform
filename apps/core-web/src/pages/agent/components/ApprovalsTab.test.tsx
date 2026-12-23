@@ -1126,6 +1126,42 @@ describe('ApprovalsTab characterization', () => {
       expect(screen.getByRole('dialog')).not.toHaveTextContent('Nutzlast')
     })
 
+    const noContext = { customer: null, holder: null, vehicle: null, order: null, invoice: null, bay_name: null, customer_current: null }
+
+    it.each([
+      {
+        type: 'an invoice draft',
+        overrides: {
+          action_type: 'invoice.create_draft_from_workshop_order',
+          payload_json: { workshop_order_id: 'order-1' },
+          effective_summary: null,
+          subject_context: { ...noContext, order: { id: 'order-1', label: 'WO-2026-0101' } },
+          preview_json: { preview: { totals: { gross: '200.52' } } },
+        },
+        record: 'WO-2026-0101',
+        amount: 200.52,
+      },
+      {
+        type: 'a customer refund',
+        overrides: {
+          action_type: 'payment.refund_customer',
+          payload_json: { customer_id: 'cust-1', amount_cents: 4500 },
+          effective_summary: null,
+          subject_context: { ...noContext, customer: { id: 'cust-1', label: 'Erika Muster' } },
+        },
+        record: 'Erika Muster',
+        amount: 45,
+      },
+    ])('names record and amount from the subject context for $type', ({ overrides, record, amount }) => {
+      renderTab({ proposals: [proposal(overrides)] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent(record)
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(amount))
+    })
+
     it('leaves out order and amount when the proposal has neither', () => {
       renderTab({ proposals: [proposal({ payload_json: {}, effective_summary: null })] })
 
