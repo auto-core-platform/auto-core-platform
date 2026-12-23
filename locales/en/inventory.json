@@ -1218,7 +1218,7 @@
     },
     "otherSet": {
       "title": "Hand out another set?",
-      "description": "Another set is assigned to this order. The assignment will be removed.",
+      "body": "Another set is assigned to this order. The assignment will be removed.",
       "confirm": "Hand out anyway"
     },
     "outbound": {

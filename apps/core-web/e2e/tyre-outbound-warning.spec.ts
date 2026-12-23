@@ -105,7 +105,7 @@ test.describe('AUT-4162 Anderen als den zugeordneten Satz ausgeben', () => {
       const confirm = page.getByRole('button', { name: deCommon.actions.confirm })
       const question = page.getByRole('alertdialog', { name: otherSet.title })
       await confirm.click()
-      await expect(question).toContainText(otherSet.description)
+      await expect(question).toContainText(otherSet.body)
       await testInfo.attach(`aut-4162-checkout-other-set-question-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await question.getByRole('button', { name: deCommon.actions.cancel }).click()

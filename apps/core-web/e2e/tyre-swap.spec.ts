@@ -169,7 +169,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     const dialog = await openSwap(page)
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     const question = page.getByRole('alertdialog', { name: deInventory.tyreStorage.otherSet.title })
-    await expect(question).toContainText(deInventory.tyreStorage.otherSet.description)
+    await expect(question).toContainText(deInventory.tyreStorage.otherSet.body)
     await testInfo.attach('aut-4162-swap-other-set-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await question.getByRole('button', { name: deInventory.tyreStorage.otherSet.confirm }).click()
     await expect(page.getByText(swap.success)).toBeVisible()

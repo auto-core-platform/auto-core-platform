@@ -1218,7 +1218,7 @@
     },
     "otherSet": {
       "title": "Anderen Satz ausgeben?",
-      "description": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
       "confirm": "Trotzdem ausgeben"
     },
     "outbound": {

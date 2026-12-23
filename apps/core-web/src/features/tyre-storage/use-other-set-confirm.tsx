@@ -51,7 +51,7 @@ export function useOtherSetConfirm() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('inventory:tyreStorage.otherSet.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('inventory:tyreStorage.otherSet.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('inventory:tyreStorage.otherSet.body')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
