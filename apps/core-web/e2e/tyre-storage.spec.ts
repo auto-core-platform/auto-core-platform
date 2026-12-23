@@ -544,7 +544,7 @@ test.describe('Reifenlager', () => {
       await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toHaveCount(2)
       await expect(dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '0') })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(reminder.nobody)
-      await testInfo.attach('tyre-reminder-all-skipped-de-1280', {
+      await testInfo.attach('tyre-reminder-nobody-to-notify-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
