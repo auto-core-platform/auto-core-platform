@@ -298,6 +298,7 @@ describe('Payment journal API (e2e)', () => {
     expect(await rows(on(60))).toEqual([]);
     await get('', { ...on(60), siteId: closed.id }).expect(404);
     await get('/export.csv', { siteId: closed.id }).expect(404);
+    expect(await rows({ ...on(10), siteId: fixture.site.id })).toHaveLength(8);
     expect((await summary(on(60))).sites.map((site) => site.id)).toEqual([
       fixture.site.id,
     ]);
