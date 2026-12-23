@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DASHBOARD_WIDGET_SOURCE_CUSTOMERS } from '@/features/dashboard-widgets/sources'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
@@ -40,5 +40,31 @@ describe('DashboardWidgetDialog wording (AUT-1263)', () => {
     const calculation = screen.getByRole('combobox', { name: /Berechnen/ })
     expect(calculation).toHaveTextContent('Anzahl')
     expect(screen.getByRole('dialog').textContent ?? '').not.toMatch(/Positionen/)
+  })
+})
+
+describe('DashboardWidgetDialog input while data still loads', () => {
+  const dialog = (open: boolean, href: string) => (
+    <DashboardWidgetDialog open={open} onOpenChange={vi.fn()} source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} href={href} onSubmit={vi.fn()} />
+  )
+  const nameField = () => screen.getByLabelText<HTMLInputElement>('Widget-Name')
+
+  it('WHEN the suggestion changes after the name was typed THEN the typed name stays until the dialog opens again', () => {
+    const { rerender } = render(dialog(true, '/customers'))
+    const suggestion = nameField().value
+    fireEvent.change(nameField(), { target: { value: 'Stammkunden' } })
+
+    rerender(dialog(true, '/customers?search=klaus'))
+    expect(nameField()).toHaveValue('Stammkunden')
+
+    rerender(dialog(false, '/customers'))
+    rerender(dialog(true, '/customers'))
+    expect(nameField()).toHaveValue(suggestion)
+  })
+
+  it('WHEN nothing was typed yet THEN the suggestion still follows the list filter', () => {
+    const { rerender } = render(dialog(true, '/customers'))
+    rerender(dialog(true, '/customers?search=klaus'))
+    expect(nameField().value).toContain('klaus')
   })
 })
