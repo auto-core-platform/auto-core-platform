@@ -15,6 +15,11 @@ import { getErrorCode } from '@/lib/error-utils'
 
 const OTHER_SET_ASSIGNED = 'TYRE_OUTBOUND_OTHER_SET_ASSIGNED'
 
+/** The server refused a check-out because another set is assigned to the order; nothing was booked. */
+export function isOtherSetRefusal(error: unknown): boolean {
+  return getErrorCode(error) === OTHER_SET_ASSIGNED
+}
+
 /**
  * Check-out of another than the assigned set (AUT-4162): the server refuses, the member is asked, and a yes
  * repeats the request with `confirmOtherSet`.
@@ -35,7 +40,7 @@ export function useOtherSetConfirm() {
     try {
       await run({})
     } catch (error) {
-      if (getErrorCode(error) !== OTHER_SET_ASSIGNED) throw error
+      if (!isOtherSetRefusal(error)) throw error
       setOpen(true)
       const confirmed = await new Promise<boolean>((resolve) => {
         answerRef.current = resolve

@@ -419,7 +419,11 @@ export class HrAttendanceCorrectionService {
     if (next) {
       remaining.push(next);
     }
-    const timezone = await loadAttendanceTimezone(tx, tenantId);
+    const timezone = await loadAttendanceTimezone(
+      tx,
+      tenantId,
+      removed[0].employee_id,
+    );
     const violation = findSequenceViolation(remaining);
     if (violation) {
       throw sequenceInvalid(violation, timezone, next === null);

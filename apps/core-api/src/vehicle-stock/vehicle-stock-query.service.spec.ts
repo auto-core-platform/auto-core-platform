@@ -205,7 +205,10 @@ describe('VehicleStockQueryService', () => {
 
         expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            orderBy: [{ stock_received_at: { sort, nulls: 'last' } }],
+            orderBy: [
+              { stock_received_at: { sort, nulls: 'last' } },
+              { id: 'asc' },
+            ],
           }),
         );
       },
@@ -229,7 +232,12 @@ describe('VehicleStockQueryService', () => {
     });
 
     it('loads vendor and customer names of purchases for the origin links (AUT-1697)', async () => {
-      prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', ledger_entries: [], sales: [], purchases: [] });
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: 'vehicle-1',
+        ledger_entries: [],
+        sales: [],
+        purchases: [],
+      });
 
       await service.detail('vehicle-1');
 
@@ -239,7 +247,9 @@ describe('VehicleStockQueryService', () => {
             purchases: expect.objectContaining({
               include: expect.objectContaining({
                 vendor: { select: { id: true, name: true } },
-                customer: expect.objectContaining({ select: expect.objectContaining({ id: true }) }),
+                customer: expect.objectContaining({
+                  select: expect.objectContaining({ id: true }),
+                }),
               }),
             }),
           }),
@@ -248,7 +258,11 @@ describe('VehicleStockQueryService', () => {
     });
 
     it('resolves reservation history names from the current customer, tenant-scoped (AUT-2667)', async () => {
-      prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1', ledger_entries: [], sales: [] });
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: 'vehicle-1',
+        ledger_entries: [],
+        sales: [],
+      });
       prisma.auditLog.findMany.mockResolvedValue([
         {
           id: 'a-1',
@@ -268,8 +282,18 @@ describe('VehicleStockQueryService', () => {
         },
       ]);
       prisma.customer.findMany.mockResolvedValue([
-        { id: 'cust-0', first_name: 'Max', last_name: 'Muster', company_name: null },
-        { id: 'cust-1', first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+        {
+          id: 'cust-0',
+          first_name: 'Max',
+          last_name: 'Muster',
+          company_name: null,
+        },
+        {
+          id: 'cust-1',
+          first_name: 'Susi',
+          last_name: 'Sorglos',
+          company_name: null,
+        },
       ]);
 
       const result = await service.detail('vehicle-1');
@@ -278,15 +302,29 @@ describe('VehicleStockQueryService', () => {
         expect.objectContaining({
           where: {
             tenant_id: tenantId,
-            id: { in: expect.arrayContaining(['cust-0', 'cust-1', 'cust-other-tenant']) },
+            id: {
+              in: expect.arrayContaining([
+                'cust-0',
+                'cust-1',
+                'cust-other-tenant',
+              ]),
+            },
           },
         }),
       );
       expect(result.reservation_history).toEqual([
-        expect.objectContaining({ customer_name: 'Susi Sorglos', previous_customer_name: 'Max Muster' }),
-        expect.objectContaining({ customer_name: null, previous_customer_name: null }),
+        expect.objectContaining({
+          customer_name: 'Susi Sorglos',
+          previous_customer_name: 'Max Muster',
+        }),
+        expect.objectContaining({
+          customer_name: null,
+          previous_customer_name: null,
+        }),
       ]);
-      expect(JSON.stringify(result.reservation_history)).not.toContain('Alt Gespeichert');
+      expect(JSON.stringify(result.reservation_history)).not.toContain(
+        'Alt Gespeichert',
+      );
     });
 
     it('does not expose Kaufvertrag archive internals of nested sales', async () => {
@@ -766,7 +804,9 @@ describe('VehicleStockQueryService', () => {
           }),
           expect.anything(),
         );
-        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        const journal = JSON.stringify(
+          audit.recordTenantMutation.mock.calls[0][0],
+        );
         expect(journal).not.toContain('Susi');
         expect(journal).not.toContain('Finanzierung');
       });
@@ -801,7 +841,9 @@ describe('VehicleStockQueryService', () => {
           }),
           expect.anything(),
         );
-        const journal = JSON.stringify(audit.recordTenantMutation.mock.calls[0][0]);
+        const journal = JSON.stringify(
+          audit.recordTenantMutation.mock.calls[0][0],
+        );
         expect(journal).not.toContain('Max');
         expect(journal).not.toContain('Susi');
       });

@@ -43,6 +43,7 @@ import {
 } from './vehicle-stock-ref.validator.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const ACTIVE_STOCK_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.ON_ORDER,
@@ -1045,7 +1046,7 @@ export async function executeFindAllPurchases(
   const [data, total] = await Promise.all([
     prisma.vehiclePurchase.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: withIdTieBreak({ createdAt: 'desc' }),
       skip: (page - 1) * limit,
       take: limit,
     }),

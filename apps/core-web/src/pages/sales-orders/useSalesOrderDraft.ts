@@ -236,7 +236,10 @@ export function useSalesOrderDraft(
   const contentKey = contentKeyOf({ customer_id: customerId, vehicle_id: vehicleId, notes, items })
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, contentKey, baselineRef)
 
-  const hasUnsavedEntries = () => hasUnsaved(form.getValues(), lastSavedRef.current, toPayload)
+  // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
+  const hasUnsavedEntries = () =>
+    hasUnsaved(form.getValues(), lastSavedRef.current, toPayload) ||
+    (Boolean(baselineRef.current?.changed) && hasInvalidLines(form.getValues('items')))
 
   const finish = () =>
     finishDraft(

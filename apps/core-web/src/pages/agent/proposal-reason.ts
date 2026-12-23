@@ -4,12 +4,18 @@ import { useTranslation } from 'react-i18next'
 
 import type { AgentProposal } from '@/api/agent-proposals'
 
-/** Stable reason codes of the API (AUT-2323); each has DE/EN copy under `approvals.reasons`. */
+/** Stable reason codes of the API (AUT-2323, AUT-2793); each has DE/EN copy under `approvals.reasons`. */
 type ReasonCode =
   | 'AGENT_PROPOSAL_ORDER_INVOICED'
   | 'AGENT_PROPOSAL_ORDER_CANCELLED'
   | 'AGENT_PROPOSAL_ORDER_LOCKED'
   | 'AGENT_PROPOSAL_TARGET_CHANGED'
+  | 'AGENT_PROPOSAL_CUSTOMER_CHANGED'
+  | 'AGENT_PROPOSAL_DATA_CHANGED'
+  | 'AGENT_PROPOSAL_EMAIL_TAKEN'
+  | 'AGENT_PROPOSAL_VEHICLE_EXISTS'
+  | 'AGENT_PROPOSAL_ACTION_UNAVAILABLE'
+  | 'AGENT_PROPOSAL_PAYLOAD_INVALID'
 
 /** Fallback for answers without a code (single approval answers with the English message only). */
 const MESSAGE_CODES: ReadonlyArray<readonly [RegExp, ReasonCode]> = [
@@ -24,6 +30,12 @@ const REASON_TEXT: Record<ReasonCode, (t: TFunction<'agent'>) => string> = {
   AGENT_PROPOSAL_ORDER_CANCELLED: (t) => t('approvals.reasons.AGENT_PROPOSAL_ORDER_CANCELLED'),
   AGENT_PROPOSAL_ORDER_LOCKED: (t) => t('approvals.reasons.AGENT_PROPOSAL_ORDER_LOCKED'),
   AGENT_PROPOSAL_TARGET_CHANGED: (t) => t('approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED'),
+  AGENT_PROPOSAL_CUSTOMER_CHANGED: (t) => t('approvals.reasons.AGENT_PROPOSAL_CUSTOMER_CHANGED'),
+  AGENT_PROPOSAL_DATA_CHANGED: (t) => t('approvals.reasons.AGENT_PROPOSAL_DATA_CHANGED'),
+  AGENT_PROPOSAL_EMAIL_TAKEN: (t) => t('approvals.reasons.AGENT_PROPOSAL_EMAIL_TAKEN'),
+  AGENT_PROPOSAL_VEHICLE_EXISTS: (t) => t('approvals.reasons.AGENT_PROPOSAL_VEHICLE_EXISTS'),
+  AGENT_PROPOSAL_ACTION_UNAVAILABLE: (t) => t('approvals.reasons.AGENT_PROPOSAL_ACTION_UNAVAILABLE'),
+  AGENT_PROPOSAL_PAYLOAD_INVALID: (t) => t('approvals.reasons.AGENT_PROPOSAL_PAYLOAD_INVALID'),
 }
 
 const isReasonCode = (code: string | null | undefined): code is ReasonCode =>
@@ -45,8 +57,23 @@ export function useReasonLocalizer(): ReasonLocalizer {
   )
 }
 
+/**
+ * The reason shown on a card. A failed proposal always names one: unknown causes
+ * get a plain fallback with a reference, never the raw server text.
+ */
+export function storedReason(
+  proposal: AgentProposal,
+  t: TFunction<'agent'>,
+  localize: ReasonLocalizer,
+): string | null {
+  if (!isReasonBearingStatus(proposal)) return null
+  const known = localize(proposal.reason_code)
+  if (known || proposal.status !== 'FAILED') return known
+  return t('approvals.reasons.unknown', { ref: proposal.id.slice(0, 8) })
+}
+
 /** A failed proposal, or a pending one with a stored conflict, keeps its reason after a reload. */
-export const isReasonBearingStatus = (proposal: AgentProposal): boolean =>
+const isReasonBearingStatus = (proposal: AgentProposal): boolean =>
   proposal.status === 'FAILED' || proposal.status === 'PENDING'
 
 /** The order can no longer take lines: the proposal can only be rejected. */

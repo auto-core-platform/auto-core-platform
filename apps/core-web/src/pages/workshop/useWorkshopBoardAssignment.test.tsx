@@ -161,3 +161,26 @@ describe('scheduled bay removal confirmation (AUT-2512)', () => {
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith({ orderId: 'o1', bayId: null, expectedBayId: 'bay-a' }))
   })
 })
+
+describe('useWorkshopBoardAssignment booked-later hint (AUT-3749)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const toBayB = { kind: 'bay' as const, id: 'bay-b', label: 'Bühne 2' }
+
+  it('says from when the assigned bay is booked (Vienna time)', async () => {
+    mocks.mutateAsync.mockResolvedValue({ bayNextBookedAt: '2026-12-18T13:00:00.000Z' })
+    const { result } = setup('bay')
+    act(() => result.current.assign('o1', toBayB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Bühne 2')
+    expect(mocks.success.mock.calls[0][1]).toMatchObject({ description: 'Bühne 2 ist ab 14:00 vergeben' })
+  })
+
+  it('stays silent when nothing is booked later', async () => {
+    mocks.mutateAsync.mockResolvedValue({ bayNextBookedAt: null })
+    const { result } = setup('bay')
+    act(() => result.current.assign('o1', toBayB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect((mocks.success.mock.calls[0][1] as { description?: string }).description).toBeUndefined()
+  })
+})

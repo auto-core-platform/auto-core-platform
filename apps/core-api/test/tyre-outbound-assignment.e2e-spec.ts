@@ -626,6 +626,49 @@ describe('Tyre outbound assignment (e2e)', () => {
       await expect(openAssignments(car.order)).resolves.toBe(0);
       await expect(prepareRowsOf(car.order)).resolves.toEqual([]);
     });
+
+    it('asks before a wheel swap hands out another set and books nothing until yes', async () => {
+      const car = await carWithTwoWinterSets();
+      await assign(car.order, car.fresh).expect(200);
+      const { vehicle_id: vehicle } =
+        await tenantPrisma.tyreSet.findFirstOrThrow({
+          where: { id: car.old, tenant_id: tenantId },
+        });
+      const key = `swap-${car.order}`;
+      const swap = (extra: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .post('/api/tyre-sets/swap')
+          .set('Authorization', `Bearer ${token}`)
+          .set('Idempotency-Key', key)
+          .send({
+            workshopOrderId: car.order,
+            outgoingId: car.old,
+            locationId: rackId,
+            newSet: {
+              customerId,
+              vehicleId: vehicle,
+              label: 'Abgenommen',
+              season: 'SUMMER',
+            },
+            ...extra,
+          });
+
+      const refused = await swap({}).expect(409);
+      expect(refused.body.code).toBe('TYRE_OUTBOUND_OTHER_SET_ASSIGNED');
+      await expect(openAssignments(car.order)).resolves.toBe(1);
+      await expect(
+        tenantPrisma.tyreSet.count({
+          where: { tenant_id: tenantId, label: 'Abgenommen' },
+        }),
+      ).resolves.toBe(0);
+
+      const booked = await swap({ confirmOtherSet: true });
+      expect(booked.status).toBeLessThan(300);
+      await expect(openAssignments(car.order)).resolves.toBe(0);
+      // A repeat after a lost answer starts unconfirmed again and returns the booked set.
+      const repeated = await swap({});
+      expect(repeated.body.id).toBe(booked.body.id);
+    });
   });
 
   it('is limited to workshop desk roles', async () => {

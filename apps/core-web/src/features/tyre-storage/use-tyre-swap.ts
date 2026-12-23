@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
-import { useCreateTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
+import { useSwapTyreSets, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
-import { useOtherSetConfirm } from './use-other-set-confirm'
+import { isOtherSetRefusal, useOtherSetConfirm } from './use-other-set-confirm'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
-  buildCheckInBody,
-  buildCheckOutBody,
-  buildCreateBody,
+  buildSwapBody,
   isSwapValid,
   NEW_SET,
   oppositeSeason,
@@ -37,6 +35,7 @@ function initialDraft(order: SwapOrder): SwapDraft {
     label: '',
     locationId: '',
     binLabel: '',
+    rimType: '',
     odometer: order.odometer ? formatOdometer(String(order.odometer)) : '',
   }
 }
@@ -59,30 +58,14 @@ function usePrefill(sets: readonly TyreSet[], draft: SwapDraft, patch: (p: Parti
   }, [sets, draft, patch])
 }
 
-/** The swap's check-out: booked once, and confirmed first when another set is assigned to the order (AUT-4162). */
-function useSwapCheckOut(action: ReturnType<typeof useTyreSetAction>) {
-  const [checkedOut, setCheckedOut] = useState(false)
-  const otherSet = useOtherSetConfirm()
-  /** `false`: the member declined to hand out this set. A retry after a booked check-out skips it. */
-  const handOut = async (id: string, body: ReturnType<typeof buildCheckOutBody>) => {
-    if (checkedOut) return true
-    const booked = await otherSet.runConfirmed((confirmation) =>
-      action.mutateAsync({ id, action: 'check-out', body: { ...body, ...confirmation } }))
-    if (booked) setCheckedOut(true)
-    return booked
-  }
-  return { checkedOut, handOut, confirmDialog: otherSet.dialog }
-}
-
 export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const { t } = useTranslation('inventory')
   const sets = useTyreSetsByVehicle(order.vehicleId).data?.data ?? []
   const racks = (useLocations().data ?? []).filter((loc) => loc.type === 'customer_storage')
   const [draft, setDraft] = useState(() => initialDraft(order))
   const [labelEdited, setLabelEdited] = useState(false)
-  const action = useTyreSetAction()
-  const outgoing = useSwapCheckOut(action)
-  const create = useCreateTyreSet()
+  const swap = useSwapTyreSets()
+  const otherSet = useOtherSetConfirm()
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
   usePrefill(sets, draft, patch)
@@ -93,18 +76,15 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   }, [labelEdited, suggested, draft.label])
 
   const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
-  const pending = action.isPending || create.isPending
+  const pending = swap.isPending
 
-  /** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
+  /** One request: both steps or neither. A failed one keeps the inputs for the retry. */
   const submit = async () => {
     if (pending || !isSwapValid(draft)) return
     try {
-      if (!(await outgoing.handOut(draft.outgoingId, buildCheckOutBody(draft, ctx)))) return
-      if (draft.incomingId === NEW_SET) {
-        await create.mutateAsync({ body: buildCreateBody(draft, ctx), idempotencyKey: idempotencyKey.current })
-      } else {
-        await action.mutateAsync({ id: draft.incomingId, action: 'check-in', body: buildCheckInBody(draft, ctx) })
-      }
+      const booked = await otherSet.runConfirmed((confirmation) =>
+        swap.mutateAsync({ body: { ...buildSwapBody(draft, ctx), ...confirmation }, idempotencyKey: idempotencyKey.current }))
+      if (!booked) return
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.swap.success'))
       onClose()
@@ -115,8 +95,9 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
 
   return {
     draft, patch, sets, racks, pending, submit,
-    checkedOut: outgoing.checkedOut,
-    confirmDialog: outgoing.confirmDialog,
+    // Asking about another assigned set is no lost answer: nothing was booked.
+    unconfirmed: swap.isError && !isOtherSetRefusal(swap.error),
+    confirmDialog: otherSet.dialog,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
