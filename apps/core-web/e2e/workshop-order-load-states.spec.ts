@@ -52,8 +52,8 @@ async function attach(page: Page, name: string) {
 }
 
 async function expectTouchTarget(page: Page, name: string) {
-  const box = (await page.getByRole('button', { name }).boundingBox())!
-  expect(box.height).toBeGreaterThanOrEqual(44)
+  const button = page.getByRole('button', { name })
+  await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
 }
 
 const FAILURES = [
