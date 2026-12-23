@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
+import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 
 /**
  * AUT-4020: the order page says "existiert nicht" only for a real "not found". A server error or a lost connection
@@ -34,18 +35,16 @@ async function mockApi(page: Page, path: string, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)))
 }
 
-/** `answer` decides each read of the order; the reads the loaded page makes next are empty. */
+/** `answer` decides each read of the order; everything else the loaded page reads is mocked. */
 async function openOrder(page: Page, answer: Parameters<Page['route']>[1]) {
   await mockScopeContextHandshake(page)
+  await mockWorkshopOrderPage(page, ORDER_ID, order.order_number)
+  // Registered after the page mocks, so these win: two sites, and the order read under test.
   await mockApi(page, '/api/me/sites', SITES)
-  await mockApi(page, '/api/saved-views', [])
   await page.route(/\/api\/stock-transfers\/open-steps/, (route) => route.fulfill(json({ incoming: 0, outgoing: 0 })))
-  await mockApi(page, '/api/workshop/resources', { mechanics: [], bays: [] })
   await mockApi(page, `${ORDER_PATH}/warranty-claims`, { data: [] })
-  await mockApi(page, `${ORDER_PATH}/estimates`, { data: [] })
-  await mockApi(page, `${ORDER_PATH}/communications`, { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), answer)
-  await page.goto(`/workshop/orders/${ORDER_ID}`)
+  await new AutoCorePage(page, 'Werkstattauftrag').navigate(`/workshop/orders/${ORDER_ID}`)
 }
 
 async function attach(page: Page, name: string) {
@@ -113,13 +112,13 @@ for (const viewport of [DESKTOP, PHONE]) {
       await expectNoPageScroll(page)
     }
     await attach(page, `order-other-site-de-${viewport.width}`)
-    // Only the order's own 404 so far. The loaded order page then reads panels this spec does not mock.
+    // Only the order's own 404 so far.
     expect(errors).toEqual([])
 
     await page.getByRole('button', { name: 'Zu Wien wechseln' }).click()
     await expect(page.getByRole('heading', { level: 1, name: /WO-2026-0070/ })).toBeVisible()
     await attach(page, `order-other-site-switched-de-${viewport.width}`)
-    expect(errors.filter((error) => error.startsWith('pageerror') || error.includes(`${ORDER_PATH} `) || error.endsWith(ORDER_PATH))).toEqual([])
+    expect(errors).toEqual([])
   })
 }
 
