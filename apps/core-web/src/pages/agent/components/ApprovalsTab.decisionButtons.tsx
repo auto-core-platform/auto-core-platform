@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { CheckCircle2, XCircle } from 'lucide-react'
+import { CheckCheck, CheckCircle2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -70,6 +70,29 @@ export function RejectProposalButton({ proposal, disabled, onDecide, className }
       whenUnavailable="disable"
       className={className}
       data-testid={`reject-btn-${proposal.id}`}
+    />
+  )
+}
+
+/** "Mark as done" of a pending manual-only proposal: the registry child action, the same entry Cmd+K offers. */
+export function CompleteProposalButton({ proposal, disabled, onDecide, className }: DecisionButtonProps) {
+  const { t, access, definitions, record, runContext } = useDecisionButton({ proposal, onDecide })
+  return (
+    <RegistryActionByIdButton
+      definitions={definitions.completeList}
+      actionId={lineRemoveChildId(ENTITY_ACTION_IDS.agentProposalComplete, proposal.id)}
+      record={record}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="sm"
+      label={t('approvals.complete')}
+      icon={CheckCheck}
+      iconClassName="mr-1.5"
+      disabled={disabled}
+      whenUnavailable="disable"
+      className={className}
+      data-testid={`complete-btn-${proposal.id}`}
     />
   )
 }

@@ -1,3 +1,4 @@
+import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import {
   projectVehicleListOperationalFields,
   projectVehicleOperationalFields,
@@ -57,9 +58,11 @@ export function toVehicleDetailResponse(
   pickerlBarriers?: PickerlBarrierFlags,
 ) {
   const today = viennaIsoDay(onDate);
-  const { parties, notices, ...rest } = vehicle;
+  const { parties, notices, invoices, ...rest } = vehicle;
   const stripped = stripVehicleIdentityResolutionState({
     ...rest,
+    // The snapshot is private: a margin-scheme invoice carries the Einstand in it (AUT-3578).
+    invoices: invoices?.map((invoice) => omitInvoiceSnapshot(invoice)),
     sales: vehicle.sales.map((sale) => ({
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, today),

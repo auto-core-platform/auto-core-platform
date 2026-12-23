@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   formatBoardCompletedAt,
   formatBoardScheduleWindow,
+  getBoardPromiseDelay,
   getBoardScheduleDelay,
+  isBoardOrderOverdue,
   sortOrdersByScheduledStart,
   splitOverdueDuration,
 } from './workshop-board-schedule'
@@ -21,6 +23,14 @@ describe('workshop-board-schedule', () => {
       NOW,
     )
     expect(delay).toEqual({ kind: 'overdue', minutes: 30 })
+  })
+
+  it.each(['COMPLETED', 'INVOICED'] as const)('never flags a %s order, however long ago its plan ended', (status) => {
+    const delay = getBoardScheduleDelay(
+      { status, scheduledStartAt: '2026-10-23T07:00:00.000Z', scheduledEndAt: '2026-10-23T09:00:00.000Z' },
+      NOW,
+    )
+    expect(delay).toBeNull()
   })
 
   it('flags start missed for accepted (INTAKE) orders without end passed', () => {
@@ -84,5 +94,37 @@ describe('workshop-board-schedule', () => {
     ['invalid date', 'not-a-date', null],
   ])('formatBoardCompletedAt: %s', (_label, iso, expected) => {
     expect(formatBoardCompletedAt(iso, NOW)).toEqual(expected)
+  })
+})
+
+describe('promised pickup (AUT-3739)', () => {
+  const passed = '2026-12-07T08:00:00.000Z' // 90 min before NOW
+  const unplanned = { status: 'INTAKE' as const, scheduledStartAt: null, scheduledEndAt: null }
+
+  it('counts an unfinished order with a passed promise as overdue', () => {
+    expect(getBoardPromiseDelay({ status: 'INTAKE', pickupPromisedAt: passed }, NOW)).toBe(90)
+    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: passed }, NOW)).toBe(true)
+  })
+
+  it('is not overdue while the promise is ahead or missing', () => {
+    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: '2026-12-07T15:00:00.000Z' }, NOW)).toBe(false)
+    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: null }, NOW)).toBe(false)
+  })
+
+  it.each(['COMPLETED', 'INVOICED'] as const)('never flags a finished (%s) car', (status) => {
+    const order = { status, scheduledStartAt: passed, scheduledEndAt: passed, pickupPromisedAt: passed }
+    expect(getBoardScheduleDelay(order, NOW)).toBeNull()
+    expect(getBoardPromiseDelay(order, NOW)).toBeNull()
+    expect(isBoardOrderOverdue(order, NOW)).toBe(false)
+  })
+
+  it('sorts orders without appointment by promise, after the planned ones', () => {
+    const sorted = sortOrdersByScheduledStart([
+      { id: 'none', scheduledStartAt: null, pickupPromisedAt: null },
+      { id: 'late', scheduledStartAt: null, pickupPromisedAt: '2026-12-07T15:00:00.000Z' },
+      { id: 'planned', scheduledStartAt: '2026-12-08T08:00:00.000Z', pickupPromisedAt: null },
+      { id: 'early', scheduledStartAt: null, pickupPromisedAt: passed },
+    ])
+    expect(sorted.map((o) => o.id)).toEqual(['planned', 'early', 'late', 'none'])
   })
 })

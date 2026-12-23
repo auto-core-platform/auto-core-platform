@@ -10,6 +10,7 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import type { TyreSet } from '@/api/tyre-storage'
 import { NoRackHint } from './NoRackHint'
 import { parseOdometer } from './odometer-input'
+import { RimTypeChoice } from './RimTypeChoice'
 import { seasonLabelKey } from './tyre-einlagern-model'
 import { NEW_SET } from './tyre-swap-model'
 import { useTyreSwap, type SwapOrder } from './use-tyre-swap'
@@ -39,17 +40,18 @@ function SelectField({ id, label, value, onChange, disabled, placeholder, childr
 
 function SetSection({ swap }: { swap: SwapState }) {
   const { t } = useTranslation('inventory')
-  const { draft, patch, sets, checkedOut, pending } = swap
-  const stored = sets.filter((set) => set.status === 'IN_STORAGE')
-  const onVehicle = sets.filter((set) => set.status === 'ON_VEHICLE' && set.id !== draft.outgoingId)
+  const { draft, patch, sets, pending } = swap
+  // A chosen set stays listed when a reload shows that an unconfirmed swap was booked after all.
+  const stored = sets.filter((set) => set.status === 'IN_STORAGE' || set.id === draft.outgoingId)
+  const onVehicle = sets.filter((set) => set.id !== draft.outgoingId && (set.status === 'ON_VEHICLE' || set.id === draft.incomingId))
   return (
     <>
       <SelectField id="tyre-swap-out" label={t('tyreStorage.swap.outgoing')} value={draft.outgoingId}
-        onChange={(outgoingId) => patch({ outgoingId })} disabled={pending || checkedOut}>
-        {(checkedOut ? sets : stored).map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
+        onChange={(outgoingId) => patch({ outgoingId })} disabled={pending}>
+        {stored.map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
-        onChange={(incomingId) => patch({ incomingId })} disabled={pending}>
+        onChange={(incomingId) => patch({ incomingId, rimType: '' })} disabled={pending}>
         <SelectItem value={NEW_SET}>{t('tyreStorage.swap.newSet')}</SelectItem>
         {onVehicle.map((set) => <SelectItem key={set.id} value={set.id}>{set.label}</SelectItem>)}
       </SelectField>
@@ -61,11 +63,14 @@ function SetSection({ swap }: { swap: SwapState }) {
           </SelectField>
           <div className="space-y-2">
             <Label htmlFor="tyre-swap-label">{t('tyreStorage.swap.label')}</Label>
-            <Input id="tyre-swap-label" className="min-h-11" value={draft.label} disabled={pending}
+            <Input id="tyre-swap-label" className="min-h-11" maxLength={120} value={draft.label} disabled={pending}
               onChange={(event) => swap.editLabel(event.target.value)} />
           </div>
         </>
       ) : null}
+      <RimTypeChoice id="tyre-swap-rim" disabled={pending}
+        value={draft.rimType || sets.find((set) => set.id === draft.incomingId)?.rimType}
+        onChange={(rimType) => patch({ rimType })} />
     </>
   )
 }
@@ -83,7 +88,7 @@ function StorageSection({ swap }: { swap: SwapState }) {
       <NoRackHint show={racks.length === 0} otherRacksOnly={false} />
       <div className="space-y-2">
         <Label htmlFor="tyre-swap-bin">{t('tyreStorage.swap.bin')}</Label>
-        <Input id="tyre-swap-bin" className="min-h-11" value={draft.binLabel} disabled={pending}
+        <Input id="tyre-swap-bin" className="min-h-11" maxLength={120} value={draft.binLabel} disabled={pending}
           onChange={(event) => patch({ binLabel: event.target.value })} />
       </div>
       <div className="space-y-2">
@@ -108,7 +113,7 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
         <form onSubmit={(event) => { event.preventDefault(); void swap.submit() }}>
           <DialogHeader><DialogTitle>{t('tyreStorage.swap.title')}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            {swap.checkedOut ? <p role="alert" className="text-sm text-destructive">{t('tyreStorage.swap.partial')}</p> : null}
+            {swap.unconfirmed ? <p role="alert" className="text-sm text-destructive">{t('tyreStorage.swap.unconfirmed')}</p> : null}
             <SetSection swap={swap} />
             <StorageSection swap={swap} />
           </div>
@@ -117,6 +122,7 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
           </DialogFooter>
         </form>
       </DialogContent>
+      {swap.confirmDialog}
     </Dialog>
   )
 }

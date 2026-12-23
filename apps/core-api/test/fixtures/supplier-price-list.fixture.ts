@@ -67,6 +67,8 @@ export function expectedDryRunTotals(counts: FixtureBreakdownCounts) {
     create: 0,
     error: counts.errorsExpected,
     flagged_jumps: counts.priceJumpsExpected,
+    // Jump rows raise the cost to 25.00 while the sales price stays at 15.00.
+    price_below_cost: counts.priceJumpsExpected,
   };
 }
 

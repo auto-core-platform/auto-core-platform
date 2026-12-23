@@ -164,7 +164,7 @@ describe('WorkshopBoard', () => {
             mechanicId: null,
             bayId: null,
             stagingLocationId: null,
-            partsStatus: 'WAITING',
+            partsStatus: 'SHORTAGE',
             tasks: [],
             createdAt: '2026-04-27T00:00:00.000Z',
             updatedAt: '2026-04-27T00:00:00.000Z',
@@ -198,6 +198,8 @@ describe('WorkshopBoard', () => {
             customer: { id: 'c', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
             vehicle: { id: 'v', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
             completedAt: new Date().toISOString(),
+            status: 'COMPLETED',
+            invoiceState: 'NONE',
           },
         ],
       },
@@ -265,10 +267,10 @@ describe('WorkshopBoard', () => {
       }),
     )
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2', expectedMechanicId: 'mech-inactive' })
   })
 
-  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
+  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-shortage order, nothing is assignable', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <MemoryRouter initialEntries={['/workshop/board?view=status']}>
@@ -321,7 +323,7 @@ describe('WorkshopBoard', () => {
 
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Demo Mechanic A' }))
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
   })
 
   function renderBoard() {
@@ -357,7 +359,7 @@ describe('WorkshopBoard', () => {
       capturedOnDragEnd?.({ active: { id: 'order-1' }, over: { id: 'mech-2' } })
     })
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
     expect(capturedDropAnimation).toBeNull()
   })
 
@@ -422,7 +424,7 @@ describe('WorkshopBoard', () => {
       })
     })
 
-    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2' })
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-1', mechanicId: 'mech-2', expectedMechanicId: null })
   })
 
   // Scenario 4: a bay or mechanic move is server-confirmed, so nothing moves until the server answers.
@@ -524,9 +526,7 @@ describe('WorkshopBoard', () => {
         )
       })
 
-      expect(toast.error).toHaveBeenCalledWith(
-        errorsDe.codes.WORKSHOP_BAY_OCCUPIED.replace('{{orderNumber}}', 'WO-2026-0074'),
-      )
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/von 09:00–11:00 durch WO-2026-0074 belegt/))
       expect(screen.getByTestId('workshop-order-card-order-1')).not.toHaveAttribute('aria-busy', 'true')
     })
   })

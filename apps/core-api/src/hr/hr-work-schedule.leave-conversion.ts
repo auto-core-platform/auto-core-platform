@@ -8,10 +8,16 @@ import {
   lockEmployeeForLeave,
 } from './hr-leave.helpers.js';
 import {
+  leaveEntitlementMonths,
+  loadLeaveCountry,
+  type LeaveCountry,
+} from './hr-leave.entitlement.js';
+import {
   averageExpectedMinutesPerWorkday,
   expectedMinutesForScheduleDay,
 } from './hr-work-schedule.time.js';
 import type { ScheduleDayInput } from './hr-work-schedule.types.js';
+import { findSettingsSite } from '../site/settings-site.js';
 
 const DEFAULT_TIME_ZONE = 'Europe/Vienna';
 
@@ -47,6 +53,7 @@ interface LeaveAccount {
   allowanceMinutes: number;
   carryoverMinutes: number;
   hiredOn: Date | null;
+  country: LeaveCountry;
   bookings: { id: string; minutes_charged: number; end_on: Date }[];
 }
 
@@ -91,13 +98,14 @@ function firstWorkingVersion<T extends { days: ScheduleDayInput[] }>(
 /** Stored allowance that yields `entitled` after the hire-year proration of `entitledAllowanceMinutes`. */
 function storedAllowanceFor(
   entitled: number,
-  hiredOn: Date | null,
-  year: number,
+  months: number,
+  unprorated: number,
 ): number {
-  if (!hiredOn || hiredOn.getUTCFullYear() !== year) {
+  if (months === 12) {
     return entitled;
   }
-  return Math.round((entitled * 12) / (12 - hiredOn.getUTCMonth()));
+  // Nothing is entitled this year (DE hire in December): the annual value only follows the week.
+  return months === 0 ? unprorated : Math.round((entitled * 12) / months);
 }
 
 /**
@@ -113,6 +121,7 @@ export function convertLeaveMinutes(input: {
   bookedAfterMinutes: number;
   hiredOn: Date | null;
   year: number;
+  country: LeaveCountry;
   weeklyBefore: number;
   weeklyAfter: number;
 }): Pick<
@@ -126,6 +135,7 @@ export function convertLeaveMinutes(input: {
     input.allowanceMinutes,
     input.hiredOn,
     input.year,
+    input.country,
   );
   const remainingBefore =
     entitled +
@@ -150,8 +160,8 @@ export function convertLeaveMinutes(input: {
     remainingAfterMinutes: remainingAfter,
     newAllowanceMinutes: storedAllowanceFor(
       newEntitled,
-      input.hiredOn,
-      input.year,
+      leaveEntitlementMonths(input.hiredOn, input.year, input.country),
+      Math.round(input.allowanceMinutes * factor),
     ),
     newCarryoverMinutes: newCarryover,
   };
@@ -389,7 +399,7 @@ export class HrWorkScheduleLeaveConversion {
     days: ScheduleDayInput[],
     excludeScheduleId?: string,
   ): Promise<PlannedConversion> {
-    const today = await this.localToday(db, tenantId);
+    const today = await this.localToday(db, tenantId, employeeId);
     const [previous, account] = await Promise.all([
       this.loadPreviousVersion(
         db,
@@ -408,11 +418,12 @@ export class HrWorkScheduleLeaveConversion {
     return planConversion({ today, previous, account, effectiveFrom, days });
   }
 
-  private async localToday(db: DbClient, tenantId: string): Promise<string> {
-    const site = await db.site.findFirst({
-      where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+  private async localToday(
+    db: DbClient,
+    tenantId: string,
+    employeeId: string,
+  ): Promise<string> {
+    const site = await findSettingsSite(db, tenantId, { employeeId });
     return formatLocalDate(new Date(), site?.timezone ?? DEFAULT_TIME_ZONE);
   }
 
@@ -443,7 +454,7 @@ export class HrWorkScheduleLeaveConversion {
     employeeId: string,
     year: number,
   ): Promise<LeaveAccount> {
-    const [employee, balance, bookings] = await Promise.all([
+    const [employee, balance, bookings, country] = await Promise.all([
       db.employee.findFirst({
         where: { id: employeeId, tenant_id: tenantId },
         select: { annual_leave_minutes: true, hired_on: true },
@@ -465,6 +476,7 @@ export class HrWorkScheduleLeaveConversion {
         },
         select: { id: true, minutes_charged: true, end_on: true },
       }),
+      loadLeaveCountry(db, tenantId),
     ]);
     const annualMinutes = employee?.annual_leave_minutes ?? 0;
     return {
@@ -473,6 +485,7 @@ export class HrWorkScheduleLeaveConversion {
       allowanceMinutes: balance?.allowance_minutes ?? annualMinutes,
       carryoverMinutes: balance?.carryover_minutes ?? 0,
       hiredOn: employee?.hired_on ?? null,
+      country,
       bookings,
     };
   }
@@ -507,6 +520,7 @@ function planConversion(input: {
     bookedAfterMinutes: bookedAfter,
     hiredOn: account.hiredOn,
     year: account.year,
+    country: account.country,
     weeklyBefore,
     weeklyAfter,
   });

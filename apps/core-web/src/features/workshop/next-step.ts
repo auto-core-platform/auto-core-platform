@@ -1,9 +1,11 @@
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
+import { customerShare, type BillingBearer, type ShareLine } from './customer-share'
 import { overApprovedAmount } from './estimate-over-approval'
 
 /** What the work order waits for next. Language-free: the component maps the kind to a text and an action. */
 export type NextStep =
   | { kind: 'CHECK_IN_OPEN' }
+  | { kind: 'OPEN_DRAFTS'; drafts: NextStepInvoice[] }
   | { kind: 'AWAITING_APPROVAL'; since: Date | null; estimateVersion: number }
   | { kind: 'OVER_APPROVAL'; amount: number; estimateVersion: number | null }
   | { kind: 'PARTS_MISSING'; count: number }
@@ -15,11 +17,21 @@ export type NextStep =
 
 export interface NextStepTask {
   status: string
-  lineItems?: ReadonlyArray<{ type?: string | null; partExecutionStatus?: string | null }> | null
+  cost_bearer?: BillingBearer | null
+  lineItems?: ReadonlyArray<ShareLine & { type?: string | null; partExecutionStatus?: string | null }> | null
+}
+
+export interface NextStepInvoice {
+  id: string
+  status?: string
+  cost_bearer?: BillingBearer
+  invoice_number?: string | null
+  draft_number?: string
+  fully_credited_at?: string | null
 }
 
 export interface NextStepInput {
-  order: { status: string; tasks?: ReadonlyArray<NextStepTask> | null }
+  order: { status: string; tasks?: ReadonlyArray<NextStepTask> | null; invoices?: ReadonlyArray<NextStepInvoice> | null }
   estimate?: Pick<WorkshopEstimate, 'versions' | 'current_total_gross' | 'overrun_warning'> | null
   /** The vehicle check-in is not completed yet (only meaningful while the order is in Annahme or In Arbeit). */
   checkInOpen: boolean
@@ -58,8 +70,29 @@ function tasksStep(status: string, tasks: ReadonlyArray<NextStepTask>): NextStep
   return status === 'SCHEDULED' ? { kind: 'WAITING_FOR_ARRIVAL' } : { kind: 'WAITING_TO_START' }
 }
 
+/** Whether any billable line leaves the customer something to pay. */
+function hasCustomerShare(tasks: ReadonlyArray<NextStepTask>): boolean {
+  return tasks.some((task) =>
+    (task.lineItems ?? []).some((line) => line.partExecutionStatus !== 'CANCELLED' && customerShare(task, line) > 0),
+  )
+}
+
+/** The customer is billed (or pays nothing), but drafts for other cost bearers are still open (AUT-4047). */
+function openDrafts(order: NextStepInput['order']): NextStep | null {
+  // A fully credited invoice no longer bills anyone (AUT-4049).
+  const invoices = (order.invoices ?? []).filter((invoice) => !invoice.fully_credited_at)
+  const drafts = invoices.filter((invoice) => invoice.status === 'DRAFT')
+  if (order.status !== 'COMPLETED' || drafts.length === 0) return null
+  const ofCustomer = invoices.filter((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')
+  if (ofCustomer.some((invoice) => invoice.status === 'DRAFT')) return null
+  // Without the customer's invoice (e.g. its draft was discarded) billing comes first: the others cannot be issued.
+  if (ofCustomer.length === 0 && hasCustomerShare(order.tasks ?? [])) return null
+  return { kind: 'OPEN_DRAFTS', drafts }
+}
+
 /**
  * The one next step of an open work order, from status and data only (AUT-2720). First match wins:
+ * 0. completed order with open drafts of other cost bearers after the customer's invoice,
  * 1. check-in open (Annahme / In Arbeit), 2. estimate sent and not approved, 3. order above the approval and the
  * customer not told that amount, 4. open part lines on tasks that are not done, 5. all tasks done (or Abgeschlossen):
  * ready for billing.
@@ -70,5 +103,5 @@ export function deriveNextStep({ order, estimate, checkInOpen }: NextStepInput):
   const { status } = order
   if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED'].includes(status)) return null
   if (checkInOpen && (status === 'INTAKE' || status === 'IN_PROGRESS')) return { kind: 'CHECK_IN_OPEN' }
-  return awaitingApproval(estimate) ?? overApproval(estimate) ?? tasksStep(status, order.tasks ?? [])
+  return openDrafts(order) ?? awaitingApproval(estimate) ?? overApproval(estimate) ?? tasksStep(status, order.tasks ?? [])
 }

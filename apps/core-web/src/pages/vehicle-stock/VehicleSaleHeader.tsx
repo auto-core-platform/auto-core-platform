@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
@@ -32,7 +34,7 @@ export function VehicleSaleTitle({
   sale: VehicleSale | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -102,9 +104,11 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
+  buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  buyerBlocked: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -116,7 +120,7 @@ export function VehicleSaleActions({
   onFinalize: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const record = useMemo(
@@ -129,8 +133,9 @@ export function VehicleSaleActions({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
+      buyerBlocked,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
@@ -141,8 +146,10 @@ export function VehicleSaleActions({
     saved: t('sale.saveStatus.saved'),
     error: t('sale.saveStatus.error'),
   }
+  const blockedReasonId = useId()
+  const blockedReason = buyerBlocked ? t('sale.buyerBlockedFinalize') : null
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (
         <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
       )}
@@ -158,18 +165,22 @@ export function VehicleSaleActions({
         />
       </CapabilityGate>
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
-      <RegistryActionButton
-        action={saleActions.finalize}
-        record={record}
-        runContext={runContext}
-        access={access}
-        variant="default"
-        showIcon={false}
-        loading={isFinalizing}
-        whenUnavailable="disable"
-        aria-busy={isFinalizing}
-        className="max-sm:min-h-11"
-      />
+      <div className="flex flex-col items-start gap-1">
+        <RegistryActionButton
+          action={saleActions.finalize}
+          record={record}
+          runContext={runContext}
+          access={access}
+          variant="default"
+          showIcon={false}
+          loading={isFinalizing}
+          whenUnavailable="disable"
+          aria-busy={isFinalizing}
+          aria-describedby={disabledReasonDescribedBy(blockedReasonId, blockedReason)}
+          className="max-sm:min-h-11"
+        />
+        <DisabledReason id={blockedReasonId} reason={blockedReason} />
+      </div>
     </div>
   )
 }

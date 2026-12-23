@@ -4,6 +4,7 @@ import { AgentProposalAuthorization } from '../agent-proposal/agent-proposal.aut
 import { AgentSupervisionTriageService } from './agent-supervision-triage.service.js';
 import {
   AgentSupervisionTriageListResponseDto,
+  AgentSupervisionTriageSummaryResponseDto,
   QueryAgentSupervisionTriageDto,
 } from './dto/agent-supervision-triage.dto.js';
 
@@ -27,5 +28,17 @@ export class AgentSupervisionController {
   ): Promise<AgentSupervisionTriageListResponseDto> {
     this.authorization.assertSupervisor();
     return this.triageService.listTriage(query);
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Open supervision entries of the active site',
+    description:
+      'Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.',
+  })
+  @ApiOkResponse({ type: AgentSupervisionTriageSummaryResponseDto })
+  getSummary(): Promise<AgentSupervisionTriageSummaryResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.triageService.getSummary();
   }
 }

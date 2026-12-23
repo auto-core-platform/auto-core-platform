@@ -1,4 +1,7 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   DEFAULT_INVOICE_PREFIX,
@@ -73,6 +76,103 @@ export function formatInvoiceNumber(
 ): string {
   const resolvedPrefix = resolvePrefixYear(prefix, year);
   return `${resolvedPrefix}${String(sequenceNumber).padStart(4, '0')}`;
+}
+
+export const INVOICE_NUMBER_ALREADY_USED_CODE = 'INVOICE_NUMBER_ALREADY_USED';
+/** Longer digit runs are no series numbers (e.g. "20260001" left over from a "RE-2026" prefix). */
+const MAX_SERIES_DIGITS = 6;
+
+export interface InvoiceSeriesPosition {
+  legalEntityId: string;
+  prefix: string;
+  year: number;
+  nextNumber: number;
+}
+
+/** True for a number written exactly like a series writes it (padded to 4 digits). */
+function isSeriesDigits(digits: string, countedUpTo: number): boolean {
+  return (
+    /^\d+$/.test(digits) &&
+    (digits.length <= MAX_SERIES_DIGITS || Number(digits) <= countedUpTo) &&
+    digits === String(Number(digits)).padStart(4, '0')
+  );
+}
+
+/**
+ * Numbers that issued invoices of the tenant carry under this resolved prefix. A longer number
+ * only counts when the series' own counter (`countedUpTo`) has reached it (AUT-3469).
+ */
+export async function listIssuedSeriesNumbers(
+  db: Pick<Prisma.TransactionClient, 'invoice'>,
+  tenantId: string,
+  resolvedPrefix: string,
+  countedUpTo = 0,
+): Promise<number[]> {
+  const invoices = await db.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      invoice_number: { startsWith: resolvedPrefix },
+    },
+    select: { invoice_number: true },
+  });
+  return invoices
+    .map((invoice) =>
+      (invoice.invoice_number ?? '').slice(resolvedPrefix.length),
+    )
+    .filter((digits) => isSeriesDigits(digits, countedUpTo))
+    .map(Number);
+}
+
+/**
+ * Rejects a series that would run into an already issued number of the tenant (AUT-3468): numbers
+ * are unique per tenant, but the counter of a circle knows nothing about numbers issued in another.
+ */
+export async function assertInvoiceSeriesFree(
+  db: Pick<Prisma.TransactionClient, 'invoice'>,
+  tenantId: string,
+  { legalEntityId, prefix, year, nextNumber }: InvoiceSeriesPosition,
+): Promise<void> {
+  const issued = await listIssuedSeriesNumbers(
+    db,
+    tenantId,
+    resolvePrefixYear(prefix, year),
+  );
+  const taken = issued.filter((value) => value >= nextNumber);
+  if (taken.length === 0) {
+    return;
+  }
+  const first = formatInvoiceNumber(prefix, year, Math.min(...taken));
+  const free = Math.max(...taken) + 1;
+  throw new ConflictException({
+    code: INVOICE_NUMBER_ALREADY_USED_CODE,
+    message: `Invoice number ${first} is already used. Free from ${free}.`,
+    takenNumber: first,
+    nextFreeNumber: String(free),
+    legalEntityId,
+  });
+}
+
+/**
+ * Formats the allocated number and rejects it when an invoice already carries it, so issuing names
+ * the cause instead of failing on the unique index. The rejection rolls the counter back.
+ */
+async function assertAllocatedNumberFree(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  position: InvoiceSeriesPosition,
+): Promise<string> {
+  const invoiceNumber = formatInvoiceNumber(
+    position.prefix,
+    position.year,
+    position.nextNumber,
+  );
+  const clashes = await tx.invoice.count({
+    where: { tenant_id: tenantId, invoice_number: invoiceNumber },
+  });
+  if (clashes > 0) {
+    await assertInvoiceSeriesFree(tx, tenantId, position);
+  }
+  return invoiceNumber;
 }
 
 export async function resolveSiteTimeZone(
@@ -152,5 +252,10 @@ export async function generateInvoiceNumber(
     next_invoice_number: sequence.current + 1,
   });
 
-  return formatInvoiceNumber(settings.invoice_prefix, year, sequence.current);
+  return assertAllocatedNumberFree(tx, tenantId, {
+    legalEntityId,
+    prefix: settings.invoice_prefix,
+    year,
+    nextNumber: sequence.current,
+  });
 }

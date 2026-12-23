@@ -8,6 +8,8 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
+import type { SameCustomerChoice } from './data-import-email-match'
+import { DataImportSkippedColumns } from './data-import-skipped-columns'
 import {
   DataImportDryRunSupplierPanels,
   DataImportDryRunToolbar,
@@ -15,7 +17,10 @@ import {
 } from './data-import-dry-run-step-panels'
 import { ImportBackgroundProgressAlert } from './import-background-progress-alert'
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { DataImportLossAcceptance, type PriceLossAcceptance } from './data-import-loss-acceptance'
+import { priceLossCount } from './import-price-loss'
 import {
+  hasPriceFilters,
   isDryRunExpired,
   isJobRowsPurged,
   isOpenItemSnapshotBlocked,
@@ -29,6 +34,7 @@ export type DataImportDryRunStepProps = {
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
   dryRunStale: boolean
+  skippedColumns: string[]
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -37,6 +43,8 @@ export type DataImportDryRunStepProps = {
     onToggleAcceptAll: () => void
     onToggleRow: (rowNo: number, accepted: boolean) => void
   }
+  priceLosses: PriceLossAcceptance
+  sameCustomer?: Pick<SameCustomerChoice, 'rowNumbers' | 'onChange'>
   errorThreshold: number
   onErrorThresholdChange: (value: number) => void
   rowFilter: ImportRowFilter
@@ -56,6 +64,20 @@ export type DataImportDryRunStepProps = {
   onApply: () => void
   onBackgroundCancelled?: () => void
   onReset?: () => void
+}
+
+/** Customer and vehicle imports record the written record on each row. */
+function marksCreatedRows(status: ImportJob['status'], entityType: ImportEntityTypeUi): boolean {
+  return status === 'FAILED' && (entityType === 'VEHICLE' || entityType === 'CUSTOMER')
+}
+
+function sameCustomerChoice(
+  job: ImportJob,
+  choice: DataImportDryRunStepProps['sameCustomer'],
+): SameCustomerChoice | undefined {
+  if (!choice) return undefined
+  const options = (job.options ?? {}) as ImportWizardOptions
+  return { ...choice, renames: options.update_existing === true && options.fill_empty_only !== true }
 }
 
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */
@@ -126,7 +148,10 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         priceJumps={props.priceJumps}
       />
 
+      <DataImportLossAcceptance {...props.priceLosses} count={priceLossCount(job)} />
+
       <DataImportDryRunToolbar
+        priceFilters={hasPriceFilters(props.entityType)}
         errorThreshold={props.errorThreshold}
         onErrorThresholdChange={props.onErrorThresholdChange}
         rowFilter={props.rowFilter}
@@ -153,6 +178,9 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptAllPriceJumps={props.priceJumps.acceptAll}
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
+        priceLosses={props.priceLosses}
+        markCreated={marksCreatedRows(job.status, props.entityType)}
+        sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />
 
       {props.rows.totalPages > 1 ? (
@@ -179,6 +207,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
           </Button>
         </div>
       ) : null}
+
+      <DataImportSkippedColumns columns={props.skippedColumns} />
 
       <div className="flex flex-wrap gap-2">
         {isExpiredOrPurged ? (

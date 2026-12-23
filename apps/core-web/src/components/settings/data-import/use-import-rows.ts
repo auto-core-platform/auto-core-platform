@@ -32,6 +32,7 @@ export function useImportRows(params: {
     limit: IMPORT_ROWS_PAGE_LIMIT,
     action: rowQuery.action,
     hasErrors: rowQuery.hasErrors,
+    priceCheck: rowQuery.priceCheck,
   })
 
   const jobRows = React.useMemo(() => rowsResponse?.data ?? [], [rowsResponse?.data])
