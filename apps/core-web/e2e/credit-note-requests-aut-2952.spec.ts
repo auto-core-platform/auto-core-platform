@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
@@ -96,8 +96,9 @@ async function mockQueue(page: Page, requests: () => object[]) {
   )
 }
 
-const attach = async (page: Page, testInfo: import('@playwright/test').TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
 
 for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
   const { sales, finance } = LOCALES[lang]
