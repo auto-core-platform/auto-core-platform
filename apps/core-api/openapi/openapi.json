@@ -8212,6 +8212,47 @@
         ]
       }
     },
+    "/api/finance/settings/lock-date": {
+      "patch": {
+        "operationId": "FinanceController_advanceLockDate",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceLockDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockDateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/cost-bearer-payers": {
       "get": {
         "operationId": "FinanceController_listCostBearerPayers",
@@ -47933,6 +47974,34 @@
           }
         }
       },
+      "AdvanceLockDateDto": {
+        "type": "object",
+        "properties": {
+          "lock_date": {
+            "type": "string",
+            "description": "New lock date (yyyy-MM-dd): before today and not before the stored one."
+          }
+        },
+        "required": [
+          "lock_date"
+        ]
+      },
+      "LockDateResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "lock_date": {
+            "type": "string",
+            "description": "Lock date as yyyy-MM-dd."
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "lock_date"
+        ]
+      },
       "CostBearerPayerResponseDto": {
         "type": "object",
         "properties": {
@@ -50120,7 +50189,9 @@
         "properties": {
           "invoiceId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for NO_SITE_ACCESS: nothing but the number is disclosed."
           },
           "invoiceNumber": {
             "type": "string"
@@ -50133,7 +50204,8 @@
               "CANCELLED",
               "OTHER_ENTITY",
               "FOREIGN_CURRENCY",
-              "PAYMENT_PENDING"
+              "PAYMENT_PENDING",
+              "NO_SITE_ACCESS"
             ]
           },
           "creditNoteNumbers": {
@@ -50713,6 +50785,10 @@
               "$ref": "#/components/schemas/BankImportWarningDto"
             }
           },
+          "skippedPendingCount": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -50734,6 +50810,7 @@
           "skippedZeroCount",
           "rejectedFutureCount",
           "warnings",
+          "skippedPendingCount",
           "deduplicated"
         ]
       },
@@ -51038,6 +51115,10 @@
           "rejected_future_count": {
             "type": "number"
           },
+          "skipped_pending_count": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -51073,6 +51154,7 @@
           "duplicate_count",
           "skipped_zero_count",
           "rejected_future_count",
+          "skipped_pending_count",
           "warnings",
           "total_entries",
           "booking_from",

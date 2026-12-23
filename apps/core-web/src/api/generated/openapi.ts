@@ -2703,6 +2703,22 @@ export interface paths {
         patch: operations["FinanceController_updateSettings"];
         trace?: never;
     };
+    "/api/finance/settings/lock-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FinanceController_advanceLockDate"];
+        trace?: never;
+    };
     "/api/finance/cost-bearer-payers": {
         parameters: {
             query?: never;
@@ -14994,6 +15010,15 @@ export interface components {
             /** @description Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it. */
             default_revenue_group_manual_id?: number | null;
         };
+        AdvanceLockDateDto: {
+            /** @description New lock date (yyyy-MM-dd): before today and not before the stored one. */
+            lock_date: string;
+        };
+        LockDateResponseDto: {
+            legal_entity_id: string;
+            /** @description Lock date as yyyy-MM-dd. */
+            lock_date: string;
+        };
         CostBearerPayerResponseDto: {
             id: string;
             /** @enum {string} */
@@ -15619,11 +15644,14 @@ export interface components {
             transferDate: string | null;
         };
         BankReferencedInvoiceDto: {
-            /** Format: uuid */
-            invoiceId: string;
+            /**
+             * Format: uuid
+             * @description Null for NO_SITE_ACCESS: nothing but the number is disclosed.
+             */
+            invoiceId: string | null;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
         BankSuggestionsDto: {
@@ -15817,6 +15845,8 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /** @description Pending entries (PDNG), not imported. */
+            skippedPendingCount: number;
             deduplicated: boolean;
         };
         BankTransactionSummaryDto: {
@@ -15921,6 +15951,8 @@ export interface components {
             duplicate_count: number;
             skipped_zero_count: number;
             rejected_future_count: number;
+            /** @description Pending entries (PDNG), not imported. */
+            skipped_pending_count: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
             total_entries: number;
             /**
@@ -31616,6 +31648,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_advanceLockDate: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceLockDateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockDateResponseDto"];
                 };
             };
         };
