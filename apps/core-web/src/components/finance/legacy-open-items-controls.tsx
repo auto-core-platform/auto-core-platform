@@ -37,15 +37,17 @@ function readPage(raw: string | null) {
   return Number.isInteger(page) && page > 1 ? page : 1
 }
 
+// Both id filters work alike; their "all" marker is what the URL and the API leave out.
+const readId = (raw: string | null, all: string) => (raw && UUID_PATTERN.test(raw) ? raw : all)
+const pickedId = (value: string, all: string) => (value === all ? undefined : value)
+
 /** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
 export function useLegacyOpenItemFilter() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const rawCustomer = searchParams.get('customerId')
-  const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
+  const customerId = readId(searchParams.get('customerId'), ALL_CUSTOMERS)
   const overdueOnly = searchParams.get('overdue') === 'true'
   const includeSettled = searchParams.get('settled') === 'true'
-  const rawLegalEntity = searchParams.get('legalEntityId')
-  const legalEntityId = rawLegalEntity && UUID_PATTERN.test(rawLegalEntity) ? rawLegalEntity : ALL_LEGAL_ENTITIES
+  const legalEntityId = readId(searchParams.get('legalEntityId'), ALL_LEGAL_ENTITIES)
   const page = readPage(searchParams.get('page'))
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
@@ -88,8 +90,8 @@ export function useLegacyOpenItemFilter() {
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     includeSettled: includeSettled || undefined,
-    customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
-    legalEntityId: legalEntityId === ALL_LEGAL_ENTITIES ? undefined : legalEntityId,
+    customerId: pickedId(customerId, ALL_CUSTOMERS),
+    legalEntityId: pickedId(legalEntityId, ALL_LEGAL_ENTITIES),
     search: search || undefined,
   }
   return {
@@ -105,10 +107,10 @@ export function useLegacyOpenItemFilter() {
     setSearchInput,
     customerId,
     setCustomerId: (value: string) =>
-      update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
+      update({ customerId: pickedId(value, ALL_CUSTOMERS) ?? null, page: null }),
     legalEntityId,
     setLegalEntityId: (value: string) =>
-      update({ legalEntityId: value === ALL_LEGAL_ENTITIES ? null : value, page: null }),
+      update({ legalEntityId: pickedId(value, ALL_LEGAL_ENTITIES) ?? null, page: null }),
   }
 }
 
