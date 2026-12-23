@@ -47,7 +47,13 @@ export async function findStockAtOtherMemberSites(
       catalog_item_id: scope.itemId,
       site_id: { in: memberships.map((entry) => entry.site.id) },
       location: {
-        type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+        type: {
+          notIn: [
+            LocationType.staging_tote,
+            LocationType.in_transit,
+            LocationType.blocked,
+          ],
+        },
       },
     },
     select: {

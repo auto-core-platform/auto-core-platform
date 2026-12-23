@@ -220,6 +220,11 @@ describe('OnlineBookingNotificationService', () => {
       requestRow({ email: 'a@example.com, b@example.com' }),
     );
     await expect(accept()).resolves.toMatchObject({ reason: 'NO_RECIPIENT' });
+    // AUT-3782: an anonymised request is never written to, e.g. when its order is cancelled later.
+    tx.workshopBookingRequest.findFirst.mockResolvedValue(
+      requestRow({ email: 'anonymisiert@erased.invalid' }),
+    );
+    await expect(accept()).resolves.toMatchObject({ reason: 'NO_RECIPIENT' });
     tx.workshopBookingRequest.findFirst.mockResolvedValue(
       requestRow({ scheduled_start_at: null }),
     );

@@ -15,6 +15,10 @@ const HANDLERS = {
   history: { method: 'GET', path: '/api/online-booking/requests/history' },
   accept: { method: 'POST', path: '/api/online-booking/requests/r1/accept' },
   reject: { method: 'POST', path: '/api/online-booking/requests/r1/reject' },
+  setRetentionHold: {
+    method: 'POST',
+    path: '/api/online-booking/requests/r1/retention-hold',
+  },
 } as const;
 
 type HandlerName = keyof typeof HANDLERS;

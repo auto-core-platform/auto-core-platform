@@ -20,7 +20,12 @@ function transferLine(
   status: StockTransferStatus,
   quantities: Partial<
     Record<
-      'requested' | 'approved' | 'shipped' | 'received' | 'returned',
+      | 'requested'
+      | 'approved'
+      | 'shipped'
+      | 'received'
+      | 'returned'
+      | 'returning',
       number
     >
   >,
@@ -32,6 +37,7 @@ function transferLine(
     shipped_qty: qty(quantities.shipped ?? 0),
     received_qty: qty(quantities.received ?? 0),
     returned_qty: qty(quantities.returned ?? 0),
+    returning_qty: qty(quantities.returning ?? 0),
     transfer: {
       id,
       transfer_number: id.toUpperCase(),
