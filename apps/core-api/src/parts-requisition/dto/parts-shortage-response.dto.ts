@@ -163,7 +163,7 @@ export class PartsShortageResponseDto {
   @ApiProperty({
     type: [ShortageVendorUseDto],
     description:
-      'Active vendors the article was ordered from (cancelled orders excluded), newest first.',
+      'Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.',
   })
   vendorHistory!: ShortageVendorUseDto[];
 

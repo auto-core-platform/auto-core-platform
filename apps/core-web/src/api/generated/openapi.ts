@@ -12352,7 +12352,7 @@ export interface components {
             catalogItemBrandName: string | null;
             /** @description Last purchase price of the article per vendor (vendor articles). */
             vendorCosts: components["schemas"]["ShortageVendorCostDto"][];
-            /** @description Active vendors the article was ordered from (cancelled orders excluded), newest first. */
+            /** @description Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first. */
             vendorHistory: components["schemas"]["ShortageVendorUseDto"][];
             /** @description False when the article has a brand that no active vendor carries. */
             brandHasVendor: boolean;

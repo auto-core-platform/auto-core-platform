@@ -122,7 +122,7 @@ export async function fetchShortages(
     ],
   });
 
-  const vendorHints = await loadVendorHints(prisma, tenantId, lines);
+  const vendorHints = await loadVendorHints(prisma, tenantId, siteId, lines);
 
   const data = lines
     .map((line) => {

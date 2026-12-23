@@ -39199,7 +39199,7 @@
             }
           },
           "vendorHistory": {
-            "description": "Active vendors the article was ordered from (cancelled orders excluded), newest first.",
+            "description": "Active vendors the article was ordered from at the active site (cancelled orders excluded), newest first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShortageVendorUseDto"

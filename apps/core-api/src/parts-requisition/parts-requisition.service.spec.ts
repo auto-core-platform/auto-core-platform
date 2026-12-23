@@ -969,6 +969,7 @@ describe('PartsRequisitionService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: tenantId,
+            site_id: siteId,
             status: { not: PurchaseOrderStatus.CANCELLED },
           }),
         }),

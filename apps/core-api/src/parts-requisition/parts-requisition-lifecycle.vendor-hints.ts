@@ -61,10 +61,11 @@ async function loadVendorCosts(
   return result;
 }
 
-/** When each vendor was last ordered from, per article: one aggregate row per vendor, however long the history. */
+/** When each vendor was last ordered from at the active site, per article: one row per vendor, however long the history. */
 async function loadVendorUses(
   prisma: HintClient,
   tenantId: string,
+  siteId: string,
   itemIds: string[],
 ): Promise<VendorUse[]> {
   const uses: VendorUse[] = [];
@@ -73,6 +74,7 @@ async function loadVendorUses(
       by: ['vendor_id'],
       where: {
         tenant_id: tenantId,
+        site_id: siteId,
         status: { not: PurchaseOrderStatus.CANCELLED },
         items: { some: { tenant_id: tenantId, catalog_item_id: itemId } },
       },
@@ -97,9 +99,10 @@ async function loadVendorUses(
 async function loadVendorHistory(
   prisma: HintClient,
   tenantId: string,
+  siteId: string,
   itemIds: string[],
 ): Promise<Map<string, ShortageVendorUseDto[]>> {
-  const uses = await loadVendorUses(prisma, tenantId, itemIds);
+  const uses = await loadVendorUses(prisma, tenantId, siteId, itemIds);
   const result = new Map<string, ShortageVendorUseDto[]>();
   if (uses.length === 0) return result;
   const vendors = await prisma.vendor.findMany({
@@ -150,6 +153,7 @@ async function loadServedBrands(
 export async function loadVendorHints(
   prisma: HintClient,
   tenantId: string,
+  siteId: string,
   lines: readonly HintLine[],
 ): Promise<(itemId: string, brandId: number | null) => ShortageVendorHints> {
   const itemIds = [
@@ -157,7 +161,7 @@ export async function loadVendorHints(
   ];
   if (itemIds.length === 0) return () => emptyVendorHints();
   const costs = await loadVendorCosts(prisma, tenantId, itemIds);
-  const history = await loadVendorHistory(prisma, tenantId, itemIds);
+  const history = await loadVendorHistory(prisma, tenantId, siteId, itemIds);
   const served = await loadServedBrands(prisma, tenantId, lines);
   return (itemId, brandId) => ({
     vendorCosts: costs.get(itemId) ?? [],
