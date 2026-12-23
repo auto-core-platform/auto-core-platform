@@ -24,6 +24,19 @@ function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   return <p className="text-xs text-muted-foreground" data-testid="odometer-last-known">{text}</p>
 }
 
+function PlausibilityAlert({ warning, confirmed }: { warning: OdometerWarning | null; confirmed: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!warning) return null
+  return (
+    <Alert role="alert">
+      <AlertDescription>
+        {t(warning === 'lower' ? 'orderIntake.odometerLower' : 'orderIntake.odometerJump')}
+        {confirmed ? ` ${t('orderIntake.odometerConfirmed')}` : ''}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function IntakeOdometerField({ value, onChange, last, warning, confirmed, id = 'order-intake-odometer', disabled, className, required = true }: {
   value: string
   onChange: (value: string) => void
@@ -61,14 +74,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
           {t(PROBLEM_KEYS[parsed.problem ?? 'format'])}
         </span>
       ) : null}
-      {warning ? (
-        <Alert role="alert">
-          <AlertDescription>
-            {t(warning === 'lower' ? 'orderIntake.odometerLower' : 'orderIntake.odometerJump')}
-            {confirmed ? ` ${t('orderIntake.odometerConfirmed')}` : ''}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <PlausibilityAlert warning={warning} confirmed={confirmed} />
     </div>
   )
 }
