@@ -9,6 +9,7 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import type { TyreSet } from '@/api/tyre-storage'
 import { NoRackHint } from './NoRackHint'
+import { TyreOwnerConfirm } from './TyreOwnerConfirm'
 import { TyreOwnerWarning } from './TyreOwnerWarning'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { parseOdometer } from './odometer-input'
@@ -50,7 +51,7 @@ function SetSection({ swap }: { swap: SwapState }) {
         onChange={(outgoingId) => patch({ outgoingId })} disabled={pending || checkedOut}>
         {(checkedOut ? sets : stored).map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
-      <TyreOwnerWarning notice={swap.outgoingOwner.notice} confirmed={swap.outgoingOwner.confirmed} onConfirmedChange={swap.outgoingOwner.setConfirmed} disabled={pending} />
+      <TyreOwnerConfirm notice={swap.outgoingOwner.notice} confirmed={swap.outgoingOwner.confirmed} onConfirmedChange={swap.outgoingOwner.setConfirmed} disabled={pending} />
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
         onChange={(incomingId) => patch({ incomingId })} disabled={pending}>
         <SelectItem value={NEW_SET}>{t('tyreStorage.swap.newSet')}</SelectItem>
@@ -118,7 +119,7 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
           </div>
           <DialogFooter>
             <div className="flex flex-col gap-1 sm:items-end">
-              <Button type="submit" className="min-h-11" disabled={swap.pending || !swap.valid || swap.outgoingOwner.required}
+              <Button type="submit" className="min-h-11" disabled={swap.pending || !swap.valid}
                 aria-describedby={disabledReasonDescribedBy('tyre-swap-owner-reason', swap.outgoingOwner.reason)}>{t('tyreStorage.swap.submit')}</Button>
               <DisabledReason id="tyre-swap-owner-reason" reason={swap.outgoingOwner.reason} />
             </div>

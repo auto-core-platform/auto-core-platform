@@ -52,6 +52,10 @@ import {
   loadOwnerChangeNames,
   reassignTyreSetOwner,
 } from './tyre-set-owner.js';
+import {
+  buildTyreSetUpdateData,
+  normalizeBinLabel,
+} from './tyre-set-update.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
@@ -662,42 +666,13 @@ export class TyreStorageService {
     const newOwnerId = await this.assertUpdateOwner(tenantId, existing, dto);
     assertTyreSetInput(dto, this.clock.now());
     const settings = await this.ensureSettings(tenantId);
-    const season = dto.season ?? existing.season;
-    const planned =
-      dto.plannedSwapOn !== undefined
-        ? dto.plannedSwapOn
-          ? new Date(dto.plannedSwapOn)
-          : null
-        : dto.season && dto.season !== existing.season
-          ? derivePlannedSwapOn(season, settings, this.clock.now())
-          : existing.planned_swap_on;
-
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
-    const update: Prisma.TyreSetUncheckedUpdateInput = {
-      vehicle_id: dto.vehicleId === undefined ? undefined : dto.vehicleId,
-      label:
-        dto.label === undefined ? undefined : normalizeTyreSetLabel(dto.label),
-      season: dto.season,
-      tyre_count: dto.tyreCount,
-      rim_type: dto.rimType,
-      brand: dto.brand === undefined ? undefined : dto.brand,
-      model: dto.model === undefined ? undefined : dto.model,
-      dimension: dto.dimension === undefined ? undefined : dto.dimension,
-      dot_codes: dto.dotCodes,
-      tread_depth_mm_json:
-        dto.treadDepthMm === undefined
-          ? undefined
-          : dto.treadDepthMm === null
-            ? Prisma.JsonNull
-            : (dto.treadDepthMm as Prisma.InputJsonValue),
-      condition_notes:
-        dto.conditionNotes === undefined ? undefined : dto.conditionNotes,
-      bin_label:
-        dto.binLabel === undefined
-          ? undefined
-          : normalizeBinLabel(dto.binLabel),
-      planned_swap_on: planned === undefined ? undefined : planned,
-    };
+    const update = buildTyreSetUpdateData(
+      dto,
+      existing,
+      settings,
+      this.clock.now(),
+    );
     await this.prisma.$transaction(async (tx) => {
       if (newOwnerId) {
         await reassignTyreSetOwner(tx, {
@@ -1390,11 +1365,6 @@ function buildTyreSetCreateData(
     idempotency_key: idempotency?.key ?? null,
     request_hash: idempotency?.hash ?? null,
   };
-}
-
-function normalizeBinLabel(value: string | null | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed.toUpperCase() : null;
 }
 
 function resolveEventLocationId(

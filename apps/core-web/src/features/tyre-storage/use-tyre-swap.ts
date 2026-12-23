@@ -60,6 +60,22 @@ function usePrefill(sets: readonly TyreSet[], draft: SwapDraft, patch: (p: Parti
   }, [sets, draft, patch])
 }
 
+/** Both sets of a swap against the order's customer; only the outgoing one is handed out and needs the confirmation. */
+function useSwapOwners(sets: TyreSet[], customerId: string, draft: SwapDraft, checkedOut: boolean) {
+  const notice = (id: string) => tyreOwnerNotice(sets.find((set) => set.id === id), customerId)
+  const outgoingOwner = useOwnerConfirm(checkedOut ? null : notice(draft.outgoingId), draft.outgoingId)
+  return { outgoingOwner, incomingOwner: notice(draft.incomingId), valid: isSwapValid(draft) && !outgoingOwner.required }
+}
+
+/** Keeps the suggested label of a new set until the user types one. */
+function useSuggestedLabel(draft: SwapDraft, plate: string | null | undefined, edited: boolean, patch: (p: Partial<SwapDraft>) => void) {
+  const { t } = useTranslation('inventory')
+  const suggested = draft.season ? suggestLabel(t(seasonLabelKey(draft.season)), plate) : ''
+  useEffect(() => {
+    if (!edited && suggested !== draft.label) patch({ label: suggested })
+  }, [edited, suggested, draft.label, patch])
+}
+
 export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const { t } = useTranslation('inventory')
   const sets = useTyreSetsByVehicle(order.vehicleId).data?.data ?? []
@@ -72,21 +88,16 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
   usePrefill(sets, draft, patch)
-  const setById = (id: string) => sets.find((set) => set.id === id)
-  const outgoingOwner = useOwnerConfirm(checkedOut ? null : tyreOwnerNotice(setById(draft.outgoingId), order.customerId), draft.outgoingId)
-  const incomingOwner = tyreOwnerNotice(setById(draft.incomingId), order.customerId)
+  const { outgoingOwner, incomingOwner, valid } = useSwapOwners(sets, order.customerId, draft, checkedOut)
 
-  const suggested = draft.season ? suggestLabel(t(seasonLabelKey(draft.season)), order.plate) : ''
-  useEffect(() => {
-    if (!labelEdited && suggested !== draft.label) setDraft((current) => ({ ...current, label: suggested }))
-  }, [labelEdited, suggested, draft.label])
+  useSuggestedLabel(draft, order.plate, labelEdited, patch)
 
   const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
   const pending = action.isPending || create.isPending
 
   /** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
   const submit = async () => {
-    if (pending || outgoingOwner.required || !isSwapValid(draft)) return
+    if (pending || !valid) return
     try {
       if (!checkedOut) {
         await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx, outgoingOwner.confirmed) })
@@ -108,7 +119,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
 
   return {
     draft, patch, sets, racks, pending, checkedOut, submit, outgoingOwner, incomingOwner,
-    valid: isSwapValid(draft),
+    valid,
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
 }
