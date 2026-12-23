@@ -12,6 +12,8 @@ tags: [adr, legal-entity, branding, invoice, pdf]
 
 ## Status
 
+> Accepted amendment — [ADR-0055](2026-12-22-unified-typst-pdf-pipeline.md) replaces browser rendering and synthetic HTML preview with Typst 0.15.1. Dispatch, authorization and immutable archive rules stand.
+
 **Accepted — 2026-09-27 (Product Owner, Dejan Dosenovic).** Acceptance was confirmed after [PR #585](https://github.com/vandean25/auto-core-platform/pull/585) merged. This record specifies the boundary for the subsequent Feature Spec; AUT-317 introduces no runtime schema, UI, extraction service or PDF code.
 
 ## Context
