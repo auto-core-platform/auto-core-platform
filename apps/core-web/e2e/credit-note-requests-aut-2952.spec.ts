@@ -117,6 +117,7 @@ for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
 
     // SALES may ask but not create.
     await expect(page.getByRole('button', { name: sales.invoices.detail.creditNote, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: sales.invoices.detail.requestCreditNote })).toBeVisible()
     await page.getByRole('button', { name: sales.invoices.detail.requestCreditNote }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel(finance.columns.reason).fill('Filter returned')
@@ -164,6 +165,18 @@ for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
     await attach(page, testInfo, `credit-note-request-converted-draft-${lang}-${width}`)
   })
 }
+
+test('WHEN SALES picks the request in Strg+K THEN the request dialog opens (de)', async ({ page }, testInfo) => {
+  await setup(page, 'SALES', 'de', 1280)
+  await mockInvoice(page, () => [])
+  await page.goto(`/sales/invoices/${INVOICE_ID}`)
+  await expect(page.getByRole('button', { name: deSales.invoices.detail.requestCreditNote })).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('option').and(page.locator('[data-action-id="invoice.requestCreditNote"]')).click()
+
+  await expect(page.getByRole('dialog').getByLabel(deFinance.columns.reason)).toBeVisible()
+  await attach(page, testInfo, 'credit-note-request-from-palette-de')
+})
 
 test('WHEN accounting rejects with a reason THEN the request leaves the queue (de, 375px)', async ({ page }, testInfo) => {
   const texts = deFinance.creditNotes.requests
