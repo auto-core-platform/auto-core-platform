@@ -114,6 +114,12 @@
     "liftRestrictionConfirm": "Lift the legacy restriction for this customer?",
     "liftRestrictionSuccess": "Restriction lifted",
     "liftRestrictionFailed": "Could not lift restriction",
+    "emailConfirmation": {
+      "confirmed": "Email confirmed",
+      "confirm": "Confirm email",
+      "confirmNew": "New address confirmed?",
+      "unconfirmed": "Email not confirmed"
+    },
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
     "addVehicle": "New vehicle",
