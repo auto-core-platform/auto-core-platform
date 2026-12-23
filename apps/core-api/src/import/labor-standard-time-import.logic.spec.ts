@@ -292,3 +292,57 @@ describe('labor standard time overlaps (AUT-4329)', () => {
     expect(second.errors[0].code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
   });
 });
+
+describe('filling a fitment without a time (AUT-4329)', () => {
+  const qualifier = (year_from: number, year_to: number) => ({
+    make: 'Example Make',
+    model: 'Model A',
+    year_from,
+    year_to,
+    engine_code: null,
+  });
+  const keyOf = (from: number, to: number) =>
+    standardTimeKey('op-1', qualifier(from, to), new Map());
+  const timeless = (...ranges: [number, number][]) =>
+    new Map(
+      ranges.map(([from, to]) => [
+        keyOf(from, to),
+        { id: `fit-${from}`, standard_aw: null },
+      ]),
+    );
+  const fill = (id: string, from: number, to: number) =>
+    record({ external_id: id, year_from: `${from}`, year_to: `${to}` });
+  const update = { update_existing: true };
+
+  it('rejects a fill that overlaps a stored time', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2014, 2018]),
+      qualifiersByOperation: new Map([['op-1', [qualifier(2010, 2015)]]]),
+    });
+    const result = plan(1, fill('F-1', 2014, 2018), ctx, update);
+    expect(result.errors[0]?.code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
+  });
+
+  it('rejects the second of two overlapping fills, and a create after a fill', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2010, 2015], [2014, 2018]),
+    });
+    expect(plan(1, fill('F-1', 2010, 2015), ctx, update).action).toBe(
+      ImportRowAction.UPDATE,
+    );
+    for (const row of [fill('F-2', 2014, 2018), fill('F-3', 2012, 2013)]) {
+      expect(plan(2, row, ctx, update).errors[0]?.code).toBe(
+        'IMPORT_LABOR_FITMENT_OVERLAP',
+      );
+    }
+  });
+
+  it('skips without an error when existing fitments are not updated', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2014, 2018]),
+      qualifiersByOperation: new Map([['op-1', [qualifier(2010, 2015)]]]),
+    });
+    const result = plan(1, fill('F-1', 2014, 2018), ctx);
+    expect(result).toMatchObject({ action: ImportRowAction.SKIP, errors: [] });
+  });
+});

@@ -593,12 +593,14 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(await screen.findByText(tle.timeChoice.title.ENGINE_CODE_MISSING)).toBeInTheDocument()
       expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('')
       expect(screen.getByText(tle.addNeedsTime)).toBeInTheDocument()
+      expect(screen.queryByTestId('staged-not-added')).not.toBeInTheDocument()
       for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
       fireEvent.keyDown(screen.getByPlaceholderText(tle.qtyPlaceholder), { key: 'Enter' })
       expect(onLineItemsChange).not.toHaveBeenCalled()
 
       fireEvent.click(screen.getByRole('radio', { name: /Golf VII · 2012–2019 · CJSA/ }))
       expect(screen.queryByText(tle.addNeedsTime)).not.toBeInTheDocument()
+      expect(screen.getByTestId('staged-not-added')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
       expect(onLineItemsChange).toHaveBeenCalledWith([

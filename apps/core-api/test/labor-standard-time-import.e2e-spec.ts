@@ -238,6 +238,42 @@ describe('Labor standard time import (e2e)', () => {
     expect(row.errors[0].code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
   });
 
+  it('rejects filling timeless fitments into overlapping times (AUT-4329)', async () => {
+    const operation = await createOperation(suite.tenant.tenantId);
+    const prisma = createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    );
+    for (const [year_from, year_to] of [
+      [2010, 2015],
+      [2014, 2018],
+    ]) {
+      await prisma.laborFitment.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          labor_operation_id: operation.id,
+          make: 'Example Make',
+          model: 'Model A',
+          year_from,
+          year_to,
+        },
+      });
+    }
+
+    const job = await times.dryRun(
+      [
+        timeRow({ external_id: 'F-1' }),
+        timeRow({ external_id: 'F-2', year_from: '2014', year_to: '2018' }),
+      ],
+      { update_existing: true },
+    );
+
+    expect(job.totals).toMatchObject({ update: 1, error: 1 });
+    expect((await times.rowsOf(job.id))[1].errors[0].code).toBe(
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    );
+  });
+
   it('lists stored overlaps in the report query without changing them (AUT-4329)', async () => {
     const operation = await createOperation(suite.tenant.tenantId);
     const prisma = createTenantAwarePrisma(

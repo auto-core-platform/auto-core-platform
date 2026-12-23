@@ -236,6 +236,29 @@ function planMatched(
   };
 }
 
+/** True when the row gives a time to a new fitment or to one without a time. */
+function addsTime(
+  existing: StandardTimeFitmentSnapshot | undefined,
+  options: ImportJobOptions,
+): boolean {
+  if (!existing) return true;
+  return existing.standard_aw === null && options.update_existing === true;
+}
+
+/** Records the row's time for later rows; false when it overlaps another one. */
+function claimTime(
+  qualifiersByOperation: StandardTimeMatchContext['qualifiersByOperation'],
+  operationId: string,
+  row: NormalizedStandardTimeRow,
+): boolean {
+  const qualifiers = qualifiersByOperation.get(operationId) ?? [];
+  if (qualifiers.some((other) => standardTimesOverlap(row, other))) {
+    return false;
+  }
+  qualifiersByOperation.set(operationId, [...qualifiers, row]);
+  return true;
+}
+
 export function planStandardTimeDryRunRow(
   rowNo: number,
   row: NormalizedStandardTimeRow,
@@ -293,12 +316,13 @@ export function planStandardTimeDryRunRow(
       field: 'external_id',
     });
   }
+  if (
+    addsTime(existing, options) &&
+    !claimTime(context.qualifiersByOperation, operationId, row)
+  ) {
+    return rowIssue(rowNo, row, LABOR_FITMENT_OVERLAP_ISSUE);
+  }
   if (!existing) {
-    const qualifiers = context.qualifiersByOperation.get(operationId) ?? [];
-    if (qualifiers.some((other) => standardTimesOverlap(row, other))) {
-      return rowIssue(rowNo, row, LABOR_FITMENT_OVERLAP_ISSUE);
-    }
-    context.qualifiersByOperation.set(operationId, [...qualifiers, row]);
     return {
       row_no: rowNo,
       external_id: row.external_id,

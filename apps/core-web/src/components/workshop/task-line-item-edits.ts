@@ -21,6 +21,7 @@ export function mergeLineItem<T extends EditableLineItem>(
   const existing = lineItems.find(
     (item) =>
       next.standardTimeSource !== "CHOSEN" &&
+      item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
       item.type === next.type &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),

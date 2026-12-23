@@ -8,14 +8,14 @@ const LABOR_ID = '7a2d2f1e-4a6b-4d2f-8e74-6b4d2f1e4a6b';
 const tle = deWorkshop.taskLineEditor;
 const vehicle = { make: 'Volkswagen', model: 'Golf VII' };
 
-const fitment = (id: string, hours: number, engineCode: string | null) => ({
+const fitment = (id: string, hours: number, engineCode: string | null, yearFrom = 2012, yearTo = 2019) => ({
   fitmentId: id,
   standardAw: hours * 10,
   standardHours: hours,
   make: 'Volkswagen',
   model: 'Golf VII',
-  yearFrom: 2012,
-  yearTo: 2019,
+  yearFrom,
+  yearTo,
   engineCode,
 });
 const general = {
@@ -33,7 +33,7 @@ const ambiguous = [
   {
     key: 'several-times',
     ambiguityReason: 'SEVERAL_TIMES',
-    candidates: [fitment('fit-a', 1.5, 'CJSA'), fitment('fit-b', 2, 'CJSA')],
+    candidates: [fitment('fit-a', 1.5, 'CJSA', 2012, 2016), fitment('fit-b', 2, 'CJSA', 2014, 2019)],
     pick: /2,00 Std\./,
     hours: 2,
     fitmentId: 'fit-b',
@@ -118,6 +118,7 @@ for (const viewport of [
         await expect(choice.getByRole('radio', { checked: true })).toHaveCount(0);
         await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('');
         await expect(page.getByText(tle.addNeedsTime)).toBeVisible();
+        await expect(page.getByTestId('staged-not-added')).toHaveCount(0);
         for (const label of await choice.locator('label').all()) {
           expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         }

@@ -10,26 +10,33 @@ import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-tas
 
 type NewItem = ReplaceWorkshopTaskLineItemsDto['items'][number];
 
-/** A chosen fitment must be one of the line's own operation. */
-async function assertFitmentOfOperation(
+/**
+ * The time of the chosen fitment in AW, null for the general time. A chosen time
+ * needs the line's operation, and a chosen fitment must be one of its own.
+ */
+async function chosenFitmentAw(
   tx: Prisma.TransactionClient,
   tenantId: string,
   item: NewItem,
-): Promise<void> {
-  if (!item.standardTimeFitmentId) return;
+): Promise<string | null> {
+  if (!item.laborOperationId) {
+    throw new BadRequestException('A chosen time needs a laborOperationId');
+  }
+  if (!item.standardTimeFitmentId) return null;
   const fitment = await tx.laborFitment.findFirst({
     where: {
       id: item.standardTimeFitmentId,
       tenant_id: tenantId,
-      labor_operation_id: item.laborOperationId ?? '',
+      labor_operation_id: item.laborOperationId,
     },
-    select: { id: true },
+    select: { standard_aw: true },
   });
   if (!fitment) {
     throw new BadRequestException(
       'standardTimeFitmentId does not belong to the labor operation of the line',
     );
   }
+  return fitment.standard_aw?.toFixed(2) ?? null;
 }
 
 /**
@@ -49,7 +56,7 @@ export async function auditChosenLaborTimes(
     if (record.standard_time_source !== LaborStandardTimeSource.CHOSEN) {
       continue;
     }
-    await assertFitmentOfOperation(tx, tenantId, item);
+    const fitmentAw = await chosenFitmentAw(tx, tenantId, item);
     await tx.auditLog.create({
       data: {
         tenant_id: tenantId,
@@ -66,6 +73,7 @@ export async function auditChosenLaborTimes(
           standard_aw: item.standardAw ?? null,
           standard_time_source: LaborStandardTimeSource.CHOSEN,
           standard_time_fitment_id: item.standardTimeFitmentId ?? null,
+          fitment_standard_aw: fitmentAw,
         },
       },
     });

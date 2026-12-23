@@ -244,6 +244,7 @@ describe('Labor time ambiguity (e2e, AUT-4329)', () => {
     expect(audits[0].after).toMatchObject({
       standard_time_source: 'CHOSEN',
       standard_time_fitment_id: chosen.id,
+      fitment_standard_aw: '30.00',
     });
 
     // A later save without the field keeps the stored source.
@@ -264,7 +265,24 @@ describe('Labor time ambiguity (e2e, AUT-4329)', () => {
         ],
       })
       .expect(200);
-    expect(resaved.body.tasks[0].lineItems[0].standardTimeSource).toBe('CHOSEN');
+    expect(resaved.body.tasks[0].lineItems[0].standardTimeSource).toBe(
+      'CHOSEN',
+    );
+  });
+
+  it('rejects a chosen time on a line without an operation', async () => {
+    const chosen = await fitment(30);
+    const orderId = await createOrder();
+    const taskId = await createTask(orderId);
+
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set(auth())
+      .send({
+        expectedLineItemsVersion: 0,
+        items: [{ ...chosenLine(chosen.id), laborOperationId: undefined }],
+      })
+      .expect(400);
   });
 
   it('rejects a chosen fitment of another operation', async () => {
