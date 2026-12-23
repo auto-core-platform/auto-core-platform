@@ -285,6 +285,28 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
       );
     });
 
+    it('aggregates only the invoices of the caller sites (AUT-2850)', async () => {
+      async function aggregateCount(token: string) {
+        const context = await mintListScopeContext(
+          app,
+          asBearer(token).replace('Bearer ', ''),
+        );
+        const res = await get('/api/sales/invoices/aggregate', token)
+          .set(SCOPE_CONTEXT_HEADER, context.scopeContext)
+          .expect(200);
+        return res.body.count as number;
+      }
+
+      expect(await aggregateCount(salesSiteABearer)).toBe(
+        await prisma.invoice.count({
+          where: { tenant_id: tenantId, site_id: siteAId },
+        }),
+      );
+      expect(await aggregateCount(authToken)).toBe(
+        await prisma.invoice.count({ where: { tenant_id: tenantId } }),
+      );
+    });
+
     it('returns 404 for the detail and the PDF of an invoice of another site', async () => {
       await get(
         `/api/sales/invoices/${siteBInvoiceId}`,
