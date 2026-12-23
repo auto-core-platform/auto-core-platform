@@ -5,6 +5,7 @@ import {
   generateAndDownloadPdfBlob,
 } from '@/lib/async-pdf'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from './sales'
 import { workshopKeys } from './workshop'
 import { throwHttpError } from '@/lib/error-utils'
@@ -223,6 +224,7 @@ export function useFinalizeCreditNote() {
       })
       // AUT-4049: a full credit reopens the workshop order behind the invoice.
       queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+      refreshReceivables(queryClient)
     },
   })
 }

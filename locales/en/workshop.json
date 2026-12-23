@@ -223,6 +223,7 @@
     },
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
+    "bayBookedFrom": "{{bay}} is booked from {{time}}",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",

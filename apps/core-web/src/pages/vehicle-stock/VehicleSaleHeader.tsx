@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
@@ -33,7 +34,7 @@ export function VehicleSaleTitle({
   sale: VehicleSale | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -119,7 +120,7 @@ export function VehicleSaleActions({
   onFinalize: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const record = useMemo(

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
+import { VehicleSaleLeaveGuard } from './VehicleSaleLeaveGuard'
 import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -97,7 +99,7 @@ function useVehicleSaleRegistryActions({
   onDownload: () => void
   onFinalize: () => void
 }) {
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
@@ -285,6 +287,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )
 }
