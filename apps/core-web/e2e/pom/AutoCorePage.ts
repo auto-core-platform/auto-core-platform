@@ -1,4 +1,5 @@
 import { Page, expect, Locator } from "@playwright/test";
+import { mockDetailPageSections } from "../utils/detail-page-defaults";
 import { ensureDefaultScopeContextHandshake } from "../utils/scope-context-handshake";
 import { NO_VENDOR_CREDITS } from "../utils/vendor-credit-mock";
 
@@ -57,6 +58,7 @@ export class AutoCorePage {
    */
   async navigate(path: string) {
     await ensureDefaultScopeContextHandshake(this.page);
+    await mockDetailPageSections(this.page, path);
     // Context routes rank below page routes: a spec's own bank-accounts mock still wins.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher(/\/api\/legal-entities\/[^/]+\/bank-accounts/),

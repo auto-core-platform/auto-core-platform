@@ -22,6 +22,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { PayablesCreditNotes } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
 import { VendorPayablesSummary } from '@/pages/vendors/vendor-invoices-tab'
+import { PayablesSkontoSortButton } from '@/components/finance/payables-skonto-sort-button'
 import { usePayablesColumns } from './payables-columns'
 import { usePageWithinList } from './use-page-within-list'
 
@@ -96,9 +97,11 @@ export default function PayablesPage() {
         saveViewTitle={t('payables.saveViewTitle')}
         emptyStateMessage={t('payables.empty')}
         {...list.tableProps}
+        exportAllRows={list.exportAllRows}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
             <PayablesDueFilter active={due} onChange={setDueFilter} />
+            <PayablesSkontoSortButton sorting={tableState.sorting} onChange={tableState.setSorting} />
             <VendorCombobox
               value={vendorFilter}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}

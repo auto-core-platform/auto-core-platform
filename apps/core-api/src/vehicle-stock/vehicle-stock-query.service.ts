@@ -126,6 +126,8 @@ const VEHICLE_LIST_INCLUDE = {
     orderBy: { createdAt: 'desc' },
     take: 1,
   },
+  // Cover photo: the list shows it as a small thumbnail.
+  media: { where: { is_cover: true }, select: { id: true }, take: 1 },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -389,7 +391,7 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, listings, ...row } = vehicle;
+  const { _count, listings, media, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
     listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
@@ -397,6 +399,7 @@ export function mapStockVehicle(
     purchase_number: null,
     created_at: null,
     open_notice_count: _count.notices,
+    cover_photo_id: media[0]?.id ?? null,
   };
 }
 

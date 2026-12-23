@@ -98,13 +98,38 @@ describe('sales order row actions', () => {
     expect(allowed.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
+      ENTITY_ACTION_IDS.salesOrderCancel,
       ENTITY_ACTION_IDS.salesOrderDelete,
     ])
     expect(filterEntityActions(definitions, accessForRole('TECH'), draftOrder)).toEqual([])
     expect(filterEntityActions(definitions, accessForRole('ADMIN'), confirmedOrder).map(({ id }) => id)).toEqual([
       ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
+      ENTITY_ACTION_IDS.salesOrderCancel,
     ])
+  })
+
+  it('offers cancel until an invoice exists and hides every further step once cancelled (AUT-3360)', () => {
+    const cancel = definitions.find((action) => action.id === ENTITY_ACTION_IDS.salesOrderCancel)!
+    const cancelled = { ...confirmedOrder, status: 'CANCELLED' } as SalesOrder
+    expect(cancel.isEnabled(draftOrder)).toBe(true)
+    expect(cancel.isEnabled(confirmedOrder)).toBe(true)
+    expect(cancel.isEnabled({ ...confirmedOrder, invoice: { id: 'inv-1' } } as SalesOrder)).toBe(false)
+    expect(cancel.isEnabled({ ...confirmedOrder, status: 'INVOICED' })).toBe(false)
+    expect(cancel.isEnabled(cancelled)).toBe(false)
+    expect(filterEntityActions(definitions, accessForRole('ACCOUNTING'), confirmedOrder)).toEqual([])
+    expect(filterEntityActions(definitions, accessForRole('ADMIN'), cancelled)).toEqual([])
+  })
+
+  it('opens the cancel dialog from the page, else links to the detail page', () => {
+    const cancel = definitions.find((action) => action.id === ENTITY_ACTION_IDS.salesOrderCancel)!
+    const onCancel = vi.fn()
+    const navigate = vi.fn()
+    void cancel.run(confirmedOrder, { navigate, onCancel } as never)
+    expect(onCancel).toHaveBeenCalledWith(confirmedOrder)
+    expect(navigate).not.toHaveBeenCalled()
+    void cancel.run(confirmedOrder, { navigate } as never)
+    expect(navigate).toHaveBeenCalledWith(`/sales-orders/${confirmedOrder.id}?action=salesOrder.cancel`)
   })
 
   it('configures confirm on delete and calls the delete handler', () => {

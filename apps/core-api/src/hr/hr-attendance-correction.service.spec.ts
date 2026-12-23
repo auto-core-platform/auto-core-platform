@@ -42,6 +42,7 @@ describe('HrAttendanceCorrectionService', () => {
   let identity: { assertOwnerAdmin: jest.Mock };
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -59,6 +60,7 @@ describe('HrAttendanceCorrectionService', () => {
   beforeEach(async () => {
     prisma = {
       $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([clockIn, autoOut]),

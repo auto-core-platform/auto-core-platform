@@ -5,6 +5,7 @@ import { DE_CUSTOMERS } from './helpers/de-customers'
 import { DE_SETTINGS } from './helpers/de-settings'
 import { emailLayout } from './utils/email-layout'
 import { pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
+import { settledBoxes } from './utils/settled-boxes'
 
 /**
  * AUT-1107: QA closed AUT-1093 as partial. The customer list truncates e-mails, but customer detail, the customer
@@ -53,7 +54,7 @@ async function mockCustomerApi(page: Page, email: string) {
       ),
     )
   })
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/[^/?]+\/(activity|notes)$/), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/customers\/[^/?]+\/(activity|notes)(\?.*)?$/), async (route) => {
     await route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25, total: 0, page: 1, pageCount: 1 } }))
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), async (route) => {
@@ -87,19 +88,24 @@ async function expectFullValueTooltip(
   label: string,
   shot: string,
 ) {
-  await shown.hover()
   const tip = page.getByRole('tooltip')
-  await expect(tip, `${label} has no tooltip offering the full address`).toBeVisible()
-  await expect(tip, `${label} tooltip does not carry the full address ${value}`).toContainText(value)
-  // Evidence only once the tooltip is opaque, and only while it is inside the screen the shot captures.
-  await expect(async () => {
-    expect(await tip.evaluate((node) => Number(getComputedStyle(node).opacity)), `${label} tooltip stays transparent`).toBe(1)
-  }).toPass()
   const width = page.viewportSize()!.width
-  const box = (await tip.boundingBox())!
-  expect(box.x, `${label} tooltip runs off the left edge`).toBeGreaterThanOrEqual(-1)
-  expect(box.x + box.width, `${label} tooltip runs past the right edge`).toBeLessThanOrEqual(width + 1)
-  await testInfo.attach(shot, { body: await page.screenshot(), contentType: 'image/png' })
+  let evidence: Buffer | undefined
+  // The tooltip closes when the page moves under the mouse, which it does while the customer file still loads: hover again.
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await shown.hover({ timeout: 1_000 })
+    await expect(tip, `${label} has no tooltip offering the full address`).toBeVisible({ timeout: 1_000 })
+    await expect(tip, `${label} tooltip does not carry the full address ${value}`).toContainText(value, { timeout: 100 })
+    // Evidence only once the tooltip is opaque, and only while it is inside the screen the shot captures.
+    await expect(tip, `${label} tooltip stays transparent`).toHaveCSS('opacity', '1', { timeout: 1_000 })
+    const { tooltip } = await settledBoxes(page, { tooltip: tip })
+    expect(tooltip.x, `${label} tooltip runs off the left edge`).toBeGreaterThanOrEqual(-1)
+    expect(tooltip.x + tooltip.width, `${label} tooltip runs past the right edge`).toBeLessThanOrEqual(width + 1)
+    evidence = await page.screenshot()
+    await expect(tip).toBeVisible({ timeout: 100 })
+  }).toPass()
+  await testInfo.attach(shot, { body: evidence, contentType: 'image/png' })
 }
 
 /**

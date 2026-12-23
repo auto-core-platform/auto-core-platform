@@ -295,6 +295,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       await p.invoice.deleteMany();
     },
   },
+  {
+    table: 'vendor_bank_confirmations',
+    clean: (p) => p.vendorBankConfirmation.deleteMany(),
+  },
   { table: 'vendor_articles', clean: (p) => p.vendorArticle.deleteMany() },
   {
     table: 'catalog_price_histories',
@@ -349,6 +353,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'invoice_sequences', clean: (p) => p.invoiceSequence.deleteMany() },
   { table: 'labor_entries', clean: (p) => p.laborEntry.deleteMany() },
+  {
+    table: 'supervision_triage_acks',
+    clean: (p) => p.supervisionTriageAck.deleteMany(),
+  },
   { table: 'leave_notices', clean: (p) => p.leaveNotice.deleteMany() },
   { table: 'leave_requests', clean: (p) => p.leaveRequest.deleteMany() },
   {
@@ -494,6 +502,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_hidden_vehicles',
     clean: (p) => p.pickerlHiddenVehicle.deleteMany(),
+  },
+  {
+    table: 'customer_merges',
+    clean: (p) => p.customerMerge.deleteMany(),
   },
   {
     table: 'customer_dunning_blocks',

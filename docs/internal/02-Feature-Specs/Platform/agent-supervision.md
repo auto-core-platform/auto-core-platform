@@ -98,6 +98,7 @@ Accessible in `apps/core-web` under route `/agent/supervision`, gated by runtime
   - Expandable JSON details panel for dry-run preview diffs and payload arguments.
   - **Critical Safety Guard**: Actions with tier `HUMAN_ONLY` do not render an Approve button; instead, while pending they offer a link to the record (draft invoice, order, sales order, vehicle or customer) and "Mark as done" (AUT-2797). A card marked done shows "Done manually by … on …".
   - Reject opens a modal dialog allowing an optional rejection reason.
+  - **Preview warnings** (`warnings`, field `diff[].warning`, customer `duplicate_candidates`): a pending card shows them in a yellow box above the buttons, the approve button reads "Apply anyway" and asks for confirmation (button and Cmd+K alike). Bulk approval leaves these proposals out and names them. Mileage is shown as `35.120 km` (DE).
   - A successful Approve shows the toast "Proposal approved"; a successful reject shows "Proposal rejected". A failed Approve or reject shows the error toast only.
 - **Activity Tab**:
   - Displays historic agent actions from `GET /api/agent-actions`.

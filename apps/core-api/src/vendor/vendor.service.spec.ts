@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -8,11 +9,17 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VendorService } from './vendor.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 
 describe('VendorService', () => {
   let service: VendorService;
 
+  const mockResolver = { resolve: jest.fn() };
+
   const mockPrisma = {
+    vendorBankConfirmation: {
+      findMany: jest.fn(),
+    },
     vendor: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -59,8 +66,14 @@ describe('VendorService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: {
+            getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue({ userId: 'uid-1', tenantId: 'tenant-1' }),
+          },
         },
+        { provide: PermissionResolver, useValue: mockResolver },
         {
           provide: SiteContextService,
           useValue: {
@@ -75,6 +88,9 @@ describe('VendorService', () => {
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
     mockPrisma.vendor.findMany.mockResolvedValue([]);
+    mockResolver.resolve.mockResolvedValue({
+      permissions: new Set(['vendor.bank.manage']),
+    });
   });
 
   describe('findOne linked records (AUT-1836)', () => {
@@ -280,9 +296,31 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
     });
 
+    it('refuses bank changes without vendor.bank.manage (AUT-3702)', async () => {
+      mockResolver.resolve.mockResolvedValue({ permissions: new Set() });
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1', iban: null });
+
+      await expect(
+        service.update('v-1', { iban: 'AT611904300234573201' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      // A wrong guess must not answer with the edit conflict.
+      await expect(
+        service.update('v-1', {
+          iban: 'AT611904300234573201',
+          expected: { iban: 'DE89370400440532013000' },
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.create({ ...base, bic: 'BKAUATWW' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
     it('clears the IBAN with null and leaves the BIC alone', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
         id: 'v-1',
+        iban: null,
         payment_term_days: null,
         skonto_days: null,
         skonto_percent: null,

@@ -18,8 +18,12 @@ import {
   runWithTenantContext,
   type TestTenantResult,
 } from './tenant-test-utils.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import {
+  addSalesSiteMembership,
+  createSecretsE2eApp,
+  firstLegalEntityId,
+  teardownTenants,
+} from './helpers/consent-e2e-setup.js';
 
 jest.setTimeout(60000);
 
@@ -88,8 +92,7 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
   let handler: PrivacyDeclarationSignatureHandler;
 
   beforeAll(async () => {
-    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    app = await createSecretsE2eApp();
     basePrisma = app.get(PrismaService);
     const authService = app.get(AuthService);
     handler = app.get(PrivacyDeclarationSignatureHandler);
@@ -112,26 +115,15 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     );
     prisma = createTenantAwarePrisma(basePrisma, tenantA.tenantId);
     siteA = await resolveTestMainSiteId(basePrisma, tenantA.tenantId);
-    entityA = (
-      await prisma.legalEntity.findFirstOrThrow({
-        where: { tenant_id: tenantA.tenantId },
-        select: { id: true },
-      })
-    ).id;
-    const salesUser = await basePrisma.user.findFirstOrThrow({
-      where: { email: `sales-${tenantA.tenantId}@example.com` },
-      select: { id: true },
-    });
-    await prisma.siteMembership.create({
-      data: {
-        tenant_id: tenantA.tenantId,
-        user_id: salesUser.id,
-        site_id: siteA,
-        is_active: true,
-      },
-    });
+    entityA = await firstLegalEntityId(prisma, tenantA.tenantId);
+    const salesUserId = await addSalesSiteMembership(
+      basePrisma,
+      prisma,
+      tenantA.tenantId,
+      siteA,
+    );
     await basePrisma.user.update({
-      where: { id: salesUser.id },
+      where: { id: salesUserId },
       data: { active_site_id: siteA },
     });
     connectionA = (
@@ -161,10 +153,7 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
   });
 
   afterAll(async () => {
-    for (const tenant of [tenantA, tenantB]) {
-      await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
-    }
-    await teardownTestApp(app, basePrisma);
+    await teardownTenants(app, basePrisma, [tenantA, tenantB]);
   });
 
   function publishedVersion(

@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -12,10 +16,16 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TyreRimType, TyreSeason } from '@prisma/client';
+import {
+  TyreRimType,
+  TyreSeason,
+  TyreVehicleWeightClass,
+} from '@prisma/client';
 import { CHECK_IN_MAX_ODOMETER } from '../../workshop/workshop-check-in.rules.js';
+import { CreateTyreWheelDto } from '../../tyre-measurement/tyre-measurement.dto.js';
 
 const MAX_TEXT_LENGTH = 120;
+const MAX_NOTE_LENGTH = 500;
 
 /** The removed set, when it is not yet known to the system. */
 export class TyreSwapNewSetDto {
@@ -70,6 +80,44 @@ export class TyreSetSwapDto {
   @Min(0)
   @Max(CHECK_IN_MAX_ODOMETER)
   odometer?: number;
+
+  @ApiPropertyOptional({
+    maxLength: MAX_NOTE_LENGTH,
+    description: 'Note of the check-out, e.g. a released safety warning.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_NOTE_LENGTH)
+  note?: string;
+
+  @ApiPropertyOptional({
+    type: [CreateTyreWheelDto],
+    description: 'Measurement of the removed set, recorded with its check-in.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @ArrayUnique((wheel: CreateTyreWheelDto) => wheel.position)
+  @ValidateNested({ each: true })
+  @Type(() => CreateTyreWheelDto)
+  wheels?: CreateTyreWheelDto[];
+
+  @ApiPropertyOptional({
+    enum: TyreVehicleWeightClass,
+    description: 'Weight class for `wheels`; defaults to UP_TO_3500_KG.',
+  })
+  @IsOptional()
+  @IsEnum(TyreVehicleWeightClass)
+  weightClass?: TyreVehicleWeightClass;
+
+  @ApiPropertyOptional({
+    description:
+      'Puts the storage fee for the removed set on workshopOrderId (needs a configured fee).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  billStorageFee?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

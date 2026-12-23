@@ -3,10 +3,11 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { usePrivacyCommand, type PrivacyCommand } from '@/api/customer-privacy-declarations'
+import { fetchPrivacyDocument, usePrivacyCommand, type PrivacyCommand, type PrivacyDocument } from '@/api/customer-privacy-declarations'
 import { fetchSignedDocumentUrl } from '@/api/estimate-signature'
 import type { CustomerPrivacyContext, CustomerPrivacyRecord } from '@/features/actions/customer-privacy-actions'
 import { openPrivacyRequest } from '@/features/actions/customer-privacy-actions'
+import { openDocumentInNewTab } from '@/lib/open-document'
 import { describePrivacyError } from './privacy-declaration-view'
 
 type Page = NonNullable<CustomerPrivacyContext['page']>
@@ -19,6 +20,14 @@ export function openSignedPrivacyPdf(signedRequestId: string, t: TFunction<'cust
   )
 }
 
+/** Opens the printable declaration or a stored paper signature. */
+export function openPrivacyDocument(customerId: string, document: PrivacyDocument, t: TFunction<'customers'>) {
+  const fileName = document.kind === 'template' ? 'Datenschutzerklaerung.pdf' : 'Papierunterschrift'
+  void openDocumentInNewTab(() => fetchPrivacyDocument(customerId, document), fileName).catch((error: unknown) =>
+    toast.error(describePrivacyError(error, t)),
+  )
+}
+
 /** The handlers behind the registry actions of the privacy declaration card, and the state of its dialogs. */
 export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
   const { t } = useTranslation('customers')
@@ -27,6 +36,7 @@ export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
   const command = usePrivacyCommand(customerId)
   const [tabletOpen, setTabletOpen] = useState(false)
   const [linkRequestId, setLinkRequestId] = useState<string | null>(null)
+  const [paperOpen, setPaperOpen] = useState(false)
   const requestId = openPrivacyRequest(record.state)?.id
 
   const page = useMemo<Page>(() => {
@@ -50,6 +60,9 @@ export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
       refresh: onRequest('refresh', 'privacy.toast.refreshed'),
       withdraw: onRequest('withdraw', 'privacy.toast.withdrawn'),
       openSignedPdf: (signedRequestId: string) => openSignedPrivacyPdf(signedRequestId, t),
+      printTemplate: () => openPrivacyDocument(customerId, { kind: 'template', controllerId }, t),
+      openPaper: () => setPaperOpen(true),
+      openPaperProof: (receiptId: string) => openPrivacyDocument(customerId, { kind: 'paper', receiptId }, t),
     }
   }, [command, controllerId, customerId, requestId, t])
 
@@ -67,8 +80,21 @@ export function useCustomerPrivacyHandlers(record: CustomerPrivacyRecord) {
     }
   }
 
+  const savePaper = async (body: FormData) => {
+    try {
+      await command.mutateAsync({ type: 'paper', customerId, body })
+      setPaperOpen(false)
+      toast.success(t('privacy.toast.paperSaved'))
+    } catch (error) {
+      toast.error(describePrivacyError(error, t))
+    }
+  }
+
   return {
     page,
+    paperOpen,
+    closePaper: () => setPaperOpen(false),
+    savePaper,
     busy: command.isPending,
     tabletOpen,
     closeTablet: () => setTabletOpen(false),

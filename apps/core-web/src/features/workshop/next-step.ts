@@ -27,6 +27,7 @@ export interface NextStepInvoice {
   cost_bearer?: BillingBearer
   invoice_number?: string | null
   draft_number?: string
+  fully_credited_at?: string | null
 }
 
 export interface NextStepInput {
@@ -78,7 +79,8 @@ function hasCustomerShare(tasks: ReadonlyArray<NextStepTask>): boolean {
 
 /** The customer is billed (or pays nothing), but drafts for other cost bearers are still open (AUT-4047). */
 function openDrafts(order: NextStepInput['order']): NextStep | null {
-  const invoices = order.invoices ?? []
+  // A fully credited invoice no longer bills anyone (AUT-4049).
+  const invoices = (order.invoices ?? []).filter((invoice) => !invoice.fully_credited_at)
   const drafts = invoices.filter((invoice) => invoice.status === 'DRAFT')
   if (order.status !== 'COMPLETED' || drafts.length === 0) return null
   const ofCustomer = invoices.filter((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')

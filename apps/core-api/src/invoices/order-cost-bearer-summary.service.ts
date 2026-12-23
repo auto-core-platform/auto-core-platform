@@ -33,6 +33,8 @@ const BEARER_ORDER: CostBearer[] = [
 
 type InvoiceRow = {
   status: InvoiceStatus;
+  billing_round?: number;
+  fully_credited_at?: Date | null;
   cost_bearer: CostBearer;
   total_net: Prisma.Decimal;
   total_tax: Prisma.Decimal;
@@ -45,14 +47,28 @@ function sumMoney(values: Prisma.Decimal[]): string {
     .toFixed(2);
 }
 
+/**
+ * AUT-4049: a fully credited invoice no longer counts, nor does one an earlier billing round issued.
+ * Its drafts stay pending.
+ */
+function countsNow(invoice: InvoiceRow, billingRound: number): boolean {
+  if (invoice.fully_credited_at) return false;
+  return (
+    invoice.status === InvoiceStatus.DRAFT ||
+    (invoice.billing_round ?? 0) === billingRound
+  );
+}
+
 /** A bearer's invoices win over the preview; cancelled ones are not counted. */
 export function buildCostBearerGroups(
   preview: PlannedGroup[],
   invoices: InvoiceRow[],
+  billingRound = 0,
 ): OrderCostBearerGroupDto[] {
+  const counting = invoices.filter((i) => countsNow(i, billingRound));
   return BEARER_ORDER.flatMap((bearer) => {
     const planned = preview.find((group) => group.costBearer === bearer);
-    const own = invoices.filter((invoice) => invoice.cost_bearer === bearer);
+    const own = counting.filter((invoice) => invoice.cost_bearer === bearer);
     if (!planned && own.length === 0) return [];
     const live = own.filter((i) => i.status !== InvoiceStatus.CANCELLED);
     const amounts =
@@ -119,6 +135,8 @@ export class OrderCostBearerSummaryService {
           total_net: true,
           total_tax: true,
           total_gross: true,
+          billing_round: true,
+          fully_credited_at: true,
         },
       });
       const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
@@ -137,7 +155,11 @@ export class OrderCostBearerSummaryService {
         : { groups: [], internal: null };
       return {
         split_invoicing: splitInvoicing,
-        groups: buildCostBearerGroups(preview.groups, invoices),
+        groups: buildCostBearerGroups(
+          preview.groups,
+          invoices,
+          order.billing_round,
+        ),
         internal_net: preview.internal?.totalNet ?? null,
       };
     });

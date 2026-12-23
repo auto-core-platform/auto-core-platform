@@ -95,6 +95,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   Vendor: [
+    // AUT-3702: id of the phone confirmation of an IBAN change; its name stays in its own table.
+    'bank_confirmation_id',
     'is_active',
     'payment_term_days',
     'skonto_days',
@@ -138,6 +140,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'quantity',
     'unit_price',
     'gross_unit_price',
+    'tax_rate',
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',
@@ -237,6 +240,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerNote',
+  'CustomerPrivacyNoticeReceipt',
   'DocumentBrandAsset',
   'FollowUpEntry',
   'INVENTORY_COUNT',
