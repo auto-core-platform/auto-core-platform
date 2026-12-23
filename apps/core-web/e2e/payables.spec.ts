@@ -347,8 +347,10 @@ test.describe('Verbindlichkeiten phone card tap (AUT-2770)', () => {
     await new AutoCorePage(page, t.title).navigate('/finance/payables')
     const card = rowLocator(page, 390)
     await expect(card).toContainText(bill.vendor_invoice_number)
-    // Taps use viewport coordinates and the sum tiles sit above the list (AUT-2767).
-    await card.scrollIntoViewIfNeeded()
+    // Taps use viewport coordinates and the sum tiles push the card down (AUT-2767): wait until they are filled, then
+    // centre the card so that no part of it lies behind the fixed bottom navigation.
+    await expect(page.getByTestId('purchase-bill-summary-open')).toContainText('200,00')
+    await card.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     return { card, bill }
   }
 
