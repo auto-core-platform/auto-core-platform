@@ -238,6 +238,19 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** One image of the whole widget grid: the viewport grows to hold it, then the first and last card must be fully in it. */
+async function attachWholeGrid(page: Page, testInfo: TestInfo, name: string) {
+  await widgetsLoaded(page)
+  const grid = page.locator('.dashboard-widgets-grid')
+  const width = page.viewportSize()?.width ?? 1280
+  const gridHeight = (await grid.boundingBox())?.height ?? 0
+  // The extra height keeps the sticky header and the phone's bottom bar off the grid.
+  await page.setViewportSize({ width, height: Math.ceil(gridHeight) + 320 })
+  await grid.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  for (const card of [grid.locator('> *').first(), grid.locator('> *').last()]) await expect(card).toBeInViewport({ ratio: 1 })
+  await attach(page, testInfo, name)
+}
+
 test.describe('AUT-1260: role default widgets on the dashboard', () => {
   test('first visit shows Heute geplant, Fertig zur Abholung and Überfällig with numbers; click opens the filtered list', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
@@ -474,8 +487,13 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
         expect(defaultsCalls[0].widgets.map((widget) => widget.name)).not.toContain('purchaseBillsOpen')
         const pickup = grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true })
         await expectTouchTarget(pickup)
-        await pickup.scrollIntoViewIfNeeded()
-        await attach(page, testInfo, `dashboard-sales-counter-widgets-de-${width}`)
+        // Today, ready, pickup today, estimate pending, waiting, overdue.
+        const numbers = ['0', '1', '2', '1', '1', '0']
+        for (const [index, title] of six.entries()) {
+          const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
+          await expect(card.getByText(numbers[index], { exact: true })).toBeVisible()
+        }
+        await attachWholeGrid(page, testInfo, `dashboard-sales-counter-widgets-de-${width}`)
         expect(problems).toEqual([])
       })
     }
@@ -544,8 +562,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
         const card = grid.locator('> *').filter({ has: page.getByRole('button', { name: TEMPLATES[key], exact: true }) })
         await expect(card.getByText('0', { exact: true })).toBeVisible()
       }
-      await grid.getByRole('button', { name: TEMPLATES.workshopPickupToday, exact: true }).scrollIntoViewIfNeeded()
-      await attach(page, testInfo, 'dashboard-sales-counter-zero-de-desktop')
+      await attachWholeGrid(page, testInfo, 'dashboard-sales-counter-zero-de-desktop')
       expect(problems).toEqual([])
     })
 
