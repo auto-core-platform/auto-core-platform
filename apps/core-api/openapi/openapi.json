@@ -19644,6 +19644,38 @@
         ]
       }
     },
+    "/api/agent-proposals/{id}/complete-manually": {
+      "post": {
+        "description": "Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.",
+        "operationId": "AgentProposalController_completeProposalManually",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a manual-only agent proposal as done",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
     "/api/agent-proposals/submit": {
       "post": {
         "description": "Builds policy context on the server, simulates the supported action, and stores it in the tenant proposal queue.",

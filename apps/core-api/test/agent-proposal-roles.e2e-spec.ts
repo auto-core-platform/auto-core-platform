@@ -206,4 +206,62 @@ describe('Agent proposals per role (e2e)', () => {
       expect(res.status).toBe(403);
     }
   });
+
+  async function seedManualProposal() {
+    const created = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: randomUUID(),
+        action_type: 'payment.refund_customer',
+        payload_json: { amount_cents: 4500 },
+        tier: 'HUMAN_ONLY',
+        status: 'PENDING',
+      },
+    });
+    return created;
+  }
+
+  const complete = (id: string, role: keyof typeof bearer) =>
+    request(app.getHttpServer())
+      .post(`/api/agent-proposals/${id}/complete-manually`)
+      .set('Authorization', bearer[role]);
+
+  it('marks a manual-only proposal as done with person, time and one audit entry', async () => {
+    const manual = await seedManualProposal();
+
+    const first = await complete(manual.id, 'ADMIN');
+    expect(first.status).toBe(200);
+    expect(first.body.status).toBe('EXECUTED');
+    expect(first.body.decided_by).toEqual(expect.any(String));
+    expect(first.body.decided_at).toEqual(expect.any(String));
+    const repeat = await complete(manual.id, 'ADMIN');
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.decided_at).toBe(first.body.decided_at);
+
+    const logs = await prisma.agentActionLog.findMany({
+      where: { tenant_id: tenant.tenantId, trace_id: manual.trace_id },
+    });
+    expect(logs).toEqual([
+      expect.objectContaining({
+        status: 'EXECUTED',
+        tier: 'HUMAN_ONLY',
+        actor_type: 'USER',
+        on_behalf_of_user_id: expect.any(String),
+      }),
+    ]);
+  });
+
+  it('refuses to mark a PROPOSE proposal as done', async () => {
+    const res = await complete(ids.own, 'ADMIN');
+    expect(res.status).toBe(422);
+  });
+
+  it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on complete-manually', async (role) => {
+    const manual = await seedManualProposal();
+    expect((await complete(manual.id, role)).status).toBe(403);
+  });
+
+  it('SALES gets 404 marking a proposal it cannot see as done', async () => {
+    expect((await complete(ids.foreign, 'SALES')).status).toBe(404);
+  });
 });
