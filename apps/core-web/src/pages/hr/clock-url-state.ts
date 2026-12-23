@@ -90,3 +90,23 @@ export function useAttendanceView() {
   )
   return { view, setView, openDay }
 }
+
+/** Month row with its days shown (`?details=<employeeId>`), so Back from a day finds it open again; toggling adds no history entry. */
+export function useExpandedEmployee() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const expandedId = searchParams.get('details')
+  const toggle = useCallback(
+    (employeeId: string) =>
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (params.get('details') === employeeId) params.delete('details')
+          else params.set('details', employeeId)
+          return params
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
+  return [expandedId, toggle] as const
+}

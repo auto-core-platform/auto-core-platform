@@ -360,7 +360,7 @@
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt.",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage, ein Klick auf einen Tag öffnet ihn zur Korrektur. Der CSV-Export enthält jeden Tag je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt.",
       "export": "CSV exportieren",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
@@ -372,6 +372,11 @@
         "status": "Status",
         "total": "Summe",
         "incomplete": "Unvollständig"
+      },
+      "days": {
+        "label": "Tage von {{name}}",
+        "empty": "Keine Einträge in diesem Monat",
+        "complete": "Vollständig"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },

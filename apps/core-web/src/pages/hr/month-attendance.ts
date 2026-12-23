@@ -93,6 +93,11 @@ export function buildMonthRows(
     .sort((left, right) => left.name.localeCompare(right.name))
 }
 
+/** Order for clearing up a month: incomplete days first, each group by date. */
+export function sortDaysForReview(days: readonly MonthDay[]): MonthDay[] {
+  return [...days].sort((left, right) => Number(right.incomplete) - Number(left.incomplete) || left.day.localeCompare(right.day))
+}
+
 /** Minutes as `h:mm` for tables and CSV (payroll reads 9:10, not 9,17). */
 export function formatHoursMinutes(minutes: number): string {
   const safe = Math.max(0, Math.floor(minutes))

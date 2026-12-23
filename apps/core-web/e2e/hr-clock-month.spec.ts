@@ -204,3 +204,35 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   await testInfo.attach('hr-clock-month-month-change-second-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('WHEN an employee with three incomplete days is expanded and a day opened THEN Back returns to the same month', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockHr(page, {
+      events: [event('d1', ANNA.id, 'CLOCK_IN', 10, '08:00')],
+      totals: [total(ANNA.id, 9, 480, 30), total(ANNA.id, 10, 0, 0, true), total(ANNA.id, 11, 60, 0, true), total(ANNA.id, 12, 120, 0, true)],
+    })
+    await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+    const region = page.getByRole('region', { name: 'Monatsauswertung' })
+    await region.getByRole('button', { name: 'Anna Leiter' }).click()
+
+    const days = region.getByTestId('month-day')
+    await expect(days).toHaveCount(4)
+    await expect(days.filter({ hasText: 'Unvollständig' })).toHaveCount(3)
+    await expect(days.last()).toContainText('Vollständig')
+    await expectNoPageScroll(page)
+    await testInfo.attach('hr-clock-month-days-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await days.nth(1).click()
+    await expect(page).toHaveURL(new RegExp(`day=${prevMonth}-11`))
+    await expect(page).toHaveURL(new RegExp(`employee=${ANNA.id}`))
+
+    await page.goBack()
+    await expect(page.getByTestId('month-attendance-label')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`view=month&month=${prevMonth}`))
+    await expect(days).toHaveCount(4)
+    expect(errors).toEqual([])
+  })
+})
