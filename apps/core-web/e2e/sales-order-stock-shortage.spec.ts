@@ -160,10 +160,14 @@ test('WHEN a new order line asks for more than is available THEN the line turns 
   }
   await expect(page.locator('[data-stock-state="short"]')).toHaveText('verfügbar 0, 1 fehlt')
   await page.locator('#line-0-quantity').fill('100')
-  await expect(page.locator('[data-stock-state="short"]').first()).toHaveText('verfügbar 22, 78 fehlen')
+  const firstLine = page.locator('[data-stock-state="short"]').first()
+  await expect(firstLine).toHaveText('verfügbar 22, 78 fehlen')
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   expect(problems).toEqual([])
-  await attach(page, testInfo, 'sales-order-stock-short-create-de-375')
+  // Mid-screen, so no sticky bar covers it: the trial click fails if something lies on top of the text.
+  await firstLine.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await firstLine.click({ trial: true })
+  await testInfo.attach('sales-order-stock-short-create-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 for (const [language, sales, message] of [

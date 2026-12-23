@@ -20,7 +20,7 @@ import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layo
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
-import { useSalesOrderStock, type PartStock } from './sales-order-stock'
+import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
 
@@ -283,8 +283,7 @@ function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
 
 export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
   const { t } = useTranslation('sales')
-  // An invoiced order has its stock deducted already: comparing again would show false shortages.
-  const stocks = useSalesOrderStock(order.site_id, order.status === 'INVOICED' ? [] : order.items)
+  const stocks = useOpenSalesOrderStock(order)
 
   return (
     <Card>

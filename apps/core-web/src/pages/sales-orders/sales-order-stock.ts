@@ -3,7 +3,7 @@ import { useAuthSession } from '@/api/auth-session'
 import { useInventoryStockAtSite } from '@/api/inventory'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import type { InventoryItem, SalesOrderItem } from '@/api/types'
+import type { InventoryItem, SalesOrder, SalesOrderItem } from '@/api/types'
 
 /** An order line as far as stock matters: form rows and stored lines both fit. */
 export interface StockLine {
@@ -47,7 +47,7 @@ export function partStocks(
 }
 
 /** Stock of the lines' parts at the order's site, in one request for all lines. Needs `stock.read`. */
-export function useSalesOrderStock(
+function useSalesOrderStock(
   siteId: string | null | undefined,
   lines: readonly StockLine[],
   /** Known figures (e.g. from the part search) shown until the request answers. */
@@ -59,6 +59,15 @@ export function useSalesOrderStock(
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
   return partStocks(lines, openStock)
+}
+
+/**
+ * Stock of a stored order's lines. An invoiced or cancelled order has nothing left to supply (and an invoiced one has
+ * its stock deducted already), so it gets no figures and therefore no shortage.
+ */
+export function useOpenSalesOrderStock(order: SalesOrder): Map<string, PartStock> {
+  const closed = order.status === 'INVOICED' || order.status === 'CANCELLED'
+  return useSalesOrderStock(order.site_id, closed ? [] : order.items)
 }
 
 /** Stock of the line editor: the stored order's site (a new order: the active site), pre-filled from the part search. */

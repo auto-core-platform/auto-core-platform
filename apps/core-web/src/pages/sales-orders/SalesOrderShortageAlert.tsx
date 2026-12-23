@@ -2,13 +2,12 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { formatQuantityLocalized } from '@/lib/format/display'
-import { missingQuantity, useSalesOrderStock } from './sales-order-stock'
+import { missingQuantity, useOpenSalesOrderStock } from './sales-order-stock'
 
-/** Names every part the order cannot cover, next to "confirm" and "create invoice". Gone once the order is invoiced. */
+/** Names every part the order cannot cover, next to "confirm" and "create invoice". Gone once the order is invoiced or cancelled. */
 export function SalesOrderShortageAlert({ order }: { order: SalesOrder }) {
   const { t, i18n } = useTranslation('sales')
-  const lines = order.status === 'INVOICED' ? [] : order.items
-  const stocks = useSalesOrderStock(order.site_id, lines)
+  const stocks = useOpenSalesOrderStock(order)
   const short = [...stocks].filter(([, stock]) => missingQuantity(stock) > 0)
   if (short.length === 0) return null
 

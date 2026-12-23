@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
+import { SalesOrderItemsCard } from './sales-order-detail-sections'
 import * as inventoryApi from '@/api/inventory'
 import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
@@ -33,8 +34,8 @@ describe('SalesOrderShortageAlert', () => {
   })
   afterEach(cleanup)
 
-  it('names the short part once with the summed need, asking the order site', () => {
-    render(<SalesOrderShortageAlert order={order('CONFIRMED')} />)
+  it.each(['DRAFT', 'CONFIRMED'])('%s: names the short part once with the summed need, asking the order site', (status) => {
+    render(<SalesOrderShortageAlert order={order(status)} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     expect(screen.getByRole('listitem')).toHaveTextContent('OF-1025-VAL · Ölfilter: 100 benötigt, 22 verfügbar')
     expect(stockHook()).toHaveBeenCalledWith('site-1', ['part-1', 'part-1'], true)
@@ -46,9 +47,18 @@ describe('SalesOrderShortageAlert', () => {
     expect(screen.queryByTestId('sales-order-shortage')).not.toBeInTheDocument()
   })
 
-  it('shows nothing for an invoiced order, whose stock is already deducted', () => {
-    render(<SalesOrderShortageAlert order={order('INVOICED')} />)
+  it.each(['INVOICED', 'CANCELLED'])('%s: shows no warning, nothing is left to supply', (status) => {
+    render(<SalesOrderShortageAlert order={order(status)} />)
     expect(screen.queryByTestId('sales-order-shortage')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['CONFIRMED', 2],
+    ['INVOICED', 0],
+    ['CANCELLED', 0],
+  ])('%s: the read-only lines carry %i stock texts', (status, texts) => {
+    const { container } = render(<SalesOrderItemsCard order={order(status)} />)
+    expect(container.querySelectorAll('[data-stock-state]')).toHaveLength(texts)
   })
 
   it('does not request stock without the stock.read permission', () => {
