@@ -954,11 +954,10 @@ type DetailPaneProps = {
   isUndoing: boolean
 }
 
-function OpenTransactionPanel({
-  isForeign,
-  referenceText,
-  canIgnore,
+/** Ways to allocate a Euro booking: the ranked suggestions and the invoice search. */
+function AllocationPicker({
   suggestions,
+  referenceText,
   isLoadingSuggestions,
   isSuggestionsError,
   onRetrySuggestions,
@@ -968,11 +967,53 @@ function OpenTransactionPanel({
   checks,
   availableAmount,
   manual,
+  isBusy,
+  onConfirm,
+}: Pick<
+  DetailPaneProps,
+  | 'suggestions'
+  | 'isLoadingSuggestions'
+  | 'isSuggestionsError'
+  | 'onRetrySuggestions'
+  | 'selectedSuggestionIndex'
+  | 'onSelectSuggestion'
+  | 'onToggleSuggestion'
+  | 'checks'
+  | 'availableAmount'
+  | 'manual'
+  | 'onConfirm'
+> & {
+  referenceText: string | null | undefined
+  isBusy: boolean
+}) {
+  return (
+    <>
+      <SuggestionsSection
+        suggestions={suggestions}
+        referenceText={referenceText}
+        isLoading={isLoadingSuggestions}
+        isError={isSuggestionsError}
+        onRetry={onRetrySuggestions}
+        selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
+        onSelect={onSelectSuggestion}
+        checks={checks}
+        availableAmount={availableAmount}
+        onToggle={onToggleSuggestion}
+      />
+      <ManualMatchSection manual={manual} disabled={isBusy} onSubmit={onConfirm} />
+    </>
+  )
+}
+
+function OpenTransactionPanel({
+  isForeign,
+  canIgnore,
   canConfirm,
   onConfirm,
   onIgnore,
   isConfirming,
   isIgnoring,
+  ...picker
 }: Omit<
   DetailPaneProps,
   | 'transaction'
@@ -994,21 +1035,7 @@ function OpenTransactionPanel({
       {isForeign ? (
         <ForeignCurrencyNotice />
       ) : (
-        <>
-          <SuggestionsSection
-            suggestions={suggestions}
-            referenceText={referenceText}
-            isLoading={isLoadingSuggestions}
-            isError={isSuggestionsError}
-            onRetry={onRetrySuggestions}
-            selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
-            onSelect={onSelectSuggestion}
-            checks={checks}
-            availableAmount={availableAmount}
-            onToggle={onToggleSuggestion}
-          />
-          <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
-        </>
+        <AllocationPicker {...picker} isBusy={isConfirming || isIgnoring} onConfirm={onConfirm} />
       )}
       <DetailActionFooter
         isForeign={isForeign}
