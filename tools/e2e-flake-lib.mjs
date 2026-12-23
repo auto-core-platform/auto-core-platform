@@ -12,7 +12,7 @@ const SNIPPET_LENGTH = 120
  * Rules with one finding per file, for example "this spec imports the wrong thing". All these findings have the same text, so
  * a deleted old spec would pay for a new one. For these rules only a file that git sees as renamed keeps its finding.
  */
-export const PER_FILE_RULES = new Set([])
+export const PER_FILE_RULES = new Set(['e2e-flake/strict-test-import'])
 
 const BROWSER_TEST_RULE =
   'Playwright is for flows across pages and for what only a real browser can show; everything else is a vitest component test (agents.md, "Browser test or component test").'

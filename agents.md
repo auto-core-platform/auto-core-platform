@@ -16,7 +16,7 @@ Work in this repository. Implement only the requested change.
 - First extend the existing spec of the same page (search `apps/core-web/e2e` for its route). Add a spec file only when no spec covers the page or flow.
 - One width per test. Use a second width only when the layout itself is the subject; do not loop a whole spec over widths or languages.
 - A screenshot for the review is no reason for a new spec or an extra test: attach it in a test that already reaches the state.
-- New specs follow "Flaky test guards" in `apps/core-web/e2e/README.md`.
+- New specs follow "Writing a new spec" and "Flaky test guards" in `apps/core-web/e2e/README.md`.
 
 ## E2E screenshots
 
