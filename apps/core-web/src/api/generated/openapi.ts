@@ -15627,11 +15627,14 @@ export interface components {
             transferDate: string | null;
         };
         BankReferencedInvoiceDto: {
-            /** Format: uuid */
-            invoiceId: string;
+            /**
+             * Format: uuid
+             * @description Null for NO_SITE_ACCESS: nothing but the number is disclosed.
+             */
+            invoiceId: string | null;
             invoiceNumber: string;
             /** @enum {string} */
-            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING" | "NO_SITE_ACCESS";
             creditNoteNumbers: string[];
         };
         BankSuggestionsDto: {
@@ -15825,6 +15828,8 @@ export interface components {
             /** @description Entries booked later than today + 1 day, skipped on import. */
             rejectedFutureCount: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
+            /** @description Pending entries (PDNG), not imported. */
+            skippedPendingCount: number;
             deduplicated: boolean;
         };
         BankTransactionSummaryDto: {
@@ -15929,6 +15934,8 @@ export interface components {
             duplicate_count: number;
             skipped_zero_count: number;
             rejected_future_count: number;
+            /** @description Pending entries (PDNG), not imported. */
+            skipped_pending_count: number;
             warnings: components["schemas"]["BankImportWarningDto"][];
             total_entries: number;
             /**

@@ -36,10 +36,10 @@ function camt053(
   );
 }
 
-// Fixture clock: a Monday about a month back, all booking days are offsets of it.
+// Fixture clock: a Monday about two months back, so even day(41) is in the past (AUT-2927).
 const base = new Date();
 base.setUTCHours(0, 0, 0, 0);
-base.setUTCDate(base.getUTCDate() - 30);
+base.setUTCDate(base.getUTCDate() - 60);
 base.setUTCDate(base.getUTCDate() - ((base.getUTCDay() + 6) % 7));
 const day = (offset: number): string =>
   new Date(base.getTime() + offset * 86_400_000).toISOString().slice(0, 10);

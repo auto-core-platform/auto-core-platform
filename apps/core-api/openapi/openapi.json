@@ -50164,7 +50164,9 @@
         "properties": {
           "invoiceId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for NO_SITE_ACCESS: nothing but the number is disclosed."
           },
           "invoiceNumber": {
             "type": "string"
@@ -50177,7 +50179,8 @@
               "CANCELLED",
               "OTHER_ENTITY",
               "FOREIGN_CURRENCY",
-              "PAYMENT_PENDING"
+              "PAYMENT_PENDING",
+              "NO_SITE_ACCESS"
             ]
           },
           "creditNoteNumbers": {
@@ -50757,6 +50760,10 @@
               "$ref": "#/components/schemas/BankImportWarningDto"
             }
           },
+          "skippedPendingCount": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -50778,6 +50785,7 @@
           "skippedZeroCount",
           "rejectedFutureCount",
           "warnings",
+          "skippedPendingCount",
           "deduplicated"
         ]
       },
@@ -51082,6 +51090,10 @@
           "rejected_future_count": {
             "type": "number"
           },
+          "skipped_pending_count": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -51117,6 +51129,7 @@
           "duplicate_count",
           "skipped_zero_count",
           "rejected_future_count",
+          "skipped_pending_count",
           "warnings",
           "total_entries",
           "booking_from",
