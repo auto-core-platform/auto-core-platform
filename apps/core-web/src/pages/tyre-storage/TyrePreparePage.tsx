@@ -6,6 +6,7 @@ import { TyrePrepareHeader } from '@/features/tyre-prepare/TyrePrepareHeader'
 import { TyrePrepareNotice } from '@/features/tyre-prepare/TyrePrepareNotice'
 import { TyrePrepareRows } from '@/features/tyre-prepare/TyrePrepareRows'
 import { prepareRowKey, sortPrepareItems, type PrepareSort } from '@/features/tyre-prepare/tyre-prepare-model'
+import { useTyrePrepareAssign } from '@/features/tyre-prepare/use-tyre-prepare-assign'
 import { useTyrePrepareSelectionPalette } from '@/features/tyre-prepare/use-tyre-prepare-selection-palette'
 import { useTyrePrepareToggle } from '@/features/tyre-prepare/use-tyre-prepare-toggle'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -23,7 +24,8 @@ export default function TyrePreparePage() {
   const { toggle } = useTyrePrepareToggle(date)
 
   const items = useMemo(() => sortPrepareItems(data?.items ?? [], sort), [data, sort])
-  useTyrePrepareSelectionPalette(items.find((item) => prepareRowKey(item) === selectedKey) ?? null, toggle)
+  const setChoice = useTyrePrepareAssign()
+  useTyrePrepareSelectionPalette(items.find((item) => prepareRowKey(item) === selectedKey) ?? null, toggle, setChoice.assign)
 
   return (
     <div className="space-y-4">
@@ -36,7 +38,7 @@ export default function TyrePreparePage() {
         onDateChange={(next) => setParams({ date: next })}
       />
       <TyrePrepareNotice data={data} isLoading={isLoading} error={error} />
-      {items.length > 0 ? <TyrePrepareRows items={items} selectedKey={selectedKey} onSelect={setSelectedKey} onToggle={toggle} /> : null}
+      {items.length > 0 ? <TyrePrepareRows items={items} selectedKey={selectedKey} onSelect={setSelectedKey} onToggle={toggle} setChoice={setChoice} /> : null}
     </div>
   )
 }

@@ -141,6 +141,7 @@ export const statusClassMap: Record<string, string> = {
   REVOKED: DESTRUCTIVE,
   AUTO: SUCCESS,
   PROPOSE: WARNING,
+  PROPOSED: WARNING,
   HUMAN_ONLY: INFO,
   NOT_EVALUATED: NEUTRAL,
   GOOD: SUCCESS,

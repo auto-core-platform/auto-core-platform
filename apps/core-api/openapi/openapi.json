@@ -20068,6 +20068,15 @@
             }
           },
           {
+            "name": "actionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types; only these are returned",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "agentId",
             "required": false,
             "in": "query",
@@ -20108,6 +20117,15 @@
             "required": false,
             "in": "query",
             "description": "Filter by entity type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeActionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types to leave out",
             "schema": {
               "type": "string"
             }
@@ -29094,6 +29112,18 @@
               "minimum": 1,
               "type": "number"
             }
+          },
+          {
+            "name": "priceCheck",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "BELOW_COST",
+                "NO_MARKUP"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -33254,6 +33284,29 @@
           }
         },
         "summary": "Deterministic read-only supervision triage inbox",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
+    "/api/agent-supervision/summary": {
+      "get": {
+        "description": "Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.",
+        "operationId": "AgentSupervisionController_getSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSupervisionTriageSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open supervision entries of the active site",
         "tags": [
           "Agent Supervision"
         ]
@@ -39621,6 +39674,13 @@
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
           },
+          "suggestedVendorIds": {
+            "description": "Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "catalogItemBrandId": {
             "type": "number",
             "nullable": true,
@@ -39690,6 +39750,7 @@
           "scheduledStartAt",
           "catalogItemId",
           "suggestedUnitCost",
+          "suggestedVendorIds",
           "catalogItemBrandId",
           "catalogItemBrandName",
           "freeQuantity",
@@ -39888,14 +39949,14 @@
       "OrderRequisitionShortagesDto": {
         "type": "object",
         "properties": {
-          "vehicleMakeBrandId": {
-            "type": "number",
-            "description": "Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.",
-            "example": 1
-          },
           "vendorId": {
             "type": "string",
             "format": "uuid"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open draft purchase order of the same vendor and active site to extend. Omit to create a new order."
           },
           "items": {
             "type": "array",
@@ -52013,7 +52074,8 @@
           },
           "bookedHours": {
             "type": "number",
-            "example": 6.5
+            "example": 6.5,
+            "description": "Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours."
           },
           "freeHours": {
             "type": "number",
@@ -52021,7 +52083,12 @@
           },
           "isOverbooked": {
             "type": "boolean",
-            "description": "True when booked hours exceed capacity."
+            "description": "True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time."
+          },
+          "overloadHours": {
+            "type": "number",
+            "example": 0,
+            "description": "Labor hours that do not fit; 0 when not overbooked."
           },
           "orders": {
             "type": "array",
@@ -52036,6 +52103,7 @@
           "bookedHours",
           "freeHours",
           "isOverbooked",
+          "overloadHours",
           "orders"
         ]
       },
@@ -52092,7 +52160,8 @@
           },
           "bookedHours": {
             "type": "number",
-            "example": 6.5
+            "example": 6.5,
+            "description": "Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours."
           },
           "freeHours": {
             "type": "number",
@@ -52100,7 +52169,12 @@
           },
           "isOverbooked": {
             "type": "boolean",
-            "description": "True when booked hours exceed capacity."
+            "description": "True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time."
+          },
+          "overloadHours": {
+            "type": "number",
+            "example": 0,
+            "description": "Labor hours that do not fit; 0 when not overbooked."
           },
           "orders": {
             "type": "array",
@@ -52132,6 +52206,7 @@
           "bookedHours",
           "freeHours",
           "isOverbooked",
+          "overloadHours",
           "orders",
           "absence"
         ]
@@ -54072,6 +54147,14 @@
           },
           "notes": {
             "type": "string"
+          },
+          "expectedReportedIssue": {
+            "type": "string",
+            "description": "Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED."
+          },
+          "expectedNotes": {
+            "type": "string",
+            "description": "Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue."
           },
           "overrideCustomerBlock": {
             "type": "boolean"
@@ -61415,6 +61498,15 @@
               }
             ]
           },
+          "stand": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "DONE"
+            ],
+            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS."
+          },
           "work_order": {
             "nullable": true,
             "type": "object",
@@ -61443,6 +61535,7 @@
           "vehicle",
           "customer",
           "follow_up",
+          "stand",
           "work_order",
           "phone_consent_allowed"
         ]
@@ -63900,6 +63993,39 @@
           "amount_eur"
         ]
       },
+      "AgentProposalEstimateImpactDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "APPROVED"
+            ],
+            "description": "SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate."
+          },
+          "estimate_gross": {
+            "type": "string",
+            "example": "502.08",
+            "description": "Gross total of the estimate the customer has."
+          },
+          "new_gross": {
+            "type": "string",
+            "example": "723.24",
+            "description": "Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out)."
+          },
+          "over_threshold": {
+            "type": "boolean",
+            "description": "True when the new total exceeds an approved estimate by the overrun threshold."
+          }
+        },
+        "required": [
+          "status",
+          "estimate_gross",
+          "new_gross",
+          "over_threshold"
+        ]
+      },
       "AgentProposalWorkshopOrderSummaryDto": {
         "type": "object",
         "properties": {
@@ -63952,6 +64078,16 @@
           "is_locked": {
             "type": "boolean",
             "description": "True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected."
+          },
+          "estimate_impact": {
+            "nullable": true,
+            "description": "Set on list and detail reads with open line proposals when the customer has a sent or approved estimate.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalEstimateImpactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -64108,6 +64244,10 @@
                 "$ref": "#/components/schemas/AgentProposalWorkshopOrderSummaryDto"
               }
             ]
+          },
+          "duplicates_order_line": {
+            "type": "boolean",
+            "description": "True on list and detail reads when the order already holds a line with the same description or item number."
           },
           "subject_context": {
             "nullable": true,
@@ -64513,6 +64653,54 @@
           "rule_version"
         ]
       },
+      "AgentActionSubjectRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "Order number, customer name or vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AgentActionSubjectDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          }
+        }
+      },
       "AgentActionLogResponseDto": {
         "type": "object",
         "properties": {
@@ -64609,6 +64797,16 @@
           "revertedByLogId": {
             "type": "object",
             "nullable": true
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Order, customer or vehicle of the row (list endpoint only)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectDto"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -75073,6 +75271,12 @@
           "flagged_jumps": {
             "type": "number"
           },
+          "price_below_cost": {
+            "type": "number"
+          },
+          "price_no_markup": {
+            "type": "number"
+          },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
@@ -76221,6 +76425,22 @@
               "type": "number"
             }
           },
+          "accept_all_price_losses": {
+            "type": "boolean",
+            "description": "Accept all rows priced below cost or without markup (price list and part imports)",
+            "example": true
+          },
+          "accepted_loss_row_numbers": {
+            "description": "Specific row numbers where a loss price is accepted",
+            "example": [
+              3,
+              4
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "same_customer_row_numbers": {
             "description": "Customer or vendor import rows to merge into the record that already holds their email",
             "example": [
@@ -77270,10 +77490,19 @@
           "setSource": {
             "type": "string",
             "enum": [
+              "ASSIGNED",
               "ORDER_LINK",
               "SEASON",
               "ALL_STORED"
             ]
+          },
+          "needsSetChoice": {
+            "type": "boolean",
+            "description": "Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified."
+          },
+          "setAssignable": {
+            "type": "boolean",
+            "description": "The order accepts an outgoing set assignment (customer job)."
           },
           "prepared": {
             "type": "boolean"
@@ -77293,6 +77522,8 @@
           "season",
           "dotWarning",
           "setSource",
+          "needsSetChoice",
+          "setAssignable",
           "prepared"
         ]
       },
@@ -77703,6 +77934,10 @@
                 "$ref": "#/components/schemas/TyreRimType"
               }
             ]
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
           }
         },
         "required": [
@@ -77811,6 +78046,10 @@
           },
           "workshopOrderId": {
             "type": "string"
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Check-out only: hands out this set although another one is assigned to workshopOrderId."
           },
           "employeeId": {
             "type": "string"
@@ -81339,6 +81578,23 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AgentSupervisionTriageSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Open inbox entries of the active site."
+          },
+          "expires_today_count": {
+            "type": "number",
+            "description": "Pending proposals among them that expire today (Europe/Vienna)."
+          }
+        },
+        "required": [
+          "count",
+          "expires_today_count"
         ]
       },
       "DecisionShadowSuggestionDto": {

@@ -1609,7 +1609,8 @@
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
-      "meterLabel": "{{bay}} gebuchte Stunden",
+      "dayOccupied": "{{hours}} belegt",
+      "meterLabel": "{{bay}} belegte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
       "plan": "Planen",
@@ -1656,7 +1657,7 @@
       "weekTotal": "Woche gesamt",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
-      "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten des Arbeitsplatzes.",
+      "overbookedHint": "Rote Zellen sind überbucht: Die Arbeit passt nicht in die Termin- oder Öffnungszeit.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Arbeitsplätze vorhanden.",
@@ -3370,6 +3371,7 @@
       "callUs": "Bitte rufen Sie uns an:"
     },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "dayFull": "Dieser Tag ist ausgebucht. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {
       "400": "Eingaben prüfen und erneut versuchen.",

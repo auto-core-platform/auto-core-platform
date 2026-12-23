@@ -1,7 +1,9 @@
 import { i18n } from '@/lib/i18n'
 import { useEffect } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { useAuthSession } from './auth-session'
+import { fetchJsonWithAuth } from './api-error'
 import { fetchWithAuth } from './client'
 import { getErrorMessageFromResponse as getErrorMessage } from '@/lib/error-utils'
 
@@ -19,6 +21,29 @@ export const agentSupervisionTriageKeys = {
   lists: () => [...agentSupervisionTriageKeys.all, 'list'] as const,
   list: (filters: AgentSupervisionTriageFilters = {}) =>
     [...agentSupervisionTriageKeys.lists(), filters] as const,
+  summary: () => [...agentSupervisionTriageKeys.all, 'summary'] as const,
+}
+
+export type AgentSupervisionSummary =
+  components['schemas']['AgentSupervisionTriageSummaryResponseDto']
+
+/**
+ * Open entries of the active site (AUT-2803). Under `all`, so a decision refreshes it at once;
+ * the interval picks up new proposals. The count is per site, so a session without one does not ask.
+ */
+export function useAgentSupervisionSummary() {
+  const hasNoSite = useAuthSession().data?.activeSiteId === null
+  return useQuery<AgentSupervisionSummary>({
+    queryKey: agentSupervisionTriageKeys.summary(),
+    enabled: !hasNoSite,
+    refetchInterval: 60_000,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<AgentSupervisionSummary>(
+        '/api/agent-supervision/summary',
+        i18n.t('common:apiErrors.agent.approvals.triageLoadFailed'),
+        { signal },
+      ),
+  })
 }
 
 

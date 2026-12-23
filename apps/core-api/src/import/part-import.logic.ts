@@ -17,6 +17,7 @@ import {
   parseImportAmount,
 } from './import-german-values.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { assessImportPrices } from './import-price-check.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -507,6 +508,50 @@ function isPartRecordEqual(
   );
 }
 
+type PlannedPrices = { cost: number | null; retail: number };
+
+/**
+ * The prices an update would leave on the item, or null when it changes neither. Blank
+ * values never overwrite, and fill_empty_only keeps a filled price.
+ */
+function changedPartPrices(
+  existing: PartCatalogSnapshot,
+  row: NormalizedPartRow,
+  fillEmptyOnly: boolean,
+): PlannedPrices | null {
+  const keepCost = fillEmptyOnly && existing.cost_price !== null;
+  const cost = keepCost
+    ? existing.cost_price
+    : (row.cost_price ?? existing.cost_price);
+  const retail = fillEmptyOnly ? existing.retail_price : row.retail_price;
+  return cost === existing.cost_price && retail === existing.retail_price
+    ? null
+    : { cost, retail };
+}
+
+/** A CREATE or UPDATE result with the price warnings for what it would write. */
+function writtenPartResult(
+  entry: { rowNo: number; warnings: ImportRowIssue[] },
+  externalId: string,
+  entityId: string | null,
+  payload: Record<string, unknown>,
+  prices: PlannedPrices | null,
+): DryRunRowResult {
+  const assessment = assessImportPrices(
+    prices?.cost ?? null,
+    prices?.retail ?? 0,
+  );
+  return {
+    row_no: entry.rowNo,
+    external_id: externalId,
+    action: entityId ? ImportRowAction.UPDATE : ImportRowAction.CREATE,
+    entity_id: entityId,
+    errors: [],
+    warnings: [...entry.warnings, ...assessment.warnings],
+    normalized: { ...payload, price_check: assessment.check },
+  };
+}
+
 function addExistingSupersessionEdges(
   nextByExtId: Map<string, string>,
   context: PartMatchContext,
@@ -681,15 +726,10 @@ export function planPartDryRunRows(
 
     const payload = buildPartPayload(row);
     if (!entityId) {
-      return {
-        row_no: entry.rowNo,
-        external_id: row.external_id,
-        action: ImportRowAction.CREATE,
-        entity_id: null,
-        errors: [],
-        warnings: entry.warnings,
-        normalized: payload,
-      };
+      return writtenPartResult(entry, row.external_id, null, payload, {
+        cost: row.cost_price,
+        retail: row.retail_price,
+      });
     }
 
     const existing = context.itemById.get(entityId);
@@ -726,14 +766,9 @@ export function planPartDryRunRows(
       };
     }
 
-    return {
-      row_no: entry.rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.UPDATE,
-      entity_id: entityId,
-      errors: [],
-      warnings: entry.warnings,
-      normalized: payload,
-    };
+    const prices = existing
+      ? changedPartPrices(existing, row, options.fill_empty_only === true)
+      : { cost: row.cost_price, retail: row.retail_price };
+    return writtenPartResult(entry, row.external_id, entityId, payload, prices);
   });
 }

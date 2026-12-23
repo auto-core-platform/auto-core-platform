@@ -1,5 +1,6 @@
 import { Page, expect, Locator } from "@playwright/test";
 import { ensureDefaultScopeContextHandshake } from "../utils/scope-context-handshake";
+import { NO_VENDOR_CREDITS } from "../utils/vendor-credit-mock";
 
 /**
  * AutoCorePage encapsulates the "Golden Rules" of the Auto Core Platform UI.
@@ -86,17 +87,7 @@ export class AutoCorePage {
           ? route.fulfill({
               status: 200,
               contentType: "application/json",
-              body: JSON.stringify({
-                data: [],
-                meta: {
-                  page: 1,
-                  pageSize: 20,
-                  totalCount: 0,
-                  pageCount: 0,
-                  hasMore: false,
-                },
-                open_total: "0.00",
-              }),
+              body: JSON.stringify(NO_VENDOR_CREDITS),
             })
           : route.fallback(),
     );

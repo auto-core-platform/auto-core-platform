@@ -2,10 +2,14 @@ import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ColumnFiltersState } from '@tanstack/react-table'
+import type { ColumnFiltersState, OnChangeFn } from '@tanstack/react-table'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { purchaseInvoiceDetailQueryOptions } from '@/api/usePurchaseInvoices'
-import { purchaseInvoiceDueFilter, purchaseInvoiceVendorFilter } from '@/api/purchase-invoice-filters'
+import {
+  purchaseInvoiceDueFilter,
+  purchaseInvoiceVendorFilter,
+  type PurchaseInvoiceDueFilter,
+} from '@/api/purchase-invoice-filters'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTable } from '@/components/data-table/DataTable'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
@@ -19,6 +23,7 @@ import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { PayablesCreditNotes } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
 import { VendorPayablesSummary } from '@/pages/vendors/vendor-invoices-tab'
 import { usePayablesColumns } from './payables-columns'
+import { usePageWithinList } from './use-page-within-list'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -36,18 +41,35 @@ export default function PayablesPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
-  const columns = usePayablesColumns()
   const { queryParams, ...tableState } = useDataTableQuery({
     defaultPageSize: DEFAULT_PAGE_SIZE,
     initialSorting: [{ id: 'due_date', desc: false }],
   })
+  const due = purchaseInvoiceDueFilter(queryParams)
+  const columns = usePayablesColumns(due === 'pay_week')
   const list = usePurchaseInvoiceListState({
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
   const vendorFilter = purchaseInvoiceVendorFilter(queryParams)
+  usePageWithinList(queryParams.page, list.tableProps)
+  // Another set of bills starts on page 1 (due filter, vendor, search). A URL change (Back) keeps its own page.
+  const toFirstPage = () => tableState.setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+  const setColumnFilters: OnChangeFn<ColumnFiltersState> = (updater) => {
+    tableState.setColumnFilters(updater)
+    toFirstPage()
+  }
+  const setGlobalFilter: OnChangeFn<string> = (updater) => {
+    tableState.setGlobalFilter(updater)
+    toFirstPage()
+  }
   const setFilter = (id: string, value: string | undefined) =>
-    tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
+    setColumnFilters((previous) => withColumnFilter(previous, id, value))
+  const setDueFilter = (value: PurchaseInvoiceDueFilter | undefined) => {
+    // "Pay this week" starts in the order of the next pay date, whatever column was sorted before.
+    if (value === 'pay_week') tableState.setSorting([{ id: 'due_date', desc: false }])
+    setFilter('due', value)
+  }
   // Built from the table state: the address bar follows it only after a delay.
   const openBill = (bill: PurchaseInvoice) => {
     const search = buildUpdatedSearchParams(new URLSearchParams(location.search), {
@@ -76,7 +98,7 @@ export default function PayablesPage() {
         {...list.tableProps}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>
-            <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />
+            <PayablesDueFilter active={due} onChange={setDueFilter} />
             <VendorCombobox
               value={vendorFilter}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}
@@ -90,6 +112,8 @@ export default function PayablesPage() {
           onRowPrefetch: (bill: PurchaseInvoice) => scheduleDetailPrefetch(queryClient, purchaseInvoiceDetailQueryOptions(bill.id)),
         }}
         {...tableState}
+        setColumnFilters={setColumnFilters}
+        setGlobalFilter={setGlobalFilter}
       />
       <div className='mt-4 space-y-4'>
         {vendorFilter && <VendorPayablesSummary vendorId={vendorFilter} />}
