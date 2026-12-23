@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/index.js';
+import { CustomerCreateIdempotencyService } from '../customer/customer-create-idempotency.service.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
@@ -13,6 +14,7 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
   controllers: [WarrantyClaimController],
   providers: [
+    CustomerCreateIdempotencyService,
     WarrantyClaimService,
     WarrantyClaimSiteListService,
     WarrantyClaimPdfService,

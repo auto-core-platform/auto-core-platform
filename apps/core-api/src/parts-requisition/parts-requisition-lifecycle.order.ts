@@ -3,13 +3,21 @@ import type { Prisma } from '@prisma/client';
 import { lockPurchaseOrderHeader } from '../purchase/purchase-lock.helpers.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import type { OrderRequisitionShortagesDto } from './dto/order-requisition-shortages.dto.js';
+import {
+  assertSelectionsFit,
+  toRequisitionSelection,
+} from './parts-requisition-lifecycle.already-ordered.js';
 import { executeCreateRequisitionSheet } from './parts-requisition-lifecycle.create.js';
 import {
   lockRequisitionLines,
   lockRequisitionTasks,
 } from './parts-requisition-lifecycle.locking.js';
 import { executeCreatePurchaseOrderForRequisition } from './parts-requisition-lifecycle.purchase-order.js';
-import { findRequisitionCandidateLines } from './parts-requisition-lifecycle.queries.js';
+import {
+  findReservationsOfLines,
+  findRequisitionCandidateLines,
+} from './parts-requisition-lifecycle.queries.js';
+import { groupReservationsByLine } from './parts-requisition-lifecycle.validation.js';
 
 type OrderItem = OrderRequisitionShortagesDto['items'][number];
 
@@ -40,6 +48,27 @@ async function groupItemsByMake(
     tx,
     tenantId,
     lines.map((line) => line.id),
+  );
+
+  // Checked across all makes before any sheet, so a refusal names every part already ordered (AUT-2784).
+  const reservationsByLine = groupReservationsByLine(
+    await findReservationsOfLines(
+      tx,
+      tenantId,
+      lines.map((line) => line.id),
+    ),
+  );
+  const lineById = new Map(lines.map((line) => [line.id, line]));
+  await assertSelectionsFit(
+    tx,
+    tenantId,
+    items.map((item) =>
+      toRequisitionSelection(
+        lineById.get(item.workshopTaskLineItemId)!,
+        reservationsByLine.get(item.workshopTaskLineItemId) ?? [],
+        item.quantity,
+      ),
+    ),
   );
 
   const makeByLine = new Map(

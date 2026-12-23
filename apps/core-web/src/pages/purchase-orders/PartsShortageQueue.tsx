@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { usePartsShortages } from '@/api/parts-requisitions'
@@ -10,6 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PartsShortage, Vendor } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import type { AlreadyOrderedLine } from './already-ordered'
+import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
 import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { ShortageTransferDialog } from './ShortageTransferDialog'
@@ -38,7 +40,7 @@ function ViewToggle({ value, onChange }: { value: ShortageView; onChange: (value
 }
 
 /** The queue as one card per vendor (default) or per vehicle make; both order through the same card. */
-function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading, onTransfer, onOrderReady }: {
+function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading, onTransfer, onOrderReady, onAlreadyOrdered }: {
   view: ShortageView
   shortages: PartsShortage[]
   vendors: Vendor[]
@@ -46,12 +48,13 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
   vendorsLoading: boolean
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
 }) {
   const { t } = useTranslation('finance')
   const selection = useShortageSelection()
   const [makeVendors, setMakeVendors] = useState<Record<string, string>>({})
   const drafts = usePurchaseOrders({ page: 1, pageSize: 100, sortField: 'createdAt', sortDirection: 'desc', filters: [{ field: 'status', value: 'DRAFT' }] })
-  const shared = { selection, vendors, vendorsLoaded, onTransfer, onOrderReady, drafts: drafts.data?.data ?? [] }
+  const shared = { selection, vendors, vendorsLoaded, onTransfer, onOrderReady, onAlreadyOrdered, drafts: drafts.data?.data ?? [] }
 
   if (view === 'make') {
     return groupShortagesByMake(shortages).map((group) => {
@@ -90,15 +93,10 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
   ))
 }
 
-/** Loading, failed and empty queue first; otherwise the view toggle and its cards. */
-function ShortageQueueContent({ shortages, onTransfer, onOrderReady }: { shortages: ReturnType<typeof usePartsShortages>; onTransfer: StartShortageTransfer; onOrderReady: RegisterShortageOrder }) {
+/** Loading, load error and empty state of the queue; otherwise the order groups. */
+function ShortageQueueBody({ isLoading, failed, isEmpty, children }: { isLoading: boolean; failed: boolean; isEmpty: boolean; children: ReactNode }) {
   const { t } = useTranslation('finance')
-  const [searchParams, setSearchParams] = useSearchParams()
-  const view: ShortageView = searchParams.get('view') === 'make' ? 'make' : 'vendor'
-  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
-  const lines = shortages.data ?? []
-
-  if (shortages.isLoading) {
+  if (isLoading) {
     return (
       <div role="status" aria-busy="true" className="space-y-3">
         <span className="sr-only">{t('shared.loading')}</span>
@@ -106,18 +104,33 @@ function ShortageQueueContent({ shortages, onTransfer, onOrderReady }: { shortag
       </div>
     )
   }
-  if (shortages.error || lines.length === 0) {
+  if (failed || isEmpty) {
     return (
       <Empty>
-        <EmptyDescription>{t(shortages.error ? 'shortages.loadFailed' : 'shortages.empty')}</EmptyDescription>
+        <EmptyDescription>{t(failed ? 'shortages.loadFailed' : 'shortages.empty')}</EmptyDescription>
       </Empty>
     )
   }
+  return <>{children}</>
+}
+
+/** The queue states first; otherwise the view toggle and its cards. */
+function ShortageQueueContent({ shortages, onTransfer, onOrderReady, onAlreadyOrdered }: {
+  shortages: ReturnType<typeof usePartsShortages>
+  onTransfer: StartShortageTransfer
+  onOrderReady: RegisterShortageOrder
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
+}) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view: ShortageView = searchParams.get('view') === 'make' ? 'make' : 'vendor'
+  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
+  const lines = shortages.data ?? []
+
   return (
-    <>
+    <ShortageQueueBody isLoading={shortages.isLoading} failed={Boolean(shortages.error)} isEmpty={lines.length === 0}>
       <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
-      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} />
-    </>
+      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} onAlreadyOrdered={onAlreadyOrdered} />
+    </ShortageQueueBody>
   )
 }
 
@@ -131,13 +144,15 @@ export default function PartsShortageQueue() {
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
   const { orders, register } = useShortageOrderEntries()
   useShortageReservePalette(shortages.data ?? [], startTransfer, orders)
+  const [alreadyOrdered, setAlreadyOrdered] = useState<AlreadyOrderedLine[]>([])
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('shortages.title')}
       />
-      <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} />
+      <AlreadyOrderedNotice lines={alreadyOrdered} />
+      <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} onAlreadyOrdered={setAlreadyOrdered} />
       {target ? <ShortageTransferDialog target={target} onClose={closeTransfer} /> : null}
     </div>
   )

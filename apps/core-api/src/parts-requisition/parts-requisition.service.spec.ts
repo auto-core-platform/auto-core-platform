@@ -1184,7 +1184,8 @@ describe('PartsRequisitionService', () => {
         ],
       });
       tx.partsReservation.findMany
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]) // already-ordered check across makes
+        .mockResolvedValueOnce([]) // sheet creation
         .mockResolvedValueOnce([
           {
             id: 'reservation-1',

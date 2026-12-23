@@ -223,6 +223,7 @@
     },
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
+    "bayBookedFrom": "{{bay}} is booked from {{time}}",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
@@ -1177,6 +1178,11 @@
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
+      "deleteDraft": "Delete draft",
+      "deleteTitle": "Delete this draft?",
+      "deleteDescription": "The draft is removed for good.",
+      "draftDeleted": "Draft deleted",
+      "deleteFailed": "Draft not deleted",
       "claimType": "Claim type",
       "claimTypeAria": "Claim type",
       "complaint": "Complaint",
@@ -2452,7 +2458,23 @@
       "notANumber": "Enter a number, e.g. 2.5",
       "tooManyDecimals": "Too many decimal places",
       "tooLarge": "Value too high"
-    }
+    },
+    "timeChoice": {
+      "several": "Choose time",
+      "title": {
+        "SEVERAL_TIMES": "Several times – choose one",
+        "ENGINE_CODE_MISSING": "Engine code missing – choose time"
+      },
+      "general": "General time",
+      "fromYear": "from {{year}}",
+      "toYear": "up to {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Time: vehicle",
+      "GENERAL": "Time: general",
+      "CHOSEN": "Time: chosen"
+    },
+    "addNeedsTime": "Choose a time first"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -3199,6 +3221,7 @@
     "warrantyApprove": "Record warranty claim approval",
     "warrantyReject": "Record warranty claim rejection",
     "warrantyClose": "Close warranty claim",
+    "warrantyDelete": "Delete warranty claim draft",
     "warrantyUseLinesTotal": "Use the lines total as the claimed amount",
     "warrantyNoLinesSelected": "Select the claimed lines first.",
     "loanerAddVehicle": "New loaner vehicle",

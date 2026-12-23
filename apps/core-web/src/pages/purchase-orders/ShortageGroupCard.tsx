@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
+import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
 import { ShortageDraftPicker, type DraftOrder } from './ShortageDraftPicker'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
@@ -171,6 +172,7 @@ type CardProps = {
   vendorsLoaded: boolean
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
 }
 
 /** Offers the card's order in Cmd+K while its button is enabled (ADR-0036). */
@@ -186,7 +188,7 @@ function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string
   }, [cardId, enabled, label, onOrderReady])
 }
 
-function useCardOrder({ shortages, vendorId: requestedVendorId, selection, drafts, vendors }: CardProps) {
+function useCardOrder({ shortages, vendorId: requestedVendorId, selection, drafts, vendors, onAlreadyOrdered }: CardProps) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
@@ -206,6 +208,7 @@ function useCardOrder({ shortages, vendorId: requestedVendorId, selection, draft
   const submit = () => {
     if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
+    onAlreadyOrdered([])
     order.mutate(
       { vendorId, ...(draftId ? { purchaseOrderId: draftId } : {}), lines },
       {
@@ -214,7 +217,10 @@ function useCardOrder({ shortages, vendorId: requestedVendorId, selection, draft
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
-          toast.error(getErrorMessage(error, t('shortages.orderFailed')))
+          const taken = alreadyOrderedLines(error)
+          onAlreadyOrdered(taken)
+          // The page notice names each existing order with its link, so no toast repeats it.
+          if (taken.length === 0) toast.error(getErrorMessage(error, t('shortages.orderFailed')))
         },
       },
     )
