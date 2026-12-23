@@ -326,4 +326,3 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
     })
   }
 })
-// burn-in proof

@@ -174,4 +174,3 @@ test.describe('Blueprint: Golden Rules — Core List Pages', () => {
     });
   }
 });
-// burn-in proof
