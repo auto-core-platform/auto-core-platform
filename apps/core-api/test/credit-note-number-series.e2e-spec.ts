@@ -343,7 +343,8 @@ describe('AUT-2948 credit note number series per legal entity (e2e)', () => {
           'CREATE TABLE "legal_entity_finance_settings" ("tenant_id" TEXT, "legal_entity_id" TEXT)',
           'CREATE TABLE "credit_note_sequences" ("tenant_id" TEXT, "year" INT, "current" INT)',
           'CREATE UNIQUE INDEX "credit_note_sequences_tenant_id_year_key" ON "credit_note_sequences"("tenant_id", "year")',
-          `INSERT INTO "legal_entities" VALUES ('old', 't1', '2020-01-01'), ('new', 't1', '2021-01-01'), ('solo', 't2', '2020-01-01')`,
+          // Only the order of the creation times matters: 'old' is the primary company of t1.
+          `INSERT INTO "legal_entities" VALUES ('old', 't1', now() - interval '1 day'), ('new', 't1', now()), ('solo', 't2', now())`,
           `INSERT INTO "legal_entity_finance_settings" VALUES ('t1', 'old'), ('t1', 'new'), ('t2', 'solo')`,
           `INSERT INTO "credit_note_sequences" VALUES ('t1', 2026, 33)`,
           ...statements,
