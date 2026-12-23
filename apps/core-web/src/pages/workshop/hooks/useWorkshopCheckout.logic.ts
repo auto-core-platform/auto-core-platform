@@ -1,5 +1,5 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
-import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
+import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
 import { parseDiscountValue } from '@/lib/discount'
@@ -281,6 +281,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
   /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
   onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
+  /** Called instead of the error toast while extra work is declined or unconfirmed (AUT-3871). */
+  onExtraWork?: (conflict: ExtraWorkConflict) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -292,6 +294,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     override,
     onCustomerIncomplete,
     onNumberTaken,
+    onExtraWork,
   } = params
 
   try {
@@ -317,6 +320,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     const missing = getMissingCustomerFields(error)
     if (missing.length > 0 && onCustomerIncomplete) {
       onCustomerIncomplete(missing)
+      return false
+    }
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork && onExtraWork) {
+      onExtraWork(extraWork)
       return false
     }
     const numberTaken = invoiceNumberTakenNotice(error)

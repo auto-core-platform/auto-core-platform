@@ -1,4 +1,5 @@
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
 import {
   BadRequestException,
   ConflictException,
@@ -268,6 +269,8 @@ export async function executeRegenerateDraftInvoice(
   const draft = await findDraft(tx, tenantId, invoiceId);
   const order = await loadLockedOrderForDraft(tx, tenantId, draft);
   assertOrderInvoiceable(order, { splitInvoicing: true });
+  // AUT-3871: regenerating takes over the order lines, so declined or unconfirmed extra work stops it too.
+  await assertOrderExtraWorkConfirmed(tx, tenantId, order.id);
   const lines = await loadCurrentLines(tx, tenantId, draft, order);
   if (!lines) {
     throw new ConflictException(

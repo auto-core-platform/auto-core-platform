@@ -33,8 +33,7 @@ const EXTRA_WORK_ORDER_SELECT = {
         orderBy: ORDER_LINES_SELECT.tasks.select.line_items.orderBy,
         select: {
           ...ORDER_LINES_SELECT.tasks.select.line_items.select,
-          cost_bearer: true,
-          customer_share_pct: true,
+          catalog_item_id: true,
         },
       },
     },

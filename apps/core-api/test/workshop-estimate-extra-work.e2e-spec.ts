@@ -27,11 +27,12 @@ const CODE = 'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED';
 
 type Line = {
   id?: string;
-  type: 'LABOR';
+  type: 'LABOR' | 'PART';
   itemNo: string;
   description: string;
   qty: number;
   unitPrice: number;
+  catalogItemId?: string;
 };
 
 const labor = (itemNo: string, unitPrice: number, qty = 1): Line => ({
@@ -282,6 +283,191 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       estimateOverrideReason: 'Kunde ist informiert',
     }).expect(409);
     expect(draft.body.code).toBe(CODE);
+  });
+
+  /** A completed order with its draft, over the approved line only. */
+  async function draftedOrder() {
+    const seeded = await approvedOrder();
+    await finish(seeded.orderId, seeded.taskId).expect(200);
+    const created = await draftInvoice(seeded.orderId).expect(201);
+    return { ...seeded, invoiceId: created.body.id as string };
+  }
+
+  const regenerate = (invoiceId: string) =>
+    api().patch(`/api/invoices/${invoiceId}/regenerate`).set(admin());
+  const issue = (invoiceId: string) =>
+    api().patch(`/api/invoices/${invoiceId}/issue`).set(admin());
+
+  it('refuses to regenerate a draft over added work until it is settled', async () => {
+    const { orderId, taskId, invoiceId } = await draftedOrder();
+    await addExtra(orderId, taskId, 240);
+
+    const refused = await regenerate(invoiceId).expect(409);
+    expect(refused.body).toMatchObject({ code: CODE, declined: 'false' });
+
+    await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
+    const rebuilt = await regenerate(invoiceId).expect(200);
+    expect(Number(rebuilt.body.total_gross)).toBeCloseTo(323.88);
+  });
+
+  it('refuses to issue a draft after a version declined later', async () => {
+    const { orderId, taskId } = await approvedOrder();
+    // Version 2 goes out while the order is open and is answered only after the draft exists.
+    await api()
+      .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
+      .set(admin())
+      .expect(201);
+    const revision = await prisma.workshopEstimateVersion.findFirstOrThrow({
+      where: { estimate: { workshop_order_id: orderId }, version: 2 },
+    });
+    await api()
+      .post(`/api/workshop/estimates/${revision.id}/send`)
+      .set(admin())
+      .expect(200);
+    await finish(orderId, taskId).expect(200);
+    const created = await draftInvoice(orderId).expect(201);
+    const invoiceId = created.body.id as string;
+    // The lines stay as drafted, so only the decline stands between the draft and the invoice.
+    await api()
+      .post(`/api/workshop/estimates/${revision.id}/approve-advisor`)
+      .set(admin())
+      .send({
+        decision: 'DECLINED',
+        channel: 'PHONE',
+        amount_quoted_gross: '323.88',
+        note: 'Telefonisch abgelehnt.',
+      })
+      .expect(201);
+
+    const refused = await issue(invoiceId).expect(409);
+    expect(refused.body).toMatchObject({ code: CODE, declined: 'true' });
+
+    await resolve(orderId, consent('323.88')).expect(201);
+    await issue(invoiceId).expect(200);
+  });
+
+  it('refuses the invoice draft of a completed order for new work and from the threshold', async () => {
+    const newWork = await approvedOrder();
+    await finish(newWork.orderId, newWork.taskId).expect(200);
+    await addExtra(newWork.orderId, newWork.taskId, 5);
+    expect((await draftInvoice(newWork.orderId).expect(409)).body.code).toBe(
+      CODE,
+    );
+
+    const dearer = await approvedOrder(100, '120.00');
+    await finish(dearer.orderId, dearer.taskId).expect(200);
+    const [line] = await currentLines(dearer.taskId);
+    await replaceLines(dearer.orderId, dearer.taskId, [
+      { ...line, unitPrice: 110 },
+    ]);
+    expect((await draftInvoice(dearer.orderId).expect(409)).body.code).toBe(
+      CODE,
+    );
+  });
+
+  /** A catalog article with `onHand` pieces in a bin of the main site. */
+  async function stockedPart(onHand: number) {
+    const stamp = randomUUID().slice(0, 8);
+    const siteId = await resolveTestMainSiteId(base, tenantId);
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: `EW-BIN-${stamp}`,
+        name: 'Extra work bin',
+        type: 'bin',
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `EW-SKU-${stamp}`,
+        name: 'Brake pad',
+        cost_price: 10,
+        retail_price: 100,
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: item.id,
+        site_id: siteId,
+        location_id: bin.id,
+        quantity_on_hand: onHand,
+        quantity_reserved: 0,
+      },
+    });
+    return item.id;
+  }
+
+  const partLine = (catalogItemId: string, qty: number) => ({
+    type: 'PART' as const,
+    itemNo: 'EW-PART',
+    description: 'Brake pad',
+    qty,
+    unitPrice: 100,
+    catalogItemId,
+  });
+
+  async function reservedOf(catalogItemId: string): Promise<number> {
+    const stock = await prisma.inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: catalogItemId },
+    });
+    return Number(stock.quantity_reserved);
+  }
+
+  it('gives back the surplus reservation of a part line that grew', async () => {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId } = await createOrderWithTask({
+      app,
+      prisma,
+      headers: admin(),
+      tenantId,
+      customerId,
+    });
+    await replaceLines(orderId, taskId, [partLine(catalogItemId, 1)]);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(admin())
+      .expect(201);
+    await sendAndDecide(created.body.versions[0].id, 'APPROVED', '120.00');
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId },
+    });
+    await replaceLines(orderId, taskId, [
+      { ...partLine(catalogItemId, 3), id: line.id },
+    ]);
+    expect(await reservedOf(catalogItemId)).toBe(3);
+
+    await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
+
+    expect(await reservedOf(catalogItemId)).toBe(1);
+    const restored = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: line.id },
+    });
+    expect(restored.quantity.toNumber()).toBe(1);
+    expect(restored.part_execution_status).toBe('PENDING_PICK');
+  });
+
+  it('releases the reservation of an added part line it removes', async () => {
+    const catalogItemId = await stockedPart(5);
+    const { orderId, taskId } = await approvedOrder();
+    await replaceLines(orderId, taskId, [
+      ...(await currentLines(taskId)),
+      partLine(catalogItemId, 2),
+    ]);
+    expect(await reservedOf(catalogItemId)).toBe(2);
+
+    await resolve(orderId, { mode: 'LIMIT_TO_APPROVED' }).expect(201);
+
+    expect(await reservedOf(catalogItemId)).toBe(0);
+    const active = await prisma.partsReservation.count({
+      where: {
+        workshop_task_line_item: { workshop_task_id: taskId },
+        status: { not: 'CANCELLED' },
+      },
+    });
+    expect(active).toBe(0);
   });
 
   it('limits to the approved amount: the declined line is removed, logged and never invoiced', async () => {

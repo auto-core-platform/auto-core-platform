@@ -12,6 +12,7 @@ import {
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
@@ -40,6 +41,31 @@ import { lockWorkshopRows } from './workshop-task.helpers.js';
 /** Small tolerance for the clock of the advisor's device. */
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
+/** The answer as field changes, so "Änderungsverlauf" shows the proof of consent without the raw data. */
+function changeOf(
+  dto: ResolveWorkshopExtraWorkDto,
+  before: ExtraWorkState,
+  after: ExtraWorkState,
+  removed: string[],
+) {
+  const set = (value: string | undefined) => ({
+    before: null,
+    after: value ?? null,
+  });
+  return {
+    extra_work_answer: set(dto.mode),
+    total_gross: { before: before.currentGross, after: after.currentGross },
+    ...(dto.mode === 'CUSTOMER_AGREED'
+      ? {
+          agreed_by_name: set(dto.agreed_by_name),
+          agreed_at: set(dto.agreed_at),
+          channel: set(dto.channel),
+          amount_gross: set(dto.amount_gross),
+        }
+      : { removed_lines: { before: removed, after: [] } }),
+  };
+}
+
 /**
  * AUT-3871: records the way the advisor chose for declined or unconfirmed extra work, in the audit trail of the order.
  * Completing and invoicing then pass while the lines stay as they are.
@@ -54,6 +80,7 @@ export class WorkshopExtraWorkResolutionService {
     private readonly siteContext: SiteContextService,
     @Inject(PartsRequisitionService)
     private readonly partsReservations: PartsRequisitionService,
+    @Inject(AtpService) private readonly atp: AtpService,
   ) {}
 
   async resolve(
@@ -101,6 +128,7 @@ export class WorkshopExtraWorkResolutionService {
           tx,
           tenantId: scope.tenantId,
           siteId: scope.siteId,
+          atp: this.atp,
           releaseReservation: (reservationId, options, client) =>
             this.partsReservations.releaseReservation(
               reservationId,
@@ -115,6 +143,7 @@ export class WorkshopExtraWorkResolutionService {
     } else {
       await this.recordConsent(tx, scope.tenantId, before, dto, actor.userId);
     }
+    const diff = changeOf(dto, before, after, removed);
     await tx.auditLog.create({
       data: {
         tenant_id: scope.tenantId,
@@ -125,6 +154,8 @@ export class WorkshopExtraWorkResolutionService {
         actor_role: actor.role,
         actor_type: AuditActorType.USER,
         source: EXTRA_WORK_AUDIT_SOURCE,
+        diff,
+        changed_fields: Object.keys(diff),
         after: {
           mode: dto.mode,
           estimate_number: before.estimateNumber,

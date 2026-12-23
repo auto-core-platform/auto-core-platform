@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useResolveWorkshopExtraWork, type ResolveWorkshopExtraWorkBody } from '@/api/workshop-extra-work'
@@ -13,6 +13,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/ui/time-field'
 import type { ExtraWorkRequest } from '@/features/workshop/extra-work'
+import { normalizeGrossAmount } from '@/features/workshop/workshop-estimate-decision'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 
@@ -41,7 +42,7 @@ function initialConsent(amount: string): Consent {
 }
 
 function consentComplete(consent: Consent): boolean {
-  return consent.name.trim().length >= 2 && consent.date !== '' && consent.time !== '' && /^\d+(\.\d{1,2})?$/.test(consent.amount)
+  return consent.name.trim().length >= 2 && consent.date !== '' && consent.time !== '' && normalizeGrossAmount(consent.amount) !== null
 }
 
 function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkBody {
@@ -51,7 +52,7 @@ function resolutionBody(mode: Mode, consent: Consent): ResolveWorkshopExtraWorkB
     agreed_by_name: consent.name.trim(),
     agreed_at: new Date(`${consent.date}T${consent.time}`).toISOString(),
     channel: consent.channel,
-    amount_gross: consent.amount,
+    amount_gross: normalizeGrossAmount(consent.amount) ?? consent.amount,
   }
 }
 
@@ -113,11 +114,11 @@ function ConsentFields(props: ConsentProps) {
   )
 }
 
-function ModeOption({ mode, selected, onSelect }: { mode: Mode; selected: Mode; onSelect: (mode: Mode) => void }) {
+function ModeOption({ mode, selected, onSelect, inputRef }: { mode: Mode; selected: Mode; onSelect: (mode: Mode) => void; inputRef?: Ref<HTMLInputElement> }) {
   const { t } = useTranslation('workshop')
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2">
-      <input type="radio" name="extra-work-mode" className="h-4 w-4 shrink-0" checked={selected === mode} onChange={() => onSelect(mode)} />
+      <input ref={inputRef} type="radio" name="extra-work-mode" className="h-4 w-4 shrink-0" checked={selected === mode} onChange={() => onSelect(mode)} />
       <span>{t(`extraWork.modes.${mode}`)}</span>
     </label>
   )
@@ -143,6 +144,7 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
   const [consent, setConsent] = useState(() => initialConsent(conflict.currentGross))
   const [dateInvalid, setDateInvalid] = useState(false)
   const [timeInvalid, setTimeInvalid] = useState(false)
+  const preselected = useRef<HTMLInputElement>(null)
   const complete = consentComplete(consent) && !dateInvalid && !timeInvalid
   const missing = mode === 'CUSTOMER_AGREED' && !complete ? t('extraWork.fieldsMissing') : null
 
@@ -161,7 +163,13 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl" aria-describedby={undefined}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl" aria-describedby={undefined}
+        // The first focusable element is the info button, whose tooltip would cover the amounts.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          preselected.current?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('extraWork.title', { number: conflict.estimateNumber })}</DialogTitle>
         </DialogHeader>
@@ -173,7 +181,7 @@ export default function ExtraWorkDialog({ orderId, conflict, resume, onClose }: 
               {t('extraWork.question')}
               <InfoHint label={t('extraWork.hintLabel')}>{t('extraWork.info')}</InfoHint>
             </legend>
-            <ModeOption mode="LIMIT_TO_APPROVED" selected={mode} onSelect={setMode} />
+            <ModeOption mode="LIMIT_TO_APPROVED" selected={mode} onSelect={setMode} inputRef={preselected} />
             <ModeOption mode="CUSTOMER_AGREED" selected={mode} onSelect={setMode} />
           </fieldset>
           {mode === 'CUSTOMER_AGREED' ? (

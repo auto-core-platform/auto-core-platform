@@ -158,6 +158,9 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
         }
         expect(await controlsShorterThan44(dialog.locator('form'))).toEqual([expect.stringMatching(/^input\[\] 16x16$/), expect.stringMatching(/^input\[\] 16x16$/)])
       }
+      // The preselected way has the focus, so no hint tooltip covers the decline text or the amounts.
+      await expect(dialog.getByRole('radio', { name: copy.modes.LIMIT_TO_APPROVED })).toBeFocused()
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
       await shot(page, testInfo, `aut-3871-extra-work-dialog-${lang}-${width}`)
 
       await dialog.getByRole('button', { name: copy.confirm }).click()
@@ -204,6 +207,8 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
 
     const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('extra-work-amounts') })
     await expect(dialog).toBeVisible()
+    await expect(dialog.getByText(COPY.de.extraWork.declined)).toBeVisible()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
     await shot(page, testInfo, 'aut-3871-extra-work-invoice-draft-de-desktop')
     await dialog.getByRole('button', { name: COPY.de.extraWork.confirm }).click()
 
@@ -222,6 +227,8 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
     await expect(page.getByText('Begrenzen nicht möglich. Positionen anpassen oder Zustimmung erfassen.')).toBeVisible()
     await expect(dialog).toBeVisible()
     expect(server.taskBodies).toHaveLength(1)
+    // The toast slides in: wait until it is fully there.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
     await shot(page, testInfo, 'aut-3871-resolution-failed-de-desktop')
   })
 

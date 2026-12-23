@@ -1,18 +1,26 @@
 import { ConflictException } from '@nestjs/common';
-import { CostBearer, Prisma } from '@prisma/client';
+import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 import {
   collectEstimateSourceLines,
   type WorkshopEstimateLine,
 } from './workshop-estimate-lines.helpers.js';
 import type { ExtraWorkState } from './workshop-estimate-extra-work.js';
+import { syncLineReservationQuantity } from './workshop-line-reservation.helpers.js';
 import {
   assertLineQuantityDemand,
+  computePartItemExecutionStatus,
+  fetchPartLineReservations,
   findLineReservationHistory,
   handleDeletedLineItems,
   incrementTaskLineItemsVersion,
   type DeleteLineItemsContext,
 } from './workshop-task-line-items.helpers.js';
+import {
+  lockReservationRows,
+  lockWorkshopRows,
+} from './workshop-task.helpers.js';
 
 type OrderTask = ExtraWorkState['order']['tasks'][number];
 type OrderLine = OrderTask['line_items'][number];
@@ -58,13 +66,43 @@ function planTask(task: OrderTask, state: ExtraWorkState) {
       return [];
     }
     const data = approvedValuesToRestore(line, baseline, current.get(line.id));
-    return data ? [{ id: line.id, data }] : [];
+    return data ? [{ line, data }] : [];
   });
   return { removeIds, restores };
 }
 
+export type LimitContext = DeleteLineItemsContext & { atp: AtpService };
+
+/** A restored part line keeps its reservation and execution status in step, as editing it by hand does. */
+async function syncRestoredPartLine(
+  ctx: LimitContext,
+  line: OrderLine,
+  newQuantity: Prisma.Decimal,
+): Promise<void> {
+  const { tx, tenantId, siteId, taskId, atp } = ctx;
+  if (line.type !== WorkshopLineItemType.PART || !line.catalog_item_id) return;
+  if (!line.quantity.eq(newQuantity)) {
+    await syncLineReservationQuantity(tx, atp, lockReservationRows, {
+      tenantId,
+      siteId,
+      line,
+      newQuantity,
+    });
+  }
+  const reservations = await fetchPartLineReservations(tx, tenantId, [line.id]);
+  await tx.workshopTaskLineItem.updateMany({
+    where: { id: line.id, tenant_id: tenantId, workshop_task_id: taskId },
+    data: {
+      part_execution_status: computePartItemExecutionStatus(
+        newQuantity,
+        reservations,
+      ),
+    },
+  });
+}
+
 async function limitTask(
-  ctx: DeleteLineItemsContext,
+  ctx: LimitContext,
   task: OrderTask,
   state: ExtraWorkState,
 ): Promise<string[]> {
@@ -76,8 +114,24 @@ async function limitTask(
     (line) => line.part_execution_status !== 'CANCELLED',
   );
   const kept = lines.filter((line) => !removeIds.has(line.id));
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_task_line_items',
+    tenantId,
+    ids: lines.map((line) => line.id),
+    siteId,
+  });
   const history = await findLineReservationHistory(tx, tenantId, siteId, lines);
-  const restored = new Map(restores.map((row) => [row.id, row.data.quantity]));
+  await lockWorkshopRows({
+    tx,
+    tableName: 'parts_reservations',
+    tenantId,
+    ids: history.map((reservation) => reservation.id),
+    siteId,
+  });
+  const restored = new Map(
+    restores.map((row) => [row.line.id, row.data.quantity]),
+  );
   // Staged or issued parts block the removal with the same codes as editing the line by hand.
   assertLineQuantityDemand(
     lines,
@@ -110,9 +164,14 @@ async function limitTask(
   );
   for (const row of restores) {
     await tx.workshopTaskLineItem.updateMany({
-      where: { id: row.id, tenant_id: tenantId, workshop_task_id: task.id },
+      where: {
+        id: row.line.id,
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+      },
       data: row.data,
     });
+    await syncRestoredPartLine(ctx, row.line, row.data.quantity);
   }
   return task.line_items
     .filter((line) => removeIds.has(line.id))
@@ -124,7 +183,7 @@ async function limitTask(
  * that grew go back to the approved quantity and price. Returns the removed descriptions.
  */
 export async function limitOrderToApproved(
-  ctx: Omit<DeleteLineItemsContext, 'taskId'>,
+  ctx: Omit<LimitContext, 'taskId'>,
   state: ExtraWorkState,
 ): Promise<string[]> {
   const removed: string[] = [];
