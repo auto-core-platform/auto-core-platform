@@ -1,40 +1,39 @@
+import { previewLineGross } from '@/lib/credit-note-amounts'
+import { parseCreditQuantity, validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 import { parseDecimalInput, toApiDecimalString } from '@/lib/decimal-input'
 import { formatCurrency } from '@/lib/utils'
 
-export type AmountCreditUnit = 'EUR' | 'PERCENT'
-
+/** One row of the price-reduction table: either a net reduction (`value`) or a returned `quantity`. */
 export type AmountCreditLine = {
   originalItemId: string
   description: string
   taxRate: number
+  remainingQuantity: string
   remainingNet: string
   remainingTax: string
   remainingGross: string
+  originalQuantity?: string
+  originalNet?: string
+  originalTax?: string
   value: string
+  quantity: string
 }
 
 export type AmountValidation =
   | { key: 'creditNotes.validation.invalidAmount' }
-  | { key: 'creditNotes.validation.invalidPercent' }
   | { key: 'creditNotes.validation.exceedsRemainingAmount'; params: { remaining: string } }
+  | CreditQuantityValidation
 
 const roundCents = (value: number) => Math.round(value * 100) / 100
 
-/** Net amount in euros a typed value stands for: the amount itself, or the percentage of the remaining net. Null when unusable. */
-export function resolveNetAmount(value: string, unit: AmountCreditUnit, remainingNet: string): number | null {
+/** Net amount in euros a typed value stands for. Null when unusable. */
+export function resolveNetAmount(value: string): number | null {
   const parsed = parseDecimalInput(value)
-  if (parsed === null || parsed <= 0) return null
-  return unit === 'PERCENT' ? roundCents((Number(remainingNet) * parsed) / 100) : roundCents(parsed)
+  return parsed === null || parsed <= 0 ? null : roundCents(parsed)
 }
 
-export function validateNetAmount(
-  line: AmountCreditLine,
-  unit: AmountCreditUnit,
-): AmountValidation | null {
-  const parsed = parseDecimalInput(line.value)
-  if (parsed === null || parsed <= 0) return { key: 'creditNotes.validation.invalidAmount' }
-  if (unit === 'PERCENT' && parsed > 100) return { key: 'creditNotes.validation.invalidPercent' }
-  const net = resolveNetAmount(line.value, unit, line.remainingNet)
+export function validateNetAmount(line: AmountCreditLine): AmountValidation | null {
+  const net = resolveNetAmount(line.value)
   if (net === null || net <= 0) return { key: 'creditNotes.validation.invalidAmount' }
   if (net > Number(line.remainingNet)) {
     return {
@@ -45,6 +44,12 @@ export function validateNetAmount(
   return null
 }
 
+/** Error of whatever is typed in the row; null when the row is empty or valid. */
+export function validateAmountRow(line: AmountCreditLine): AmountValidation | null {
+  if (line.quantity.trim()) return validateCreditQuantity(line.quantity, line.remainingQuantity)
+  return line.value.trim() ? validateNetAmount(line) : null
+}
+
 /** Expected gross of crediting `net` on a line: VAT at the line rate, exact remaining gross when everything left is credited. */
 export function previewAmountGross(line: AmountCreditLine, net: number): number {
   if (net >= Number(line.remainingNet)) return Number(line.remainingGross)
@@ -52,25 +57,34 @@ export function previewAmountGross(line: AmountCreditLine, net: number): number 
   return roundCents(net + tax)
 }
 
-/** API lines for every line with typed input; invalid lines are left out and counted by `validateNetAmount`. */
-export function toAmountApiLines(
-  lines: readonly AmountCreditLine[],
-  unit: AmountCreditUnit,
-): Array<{ originalItemId: string; netAmount: string }> {
+/** Expected gross of one row; null when the row is empty or invalid. */
+export function previewRowGross(line: AmountCreditLine): number | null {
+  if (validateAmountRow(line)) return null
+  if (line.quantity.trim()) return previewLineGross(line.quantity, line)
+  const net = resolveNetAmount(line.value)
+  return net === null ? null : previewAmountGross(line, net)
+}
+
+/** API lines for every row with a valid net reduction. */
+export function toAmountApiLines(lines: readonly AmountCreditLine[]): Array<{ originalItemId: string; netAmount: string }> {
   return lines.flatMap((line) => {
-    if (!line.value.trim() || validateNetAmount(line, unit)) return []
-    const net = resolveNetAmount(line.value, unit, line.remainingNet)
-    return net === null ? [] : [{ originalItemId: line.originalItemId, netAmount: toApiDecimalString(net.toFixed(2)) }]
+    const net = line.quantity.trim() || validateAmountRow(line) ? null : resolveNetAmount(line.value)
+    return net === null ? [] : [{ originalItemId: line.originalItemId, netAmount: net.toFixed(2) }]
   })
 }
 
-/** Expected gross of all typed amount lines; invalid lines count as 0. */
-export function sumAmountPreview(lines: readonly AmountCreditLine[], unit: AmountCreditUnit): number {
-  return lines.reduce((sum, line) => {
-    if (!line.value.trim() || validateNetAmount(line, unit)) return sum
-    const net = resolveNetAmount(line.value, unit, line.remainingNet)
-    return net === null ? sum : sum + previewAmountGross(line, net)
-  }, 0)
+/** API lines for every row with a valid returned quantity. */
+export function toQuantityApiLines(lines: readonly AmountCreditLine[]): Array<{ originalItemId: string; quantity: string }> {
+  return lines.flatMap((line) => {
+    const quantity = toApiDecimalString(line.quantity)
+    if (parseCreditQuantity(quantity) === null || validateAmountRow(line)) return []
+    return [{ originalItemId: line.originalItemId, quantity }]
+  })
+}
+
+/** Expected gross of all rows; empty and invalid rows count as 0. */
+export function sumAmountPreview(lines: readonly AmountCreditLine[]): number {
+  return lines.reduce((sum, line) => sum + (previewRowGross(line) ?? 0), 0)
 }
 
 /** Net amount of an amount-only credit line, read from its snapshot; undefined for quantity credits. */
