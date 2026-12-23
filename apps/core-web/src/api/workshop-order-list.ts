@@ -8,6 +8,7 @@ import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import type { WorkshopOrder } from './types'
 import {
+  fetchAllWorkshopOrders,
   normalizeOrder,
   useWorkshopOrders,
   WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
@@ -106,6 +107,11 @@ export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) 
     orders: scope.hidden ? NO_ORDERS : offsetList.data?.data,
     isError: offsetList.isError,
     dataUpdatedAt: offsetList.dataUpdatedAt,
+    // Without this the CSV button of a sorted list only holds the shown page (AUT-4023).
+    exportAllOrders: scope.hidden
+      ? undefined
+      : (cap: number) =>
+          fetchAllWorkshopOrders(queryParams, { cap, scopeDigest: scope.digest, exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP }),
     tableProps: {
       ...scopedOffsetTableProps(offsetList, scope, offsetList.data?.meta?.pageCount ?? 1),
       isFetching: offsetList.isFetching,

@@ -513,7 +513,8 @@ export async function executeFindAllWorkshopOrders(
       include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
-      orderBy,
+      // Ties (same status or surname) need a fixed order, or paging repeats and skips rows (AUT-4023).
+      orderBy: [orderBy, { id: 'asc' }],
     }),
     prisma.workshopOrder.count({
       where: buildWorkshopOrderListWhere(tenantId, siteId, params),

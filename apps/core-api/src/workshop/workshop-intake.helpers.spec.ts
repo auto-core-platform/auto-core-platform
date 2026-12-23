@@ -1676,6 +1676,28 @@ describe('workshop-intake.helpers', () => {
       expect(result.meta.total).toBe(1);
     });
 
+    it('orders ties by id, so paging a sorted list neither repeats nor skips rows (AUT-4023)', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      const prisma = {
+        workshopOrder: { findMany, count: jest.fn().mockResolvedValue(0) },
+      } as any;
+
+      await executeFindAllWorkshopOrders(prisma, 'tenant-1', 'site-1', {
+        page: 2,
+        pageSize: 100,
+        sortField: 'customer',
+        sortDirection: 'asc',
+      });
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 100,
+          take: 100,
+          orderBy: [{ customer: { last_name: 'asc' } }, { id: 'asc' }],
+        }),
+      );
+    });
+
     it('executes findOne returning normalized order', async () => {
       const prisma = {
         workshopOrder: {
