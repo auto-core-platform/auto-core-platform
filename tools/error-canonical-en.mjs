@@ -926,6 +926,8 @@ export const CANONICAL_EN_MESSAGES = {
   BRAND_REQUESTER_UNAVAILABLE:
     'The person who requested the extraction is no longer available.',
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
+  SETTLEMENT_NOT_REVERSIBLE:
+    'Only a cash or card payment with an external receipt can be reversed here.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
   PURCHASE_RECEIPT_LOCATION_UNAVAILABLE:

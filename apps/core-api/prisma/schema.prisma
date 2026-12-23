@@ -41,6 +41,8 @@ model Tenant {
   authorization_epoch       BigInt                       @default(0)
   /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
   roles_shadow_done_at      DateTime?
+  /// AUT-3782: null while retention of booking requests only counts (tenants with data from before the job).
+  booking_retention_approved_at DateTime?                @default(now())
   roles                     TenantRole[]
   roleAssignments           TenantMemberRoleAssignment[]
   /// AUT-547 dedicated tenant for self-service landing demos (isolated from QA seed data).
@@ -8084,6 +8086,10 @@ model WorkshopBookingRequest {
   /// AUT-2713: the live order this request was added to. Plain column, no FK: the order already points at the request,
   /// and a second FK would make the tenant restore order cyclic.
   attached_order_id   String?
+  /// AUT-3782: Sperrvermerk. A held request is neither deleted nor anonymised by retention.
+  retention_hold      Boolean                             @default(false)
+  /// AUT-3782: set when retention removed the personal data.
+  anonymized_at       DateTime?
 
   @@unique([tenant_id, id])
   @@index([attached_order_id])
