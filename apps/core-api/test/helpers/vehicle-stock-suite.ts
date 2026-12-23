@@ -221,6 +221,33 @@ export type VehicleStockSuite = Awaited<
 >;
 
 /**
+ * Registers the fixture's setup and teardown for the enclosing `describe` and returns it. The returned
+ * object is filled in `beforeAll`, so read it only inside hooks and tests.
+ */
+export function useVehicleStockSuite(): VehicleStockSuite {
+  const suite = {} as VehicleStockSuite;
+  beforeAll(async () => {
+    Object.assign(suite, await createVehicleStockSuite());
+  });
+  afterAll(async () => {
+    await disposeVehicleStockSuite(suite);
+  });
+  return suite;
+}
+
+/** Books 2,400 net of external paint work on a stock vehicle. */
+export async function bookPaintCost(
+  suite: VehicleStockSuite,
+  vehicleId: string,
+) {
+  await request(suite.app.getHttpServer())
+    .post(`/api/vehicle-stock/${vehicleId}/costs`)
+    .set('Authorization', `Bearer ${suite.authToken}`)
+    .send({ category: 'PAINT', amount: 2400, supplier: 'Lackiererei' })
+    .expect(201);
+}
+
+/**
  * Removes the vehicle-stock fixture: brand rows and the tenant graphs first, then the app.
  */
 export async function disposeVehicleStockSuite({

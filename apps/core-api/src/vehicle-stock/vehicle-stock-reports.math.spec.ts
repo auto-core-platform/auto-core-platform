@@ -154,9 +154,10 @@ describe('asking price helpers', () => {
       calculateAskingProfit(
         new Prisma.Decimal('12000'),
         new Prisma.Decimal('8000'),
+        null,
         false,
         rate,
-      ).toFixed(2),
+      )?.toFixed(2),
     ).toBe('2000.00');
   });
 
@@ -165,17 +166,32 @@ describe('asking price helpers', () => {
       calculateAskingProfit(
         new Prisma.Decimal('12000'),
         new Prisma.Decimal('10000'),
+        new Prisma.Decimal('10000'),
         true,
         rate,
-      ).toFixed(2),
+      )?.toFixed(2),
     ).toBe('1666.67');
     expect(
       calculateAskingProfit(
         new Prisma.Decimal('9000'),
         new Prisma.Decimal('10000'),
+        new Prisma.Decimal('10000'),
         true,
         rate,
-      ).toFixed(2),
+      )?.toFixed(2),
     ).toBe('-1000.00');
+  });
+
+  it('deducts the purchase price only from the taxed margin, never the other costs (AUT-3568)', () => {
+    const profit = (purchasePrice: Prisma.Decimal | null) =>
+      calculateAskingProfit(
+        new Prisma.Decimal('16000'),
+        new Prisma.Decimal('12400'),
+        purchasePrice,
+        true,
+        rate,
+      );
+    expect(profit(new Prisma.Decimal('10000'))?.toFixed(2)).toBe('2600.00');
+    expect(profit(null)).toBeNull();
   });
 });
