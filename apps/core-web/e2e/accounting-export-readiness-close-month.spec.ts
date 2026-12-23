@@ -33,7 +33,7 @@ async function openPage(page: Page, { status = 200, ...extra }: Partial<MockRead
     });
   });
   await page.goto(URL_PATH);
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('region', { name: /Zusammenfassung Bereitschaft|Readiness summary/ }).getByText(/31/).first()).toBeVisible();
   return { ...errors, patches };
 }
 
@@ -53,7 +53,9 @@ for (const viewport of [
     const summary = lockRegion(page);
     const close = summary.getByRole('button', { name: CLOSE_NOVEMBER });
     await expect(summary.getByRole('link', { name: texts.lockSettingsLink })).toHaveCount(0);
-    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(viewport.name === '375' ? 44 : 32);
+    await expect
+      .poll(async () => Math.round((await close.boundingBox())?.height ?? 0))
+      .toBeGreaterThanOrEqual(viewport.name === '375' ? 44 : 32);
     await close.scrollIntoViewIfNeeded();
     await attach(page, `close-month-accounting-open-de-${viewport.name}`);
 
