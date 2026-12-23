@@ -119,6 +119,7 @@ export function useWorkshopCheckout({
     issueInvoice,
     issueOverride: issueBlock.override,
     clearIssueOverride: issueBlock.clearOverride,
+    regenerateDraft: draftMaintenance.handleRegenerateDraft,
     setExpandedTaskGroups: discounts.setExpandedTaskGroups,
     setTaskDiscountOverrides: discounts.setTaskDiscountOverrides,
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,

@@ -3776,5 +3776,37 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "extraWork": {
+    "title": "Extra work not confirmed (estimate {{number}})",
+    "declined": "The customer declined the latest version",
+    "approved": "Approved (gross)",
+    "current": "Order now (gross)",
+    "question": "What gets invoiced?",
+    "hintLabel": "About extra work",
+    "info": "Declined work is never invoiced unless the customer agreed afterwards. New work always needs consent. Without telling the customer at once, the claim to the extra cost is lost.",
+    "modes": {
+      "LIMIT_TO_APPROVED": "Limit to the approved amount",
+      "CUSTOMER_AGREED": "Customer was informed and agreed"
+    },
+    "name": "Name",
+    "date": "Date",
+    "time": "Time",
+    "channel": "Channel",
+    "channels": {
+      "PHONE": "Phone",
+      "IN_PERSON": "In person",
+      "EMAIL": "Email"
+    },
+    "amount": "Amount (gross, €)",
+    "fieldsMissing": "Fill in name, date, time and amount",
+    "cancel": "Cancel",
+    "confirm": "Apply",
+    "failed": "Saving failed",
+    "warning": {
+      "overThreshold": "{{amount}} above approval",
+      "newWork": "New work without consent",
+      "action": "Inform the customer now"
+    }
   }
 }

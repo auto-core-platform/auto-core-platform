@@ -35,7 +35,7 @@ import {
 
 const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
-function DiffTable({ rows, entityType }: { rows: AuditDiffRow[]; entityType: string }) {
+function DiffTable({ rows, entityType, timezone }: { rows: AuditDiffRow[]; entityType: string; timezone: string }) {
   const { t } = useTranslation('settings')
   const labels = useAuditLabels()
   return (
@@ -52,8 +52,8 @@ function DiffTable({ rows, entityType }: { rows: AuditDiffRow[]; entityType: str
           {rows.map((row) => (
             <tr key={row.field} className="border-t border-border align-top">
               <td className="px-2 py-1.5 font-medium text-foreground">{labels.field(row.field, entityType)}</td>
-              <td className="px-2 py-1.5 break-words text-muted-foreground">{labels.value(row.before)}</td>
-              <td className="px-2 py-1.5 break-words text-foreground">{labels.value(row.after)}</td>
+              <td className="px-2 py-1.5 break-words text-muted-foreground">{labels.value(row.before, { entityType, field: row.field, timezone })}</td>
+              <td className="px-2 py-1.5 break-words text-foreground">{labels.value(row.after, { entityType, field: row.field, timezone })}</td>
             </tr>
           ))}
         </tbody>
@@ -77,14 +77,14 @@ function JsonViewer({ data }: { data: unknown }) {
   )
 }
 
-function SelectedLogChanges({ log }: { log: AuditLog }) {
+function SelectedLogChanges({ log, timezone }: { log: AuditLog; timezone: string }) {
   const { t } = useTranslation('settings')
   const { rows, technical } = buildAuditDiffRows(log)
   return (
     <div className="space-y-3">
       <span className="text-xs font-semibold text-foreground">{t('auditLogs.sheet.modifiedFields')}</span>
       {rows.length > 0 ? (
-        <DiffTable rows={rows} entityType={log.entityType} />
+        <DiffTable rows={rows} entityType={log.entityType} timezone={timezone} />
       ) : (
         <p className="text-xs text-muted-foreground">{t('auditLogs.sheet.noVisibleChanges')}</p>
       )}
@@ -93,7 +93,7 @@ function SelectedLogChanges({ log }: { log: AuditLog }) {
           <summary className="cursor-pointer py-2 text-muted-foreground max-sm:min-h-11">
             {t('auditLogs.sheet.technicalFields', { count: technical.length })}
           </summary>
-          <DiffTable rows={technical} entityType={log.entityType} />
+          <DiffTable rows={technical} entityType={log.entityType} timezone={timezone} />
         </details>
       )}
       <details className="text-xs">
@@ -357,7 +357,7 @@ export function AuditLogsTab() {
                 </div>
               )}
 
-              <SelectedLogChanges log={selectedLog} />
+              <SelectedLogChanges log={selectedLog} timezone={timezone} />
             </div>
           )}
         </SheetContent>
