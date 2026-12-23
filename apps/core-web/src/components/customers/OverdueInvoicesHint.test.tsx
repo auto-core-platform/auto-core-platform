@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
-import { OverdueInvoicesHint } from './OverdueInvoicesHint'
+import { IntakePaymentHint, OverdueInvoicesHint } from './OverdueInvoicesHint'
+import { useOverdueCustomers } from './use-overdue-customers'
 
 const session = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
@@ -67,6 +69,73 @@ describe('OverdueInvoicesHint', () => {
 
   it('does not ask before a customer is picked', () => {
     renderHint({})
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+})
+
+function renderWithClient(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}>{children}</QueryClientProvider>)
+  return client
+}
+
+describe('IntakePaymentHint', () => {
+  beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+  afterEach(cleanup)
+
+  it.each<FixtureRole>(['SALES', 'ADMIN', 'ACCOUNTING'])('shows the hint to %s, who has no amounts badge in the intake', async (role) => {
+    session.role = role
+    answer(true)
+    renderWithClient(<IntakePaymentHint customer={{ id: 'c1' }} />)
+    expect(await screen.findByTestId('overdue-invoices-hint')).toBeInTheDocument()
+  })
+
+  it.each([
+    { role: 'TECH' as const, customer: { id: 'c1' } },
+    { role: 'SALES' as const, customer: null },
+  ])('does not ask for $role with customer $customer', ({ role, customer }) => {
+    session.role = role
+    renderWithClient(<IntakePaymentHint customer={customer} />)
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+})
+
+describe('useOverdueCustomers', () => {
+  function List({ ids }: { ids: (string | undefined)[] }) {
+    const overdue = useOverdueCustomers(ids)
+    return <output>{[...overdue].join()}</output>
+  }
+  const flags = (status = 200) =>
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ customer_ids: ['c2'] }), { status }))
+
+  beforeEach(() => {
+    session.role = 'SALES'
+    vi.mocked(fetchWithAuth).mockReset()
+  })
+  afterEach(cleanup)
+
+  it('loads the whole list in one request, without duplicates', async () => {
+    flags()
+    renderWithClient(<List ids={['c2', 'c1', undefined, 'c2']} />)
+    expect(await screen.findByText('c2')).toBeInTheDocument()
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/overdue-flags?customerIds=c1,c2')
+  })
+
+  it('flags nobody when the request fails', async () => {
+    flags(500)
+    const client = renderWithClient(<List ids={['c2']} />)
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    await settled(client)
+    expect(screen.queryByText('c2')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { name: 'an empty list', role: 'SALES' as const, ids: [] },
+    { name: 'a role without the flag permission', role: 'TECH' as const, ids: ['c1'] },
+  ])('does not ask for $name', ({ role, ids }) => {
+    session.role = role
+    renderWithClient(<List ids={ids} />)
     expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 })

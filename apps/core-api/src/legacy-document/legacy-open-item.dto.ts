@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -132,4 +133,25 @@ export class LegacyOpenItemCustomerSummaryDto {
 export class LegacyOpenItemOverdueFlagDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty() has_overdue!: boolean;
+}
+
+/** Both hit lists of the workshop search hold 100 rows each. */
+const OVERDUE_FLAGS_MAX_IDS = 200;
+
+export class LegacyOpenItemOverdueFlagsQueryDto {
+  @ApiProperty({
+    description: `Comma-separated customer ids, at most ${OVERDUE_FLAGS_MAX_IDS}`,
+    type: String,
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @ArrayMaxSize(OVERDUE_FLAGS_MAX_IDS)
+  @IsUUID(undefined, { each: true })
+  customerIds!: string[];
+}
+
+/** Amount-free: only the ids of the asked customers that have something overdue. */
+export class LegacyOpenItemOverdueFlagsDto {
+  @ApiProperty({ type: [String] }) customer_ids!: string[];
 }

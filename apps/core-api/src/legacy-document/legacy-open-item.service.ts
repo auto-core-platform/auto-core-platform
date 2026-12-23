@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { LegacyDocumentType, MigrationRunStatus, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
+import { customerIdsWithOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   sumToMoney,
@@ -292,8 +292,36 @@ export class LegacyOpenItemService {
     });
     const hasOverdue =
       (await this.prisma.legacyDocument.count({ where })) > 0 ||
-      (await hasOverdueInvoice(this.prisma, tenantId, customerId, today));
+      (
+        await customerIdsWithOverdueInvoice(
+          this.prisma,
+          tenantId,
+          [customerId],
+          today,
+        )
+      ).length > 0;
     return { customer_id: customerId, has_overdue: hasOverdue };
+  }
+
+  /** The batched form of the flag for hit lists: the ids (of those asked) with anything overdue. */
+  async customerOverdueFlags(customerIds: string[]) {
+    const { tenantId, today, where } = await this.scope({
+      overdue: true,
+      includeSettled: true,
+    });
+    const [legacy, invoiced] = await Promise.all([
+      this.prisma.legacyDocument.findMany({
+        where: { ...where, customer_id: { in: customerIds } },
+        select: { customer_id: true },
+        distinct: ['customer_id'],
+      }),
+      customerIdsWithOverdueInvoice(this.prisma, tenantId, customerIds, today),
+    ]);
+    const overdue = new Set([
+      ...legacy.map((item) => item.customer_id),
+      ...invoiced,
+    ]);
+    return { customer_ids: customerIds.filter((id) => overdue.has(id)) };
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */

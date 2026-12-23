@@ -25,6 +25,7 @@ const withOrder = (order: unknown) => ({
 
 const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown }))
 
+vi.mock('@/components/customers/use-overdue-customers', () => ({ useOverdueCustomers: () => new Set<string>() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
 vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: () => ({ ownerlessVehicle: null }) }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<typeof import('@tanstack/react-query')>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }))

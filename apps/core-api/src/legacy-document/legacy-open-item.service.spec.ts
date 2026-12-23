@@ -106,7 +106,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   type InvoiceArgs = {
     where: {
       tenant_id: string;
-      customer_id: string;
+      customer_id: { in: string[] };
       status: { in: string[] };
       due_date: { lt: Date };
     };
@@ -117,9 +117,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     total_gross: new Prisma.Decimal(100),
     credit_notes: [],
     payments:
-      paid > 0
-        ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }]
-        : [],
+      paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
   });
 
   function build(legacyCount: number, invoices: unknown[] = []) {
@@ -156,7 +154,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     );
     const [args] = findMany.mock.calls[0] as unknown as [InvoiceArgs];
     expect(args.where.tenant_id).toBe('t1');
-    expect(args.where.customer_id).toBe('c1');
+    expect(args.where.customer_id).toEqual({ in: ['c1'] });
     expect(args.where.status.in).not.toContain('DRAFT');
     expect(args.where.status.in).not.toContain('CANCELLED');
     expect(args.where.due_date.lt.getTime()).toBeLessThanOrEqual(Date.now());
@@ -174,5 +172,56 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
       flag(false),
     );
+  });
+});
+
+describe('LegacyOpenItemService.customerOverdueFlags', () => {
+  const invoice = (customer_id: string, paid = 0) => ({
+    customer_id,
+    total_gross: new Prisma.Decimal(100),
+    credit_notes: [],
+    payments:
+      paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
+  });
+
+  function build(legacy: string[], invoices: unknown[]) {
+    const legacyFindMany = jest.fn(() =>
+      Promise.resolve(legacy.map((customer_id) => ({ customer_id }))),
+    );
+    const invoiceFindMany = jest.fn(() => Promise.resolve(invoices));
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: { findMany: legacyFindMany },
+        invoice: { findMany: invoiceFindMany },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, legacyFindMany, invoiceFindMany };
+  }
+
+  it('returns only the asked ids with overdue legacy items or invoices, in one query each, scoped to the tenant', async () => {
+    const { service, legacyFindMany, invoiceFindMany } = build(
+      ['c1'],
+      [invoice('c2'), invoice('c3', 100)],
+    );
+    await expect(
+      service.customerOverdueFlags(['c1', 'c2', 'c3', 'c4']),
+    ).resolves.toEqual({ customer_ids: ['c1', 'c2'] });
+    expect(legacyFindMany).toHaveBeenCalledTimes(1);
+    expect(invoiceFindMany).toHaveBeenCalledTimes(1);
+    for (const mock of [legacyFindMany, invoiceFindMany]) {
+      const [args] = mock.mock.calls[0] as unknown as [
+        { where: { tenant_id: string; customer_id: { in: string[] } } },
+      ];
+      expect(args.where.tenant_id).toBe('t1');
+      expect(args.where.customer_id).toEqual({ in: ['c1', 'c2', 'c3', 'c4'] });
+    }
+  });
+
+  it('returns no ids when nothing is overdue', async () => {
+    const { service } = build([], []);
+    await expect(service.customerOverdueFlags(['c1'])).resolves.toEqual({
+      customer_ids: [],
+    });
   });
 });

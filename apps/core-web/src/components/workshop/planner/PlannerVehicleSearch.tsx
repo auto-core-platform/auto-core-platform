@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { useTranslation } from 'react-i18next'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Input } from '@/components/ui/input'
@@ -45,6 +46,7 @@ export function PlannerVehicleSearch({ search, debouncedSearch, onSearch, select
         placeholder={t('planner.createSheet.searchPlaceholder')}
       />
       {selectedVehicle && <PlannerSelectedVehicle vehicle={selectedVehicle} />}
+      <IntakePaymentHint customer={selectedVehicle?.customer} />
       {selectedVehicle && <PlannerOpenOrders vehicleId={selectedVehicle.id} />}
       {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
       {showResults && !picked && (

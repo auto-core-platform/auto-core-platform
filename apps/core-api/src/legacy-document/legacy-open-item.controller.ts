@@ -16,6 +16,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LegacyOpenItemCustomerSummaryDto,
   LegacyOpenItemOverdueFlagDto,
+  LegacyOpenItemOverdueFlagsDto,
+  LegacyOpenItemOverdueFlagsQueryDto,
   LegacyOpenItemListResponseDto,
   LegacyOpenItemListQueryDto,
   LegacyOpenItemQueryDto,
@@ -60,6 +62,12 @@ export class LegacyOpenItemController {
         disposition: 'attachment; filename="legacy-open-items.csv"',
       },
     );
+  }
+
+  @Get('overdue-flags')
+  @ApiOkResponse({ type: LegacyOpenItemOverdueFlagsDto })
+  customerOverdueFlags(@Query() query: LegacyOpenItemOverdueFlagsQueryDto) {
+    return this.service.customerOverdueFlags(query.customerIds);
   }
 
   @Get('customers/:customerId/summary')

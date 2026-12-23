@@ -9511,6 +9511,37 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items/overdue-flags": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerOverdueFlags",
+        "parameters": [
+          {
+            "name": "customerIds",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated customer ids, at most 200",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemOverdueFlagsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/finance/legacy-open-items/customers/{customerId}/summary": {
       "get": {
         "operationId": "LegacyOpenItemController_customerSummary",
@@ -49853,6 +49884,20 @@
           "customers",
           "items",
           "totals"
+        ]
+      },
+      "LegacyOpenItemOverdueFlagsDto": {
+        "type": "object",
+        "properties": {
+          "customer_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "customer_ids"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {

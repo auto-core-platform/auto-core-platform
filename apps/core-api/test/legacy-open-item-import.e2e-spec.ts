@@ -524,7 +524,9 @@ describe('Legacy open item import (e2e)', () => {
         remaining_amount: amount,
         payload_json: {},
         payload_sha256: 'b'.repeat(64),
-        retain_until: new Date(Date.UTC(new Date().getUTCFullYear() + 8, 11, 31)),
+        retain_until: new Date(
+          Date.UTC(new Date().getUTCFullYear() + 8, 11, 31),
+        ),
         import_job_id: jobA.id,
         migration_run_id: runA.id,
       })),
@@ -1102,6 +1104,48 @@ describe('Legacy open item import (e2e)', () => {
         (await get(flagPath(customerIds.C001), suite.otherToken).expect(200))
           .body,
       ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
+    });
+  });
+
+  describe('overdue flags for a hit list (amount-free, batched)', () => {
+    const flagsPath = (...ids: string[]) =>
+      `/overdue-flags?customerIds=${ids.join(',')}`;
+
+    it('gives SALES only the overdue ids, TECH nothing, and another tenant nothing', async () => {
+      await importSnapshot(SNAPSHOT());
+      const sales = await tokenForRole('SALES');
+      const tech = await tokenForRole('TECH');
+      const path = flagsPath(customerIds.C001, customerIds.C002);
+      expect((await get(path, sales).expect(200)).body).toEqual({
+        customer_ids: [customerIds.C001],
+      });
+      await get(path, tech).expect(403);
+      expect((await get(path, suite.otherToken).expect(200)).body).toEqual({
+        customer_ids: [],
+      });
+      await get(flagsPath('not-a-uuid'), sales).expect(400);
+      await get('/overdue-flags', sales).expect(400);
+    });
+
+    it('includes a customer whose only overdue item is an ACP invoice', async () => {
+      const sales = await tokenForRole('SALES');
+      await importSnapshot(SNAPSHOT());
+      const day = 24 * 60 * 60 * 1000;
+      await suite.prisma.invoice.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          customer_id: customerIds.C002,
+          status: 'ISSUED',
+          date: new Date(),
+          due_date: new Date(Date.now() - 10 * day),
+          total_gross: 120,
+          total_net: 100,
+          total_tax: 20,
+        },
+      });
+      expect(
+        (await get(flagsPath(customerIds.C002), sales).expect(200)).body,
+      ).toEqual({ customer_ids: [customerIds.C002] });
     });
   });
 });
