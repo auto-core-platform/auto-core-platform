@@ -77,6 +77,7 @@ export const workshopKeys = {
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
@@ -149,6 +150,8 @@ export function useUpdateWorkshopTaskChecklist() {
 
 export type WorkshopSettingsResponse =
   components['schemas']['WorkshopSettingsResponseDto']
+export type SaveWorkshopSettingsResponse =
+  components['schemas']['SaveWorkshopSettingsResponseDto']
 export type UpdateWorkshopSettingsPayload =
   components['schemas']['UpdateWorkshopSettingsDto']
 export type WorkshopHoliday = components['schemas']['WorkshopHolidayDto']
@@ -198,11 +201,13 @@ export function useUpdateWorkshopSettings() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update workshop settings')
       }
-      return response.json() as Promise<WorkshopSettingsResponse>
+      return response.json() as Promise<SaveWorkshopSettingsResponse>
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // A changed rest day re-charges vacation, so HR leave data is stale as well.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.hrLeaveAll() })
     },
   })
 }
@@ -271,12 +276,9 @@ export function useUpdateWorkshopHoliday() {
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update holiday')
       }
-      return response.json() as Promise<WorkshopHoliday>
+      return response.json() as Promise<CreateWorkshopHolidayResponse>
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-    },
+    onSuccess: invalidateHolidayData(queryClient),
   })
 }
 
@@ -399,6 +401,13 @@ function normalizeTask(task: RawWorkshopTask): WorkshopTask {
   }
 }
 
+/** The API answers in snake_case; readers use either spelling (AUT-3822). */
+function normalizeSchedule(order: RawWorkshopOrder) {
+  const start = order.scheduled_start_at ?? order.scheduledStartAt ?? null
+  const end = order.scheduled_end_at ?? order.scheduledEndAt ?? null
+  return { scheduled_start_at: start, scheduledStartAt: start, scheduled_end_at: end, scheduledEndAt: end }
+}
+
 export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   return {
     ...order,
@@ -406,7 +415,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
-    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
+    ...normalizeSchedule(order),
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -611,6 +620,7 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      ...intakeValues
     }: {
       id: string
       notes?: string
@@ -623,6 +633,12 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      callbackPhone?: string | null
+      approvalLimitCents?: number | null
+      odometer?: number
+      fuelLevel?: number
+      confirmLowerOdometer?: boolean
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
@@ -636,6 +652,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          ...intakeValues,
         }),
       })
       if (!response.ok) {
@@ -648,6 +665,9 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // The intake history lives under the detail key, and a corrected odometer is the new last known one.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
 }
@@ -726,6 +746,7 @@ export interface CancelWorkshopOrderPreviewItem {
 
 export interface CancelWorkshopOrderPreviewResponse {
   stagedParts: CancelWorkshopOrderPreviewItem[]
+  customerNotice?: { email: string } | null
 }
 
 export type CancelWorkshopOrderInput =
@@ -734,6 +755,8 @@ export type CancelWorkshopOrderInput =
       id: string
       returnLocationId?: string
       returnLocations?: Array<{ reservationId: string; locationId: string }>
+      notifyCustomer?: boolean
+      customerMessage?: string
     }
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
@@ -745,6 +768,8 @@ export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean)
       return response.json()
     },
     enabled: Boolean(orderId) && enabled,
+    // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
+    gcTime: 0,
   })
 
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
@@ -760,6 +785,9 @@ export const useCancelWorkshopOrder = () => {
           : JSON.stringify({
               ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
               ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+              ...(input.notifyCustomer
+                ? { notifyCustomer: true, customerMessage: input.customerMessage }
+                : {}),
             })
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
         method: 'POST',

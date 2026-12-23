@@ -73,6 +73,8 @@
       "subject": "Appointment confirmation {{when}}",
       "intro": "Your appointment at {{workshop}} is confirmed.",
       "when": "Time: {{when}}",
+      "movedSubject": "New time {{when}} instead of {{requested}}",
+      "movedIntro": "Your requested time, {{requested}}, is not available at {{workshop}}. We have reserved {{when}} for you instead.",
       "type": "Type: {{type}}",
       "place": "Address: {{address}}",
       "phone": "Phone: {{phone}}",
@@ -96,6 +98,10 @@
         "EXPIRED": "The reservation has expired.",
         "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
       }
+    },
+    "cancelled": {
+      "subject": "Appointment cancelled: {{when}}",
+      "intro": "Your appointment at {{workshop}} has been cancelled."
     },
     "otp": {
       "subject": "Your confirmation code for {{workshop}}",

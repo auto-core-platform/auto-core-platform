@@ -62,6 +62,7 @@ import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlo
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
+import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -150,7 +151,6 @@ export function WorkshopOrderIntakeDialog({
   )
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
-  const loaner = useIntakeLoaner()
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
   // The callback number is prefilled from the customer the order will belong to (AUT-1962).
   const commitmentCustomerId = pickerlMode
@@ -160,6 +160,7 @@ export function WorkshopOrderIntakeDialog({
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
+  const loaner = useIntakeLoaner(commitments, decision)
   const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
@@ -230,7 +231,7 @@ export function WorkshopOrderIntakeDialog({
     setNewCustomer(emptyCustomerForm())
     setOdometer('')
     odometerConfirm.reset()
-    setFuelLevel('50')
+    setFuelLevel('')
     setNotes('')
     setInternalNote('')
     blockOverride.reset()
@@ -290,11 +291,14 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
+  const singleFlight = useSingleFlight()
+
   async function handleCreateOrder(
     customerChoice?: CustomerMatchChoice,
     confirmPickerlOtherSite = false,
     checkInLater = checkInLaterRef.current,
   ) {
+    if (singleFlight.isBusy()) return
     checkInLaterRef.current = checkInLater
     setExistingOrderConflict(null)
     setOtherSiteOrder(null)
@@ -307,7 +311,7 @@ export function WorkshopOrderIntakeDialog({
     if (odometerConfirm.confirmIfNeeded()) return
     attemptRef.current += 1
     const attempt = attemptRef.current
-    await submitWorkshopIntakeOrder({
+    await singleFlight.run(() => submitWorkshopIntakeOrder({
       activeTab,
       selectedVehicle,
       selectedCustomer,
@@ -362,7 +366,7 @@ export function WorkshopOrderIntakeDialog({
             }),
           ),
       },
-    })
+    }))
   }
 
   const activeConflict = visibleConflict(existingOrderConflict, {

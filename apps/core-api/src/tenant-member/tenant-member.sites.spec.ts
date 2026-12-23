@@ -17,7 +17,11 @@ function makeDb(existing: { site_id: string; is_active: boolean }[] = []) {
 }
 
 type Db = Parameters<typeof replaceMemberSites>[0];
-const input = { tenantId: 't1', userId: 'u1' };
+const input = {
+  tenantId: 't1',
+  userId: 'u1',
+  beforeRemove: jest.fn().mockResolvedValue(undefined),
+};
 
 describe('replaceMemberSites', () => {
   it('adds missing sites and removes the others, clearing a removed active site', async () => {
@@ -44,6 +48,22 @@ describe('replaceMemberSites', () => {
       },
       data: { active_site_id: null },
     });
+  });
+
+  it('deletes nothing when beforeRemove refuses the removal', async () => {
+    const db = makeDb([{ site_id: 'a', is_active: true }]);
+    const beforeRemove = jest.fn().mockRejectedValue(new Error('refused'));
+
+    await expect(
+      replaceMemberSites(db as unknown as Db, {
+        ...input,
+        siteIds: [],
+        beforeRemove,
+      }),
+    ).rejects.toThrow('refused');
+
+    expect(beforeRemove).toHaveBeenCalledWith(['a']);
+    expect(db.siteMembership.deleteMany).not.toHaveBeenCalled();
   });
 
   it('reactivates an inactive membership instead of creating a duplicate', async () => {

@@ -46,12 +46,14 @@ export function WebhooksSettingsTab() {
   const [form, setForm] = React.useState<WebhookFormValues>(EMPTY_FORM)
   const [formError, setFormError] = React.useState<string | null>(null)
   const [reveal, setReveal] = React.useState<SecretReveal | null>(null)
-  const [rotateTarget, setRotateTarget] = React.useState<WebhookEndpoint | null>(null)
+  const [rotateTargetId, setRotateTargetId] = React.useState<string | null>(null)
   const [revokeTarget, setRevokeTarget] = React.useState<WebhookEndpoint | null>(null)
 
   const [pings, setPings] = React.useState<Record<string, WebhookPingEntry>>({})
 
   const endpoints = data?.data ?? []
+  // Read from the list, so the dialog shows a grace period that started after it was opened.
+  const rotateTarget = endpoints.find((endpoint) => endpoint.id === rotateTargetId) ?? null
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -76,12 +78,17 @@ export function WebhooksSettingsTab() {
   const handleRotate = async () => {
     if (!rotateTarget) return
     try {
-      const rotated = await rotateMutation.mutateAsync(rotateTarget.id)
+      const rotated = await rotateMutation.mutateAsync({
+        id: rotateTarget.id,
+        invalidatePreviousSecret: Boolean(rotateTarget.previousSecretExpiresAt),
+      })
       rotateMutation.reset()
-      setRotateTarget(null)
+      setRotateTargetId(null)
       setReveal({ secret: rotated.secret, rotated: true })
     } catch (mutationError) {
       toast.error(getErrorMessage(mutationError, t('webhooks.toast.rotateFailed')))
+      // E.g. rotated elsewhere meanwhile: reload so the dialog warns before the next confirm.
+      void refetch()
     }
   }
 
@@ -166,7 +173,7 @@ export function WebhooksSettingsTab() {
             lastPing={pings[endpoint.id]}
             enablePending={enableMutation.isPending}
             onEnable={() => void handleEnable(endpoint)}
-            onRotate={() => setRotateTarget(endpoint)}
+            onRotate={() => setRotateTargetId(endpoint.id)}
             onPing={() => void handlePing(endpoint)}
             onRevoke={() => setRevokeTarget(endpoint)}
           />
@@ -190,7 +197,7 @@ export function WebhooksSettingsTab() {
         target={rotateTarget}
         pending={rotateMutation.isPending}
         onConfirm={() => void handleRotate()}
-        onClose={() => setRotateTarget(null)}
+        onClose={() => setRotateTargetId(null)}
       />
       <WebhookConfirmDialog
         kind='revokeDialog'

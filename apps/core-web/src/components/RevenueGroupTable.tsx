@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import type { RevenueGroup } from "@/api/types"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { isInvalidTaxRate } from "@/components/revenue-group-tax-rate"
-import { RevenueGroupRowActions } from "@/components/RevenueGroupRowActions"
+import { RevenueGroupRowActions, SetDefaultRevenueGroupButton } from "@/components/RevenueGroupRowActions"
 import { Link } from "react-router-dom"
 import { Check } from "lucide-react"
 import { formatTaxRatePercent } from "@/lib/format"
@@ -92,6 +92,7 @@ export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProp
                                 <code className="rounded bg-muted px-1 py-0.5 text-xs">{group.account_number}</code>
                             </p>
                             {assignments ? <AssignmentCell assignment={assignments.get(group.id)} /> : null}
+                            {group.is_default ? null : <SetDefaultRevenueGroupButton group={group} />}
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                             {group.is_default ? (
@@ -139,7 +140,7 @@ export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProp
                                         {t('revenueGroups.table.defaultBadge')}
                                     </Badge>
                                 ) : (
-                                    <span className="text-muted-foreground">-</span>
+                                    <SetDefaultRevenueGroupButton group={group} fallback={<span className="text-muted-foreground">-</span>} />
                                 )}
                             </TableCell>
                             <TableCell className="text-right"><RevenueGroupRowActions group={group} /></TableCell>

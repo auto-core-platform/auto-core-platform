@@ -240,6 +240,7 @@
       "assign": "Konto zuordnen",
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "defaultSet": "Standard geändert",
       "deactivated": "Erlösgruppe deaktiviert",
       "activated": "Erlösgruppe aktiviert",
       "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
@@ -257,6 +258,8 @@
       "actions": "Aktionen",
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
+      "setDefault": "Als Standard setzen",
+      "setDefaultAria": "{{name}} als Standard setzen",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
@@ -1826,6 +1829,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "selfBody": "Sie entfernen sich selbst. Kein Zugriff mehr auf {{site}}.",
       "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
@@ -2561,12 +2565,18 @@
         "inUse": "E-Mail gehört schon zu {{name}}",
         "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
+        "legend_vendor": "Lieferant in Zeile {{row}}",
         "own": "Eigener Kunde",
+        "own_vendor": "Eigener Lieferant",
         "same": "Derselbe Kunde",
+        "same_vendor": "Derselbe Lieferant",
         "withoutEmail": "Ohne E-Mail importiert",
+        "withoutEmail_vendor": "Als eigener Lieferant",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
-        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+        "sameRenames_vendor": "Derselbe Lieferant: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}",
+        "sameKeeps_vendor": "Derselbe Lieferant: {{from}} bleibt, nicht {{to}}"
       },
       "title": "4. Testlauf-Bericht",
       "stale": {
@@ -2631,6 +2641,10 @@
       "purged": {
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
+      },
+      "rowState": {
+        "created": "Angelegt",
+        "notCreated": "Nicht angelegt"
       }
     },
     "errorReport": {
@@ -2643,7 +2657,9 @@
       "failed": "Import fehlgeschlagen",
       "failedReasonFallback": "Der Import ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
-      "auditLink": "Audit-Log für diesen Import anzeigen"
+      "auditLink": "Audit-Log für diesen Import anzeigen",
+      "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
+      "writtenUndoHint": "Rücknahme im Verlauf."
     },
     "confirm": {
       "title": "Import anwenden?",
@@ -3284,9 +3300,14 @@
       "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Widerrufen"
     },
+    "rotateActiveDialog": {
+      "title": "Altes Secret noch gültig",
+      "description": "„{{name}}“: gültig bis {{until}}. Erneuern beendet es sofort.",
+      "confirm": "Altes Secret jetzt ungültig machen"
+    },
     "rotateDialog": {
       "title": "Secret erneuern?",
-      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "description": "Neues Secret für „{{name}}“. Das alte gilt noch 24 Stunden.",
       "confirm": "Erneuern"
     },
     "toast": {

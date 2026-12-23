@@ -1,4 +1,5 @@
 import { vinProblem } from '@/components/vehicles/vehicle-vin'
+import { INVALID_NUMBER } from '@/lib/number-field'
 
 /** Same rules as the API (AUT-1692): trimmed text, 17-character VIN without I/O/Q, year <= next year. */
 
@@ -45,6 +46,11 @@ export function toPurchaseIdentity(form: PurchaseIdentityForm) {
   const model = form.model.trim()
   const valid = vin && make && model && Object.keys(validatePurchaseIdentity(form)).length === 0
   return valid ? { vin, make, model } : null
+}
+
+/** A price or mileage field holds unclear text (see NumberField); such a form is not saved or received. */
+export function hasInvalidPurchaseNumber(form: { purchase_price: string; mileage?: string }): boolean {
+  return [form.purchase_price, form.mileage].includes(INVALID_NUMBER)
 }
 
 export type PurchaseRequiredField = 'seller' | 'vin' | 'make' | 'model' | 'year' | 'purchasePrice'

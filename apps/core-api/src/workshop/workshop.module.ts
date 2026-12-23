@@ -7,6 +7,7 @@ import { CommonModule } from '../common/index.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PushModule } from '../push/push.module.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
@@ -151,6 +152,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
+    // AUT-3784: stateless; OnlineBookingModule imports this module, so it cannot be imported back.
+    OnlineBookingNotificationService,
     PublicEstimateApprovalService,
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,

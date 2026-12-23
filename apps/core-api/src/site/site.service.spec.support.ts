@@ -80,6 +80,7 @@ export function createPrismaMock() {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    $executeRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   mock.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>

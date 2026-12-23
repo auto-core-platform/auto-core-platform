@@ -755,8 +755,8 @@ describe('Workshop Board Assign (e2e)', () => {
     let siteId: string;
     const day = new Date();
     day.setUTCDate(day.getUTCDate() + 3);
-    // Default opening hours close the workshop on Sunday, so the schedule API rejects windows there.
-    if (day.getUTCDay() === 0) day.setUTCDate(day.getUTCDate() + 1);
+    // Default opening hours end Saturday at 12:00 and close Sunday, so these windows need a Monday to Friday.
+    while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() + 1);
     day.setUTCHours(0, 0, 0, 0);
     const at = (hour: number, minute = 0) =>
       new Date(day.getTime() + (hour * 60 + minute) * 60_000);
