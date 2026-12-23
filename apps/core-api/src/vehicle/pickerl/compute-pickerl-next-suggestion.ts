@@ -105,6 +105,7 @@ function resolveNextInterval(
   recordCount: number,
   firstRegistration: Date,
   inspectedOn: Date,
+  previousDue: YearMonth,
   annual: boolean,
 ): NextInterval {
   if (annual) {
@@ -119,9 +120,16 @@ function resolveNextInterval(
   if (!rule) {
     return seriesInterval(ruleSet, recordCount, ageMonths);
   }
-  const reachedAnnualAge =
-    ageMonths >= rule.annualFromAgeYears * 12 - ruleSet.tolerance.monthsBefore;
-  if (reachedAnnualAge) {
+  const lastMonth = addYears(
+    toYearMonthFromDate(firstRegistration),
+    rule.annualFromAgeYears,
+  );
+  // Just before that age it is yearly only if the old plaque already runs to the last month.
+  const annualAgeMonths = rule.annualFromAgeYears * 12;
+  const renewsLastPlaque =
+    ageMonths >= annualAgeMonths - ruleSet.tolerance.monthsBefore &&
+    !isLaterMonth(lastMonth, previousDue);
+  if (ageMonths >= annualAgeMonths || renewsLastPlaque) {
     return {
       years: ANNUAL_INTERVAL_YEARS,
       annualFromAgeYears: rule.annualFromAgeYears,
@@ -131,10 +139,7 @@ function resolveNextInterval(
   return {
     years: rule.intervalYears,
     annualFromAgeYears: null,
-    latestMonth: addYears(
-      toYearMonthFromDate(firstRegistration),
-      rule.annualFromAgeYears,
-    ),
+    latestMonth: lastMonth,
   };
 }
 
@@ -170,13 +175,6 @@ export function computePickerlNextSuggestion(
     return null;
   }
   const ruleSet = resolvePickerlRuleSet(inspectedOn, ruleSetVersion);
-  const interval = resolveNextInterval(
-    ruleSet,
-    records.length,
-    firstRegistration,
-    inspectedOn,
-    annual,
-  );
   const latest = records[records.length - 1];
   const previousDue: YearMonth = latest
     ? {
@@ -188,6 +186,14 @@ export function computePickerlNextSuggestion(
         annual ? ANNUAL_INTERVAL_YEARS : intervalYearsAtIndex(ruleSet, 0),
       );
 
+  const interval = resolveNextInterval(
+    ruleSet,
+    records.length,
+    firstRegistration,
+    inspectedOn,
+    previousDue,
+    annual,
+  );
   const keepsMonth = isInsideToleranceWindow(
     inspectedOn,
     previousDue,

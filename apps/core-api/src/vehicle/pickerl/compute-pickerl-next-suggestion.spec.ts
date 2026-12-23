@@ -244,6 +244,37 @@ describe('computePickerlNextSuggestion for inspected vehicles from 19.05.2027 (A
     ).toMatchObject({ year: 2030, month: 9, interval_years: 1 });
   });
 
+  // First registration 09/2019: the tenth year ends 09/2029, the early window starts 05/2029.
+  it.each([
+    { old: plaque(2029, 6), on: '2029-06-15' },
+    { old: plaque(2029, 8), on: '2029-08-15' },
+    { old: plaque(2027, 6), on: '2029-05-15' },
+  ])(
+    'still ends in the tenth year when inspected shortly before it ($on)',
+    ({ old, on }) => {
+      expect(suggest('2019-09-10', [old], on)).toMatchObject({
+        year: 2029,
+        month: 9,
+        reason: 'CAPPED_AT_TENTH_YEAR',
+      });
+    },
+  );
+
+  it.each([
+    { old: plaque(2029, 9), on: '2029-05-15', year: 2030, month: 9 },
+    { old: plaque(2029, 10), on: '2029-08-15', year: 2030, month: 10 },
+    { old: plaque(2029, 8), on: '2029-09-15', year: 2030, month: 9 },
+  ])(
+    'is yearly after the tenth-year plaque or from ten years on ($on)',
+    ({ old, on, year, month }) => {
+      expect(suggest('2019-09-10', [old], on)).toMatchObject({
+        year,
+        month,
+        interval_years: 1,
+      });
+    },
+  );
+
   it('keeps 3-2-1 on 18.05.2027 and uses two years on 19.05.2027', () => {
     const records = [plaque(2027, 5)];
 
