@@ -34,10 +34,12 @@ type Options = {
   phone?: string | null
   published?: boolean
   failSave?: boolean
+  /** The first save meets a newer revision: 409 once, then the reloaded preferences carry that revision. */
+  conflictOnce?: boolean
 }
 
-async function openGrantDialog(page: Page, { viewport, language = 'de', phone = '+43 660 1234567', published = true, failSave = false }: Options) {
-  const state = { granted: new Set<string>(), requests: [] as Array<Record<string, unknown>> }
+async function openGrantDialog(page: Page, { viewport, language = 'de', phone = '+43 660 1234567', published = true, failSave = false, conflictOnce = false }: Options) {
+  const state = { revision: 3, granted: new Set<string>(), requests: [] as Array<Record<string, unknown>> }
   await mockNoLegacyDocuments(page)
   await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language)
   await page.setViewportSize(viewport)
@@ -45,7 +47,7 @@ async function openGrantDialog(page: Page, { viewport, language = 'de', phone = 
     customerId: CUSTOMER_ID,
     legalEntityId: LE_ID,
     signatureOptions: { connection: 'NONE', tablets: [], tabletsUnavailable: false, defaultClientId: null, customerHasEmail: true },
-    revision: () => 3,
+    revision: () => state.revision,
     isGranted: (purpose, channel) => state.granted.has(`${purpose}|${channel}`),
     privacyControllers: () => [],
     history: () => [],
@@ -69,6 +71,10 @@ async function openGrantDialog(page: Page, { viewport, language = 'de', phone = 
   await route(new RegExp(`/api/customers/${CUSTOMER_ID}/consent-grants`), (r) => {
     const body = r.request().postDataJSON() as { grants: Array<{ purpose: string; channel: string }> }
     state.requests.push(body)
+    if (conflictOnce && state.requests.length === 1) {
+      state.revision = 4
+      return r.fulfill(json({ message: 'Stale communication state revision.' }, 409))
+    }
     if (failSave) return r.fulfill(json({ message: 'Stale communication state revision.' }, 409))
     for (const grant of body.grants) state.granted.add(`${grant.purpose}|${grant.channel}`)
     return r.fulfill(json({ revision: 3 + body.grants.length, recorded: body.grants.length }, 201))
@@ -125,6 +131,21 @@ test.describe('Kunde → Einwilligungen: Marketing-Einwilligung erfassen (AUT-28
         await expect(dialog.getByRole('link', { name: copy.openTemplateSettings })).toBeVisible()
         await expect(dialog.getByRole('button', { name: copy.confirmGrant })).toBeDisabled()
         await shot(page, testInfo, `consent-grant-no-template-de-${viewport.width}`)
+      })
+
+      test('WHEN the save meets a newer revision THEN the second save sends it and succeeds', async ({ page }, testInfo) => {
+        const { state, dialog, copy } = await openGrantDialog(page, { viewport, conflictOnce: true })
+        await dialog.getByRole('checkbox', { name: PICKS.de[0] }).click()
+        const confirm = dialog.getByRole('button', { name: copy.confirmGrant })
+        await confirm.click()
+        await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+        await expect(confirm).toBeEnabled()
+        await confirm.click()
+        await expect(page.locator('[data-sonner-toast]').filter({ hasText: copy.saved })).toBeVisible()
+        await expect(page.getByRole('dialog')).toBeHidden()
+        expect(state.requests.map((request) => request.expected_revision)).toEqual([3, 4])
+        expect(state.requests[1].idempotency_key).toBe(state.requests[0].idempotency_key)
+        await shot(page, testInfo, `consent-grant-retry-saved-de-${viewport.width}`)
       })
 
       test('WHEN the save fails THEN an error is shown and the dialog stays open', async ({ page }, testInfo) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useCustomerConsentTexts, useRecordConsentGrants, type CommunicationPreferencesResponse } from '@/api/customer-consent'
@@ -22,8 +22,16 @@ export function useConsentGrant({ customerId, contact, preferences, open, onDone
   const record = useRecordConsentGrants(customerId)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const chosen = selectedTexts(texts.data?.texts ?? [], selected, contact)
+  // One key per unchanged selection until it is saved: a retry after a lost answer is recognised by the server.
+  const attempt = useRef<{ request: string; key: string } | null>(null)
+
+  const idempotencyKey = (request: string) => {
+    if (attempt.current?.request !== request) attempt.current = { request, key: `grant-${crypto.randomUUID()}` }
+    return attempt.current.key
+  }
 
   const close = () => {
+    attempt.current = null
     setSelected(new Set())
     onDone()
   }
@@ -31,13 +39,14 @@ export function useConsentGrant({ customerId, contact, preferences, open, onDone
   const submit = async () => {
     const templateVersionId = texts.data?.templateVersionId
     if (!preferences || !templateVersionId || chosen.length === 0) return
+    const grants = chosen.map(({ purpose, channel }) => ({ purpose, channel }))
     try {
       await record.mutateAsync({
         controller_legal_entity_id: preferences.controller_legal_entity_id,
         expected_revision: preferences.revision,
-        idempotency_key: `grant-${Date.now()}`,
+        idempotency_key: idempotencyKey(JSON.stringify([preferences.controller_legal_entity_id, templateVersionId, grants])),
         template_version_id: templateVersionId,
-        grants: chosen.map(({ purpose, channel }) => ({ purpose, channel })),
+        grants,
       })
       toast.success(t('consent.saved'))
       close()

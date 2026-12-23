@@ -103,11 +103,12 @@ export function useCustomerCommunicationHistory(
 
 function useInvalidateConsent(customerId: string) {
   const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
-    void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
-    void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
-  }
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) }),
+      queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) }),
+      queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) }),
+    ])
 }
 
 /** Wording and version of the published privacy declaration template; read when the grant dialog opens (AUT-2832). */
@@ -136,7 +137,8 @@ export function useRecordConsentGrants(customerId: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: invalidate,
+    // Also after a failure (stale revision, lost answer). Awaited, so the next save sends the current revision.
+    onSettled: () => invalidate(),
   })
 }
 
@@ -154,6 +156,8 @@ export function useRecordCommunicationEvent(customerId: string) {
           body: JSON.stringify(body),
         },
       ),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      void invalidate()
+    },
   })
 }

@@ -300,6 +300,7 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     access.role = null
     mutateAsync.mockReset().mockResolvedValue({})
     recordGrants.mockReset().mockResolvedValue({})
+    refetchTexts.mockReset()
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
     cleanup()
@@ -397,7 +398,7 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
       fireEvent.click(confirm())
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Einwilligung konnte nicht gespeichert werden'))
       expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(refetchTexts).toHaveBeenCalled()
+      expect(refetchTexts).toHaveBeenCalledTimes(1)
     })
   })
 
