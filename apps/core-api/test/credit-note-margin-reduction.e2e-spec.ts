@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { buildDatevAllocationRules } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
 import { buildCreditRows } from '../src/finance/accounting-export/accounting-export-booking-rows.js';
+import { loadAccountingExportCandidates } from '../src/finance/accounting-export/accounting-export-candidates.js';
 import { aggregateRevenueReport } from '../src/finance/finance-revenue-report.aggregate.js';
 import { toRenderableCreditNoteSnapshot } from '../src/credit-notes/credit-note-snapshot-render.adapter.js';
 import { escapeHtml } from '../src/common/pdf/pdf-layout.js';
@@ -191,6 +192,73 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
         0,
       );
     expect(net).toBeCloseTo(0, 2);
+  });
+
+  it('exports a reduction in its own month, not in the month of the sale', async () => {
+    // Only DATEV books margin documents, so the seller is German: 19 % instead of 20 %.
+    const setSeller = (data: {
+      country_iso: 'AT' | 'DE';
+      vat_id: string | null;
+      tax_number: string | null;
+    }) =>
+      suite.prisma.legalEntity.updateMany({
+        where: { tenant_id: suite.tenantId },
+        data,
+      });
+    await setSeller({
+      country_iso: 'DE',
+      vat_id: null,
+      tax_number: '27/010/12345',
+    });
+    try {
+      const sold = await sellUsedCar('CNR-2947D');
+      // 40 days earlier is always a different calendar month than the reduction.
+      const saleDate = new Date(`${sold.day}T12:00:00.000Z`);
+      saleDate.setUTCDate(saleDate.getUTCDate() - 40);
+      await suite.prisma.invoice.update({
+        where: { id: sold.invoiceId },
+        data: { date: saleDate },
+      });
+      const note = await credit(sold, amount(sold, '300.00'));
+
+      const rules = buildDatevAllocationRules({
+        enabled: true,
+        vatAccount: '1776',
+      });
+      const exportOfMonth = (day: Date) =>
+        loadAccountingExportCandidates(
+          suite.prisma,
+          suite.tenantId,
+          suite.legalEntityId,
+          new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1)),
+          new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)),
+          rules,
+        );
+
+      const saleMonth = await exportOfMonth(saleDate);
+      expect(saleMonth.map((entry) => entry.id)).toContain(sold.invoiceId);
+      expect(saleMonth.map((entry) => entry.id)).not.toContain(note.id);
+
+      const reductionMonth = await exportOfMonth(note.date);
+      expect(reductionMonth.map((entry) => entry.id)).not.toContain(
+        sold.invoiceId,
+      );
+      const reduction = reductionMonth.find((entry) => entry.id === note.id);
+      expect(reduction?.blockers).toEqual([]);
+      expect(reduction?.rows).toContainEqual(
+        expect.objectContaining({
+          revenueAccount: '1776',
+          tax: '47.90',
+          polarity: 'H',
+        }),
+      );
+    } finally {
+      await setSeller({
+        country_iso: 'AT',
+        vat_id: 'ATU12345678',
+        tax_number: null,
+      });
+    }
   });
 
   it('keeps quantity splits and other tenants out', async () => {

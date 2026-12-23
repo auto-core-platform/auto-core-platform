@@ -4,6 +4,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
@@ -52,21 +53,57 @@ async function openDialog(page: Page, lang: 'de' | 'en', width: number, rest = '
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: invoice }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
+    route.fulfill({
+      json: { invoiceId: INVOICE_ID, invoiceStatus: 'FINALIZED', rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '16400.00', payment: null },
+    }),
+  )
+  // The draft the dialog navigates to after creating it.
+  const draft = createMockCreditNote({
+    id: NOTE_ID,
+    originalInvoiceId: INVOICE_ID,
+    status: 'DRAFT',
+    reason: lang === 'de' ? 'Kratzer' : 'Scratch',
+    totalNet: '300.00',
+    totalTax: '0.00',
+    totalGross: '300.00',
+    items: [
+      {
+        id: 'credit-item-1',
+        originalInvoiceItemId: ITEM_ID,
+        quantity: '0.000',
+        snapshot: {
+          description: `${lang === 'de' ? 'Preisnachlass' : 'Price reduction'}: Ford Focus`,
+          quantity: '1.000',
+          unit_price: '300.00',
+          tax_rate: '0',
+          net: '300.00',
+          tax: '0.00',
+          gross: '300.00',
+          credit_amount_net: '300.00',
+        },
+      },
+    ],
+    remainingLines: [line(rest)],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${NOTE_ID}`), (route) => route.fulfill({ json: draft }))
   const sent: unknown[] = []
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) => {
     if (route.request().method() !== 'POST') {
       return route.fulfill({ json: createMockInvoiceCreditContext({ remainingLines: [line(rest)] }) })
     }
     sent.push(route.request().postDataJSON())
-    return route.fulfill({ status: 201, json: createMockCreditNote({ id: NOTE_ID, originalInvoiceId: INVOICE_ID }) })
+    return route.fulfill({ status: 201, json: draft })
   })
+  // Console errors, page errors, failed requests and API answers >= 400, from the first navigation on.
+  const errors = trackErrors(page)
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
   const sales = lang === 'de' ? deSales : enSales
   await page.getByRole('button', { name: sales.invoices.detail.creditNote }).click()
   const finance = lang === 'de' ? deFinance : enFinance
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(finance.columns.reason).fill(lang === 'de' ? 'Kratzer' : 'Scratch')
-  return { dialog, sent, text: finance.creditNotes.createDialog }
+  return { dialog, sent, errors, text: finance.creditNotes.createDialog }
 }
 
 async function chooseReduction(page: Page, open: Awaited<ReturnType<typeof openDialog>>) {
@@ -78,8 +115,6 @@ async function chooseReduction(page: Page, open: Awaited<ReturnType<typeof openD
 for (const lang of ['de', 'en'] as const) {
   for (const width of [1280, 375]) {
     test(`WHEN 300 is taken off a margin-scheme invoice (${lang} ${width}px) THEN the gross amount is sent`, async ({ page }, testInfo) => {
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.message))
       const open = await openDialog(page, lang, width)
       const input = await chooseReduction(page, open)
       await input.fill('300')
@@ -96,7 +131,9 @@ for (const lang of ['de', 'en'] as const) {
       await expect.poll(() => open.sent).toEqual([
         expect.objectContaining({ mode: 'PARTIAL', lines: [{ originalItemId: ITEM_ID, netAmount: '300.00' }] }),
       ])
-      expect(errors).toEqual([])
+      await expect(page).toHaveURL(`/finance/credit-notes/${NOTE_ID}`)
+      await expect(page.getByRole('main').getByText(/: Ford Focus/).first()).toBeVisible()
+      expect(open.errors).toEqual([])
     })
   }
 }
@@ -111,6 +148,7 @@ test('WHEN the reduction exceeds the rest THEN the field says so and nothing is 
   await open.dialog.getByRole('button', { name: deFinance.actions.createDraft }).click()
   await expect(open.dialog.getByText(deFinance.creditNotes.createDialog.toast.fixAmounts)).toBeVisible()
   expect(open.sent).toEqual([])
+  expect(open.errors).toEqual([])
   await testInfo.attach('margin-reduction-over-rest-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
