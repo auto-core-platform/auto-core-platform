@@ -61,6 +61,7 @@ describe('legacy open item view', () => {
     );
     expect(view.overdue).toBe(true);
     expect(view.overdue_instalment_count).toBe(1);
+    expect(view.instalments).toHaveLength(2);
     expect(view.overdue_amount).toBe('300.00');
     expect(view.next_due_date).toBe('2026-12-15');
     expect(view.instalments.map((entry) => entry.overdue)).toEqual([
@@ -147,6 +148,39 @@ describe('legacy open item view', () => {
     expect(view.overdue).toBe(true);
   });
 
+  it('reports the whole remaining amount as overdue without instalments', () => {
+    const view = toLegacyOpenItemView(row(), TODAY);
+    expect(view.overdue_amount).toBe('70.00');
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(csvLine({})).toMatch(/;Ja;14\.10\.2026;0;70,00$/);
+    expect(csvLine({}, 'en')).toMatch(/;Yes;2026-10-14;0;70\.00$/);
+  });
+
+  it('uses the whole remaining amount when every instalment is paid', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        payload_json: {
+          instalments: [{ due_date: '2026-11-15', remaining_amount: '0.00' }],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue_amount).toBe('70.00');
+  });
+
+  it('reports 0.00 overdue for items that are not overdue and for credits', () => {
+    for (const overrides of [
+      { due_date: new Date(`${TODAY}T00:00:00Z`) },
+      { due_date: null },
+      { remaining_amount: new Prisma.Decimal('0.00') },
+      { remaining_amount: new Prisma.Decimal('-70.00') },
+    ]) {
+      expect(toLegacyOpenItemView(row(overrides), TODAY).overdue_amount).toBe(
+        '0.00',
+      );
+    }
+  });
+
   it('lists the instalments in the CSV', () => {
     const line = legacyOpenItemCsvLine(
       toLegacyOpenItemView(
@@ -186,11 +220,11 @@ describe('legacy open item view', () => {
     ).trimEnd();
 
   it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
-    expect(csvLine({})).toMatch(/;Ja;14\.10\.2026;0;0,00$/);
+    expect(csvLine({})).toMatch(/;Ja;14\.10\.2026;0;70,00$/);
     expect(csvLine({ remaining_amount: new Prisma.Decimal('-70.00') })).toMatch(
       /;Nein;14\.10\.2026;0;0,00$/,
     );
-    expect(csvLine({}, 'en')).toMatch(/;Yes;2026-10-14;0;0\.00$/);
+    expect(csvLine({}, 'en')).toMatch(/;Yes;2026-10-14;0;70\.00$/);
   });
 
   it('writes a German header with BOM, semicolons and translated columns', () => {

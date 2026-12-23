@@ -424,6 +424,48 @@ describe('Legacy open item import (e2e)', () => {
     expect(other.overdue_count).toBe(0);
   });
 
+  it('sums the CSV overdue amount over items with and without instalments', async () => {
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI300',
+        doc_no: 'RE-A-3001',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments: JSON.stringify([
+          { due_date: day(-20), remaining_amount: '300.00' },
+          { due_date: day(10), remaining_amount: '300.00' },
+        ]),
+      }),
+    ]);
+
+    const amounts = Object.fromEntries(
+      (await get('').expect(200)).body.items.map(
+        (entry: { doc_no: string; overdue_amount: string }) => [
+          entry.doc_no,
+          entry.overdue_amount,
+        ],
+      ),
+    );
+    expect(amounts).toEqual({
+      'OLD-001': '70.00',
+      'OLD-C01': '0.00',
+      'OLD-002': '0.00',
+      'RE-A-3001': '300.00',
+    });
+
+    const exported = await get('/export')
+      .set('Accept-Language', 'en')
+      .expect(200);
+    const sum = exported.text
+      .trimEnd()
+      .split('\r\n')
+      .slice(1)
+      .reduce((total, row) => total + Number(row.split(';').at(-1)), 0);
+    expect(sum).toBe(370);
+  });
+
   it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
     await importSnapshot(SNAPSHOT());
     await importSnapshot([
