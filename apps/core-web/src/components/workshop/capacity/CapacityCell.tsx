@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityCell, WorkshopCapacityOrder } from '@/api/workshop'
@@ -5,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import { describeCellHours, formatHours } from '@/features/workshop/capacity/capacity-format'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { CapacityPlanSwitchContext } from '@/features/workshop/capacity/capacity-plan-switch'
 import {
   buildCapacityCellPlannerHref,
   type CapacityMoveOptions,
@@ -125,14 +127,24 @@ function CapacityMoveAction({ order, props }: { order: WorkshopCapacityOrder; pr
   )
 }
 
+const PLAN_CLASS =
+  'mt-auto flex min-h-11 items-center justify-center rounded-md border border-dashed border-border px-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8'
+
+/** A link to the planner; in the view of another site a button that asks to switch there first (AUT-3823). */
 function CapacityCellPlanLink({ cell, bayId, bayName, timezone }: { cell: WorkshopCapacityCell; bayId: string; bayName: string; timezone: string }) {
   const { t } = useTranslation('workshop')
+  const askSwitch = useContext(CapacityPlanSwitchContext)
+  const href = buildCapacityCellPlannerHref(cell.date, bayId)
+  const label = t('capacity.cell.planAria', { bay: bayName, date: formatDateLabel(cell.date, timezone) })
+  if (askSwitch) {
+    return (
+      <button type="button" aria-label={label} aria-haspopup="dialog" className={PLAN_CLASS} onClick={() => askSwitch(href)}>
+        {t('capacity.cell.plan')}
+      </button>
+    )
+  }
   return (
-    <Link
-      to={buildCapacityCellPlannerHref(cell.date, bayId)}
-      aria-label={t('capacity.cell.planAria', { bay: bayName, date: formatDateLabel(cell.date, timezone) })}
-      className="mt-auto flex min-h-11 items-center justify-center rounded-md border border-dashed border-border px-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
-    >
+    <Link to={href} aria-label={label} className={PLAN_CLASS}>
       {t('capacity.cell.plan')}
     </Link>
   )

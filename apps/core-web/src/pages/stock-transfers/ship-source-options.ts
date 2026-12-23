@@ -1,3 +1,5 @@
+import { formatQuantityInput } from '@/lib/format';
+import { parseGermanQuantity } from '@/lib/german-quantity';
 import type { InventoryStockByLocation } from "@/api/types";
 
 export interface ShipSourceOption {
@@ -51,10 +53,13 @@ export interface SplitRow {
 }
 
 /** Quantities carry at most 3 decimals: add them as integers so 0.1 + 0.2 equals 0.3. */
-const toMilli = (value: string | number) => Math.round(Number(value) * 1000);
+const toMilli = (value: number) => Math.round(value * 1000);
+
+/** A row holds typed text ("1.200" = 1200); quantities from the API are plain decimals and never go through here. */
+const rowMilli = (row: SplitRow) => toMilli(parseGermanQuantity(row.quantity));
 
 export function splitAssigned(rows: SplitRow[]): number {
-  return rows.reduce((sum, row) => sum + (toMilli(row.quantity) || 0), 0) / 1000;
+  return rows.reduce((sum, row) => sum + (rowMilli(row) || 0), 0) / 1000;
 }
 
 /** Every bin named once with a positive quantity, adding up to the approved one; a preset bin is part of it. */
@@ -67,8 +72,8 @@ export function isSplitValid(
   return (
     ids.size === rows.length &&
     (!presetLocationId || ids.has(presetLocationId)) &&
-    rows.every((row) => toMilli(row.quantity) > 0) &&
-    toMilli(splitAssigned(rows)) === toMilli(approved)
+    rows.every((row) => rowMilli(row) > 0) &&
+    toMilli(splitAssigned(rows)) === toMilli(Number(approved))
   );
 }
 
@@ -85,7 +90,7 @@ function fillBins(
   for (const option of [...preset, ...others]) {
     const take = Math.min(open, toMilli(option.available ?? 0));
     if (take <= 0) continue;
-    rows.push({ locationId: option.locationId, quantity: String(take / 1000) });
+    rows.push({ locationId: option.locationId, quantity: formatQuantityInput(take / 1000) });
     open -= take;
   }
   return open > 0 ? [] : rows;

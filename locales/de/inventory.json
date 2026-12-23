@@ -709,6 +709,8 @@
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
       "receiveQtyRequired": "Menge fehlt",
+      "shipBlockedBin": "Quell-Lagerplatz wählen",
+      "shipBlockedNothingApproved": "Keine Menge freigegeben",
       "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
@@ -726,6 +728,7 @@
       "switchSiteAction": "Zu {{site}} wechseln",
       "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
+        "reasonRequired": "Grund eingeben",
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reason": "Grund",
@@ -737,6 +740,7 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Grund wählen",
         "title": "Nicht empfangene Ware zurückbuchen?",
         "effect": "Die Ware gilt danach als zurück im Quelllager.",
         "hintLabel": "Hinweis zur Rückbuchung",
@@ -768,6 +772,7 @@
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "qtyInvalid": "Menge prüfen",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
       },
       "availability": {
@@ -1284,6 +1289,7 @@
     "negative": "Menge nicht negativ",
     "zero": "Menge darf nicht 0 sein",
     "notWhole": "Nur ganze Stück",
+    "aboveRequested": "Höchstens {{max}}",
     "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

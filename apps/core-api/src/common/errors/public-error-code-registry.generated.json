@@ -966,6 +966,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
       "public": true,
       "params": []
@@ -3933,6 +3937,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_STALE": {
+      "public": true,
+      "params": [
+        "changedBy"
+      ]
+    },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -4134,6 +4144,14 @@
       "params": []
     },
     "SITE_DEACTIVATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWNER_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "SITE_MEMBERSHIP_OWN_LAST_SITE": {
       "public": true,
       "params": []
     },
@@ -4776,6 +4794,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -4844,6 +4866,10 @@
       "params": []
     },
     "VEHICLE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_CAMPAIGN_DUPLICATE": {
       "public": true,
       "params": []
     },
@@ -4943,7 +4969,15 @@
         "currentMake",
         "newMake",
         "currentModel",
-        "newModel"
+        "newModel",
+        "currentOwner",
+        "sellerName",
+        "currentPlate",
+        "newPlate",
+        "currentMileage",
+        "newMileage",
+        "// JSON list of { id",
+        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
@@ -5050,7 +5084,18 @@
         "itemNo"
       ]
     },
+    "VENDOR_CHANGED_CONFLICT": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "fields"
+      ]
+    },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_EMAIL_IN_USE": {
       "public": true,
       "params": []
     },
@@ -5171,6 +5216,19 @@
         "endAt"
       ]
     },
+    "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "assignee"
+      ]
+    },
+    "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []
@@ -5208,6 +5266,10 @@
       "params": []
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -5325,6 +5387,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
       "public": true,
       "params": []
     },

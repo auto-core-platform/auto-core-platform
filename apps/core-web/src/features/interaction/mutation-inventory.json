@@ -1073,6 +1073,13 @@
       "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
     },
     {
+      "operationId": "platform-tenant.resendInvite",
+      "owningHook": "useResendPlatformTenantInvite",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",
@@ -1106,6 +1113,13 @@
       "sourceFile": "components/workshop/use-vehicle-handover.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server accepts the handover only on a completed order and sets the time and user; the order shows \"Übergeben\" and the board drops the card only after it confirmed."
+    },
+    {
+      "operationId": "workshop.order.vehicleHandoverRevert",
+      "owningHook": "useVehicleHandoverRevert",
+      "sourceFile": "components/workshop/use-vehicle-handover.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses the revert on an invoiced order and writes the audit entry; the board shows the car again only after it confirmed."
     },
     {
       "operationId": "inventory.location.update",

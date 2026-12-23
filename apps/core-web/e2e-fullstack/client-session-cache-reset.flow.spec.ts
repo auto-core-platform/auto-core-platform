@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { E2E_TEST_SIGN_IN_EVENT, resolveE2ETestTokenIdentity } from '../src/auth/e2e-test-token-user.ts'
 import { scanA11y } from './a11y-checkpoint.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
-import { gotoWithReadySession } from './harness.ts'
+import { dropShownTenantAfterFakedSwitch, gotoWithReadySession } from './harness.ts'
 import { createMockCustomer, createMockListResponse } from '../e2e/utils/mock-factories.ts'
 
 /**
@@ -356,6 +356,8 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     )
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
 
+    await dropShownTenantAfterFakedSwitch(page, () => state.switched)
+
     const session = await gotoWithReadySession(page, '/customers')
     await expect(
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
@@ -413,6 +415,8 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
         }),
       })
     })
+
+    await dropShownTenantAfterFakedSwitch(page, () => state.switched)
 
     const session = await gotoWithReadySession(page, '/dashboard')
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toBeVisible()
@@ -542,6 +546,8 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     })
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
     await mockLeftoverTargets(page)
+
+    await dropShownTenantAfterFakedSwitch(page, () => state.switched)
 
     await gotoWithReadySession(page, '/customers')
     await expect(

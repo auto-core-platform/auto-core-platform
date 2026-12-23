@@ -1826,6 +1826,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "selfBody": "You are removing yourself. No more access to {{site}}.",
       "role": "Role: {{role}}",
       "confirm": "Remove"
     }
@@ -2062,6 +2063,7 @@
       },
       "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
+        "nameRequired": "Enter a name.",
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
       },
@@ -2514,6 +2516,10 @@
       "csvColumn": "CSV column",
       "required": "Required",
       "mapAria": "Map {{field}}",
+      "columnPosition": "{{header}} (column {{position}})",
+      "reused": "Column used more than once",
+      "skipped_one": "{{count}} column is not imported: {{columns}}",
+      "skipped_other": "{{count}} columns are not imported: {{columns}}",
       "missingRequired": "Map required fields: {{fields}}",
       "options": {
         "updateExisting": "Update existing",
@@ -2556,12 +2562,18 @@
         "inUse": "Email already belongs to {{name}}",
         "inUseWithId": "Email already belongs to {{name}} ({{id}})",
         "legend": "Customer in row {{row}}",
+        "legend_vendor": "Supplier in row {{row}}",
         "own": "Own customer",
+        "own_vendor": "Own supplier",
         "same": "Same customer",
+        "same_vendor": "Same supplier",
         "withoutEmail": "Imported without email",
+        "withoutEmail_vendor": "As own supplier",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Same customer: {{from}} → {{to}}",
-        "sameKeeps": "Same customer: {{from}} stays, not {{to}}"
+        "sameRenames_vendor": "Same supplier: {{from}} → {{to}}",
+        "sameKeeps": "Same customer: {{from}} stays, not {{to}}",
+        "sameKeeps_vendor": "Same supplier: {{from}} stays, not {{to}}"
       },
       "title": "4. Dry-run report",
       "stale": {

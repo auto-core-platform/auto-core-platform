@@ -4,6 +4,7 @@ import {
   WorkshopOrderStatus,
   type Prisma,
 } from '@prisma/client';
+import { FINISHED_CAPACITY_STATUSES } from './workshop-capacity.finished.js';
 import {
   worksAtSiteOn,
   type CapacityMechanicInput,
@@ -22,32 +23,50 @@ const ON_FLOOR_STATUSES: WorkshopOrderStatus[] = [
 ];
 
 /**
- * Active orders whose planned hours can count against a day of the range. The tenant and site scope is written
- * at each call site.
+ * Orders whose planned hours count against a day of the range. The tenant and site scope is written at each
+ * call site.
  */
 export function capacityOrderFilter(
   range: PlannerRange,
   /** Earlier starts are only needed when the range shows today: they are carried over to it. */
   includesToday: boolean,
-): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'OR'> {
+  /** Orders finished within the range (`loadCompletionDays`). */
+  completedIds: string[],
+): Pick<Prisma.WorkshopOrderWhereInput, 'OR'> {
   const { from, to } = range;
+  // Multi-day orders that began earlier and still run into the range.
+  const runningIntoRange = {
+    scheduled_start_at: { lt: from },
+    scheduled_end_at: { gt: from },
+  };
   return {
-    status: { in: ACTIVE_STATUSES },
     OR: [
       {
-        scheduled_start_at: includesToday ? { lt: to } : { gte: from, lt: to },
+        status: { in: ACTIVE_STATUSES },
+        OR: [
+          {
+            scheduled_start_at: includesToday
+              ? { lt: to }
+              : { gte: from, lt: to },
+          },
+          runningIntoRange,
+          { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
+        ],
       },
-      // Multi-day orders that began earlier and still run into the range.
-      { scheduled_start_at: { lt: from }, scheduled_end_at: { gt: from } },
-      { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
+      // AUT-3827: finished work stays on its days; the ids cover walk-ins and overdue orders finished in the
+      // range.
+      {
+        status: { in: FINISHED_CAPACITY_STATUSES },
+        OR: [
+          { scheduled_start_at: { gte: from, lt: to } },
+          runningIntoRange,
+          { id: { in: completedIds } },
+        ],
+      },
     ],
   };
 }
 
-/**
- * Active mechanics working at the site, plus every mechanic that carries an
- * order in the week (also deactivated ones: their orders are never lost).
- */
 export async function loadCapacityMechanics(
   db: Pick<Prisma.TransactionClient, 'employee' | 'leaveRequest'>,
   input: {

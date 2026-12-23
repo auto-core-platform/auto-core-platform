@@ -48,6 +48,7 @@ function build(
       ]),
     },
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    domainEvent: { findMany: jest.fn().mockResolvedValue([]) },
     employee: {
       findMany: jest.fn().mockResolvedValue(options.employees ?? []),
     },

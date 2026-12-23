@@ -21,6 +21,7 @@ import {
   holdToCapacitySource,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
+import { loadCompletionDays } from './workshop-capacity.finished.js';
 import {
   buildCapacityMechanics,
   buildCapacityStaffing,
@@ -114,6 +115,14 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, CAPACITY_DAY_COUNT),
     );
 
+    const completionDays = await loadCompletionDays(this.prisma, {
+      tenantId,
+      siteId,
+      from,
+      to,
+      timezone,
+    });
+
     const [bays, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, is_active: true },
@@ -133,7 +142,9 @@ export class WorkshopCapacityService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          ...capacityOrderFilter({ from, to }, dates.includes(today)),
+          ...capacityOrderFilter({ from, to }, dates.includes(today), [
+            ...completionDays.keys(),
+          ]),
         },
         select: {
           id: true,
@@ -188,7 +199,10 @@ export class WorkshopCapacityService {
       this.tenantContext.getAuthenticatedUser()?.role,
     ).permissions.has('online_booking.request.read');
     const orderRows = [
-      ...orders,
+      ...orders.map((order) => ({
+        ...order,
+        completedOn: completionDays.get(order.id) ?? null,
+      })),
       ...holds.map((hold) =>
         holdToCapacitySource({
           ...hold,

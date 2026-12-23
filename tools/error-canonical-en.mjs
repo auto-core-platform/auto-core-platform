@@ -6,6 +6,7 @@ export const CANONICAL_EN_MESSAGES = {
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed order.",
+  WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED: "The handover of an invoiced order cannot be undone.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
@@ -92,6 +93,8 @@ export const CANONICAL_EN_MESSAGES = {
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  SITE_MEMBERSHIP_OWNER_ONLY: "Only an owner can remove sites from an owner.",
+  SITE_MEMBERSHIP_OWN_LAST_SITE: "You cannot remove your own last site.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
@@ -285,6 +288,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -509,6 +513,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -935,6 +940,8 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_BOARD_ASSIGNMENT_CHANGED: '{{orderNumber}} has since been assigned to {{assignee}}.',
+  WORKSHOP_BOARD_ASSIGNMENT_REMOVED: 'The assignment of {{orderNumber}} has since been removed.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
@@ -996,6 +1003,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

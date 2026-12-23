@@ -193,15 +193,16 @@
       "done": "Done"
     },
     "statusWaitingHintAria": "Waiting hint",
-    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
+    "statusWaitingHint": "Waiting: estimate pending, parts missing, or paused for parts or customer. Appointments stay in Scheduled.",
     "unassigned": "Unassigned",
     "presence": {
       "present": "in since {{time}}",
       "paused": "On break",
       "atDoctor": "At doctor",
-      "onLeave": "On leave until {{date}}",
-      "onLeaveHalfDay": "On leave until {{date}} ({{part}})",
+      "onLeave": "Absent until {{date}}",
+      "onLeaveHalfDay": "Absent until {{date}} ({{part}})",
       "notPresent": "not in yet",
+      "leaveAssigned": "{{name}}: {{status}} – assigned",
       "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
     },
     "loadError": {
@@ -268,7 +269,13 @@
       "readyOn": "done since {{date}}, {{time}}",
       "openOrder": "Open order {{orderNumber}}",
       "hintAria": "About “Done – ready for pickup”",
-      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "info": "Done, not handed over yet. Cannot be assigned.",
+      "invoice": {
+        "NONE": "No invoice",
+        "DRAFT": "Draft",
+        "OPEN": "Invoice open",
+        "PAID": "Paid"
+      },
       "open": "Open"
     },
     "search": {
@@ -627,6 +634,13 @@
     "tasksToggle": "Show or hide tasks",
     "runningSince": "Running since {{time}} ({{name}})",
     "paused": "Paused: {{reason}}",
+    "waitingReason": "Reason: {{reasons}}",
+    "waitingReasons": {
+      "estimatePending": "estimate pending",
+      "partsMissing": "parts missing",
+      "pausedParts": "paused: parts",
+      "pausedCustomer": "paused: customer"
+    },
     "pauseReasons": {
       "WAITING_PARTS": "waiting for parts",
       "WAITING_CUSTOMER": "waiting for customer",
@@ -811,7 +825,10 @@
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
-      "durationMinutes": "{{minutes}} min"
+      "durationMinutes": "{{minutes}} min",
+      "unknownBayTitle": "Bay not available",
+      "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
     },
     "tyre": {
       "urgent": "Urgent",
@@ -1187,6 +1204,7 @@
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
     "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestRequester": "Requested by {{who}}",
     "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1564,6 +1582,7 @@
       "occupiedSince": "Occupied since {{date}}",
       "hoursAppointment": "per appointment",
       "noLaborTime": "No labour time set",
+      "done": "Done",
       "details": {
         "open": "Details for {{order}}",
         "start": "Start",
@@ -1612,6 +1631,14 @@
       "done": "Order moved",
       "failed": "Move failed",
       "occupied": "Bay is taken at that time"
+    },
+    "switchAndPlan": {
+      "title": "Switch to {{site}} and plan?",
+      "message": "{{site}} becomes your active site.",
+      "confirm": "Switch and plan",
+      "cancel": "Cancel",
+      "pending": "Switching site …",
+      "failed": "Could not switch the site."
     }
   },
   "catalog": {
@@ -2588,6 +2615,7 @@
     "odometerConfirmed": "Confirmed.",
     "confirmSubmit": "Start anyway",
     "fuelPlaceholder": "Fuel Level (%)",
+    "fuelQuickPick": "Fuel level quick pick",
     "reason": {
       "registration": "Confirm the registration above",
       "vehicle": "Select a vehicle",
@@ -2658,6 +2686,7 @@
     "toastFrontRequired": "Upload the front of the Zulassungsschein.",
     "toastConfirmed": "Customer and vehicle confirmed",
     "toastOdometerRequired": "Enter a valid odometer reading before creating the order.",
+    "toastFuelRequired": "Enter the fuel level (0–100 %) before creating the order.",
     "toastOrderCreated": "Workshop order created",
     "toastCheckInReady": "Workshop order created — start vehicle check-in",
     "extractionFailed": "The document could not be read. Delete it and upload it again.",
@@ -3223,7 +3252,9 @@
       "name": "Please enter your name.",
       "email": "Please enter a valid email.",
       "plate": "Please enter the plate.",
-      "code": "Please enter the 6-digit code."
+      "code": "Please enter the 6-digit code.",
+      "phone": "Please enter a valid phone number.",
+      "invalid": "Please check this entry."
     },
     "submit": "Continue",
     "submitting": "Checking …",
@@ -3296,6 +3327,7 @@
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
     "candidatesHint": "Same phone number, or same name and plate:",
+    "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
@@ -3343,6 +3375,7 @@
     "attach": "Add to order",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
+    "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
     "attachConfirm": "Add",
@@ -3533,10 +3566,15 @@
       "defaultBinHint": "Origin bin missing or inactive – default bin selected.",
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
-      "missingBinReason": "Select a storage bin for staged parts."
+      "missingBinReason": "Select a storage bin for staged parts.",
+      "notify": "Email cancellation to customer",
+      "message": "Message (optional)",
+      "loadingReason": "Loading …",
+      "loadErrorReason": "Loading failed. Reopen the dialog."
     },
     "toast": {
       "cancelled": "Order cancelled",
+      "cancelledNotified": "Order cancelled, email is being sent",
       "failed": "Cancelling failed"
     }
   },
@@ -3544,8 +3582,12 @@
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
-    "success": "Vehicle recorded as handed over.",
-    "error": "Handover could not be saved."
+    "success": "{{vehicle}} handed over.",
+    "error": "Handover could not be saved.",
+    "undo": "Undo",
+    "revert": "Undo handover",
+    "reverted": "Handover undone.",
+    "revertError": "Handover could not be undone."
   },
   "estimateSignature": {
     "title": "Signature (autosign)",

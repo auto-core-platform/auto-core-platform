@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { isOwnAccount } from '@/access/team-member-access'
+import { useAuth } from '@/auth/AuthProvider'
 import { formatTenantMemberRole } from '@/lib/i18n'
 import {
   AlertDialog,
@@ -13,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 type RemoveMembershipDialogProps = {
-  member: { userId: string; name: string; role: string } | null
+  member: { userId: string; email: string; name: string; role: string } | null
   siteName: string | undefined
   onClose: () => void
   onConfirm: (userId: string) => void
@@ -22,13 +24,17 @@ type RemoveMembershipDialogProps = {
 export function RemoveMembershipDialog({ member, siteName, onClose, onConfirm }: RemoveMembershipDialogProps) {
   const { t } = useTranslation('settings')
   const name = member?.name
+  const ownEmail = useAuth().user?.email
+  const bodyKey = member && isOwnAccount(member.email, ownEmail) ? 'sites.removeDialog.selfBody' : 'sites.removeDialog.body'
 
   return (
     <AlertDialog open={member !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('sites.removeDialog.title', { name })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('sites.removeDialog.body', { name, site: siteName })}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t(bodyKey, { name, site: siteName })}
+          </AlertDialogDescription>
           {member ? (
             <p className="text-sm text-muted-foreground">
               {t('sites.removeDialog.role', { role: formatTenantMemberRole(member.role) })}

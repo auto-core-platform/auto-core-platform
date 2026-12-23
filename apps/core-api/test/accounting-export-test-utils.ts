@@ -8,6 +8,7 @@ import {
 } from '../src/finance/accounting-profile/accounting-profile.types.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
 
 export function buildDeMappingRules(
   taxRate = '19.00',
@@ -194,7 +195,6 @@ export async function createAccountingExportInvoice(
   await tenantPrisma.invoice.updateMany({
     where: { id: invoiceRes.body.id },
     data: {
-      date: new Date(`${invoiceDate}T12:00:00.000Z`),
       site_id: siteId,
       legal_entity_id: legalEntityId,
     },
@@ -209,6 +209,8 @@ export async function createAccountingExportInvoice(
       `Invoice finalize failed (${finalized.status}): ${JSON.stringify(finalized.body)}`,
     );
   }
+
+  await backdateIssuedInvoice(tenantPrisma, invoiceRes.body.id, invoiceDate);
 
   return finalized.body as { id: string };
 }

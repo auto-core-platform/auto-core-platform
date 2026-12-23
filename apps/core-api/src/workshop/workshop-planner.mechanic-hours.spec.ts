@@ -77,10 +77,12 @@ function build(rows: {
   leaves?: unknown[];
   orders?: unknown[];
   holds?: unknown[];
+  events?: unknown[];
 }) {
   const findMany = (result: unknown[] = []) =>
     jest.fn<(args: unknown) => Promise<unknown[]>>().mockResolvedValue(result);
   return {
+    domainEvent: { findMany: findMany(rows.events) },
     employee: { findMany: findMany(rows.employees) },
     leaveRequest: { findMany: findMany(rows.leaves) },
     workshopOrder: { findMany: findMany(rows.orders) },
@@ -146,6 +148,30 @@ describe('loadMechanicFreeMinutes (AUT-3825)', () => {
     expect((await load(db, MONDAY))?.get(MONDAY)).toBe(60);
   });
 
+  it('keeps finished work booked, also a walk-in completed that day', async () => {
+    const planned = { ...order(MONDAY, 3), status: 'COMPLETED' };
+    const walkIn = {
+      ...order(MONDAY, 2),
+      id: 'order-2',
+      status: 'INVOICED',
+      scheduled_start_at: null,
+      scheduled_end_at: null,
+    };
+    const db = build({
+      employees: [mechanic('a')],
+      orders: [planned, walkIn],
+      events: [
+        {
+          entity_id: 'order-2',
+          occurred_at: new Date(`${MONDAY}T09:00:00.000Z`),
+          payload: { from_status: 'IN_PROGRESS', to_status: 'COMPLETED' },
+        },
+      ],
+    });
+
+    expect((await load(db, MONDAY))?.get(MONDAY)).toBe(3 * 60);
+  });
+
   it('gives no rule for a site without mechanics and reads no orders', async () => {
     const db = build({});
 
@@ -165,6 +191,7 @@ describe('loadMechanicFreeMinutes (AUT-3825)', () => {
     await load(db, MONDAY);
 
     for (const query of [
+      db.domainEvent.findMany,
       db.employee.findMany,
       db.leaveRequest.findMany,
       db.workshopOrder.findMany,
@@ -177,6 +204,7 @@ describe('loadMechanicFreeMinutes (AUT-3825)', () => {
       );
     }
     for (const query of [
+      db.domainEvent.findMany,
       db.workshopOrder.findMany,
       db.workshopBookingRequest.findMany,
     ]) {

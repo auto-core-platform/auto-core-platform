@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { formatNumber } from '@/lib/format'
 
+import { formatImportColumn } from './import-columns'
 import type { ImportNumberQuestion, ImportNumberReading } from './import-number-format-question'
 
 export type DataImportNumberFormatProps = {
@@ -11,7 +12,7 @@ export type DataImportNumberFormatProps = {
 
 /** "1.200: gemeint 1200 oder 1,20?" The answer counts for the whole file. */
 export function DataImportNumberFormat({ question, onChoose }: DataImportNumberFormatProps) {
-  const { t } = useTranslation('settings')
+  const { t } = useTranslation(['settings', 'common'])
   const digits = question.value.replace('.', '')
   const choices: { reading: ImportNumberReading; label: string }[] = [
     // Ungrouped on purpose: a German "1.200" would repeat the doubt.
@@ -35,7 +36,9 @@ export function DataImportNumberFormat({ question, onChoose }: DataImportNumberF
         })}
       </legend>
       <p className="text-xs text-muted-foreground">
-        {t('dataImport.numberFormat.scope', { column: question.column })}
+        {t('dataImport.numberFormat.scope', {
+          column: formatImportColumn(question.column, t),
+        })}
       </p>
       {choices.map((choice) => (
         <label key={choice.reading} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">

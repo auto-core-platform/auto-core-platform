@@ -148,6 +148,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleNoticeController.createCampaign': op(
+    'vehicle.campaign.create',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleNoticeController.update': op(
     'vehicle.notice.manage',
     BACK_OFFICE,

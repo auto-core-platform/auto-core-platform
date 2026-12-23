@@ -1,5 +1,6 @@
 import { WorkshopLineItemType, type Prisma } from '@prisma/client';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
+import { loadCompletionDays } from './workshop-capacity.finished.js';
 import {
   holdToCapacitySource,
   sumHours,
@@ -23,7 +24,11 @@ import type { PlannerRange } from './workshop-planner.window.js';
 
 type MechanicHoursDb = Pick<
   Prisma.TransactionClient,
-  'employee' | 'leaveRequest' | 'workshopOrder' | 'workshopBookingRequest'
+  | 'domainEvent'
+  | 'employee'
+  | 'leaveRequest'
+  | 'workshopOrder'
+  | 'workshopBookingRequest'
 >;
 
 /**
@@ -64,12 +69,20 @@ export async function loadMechanicFreeMinutes(
     to: localMidnight(timeZone, addIsoDays(dates[dates.length - 1], 1)),
   };
   const today = formatLocalDate(now, timeZone);
+  const completionDays = await loadCompletionDays(db, {
+    tenantId,
+    siteId,
+    ...days,
+    timezone: timeZone,
+  });
   const [orders, holds] = await Promise.all([
     db.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...capacityOrderFilter(days, dates.includes(today)),
+        ...capacityOrderFilter(days, dates.includes(today), [
+          ...completionDays.keys(),
+        ]),
       },
       select: {
         id: true,
@@ -97,9 +110,13 @@ export async function loadMechanicFreeMinutes(
     findOccupyingHolds(db, { tenantId, siteId, now, overlapping: days }),
   ]);
   const week = { timezone: timeZone, today, dates, hoursFor };
-  const booked = [...orders, ...holds.map(holdToCapacitySource)].flatMap(
-    (order) => toCapacityOrderRows(order, week),
-  );
+  const booked = [
+    ...orders.map((order) => ({
+      ...order,
+      completedOn: completionDays.get(order.id) ?? null,
+    })),
+    ...holds.map(holdToCapacitySource),
+  ].flatMap((order) => toCapacityOrderRows(order, week));
   return new Map(
     [...staffing].map(([date, day]) => [
       date,
