@@ -24,6 +24,7 @@ import {
   plannerOrderFilter,
 } from '../workshop/workshop-planner.queries.js';
 import type { PlannerBookableOrder } from '../workshop/workshop-planner.bookings.js';
+import { loadMechanicFreeMinutes } from '../workshop/workshop-planner.mechanic-hours.js';
 import { findWorkshopSlots } from '../workshop/workshop-planner.slots.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
@@ -678,6 +679,16 @@ export class OnlineBookingRequestService {
         overlapping: { from: start, to: end },
       }),
     ]);
+    // The planner's mechanic rule also applies online (AUT-3825).
+    const mechanicFreeMinutes = await loadMechanicFreeMinutes(tx, {
+      tenantId,
+      siteId,
+      timeZone: settings.timezone,
+      openingHours: settings.openingHours,
+      holidays,
+      range,
+      now,
+    });
     // Only bays of the kind the appointment type requires take part (AUT-2153).
     const bays = baysOfKind(allBays, type.required_bay_kind);
     const candidates = findWorkshopSlots({
@@ -690,6 +701,7 @@ export class OnlineBookingRequestService {
       openingHours: settings.openingHours,
       orders: orders as PlannerBookableOrder[],
       holds,
+      mechanicFreeMinutes,
       now,
     }).filter((slot) => slot.startAt.getTime() === start.getTime());
     if (candidates.length === 0) {
