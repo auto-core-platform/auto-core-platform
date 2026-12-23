@@ -5,7 +5,7 @@ import { getErrorMessageFromResponse, getHttpErrorStatus, throwHttpError } from 
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
-import { refreshReceivables } from '@/api/receivables'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { throwApiResponseError } from './api-error'
 import type { components } from './generated/openapi'
 

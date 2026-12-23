@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
-import { refreshReceivables } from '@/api/receivables'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from '@/api/sales'
 import {
   invoiceSettlementKeys,

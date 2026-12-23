@@ -5,7 +5,7 @@ import {
   generateAndDownloadPdfBlob,
 } from '@/lib/async-pdf'
 import { fetchWithAuth } from './client'
-import { refreshReceivables } from '@/api/receivables'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { invoiceKeys } from './sales'
 import { throwHttpError } from '@/lib/error-utils'
 import type { CursorListQueryParams } from './cursor-list'

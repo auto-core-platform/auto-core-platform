@@ -1,8 +1,8 @@
-import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useMemo } from 'react'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
-import { infiniteListQueryOptions, refreshInfiniteLists } from '@/lib/infinite-list-query'
+import { infiniteListQueryOptions } from '@/lib/infinite-list-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { receivablesFilterQuery, type ReceivablesFilter } from '@/lib/receivables-filter'
@@ -27,16 +27,6 @@ export const receivablesKeys = {
     [...receivablesKeys.all, 'customers', filter, sort, digest ?? 'default'] as const,
   summary: (filter: ReceivablesFilter, digest: string | undefined) =>
     [...receivablesKeys.all, 'summary', filter, digest ?? 'default'] as const,
-}
-
-/**
- * Call after every payment, reversal and credit note (AUT-4203). The rows are `staleTime: 'static'`, so an
- * invalidation alone never reloads them: unmounted queries are dropped and mounted lists are read again.
- */
-export function refreshReceivables(client: QueryClient): void {
-  client.removeQueries({ queryKey: receivablesKeys.all, type: 'inactive' })
-  void client.invalidateQueries({ queryKey: receivablesKeys.all })
-  void refreshInfiniteLists(client, receivablesKeys.all)
 }
 
 function pageQuery(filter: ReceivablesFilter, sort: ReceivablesSort, cursor: string | undefined): string {
