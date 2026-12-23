@@ -41,6 +41,8 @@ async function open(page: Page, initial: ProposalFixture[], approveStatus = 200)
     pending = pending.filter((item) => !ids.includes(item.id))
     await route.fulfill(json({ results: ids.map((id) => ({ id, status: 'applied' })) }))
   })
+  // Strg+K loads workshop resources for its context actions.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ mechanics: [], bays: [] })))
   await openSupervision(page, () => pending)
   return { approvals, batches }
 }
