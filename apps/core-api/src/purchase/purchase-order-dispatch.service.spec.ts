@@ -68,28 +68,19 @@ function build(overrides: { order?: unknown } = {}) {
       .fn<(id: string) => Promise<unknown>>()
       .mockResolvedValue({ id: 'po-1', status: 'SENT' }),
   };
-  const page = {
-    route: jest.fn(),
-    setContent: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    pdf: jest
-      .fn<() => Promise<Uint8Array>>()
-      .mockResolvedValue(new Uint8Array([37, 80, 68, 70])),
-    close: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-  };
-  const browser = {
-    getBrowser: jest.fn(async () => ({ newPage: async () => page })),
-    withTimeout: jest.fn(<T>(p: Promise<T>) => p),
-  };
+  const render = jest
+    .fn<(input: unknown) => Promise<Buffer>>()
+    .mockResolvedValue(Buffer.from('%PDF'));
   const service = new PurchaseOrderDispatchService(
     prisma as never,
     { getTenantId: async () => 't1' } as never,
     { getSiteId: async () => 's1' } as never,
-    browser as never,
+    { render } as never,
     providers as never,
     audit as never,
     purchase as never,
   );
-  return { service, prisma, send, audit, purchase, page };
+  return { service, prisma, send, audit, purchase, render };
 }
 
 describe('PurchaseOrderDispatchService (AUT-1568)', () => {
@@ -99,17 +90,15 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
   });
 
   it('renders a tenant and site scoped PDF with vendor article numbers', async () => {
-    const { service, prisma, page } = build();
-    const setContent = page.setContent as unknown as jest.Mock;
+    const { service, prisma, render } = build();
     const result = await service.renderPdf('po-1');
     expect(result.filename).toBe('PO-2026-0006.pdf');
     expect(result.pdf.subarray(0, 4).toString()).toBe('%PDF');
     expect(result.data.lines[0].vendorArticleNo).toBe('OX-1');
     expect(result.data.deliveryDate).toEqual(new Date('2027-01-15T00:00:00Z'));
-    expect(setContent).toHaveBeenCalledWith(
-      expect.stringContaining('OX-1'),
-      expect.anything(),
-    );
+    const [[rendered]] = render.mock.calls;
+    expect(rendered).toEqual(expect.objectContaining({ tenantId: 't1' }));
+    expect(JSON.stringify(rendered)).toContain('OX-1');
     expect(prisma.purchaseOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'po-1', tenant_id: 't1', site_id: 's1' },
@@ -210,7 +199,7 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
       response: { code: 'PURCHASE_ORDER_NO_ITEMS' },
     });
     expect(empty.send).not.toHaveBeenCalled();
-    expect(empty.page.pdf).not.toHaveBeenCalled();
+    expect(empty.render).not.toHaveBeenCalled();
     expect(empty.purchase.markAsSent).not.toHaveBeenCalled();
   });
 
@@ -226,8 +215,19 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
       response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
     });
     expect(inactive.send).not.toHaveBeenCalled();
-    expect(inactive.page.pdf).not.toHaveBeenCalled();
+    expect(inactive.render).not.toHaveBeenCalled();
     expect(inactive.purchase.markAsSent).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 with a stable code when the renderer fails and sends nothing', async () => {
+    const { service, render, send, purchase } = build();
+    render.mockRejectedValueOnce(new Error('TIMEOUT'));
+    await expect(service.send('po-1', {})).rejects.toMatchObject({
+      status: 503,
+      response: { code: 'PURCHASE_ORDER_PDF_UNAVAILABLE' },
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(purchase.markAsSent).not.toHaveBeenCalled();
   });
 
   it('returns 404 for an order outside the tenant scope', async () => {

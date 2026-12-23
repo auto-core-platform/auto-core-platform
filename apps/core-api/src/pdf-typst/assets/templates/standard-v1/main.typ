@@ -18,7 +18,7 @@
 #let muted = rgb("#4b5563")
 
 // Lets very long unbroken tokens (part numbers, URLs) wrap inside their cell.
-#let wrappable(value) = value.replace(regex("[^\s\u{a0}]{28}"), m => m.text + "\u{200b}")
+#let wrappable(value) = value.replace(regex("[^\s\u{a0}]{40}"), m => m.text + "\u{200b}")
 #let lines(value) = value.split("\n").map(line => block(spacing: 4pt, width: 100%, wrappable(line))).join()
 #let to-align(value) = (left: left, center: center, right: right).at(value)
 #let checkbox(checked) = box(

@@ -14250,8 +14250,8 @@ export interface components {
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
         };
         InvoicePreviewDto: {
-            /** @description Customer document as HTML for a sandboxed frame. */
-            html: string;
+            /** @description Page images of the customer document as data URLs. */
+            pages: string[];
             /** @description True for a draft: watermarked, no number. */
             draft: boolean;
         };
@@ -14350,7 +14350,8 @@ export interface components {
             sample: "AT_STANDARD" | "DE_STANDARD";
         };
         DocumentBrandPreviewResponseDto: {
-            html: string;
+            /** @description Rendered sample pages as PNG data URLs. */
+            pages: string[];
             warnings: string[];
             themeHash: string;
         };
@@ -18587,8 +18588,8 @@ export interface components {
             total_gross: string;
         };
         WorkshopEstimatePreviewDto: {
-            /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
-            html: string;
+            /** @description PNG pages (data URLs) of the unsent draft with the draft watermark. */
+            pages: string[];
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];

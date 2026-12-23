@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,7 +88,7 @@ const fixtures = vi.hoisted(() => ({
     draftSourceAssetId: null as string | null,
     draftSourceAsset: null as DocumentBrandAsset | null,
   },
-  previewHtml: "<!doctype html><p>SAMPLE — NOT AN INVOICE</p>",
+  previewPages: ["data:image/png;base64,c2FtcGxl"],
   previewWarnings: [] as string[],
   profileError: null as unknown,
   assetStatus: {
@@ -170,7 +171,7 @@ vi.mock("@/api/document-branding", async (importOriginal) => {
       mutateAsync: vi.fn(),
       isPending: false,
       data: {
-        html: fixtures.previewHtml,
+        pages: fixtures.previewPages,
         warnings: fixtures.previewWarnings,
         themeHash: "a".repeat(64),
       },
@@ -293,9 +294,14 @@ describe("DocumentBrandingSettings", () => {
   it("renders the sample only in a sandboxed frame", () => {
     render(<DocumentBrandingSettings entity={entity} />);
 
-    const preview = screen.getByTitle(branding.preview.iframeTitle);
-    expect(preview.getAttribute("sandbox")).toBe("");
-    expect(preview.getAttribute("srcdoc")).toContain("SAMPLE — NOT AN INVOICE");
+    const preview = screen.getByRole("group", {
+      name: branding.preview.iframeTitle,
+    });
+    expect(
+      within(preview)
+        .getByRole("img")
+        .getAttribute("src"),
+    ).toBe(fixtures.previewPages[0]);
   });
 
   it("shows the bounded PNG logo upload control with a German hint", () => {

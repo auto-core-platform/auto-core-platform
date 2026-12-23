@@ -1,9 +1,5 @@
-import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import type { DisplayLanguage } from '@prisma/client';
-import {
-  createDocumentNumberFormatter,
-  type DocumentNumberFormatter,
-} from '../common/format/document-number-format.js';
+import { createDocumentNumberFormatter } from '../common/format/document-number-format.js';
 import {
   DEFAULT_DISPLAY_LANGUAGE,
   formatLocaleForDisplayLanguage,
@@ -22,6 +18,14 @@ import {
   type WorkshopPdfCopy,
 } from './workshop-pdf-copy.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
+import {
+  workshopCustomerCityLine,
+  workshopCustomerName,
+  workshopFuelText,
+  workshopLineQuantityText,
+  workshopOdometerText,
+  workshopVehicleHeading,
+} from './workshop-pdf.content.js';
 import {
   buildWorkshopCheckInSection,
   buildWorkshopCheckInSectionStyles,
@@ -103,24 +107,12 @@ export const buildWorkshopCustomerSection = (
   escape: EscapeHtml,
   copy: WorkshopPdfCopy,
 ): string => {
-  const personName = [customer?.first_name, customer?.last_name]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
-  const customerName =
-    customer?.type === 'COMPANY'
-      ? (customer.company_name ?? personName)
-      : personName;
-  const safeCustomerName = customerName.trim() || '—';
-
-  const cityLine = [customer?.address_zip, customer?.address_city]
-    .filter(Boolean)
-    .join(' ');
+  const cityLine = workshopCustomerCityLine(customer);
 
   return `
     <div class="section">
       <div class="section-title">${copy.customerSectionTitle}</div>
-      <div style="font-weight: 600;">${escape(safeCustomerName)}</div>
+      <div style="font-weight: 600;">${escape(workshopCustomerName(customer))}</div>
       ${cityLine ? `<div>${escape(cityLine)}</div>` : ''}
       ${customer?.phone ? `<div>${copy.phoneLabel}: ${escape(customer.phone)}</div>` : ''}
       ${customer?.email ? `<div>${copy.emailLabel}: ${escape(customer.email)}</div>` : ''}
@@ -135,28 +127,21 @@ export const buildWorkshopVehicleSection = (
   escape: EscapeHtml,
   copy: WorkshopPdfCopy,
 ): string => {
-  const makeModelYear = `${escape(vehicle?.make) || '—'} ${escape(vehicle?.model) || '—'} (${escape(knownVehicleYear(vehicle?.year)) || '—'})`;
-  const odometerDisplay =
-    odometer != null
-      ? `${escape(new Intl.NumberFormat('de-AT').format(odometer))} km`
-      : '—';
-  const fuelDisplay = fuelLevel != null ? `${escape(fuelLevel)}%` : '—';
-
   return `
     <div class="section">
       <div class="section-title">${copy.vehicleSectionTitle}</div>
-      <div style="font-weight: 600; font-size: 14px;">${makeModelYear}</div>
+      <div style="font-weight: 600; font-size: 14px;">${escape(workshopVehicleHeading(vehicle))}</div>
       ${vehicle?.vin ? `<div>${copy.vinLabel}: <span style="font-family: monospace;">${escape(vehicle.vin)}</span></div>` : ''}
       ${vehicle?.plate ? `<div>${copy.plateLabel}: <strong>${escape(vehicle.plate)}</strong></div>` : ''}
       
       <div class="vehicle-stats">
         <div class="stat-box">
           <div class="stat-label">${copy.odometerLabel}</div>
-          <div class="stat-value">${odometerDisplay}</div>
+          <div class="stat-value">${escape(workshopOdometerText(odometer))}</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">${copy.fuelLevelLabel}</div>
-          <div class="stat-value">${fuelDisplay}</div>
+          <div class="stat-value">${escape(workshopFuelText(fuelLevel))}</div>
         </div>
       </div>
     </div>
@@ -179,43 +164,6 @@ export const buildWorkshopReportedIssueSection = (
     </div>
   `;
 };
-
-function normalizeLineQuantity(
-  quantity:
-    | WorkshopOrderForPdf['tasks'][number]['line_items'][number]['quantity']
-    | null
-    | undefined,
-): string | number | null {
-  if (quantity === null || quantity === undefined) {
-    return null;
-  }
-  if (typeof quantity === 'number') {
-    return Number.isFinite(quantity) ? quantity : null;
-  }
-  const raw = (
-    typeof quantity === 'string' ? quantity : String(quantity)
-  ).trim();
-  const unquoted =
-    raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2
-      ? raw.slice(1, -1).trim()
-      : raw;
-  return unquoted === '' ? null : unquoted;
-}
-
-function formatLineQuantity(
-  quantity:
-    | WorkshopOrderForPdf['tasks'][number]['line_items'][number]['quantity']
-    | null
-    | undefined,
-  numbers: DocumentNumberFormatter,
-  escape: EscapeHtml,
-): string {
-  const normalized = normalizeLineQuantity(quantity);
-  if (normalized === null) {
-    return '—';
-  }
-  return escape(numbers.formatQuantity(normalized));
-}
 
 export const buildWorkshopTasksSection = (
   tasks: WorkshopOrderForPdf['tasks'],
@@ -262,7 +210,7 @@ export const buildWorkshopTasksSection = (
                   <td><span class="badge">${escape(copy.lineItemTypeLabels[line.type] ?? line.type) || '—'}</span></td>
                   <td>${escape(line.item_no) || '—'}</td>
                   <td>${escape(line.description) || '—'}</td>
-                  <td style="text-align: right">${formatLineQuantity(line.quantity, numbers, escape)}</td>
+                  <td style="text-align: right">${escape(workshopLineQuantityText(line.quantity, numbers))}</td>
                 </tr>
               `,
                 )

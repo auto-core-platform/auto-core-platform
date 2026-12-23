@@ -462,6 +462,7 @@ describe('CreditNotePdfService.requestGeneration', () => {
 
     expect(renderer.render).toHaveBeenNthCalledWith(
       1,
+      'tenant-1',
       expect.objectContaining({
         template_version: 'invoice-brand-v1',
         branding: expect.objectContaining({ profile_id: 'profile-le-a' }),
@@ -470,6 +471,7 @@ describe('CreditNotePdfService.requestGeneration', () => {
     );
     expect(renderer.render).toHaveBeenNthCalledWith(
       2,
+      'tenant-1',
       expect.objectContaining({
         template_version: 'invoice-brand-v1',
         branding: expect.objectContaining({ profile_id: 'profile-le-b' }),

@@ -53,7 +53,7 @@ function barcodeSvg(transferNumber: string): string {
   }
 }
 
-const formatDateTime = (date: Date, locale: DisplayLanguage): string =>
+export const formatDateTime = (date: Date, locale: DisplayLanguage): string =>
   new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',

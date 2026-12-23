@@ -36,7 +36,7 @@ export interface PurchaseOrderDocumentData {
   deliveryDate: Date | null;
 }
 
-const LABELS = {
+export const PURCHASE_ORDER_LABELS = {
   de: {
     title: 'Bestellung',
     date: 'Datum',
@@ -82,7 +82,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatDate(
+export function formatPurchaseOrderDate(
   date: Date,
   language: DisplayLanguage,
   timeZone = 'Europe/Vienna',
@@ -96,7 +96,7 @@ export function buildPurchaseOrderHtml(
   data: PurchaseOrderDocumentData,
   language: DisplayLanguage,
 ): string {
-  const t = LABELS[language];
+  const t = PURCHASE_ORDER_LABELS[language];
   const e = escapeHtml;
   const buyerLines = [
     data.buyer.street,
@@ -143,7 +143,7 @@ export function buildPurchaseOrderHtml(
   <header>
     <div><strong>${e(data.buyer.name)}</strong>${buyerLines}</div>
     <div><h1>${t.title} ${e(data.orderNumber)}</h1>
-      <div>${t.date}: ${e(formatDate(data.createdAt, language))}</div></div>
+      <div>${t.date}: ${e(formatPurchaseOrderDate(data.createdAt, language))}</div></div>
   </header>
   <div><strong>${t.vendor}</strong><div>${e(data.vendor.name)}</div>
     ${vendorAddressLines}
@@ -154,7 +154,7 @@ export function buildPurchaseOrderHtml(
     <th class="num">${t.qty}</th><th class="num">${t.unitPrice}</th><th class="num">${t.total}</th>
   </tr></thead><tbody>${rows}</tbody></table>
   <div class="sum">${t.sum}: ${e(data.total)}</div>
-  <div class="meta">${t.delivery}: ${e(data.deliveryDate ? formatDate(data.deliveryDate, language, 'UTC') : t.deliveryAsAgreed)}</div>
+  <div class="meta">${t.delivery}: ${e(data.deliveryDate ? formatPurchaseOrderDate(data.deliveryDate, language, 'UTC') : t.deliveryAsAgreed)}</div>
 </body></html>`;
 }
 

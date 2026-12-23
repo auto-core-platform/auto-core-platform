@@ -210,7 +210,7 @@ export class TyreReceiptService {
     let published = { key: '', sha256: '' };
     await renderAndUploadPdf({
       render: () =>
-        this.renderer.render(data, {
+        this.renderer.render(tenantId, data, {
           documentLocale: locale,
           branding,
           logoPng,

@@ -555,15 +555,16 @@ describe('invoice-pdf.helpers', () => {
       };
       const onRetry = jest.fn();
 
-      const result = await uploadInvoicePdf(
-        storage as unknown as PdfStorage,
-        renderer as unknown as InvoicePdfRenderer,
-        {} as any,
-        'k',
+      const result = await uploadInvoicePdf({
+        storage: storage as unknown as PdfStorage,
+        renderer: renderer as unknown as InvoicePdfRenderer,
+        tenantId: 'tenant-1',
+        snapshot: {} as any,
+        key: 'k',
         onRetry,
-      );
+      });
 
-      expect(renderer.render).toHaveBeenCalled();
+      expect(renderer.render).toHaveBeenCalledWith('tenant-1', {});
       expect(storage.uploadPdf).toHaveBeenCalledWith({
         key: 'k',
         body: Buffer.from('pdf-content'),

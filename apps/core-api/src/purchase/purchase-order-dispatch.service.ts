@@ -12,7 +12,6 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { AuditService } from '../audit/audit.service.js';
-import { PlaywrightBrowserService } from '../common/index.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
@@ -26,15 +25,13 @@ import type { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 import {
   buildPurchaseOrderEmail,
   buildPurchaseOrderDocumentData,
-  buildPurchaseOrderHtml,
   firstVendorArticleNumbers,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.layout.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
-import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
-
-const RENDER_TIMEOUT_MS = 15_000;
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
+import { buildPurchaseOrderDocument } from './purchase-order-document.document.js';
 
 /** Renders the purchase order PDF and sends it to the vendor (AUT-1568). Everything is tenant and site scoped. */
 @Injectable()
@@ -47,7 +44,7 @@ export class PurchaseOrderDispatchService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
-    private readonly browserService: PlaywrightBrowserService,
+    private readonly typst: TypstRenderer,
     private readonly providers: EmailProviderResolver,
     private readonly audit: AuditService,
     private readonly purchaseService: PurchaseService,
@@ -69,9 +66,7 @@ export class PurchaseOrderDispatchService {
     data: PurchaseOrderDocumentData,
     language: DisplayLanguage,
   ) {
-    const pdf = await this.renderHtmlToPdf(
-      buildPurchaseOrderHtml(data, language),
-    );
+    const pdf = await this.renderDocument(data, language);
     return { filename: `${data.orderNumber}.pdf`, pdf, data };
   }
 
@@ -222,36 +217,19 @@ export class PurchaseOrderDispatchService {
     );
   }
 
-  private async renderHtmlToPdf(html: string): Promise<Buffer> {
+  private async renderDocument(
+    data: PurchaseOrderDocumentData,
+    language: DisplayLanguage,
+  ): Promise<Buffer> {
     try {
+      const tenantId = await this.tenantContext.getTenantId();
       return await Sentry.startSpan(
         { name: 'Render purchase order PDF', op: 'pdf.render' },
-        async () => {
-          const browser = await this.browserService.getBrowser();
-          const page = await openGuardedPdfPage(browser);
-          try {
-            await page.setContent(html, { timeout: 10_000 });
-            const pdf = await this.browserService.withTimeout(
-              page.pdf({
-                format: 'A4',
-                margin: {
-                  top: '20mm',
-                  right: '16mm',
-                  bottom: '20mm',
-                  left: '16mm',
-                },
-                printBackground: true,
-              }),
-              RENDER_TIMEOUT_MS,
-              'Purchase order PDF render timed out after 15 seconds',
-            );
-            return Buffer.from(pdf);
-          } finally {
-            await page.close().catch((error: unknown) => {
-              this.logger.error(`Failed to close PDF page: ${String(error)}`);
-            });
-          }
-        },
+        () =>
+          this.typst.render({
+            tenantId,
+            ...buildPurchaseOrderDocument(tenantId, data, language),
+          }),
       );
     } catch (error) {
       this.logger.error(`Purchase order PDF render failed: ${String(error)}`);

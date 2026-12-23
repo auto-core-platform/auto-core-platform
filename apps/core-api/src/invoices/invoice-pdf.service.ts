@@ -324,7 +324,9 @@ export class InvoicePdfService {
       invoice,
       renderSnapshot,
     );
-    const pdf = await this.renderer.render(renderSnapshot, { logoPng });
+    const pdf = await this.renderer.render(tenantId, renderSnapshot, {
+      logoPng,
+    });
 
     const archive = await helpers.adoptOrPublishImmutablePdf(
       this.storage,

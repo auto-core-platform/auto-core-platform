@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
 import { toRenderableInvoiceSnapshot } from '../src/invoices/invoice-snapshot-render.adapter.js';
 import { McpInvoiceReadService } from '../src/mcp/mcp-invoice-read.service.js';
@@ -31,15 +32,14 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
   let authToken: string;
   let customerId: string;
   let idCounter = 0;
-  const browserService = new PlaywrightBrowserService();
 
   beforeAll(async () => {
+    installTypst();
     ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
       await createWorkshopInvoicingSuite());
   });
 
   afterAll(async () => {
-    await browserService.onModuleDestroy();
     await disposeWorkshopInvoicingSuite({ app, basePrisma, prisma, tenantId });
   });
 
@@ -147,18 +147,14 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     values.every((value, index) => value >= 0 && (index === 0 || value > values[index - 1]));
 
   async function renderPdfText(snapshot: unknown): Promise<string> {
-    const browser = await browserService.getBrowser();
-    const renderer = new InvoicePdfRenderer({
-      getBrowser: async () => browser,
-      withTimeout: <T>(promise: Promise<T>) => promise,
-    } as never);
+    const renderer = new InvoicePdfRenderer(new TypstRenderer());
     const renderable = toRenderableInvoiceSnapshot(
       snapshot,
       'RE-TEST',
       'invoice-id',
     );
     if (!renderable) throw new Error('Expected a renderable invoice snapshot.');
-    return (await readPdfText(await renderer.render(renderable))).text;
+    return (await readPdfText(await renderer.render(tenantId, renderable))).text;
   }
 
   async function mcpLineDescriptions(invoiceId: string): Promise<string[]> {

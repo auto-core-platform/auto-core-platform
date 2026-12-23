@@ -173,7 +173,7 @@ export class WarrantyClaimPdfService {
         try {
           const content = await this.buildPdfContent(orderId, claimId);
           const upload = await renderAndUploadPdf({
-            render: () => this.renderer.render(content),
+            render: () => this.renderer.render(tenantId, content),
             upload: (pdf) =>
               this.storage.uploadPdf({
                 key,

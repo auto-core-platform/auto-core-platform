@@ -45218,9 +45218,12 @@
       "InvoicePreviewDto": {
         "type": "object",
         "properties": {
-          "html": {
-            "type": "string",
-            "description": "Customer document as HTML for a sandboxed frame."
+          "pages": {
+            "description": "Page images of the customer document as data URLs.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "draft": {
             "type": "boolean",
@@ -45228,7 +45231,7 @@
           }
         },
         "required": [
-          "html",
+          "pages",
           "draft"
         ]
       },
@@ -45592,8 +45595,12 @@
       "DocumentBrandPreviewResponseDto": {
         "type": "object",
         "properties": {
-          "html": {
-            "type": "string"
+          "pages": {
+            "description": "Rendered sample pages as PNG data URLs.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "warnings": {
             "type": "array",
@@ -45607,7 +45614,7 @@
           }
         },
         "required": [
-          "html",
+          "pages",
           "warnings",
           "themeHash"
         ]
@@ -59760,13 +59767,16 @@
       "WorkshopEstimatePreviewDto": {
         "type": "object",
         "properties": {
-          "html": {
-            "type": "string",
-            "description": "Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame."
+          "pages": {
+            "description": "PNG pages (data URLs) of the unsent draft with the draft watermark.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "html"
+          "pages"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {

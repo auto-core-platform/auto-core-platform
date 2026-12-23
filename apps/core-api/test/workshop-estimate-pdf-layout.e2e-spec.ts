@@ -1,15 +1,17 @@
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';
-import type { Browser } from 'playwright';
-import { escapeHtml } from '../src/common/pdf/pdf-layout.js';
-import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
-import { buildWorkshopEstimateHtmlDocument } from '../src/workshop/workshop-estimate-pdf.layout.js';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {
+  inspectPdf,
+  installTypst,
+} from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
+import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { buildEstimateSnapshot } from '../src/workshop/workshop-estimate.spec.support.js';
 
-/** A4 (210 mm) minus the 2 x 16 mm page margins the renderer uses, in CSS px (96 dpi). */
-const A4_CONTENT_WIDTH_PX = Math.round(((210 - 32) / 25.4) * 96);
-const TOLERANCE_PX = 1;
-/** Index of the Menge column in both layouts (Nr., Bezeichnung, Menge, ...). */
-const QUANTITY_COLUMN = 2;
+/** A4 width in points and the two 16 mm page margins of the letterhead template. */
+const A4_WIDTH_PT = 595.28;
+const MARGIN_PT = (16 / 25.4) * 72;
+const TOLERANCE_PT = 2.5;
 const LONG_DESCRIPTION = `Hauptuntersuchung mit Abgasuntersuchung ${'und zusätzliche Prüfung der Bremsanlage '.repeat(4)}`;
 
 const COMPANY = {
@@ -54,122 +56,122 @@ const LINES = [
   line(5, WorkshopLineItemType.PART, '1.333', LONG_DESCRIPTION),
 ];
 
-type Box = { left: number; right: number; textRight: number };
-type Measured = {
-  headers: Box[];
-  rows: Array<{
-    cells: Box[];
-    classes: string[];
-    overflow: boolean[];
-    height: number;
-  }>;
-};
+type Run = { text: string; x: number; y: number; right: number };
 
-describe('workshop estimate PDF items table at A4 width (rendered)', () => {
-  const service = new PlaywrightBrowserService();
-  let browser: Browser;
-
-  beforeAll(async () => {
-    browser = await service.getBrowser();
-  });
-
-  afterAll(async () => {
-    await service.onModuleDestroy();
-  });
-
-  async function measure(customer?: typeof COMPANY): Promise<Measured> {
-    const snapshot = buildEstimateSnapshot({
-      lines: LINES,
-      ...(customer ? { customer } : {}),
+/** Positioned text of the first page. */
+async function textRuns(pdf: Buffer): Promise<Run[]> {
+  const task = getDocument({ data: Uint8Array.from(pdf), verbosity: 0 });
+  const document = await task.promise;
+  try {
+    const content = await (await document.getPage(1)).getTextContent();
+    return content.items.flatMap((item) => {
+      if (!('str' in item) || !item.str.trim()) return [];
+      const [, , , , x = 0, y = 0] = item.transform as number[];
+      return [{ text: item.str.trim(), x, y, right: x + item.width }];
     });
-    const html = buildWorkshopEstimateHtmlDocument(snapshot, '', escapeHtml);
-    const page = await browser.newPage({
-      viewport: { width: A4_CONTENT_WIDTH_PX, height: 1200 },
-    });
-    try {
-      await page.setContent(html);
-      return await page.evaluate(() => {
-        type Box = { left: number; right: number; textRight: number };
-        const box = (el: Element): Box => {
-          const r = el.getBoundingClientRect();
-          // Right edge of the printed text, i.e. what text-align decides (not the cell box).
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return { left: r.left, right: r.right, textRight: range.getBoundingClientRect().right };
-        };
-        const table = document.querySelector('table.items');
-        if (!table) throw new Error('items table missing');
-        return {
-          headers: [...table.querySelectorAll('thead th')].map(box),
-          rows: [...table.querySelectorAll('tbody tr')].map((tr) => {
-            const cells = [...tr.querySelectorAll('td')];
-            return {
-              cells: cells.map(box),
-              classes: cells.map((c) => c.className),
-              overflow: cells.map((c) => c.scrollWidth > c.clientWidth),
-              height: tr.getBoundingClientRect().height,
-            };
-          }),
-        };
-      });
-    } finally {
-      await page.close();
-    }
+  } finally {
+    await task.destroy();
   }
+}
 
-  const CASES = [
-    ['gross (private customer, 5 columns)', undefined],
-    ['net (company customer, 6 columns)', COMPANY],
-  ] as const;
+const CASES = [
+  [
+    'gross (private customer)',
+    undefined,
+    ['Menge', 'USt', 'Betrag brutto'],
+    ['2', '20 %', '1.481,47'],
+  ],
+  [
+    'net (company customer)',
+    COMPANY,
+    ['Menge', 'Einzelpreis netto', 'USt', 'Betrag netto'],
+    ['2', '90,00', '20 %', '1.234,56'],
+  ],
+] as const;
 
-  it('right-aligns header and values of every number column', async () => {
-    for (const [, customer] of CASES) {
-      const { headers, rows } = await measure(customer);
-      expect(rows).toHaveLength(LINES.length);
-      for (const row of rows) {
-        expect(row.cells).toHaveLength(headers.length);
-        headers.forEach((header, column) => {
-          const cell = row.cells[column];
-          if (!cell) throw new Error(`cell ${column} missing`);
-          if (column >= QUANTITY_COLUMN) {
-            expect(row.classes[column]).toBe('num');
-            expect(
-              Math.abs(cell.textRight - header.textRight),
-            ).toBeLessThanOrEqual(TOLERANCE_PX);
-          }
-        });
-      }
-    }
-  });
+describe('workshop estimate PDF items table (rendered)', () => {
+  let renderer: WorkshopEstimatePdfRenderer;
 
-  it('keeps every value, also with a wrapping description, inside its own column', async () => {
-    for (const [, customer] of CASES) {
-      const { headers, rows } = await measure(customer);
-      for (const row of rows) {
-        headers.forEach((header, column) => {
-          const cell = row.cells[column];
-          if (!cell) throw new Error(`cell ${column} missing`);
-          expect(cell.left).toBeGreaterThanOrEqual(header.left - TOLERANCE_PX);
-          expect(cell.right).toBeLessThanOrEqual(header.right + TOLERANCE_PX);
-          expect(row.overflow[column]).toBe(false);
-        });
-      }
-      const [short, wrapped] = rows;
-      expect(wrapped?.height ?? 0).toBeGreaterThan((short?.height ?? 0) * 1.5);
-    }
-  });
+  beforeAll(() => {
+    installTypst();
+    renderer = new WorkshopEstimatePdfRenderer(new TypstRenderer());
+  }, 180_000);
 
-  it('lets no two columns overlap and stays within the A4 content width', async () => {
-    for (const [, customer] of CASES) {
-      const { headers } = await measure(customer);
-      headers.slice(1).forEach((header, i) => {
-        const previous = headers[i];
-        if (!previous) throw new Error('header missing');
-        expect(header.left).toBeGreaterThanOrEqual(previous.right - TOLERANCE_PX);
+  const runsFor = async (customer?: typeof COMPANY) =>
+    textRuns(
+      await renderer.render({
+        tenantId: 'tenant-a',
+        snapshot: buildEstimateSnapshot({
+          lines: LINES,
+          ...(customer ? { customer } : {}),
+        }),
+      }),
+    );
+
+  it.each(CASES)(
+    'keeps the %s columns right-aligned, apart and inside the page',
+    async (_name, customer, headers) => {
+      const runs = await runsFor(customer);
+      const headerRuns = headers.map((header) => {
+        const run = runs.find((candidate) => candidate.text === header);
+        if (!run) throw new Error(`header ${header} missing`);
+        return run;
       });
-      expect(headers[headers.length - 1]?.right).toBeLessThanOrEqual(
-        A4_CONTENT_WIDTH_PX + TOLERANCE_PX,
-      );
+      const firstRow = runs.find((run) => run.text.startsWith('ITEM-1'));
+      if (!firstRow) throw new Error('first row missing');
+      const [headerY] = headerRuns.map((run) => run.y);
+
+      headerRuns.forEach((header, index) => {
+        // Every figure printed below this header ends where the header ends.
+        const column = runs.filter(
+          (run) =>
+            run.y < (headerY ?? 0) &&
+            Math.abs(run.right - header.right) <= TOLERANCE_PT,
+        );
+        expect(column.length).toBeGreaterThanOrEqual(LINES.length);
+        const previous = headerRuns[index - 1];
+        if (previous) expect(header.x).toBeGreaterThan(previous.right);
+      });
+      for (const run of runs) {
+        expect(run.right).toBeLessThanOrEqual(
+          A4_WIDTH_PT - MARGIN_PT + TOLERANCE_PT,
+        );
+      }
+    },
+  );
+
+  it('keeps a long quantity with its unit on one line', async () => {
+    const runs = await runsFor();
+
+    expect(runs.map((run) => run.text.replace(/\s/g, ' '))).toContain(
+      '12,345 Std.',
+    );
+  });
+
+  it('wraps a long description inside its column', async () => {
+    const runs = await runsFor();
+    const quantity = runs.find((run) => run.text === 'Menge');
+    const wrapped = runs.filter((run) => run.text.includes('Bremsanlage'));
+
+    expect(wrapped.length).toBeGreaterThan(2);
+    for (const run of wrapped) {
+      expect(run.right).toBeLessThan(quantity?.x ?? 0);
     }
+  });
+
+  it('continues a long estimate on further pages under a repeated table header', async () => {
+    const lines = Array.from({ length: 60 }, (_, index) =>
+      line(index + 1, WorkshopLineItemType.PART, '1', `Teil ${index + 1}`),
+    );
+    const pdf = await renderer.render({
+      tenantId: 'tenant-a',
+      snapshot: buildEstimateSnapshot({ lines }),
+    });
+
+    const { pages } = await inspectPdf(pdf);
+
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[1]?.text).toContain('Menge');
+    expect(pages.map((page) => page.text).join(' ')).toContain('ITEM-60');
   });
 });

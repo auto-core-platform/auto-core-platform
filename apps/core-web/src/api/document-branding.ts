@@ -238,7 +238,7 @@ export function usePreviewDocumentBranding() {
         await throwHttpError(response, "Failed to create preview");
       }
       return response.json() as Promise<{
-        html: string;
+        pages: string[];
         warnings: string[];
         themeHash: string;
       }>;

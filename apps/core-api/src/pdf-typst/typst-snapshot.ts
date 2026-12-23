@@ -90,7 +90,9 @@ const blockSchema: z.ZodType<TypstBlock> = z.lazy(() =>
     z.strictObject({
       type: z.literal('barcode'),
       value: text(80),
-      bars: z.array(z.tuple([z.number().min(0), z.number().positive()])).max(2000),
+      bars: z
+        .array(z.tuple([z.number().min(0), z.number().positive()]))
+        .max(2000),
       modules: z.number().positive().max(4000),
       width_mm: millimetres,
       align,

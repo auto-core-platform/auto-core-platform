@@ -370,6 +370,7 @@ export class WorkshopPdfService {
       let renderedPdf: Buffer | null = null;
       const upload = await this.uploadRenderedPdf(
         order,
+        tenantId,
         key,
         documentLocale,
         renderMode,
@@ -438,6 +439,7 @@ export class WorkshopPdfService {
 
   private async uploadRenderedPdf(
     order: WorkshopOrderForPdf,
+    tenantId: string,
     key: string,
     documentLocale: DisplayLanguage,
     renderMode: PdfRenderMode,
@@ -448,6 +450,7 @@ export class WorkshopPdfService {
     return renderAndUploadPdf({
       render: () =>
         this.renderer.render(order, {
+          tenantId,
           documentLocale,
           renderMode,
           ...(branding ? { branding } : {}),

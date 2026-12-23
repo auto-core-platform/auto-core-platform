@@ -2,9 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class InvoicePreviewDto {
   @ApiProperty({
-    description: 'Customer document as HTML for a sandboxed frame.',
+    type: [String],
+    description: 'Page images of the customer document as data URLs.',
   })
-  html!: string;
+  pages!: string[];
 
   @ApiProperty({ description: 'True for a draft: watermarked, no number.' })
   draft!: boolean;

@@ -3,6 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
+import { previewPage } from './utils/preview-page'
 import { openPalette } from './utils/palette'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
@@ -30,11 +33,11 @@ const baseInvoice = {
 const draft = { ...baseInvoice, status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-2551' }
 const issued = { ...baseInvoice, status: 'ISSUED', invoice_number: 'RE-2026-2551' }
 
-function previewHtml(body: string, watermark?: string) {
-  return `<html><body style="font-family:sans-serif"><h1>${body}</h1><p>${REMARK}</p>${
-    watermark ? `<div style="position:fixed;top:40%;font-size:64px;opacity:.3">${watermark}</div>` : ''
-  }</body></html>`
-}
+const pageAlt = (sales: typeof deSales, common: typeof deCommon, page: number) =>
+  common.pdfPreview.pageAlt
+    .replace('{{title}}', sales.invoices.detail.previewTitle)
+    .replace('{{page}}', String(page))
+    .replace('{{total}}', '1')
 
 async function mockJson(page: Page, path: string, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
@@ -46,13 +49,8 @@ async function open(page: Page, locale: 'de' | 'en', invoice: typeof draft | typ
   const problems = collectFlowErrors(page)
   await page.addInitScript(
     ([key, lang, r]) => {
-      // Also runs inside the sandboxed preview frame, where storage is not available.
-      try {
-        localStorage.setItem(key, lang)
-        localStorage.setItem('e2e-active-role', r)
-      } catch {
-        // sandboxed frame
-      }
+      localStorage.setItem(key, lang)
+      localStorage.setItem('e2e-active-role', r)
     },
     [UI_LANGUAGE_STORAGE_KEY, locale, role],
   )
@@ -79,7 +77,7 @@ for (const width of [1280, 375] as const) {
     const previews: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) => {
       previews.push(route.request().url())
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, html: previewHtml('Rechnung', 'ENTWURF') }) })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, pages: [previewPage(['Rechnung', REMARK], 'ENTWURF')] }) })
     })
     const problems = await open(page, 'de', draft)
 
@@ -92,10 +90,12 @@ for (const width of [1280, 375] as const) {
     }
     await button.click()
 
-    const frame = page.frameLocator('[data-testid="invoice-preview-frame"]')
-    await expect(frame.getByText('ENTWURF')).toBeVisible()
-    await expect(frame.getByText(REMARK)).toBeVisible()
-    await expect(frame.locator('body')).not.toContainText(INTERNAL_MARKER)
+    const sheet = page.getByTestId('invoice-preview-frame').getByRole('img', { name: pageAlt(deSales, deCommon, 1) })
+    await expect(sheet).toBeVisible()
+    const source = decodeURIComponent((await sheet.getAttribute('src'))!)
+    expect(source).toContain('ENTWURF')
+    expect(source).toContain(REMARK)
+    expect(source).not.toContain(INTERNAL_MARKER)
     expect(previews).toHaveLength(1)
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-preview-draft-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -104,21 +104,23 @@ for (const width of [1280, 375] as const) {
 
 test('WHEN an issued invoice is opened THEN "Vorschau" shows the issued document without watermark and the PDF download stays', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: false, html: previewHtml('RE-2026-2551') }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: false, pages: [previewPage(['RE-2026-2551', REMARK])] }) }),
   )
   await open(page, 'de', issued)
 
   await expect(page.getByRole('button', { name: deSales.invoices.detail.downloadPdf })).toBeVisible()
   await page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true }).click()
-  const frame = page.frameLocator('[data-testid="invoice-preview-frame"]')
-  await expect(frame.getByRole('heading', { name: 'RE-2026-2551' })).toBeVisible()
-  await expect(frame.getByText('ENTWURF')).toHaveCount(0)
+  const sheet = page.getByTestId('invoice-preview-frame').getByRole('img', { name: pageAlt(deSales, deCommon, 1) })
+  await expect(sheet).toBeVisible()
+  const source = decodeURIComponent((await sheet.getAttribute('src'))!)
+  expect(source).toContain('RE-2026-2551')
+  expect(source).not.toContain('ENTWURF')
   await testInfo.attach('invoice-preview-issued-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the language is EN THEN the action is "Preview"', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, html: previewHtml('Invoice', 'DRAFT') }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, pages: [previewPage(['Invoice', REMARK], 'DRAFT')] }) }),
   )
   await open(page, 'en', draft)
 
@@ -127,13 +129,13 @@ test('WHEN the language is EN THEN the action is "Preview"', async ({ page }, te
   expect(enSales.invoices.detail.preview).toBe('Preview')
   await button.click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: enSales.invoices.detail.previewTitle })).toBeVisible()
-  await expect(page.frameLocator('[data-testid="invoice-preview-frame"]').getByText('DRAFT')).toBeVisible()
+  await expect(page.getByTestId('invoice-preview-frame').getByRole('img', { name: pageAlt(enSales, enCommon, 1) })).toBeVisible()
   await testInfo.attach('invoice-preview-draft-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN Strg+K is opened on a draft THEN "Vorschau" is offered and opens the preview', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, html: previewHtml('Rechnung', 'ENTWURF') }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ draft: true, pages: [previewPage(['Rechnung', REMARK], 'ENTWURF')] }) }),
   )
   await open(page, 'de', draft)
   await expect(page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true })).toBeVisible()

@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingService } from './document-branding.service.js';
 import { DocumentBrandingConfirmationService } from './document-branding-confirmation.service.js';
 import { DocumentBrandingDraftService } from './document-branding-draft.service.js';
+import { installTypst } from '../pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { DocumentBrandingProfilePreviewService } from './document-branding-profile-preview.service.js';
 import { DocumentBrandingProfileStore } from './document-branding-profile-store.service.js';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from './theme-v1.js';
@@ -49,6 +51,8 @@ describe('DocumentBrandingService', () => {
   let tx: Record<string, any>;
   let prisma: Record<string, any>;
   let service: DocumentBrandingService;
+
+  beforeAll(() => installTypst(), 180_000);
 
   beforeEach(() => {
     previewCount.mockResolvedValue(0);
@@ -101,6 +105,7 @@ describe('DocumentBrandingService', () => {
         prismaService,
         tenantContext,
         profiles,
+        new TypstRenderer(),
       ),
     );
   });
@@ -262,7 +267,7 @@ describe('DocumentBrandingService', () => {
         'AT_STANDARD',
       ),
     ).resolves.toMatchObject({
-      html: expect.stringContaining('SAMPLE — NOT AN INVOICE'),
+      pages: [expect.stringMatching(/^data:image\/png;base64,/)],
     });
     expect(tx.documentBrandQuotaEvent.create).toHaveBeenCalledWith({
       data: { tenant_id: tenantId, user_id: 'user-1', action: 'PREVIEW' },

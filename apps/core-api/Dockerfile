@@ -7,7 +7,7 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 WORKDIR /usr/src/app
 
-# Pinned Typst binary (SHA-256 verified) and its sandbox launcher for the worker (ADR-0055).
+# Pinned Typst binary (SHA-256 verified) and its sandbox launcher (ADR-0055).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev xz-utils \
     && rm -rf /var/lib/apt/lists/*
@@ -95,6 +95,10 @@ WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+ENV TYPST_HOME=/opt/typst
+
+# Previews, purchase orders, stock documents and reports render in the API process (ADR-0055).
+COPY --from=builder /opt/typst /opt/typst
 
 COPY --from=prod-deps /usr/src/app ./
 

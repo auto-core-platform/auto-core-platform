@@ -108,7 +108,7 @@ export class WeeklyReportPdfService {
       },
     });
 
-    const pdfBuffer = await this.renderer.render(reportData);
+    const pdfBuffer = await this.renderer.render(tenantId, reportData);
     const sha256 = createHash('sha256').update(pdfBuffer).digest('hex');
     const page_count = countPdfPages(pdfBuffer);
     const objectId = randomUUID();

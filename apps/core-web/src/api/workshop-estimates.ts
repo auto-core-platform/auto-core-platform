@@ -81,7 +81,7 @@ export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
 }
 
-/** The unsent draft as the customer will see it: watermarked HTML for a sandboxed frame. Nothing is stored. */
+/** The unsent draft as the customer will see it: watermarked page images. Nothing is stored. */
 export async function fetchWorkshopEstimatePreview(versionId: string): Promise<WorkshopEstimatePreview> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
   return readJson<WorkshopEstimatePreview>(response, 'Vorschau konnte nicht erstellt werden.')

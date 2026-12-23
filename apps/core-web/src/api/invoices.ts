@@ -229,11 +229,11 @@ export async function generateAndDownloadInvoicePdf(
 
 
 export interface InvoicePreview {
-  html: string
+  pages: string[]
   draft: boolean
 }
 
-/** The customer document as HTML for a sandboxed frame. A draft is watermarked; nothing is stored. */
+/** The customer document as rendered page images. A draft is watermarked; nothing is stored. */
 export async function fetchInvoicePreview(invoiceId: string): Promise<InvoicePreview> {
   const response = await fetchWithAuth(`${INVOICES_API}/${invoiceId}/preview`)
   if (!response.ok) {

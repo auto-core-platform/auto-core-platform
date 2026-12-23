@@ -199,8 +199,11 @@ export class DocumentBrandProfileResponseDto {
 }
 
 export class DocumentBrandPreviewResponseDto {
-  @ApiProperty({ type: String })
-  html!: string;
+  @ApiProperty({
+    type: [String],
+    description: 'Rendered sample pages as PNG data URLs.',
+  })
+  pages!: string[];
 
   @ApiProperty({ type: [String] })
   warnings!: string[];

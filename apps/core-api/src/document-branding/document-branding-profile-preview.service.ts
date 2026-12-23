@@ -6,6 +6,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { toPreviewPages } from '../pdf-typst/typst-preview.js';
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
@@ -29,6 +31,7 @@ export class DocumentBrandingProfilePreviewService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly profiles: DocumentBrandingProfileStore,
+    private readonly renderer: TypstRenderer,
     @Optional() private readonly assetStorage?: DocumentBrandingAssetStorage,
   ) {}
 
@@ -50,20 +53,24 @@ export class DocumentBrandingProfilePreviewService {
       legalEntityId,
       validatedTheme.logoAssetId,
     );
-    const logoDataUri = validatedTheme.logoAssetId
-      ? await this.readLogoDataUri(
+    const logoPng = validatedTheme.logoAssetId
+      ? await this.readLogo(
           tenantId,
           legalEntityId,
           validatedTheme.logoAssetId,
         )
       : undefined;
-    const preview = createDocumentBrandPreview(
+    const { document, warnings, themeHash } = createDocumentBrandPreview(
       validatedTheme,
       sample,
-      logoDataUri,
+      tenantId,
+      logoPng,
     );
-    assertPreviewResponseWithinLimit(preview.html);
-    return preview;
+    const pages = toPreviewPages(
+      await this.renderer.renderPages({ tenantId, ...document }),
+    );
+    assertPreviewResponseWithinLimit(pages);
+    return { pages, warnings, themeHash };
   }
 
   private async consumePreviewQuota(tenantId: string, userId: string) {
@@ -118,7 +125,7 @@ export class DocumentBrandingProfilePreviewService {
     });
   }
 
-  private async readLogoDataUri(
+  private async readLogo(
     tenantId: string,
     legalEntityId: string,
     logoAssetId: string,
@@ -148,12 +155,11 @@ export class DocumentBrandingProfilePreviewService {
         message: 'The selected logo is not available for preview.',
       });
     }
-    const bytes = await this.assetStorage.readGeneration(
+    return this.assetStorage.readGeneration(
       logo.bucket,
       logo.object_key,
       logo.object_generation,
     );
-    return `data:image/png;base64,${bytes.toString('base64')}`;
   }
 }
 
@@ -172,8 +178,9 @@ function assertPreviewRequestWithinLimit(
   }
 }
 
-function assertPreviewResponseWithinLimit(html: string) {
-  if (Buffer.byteLength(html, 'utf8') > MAX_PREVIEW_RESPONSE_BYTES) {
+function assertPreviewResponseWithinLimit(pages: string[]) {
+  const bytes = pages.reduce((sum, page) => sum + page.length, 0);
+  if (bytes > MAX_PREVIEW_RESPONSE_BYTES) {
     throw new UnprocessableEntityException({
       code: 'BRAND_PREVIEW_TOO_LARGE',
       message: 'The generated preview exceeds its size limit.',

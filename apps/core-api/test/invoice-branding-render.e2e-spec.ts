@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
 import { toRenderableCreditNoteSnapshot } from '../src/credit-notes/credit-note-snapshot-render.adapter.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
 import type { InvoiceSnapshot } from '../src/invoices/invoice-snapshot.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
 import {
   createDocumentBrandingVisualFixtures,
   createTransparentLogoPng,
@@ -25,10 +26,20 @@ const MARGIN_SCHEME_DE_NOTE =
 const MARGIN_SCHEME_AT_NOTE =
   'Differenzbesteuerung gemäß § 24 UStG 1994 (Gebrauchtgegenstände).';
 const LONG_HEADER_VISIBLE_PREFIX = 'Workshop & North Worksh';
-const LONG_FOOTER_TEXT = `Keine Veränderung der Rechnungsdaten. ${'Werkstatt Service '.repeat(12)}`;
+// Exactly the longest decorative text the branding settings accept.
+const LONG_FOOTER_TEXT =
+  `Keine Veränderung der Rechnungsdaten. ${'Werkstatt Service '.repeat(12)}`.slice(
+    0,
+    120,
+  );
 const LONG_FOOTER_VISIBLE_PREFIX = 'Keine Veränderung der Rechnungsdaten. Werkstatt';
 const RENDERER_VERSION = 'invoice-brand-v1';
 const FONT_ID = 'acp-sans-v1';
+const TENANT_ID = 'tenant-visual';
+const TYPST_PIN_PATH = new URL(
+  '../src/pdf-typst/assets/typst-pin.json',
+  import.meta.url,
+);
 const FONT_MANIFEST_PATH = new URL(
   '../src/document-branding/assets/font-manifest.json',
   import.meta.url,
@@ -68,7 +79,7 @@ type VisualArtifactManifest = {
   renderer_version: typeof RENDERER_VERSION;
   font_id: typeof FONT_ID;
   font_manifest_sha256: string;
-  chromium_version: string;
+  typst_version: string;
   generated_at_utc: string;
   approvals: {
     status: 'PENDING';
@@ -261,15 +272,13 @@ function createCreditNoteRenderable(fixture: VisualFixture): InvoiceSnapshot {
 }
 
 describe('branded invoice render fixtures (e2e)', () => {
-  let browserService: PlaywrightBrowserService;
   let renderer: InvoicePdfRenderer;
   let artifactDirectory: string;
   let cleanupArtifactDirectory: boolean;
-  let externalRequests: string[];
   let manifest: VisualArtifactManifest;
 
   beforeAll(async () => {
-    browserService = new PlaywrightBrowserService();
+    installTypst();
     const configuredArtifactDirectory = process.env.DOCUMENT_BRANDING_VISUAL_ARTIFACT_DIR;
     if (configuredArtifactDirectory) {
       artifactDirectory = configuredArtifactDirectory;
@@ -280,14 +289,15 @@ describe('branded invoice render fixtures (e2e)', () => {
       cleanupArtifactDirectory = true;
     }
 
-    externalRequests = [];
-    const browser = await browserService.getBrowser();
+    const typstPin = JSON.parse(await readFile(TYPST_PIN_PATH, 'utf8')) as {
+      version: string;
+    };
     const fontManifest = await readFile(FONT_MANIFEST_PATH);
     manifest = {
       renderer_version: RENDERER_VERSION,
       font_id: FONT_ID,
       font_manifest_sha256: createHash('sha256').update(fontManifest).digest('hex'),
-      chromium_version: browser.version(),
+      typst_version: typstPin.version,
       generated_at_utc: new Date().toISOString(),
       approvals: {
         status: 'PENDING',
@@ -302,32 +312,16 @@ describe('branded invoice render fixtures (e2e)', () => {
       `${JSON.stringify(manifest, null, 2)}\n`,
     );
 
-    const observedBrowser = {
-      newPage: async () => {
-        const page = await browser.newPage();
-        page.on('request', (request) => {
-          if (/^https?:\/\//.test(request.url())) {
-            externalRequests.push(request.url());
-          }
-        });
-        return page;
-      },
-    };
-    renderer = new InvoicePdfRenderer({
-      getBrowser: async () => observedBrowser,
-      withTimeout: <T>(promise: Promise<T>) => promise,
-    } as never);
-  });
+    renderer = new InvoicePdfRenderer(new TypstRenderer());
+  }, 180_000);
 
   afterAll(async () => {
-    await browserService.onModuleDestroy();
     if (cleanupArtifactDirectory && artifactDirectory) {
       await rm(artifactDirectory, { recursive: true, force: true });
     }
   });
 
-  it('branded rendering never requests external resources', async () => {
-    externalRequests.length = 0;
+  it('prints a URL in decorative text literally instead of fetching it', async () => {
     const fixture = FIXTURES.find((candidate) => candidate.branded);
     if (!fixture) throw new Error('Expected at least one branded visual fixture.');
     const snapshot = createSnapshot(fixture);
@@ -339,13 +333,18 @@ describe('branded invoice render fixtures (e2e)', () => {
       snapshot.branding.logo.sha256 = createHash('sha256').update(logoPng).digest('hex');
     }
 
-    await renderer.render(snapshot, logoPng ? { logoPng } : undefined);
+    const pdf = await renderer.render(
+      TENANT_ID,
+      snapshot,
+      logoPng ? { logoPng } : undefined,
+    );
 
-    expect(externalRequests).toEqual([]);
+    expect(normalizePdfText((await readPdfText(pdf)).text)).toContain(
+      'https://attacker.example/logo.png',
+    );
   });
 
   it.each(FIXTURES)('$id preserves protected content and exact totals', async (fixture) => {
-    externalRequests.length = 0;
     const snapshot =
       fixture.documentKind === 'CREDIT_NOTE'
         ? createCreditNoteRenderable(fixture)
@@ -357,7 +356,11 @@ describe('branded invoice render fixtures (e2e)', () => {
       snapshot.branding.logo.sha256 = createHash('sha256').update(logoPng).digest('hex');
     }
 
-    const pdfBytes = await renderer.render(snapshot, logoPng ? { logoPng } : undefined);
+    const pdfBytes = await renderer.render(
+      TENANT_ID,
+      snapshot,
+      logoPng ? { logoPng } : undefined,
+    );
     const documentNumber = documentNumberFor(fixture);
     const artifactPath = join(artifactDirectory, `${fixture.id}.pdf`);
     await writeFile(artifactPath, pdfBytes);
@@ -434,11 +437,10 @@ describe('branded invoice render fixtures (e2e)', () => {
     }
 
     if (fixture.itemCount === LONG_INVOICE_ITEM_COUNT) {
-      expect(pageCount).toBeGreaterThanOrEqual(10);
+      expect(pageCount).toBeGreaterThanOrEqual(8);
     } else {
       expect(pageCount).toBeGreaterThanOrEqual(1);
     }
-    expect(externalRequests).toEqual([]);
     await expect(readFile(artifactPath)).resolves.toEqual(pdfBytes);
   });
 });

@@ -114,6 +114,9 @@ function buildService() {
   };
   const renderer = {
     render: jest.fn().mockResolvedValue(PDF_BYTES),
+    renderDraftPages: jest
+      .fn()
+      .mockResolvedValue(['data:image/png;base64,AAAA']),
   };
   const storage = {
     publishImmutableObject: jest.fn(
@@ -644,17 +647,25 @@ describe('WorkshopEstimatePdfService', () => {
       };
     }
 
-    it('returns the watermarked customer view as HTML without Chromium, and stores nothing', async () => {
+    it('returns the draft pages and stores nothing', async () => {
       const { service, prisma, tx, renderer, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      const { pages } = await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      // The API image has no browser: the preview must never go through the PDF renderer.
+      expect(pages).toEqual(['data:image/png;base64,AAAA']);
       expect(renderer.render).not.toHaveBeenCalled();
-      expect(html).toContain('class="draft-watermark"');
-      expect(html).toContain('ENTWURF');
-      expect(html).toContain('KV-2026-0005 · Version 2');
+      expect(renderer.renderDraftPages).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: TENANT_ID,
+          snapshot: expect.objectContaining({
+            document: expect.objectContaining({
+              estimate_number: 'KV-2026-0005',
+              version: 2,
+            }),
+          }),
+        }),
+      );
       expect(prisma.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
       expect(tx.workshopEstimateBrandAssetReference.create).not.toHaveBeenCalled();
@@ -664,7 +675,7 @@ describe('WorkshopEstimatePdfService', () => {
     });
 
     it('renders placeholders instead of blocking when the customer address is incomplete (AUT-2461)', async () => {
-      const { service, prisma, tx } = buildService();
+      const { service, prisma, tx, renderer } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
       const order = laborLineOrder();
       tx.workshopOrder.findFirst.mockResolvedValue({
@@ -672,10 +683,12 @@ describe('WorkshopEstimatePdfService', () => {
         customer: { ...order.customer, address_street: null, address_zip: null },
       });
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      expect(html).toContain('class="draft-watermark"');
-      expect(html).toContain('[fehlt]');
+      const [{ snapshot }] = renderer.renderDraftPages.mock.calls[0] as [
+        { snapshot: unknown },
+      ];
+      expect(JSON.stringify(snapshot)).toContain('[fehlt]');
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
 
@@ -726,16 +739,16 @@ describe('WorkshopEstimatePdfService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('inlines the pinned logo after the hash check', async () => {
-      const { service, prisma, tx, brandingStorage } = buildService();
+    it('passes the pinned logo on after the hash check', async () => {
+      const { service, prisma, tx, renderer, brandingStorage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
       withLogo(tx);
       brandingStorage.readGeneration.mockResolvedValue(LOGO_BYTES);
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      expect(html).toContain(
-        `data:image/png;base64,${LOGO_BYTES.toString('base64')}`,
+      expect(renderer.renderDraftPages).toHaveBeenCalledWith(
+        expect.objectContaining({ logoPng: LOGO_BYTES }),
       );
       expect(tx.$queryRaw).not.toHaveBeenCalled();
     });

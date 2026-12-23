@@ -2,8 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class WorkshopEstimatePreviewDto {
   @ApiProperty({
+    type: [String],
     description:
-      'Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame.',
+      'PNG pages (data URLs) of the unsent draft with the draft watermark.',
   })
-  html!: string;
+  pages!: string[];
 }

@@ -55,6 +55,7 @@ export type BackfillInvoicePdfMetadataParams = {
 export type UploadInvoicePdfParams = {
   storage: PdfStorage;
   renderer: InvoicePdfRenderer;
+  tenantId: string;
   snapshot: InvoiceSnapshot;
   key: string;
   onRetry: (error: unknown, attempt: number) => void;
@@ -198,29 +199,11 @@ export async function backfillInvoicePdfMetadata(
 }
 
 export async function uploadInvoicePdf(
-  ...args:
-    | [params: UploadInvoicePdfParams]
-    | [
-        storage: PdfStorage,
-        renderer: InvoicePdfRenderer,
-        snapshot: InvoiceSnapshot,
-        key: string,
-        onRetry: (error: unknown, attempt: number) => void,
-      ]
+  params: UploadInvoicePdfParams,
 ): Promise<PdfUploadResult> {
-  const params: UploadInvoicePdfParams =
-    args.length === 1
-      ? args[0]
-      : {
-          storage: args[0],
-          renderer: args[1],
-          snapshot: args[2],
-          key: args[3],
-          onRetry: args[4],
-        };
-
   return renderAndUploadPdf({
-    render: async () => params.renderer.render(params.snapshot),
+    render: async () =>
+      params.renderer.render(params.tenantId, params.snapshot),
     upload: async (buffer) =>
       params.storage.uploadPdf({
         key: params.key,
@@ -362,6 +345,7 @@ export async function executeStandardPdfGeneration(params: {
   const uploadResult = await uploadInvoicePdf({
     storage: params.storage,
     renderer: params.renderer,
+    tenantId: params.tenantId,
     snapshot: params.snapshot,
     key: destinationKey,
     onRetry: params.onRetry,

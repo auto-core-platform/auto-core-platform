@@ -1,25 +1,114 @@
+import {
+  inspectPdf,
+  installTypst,
+  logoPng,
+} from '../../pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
+import type { WeeklyReportData } from './weekly-report-data.service.js';
+import { countPdfPages } from './weekly-report-format.util.js';
 import { WeeklyReportPdfRenderer } from './weekly-report-pdf.renderer.js';
 
+const report = (overrides: Partial<WeeklyReportData> = {}): WeeklyReportData =>
+  ({
+    site: { id: 's1', name: 'Standort Wien', timezone: 'Europe/Vienna' },
+    period: {
+      from: '2026-03-02',
+      to: '2026-03-08',
+      iso_week: '2026-W10',
+    },
+    revenue: {
+      totals: { net: '100.00', vat: '20.00', gross: '120.00' },
+      by_source: [
+        { source: 'workshop', net: '100.00', vat: '20.00', gross: '120.00' },
+      ],
+      by_revenue_group: [
+        { name: 'Arbeit', net: '100.00', vat: '20.00', gross: '120.00' },
+      ],
+      invoice_count: 3,
+    },
+    workshop_kpis: {
+      totals: {
+        utilisation_percent: '75.5',
+        productivity_percent: null,
+        average_net_revenue_per_order: '33.33',
+        closed_orders: 3,
+      },
+      parts_turnover: { turnover: '1.5' },
+    },
+    open_estimates: [
+      {
+        order_number: 'WO-1',
+        estimate_number: 'KVA-1',
+        sent_at: '2026-03-03T09:00:00.000Z',
+        valid_until: null,
+        total_gross: '250.00',
+      },
+    ],
+    completed_orders: [
+      {
+        order_number: 'WO-2',
+        completed_at: '2026-03-04T12:00:00.000Z',
+        vehicle_label: 'Demo Roadster · W-DEMO-1',
+      },
+    ],
+    ...overrides,
+  }) as WeeklyReportData;
+
 describe('WeeklyReportPdfRenderer', () => {
-  it('opens a JavaScript-free page with the default-deny request guard and closes it on failure', async () => {
-    const page = {
-      route: jest.fn().mockResolvedValue(undefined),
-      setContent: jest.fn().mockResolvedValue(undefined),
-      pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
-      close: jest.fn().mockResolvedValue(undefined),
-    };
-    const browser = { newPage: jest.fn().mockResolvedValue(page) };
-    const browserService = {
-      getBrowser: jest.fn().mockResolvedValue(browser),
-      withTimeout: jest.fn((promise: Promise<Buffer>) => promise),
-    };
-    const renderer = new WeeklyReportPdfRenderer(browserService as never);
+  const renderer = new WeeklyReportPdfRenderer(new TypstRenderer());
 
-    // Incomplete data makes the layout throw after the page is set up: the page must still be closed.
-    await expect(renderer.render({} as never)).rejects.toThrow(TypeError);
+  beforeAll(() => {
+    installTypst();
+  }, 180_000);
 
-    expect(browser.newPage).toHaveBeenCalledWith({ javaScriptEnabled: false });
-    expect(page.route).toHaveBeenCalledWith('**/*', expect.any(Function));
-    expect(page.close).toHaveBeenCalledTimes(1);
+  it('prints revenue, KPIs, open estimates and completed orders with the workshop logo', async () => {
+    const pdf = await renderer.render('tenant-a', report(), logoPng);
+    const { pages } = await inspectPdf(pdf);
+    const text = pages.map((page) => page.text).join(' ');
+
+    for (const expected of [
+      'Wochenbericht',
+      'Standort Wien',
+      'Werkstatt',
+      'Arbeit',
+      'Rechnungen im Zeitraum: 3',
+      '75,5 %',
+      'KVA-1',
+      'Demo Roadster · W-DEMO-1',
+    ]) {
+      expect(text).toContain(expected);
+    }
+    expect(pages[0]?.images).toBe(1);
+    expect(countPdfPages(pdf)).toBe(pages.length);
+  });
+
+  it('says so for every empty list', async () => {
+    const { pages } = await inspectPdf(
+      await renderer.render(
+        'tenant-a',
+        report({
+          revenue: { ...report().revenue, by_revenue_group: [] },
+          open_estimates: [],
+          completed_orders: [],
+        }),
+      ),
+    );
+    const text = pages.map((page) => page.text).join(' ');
+
+    expect(text).toContain('Keine Umsätze im Zeitraum');
+    expect(text).toContain('Keine offenen KVA-Freigaben');
+    expect(text).toContain('Keine abgeschlossenen Aufträge im Zeitraum');
+  });
+
+  it('counts the pages of a long report', async () => {
+    const completed_orders = Array.from({ length: 120 }, (_, index) => ({
+      ...report().completed_orders[0],
+      order_number: `WO-${index}`,
+    }));
+    const pdf = await renderer.render('tenant-a', report({ completed_orders }));
+    const { pages } = await inspectPdf(pdf);
+
+    expect(pages.length).toBeGreaterThan(1);
+    expect(countPdfPages(pdf)).toBe(pages.length);
   });
 });

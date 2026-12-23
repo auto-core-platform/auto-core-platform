@@ -32,6 +32,7 @@ import {
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
 import { LogoPreview } from "./LogoPreview";
+import { PdfPreviewPages } from "@/components/pdf/PdfPreviewPages";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -979,11 +980,11 @@ export function DocumentBrandingSettings({
               ))}
             </ul>
           ) : null}
-          <iframe
+          <PdfPreviewPages
+            pages={preview.data.pages}
             title={t("documentBranding.preview.iframeTitle")}
-            sandbox=""
-            srcDoc={preview.data.html}
-            className="h-[560px] w-full"
+            className="mx-auto max-w-xl rounded-none border-0"
+            testId="document-branding-preview"
           />
         </div>
       ) : null}

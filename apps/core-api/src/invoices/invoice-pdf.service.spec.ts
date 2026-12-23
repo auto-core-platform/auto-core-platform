@@ -702,7 +702,7 @@ describe('InvoicePdfService branded archive publication', () => {
       'logos/logo.png',
       '17',
     );
-    expect(renderer.render).toHaveBeenCalledWith(snapshot, {
+    expect(renderer.render).toHaveBeenCalledWith('tenant-1', snapshot, {
       logoPng: logoBytes,
     });
     expect(storage.publishImmutablePdf).toHaveBeenCalledWith(

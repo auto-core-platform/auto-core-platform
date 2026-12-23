@@ -457,8 +457,8 @@ describe('Workshop estimate PDF (e2e)', () => {
         .get(`/api/workshop/estimates/${versionId}/preview`)
         .set(adminAuth())
         .expect(200);
-      expect(preview.body.html).toContain('draft-watermark');
-      expect(preview.body.html).toContain('[fehlt]');
+      // Page images; the placeholder wording is asserted in the service spec.
+      expect(preview.body.pages[0]).toMatch(/^data:image\/png;base64,/);
 
       const refused = await api()
         .post(`/api/workshop/estimates/${versionId}/send`)
