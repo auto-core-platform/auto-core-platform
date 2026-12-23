@@ -39,8 +39,7 @@ for (const { locale, width, title, bills, credits } of [
     await expect(notice.getByRole('link', { name: bills })).toHaveAttribute('href', '/purchase-bills?filter_status=DRAFT');
     const creditLink = notice.getByRole('link', { name: credits });
     await expect(creditLink).toHaveAttribute('href', '/finance/credit-notes?filter_status=DRAFT');
-    expect((await creditLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await page.waitForLoadState('networkidle');
+    await expect.poll(async () => (await creditLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await notice.scrollIntoViewIfNeeded();
     await testInfo.attach(`readiness-drafts-hint-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors.failed, 'failed API responses').toEqual([]);
@@ -58,7 +57,7 @@ test('AUT-2894: the credit note link opens the list filtered to drafts', async (
 
   await expect(page).toHaveURL(/\/finance\/credit-notes\?filter_status=DRAFT/);
   await expect(page.getByRole('heading', { level: 1, name: 'Gutschriften' })).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('button', { name: /^Entwurf/ })).toHaveAttribute('aria-pressed', 'true');
   await testInfo.attach('readiness-drafts-link-credit-notes-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors.failed, 'failed API responses').toEqual([]);
   expect(errors.console, 'console errors').toEqual([]);
@@ -73,7 +72,6 @@ test('AUT-2894: without drafts the readiness page shows no hint', async ({ page 
   await page.goto('/finance/accounting-export-readiness');
   await counted;
   await expect(page.getByText('RE-2026-0001').first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
 
   await expect(page.getByTestId('accounting-export-draft-notice')).toHaveCount(0);
   await testInfo.attach('readiness-drafts-none-de-375', { body: await page.screenshot(), contentType: 'image/png' });
@@ -133,8 +131,8 @@ for (const { name, width, drafts } of [
     }
     await expect(dialog.getByRole('button', { name: 'Sperre bestätigen' })).toBeEnabled();
     // Without a stored lock date every draft up to the new one counts.
-    expect(requested?.get('legalEntityId')).toBe('le-1');
-    expect(requested?.has('dateFrom')).toBe(false);
+    await expect.poll(() => requested?.get('legalEntityId')).toBe('le-1');
+    await expect.poll(() => requested?.has('dateFrom')).toBe(false);
     await testInfo.attach(`lock-date-dialog-drafts-${name}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     expect(errors.failed, 'failed API responses').toEqual([]);
     expect(errors.console, 'console errors').toEqual([]);
