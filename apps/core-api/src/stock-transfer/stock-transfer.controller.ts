@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  AcceptReturnStockTransferDto,
   ApproveStockTransferDto,
   CancelStockTransferDto,
   CreateStockTransferDto,
@@ -188,7 +189,7 @@ export class StockTransferController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN)',
+      'Send unreceived stock back; it stays in transit until the source site accepts it (to-site membership or from OWNER/ADMIN)',
   })
   @ApiOkResponse({ type: StockTransferResponseDto })
   returnTransfer(
@@ -196,5 +197,19 @@ export class StockTransferController {
     @Body() dto: ReturnStockTransferDto,
   ) {
     return this.stockTransferService.returnTransfer(id, dto);
+  }
+
+  @Post(':id/accept-return')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Accept returned stock into a bin or the blocked location (from-site membership)',
+  })
+  @ApiOkResponse({ type: StockTransferResponseDto })
+  acceptReturn(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: AcceptReturnStockTransferDto,
+  ) {
+    return this.stockTransferService.acceptReturn(id, dto);
   }
 }

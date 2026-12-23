@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { boardKeys, workshopKeys } from '@/api/workshop'
 import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
 import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
+import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 
@@ -23,13 +24,18 @@ function useRefreshHandover() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) }),
         queryClient.invalidateQueries({ queryKey: boardKeys.active() }),
+        // "Fertig zur Abholung" on the dashboard and in the list counts the handover (AUT-2849).
+        queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source('workshop-orders') }),
+        queryClient.invalidateQueries({ queryKey: workshopKeys.orders() }),
+        queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() }),
+        queryClient.invalidateQueries({ queryKey: workshopKeys.orderCappedCounts() }),
       ])
     },
     [queryClient],
   )
 }
 
-/** Takes a handover back and refreshes the order and the board (AUT-3750). */
+/** Takes a handover back and refreshes the order, the board and the order counts (AUT-3750). */
 export function useVehicleHandoverRevert() {
   const { t } = useTranslation('workshop')
   const refresh = useRefreshHandover()

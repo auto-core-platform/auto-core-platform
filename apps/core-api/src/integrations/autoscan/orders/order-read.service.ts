@@ -212,6 +212,12 @@ export class ScannerOrderReadService {
     }
     const found = workshop ?? sales;
     if (!found) {
+      if (parsed.kind !== 'workshop') {
+        await this.refuseCancelledSales(
+          { order_number: parsed.number },
+          target,
+        );
+      }
       throw new NotFoundError('Order not found');
     }
     return found;
@@ -279,9 +285,24 @@ export class ScannerOrderReadService {
       select: { id: true },
     });
     if (!row) {
+      await this.refuseCancelledSales({ id }, target);
       throw new NotFoundError('Order not found');
     }
     return { kind: 'sales', id: row.id };
+  }
+
+  /** A cancelled sales order of the site is named as such, not as unknown. */
+  private async refuseCancelledSales(
+    where: { id: string } | { order_number: string },
+    target: ScannerSiteTarget,
+  ): Promise<void> {
+    const cancelled = await this.prisma.salesOrder.findFirst({
+      where: { ...where, site_id: target.siteId, status: 'CANCELLED' },
+      select: { id: true },
+    });
+    if (cancelled) {
+      throw orderRefusal('SALES_CANCELLED');
+    }
   }
 
   private async workshopByNumber(

@@ -11,14 +11,21 @@ import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { CustomerCreateIdempotencyService } from './customer-create-idempotency.service.js';
 import { CustomerListService } from './customer-list.service.js';
+import { CustomerMergeController } from './merge/customer-merge.controller.js';
+import { CustomerMergeService } from './merge/customer-merge.service.js';
 
 @Module({
   imports: [PrismaModule, AuditModule, CustomFieldsModule, ScopeContextModule],
-  controllers: [CustomerController, CustomerNotesController],
+  controllers: [
+    CustomerController,
+    CustomerMergeController,
+    CustomerNotesController,
+  ],
   providers: [
     CustomerService,
     CustomerCreateIdempotencyService,
     CustomerListService,
+    CustomerMergeService,
     CustomerActivityService,
     CustomerNotesService,
     CustomerNoteRetentionService,

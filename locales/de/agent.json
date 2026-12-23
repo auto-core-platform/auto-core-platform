@@ -212,6 +212,14 @@
       "percent": "Rabatt",
       "reason": "Grund",
       "becomes": "wird zu"
+    },
+    "warning": {
+      "title": "Warnung",
+      "approveAnyway": "Trotzdem übernehmen",
+      "confirmTitle": "Mit Warnung übernehmen?",
+      "cancel": "Abbrechen",
+      "skipped_one": "Mit Warnung übersprungen – einzeln prüfen:",
+      "skipped_other": "{{count}} mit Warnung übersprungen – einzeln prüfen:"
     }
   },
   "rejectDialog": {
@@ -344,7 +352,15 @@
       "national_code": "Nationalcode"
     },
     "warnings": {
-      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert"
+      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert",
+      "vin_check": "FIN-Prüfziffer stimmt nicht",
+      "duplicate_plate": "Anderes Fahrzeug mit gleichem Kennzeichen",
+      "duplicate_owner_model": "Halter hat schon ein gleiches Fahrzeug",
+      "owner_gone": "Halter existiert nicht mehr – ohne Halter",
+      "address_incomplete": "Adresse unvollständig – für Aufträge nötig",
+      "duplicate_customer": "Mögliche Dublette: {{names}}",
+      "duplicate_customer_unnamed": "Mögliche Kunden-Dublette",
+      "other": "Weitere Warnung – Details prüfen"
     }
   },
   "actionTypes": {

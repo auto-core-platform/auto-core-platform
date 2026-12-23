@@ -21,7 +21,13 @@ export function sellableSiteStockWhere(scope: {
     site_id: scope.siteId,
     catalog_item_id: { in: scope.itemIds },
     location: {
-      type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+      type: {
+        notIn: [
+          LocationType.staging_tote,
+          LocationType.in_transit,
+          LocationType.blocked,
+        ],
+      },
     },
   };
 }
