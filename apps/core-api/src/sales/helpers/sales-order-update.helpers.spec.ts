@@ -272,7 +272,7 @@ describe('sales-order-update.helpers', () => {
         AT_POLICY,
       );
 
-      expect(result.totalAmount).toEqual(new Prisma.Decimal(30));
+      expect(result.items[0].total).toEqual(new Prisma.Decimal(30));
       expect(result.items[0].catalog_item_id).toBe('item-1');
     });
 
@@ -323,7 +323,7 @@ describe('sales-order-update.helpers', () => {
 
       expect(result.items).toHaveLength(1);
       expect(result.items[0].catalog_item_id).toBeNull();
-      expect(Number(result.totalAmount)).toBe(15);
+      expect(Number(result.items[0].total)).toBe(15);
     });
   });
 
