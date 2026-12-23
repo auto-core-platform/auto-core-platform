@@ -132,7 +132,7 @@ describe('KVA state filter (AUT-1927)', () => {
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
 
-  it('keeps orders with a task waiting for parts or the customer inside the tenant scope (AUT-2034)', () => {
+  it('keeps waiting tasks and unanswered estimates inside the tenant scope (AUT-2034, AUT-4022)', () => {
     const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
       statuses: 'SCHEDULED,INTAKE,IN_PROGRESS',
       waitingTasks: 'true',
@@ -141,13 +141,46 @@ describe('KVA state filter (AUT-1927)', () => {
       tenant_id: 'tenant-1',
       site_id: 'site-1',
       status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-      tasks: {
-        some: {
-          tenant_id: 'tenant-1',
-          status: { in: ['WAITING_PARTS', 'WAITING_CUSTOMER'] },
+      AND: [
+        {
+          OR: [
+            {
+              tasks: {
+                some: {
+                  tenant_id: 'tenant-1',
+                  status: { in: ['WAITING_PARTS', 'WAITING_CUSTOMER'] },
+                },
+              },
+            },
+            {
+              estimates: {
+                some: { tenant_id: 'tenant-1', site_id: 'site-1' },
+              },
+            },
+          ],
         },
-      },
+      ],
     });
+  });
+
+  it('keeps the search OR next to the due filter, which takes appointment or pickup (AUT-4022)', () => {
+    const before = '2026-12-24T23:00:00.000Z';
+    const where = buildWorkshopOrderListWhere('t', 's', {
+      search: 'golf',
+      dueBefore: before,
+    });
+    expect(where.OR).toBeDefined();
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          { scheduled_start_at: { lt: new Date(before) } },
+          { pickup_promised_at: { lt: new Date(before) } },
+        ],
+      },
+    ]);
+    expect(workshopOrderListFilterContext({ dueBefore: before })).not.toEqual(
+      workshopOrderListFilterContext({}),
+    );
   });
 
   it('sets no task restriction without the waiting filter', () => {

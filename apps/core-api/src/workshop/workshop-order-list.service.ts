@@ -86,6 +86,7 @@ export class WorkshopOrderListService {
       | 'scheduledBefore'
       | 'estimateStates'
       | 'waitingTasks'
+      | 'dueBefore'
     >,
     scopeContextHeader: string | undefined,
   ) {

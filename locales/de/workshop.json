@@ -1074,7 +1074,9 @@
         "plate": "Kennzeichen",
         "scheduled": "Termin",
         "mechanic": "Mechaniker",
-        "total": "Summe (netto)"
+        "total": "Summe (netto)",
+        "pickup": "Abholung",
+        "reason": "Grund"
       },
       "overdue": "Überfällig",
       "quickFilters": {
@@ -1085,7 +1087,22 @@
         "ready": "Fertig – nicht abgerechnet",
         "all": "Alle"
       },
-      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht.",
+      "blocker": {
+        "overApproval": "Mehrkosten mit dem Kunden klären",
+        "waitingParts": "Wartet auf Teile",
+        "waitingCustomer": "Wartet auf Kunde",
+        "pickupOverdue": "Abholung überfällig",
+        "noMechanic": "Kein Mechaniker"
+      },
+      "since": {
+        "minutes_one": "seit {{count}} min",
+        "minutes_other": "seit {{count}} min",
+        "hours_one": "seit {{count}} h",
+        "hours_other": "seit {{count}} h",
+        "days_one": "seit {{count}} T.",
+        "days_other": "seit {{count}} T."
+      }
     },
     "peek": {
       "mechanic": "Mechaniker",

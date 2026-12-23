@@ -16419,6 +16419,13 @@ export interface components {
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
+        WorkshopOrderBlockerDto: {
+            /** @enum {string} */
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
+            since: string;
+            count?: number;
+            total?: number;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopCustomerSummaryDto: {
@@ -16609,6 +16616,8 @@ export interface components {
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /** @description AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders. */
+            blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -32192,6 +32201,8 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses unless statuses is set). */
                 customerId?: string;
+                /** @description AUT-4022: only orders scheduled or promised for pickup before this instant (ISO 8601). */
+                dueBefore?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
@@ -32216,7 +32227,7 @@ export interface operations {
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
             };
             header?: {
@@ -32274,6 +32285,8 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses unless statuses is set). */
                 customerId?: string;
+                /** @description AUT-4022: only orders scheduled or promised for pickup before this instant (ISO 8601). */
+                dueBefore?: string;
                 /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
                 estimateStates?: string;
                 /** @description Only orders scheduled before this instant (ISO 8601). */
@@ -32286,7 +32299,7 @@ export interface operations {
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses unless statuses is set). */
                 vehicleId?: string;
-                /** @description AUT-2034: `true` returns only orders with a task waiting for parts or for the customer. */
+                /** @description AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered. */
                 waitingTasks?: "true";
             };
             header: {

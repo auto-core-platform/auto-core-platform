@@ -31,6 +31,15 @@ import {
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
+import {
+  deriveWorkshopOrderBlocker,
+  type WorkshopOrderBlockerInput,
+} from './workshop-order-blocker.js';
+import {
+  BLOCKER_SORT_FIELD,
+  WORKSHOP_ORDER_BLOCKER_SELECT,
+  findBlockerSortedOrderIds,
+} from './workshop-order-blocker-sort.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -57,20 +66,30 @@ export const ORDER_WITH_RELATIONS = {
 export const ORDER_LIST_INCLUDE = {
   ...ORDER_WITH_RELATIONS,
   mechanic: { select: { name: true } },
-  ...ORDER_ESTIMATE_STATE_INCLUDE,
+  // AUT-4022: check-in and estimate dates carry the reason an order hangs on.
+  check_in: WORKSHOP_ORDER_BLOCKER_SELECT.check_in,
+  estimates: WORKSHOP_ORDER_BLOCKER_SELECT.estimates,
 } as const;
 
 export function mapWorkshopOrderListRow(
   order: WorkshopOrderWithRelations & {
     estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
     mechanic?: { name: string } | null;
+    check_in?: WorkshopOrderBlockerInput['check_in'];
   },
 ) {
-  const { estimates, mechanic, ...rest } = order;
+  const { estimates, mechanic, check_in: _checkIn, ...rest } = order;
   return {
     ...normalizeWorkshopOrder(rest),
     mechanic_name: mechanic?.name ?? null,
     estimateState: orderEstimateState({ estimates }),
+    // List rows only: the detail read does not load the check-in.
+    blocker:
+      _checkIn === undefined
+        ? undefined
+        : deriveWorkshopOrderBlocker(
+            order as unknown as WorkshopOrderBlockerInput,
+          ),
   };
 }
 
@@ -185,8 +204,10 @@ export interface FindAllWorkshopOrdersParams {
   scheduledBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
-  /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
+  /** AUT-2034, AUT-4022: `true` keeps orders with a waiting task or a sent, unanswered estimate. */
   waitingTasks?: string;
+  /** AUT-4022: orders scheduled or promised for pickup before this instant (ISO 8601). */
+  dueBefore?: string;
 }
 
 const WAITING_TASK_STATUSES: WorkshopTaskStatus[] = [
@@ -222,6 +243,46 @@ function buildScheduledStartFilter(
   return {
     scheduled_start_at: { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}) },
   };
+}
+
+/** "Waiting": a task waits for parts or the customer, or the sent estimate is unanswered (AUT-4022). */
+function buildWaitingWhere(scope: {
+  tenantId: string;
+  siteId: string;
+}): Prisma.WorkshopOrderWhereInput {
+  return {
+    OR: [
+      {
+        tasks: {
+          some: {
+            tenant_id: scope.tenantId,
+            status: { in: WAITING_TASK_STATUSES },
+          },
+        },
+      },
+      buildEstimateStatesWhere(scope, ['PENDING']),
+    ],
+  };
+}
+
+/** "Due": the appointment or the promised pickup is before the instant (AUT-4022). */
+function buildDueWhere(dueBefore: string): Prisma.WorkshopOrderWhereInput {
+  const lt = new Date(dueBefore);
+  return {
+    OR: [{ scheduled_start_at: { lt } }, { pickup_promised_at: { lt } }],
+  };
+}
+
+/** Filters with their own `OR`, combined so they never replace the `OR` of the search. */
+function buildCombinedWhere(
+  scope: { tenantId: string; siteId: string },
+  params: Pick<FindAllWorkshopOrdersParams, 'waitingTasks' | 'dueBefore'>,
+): Prisma.WorkshopOrderWhereInput {
+  const conditions = [
+    ...(params.waitingTasks === 'true' ? [buildWaitingWhere(scope)] : []),
+    ...(params.dueBefore ? [buildDueWhere(params.dueBefore)] : []),
+  ];
+  return conditions.length > 0 ? { AND: conditions } : {};
 }
 
 export function resolveFindAllPagination(
@@ -350,6 +411,7 @@ export function buildWorkshopOrderListWhere(
     | 'scheduledBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'dueBefore'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
@@ -369,16 +431,7 @@ export function buildWorkshopOrderListWhere(
       : {}),
     ...buildScheduledStartFilter(params),
     ...estimateFilter,
-    ...(params.waitingTasks === 'true'
-      ? {
-          tasks: {
-            some: {
-              tenant_id: tenantId,
-              status: { in: WAITING_TASK_STATUSES },
-            },
-          },
-        }
-      : {}),
+    ...buildCombinedWhere({ tenantId, siteId }, params),
   };
 }
 
@@ -503,17 +556,10 @@ export async function executeFindAllWorkshopOrders(
     params.page,
     params.pageSize,
   );
-  const orderBy = buildWorkshopOrderOrderBy(
-    params.sortField,
-    params.sortDirection,
-  );
   const [data, total] = await Promise.all([
-    prisma.workshopOrder.findMany({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
-      include: ORDER_LIST_INCLUDE,
+    findWorkshopOrderListPage(prisma, { tenantId, siteId }, params, {
       skip,
-      take: pageSize,
-      orderBy,
+      pageSize,
     }),
     prisma.workshopOrder.count({
       where: buildWorkshopOrderListWhere(tenantId, siteId, params),
@@ -531,6 +577,43 @@ export async function executeFindAllWorkshopOrders(
       pageCount: Math.ceil(total / pageSize),
     },
   };
+}
+
+async function findWorkshopOrderListPage(
+  prisma: PrismaService,
+  { tenantId, siteId }: { tenantId: string; siteId: string },
+  params: FindAllWorkshopOrdersParams,
+  { skip, pageSize }: { skip: number; pageSize: number },
+) {
+  const where = buildWorkshopOrderListWhere(tenantId, siteId, params);
+  if (params.sortField !== BLOCKER_SORT_FIELD) {
+    return prisma.workshopOrder.findMany({
+      where: { AND: [where], tenant_id: tenantId, site_id: siteId },
+      include: ORDER_LIST_INCLUDE,
+      skip,
+      take: pageSize,
+      orderBy: buildWorkshopOrderOrderBy(
+        params.sortField,
+        params.sortDirection,
+      ),
+    });
+  }
+  const scope = { tenant_id: tenantId, site_id: siteId };
+  const ids = await findBlockerSortedOrderIds(prisma, scope, where, {
+    skip,
+    pageSize,
+    direction: params.sortDirection ?? 'asc',
+  });
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      AND: [where, { id: { in: ids } }],
+      tenant_id: tenantId,
+      site_id: siteId,
+    },
+    include: ORDER_LIST_INCLUDE,
+  });
+  const byId = new Map(orders.map((order) => [order.id, order]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export async function executeFindOneWorkshopOrder(

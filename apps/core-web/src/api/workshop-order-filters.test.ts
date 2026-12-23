@@ -19,6 +19,13 @@ describe('resolveWorkshopOrderDays', () => {
   })
 })
 
+describe('resolveWorkshopOrderDays due filter (AUT-4022)', () => {
+  it('WHEN due_before holds tomorrow THEN it becomes the next Vienna midnight', () => {
+    const resolved = resolveWorkshopOrderDays({ page: 1, pageSize: 10, filters: [{ field: 'due_before', value: 'tomorrow' }] }, '2026-12-20')
+    expect(resolved.filters[0].value).toBe('2026-12-20T23:00:00.000Z')
+  })
+})
+
 describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
   const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
   const resolve = (filters: { field: string; value: string }[]) =>
@@ -28,12 +35,11 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['no status filter: open orders', [], [{ field: 'statuses', value: OPEN }]],
     ['an unknown value: open orders', [{ field: 'status', value: 'bogus' }], [{ field: 'statuses', value: OPEN }]],
     [
-      'today: open orders scheduled today',
+      'today: open orders planned or promised up to the end of today (AUT-4022)',
       [{ field: 'status', value: 'today' }],
       [
         { field: 'statuses', value: OPEN },
-        { field: 'scheduled_from', value: 'today' },
-        { field: 'scheduled_before', value: 'tomorrow' },
+        { field: 'due_before', value: 'tomorrow' },
       ],
     ],
     [

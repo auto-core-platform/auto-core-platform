@@ -39,3 +39,21 @@ export function isWorkshopOrderOverdue(
   const time = Date.parse(reference)
   return Number.isFinite(time) && time < now
 }
+
+/** The promised pickup has passed and the order is not finished (AUT-4022). */
+export function isWorkshopPickupOverdue(
+  row: { status: WorkshopOrder['status']; pickupPromisedAt?: string | null },
+  now: number = Date.now(),
+): boolean {
+  return OPEN_STATUSES.has(row.status) && Boolean(row.pickupPromisedAt) && Date.parse(row.pickupPromisedAt as string) < now
+}
+
+export type WorkshopOrderDuration = { unit: 'minutes' | 'hours' | 'days'; count: number }
+
+/** Whole minutes under an hour, whole hours under a day, then whole days (AUT-4022). */
+export function workshopOrderDuration(since: string, now: number = Date.now()): WorkshopOrderDuration {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000))
+  if (minutes < 60) return { unit: 'minutes', count: minutes }
+  if (minutes < 24 * 60) return { unit: 'hours', count: Math.floor(minutes / 60) }
+  return { unit: 'days', count: Math.floor(minutes / (24 * 60)) }
+}

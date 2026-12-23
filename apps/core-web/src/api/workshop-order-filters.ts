@@ -10,6 +10,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   waiting_tasks: 'waitingTasks',
+  due_before: 'dueBefore',
 }
 
 /** The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that Vienna midnight. */
@@ -17,7 +18,9 @@ export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, toda
   return {
     ...queryParams,
     filters: queryParams.filters.map((filter) =>
-      filter.field.startsWith('scheduled_') ? { ...filter, value: resolveRelativeDay(filter.value, today) } : filter,
+      filter.field.startsWith('scheduled_') || filter.field === 'due_before'
+        ? { ...filter, value: resolveRelativeDay(filter.value, today) }
+        : filter,
     ),
   }
 }
@@ -41,8 +44,8 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
     case 'today':
       return [
         { field: 'statuses', value: OPEN_STATUSES },
-        { field: 'scheduled_from', value: 'today' },
-        { field: 'scheduled_before', value: 'tomorrow' },
+        // AUT-4022: everything planned or promised for pickup up to the end of today, overdue included.
+        { field: 'due_before', value: 'tomorrow' },
       ]
     case 'waiting':
       return [
@@ -59,7 +62,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks', 'due_before']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))

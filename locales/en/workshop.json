@@ -1074,7 +1074,9 @@
         "plate": "Plate",
         "scheduled": "Appointment",
         "mechanic": "Mechanic",
-        "total": "Total (net)"
+        "total": "Total (net)",
+        "pickup": "Pickup",
+        "reason": "Reason"
       },
       "overdue": "Overdue",
       "quickFilters": {
@@ -1085,7 +1087,22 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
-      "emptyFiltered": "No orders in this view."
+      "emptyFiltered": "No orders in this view.",
+      "blocker": {
+        "overApproval": "Clarify extra costs with customer",
+        "waitingParts": "Waiting for parts",
+        "waitingCustomer": "Waiting for customer",
+        "pickupOverdue": "Pickup overdue",
+        "noMechanic": "No mechanic"
+      },
+      "since": {
+        "minutes_one": "for {{count}} min",
+        "minutes_other": "for {{count}} min",
+        "hours_one": "for {{count}} h",
+        "hours_other": "for {{count}} h",
+        "days_one": "for {{count}} d",
+        "days_other": "for {{count}} d"
+      }
     },
     "peek": {
       "mechanic": "Mechanic",

@@ -38,6 +38,7 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     scheduledFrom: queryParams.filters.find((filter) => filter.field === 'scheduled_from')?.value,
     scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
     waitingTasks: queryParams.filters.find((filter) => filter.field === 'waiting_tasks')?.value,
+    dueBefore: queryParams.filters.find((filter) => filter.field === 'due_before')?.value,
   }
 }
 
