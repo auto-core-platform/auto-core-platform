@@ -71854,7 +71854,7 @@
           "ADDED"
         ]
       },
-      "AttendanceChangeDto": {
+      "AttendanceChangeResponseDto": {
         "type": "object",
         "properties": {
           "kind": {
@@ -71959,7 +71959,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/AttendanceChangeDto"
+                "$ref": "#/components/schemas/AttendanceChangeResponseDto"
               }
             ]
           }

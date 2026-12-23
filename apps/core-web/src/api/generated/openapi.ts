@@ -22117,7 +22117,7 @@ export interface components {
         AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE" | "CORRECTION";
         /** @enum {string} */
         AttendanceChangeKind: "CHANGED" | "CANCELLED" | "ADDED";
-        AttendanceChangeDto: {
+        AttendanceChangeResponseDto: {
             kind: components["schemas"]["AttendanceChangeKind"];
             /** @description Name of the person who made the change; null if unknown */
             byName?: string | null;
@@ -22148,7 +22148,7 @@ export interface components {
             voidedAt?: string | null;
             needsReview: boolean;
             /** @description Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads */
-            change?: components["schemas"]["AttendanceChangeDto"] | null;
+            change?: components["schemas"]["AttendanceChangeResponseDto"] | null;
         };
         AttendanceDaySummaryDto: {
             /** @description Minutes worked (CLOCK_IN intervals) */

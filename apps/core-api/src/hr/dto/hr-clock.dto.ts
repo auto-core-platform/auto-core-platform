@@ -34,7 +34,7 @@ export const ATTENDANCE_CHANGE_KINDS = [
   'ADDED',
 ] as const;
 
-export class AttendanceChangeDto {
+export class AttendanceChangeResponseDto {
   @ApiProperty({
     enum: ATTENDANCE_CHANGE_KINDS,
     enumName: 'AttendanceChangeKind',
@@ -106,12 +106,12 @@ export class AttendanceEventResponseDto {
   needsReview!: boolean;
 
   @ApiPropertyOptional({
-    type: AttendanceChangeDto,
+    type: AttendanceChangeResponseDto,
     nullable: true,
     description:
       'Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads',
   })
-  change?: AttendanceChangeDto | null;
+  change?: AttendanceChangeResponseDto | null;
 }
 
 export class AttendanceDaySummaryDto {

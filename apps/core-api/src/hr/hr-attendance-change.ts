@@ -5,7 +5,7 @@ import {
 } from '../audit/audit-actor.resolver.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { ATTENDANCE_CORRECTIONS_INCLUDE } from './hr-attendance-sequence.js';
-import type { AttendanceChangeDto } from './dto/hr-clock.dto.js';
+import type { AttendanceChangeResponseDto } from './dto/hr-clock.dto.js';
 
 /** How far back an employee sees changes of their own times (AUT-3008). */
 const OWN_CHANGES_DAYS = 31;
@@ -23,7 +23,7 @@ type ChangeClient = Pick<
   'attendanceEvent' | 'auditLog' | 'tenantMember'
 >;
 
-type Change = Omit<AttendanceChangeDto, 'byName'> & {
+type Change = Omit<AttendanceChangeResponseDto, 'byName'> & {
   /** Audit entry that names the person: entity id plus the sources that write it. */
   auditEntityId: string;
   auditSources: string[];
@@ -103,7 +103,7 @@ export async function loadAttendanceChanges(
   prisma: ChangeClient,
   tenantId: string,
   rows: readonly ChangedRow[],
-): Promise<Map<string, AttendanceChangeDto>> {
+): Promise<Map<string, AttendanceChangeResponseDto>> {
   const correctedIds = rows.flatMap((row) =>
     row.source === AttendanceEventSource.CORRECTION && row.corrects_event_id
       ? [row.corrects_event_id]
