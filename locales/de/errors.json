@@ -554,6 +554,7 @@
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",
     "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
     "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
+    "INVOICE_DRAFT_VERSION_STALE": "Der Entwurf wurde inzwischen geändert. Bitte neu laden.",
     "INVOICE_DUE_BEFORE_INVOICE_DATE": "Fälligkeit liegt vor dem Rechnungsdatum.",
     "INVOICE_DUE_DATE_INVALID": "Fälligkeit ist kein gültiges Datum.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",

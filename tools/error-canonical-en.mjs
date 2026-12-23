@@ -1029,6 +1029,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_CLOSE_BEFORE_OPEN: "The closing time must be after the opening time.",
   WORKSHOP_BREAK_OUTSIDE_HOURS: "The break must be inside the opening hours.",
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
+  INVOICE_DRAFT_VERSION_STALE: "The draft was changed in the meantime. Reload it.",
   WORKSHOP_ORDER_NOTHING_NEW_TO_BILL: "Nothing new to invoice. Add a new line for extra parts or hours.",
   WORKSHOP_ORDER_NOT_INVOICED: "Only an invoiced order can be billed additionally.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
