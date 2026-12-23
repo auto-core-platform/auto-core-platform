@@ -33,9 +33,13 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** AUT-4046: a discount field was left; store it on the draft. */
+  onCommitDiscounts?: () => void;
 }
 
-type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
+type FooterSummaryProps = CheckoutSummaryProps &
+  CheckoutActionBindingProps &
+  Pick<CheckoutFooterProps, 'onCommitDiscounts'>
 
 /** The rounding line below VAT, only when net + VAT do not add up to gross. */
 function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
@@ -114,7 +118,10 @@ function CheckoutPanel({
         onOpenTask={summaryProps.onReopenTask}
         actionBinding={summaryProps.actionBinding}
       />
-      <CheckoutSummary {...summaryProps} />
+      {/* Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts. */}
+      <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
+        <CheckoutSummary {...summaryProps} />
+      </div>
     </div>
   )
 }

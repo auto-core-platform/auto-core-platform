@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import {
   centsToMoney,
   computeMoneyTotals,
@@ -181,7 +181,7 @@ export function createCheckoutLineSummary(
       unitPrice: lineItem.unitPrice,
       taxRate: lineTaxRate,
       discountType: discount.type,
-      discountValue: parseDiscountValue(discount.value),
+      discountValue: parseDecimalInput(discount.value),
     }),
   )
   const discountAmount = roundMoney(baseAmount - lineNet)
@@ -229,7 +229,7 @@ function checkoutGross(summaries: CheckoutLineSummary[]): number {
       grossUnitPrice: lineItem.grossUnitPrice,
       taxRate: lineTaxRate,
       discountType: discount.type,
-      discountValue: parseDiscountValue(discount.value),
+      discountValue: parseDecimalInput(discount.value),
     })),
   )
   return centsToMoney(totals.grossCents)

@@ -865,6 +865,9 @@
       "phone": "Ich rufe an",
       "notNeeded": "Nicht nötig",
       "later": "Später",
+      "before": "Alt: {{slot}}",
+      "after": "Neu: {{slot}}",
+      "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",
@@ -949,6 +952,7 @@
         "staging": "Kommissionierung"
       },
       "progress": {
+        "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
@@ -2557,12 +2561,19 @@
     "waitingToStart": "Wartet auf Arbeitsbeginn"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Rabatt nicht gespeichert",
+      "body": "Beim Verlassen geht der Rabatt verloren.",
+      "stay": "Bleiben",
+      "discard": "Rabatt verwerfen"
+    },
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
     "toast": {
+      "discountSaveFailed": "Rabatt konnte nicht gespeichert werden",
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",
       "invoiceIssued": "Rechnung ausgestellt ({{number}})",

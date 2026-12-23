@@ -65,6 +65,12 @@ import {
   collectOpenEntries,
   openEntriesQuery,
 } from './workshop-kpi-open-entries.js';
+import { indexLineTypes, invoiceLineType } from './workshop-kpi-line-types.js';
+import {
+  creditedHours,
+  loadSplitHours,
+  type SplitHours,
+} from './workshop-kpi-split-hours.js';
 import type {
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
@@ -231,6 +237,7 @@ function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
 }
 
 const invoiceItemSelect = {
+  id: true,
   workshop_task_line_item_id: true,
   is_shop_supplies: true,
   quantity: true,
@@ -248,6 +255,7 @@ function workshopOrderSelect(tenantId: string) {
         where: { tenant_id: tenantId },
         select: {
           mechanic_id: true,
+          cost_bearer: true,
           labor_entries: {
             where: { tenant_id: tenantId, ended_at: { not: null } },
             select: { employee_id: true, started_at: true, ended_at: true },
@@ -258,6 +266,8 @@ function workshopOrderSelect(tenantId: string) {
               id: true,
               type: true,
               quantity: true,
+              cost_bearer: true,
+              customer_share_pct: true,
             },
           },
         },
@@ -300,9 +310,6 @@ type InvoiceTotals = InvoiceAmounts & {
   /** Negative sum of credited net amounts in the range. */
   creditedNet: Prisma.Decimal;
 };
-
-/** Workshop line id -> line type: the stable origin of an invoice line. */
-type LineTypeIndex = Map<string, WorkshopLineItemType>;
 
 function rangeLabel(query: WorkshopKpiReportQueryDto): string {
   return `${query.from}–${query.to}`;
@@ -547,14 +554,6 @@ function addClockedHours(
   }
 }
 
-function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
-  const index: LineTypeIndex = new Map();
-  for (const task of tasks) {
-    for (const line of task.line_items) index.set(line.id, line.type);
-  }
-  return index;
-}
-
 function emptyAmounts(): InvoiceAmounts {
   return {
     soldHours: new Prisma.Decimal(0),
@@ -562,29 +561,6 @@ function emptyAmounts(): InvoiceAmounts {
     partsRevenue: new Prisma.Decimal(0),
     feesRevenue: new Prisma.Decimal(0),
   };
-}
-
-type ClassifiableLine = {
-  workshop_task_line_item_id: string | null;
-  is_shop_supplies: boolean;
-};
-
-/**
- * Type of an invoice line from the workshop line it references; never from text or
- * revenue group. The shop-supplies surcharge counts as fee; other lines without a
- * workshop line (manual lines) count as parts.
- */
-function invoiceLineType(
-  item: ClassifiableLine,
-  index: LineTypeIndex,
-): WorkshopLineItemType {
-  // The automatic shop-supplies surcharge has no workshop line; a structural flag types it.
-  if (item.is_shop_supplies) return WorkshopLineItemType.FEE;
-  return (
-    (item.workshop_task_line_item_id
-      ? index.get(item.workshop_task_line_item_id)
-      : undefined) ?? WorkshopLineItemType.PART
-  );
 }
 
 function addLine(
@@ -627,12 +603,14 @@ function invoiceAmounts(
   items: ReportInvoice['items'],
   tasks: ReportOrder['tasks'],
   documentNet: Prisma.Decimal,
+  splitHours: SplitHours,
 ): InvoiceAmounts {
   const index = indexLineTypes(tasks);
   const amounts = emptyAmounts();
   for (const item of items) {
     const lineNet = item.line_total ?? item.quantity.mul(item.unit_price);
-    addLine(amounts, invoiceLineType(item, index), lineNet, item.quantity);
+    const hours = splitHours.sold.get(item.id) ?? item.quantity;
+    addLine(amounts, invoiceLineType(item, index), lineNet, hours);
   }
   return scaleToDocumentNet(amounts, documentNet);
 }
@@ -774,6 +752,7 @@ function addInvoices(
   buckets: ReportBuckets,
   invoices: ReportInvoice[],
   creditNotes: ReportCreditNote[],
+  splitHours: SplitHours,
 ): InvoiceTotals {
   const fullCredits = fullCreditDates(invoices, creditNotes);
   const totals: InvoiceTotals = {
@@ -801,6 +780,7 @@ function addInvoices(
       invoice.items,
       order.tasks,
       invoice.total_net,
+      splitHours,
     );
     addAmountsToTotals(totals, amounts);
     addToBuckets(
@@ -826,7 +806,10 @@ function negateAmounts(amounts: InvoiceAmounts): InvoiceAmounts {
 }
 
 /** Credited amounts per line, classified like the original invoice line (labor quantity = sold hours). */
-function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
+function creditNoteAmounts(
+  credit: ReportCreditNote,
+  splitHours: SplitHours,
+): InvoiceAmounts {
   const order = credit.original_invoice.workshop_order;
   const index = indexLineTypes(order?.tasks ?? []);
   const originals = new Map(
@@ -839,7 +822,8 @@ function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
     const net = new Prisma.Decimal(
       (item.snapshot as { net?: string | number } | null)?.net ?? 0,
     );
-    addLine(amounts, invoiceLineType(original, index), net, item.quantity);
+    const hours = creditedHours(splitHours, credit.id, original.id, item);
+    addLine(amounts, invoiceLineType(original, index), net, hours);
   }
   return scaleToDocumentNet(amounts, credit.total_net);
 }
@@ -884,12 +868,13 @@ function addCreditNotes(
   buckets: ReportBuckets,
   creditNotes: ReportCreditNote[],
   totals: InvoiceTotals,
+  splitHours: SplitHours,
 ): void {
   for (const credit of creditNotes) {
     const order = credit.original_invoice.workshop_order;
     if (!order) continue;
     const period = periodForDate(buckets.query, toIsoDate(credit.date));
-    const amounts = negateAmounts(creditNoteAmounts(credit));
+    const amounts = negateAmounts(creditNoteAmounts(credit, splitHours));
     const totalNet = credit.total_net.neg();
     addAmountsToTotals(totals, amounts);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
@@ -1069,8 +1054,19 @@ export class WorkshopKpiReportsService {
         );
       },
     );
-    const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
-    addCreditNotes(buckets, data.creditNotes, invoiceTotals);
+    const splitHours = await loadSplitHours(
+      this.prisma,
+      tenantId,
+      data,
+      FINAL_INVOICE_STATUSES,
+    );
+    const invoiceTotals = addInvoices(
+      buckets,
+      data.invoices,
+      data.creditNotes,
+      splitHours,
+    );
+    addCreditNotes(buckets, data.creditNotes, invoiceTotals, splitHours);
     const entries = reportEntries(buckets);
     const partsTurnover = await this.getPartsTurnover(
       tenantId,
@@ -1268,7 +1264,7 @@ export class WorkshopKpiReportsService {
               workshop_order: workshopOrderSelect(tenantId),
               items: {
                 where: { tenant_id: tenantId },
-                select: { id: true, ...invoiceItemSelect },
+                select: invoiceItemSelect,
               },
             },
           },

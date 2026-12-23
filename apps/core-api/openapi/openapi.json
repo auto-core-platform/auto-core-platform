@@ -53507,34 +53507,34 @@
           },
           "pickedQty": {
             "type": "number",
-            "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
+            "description": "Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty."
           },
           "stagedQty": {
             "type": "number",
-            "description": "Quantity currently staged in the job tote (order detail only)."
+            "description": "Quantity currently staged in the job tote (order detail and pick list)."
           },
           "consumedQty": {
             "type": "number",
-            "description": "Quantity already consumed/issued from the job tote (order detail only)."
+            "description": "Quantity already consumed/issued from the job tote (order detail and pick list)."
           },
           "returnLocationId": {
             "type": "string",
             "nullable": true,
-            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail only)."
+            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list)."
           },
           "returnLocationLabel": {
             "type": "string",
             "nullable": true,
-            "description": "Display label of the return storage bin (order detail only)."
+            "description": "Display label of the return storage bin (order detail and pick list)."
           },
           "onOrderQty": {
             "type": "number",
-            "description": "Quantity still on order for this line, only when above zero (order detail only)."
+            "description": "Quantity still on order for this line, only when above zero (order detail and pick list)."
           },
           "ean": {
             "type": "string",
             "nullable": true,
-            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+            "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
           },
           "unitPrice": {
             "type": "number"
@@ -53549,7 +53549,7 @@
           },
           "unit": {
             "type": "string",
-            "description": "Unit of the catalog item (order detail only); decides whether fractional quantities can be picked."
+            "description": "Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked."
           },
           "partExecutionStatus": {
             "type": "string",
@@ -53564,7 +53564,7 @@
           },
           "blocksCompletion": {
             "type": "boolean",
-            "description": "Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate."
+            "description": "Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate."
           },
           "laborOperationId": {
             "type": "string",

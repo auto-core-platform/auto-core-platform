@@ -865,6 +865,9 @@
       "phone": "I'll call",
       "notNeeded": "Not needed",
       "later": "Later",
+      "before": "Old: {{slot}}",
+      "after": "New: {{slot}}",
+      "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
         "EMAIL": "Email to the customer is being sent",
@@ -949,6 +952,7 @@
         "staging": "Picking"
       },
       "progress": {
+        "quantity": "{{picked}} of {{required}} staged",
         "done": "{{done}}/{{total}} staged",
         "shortage": "Shortage",
         "tote": "Tote {{code}}",
@@ -2557,12 +2561,19 @@
     "waitingToStart": "Waiting for work to start"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Discount not saved",
+      "body": "Leaving loses the discount.",
+      "stay": "Stay",
+      "discard": "Discard discount"
+    },
     "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
     "toast": {
+      "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",

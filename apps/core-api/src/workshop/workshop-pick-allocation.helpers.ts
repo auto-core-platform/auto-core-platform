@@ -479,7 +479,12 @@ export async function loadAndLockPickContext(
       workshop_task_line_item_id: { in: lines.map((line) => line.id) },
       kind: PartsReservationKind.ON_HAND,
       status: {
-        in: [PartsReservationStatus.OPEN, PartsReservationStatus.STAGED],
+        // FULFILLED: issued quantity counts towards a fully staged line.
+        in: [
+          PartsReservationStatus.OPEN,
+          PartsReservationStatus.STAGED,
+          PartsReservationStatus.FULFILLED,
+        ],
       },
     },
     select: {
@@ -791,7 +796,10 @@ export function calculateStagedQuantitiesByLine(
     stagedByLine.set(
       lineId,
       reservations.reduce(
-        (sum, reservation) => sum.add(reservation.quantity_staged),
+        (sum, reservation) =>
+          sum
+            .add(reservation.quantity_staged)
+            .add(reservation.quantity_consumed),
         new Decimal(0),
       ),
     );
