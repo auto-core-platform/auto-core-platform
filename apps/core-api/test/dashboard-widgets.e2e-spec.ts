@@ -614,9 +614,7 @@ describe('Dashboard widgets (AUT-1256)', () => {
         .send({ widgets })
         .expect(status);
     const names = async (token: string) =>
-      (await listWidgets(token)).body.data.map(
-        (w: { name: string }) => w.name,
-      );
+      (await listWidgets(token)).body.data.map((w: { name: string }) => w.name);
     const setUp = async (prefix: string) => {
       const tenant = await createTestTenant(prisma, prefix);
       tenantIds.push(tenant.tenantId);
