@@ -203,6 +203,7 @@ VALUES
   ('workshop_estimates'),
   ('inspection_measurement_imports'),
   ('invoices'),
+  ('loaner_driver_records'),
   ('loaner_vehicle_damages'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
@@ -584,6 +585,8 @@ VALUES
   ('loaner_bookings', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('loaner_driver_records', 'loaner_bookings', 'tenant_id,loaner_booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('loaner_driver_records', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1248,6 +1251,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_intake_byte_purges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_vehicle_damages"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_driver_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
