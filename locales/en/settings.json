@@ -408,7 +408,8 @@
       "customer_storage": "Customer storage",
       "staging_tote": "Staging tote",
       "vehicle_lot": "Vehicle lot",
-      "in_transit": "In transit"
+      "in_transit": "In transit",
+      "blocked": "Blocked"
     },
     "deleteConfirm": "Delete {{name}}?",
     "deleteAria": "Delete storage location {{name}} ({{code}})",

@@ -408,7 +408,8 @@
       "customer_storage": "Kundenlager",
       "staging_tote": "Bereitstellungsbehälter",
       "vehicle_lot": "Fahrzeugstellplatz",
-      "in_transit": "Unterwegs"
+      "in_transit": "Unterwegs",
+      "blocked": "Sperrlager"
     },
     "deleteConfirm": "{{name}} löschen?",
     "deleteAria": "Lagerort {{name}} ({{code}}) löschen",
