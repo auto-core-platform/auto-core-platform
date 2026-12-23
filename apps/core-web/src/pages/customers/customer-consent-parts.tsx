@@ -27,7 +27,6 @@ import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
 import type { CommunicationEventSummary, useCustomerCommunicationHistory } from '@/api/customer-consent'
 import type { PrivacyControllerState } from '@/api/customer-privacy-declarations'
 import type { ConsentLegalEntityOption } from './customer-consent-controller'
-import { Textarea } from '@/components/ui/textarea'
 import { ConsentPreferencesMatrix, type ConsentPreferenceRow } from './consent-preferences-matrix'
 import { TimelineEventDetail, TimelineReceiptDetail, TimelineReceiptTime } from './privacy/ConsentTimelineParts'
 import { buildConsentTimeline, type TimelineEntry } from './privacy/privacy-declaration-view'
@@ -69,24 +68,6 @@ export function ConsentControllerSelect({
         </SelectContent>
       </Select>
     </div>
-  )
-}
-
-function PurposeSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  useTranslation('enums')
-  return (
-    <select
-      id={id}
-      className='flex h-9 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm'
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {Array.from(MARKETING_PURPOSES).map((purpose) => (
-        <option key={purpose} value={purpose}>
-          {translateEnumWithGenericFallback('consentPurpose', purpose)}
-        </option>
-      ))}
-    </select>
   )
 }
 
@@ -297,57 +278,13 @@ export function ConsentHistoryCard({
   )
 }
 
-type GrantDialogProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  purpose: string
-  onPurposeChange: (value: string) => void
-  textSnapshot: string
-  onTextSnapshotChange: (value: string) => void
-  pending: boolean
-  onConfirm: () => void
-}
-
-export function ConsentGrantDialog(props: GrantDialogProps) {
-  const { t } = useTranslation('customers')
-
-  return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('consent.grantDialogTitle')}</DialogTitle>
-        </DialogHeader>
-        <div className='space-y-3'>
-          <div>
-            <Label htmlFor='consent-purpose'>{t('consent.purpose')}</Label>
-            <PurposeSelect id='consent-purpose' value={props.purpose} onChange={props.onPurposeChange} />
-          </div>
-          <div>
-            <Label htmlFor='consent-text'>{t('consent.textShown')}</Label>
-            <Textarea
-              id='consent-text'
-              className='flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm'
-              value={props.textSnapshot}
-              onChange={(event) => props.onTextSnapshotChange(event.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type='button' variant='outline' onClick={() => props.onOpenChange(false)}>
-            {t('consent.cancel')}
-          </Button>
-          <Button type='button' disabled={props.pending} onClick={props.onConfirm}>
-            {t('consent.confirmGrant')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 type RevokeTargetItem = { key: string; purpose: string; channel: string }
 
-type RevokeDialogProps = Pick<GrantDialogProps, 'open' | 'onOpenChange' | 'pending' | 'onConfirm'> & {
+type RevokeDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pending: boolean
+  onConfirm: () => void
   targets: readonly RevokeTargetItem[]
   selectedCount: number
   isSelected: (key: string) => boolean

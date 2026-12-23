@@ -294,7 +294,6 @@ describe('import-undo.guard', () => {
     it.each([
       ['vehicleLedgerEntry', UNDO_BLOCKED_REASONS.DOWNSTREAM_STOCK_MOVEMENT],
       ['vehicleMedia', UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_MEDIA],
-      ['vehicleParty', UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PARTY],
       ['vehicleNotice', UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_NOTICE],
       ['tyreSet', UNDO_BLOCKED_REASONS.DOWNSTREAM_TYRE_RECORD],
       [
@@ -313,6 +312,37 @@ describe('import-undo.guard', () => {
         expect(results.get('veh-1')?.reason).toBe(reason);
       },
     );
+
+    it.each([
+      ['the untouched holder the import wrote', 'LEGACY_IMPORT', 'ELIGIBLE'],
+      ['a party added by hand', 'MANUAL', 'BLOCKED'],
+    ])('with %s as vehicleParty', async (_label, source, status) => {
+      mockVehicle();
+      mockRows(client, 'vehicleParty', [
+        {
+          id: 'party-1',
+          vehicle_id: 'veh-1',
+          customer_id: 'cust-1',
+          role: 'OWNER',
+          source,
+          valid_to: null,
+          notes: null,
+          createdAt: APPLIED_AT,
+          updatedAt: APPLIED_AT,
+        },
+      ]);
+
+      const results = await checkEntitiesUndoEligibility(
+        client,
+        TENANT_ID,
+        'VEHICLE',
+        ['veh-1'],
+        APPLIED_AT,
+        { importOwners: new Map([['veh-1', 'cust-1']]) },
+      );
+
+      expect(results.get('veh-1')?.status).toBe(status);
+    });
   });
 
   describe('Labor operation entity', () => {
