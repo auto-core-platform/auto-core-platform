@@ -1849,6 +1849,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_MILEAGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MODEL_REQUIRED": {
       "public": true,
       "params": []

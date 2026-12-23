@@ -22600,6 +22600,10 @@ export interface components {
                 [key: string]: number;
             };
         };
+        ImportWrittenCountsDto: {
+            create: number;
+            update: number;
+        };
         ImportJobProgressDto: {
             /** @enum {string|null} */
             phase: "dry_run" | "apply" | "undo" | null;
@@ -22621,6 +22625,10 @@ export interface components {
                 [key: string]: unknown;
             };
             totals: components["schemas"]["ImportJobTotalsDto"];
+            /** @description Rows written by an apply that failed; null otherwise. */
+            written?: components["schemas"]["ImportWrittenCountsDto"] | null;
+            /** @description Only on a failed job: whether its written rows can be undone. */
+            undoable?: boolean;
             progress?: components["schemas"]["ImportJobProgressDto"] | null;
             stalled: boolean;
             recovery_hint: Record<string, never> | null;
