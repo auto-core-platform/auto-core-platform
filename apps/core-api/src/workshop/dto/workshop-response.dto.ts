@@ -208,6 +208,21 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({
     required: false,
+    type: () => [String],
+    description:
+      'AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out.',
+  })
+  billedLineItemIds?: string[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-4049: raised when a full credit note or a supplementary billing reopened the order.',
+  })
+  billing_round?: number;
+
+  @ApiProperty({
+    required: false,
     nullable: true,
     type: () => WorkshopOrderLoanerBookingSummaryDto,
   })

@@ -69,6 +69,14 @@ export class WorkshopVehicleSummaryDto {
   plate?: string | null;
 }
 
+export class WorkshopInvoiceCreditNoteDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  credit_number?: string | null;
+}
+
 export class WorkshopInvoiceSummaryDto {
   @ApiProperty()
   id!: string;
@@ -84,6 +92,23 @@ export class WorkshopInvoiceSummaryDto {
 
   @ApiProperty({ enum: CostBearer, required: false })
   cost_bearer?: CostBearer;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.',
+  })
+  fully_credited_at?: Date | null;
+
+  @ApiProperty({
+    required: false,
+    type: () => [WorkshopInvoiceCreditNoteDto],
+    description: 'AUT-4049: finalized credit notes of this invoice.',
+  })
+  creditNotes?: WorkshopInvoiceCreditNoteDto[];
 }
 
 export class WorkshopTaskLineItemResponseDto {

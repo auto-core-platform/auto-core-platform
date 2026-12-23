@@ -163,6 +163,7 @@ async function loadCurrentLines(
     shopSupplies,
     costBearer: invoice.cost_bearer,
     splitInvoicing,
+    draftId: invoice.id,
   });
 }
 

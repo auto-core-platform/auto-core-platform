@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import {
-  AuditLogAction,
   Prisma,
   type Customer,
-  type CustomerConsent,
   type CustomerConsentChannel,
   type CustomerConsentPurpose,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
+import { auditConsentCreated } from './customer-consent-audit.js';
 import { CustomerConsentService } from './customer-consent.service.js';
 import { stampProofChainRetainUntil } from './customer-consent-retention.helpers.js';
 
@@ -189,7 +188,13 @@ export class CustomerConsentSignatureLedgerService {
         countryIso: input.countryIso,
       });
     }
-    await this.auditCreated(tx, created);
+    await auditConsentCreated(
+      this.audit,
+      tx,
+      created,
+      'customer-consent.signature',
+      { signature_request_id: created.signature_request_id },
+    );
   }
 
   /** A replay of this request, or a choice recorded after it was sent: nothing is written (ADR-0049 §6.4 step 3). */
@@ -226,30 +231,6 @@ export class CustomerConsentSignatureLedgerService {
       select: { id: true },
     });
     return newer ? 'NOT_APPLIED_NEWER_CHOICE' : null;
-  }
-
-  private auditCreated(
-    tx: Prisma.TransactionClient,
-    created: CustomerConsent,
-  ): Promise<void> {
-    return this.audit.recordTenantMutation(
-      {
-        entityType: 'CustomerConsent',
-        entityId: created.id,
-        action: AuditLogAction.CREATE,
-        after: {
-          id: created.id,
-          purpose: created.purpose,
-          channel: created.channel,
-          status: created.status,
-          sequence: created.sequence,
-          source: created.source,
-          signature_request_id: created.signature_request_id,
-        },
-        source: 'customer-consent.signature',
-      },
-      tx,
-    );
   }
 }
 

@@ -1298,6 +1298,8 @@
   "WORKSHOP_BREAK_OUTSIDE_HOURS": "Die Pause muss innerhalb der Öffnungszeiten liegen.",
   "BANK_ALLOCATION_INVALID": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal.",
   "WORKSHOP_ORDER_ALREADY_INVOICED": "Der Auftrag ist bereits abgerechnet.",
+  "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": "Nichts Neues zu verrechnen. Für Mehrarbeit oder Teile eine neue Position anlegen.",
+  "WORKSHOP_ORDER_NOT_INVOICED": "Nachberechnen geht nur bei einem verrechneten Auftrag.",
   "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": "Rückrufnummer, Freigabegrenze, Kilometer und Tank bitte getrennt ändern.",
   "WORKSHOP_ORDER_ODOMETER_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
   "INVOICE_NOT_DRAFT": "Nur Rechnungsentwürfe können ausgestellt oder geändert werden.",
