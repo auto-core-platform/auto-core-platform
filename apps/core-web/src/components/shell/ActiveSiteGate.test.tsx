@@ -123,6 +123,23 @@ describe('ActiveSiteGate (AUT-979)', () => {
     expect(screen.queryByTestId('wo-list-skeleton')).not.toBeInTheDocument()
   })
 
+  it('keeps a site-optional page after a 422 ACTIVE_SITE_REQUIRED (AUT-3393)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/settings/team']}>
+        <ActiveSiteGateProvider activeSiteId={null} sites={[]} sitesLoading={false} sitesFailed={false} onPickSite={vi.fn()} onRetrySites={vi.fn()}>
+          <ActiveSiteOutlet siteOptional>
+            <WorkOrderList onRequest={vi.fn()} />
+          </ActiveSiteOutlet>
+        </ActiveSiteGateProvider>
+      </MemoryRouter>,
+    )
+
+    await answerActiveSiteRequired({ code: 'ACTIVE_SITE_REQUIRED' })
+
+    expect(screen.getByTestId('wo-list-skeleton')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Standort wählen' })).not.toBeInTheDocument()
+  })
+
   // Review finding: a 422 to a request sent before a tenant switch replaced the page of the restored site.
   it('ignores a 422 ACTIVE_SITE_REQUIRED to a request sent before the session changed', async () => {
     let answer: (response: Response) => void = () => undefined

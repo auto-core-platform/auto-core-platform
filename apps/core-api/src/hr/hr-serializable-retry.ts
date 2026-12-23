@@ -9,6 +9,7 @@ import { isRetryableTransactionError } from '../common/prisma/is-retryable-trans
 export async function runSerializableWithRetry<T>(
   run: () => Promise<T>,
   maxAttempts = 3,
+  exhaustedMessage = 'Attendance was changed concurrently, please retry',
 ): Promise<T> {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -19,7 +20,5 @@ export async function runSerializableWithRetry<T>(
       }
     }
   }
-  throw new ConflictException(
-    'Attendance was changed concurrently, please retry',
-  );
+  throw new ConflictException(exhaustedMessage);
 }

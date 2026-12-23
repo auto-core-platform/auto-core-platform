@@ -62,13 +62,14 @@ function resolveGateView(gate: ActiveSiteGateState, siteRequired: boolean, pathn
 /**
  * AUT-979: wraps the routed page. Without a session site (or after the API answered 422 `ACTIVE_SITE_REQUIRED`)
  * the page is replaced by the site picker, so no page waits on a list that cannot load. Sidebar, sign-out, tenant
- * switch and toasts stay around it. Without a provider (tests of a bare shell) it renders the page.
+ * switch and toasts stay around it. Without a provider (tests of a bare shell) or with `siteOptional` it renders
+ * the page.
  */
-export function ActiveSiteOutlet({ children }: { children: React.ReactNode }) {
+export function ActiveSiteOutlet({ children, siteOptional }: { children: React.ReactNode; siteOptional?: boolean }) {
   const gate = React.useContext(ActiveSiteGateContext)
   const siteRequired = useActiveSiteRequired(gate?.activeSiteId ?? null)
   const { pathname } = useLocation()
-  if (!gate) return children
+  if (!gate || siteOptional) return children
 
   const view = resolveGateView(gate, siteRequired, pathname)
   if (view === 'page') return children
