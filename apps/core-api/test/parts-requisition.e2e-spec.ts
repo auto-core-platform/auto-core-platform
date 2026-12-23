@@ -366,6 +366,31 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
   });
 
   describe('parts requisition sheets', () => {
+    it('serializes appending to a draft vs mark-as-sent of it without deadlock (AUT-2781)', async () => {
+      // Two pieces short of one: the appended sheet locks the reservation already on the draft.
+      await fixture.prisma.workshopTaskLineItem.update({
+        where: { id: fixture.lineId },
+        data: { quantity: 2 },
+      });
+      const { purchaseOrder } = await createAllocatedPurchaseOrder(fixture);
+
+      const [appendRes, sentRes] = await Promise.all([
+        postOrder(fixture, {
+          lineIds: [fixture.lineId],
+          purchaseOrderId: purchaseOrder.body.id,
+        }),
+        markPurchaseOrderSent(fixture, purchaseOrder.body.id),
+      ]);
+
+      expect(sentRes.status).toBe(200);
+      expect([201, 409]).toContain(appendRes.status);
+      expect(
+        await fixture.prisma.purchaseOrderItem.count({
+          where: { purchase_order_id: purchaseOrder.body.id },
+        }),
+      ).toBe(appendRes.status === 201 ? 2 : 1);
+    });
+
     it('builds a DRAFT make sheet with a REQUISITION slice', async () => {
       const response = await postRequisitionSheet(fixture, [
         { lineId: fixture.lineId, quantity: 1 },

@@ -846,21 +846,34 @@ const bundledPo = createMockPurchaseOrder({
   })) as never,
 })
 
+/** The open draft before the append: one line of an earlier job. */
+const draftPo = {
+  ...bundledPo,
+  items: [{
+    ...bundledPo.items[0]!,
+    id: 'item-existing',
+    job_reservation: { ...jobReservation, workshopOrderId: 'id-WO-2026-0009', workshopOrderNumber: 'WO-2026-0009', plate: 'W-0909Z', scheduledStartAt: '2026-12-08T08:00:00.000Z' },
+  }],
+}
+const extendedPo = { ...bundledPo, items: [...draftPo.items, ...bundledPo.items] }
+
 async function mockBundle(page: Page, options: { drafts?: boolean; orderStatus?: number } = {}) {
   const posts: unknown[] = []
+  // With a draft, the order page shows its one line until the append was posted.
+  const orderAfterPost = options.drafts ? extendedPo : bundledPo
   await mockShell(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
     route.fulfill(json({ data: threeMakes, meta: { total: 3, page: 1, pageSize: 3, pageCount: 1 } })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([bundleVendor]))))
   if (options.drafts) {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) => route.fulfill(json(createMockListResponse([bundledPo]))))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) => route.fulfill(json(createMockListResponse([draftPo]))))
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
     posts.push(route.request().postDataJSON())
-    await route.fulfill(options.orderStatus ? json({ statusCode: options.orderStatus, message: 'no longer a draft' }, options.orderStatus) : json(bundledPo, 201))
+    await route.fulfill(options.orderStatus ? json({ statusCode: options.orderStatus, message: 'no longer a draft' }, options.orderStatus) : json(orderAfterPost, 201))
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-bundle'), (route) => route.fulfill(json(bundledPo)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-bundle'), (route) => route.fulfill(json(posts.length ? orderAfterPost : draftPo)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-bundle/unbilled-receipts'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-bundle/receipts'), (route) => route.fulfill(json([])))
   return posts
@@ -915,10 +928,17 @@ for (const [width, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
 
       await page.getByRole('button', { name: text.appendDraft }).click()
       await expect(page).toHaveURL(/\/purchase-orders\/po-bundle$/)
+      await expect(page.getByRole('heading', { name: 'PO-2026-0050' })).toBeVisible()
+      // The line already on the draft plus the three appended ones.
+      const jobs = page.getByTestId('job-reservation').filter({ visible: true })
+      await expect(jobs).toHaveCount(4)
+      await expect(jobs.nth(0)).toContainText('WO-2026-0009')
+      await expect(jobs.nth(3)).toContainText('WO-2026-0013')
       await expect(page.getByText('Bestellung PO-2026-0050 ergänzt')).toBeVisible()
+      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
       expect(posts).toEqual([{ vendorId: 'vendor-bundle', purchaseOrderId: 'po-bundle', items: bundledItems }])
       expect(errors).toEqual([])
-      await testInfo.attach(`shortages-draft-extended-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`shortages-draft-extended-de-${width}`, { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' })
     })
   })
 }

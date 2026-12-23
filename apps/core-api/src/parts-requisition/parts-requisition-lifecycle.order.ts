@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { lockPurchaseOrderHeader } from '../purchase/purchase-lock.helpers.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import type { OrderRequisitionShortagesDto } from './dto/order-requisition-shortages.dto.js';
 import { executeCreateRequisitionSheet } from './parts-requisition-lifecycle.create.js';
@@ -66,6 +67,11 @@ export async function executeOrderShortages(
   dto: OrderRequisitionShortagesDto,
 ): Promise<PurchaseOrderWithRelations> {
   const groups = await groupItemsByMake(tx, tenantId, siteId, dto.items);
+  // A draft is locked before the sheets lock reservations and before the site lock: mark-as-sent takes
+  // header, site, reservations, so any later header lock can deadlock with sending this draft (AUT-2781).
+  if (dto.purchaseOrderId) {
+    await lockPurchaseOrderHeader(tx, tenantId, dto.purchaseOrderId);
+  }
   const unitCostByLine = new Map(
     dto.items.map((item) => [item.workshopTaskLineItemId, item.unitCost]),
   );

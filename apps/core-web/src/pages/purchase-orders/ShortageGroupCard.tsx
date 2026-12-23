@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -22,6 +22,7 @@ import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
 import type { StartShortageTransfer } from './use-shortage-transfer'
 import { articleBrandIds, blockingShortages, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
+import type { RegisterShortageOrder } from './use-shortage-reserve'
 import type { ShortageSelection } from './use-shortage-selection'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
@@ -169,6 +170,20 @@ type CardProps = {
   vendors: Vendor[]
   vendorsLoaded: boolean
   onTransfer: StartShortageTransfer
+  onOrderReady: RegisterShortageOrder
+}
+
+/** Offers the card's order in Cmd+K while its button is enabled (ADR-0036). */
+function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string, label: string, enabled: boolean, submit: () => void) {
+  const submitRef = useRef(submit)
+  useEffect(() => {
+    submitRef.current = submit
+  })
+  useEffect(() => {
+    if (!enabled) return
+    onOrderReady(cardId, { label, run: () => submitRef.current() })
+    return () => onOrderReady(cardId, null)
+  }, [cardId, enabled, label, onOrderReady])
 }
 
 function useCardOrder({ shortages, vendorId: requestedVendorId, selection, drafts, vendors }: CardProps) {
@@ -212,6 +227,8 @@ export function ShortageGroupCard(props: CardProps) {
   const { cardId, title, shortages, onVendorChange, selection, vendorsLoaded, onTransfer } = props
   const { t } = useTranslation('finance')
   const state = useCardOrder(props)
+  const actionLabel = t(state.draftId ? 'shortages.appendDraft' : 'shortages.order')
+  useCardOrderPalette(props.onOrderReady, cardId, `${actionLabel}: ${title}`, state.ready && !state.isPending, state.submit)
   const emptyHint =
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
@@ -250,7 +267,7 @@ export function ShortageGroupCard(props: CardProps) {
           <div className="grid gap-1 max-sm:w-full">
             <SubmitButtonPending
               pending={state.isPending}
-              label={t(state.draftId ? 'shortages.appendDraft' : 'shortages.order')}
+              label={actionLabel}
               onClick={state.submit}
               disabled={!state.ready}
               describedBy={disabledReasonDescribedBy(`${cardId}-reason`, state.reason)}

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -6,6 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import type { PartsShortage } from '@/api/types'
 import PartsShortageQueue from './PartsShortageQueue'
 import type { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
@@ -565,6 +566,21 @@ describe('PartsShortageQueue', () => {
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
       expect(toast.success).toHaveBeenCalledWith('Bestellung PO-2026-0007 ergänzt')
       expect(navigateMock).toHaveBeenCalledWith('/purchase-orders/po-7')
+    })
+
+    it('offers the order of a ready card in Cmd+K and appends to the chosen draft (ADR-0036)', async () => {
+      draftOrders.value = [{ id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' }]
+      setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, freeText] })
+      renderPage('/')
+      const orderChildren = () => getSelectionPaletteSection()?.items.find((entry) => entry.id === 'partsShortage.order')?.children ?? []
+      // The card without a vendor is not ready, so only one order is offered.
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.order}: Teile Nord`])
+
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.appendDraft}: Teile Nord`])
+      act(() => orderChildren()[0]!.onSelect?.())
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
     })
 
     it('offers no draft choice without an open draft of that vendor', () => {

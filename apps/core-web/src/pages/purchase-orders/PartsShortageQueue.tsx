@@ -13,7 +13,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { ShortageTransferDialog } from './ShortageTransferDialog'
-import { useShortageReservePalette } from './use-shortage-reserve'
+import { useShortageOrderEntries, useShortageReservePalette, type RegisterShortageOrder } from './use-shortage-reserve'
 import { useShortageSelection } from './use-shortage-selection'
 import { useShortageTransferTarget, type StartShortageTransfer } from './use-shortage-transfer'
 
@@ -38,19 +38,20 @@ function ViewToggle({ value, onChange }: { value: ShortageView; onChange: (value
 }
 
 /** The queue as one card per vendor (default) or per vehicle make; both order through the same card. */
-function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading, onTransfer }: {
+function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading, onTransfer, onOrderReady }: {
   view: ShortageView
   shortages: PartsShortage[]
   vendors: Vendor[]
   vendorsLoaded: boolean
   vendorsLoading: boolean
   onTransfer: StartShortageTransfer
+  onOrderReady: RegisterShortageOrder
 }) {
   const { t } = useTranslation('finance')
   const selection = useShortageSelection()
   const [makeVendors, setMakeVendors] = useState<Record<string, string>>({})
   const drafts = usePurchaseOrders({ page: 1, pageSize: 100, sortField: 'createdAt', sortDirection: 'desc', filters: [{ field: 'status', value: 'DRAFT' }] })
-  const shared = { selection, vendors, vendorsLoaded, onTransfer, drafts: drafts.data?.data ?? [] }
+  const shared = { selection, vendors, vendorsLoaded, onTransfer, onOrderReady, drafts: drafts.data?.data ?? [] }
 
   if (view === 'make') {
     return groupShortagesByMake(shortages).map((group) => {
@@ -90,7 +91,7 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
 }
 
 /** Loading, failed and empty queue first; otherwise the view toggle and its cards. */
-function ShortageQueueContent({ shortages, onTransfer }: { shortages: ReturnType<typeof usePartsShortages>; onTransfer: StartShortageTransfer }) {
+function ShortageQueueContent({ shortages, onTransfer, onOrderReady }: { shortages: ReturnType<typeof usePartsShortages>; onTransfer: StartShortageTransfer; onOrderReady: RegisterShortageOrder }) {
   const { t } = useTranslation('finance')
   const [searchParams, setSearchParams] = useSearchParams()
   const view: ShortageView = searchParams.get('view') === 'make' ? 'make' : 'vendor'
@@ -115,7 +116,7 @@ function ShortageQueueContent({ shortages, onTransfer }: { shortages: ReturnType
   return (
     <>
       <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
-      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} />
+      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} />
     </>
   )
 }
@@ -128,14 +129,15 @@ export default function PartsShortageQueue() {
   }, [])
   const shortages = usePartsShortages()
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
-  useShortageReservePalette(shortages.data ?? [], startTransfer)
+  const { orders, register } = useShortageOrderEntries()
+  useShortageReservePalette(shortages.data ?? [], startTransfer, orders)
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('shortages.title')}
       />
-      <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} />
+      <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} />
       {target ? <ShortageTransferDialog target={target} onClose={closeTransfer} /> : null}
     </div>
   )
