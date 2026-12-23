@@ -13,6 +13,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -85,6 +86,28 @@ export class ReplaceWorkshopTaskLineItemDto {
   @Min(0)
   @MaxLineItemPrice()
   grossUnitPrice?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled).',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  taxRate?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 300,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  taxReason?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

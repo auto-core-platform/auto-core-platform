@@ -2,15 +2,19 @@ import { BANK_MATCH_REASON } from './bank-match-score.js';
 import { limitSuggestions } from './bank-suggestion-limit.js';
 
 const suggestion = (invoiceId: string, score: number, named = false) => ({
-  invoiceId,
-  score,
-  reasons: named
-    ? [{ code: BANK_MATCH_REASON.INVOICE_NO_IN_REFERENCE, value: invoiceId }]
-    : [],
+  dueDate: new Date(Date.UTC(2020, 0, 1)),
+  suggestion: {
+    invoiceId,
+    invoiceNumber: invoiceId,
+    score,
+    reasons: named
+      ? [{ code: BANK_MATCH_REASON.INVOICE_NO_IN_REFERENCE, value: invoiceId }]
+      : [],
+  },
 });
 
-const ids = (list: { invoiceId: string }[]) =>
-  list.map(({ invoiceId }) => invoiceId);
+const ids = (list: ReturnType<typeof suggestion>[]) =>
+  list.map(({ suggestion }) => suggestion.invoiceId);
 
 describe('limitSuggestions', () => {
   it('keeps every named invoice on top of three others, best first', () => {

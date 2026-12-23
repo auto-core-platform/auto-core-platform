@@ -202,7 +202,7 @@ export class BankSuggestionsService {
       availableAmount: available,
     };
     let afterId: string | undefined;
-    let best: BankSuggestionsDto['data'] = [];
+    let best: Awaited<ReturnType<typeof this.rankPage>> = [];
     do {
       const invoices = await loadBankInvoices(
         this.prisma,
@@ -232,7 +232,11 @@ export class BankSuggestionsService {
           siteIds: access.siteIds,
         })
       : [];
-    return { data: best, referencedInvoices, recordedTransfers };
+    return {
+      data: best.map(({ suggestion }) => suggestion),
+      referencedInvoices,
+      recordedTransfers,
+    };
   }
 
   private async rankPage(
@@ -248,13 +252,16 @@ export class BankSuggestionsService {
       const applied = Prisma.Decimal.min(available, balance);
       return [
         {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoice_number ?? '',
-          outstandingAmount: balance.toFixed(2),
-          suggestedAmount: applied.toFixed(2),
-          remainingInvoiceAmount: balance.minus(applied).toFixed(2),
-          unallocatedTransferAmount: available.minus(applied).toFixed(2),
-          ...match,
+          dueDate: invoice.due_date,
+          suggestion: {
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.invoice_number ?? '',
+            outstandingAmount: balance.toFixed(2),
+            suggestedAmount: applied.toFixed(2),
+            remainingInvoiceAmount: balance.minus(applied).toFixed(2),
+            unallocatedTransferAmount: available.minus(applied).toFixed(2),
+            ...match,
+          },
         },
       ];
     });

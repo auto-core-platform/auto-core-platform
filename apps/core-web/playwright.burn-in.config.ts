@@ -6,7 +6,7 @@ import baseConfig from './playwright.config'
  * down page. scripts/run-burn-in.mjs starts it.
  */
 export default defineConfig(baseConfig, {
-  // Swaps '@playwright/test' for e2e-burn-in/throttled-test.ts, which slows the page down.
+  // Swaps '@playwright/test' for e2e-burn-in/throttled-test.ts, which slows the page down and records unmocked /api requests.
   tsconfig: './tsconfig.burn-in.json',
   repeatEach: 10,
   retries: 0,
