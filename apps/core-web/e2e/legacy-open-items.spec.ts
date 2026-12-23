@@ -567,11 +567,11 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   const BADGE_CASES = [
-    { name: 'red for an overdue receivable', summary: { count: 2, debit_count: 2, overdue_count: 1, net_open_amount: '58.00' }, label: /^Vorsystem offen: .*58,00.* \(1 überfällig\)$/, destructive: true, shot: 'legacy-open-items-customer-badge-de-1280' },
-    { name: 'neutral for a credit-only customer', summary: { count: 1, debit_count: 0, overdue_count: 0, net_open_amount: '-120.00' }, label: /^Vorsystem: Guthaben .*120,00$/, destructive: false, shot: 'legacy-open-items-customer-badge-credit-de-1280' },
-    { name: 'neutral when a credit covers the overdue item', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '-485.00' }, label: /^Vorsystem: Guthaben .*485,00, 1 Posten zu verrechnen$/, destructive: false, shot: 'legacy-open-items-customer-badge-credit-offset-de-1280' },
-    { name: 'neutral for a zero balance with an overdue item', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '0.00' }, label: /^Vorsystem: ausgeglichen, 1 Posten zu verrechnen$/, destructive: false, shot: 'legacy-open-items-customer-badge-balanced-de-1280' },
-    { name: 'the covering credit in English', lang: 'en', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '-485.00' }, label: /^Legacy: credit .*485,00, 1 item to offset$/, destructive: false, shot: 'legacy-open-items-customer-badge-credit-offset-en-1280' },
+    { name: 'red for an overdue receivable', summary: { count: 2, debit_count: 2, overdue_count: 1, net_open_amount: '58.00' }, label: /^Vorsystem offen: .*58,00.* \(1 überfällig\)$/, destructive: true, shot: 'de-1280' },
+    { name: 'neutral for a credit-only customer', summary: { count: 1, debit_count: 0, overdue_count: 0, net_open_amount: '-120.00' }, label: /^Vorsystem: Guthaben .*120,00$/, destructive: false, shot: 'credit-de-1280' },
+    { name: 'neutral when a credit covers the overdue item', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '-485.00' }, label: /^Vorsystem: Guthaben .*485,00, 1 Posten zu verrechnen$/, destructive: false, shot: 'credit-offset-de-1280' },
+    { name: 'neutral for a zero balance with an overdue item', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '0.00' }, label: /^Vorsystem: ausgeglichen, 1 Posten zu verrechnen$/, destructive: false, shot: 'balanced-de-1280' },
+    { name: 'the covering credit in English', lang: 'en', summary: { count: 2, debit_count: 1, overdue_count: 1, net_open_amount: '-485.00' }, label: /^Legacy: credit .*485,00, 1 item to offset$/, destructive: false, shot: 'credit-offset-en-1280' },
   ]
   for (const badgeCase of BADGE_CASES) {
     test(`shows the net open amount badge on the customer detail: ${badgeCase.name}`, async ({ page }, testInfo) => {
@@ -602,7 +602,7 @@ test.describe('Legacy open items (AUT-630)', () => {
         })
         expect(lineCount).toBeLessThanOrEqual(width === 1280 ? 1 : 2)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-        await attach(page, testInfo, `${badgeCase.shot}-short-${width}`)
+        await attach(page, testInfo, `legacy-open-items-customer-badge-${badgeCase.shot}-short-${width}`)
       }
       await page.setViewportSize({ width: 1280, height: 800 })
       if (badgeCase.destructive) {
@@ -611,7 +611,7 @@ test.describe('Legacy open items (AUT-630)', () => {
         await expect(badge).toHaveClass(/bg-secondary/)
         await expect(badge).not.toHaveClass(/bg-destructive/)
       }
-      await attach(page, testInfo, badgeCase.shot)
+      await attach(page, testInfo, `legacy-open-items-customer-badge-${badgeCase.shot}`)
     })
   }
 
@@ -719,8 +719,22 @@ test.describe('Legacy open items (AUT-630)', () => {
     })
   }
 
+  test('AUT-2980: SALES sees no hint for a customer whose credit covers the overdue item at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const { summaryCalls, errors } = await openCustomerAsSales(page, {
+      status: 200,
+      json: { customer_id: CUSTOMER_ID, has_overdue: false },
+    })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
+    await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
+    expect(summaryCalls).toHaveLength(0)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'overdue-invoices-hint-sales-customer-credit-de-375')
+  })
+
   for (const noHint of [
-    { name: 'the flag is false (nothing overdue, or a credit covers it)', flag: { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } }, shot: 'none' },
+    { name: 'the customer has no overdue legacy items', flag: { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } }, shot: 'none' },
     { name: 'the flag request fails', flag: { status: 500, json: { message: 'boom' } }, shot: 'error' },
   ]) {
     test(`AUT-1362: SALES sees no hint when ${noHint.name}`, async ({ page }, testInfo) => {
