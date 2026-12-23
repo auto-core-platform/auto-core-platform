@@ -30,7 +30,10 @@ function parseYear(raw: string): number | null {
   return parsed;
 }
 
-function parseMileage(raw: string): number | null {
+/** Upper bound of a believable odometer reading, well inside the integer column. */
+const MAX_PLAUSIBLE_MILEAGE_KM = 5_000_000;
+
+function parseMileage(raw: string, issues: ImportRowIssue[]): number | null {
   if (!raw.trim()) {
     return null;
   }
@@ -40,7 +43,18 @@ function parseMileage(raw: string): number | null {
     ? compact.replace(/\./g, '')
     : compact;
   const parsed = Number.parseInt(digits, 10);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (Number.isNaN(parsed)) {
+    return null;
+  }
+  if (parsed < 0 || parsed > MAX_PLAUSIBLE_MILEAGE_KM) {
+    issues.push({
+      code: 'IMPORT_MILEAGE_INVALID',
+      message: 'mileage must be between 0 and 5000000',
+      field: 'mileage',
+    });
+    return null;
+  }
+  return parsed;
 }
 
 export function normalizeVehicleRow(
@@ -130,6 +144,8 @@ export function normalizeVehicleRow(
     warnings,
   );
 
+  const mileage = parseMileage(cellValue(record, mapping, 'mileage'), issues);
+
   const customFields = extractDryRunCustomFields(
     record,
     customFieldsContext,
@@ -148,7 +164,7 @@ export function normalizeVehicleRow(
       make,
       model,
       year: year!,
-      mileage: parseMileage(cellValue(record, mapping, 'mileage')),
+      mileage,
       color: cellValue(record, mapping, 'color') || null,
       owner_customer_external_id: ownerExternalId,
       owner_external_id_provided: ownerExternalIdRaw.length > 0,

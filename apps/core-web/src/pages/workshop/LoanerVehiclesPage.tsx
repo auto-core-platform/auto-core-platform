@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
+import { filterFleetRows, sortFleetRows } from './loaner-fleet-search'
 import { Plus } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -66,6 +67,8 @@ export default function LoanerVehiclesPage() {
   }, [bookingsData, selectedVehicleId])
 
   const rows = useMemo(() => buildFleetRows(fleetData?.data ?? [], bookingsData?.data ?? [], t), [fleetData, bookingsData, t])
+  const { search, sortField, sortDirection } = tableState.queryParams
+  const visibleRows = useMemo(() => sortFleetRows(filterFleetRows(rows, search), sortField, sortDirection), [rows, search, sortField, sortDirection])
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -95,8 +98,9 @@ export default function LoanerVehiclesPage() {
     },
     {
       accessorKey: 'returnDue',
-      meta: { mobile: 'additional' },
-      header: t('loaner.columns.returnDue'),
+      // Phone cards have no header, so the field label comes from here.
+      meta: { mobile: 'additional', label: t('loaner.columns.returnDue') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.returnDue')} />,
       cell: ({ row }) =>
         row.original.returnDue ? (
           <span className={row.original.overdueDays > 0 ? 'font-medium text-destructive' : undefined}>
@@ -178,7 +182,7 @@ export default function LoanerVehiclesPage() {
 
       <DataTable
         columns={columns}
-        data={rows}
+        data={visibleRows}
         isLoading={fleetLoading}
         pageCount={1}
         pageSizeOptions={[]}

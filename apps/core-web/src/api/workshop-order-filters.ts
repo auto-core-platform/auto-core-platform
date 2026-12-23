@@ -10,6 +10,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   waiting_tasks: 'waitingTasks',
+  match_exact_number: 'matchExactNumber',
 }
 
 /** The query with `today` / `tomorrow` in the schedule filters replaced by the instant of that Vienna midnight. */
@@ -89,4 +90,10 @@ export function resolveWorkshopOrderQuickFilter(queryParams: DataTableQueryParam
     ? [{ field: 'statuses', value: orderStatus }]
     : quickFilterApiFilters(parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value))
   return { ...queryParams, filters: [...rest, ...added] }
+}
+
+/** AUT-4021: the query of the "all" view with the same search and remaining filters. */
+export function allViewWorkshopOrderQuery(queryParams: DataTableQueryParams): DataTableQueryParams {
+  const scope = ['status', ...WORKSHOP_ORDER_STATUS_SCOPE_FIELDS]
+  return { ...queryParams, filters: queryParams.filters.filter((filter) => !scope.includes(filter.field)) }
 }

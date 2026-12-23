@@ -9,6 +9,7 @@ export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
 export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
   accepted: 'online_booking.accepted',
   rejected: 'online_booking.rejected',
+  cancelled: 'online_booking.cancelled',
   otp: 'online_booking.otp',
 } as const;
 
@@ -48,8 +49,17 @@ export type OnlineBookingAcceptedEmailInput = {
   appointmentTypeName: string;
   timeZone: string;
 } & (
-  | { startAt: Date; attached?: undefined }
-  | { startAt?: undefined; attached: AttachedOrderTimes }
+  | {
+      startAt: Date;
+      /** AUT-3791: the start the customer asked for, when staff booked another one; subject and text then name both. */
+      requestedStartAt?: Date | null;
+      attached?: undefined;
+    }
+  | {
+      startAt?: undefined;
+      requestedStartAt?: undefined;
+      attached: AttachedOrderTimes;
+    }
 );
 
 export type OnlineBookingRejectedEmailInput = {
@@ -58,6 +68,17 @@ export type OnlineBookingRejectedEmailInput = {
   workshop: WorkshopFacts;
   reason: OnlineBookingRejectionReason;
   /** Staff message to the customer (AUT-1888); trimmed, single block. */
+  note?: string;
+};
+
+export type OnlineBookingCancelledEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  appointmentTypeName: string;
+  startAt: Date;
+  timeZone: string;
+  /** Staff message to the customer (AUT-3784). */
   note?: string;
 };
 
@@ -121,6 +142,34 @@ function assemble(
   };
 }
 
+/** AUT-3791: a start other than the requested one is named as such in subject and text. */
+function acceptedHeadline(
+  input: OnlineBookingAcceptedEmailInput,
+  workshop: string,
+  when: string,
+): { subject: string; intro: string } {
+  const t = createEmailTranslator(input.locale);
+  if (!input.requestedStartAt) {
+    return {
+      subject: t('onlineBooking.accepted.subject', { when }),
+      intro: t('onlineBooking.accepted.intro', { workshop }),
+    };
+  }
+  const requested = formatWhen(
+    input.locale,
+    input.requestedStartAt,
+    input.timeZone,
+  );
+  return {
+    subject: t('onlineBooking.accepted.movedSubject', { when, requested }),
+    intro: t('onlineBooking.accepted.movedIntro', {
+      workshop,
+      when,
+      requested,
+    }),
+  };
+}
+
 function contactLines(workshop: WorkshopFacts, locale: DisplayLanguage) {
   const t = createEmailTranslator(locale);
   const address = workshop.address?.trim();
@@ -158,17 +207,13 @@ export function renderOnlineBookingAcceptedEmail(
     }),
     ...contactLines(input.workshop, input.locale),
   ];
-  return assemble(
-    input,
-    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
-    t('onlineBooking.accepted.subject', { when }),
-    [
-      t('onlineBooking.accepted.intro', { workshop }),
-      facts.join('\n'),
-      t('onlineBooking.accepted.cancel'),
-      t('onlineBooking.accepted.note'),
-    ],
-  );
+  const { subject, intro } = acceptedHeadline(input, workshop, when);
+  return assemble(input, ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted, subject, [
+    intro,
+    facts.join('\n'),
+    t('onlineBooking.accepted.cancel'),
+    t('onlineBooking.accepted.note'),
+  ]);
 }
 
 /**
@@ -227,6 +272,37 @@ export function renderOnlineBookingRejectedEmail(
     [
       t('onlineBooking.rejected.intro'),
       t(`onlineBooking.rejected.reason.${input.reason}`),
+      ...(note ? [note] : []),
+      phone
+        ? t('onlineBooking.rejected.contact', {
+            phone: singleLine('phone', phone),
+          })
+        : t('onlineBooking.rejected.contactNoPhone'),
+    ],
+  );
+}
+
+/** The workshop cancelled a confirmed appointment (AUT-3784). No prices, no marketing, no links. */
+export function renderOnlineBookingCancelledEmail(
+  input: OnlineBookingCancelledEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const phone = input.workshop.phone?.trim();
+  const note = input.note?.trim();
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.cancelled,
+    t('onlineBooking.cancelled.subject', { when }),
+    [
+      t('onlineBooking.cancelled.intro', { workshop }),
+      [
+        t('onlineBooking.accepted.when', { when }),
+        t('onlineBooking.accepted.type', {
+          type: singleLine('appointmentType', input.appointmentTypeName),
+        }),
+      ].join('\n'),
       ...(note ? [note] : []),
       phone
         ? t('onlineBooking.rejected.contact', {

@@ -32,6 +32,12 @@ export class BookingRequestOpenOrderDto {
 
   @ApiProperty({ nullable: true, type: String })
   scheduledStartAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the requested days are free of the live orders of this plate, so a separate appointment can be booked.',
+  })
+  separateAllowed!: boolean;
 }
 
 export class BookingRequestListItemDto {
@@ -152,6 +158,14 @@ export class BookingRequestHistoryItemDto {
 
   @ApiProperty({ nullable: true, type: String })
   slotStartAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The start the customer asked for, when staff accepted with another one.',
+  })
+  requestedStartAt!: string | null;
 
   @ApiProperty({ enum: BOOKING_REQUEST_HISTORY_STATUSES })
   status!: (typeof BOOKING_REQUEST_HISTORY_STATUSES)[number];

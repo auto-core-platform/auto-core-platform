@@ -57,7 +57,6 @@ import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
-  type BookingRequestOpenOrderDto,
   BookingRequestHistoryItemDto,
   BookingRequestHistoryQueryDto,
   BookingRequestHistoryResponseDto,
@@ -73,6 +72,11 @@ import {
   splitName,
   toMatchResponse,
 } from './online-booking-match.js';
+import {
+  toOpenOrder,
+  type PlateLiveOrder,
+} from './online-booking-open-order.js';
+import { resolveSiteTimeZone } from '../workshop/workshop-intake-scheduled.helpers.js';
 import {
   OnlineBookingNotificationService,
   type OnlineBookingEmailResult,
@@ -267,7 +271,29 @@ function historyOutcome(row: HistoryRow): {
   };
 }
 
+function isoOrNull(date: Date | null): string | null {
+  return date?.toISOString() ?? null;
+}
+
+/**
+ * AUT-3791: an attached request has no appointment of its own, so its one slot is the customer's wish, even if the
+ * accept also carried another window.
+ */
+function historySlots(row: HistoryRow, attached: boolean) {
+  if (attached) {
+    return {
+      slotStartAt: isoOrNull(row.requested_start_at ?? row.scheduled_start_at),
+      requestedStartAt: null,
+    };
+  }
+  return {
+    slotStartAt: isoOrNull(row.scheduled_start_at),
+    requestedStartAt: isoOrNull(row.requested_start_at),
+  };
+}
+
 function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  const attached = row.order === null && row.attached_order !== null;
   return {
     id: row.id,
     customerName: row.customer_name,
@@ -275,7 +301,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     plate: row.plate,
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
-    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    ...historySlots(row, attached),
     ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
@@ -284,7 +310,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     ).toISOString(),
     orderId: (row.order ?? row.attached_order)?.id ?? null,
     orderNumber: (row.order ?? row.attached_order)?.order_number ?? null,
-    attached: row.order === null && row.attached_order !== null,
+    attached,
     decidedByName: decidedByName(row.decided_by),
   };
 }
@@ -343,6 +369,18 @@ function resolveWindow(
     throw new BadRequestException('The end must be after the start.');
   }
   return next;
+}
+
+/** AUT-3791: a moved start remembers what the customer asked for; the same start stays an ordinary confirmation. */
+function keepRequestedStart(
+  request: HeldRequest,
+  next: WindowOverride,
+): WindowOverride & { requested_start_at?: Date } {
+  const moved =
+    next.scheduled_start_at.getTime() !== request.scheduled_start_at.getTime();
+  return moved
+    ? { ...next, requested_start_at: request.scheduled_start_at }
+    : next;
 }
 
 function isHeld<T extends WorkshopBookingRequest>(
@@ -426,6 +464,10 @@ export class OnlineBookingDecisionService {
       siteId,
       held.map((row) => row.plate_normalized),
     );
+    const timeZone =
+      openOrders.size > 0
+        ? await resolveSiteTimeZone(this.prisma, tenantId, siteId)
+        : '';
     return {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
@@ -444,18 +486,23 @@ export class OnlineBookingDecisionService {
         holdExpiresAt: (
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
-        openOrder: openOrders.get(row.plate_normalized) ?? null,
+        openOrder: toOpenOrder(
+          openOrders.get(row.plate_normalized),
+          { start: row.scheduled_start_at, end: row.scheduled_end_at },
+          timeZone,
+          now,
+        ),
       })),
     };
   }
 
-  /** Earliest live order per requested plate at this site, so staff see it before they decide. */
+  /** Live orders per requested plate at this site, earliest first, so staff see them before they decide. */
   private async findOpenOrders(
     tenantId: string,
     siteId: string,
     plates: string[],
-  ): Promise<Map<string, BookingRequestOpenOrderDto>> {
-    const found = new Map<string, BookingRequestOpenOrderDto>();
+  ): Promise<Map<string, PlateLiveOrder[]>> {
+    const found = new Map<string, PlateLiveOrder[]>();
     if (plates.length === 0) return found;
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
@@ -468,18 +515,16 @@ export class OnlineBookingDecisionService {
       select: {
         id: true,
         order_number: true,
+        status: true,
         scheduled_start_at: true,
+        scheduled_end_at: true,
         vehicle: { select: { plate_normalized: true } },
       },
     });
     for (const order of orders) {
       const plate = order.vehicle.plate_normalized;
-      if (!plate || found.has(plate)) continue;
-      found.set(plate, {
-        id: order.id,
-        orderNumber: order.order_number,
-        scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
-      });
+      if (!plate) continue;
+      found.set(plate, [...(found.get(plate) ?? []), order]);
     }
     return found;
   }
@@ -865,8 +910,9 @@ export class OnlineBookingDecisionService {
         throw slotTaken();
       }
     }
-    await this.storeWindow(tx, tenantId, siteId, request.id, next);
-    return { ...request, ...next };
+    const change = keepRequestedStart(request, next);
+    await this.storeWindow(tx, tenantId, siteId, request.id, change);
+    return { ...request, ...change };
   }
 
   private async storeWindow(
@@ -874,7 +920,7 @@ export class OnlineBookingDecisionService {
     tenantId: string,
     siteId: string,
     requestId: string,
-    next: WindowOverride,
+    next: Prisma.WorkshopBookingRequestUncheckedUpdateManyInput,
   ): Promise<void> {
     await tx.workshopBookingRequest.updateMany({
       where: { id: requestId, tenant_id: tenantId, site_id: siteId },

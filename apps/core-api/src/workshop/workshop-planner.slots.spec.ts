@@ -350,3 +350,39 @@ describe('workshop-planner.slots', () => {
     });
   });
 });
+
+describe('findWorkshopSlots mechanic hours (AUT-3825)', () => {
+  const search = (mechanicFreeMinutes?: ReadonlyMap<string, number>) =>
+    findWorkshopSlots({
+      timeZone: TZ,
+      slotMinutes: 60,
+      durationMinutes: 120,
+      // Monday and Tuesday; `now` is injected before both.
+      range: {
+        from: new Date('2026-08-23T22:00:00.000Z'),
+        to: new Date('2026-08-25T22:00:00.000Z'),
+      },
+      bays: [{ id: 'bay-1', sort_order: 0 }],
+      holidays: [],
+      openingHours: [...OPENINGS],
+      orders: [],
+      mechanicFreeMinutes,
+      now: new Date('2026-08-23T10:00:00.000Z'),
+    });
+  const days = (slots: { startAt: Date }[]) => [
+    ...new Set(slots.map((slot) => slot.startAt.toISOString().slice(0, 10))),
+  ];
+
+  it('offers only days with enough free mechanic time for the duration', () => {
+    const free = new Map([
+      ['2026-08-24', 119],
+      ['2026-08-25', 120],
+    ]);
+
+    expect(days(search(free))).toEqual(['2026-08-25']);
+  });
+
+  it('offers every open day when the site has no mechanics', () => {
+    expect(days(search())).toEqual(['2026-08-24', '2026-08-25']);
+  });
+});

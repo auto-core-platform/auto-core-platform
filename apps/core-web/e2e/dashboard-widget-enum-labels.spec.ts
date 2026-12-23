@@ -60,6 +60,11 @@ async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ordersResponse(page)) }),
   )
+  // The pointer still rests where the donut segment was, so the opened list prefetches the order row under it.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop\/orders\/o\d(\?.*)?$/), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    return route.fulfill(json(ORDERS.find((order) => order.id === id)))
+  })
   await page.goto('/dashboard')
   await page.waitForLoadState('networkidle')
   return errors

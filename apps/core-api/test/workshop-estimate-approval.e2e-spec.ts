@@ -1,15 +1,9 @@
 import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
-import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import {
   cleanupTestUsers,
   createTenantAwarePrisma,
@@ -20,9 +14,12 @@ import {
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
+import {
+  createEstimateTestApp,
+  createOrderWithTask,
+  enableEstimateSend,
+} from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
-
-const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 
 /** Advisor-recorded decisions, overrun tracking and "Resume waiting tasks" (AUT-355). */
 describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
@@ -35,53 +32,37 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
   let adminFirebaseUid: string;
   let customerId: string;
   const createdUserIds: string[] = [];
-  let previousSendFlag: string | undefined;
-  let previousApprovalBaseUrl: string | undefined;
+  let restoreEstimateSend: () => void;
 
   const api = () => request(app.getHttpServer());
   const adminAuth = () => ({ Authorization: `Bearer ${adminToken}` });
 
   async function createOrderWithLabor(qty = 2, unitPrice = 80) {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        make: 'Skoda',
-        model: 'Octavia',
-        year: 2019,
-        vin: `VIN-AP-${randomUUID()}`,
-        customer_id: customerId,
-      },
+    const { orderId, taskId } = await createOrderWithTask({
+      app,
+      prisma,
+      headers: adminAuth(),
+      tenantId,
+      customerId,
     });
-    const order = await api()
-      .post('/api/workshop/orders')
-      .set(adminAuth())
-      .send({
-        customerId,
-        vehicleId: vehicle.id,
-        odometer: 90000,
-        fuelLevel: 50,
-        notes: 'Inspektion',
-      })
-      .expect(201);
-    const orderId = order.body.id as string;
-    const task = await api()
-      .post(`/api/workshop/orders/${orderId}/tasks`)
-      .set(adminAuth())
-      .send({ title: 'Inspektion' })
-      .expect(201);
-    await addLaborLine(orderId, task.body.id as string, {
+    await addLaborLine(orderId, taskId, {
       itemNo: 'LAB-INSP',
       description: 'Inspektion',
       qty,
       unitPrice,
     });
-    return { orderId, taskId: task.body.id as string };
+    return { orderId, taskId };
   }
 
   async function addLaborLine(
     orderId: string,
     taskId: string,
-    line: { itemNo: string; description: string; qty: number; unitPrice: number },
+    line: {
+      itemNo: string;
+      description: string;
+      qty: number;
+      unitPrice: number;
+    },
   ) {
     await api()
       .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
@@ -121,26 +102,8 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
   };
 
   beforeAll(async () => {
-    previousSendFlag = process.env[SEND_FLAG];
-    previousApprovalBaseUrl = process.env.ESTIMATE_APPROVAL_BASE_URL;
-    process.env.ESTIMATE_APPROVAL_BASE_URL = 'https://portal.example.at';
-    process.env[SEND_FLAG] = 'true';
-
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PdfStorage)
-      .useValue(createInMemoryPdfArchive('e2e-estimate-approval-archive'))
-      .overrideProvider(WorkshopEstimatePdfRenderer)
-      .useValue({
-        render: async () => Buffer.from('%PDF-1.4 workshop estimate stub'),
-      })
-      .compile();
-
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
+    restoreEstimateSend = enableEstimateSend();
+    app = await createEstimateTestApp('e2e-estimate-approval-archive');
 
     basePrisma = app.get<PrismaService>(PrismaService);
     prisma = basePrisma;
@@ -173,8 +136,7 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
   });
 
   afterAll(async () => {
-    restoreEnv(SEND_FLAG, previousSendFlag);
-    restoreEnv('ESTIMATE_APPROVAL_BASE_URL', previousApprovalBaseUrl);
+    restoreEstimateSend();
 
     await prisma.notificationOutbox.deleteMany();
     await prisma.pushPreference.deleteMany();
@@ -190,7 +152,9 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
     await prisma.customer.deleteMany();
-    await prisma.employee.deleteMany({ where: { name: { startsWith: 'Push ' } } });
+    await prisma.employee.deleteMany({
+      where: { name: { startsWith: 'Push ' } },
+    });
     await cleanupTestUsers(basePrisma, createdUserIds);
     await teardownTestApp(app, prisma);
   });
@@ -198,7 +162,10 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
   it('records an advisor phone approval on the sent version, with evidence, audit and event, and no IP or user agent', async () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);
-    const emit = jest.spyOn(app.get(DashboardRealtimeService), 'emitEntityUpdated');
+    const emit = jest.spyOn(
+      app.get(DashboardRealtimeService),
+      'emitEntityUpdated',
+    );
 
     let res: Awaited<ReturnType<typeof decide>>;
     try {
@@ -208,9 +175,16 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       expect(
         emit.mock.calls
           .map(([, input]) => input)
-          .filter((input) => input.type === 'ESTIMATE' && input.entityId === versionId),
+          .filter(
+            (input) =>
+              input.type === 'ESTIMATE' && input.entityId === versionId,
+          ),
       ).toEqual([
-        expect.objectContaining({ action: 'UPDATED', status: 'APPROVED', siteId: expect.any(String) }),
+        expect.objectContaining({
+          action: 'UPDATED',
+          status: 'APPROVED',
+          siteId: expect.any(String),
+        }),
       ]);
     } finally {
       emit.mockRestore();
@@ -237,12 +211,25 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       b2c_declaration_accepted: false,
     });
     const audit = await prisma.auditLog.findFirstOrThrow({
-      where: { entity_type: 'WorkshopEstimateApproval', entity_id: approval.id },
+      where: {
+        entity_type: 'WorkshopEstimateApproval',
+        entity_id: approval.id,
+      },
     });
-    expect(audit).toMatchObject({ action: 'CREATE', actor_type: 'USER', actor_user_id: adminUserId });
-    expect(audit.after).toMatchObject({ note: validDecision.note, recorded_by_user_id: adminUserId });
+    expect(audit).toMatchObject({
+      action: 'CREATE',
+      actor_type: 'USER',
+      actor_user_id: adminUserId,
+    });
+    expect(audit.after).toMatchObject({
+      note: validDecision.note,
+      recorded_by_user_id: adminUserId,
+    });
     const event = await prisma.notificationOutbox.findFirstOrThrow({
-      where: { event_type: 'CUSTOMER_ESTIMATE_DECIDED', source_entity_id: versionId },
+      where: {
+        event_type: 'CUSTOMER_ESTIMATE_DECIDED',
+        source_entity_id: versionId,
+      },
     });
     expect(event).toMatchObject({
       channel: 'IN_APP',
@@ -446,7 +433,10 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       .set(adminAuth())
       .expect(201);
 
-    const res = await decide(created.body.versions[0].id as string, validDecision).expect(409);
+    const res = await decide(
+      created.body.versions[0].id as string,
+      validDecision,
+    ).expect(409);
     expect(res.body.code).toBe('ESTIMATE_VERSION_NOT_SENT');
   });
 
@@ -474,7 +464,10 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const versionId = await sentVersion(orderId);
     await decide(versionId, validDecision).expect(201);
 
-    const again = await decide(versionId, { ...validDecision, decision: 'DECLINED' }).expect(409);
+    const again = await decide(versionId, {
+      ...validDecision,
+      decision: 'DECLINED',
+    }).expect(409);
     expect(again.body.code).toBe('ESTIMATE_VERSION_ALREADY_DECIDED');
   });
 
@@ -502,7 +495,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       data: { firebaseUid: techFirebaseUid, email: techEmail },
     });
     createdUserIds.push(techUser.id);
-    await seedTestTenantMember(basePrisma, { tenantId, userId: techUser.id, role: 'TECH' });
+    await seedTestTenantMember(basePrisma, {
+      tenantId,
+      userId: techUser.id,
+      role: 'TECH',
+    });
     const techToken = app.get(AuthService).createTestToken({
       sub: techFirebaseUid,
       email: techEmail,
@@ -521,7 +518,12 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(tech)
-      .send({ channel: 'PHONE', amount_quoted_gross: '192.00', customer_reaction: 'AGREED', note: 'Hinweis' })
+      .send({
+        channel: 'PHONE',
+        amount_quoted_gross: '192.00',
+        customer_reaction: 'AGREED',
+        note: 'Hinweis',
+      })
       .expect(403);
     await api()
       .post(`/api/workshop/orders/${orderId}/tasks/resume-waiting`)
@@ -604,19 +606,39 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'PHONE', amount_quoted_gross: '190.00', customer_reaction: 'AGREED', note: 'Zusatzarbeit zugestimmt' })
+      .send({
+        channel: 'PHONE',
+        amount_quoted_gross: '190.00',
+        customer_reaction: 'AGREED',
+        note: 'Zusatzarbeit zugestimmt',
+      })
       .expect(422);
     const notice = await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED', note: 'Zusatzarbeit zugestimmt' })
+      .send({
+        channel: 'PHONE',
+        amount_quoted_gross: '246.00',
+        customer_reaction: 'AGREED',
+        note: 'Zusatzarbeit zugestimmt',
+      })
       .expect(201);
-    expect(notice.body).toMatchObject({ version: 1, channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED' });
+    expect(notice.body).toMatchObject({
+      version: 1,
+      channel: 'PHONE',
+      amount_quoted_gross: '246.00',
+      customer_reaction: 'AGREED',
+    });
 
     await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED', note: 'Zweite Mitteilung' })
+      .send({
+        channel: 'PHONE',
+        amount_quoted_gross: '246.00',
+        customer_reaction: 'AGREED',
+        note: 'Zweite Mitteilung',
+      })
       .expect(409);
 
     const timeline = await api()
@@ -624,18 +646,29 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       .set(adminAuth())
       .expect(200);
     expect(timeline.body.data).toContainEqual(
-      expect.objectContaining({ kind: 'OVERRUN_NOTIFICATION', channel: 'PHONE' }),
+      expect.objectContaining({
+        kind: 'OVERRUN_NOTIFICATION',
+        channel: 'PHONE',
+      }),
     );
     const row = await prisma.workshopEstimateOverrun.findFirstOrThrow({
       where: { workshop_estimate_version_id: versionId },
     });
     expect(row.notified_by_user_id).toBe(adminUserId);
     const audit = await prisma.auditLog.findFirst({
-      where: { entity_type: 'WorkshopEstimateOverrun', entity_id: row.id, action: 'CREATE' },
+      where: {
+        entity_type: 'WorkshopEstimateOverrun',
+        entity_id: row.id,
+        action: 'CREATE',
+      },
     });
     expect(audit).not.toBeNull();
     const noticeAudit = await prisma.auditLog.findFirst({
-      where: { entity_type: 'WorkshopEstimateOverrun', entity_id: row.id, action: 'UPDATE' },
+      where: {
+        entity_type: 'WorkshopEstimateOverrun',
+        entity_id: row.id,
+        action: 'UPDATE',
+      },
     });
     expect(noticeAudit).not.toBeNull();
   });
@@ -647,7 +680,12 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const res = await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'EMAIL', amount_quoted_gross: '192.00', customer_reaction: 'NO_RESPONSE', note: 'Kein Aufschlag' })
+      .send({
+        channel: 'EMAIL',
+        amount_quoted_gross: '192.00',
+        customer_reaction: 'NO_RESPONSE',
+        note: 'Kein Aufschlag',
+      })
       .expect(409);
     expect(res.body.code).toBe('OVERRUN_NOT_DETECTED');
   });
@@ -656,7 +694,10 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);
 
-    const mismatch = await decide(versionId, { ...validDecision, customer_reaction: 'DECLINED' }).expect(422);
+    const mismatch = await decide(versionId, {
+      ...validDecision,
+      customer_reaction: 'DECLINED',
+    }).expect(422);
     expect(mismatch.body.code).toBe('ESTIMATE_REACTION_MISMATCH');
     expect(
       await prisma.workshopEstimateApproval.count({
@@ -664,14 +705,20 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       }),
     ).toBe(0);
 
-    await decide(versionId, { ...validDecision, customer_reaction: 'AGREED' }).expect(201);
+    await decide(versionId, {
+      ...validDecision,
+      customer_reaction: 'AGREED',
+    }).expect(201);
   });
 
   it('takes an explicit null reaction as no reaction', async () => {
     const { orderId } = await createOrderWithLabor(2, 80);
     const versionId = await sentVersion(orderId);
 
-    await decide(versionId, { ...validDecision, customer_reaction: null }).expect(201);
+    await decide(versionId, {
+      ...validDecision,
+      customer_reaction: null,
+    }).expect(201);
   });
 
   it('asks for a new notice once the total has moved after the customer was told, and records it', async () => {
@@ -692,7 +739,12 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED', note: 'Zusatzarbeit zugestimmt' })
+      .send({
+        channel: 'PHONE',
+        amount_quoted_gross: '246.00',
+        customer_reaction: 'AGREED',
+        note: 'Zusatzarbeit zugestimmt',
+      })
       .expect(201);
 
     // One more line moves the total past the notified amount, so the customer has to be told the new total.
@@ -719,17 +771,27 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     const renotice = await api()
       .post(`/api/workshop/orders/${orderId}/overrun/notify`)
       .set(adminAuth())
-      .send({ channel: 'EMAIL', amount_quoted_gross: '282.00', customer_reaction: 'QUESTIONED', note: 'Rückfrage zum Filter' })
+      .send({
+        channel: 'EMAIL',
+        amount_quoted_gross: '282.00',
+        customer_reaction: 'QUESTIONED',
+        note: 'Rückfrage zum Filter',
+      })
       .expect(201);
-    expect(renotice.body).toMatchObject({ channel: 'EMAIL', amount_quoted_gross: '282.00' });
+    expect(renotice.body).toMatchObject({
+      channel: 'EMAIL',
+      amount_quoted_gross: '282.00',
+    });
 
     const timeline = await api()
       .get(`/api/workshop/orders/${orderId}/communications`)
       .set(adminAuth())
       .expect(200);
-    expect(timeline.body.data.filter((entry: { kind: string }) => entry.kind === 'OVERRUN_NOTIFICATION')).toEqual([
-      expect.objectContaining({ channel: 'EMAIL' }),
-    ]);
+    expect(
+      timeline.body.data.filter(
+        (entry: { kind: string }) => entry.kind === 'OVERRUN_NOTIFICATION',
+      ),
+    ).toEqual([expect.objectContaining({ channel: 'EMAIL' })]);
   });
 
   describe('deviation filter of the estimates list (AUT-1928)', () => {
@@ -780,7 +842,12 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       await api()
         .post(`/api/workshop/orders/${orderId}/overrun/notify`)
         .set(adminAuth())
-        .send({ channel: 'PHONE', amount_quoted_gross: '246.00', customer_reaction: 'AGREED', note: 'Zusatzarbeit zugestimmt' })
+        .send({
+          channel: 'PHONE',
+          amount_quoted_gross: '246.00',
+          customer_reaction: 'AGREED',
+          note: 'Zusatzarbeit zugestimmt',
+        })
         .expect(201);
       expect(await deviatingIds()).not.toContain(versionId);
 
@@ -854,15 +921,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       .set(adminAuth())
       .expect(200);
     expect(timeline.body.data).toContainEqual(
-      expect.objectContaining({ kind: 'OVERRUN_DETECTED', version: 1, channel: null }),
+      expect.objectContaining({
+        kind: 'OVERRUN_DETECTED',
+        version: 1,
+        channel: null,
+      }),
     );
   });
 });
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) {
-    delete process.env[name];
-  } else {
-    process.env[name] = value;
-  }
-}

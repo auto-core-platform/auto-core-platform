@@ -60,6 +60,6 @@ export function auditEntityHref(log: Pick<AuditLog, 'entityType' | 'entityId' | 
 }
 
 export function auditHistoryHref(entityType: string, entityId: string): string {
-  const params = new URLSearchParams({ auditEntityType: entityType, auditEntityId: entityId })
+  const params = new URLSearchParams({ filter_entityType: entityType, filter_entityId: entityId })
   return `${APP_ROUTE_PATHS.settings}/audit-logs?${params.toString()}`
 }

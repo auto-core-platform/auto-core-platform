@@ -8,6 +8,7 @@ function createTxMock() {
     laborOperation: { findFirst: jest.fn() },
     laborFitment: {
       create: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -78,6 +79,65 @@ describe('labor standard time import apply', () => {
         }),
       }),
     );
+  });
+
+  it('refuses a create that another job made overlapping', async () => {
+    const tx = createTxMock();
+    tx.laborOperation.findFirst.mockResolvedValue({ id: 'op-1' });
+    tx.laborFitment.findMany.mockResolvedValue([
+      { ...payload, id: 'other', year_from: 2014, year_to: 2018 },
+    ]);
+    await expect(
+      applyStandardTimeImportRow(asTx(tx), ctx, {
+        row_no: 1,
+        action: ImportRowAction.CREATE,
+        entity_id: null,
+        external_id: 'ST-1',
+        normalized_json: payload,
+      }),
+    ).rejects.toMatchObject({ code: 'IMPORT_LABOR_FITMENT_OVERLAP' });
+    expect(tx.laborFitment.create).not.toHaveBeenCalled();
+  });
+
+  const updateRow = {
+    row_no: 1,
+    action: ImportRowAction.UPDATE,
+    entity_id: 'f1',
+    external_id: 'ST-1',
+    normalized_json: payload,
+  };
+  const other = { ...payload, id: 'other', year_from: 2014, year_to: 2018 };
+
+  it('refuses to fill a timeless fitment that would overlap a stored time', async () => {
+    const tx = createTxMock();
+    tx.laborFitment.findFirst.mockResolvedValue({
+      ...payload,
+      id: 'f1',
+      labor_operation_id: 'op-1',
+      standard_aw: null,
+    });
+    tx.laborFitment.findMany.mockResolvedValue([other]);
+    await expect(
+      applyStandardTimeImportRow(asTx(tx), ctx, updateRow),
+    ).rejects.toMatchObject({ code: 'IMPORT_LABOR_FITMENT_OVERLAP' });
+    expect(tx.laborFitment.update).not.toHaveBeenCalled();
+  });
+
+  it('still changes a time that already overlaps, so it can be corrected', async () => {
+    const tx = createTxMock();
+    const stored = {
+      ...payload,
+      id: 'f1',
+      standard_aw: new Prisma.Decimal('1'),
+    };
+    tx.laborFitment.findFirst.mockResolvedValue(stored);
+    tx.laborFitment.findMany.mockResolvedValue([other]);
+    tx.laborFitment.update.mockResolvedValue(stored);
+    await applyStandardTimeImportRow(asTx(tx), ctx, updateRow);
+    expect(tx.laborFitment.update).toHaveBeenCalledWith({
+      where: { id: 'f1' },
+      data: { standard_aw: expect.anything() },
+    });
   });
 
   it('fails a create whose operation is gone', async () => {

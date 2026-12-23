@@ -292,6 +292,77 @@ describe('Import background worker (e2e)', () => {
     );
   });
 
+  it('AUT-4329: rejects overlapping standard times that sit in different batches', async () => {
+    await tenantPrisma().laborOperation.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        code: 'EX-001',
+        description: 'Synthetic operation',
+        standard_aw: 1,
+        hourly_rate: 100,
+      },
+    });
+    const headers = [
+      'external_id',
+      'make',
+      'code',
+      'model',
+      'year_from',
+      'year_to',
+      'engine_code',
+      'standard_aw',
+    ];
+    const row = (id: string, model: string, from: string, to: string) => [
+      id,
+      'Example Make',
+      '001',
+      model,
+      from,
+      to,
+      '',
+      '1,50',
+    ];
+    const csv = serializeCsv(
+      headers,
+      [
+        row('BG-ST-1', 'Model A', '2010', '2015'),
+        row('BG-ST-2', 'Model B', '2010', '2015'),
+        row('BG-ST-3', 'Model C', '2010', '2015'),
+        row('BG-ST-4', 'Model A', '2014', '2018'),
+      ],
+      ';',
+    );
+    const response = await request(app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('entityType', 'LABOR_STANDARD_TIME')
+      .field('sourceSystem', 'legacy-dms')
+      .field(
+        'mapping',
+        JSON.stringify(Object.fromEntries(headers.map((h) => [h, h]))),
+      )
+      .attach('file', Buffer.from(csv, 'utf8'), 'times.csv')
+      .expect(201);
+    const jobId = response.body.id as string;
+
+    const dryRunDone = await runDryRunUntilDone(jobId);
+
+    expect(dryRunDone?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+    const rows = await tenantPrisma().importJobRow.findMany({
+      where: { import_job_id: jobId },
+      orderBy: { row_no: 'asc' },
+    });
+    expect(rows.map((r) => r.action)).toEqual([
+      ImportRowAction.CREATE,
+      ImportRowAction.CREATE,
+      ImportRowAction.CREATE,
+      ImportRowAction.ERROR,
+    ]);
+    expect(JSON.stringify(rows[3].errors_json)).toContain(
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    );
+  });
+
   it('AUT-3476: keeps a second person with the same e-mail from a later batch as an own customer', async () => {
     const jobId = await uploadBackgroundJob([
       ['BG-FAM-1', 'PRIVATE', 'Anna', 'Mayr', 'fam@example.com', '', '', 'AT'],
