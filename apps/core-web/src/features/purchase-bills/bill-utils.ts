@@ -2,6 +2,7 @@ import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem }
 import { generateId } from '@/lib/id'
 import { formatNumber } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
+import { grossCents, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -94,7 +95,7 @@ export interface BillTotals {
 
 /** Net amount of a line in integer cents precision (quantity x unit cost). VAT is never applied on the client (AUT-2570). */
 export function lineNetAmount(line: BillLine): number {
-  return Math.round(line.quantity * line.unitCost * 100) / 100
+  return netCents(line) / 100
 }
 
 const toCents = (value: string | number) => Math.round(Number(value) * 100)
@@ -109,7 +110,10 @@ export function serverBillTotals(
 ): BillTotals | null {
   if (!invoice || invoice.total_amount == null || !Number.isFinite(Number(invoice.total_amount))) return null
   const grand = toCents(invoice.total_amount)
-  const net = (invoice.lines ?? []).reduce((sum, line) => sum + toCents(Number(line.quantity) * Number(line.unit_price)), 0)
+  const net = (invoice.lines ?? []).reduce(
+    (sum, line) => sum + netCents({ quantity: Number(line.quantity), unitCost: Number(line.unit_price) }),
+    0,
+  )
   return { subtotal: net / 100, taxTotal: (grand - net) / 100, grandTotal: grand / 100 }
 }
 
@@ -147,11 +151,7 @@ export function unitCostUpdates(text: string): Pick<BillLine, 'unitCost' | 'unit
 export function billMatchAmount(documentTotal: string, lines: BillLine[]): number | null {
   const entered = parseDocumentTotal(documentTotal)
   if (entered !== null) return entered
-  const cents = lines.reduce((sum, line) => {
-    const net = toCents(lineNetAmount(line))
-    const rate = line.taxCode === 'DOMESTIC' ? line.taxRate : 0
-    return sum + net + Math.round((net * rate) / 100)
-  }, 0)
+  const cents = grossCents(lines)
   return cents > 0 ? cents / 100 : null
 }
 
@@ -264,7 +264,6 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
 
 export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>): BillLine {
   const nextLine = { ...line, ...updates }
-  if (nextLine.quantity < 0) nextLine.quantity = 0
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
   return nextLine
@@ -274,6 +273,7 @@ export function appendFreeTextLine(
   currentLines: BillLine[],
   description: string,
   taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+  overrides: Partial<BillLine> = {},
 ): BillLine[] {
   const trimmed = description.trim()
   if (!trimmed) return currentLines
@@ -286,6 +286,7 @@ export function appendFreeTextLine(
       quantity: 1,
       unitCost: 0,
       ...taxDefaults,
+      ...overrides,
     },
   ]
 }
