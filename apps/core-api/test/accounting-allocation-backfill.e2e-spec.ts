@@ -25,8 +25,20 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
-const INVOICE_DATE = '2026-03-05';
-const PERIOD = { dateFrom: '2026-03-01', dateTo: '2026-03-31' };
+// The whole scenario lives in the month before the run, so the period is over.
+const today = new Date();
+const dayOfLastMonth = (day: number) =>
+  new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, day))
+    .toISOString()
+    .slice(0, 10);
+const INVOICE_DATE = dayOfLastMonth(5);
+// Day 0 of a month is the last day of the month before it.
+const PERIOD = {
+  dateFrom: dayOfLastMonth(1),
+  dateTo: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0))
+    .toISOString()
+    .slice(0, 10),
+};
 
 /** AUT-2899: an issued invoice without a frozen account becomes exportable. */
 describe('Accounting allocation backfill (e2e)', () => {

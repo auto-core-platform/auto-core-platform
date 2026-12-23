@@ -4,11 +4,11 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { AccountingAllocationBackfillService } from './accounting-allocation-backfill.service.js';
 import {
@@ -27,7 +27,7 @@ export class AccountingAllocationBackfillController {
 
   @Get()
   @ApiOkResponse({ type: MissingAllocationsDto })
-  missing(@Param('invoiceId', ParseUUIDPipe) invoiceId: string) {
+  missing(@Param('invoiceId', ResourceIdPipe) invoiceId: string) {
     return this.backfillService.getMissing(invoiceId);
   }
 
@@ -35,7 +35,7 @@ export class AccountingAllocationBackfillController {
   @HttpCode(200)
   @ApiOkResponse({ type: MissingAllocationsDto })
   backfill(
-    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Param('invoiceId', ResourceIdPipe) invoiceId: string,
     @Body() dto: AccountingAllocationBackfillDto,
   ) {
     return this.backfillService.backfill(invoiceId, dto);
