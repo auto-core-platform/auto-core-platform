@@ -15,6 +15,7 @@ const { WorkshopPartLineActionsService } =
 
 describe('WorkshopPartLineActionsService.issue', () => {
   const tx = {
+    invoiceItem: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
     workshopTaskLineItem: {
       findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },

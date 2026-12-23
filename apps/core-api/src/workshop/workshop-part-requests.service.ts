@@ -17,6 +17,7 @@ import type {
   AssignWorkshopPartRequestDto,
   WorkshopPartRequestDto,
 } from './dto/workshop-part-request.dto.js';
+import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
@@ -165,6 +166,7 @@ export class WorkshopPartRequestsService {
       if (!line) {
         throw new NotFoundException(`Part request ${lineItemId} was not found`);
       }
+      await assertPartLinesNotBilled(tx, tenantId, [line.id]);
       // Free-text lines of the service advisor have no execution status (null).
       if (
         (line.part_execution_status !== null &&

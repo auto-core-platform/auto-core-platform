@@ -976,6 +976,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
       };
 
       const tx = {
+        invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
         partsReservation: {
           findFirst: jest
             .fn()

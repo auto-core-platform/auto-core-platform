@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -269,6 +270,26 @@ for (const viewport of [
       expect(calls.undos).toBe(1)
       expect(problems).toEqual([])
       await testInfo.attach(`aut-2708-undo-restored-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the part is on an issued invoice THEN undo is refused and the toast asks for a credit note first', async ({ page }, testInfo) => {
+      await mockOrder(page, 'CONSUMED', { line: { consumedQty: 2 } })
+      await page.route(UNDO_POST, (route) =>
+        route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED', message: 'This part is on an issued invoice. Create a credit note first.' }),
+        }),
+      )
+      await openOrder(page)
+      await page.getByText('Bremsen vorne', { exact: true }).first().click()
+
+      await page.getByRole('button', { name: /^Entnahme zurücknehmen:/ }).click()
+
+      await expect(page.getByText(deErrors.codes.WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED).first()).toBeVisible()
+      // The toast fades in; capture it once it is fully opaque.
+      await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+      await testInfo.attach(`aut-4393-undo-refused-billed-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN "+ Hinzufügen" is disabled and Tab leaves the search field THEN focus lands on the add area, not on "Entnehmen"', async ({ page }, testInfo) => {

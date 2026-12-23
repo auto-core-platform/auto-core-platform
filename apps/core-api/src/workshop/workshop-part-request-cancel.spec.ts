@@ -4,6 +4,7 @@ import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 
 describe('cancelOpenPartRequest', () => {
   const tx = {
+    invoiceItem: { findFirst: jest.fn() },
     workshopTaskLineItem: { findFirst: jest.fn(), updateMany: jest.fn() },
     workshopTask: { updateMany: jest.fn() },
     auditLog: { create: jest.fn() },

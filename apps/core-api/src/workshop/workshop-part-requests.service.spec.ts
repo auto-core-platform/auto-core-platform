@@ -8,6 +8,7 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
+    invoiceItem: { findFirst: jest.fn() },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
