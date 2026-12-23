@@ -64,13 +64,7 @@ Trivial contrast and layout fixes made while widening coverage (class changes on
 
 ## Reflow at 320px (AUT-482)
 
-WCAG 1.4.10 is not met on the desktop routes yet. The smoke spec measures `document.body` at a 320px viewport on every route, and attaches the result as `reflow-320-overflow`. Below `md` the sidebar is a closed sheet, so the 320px measurement sees the page content on its own. It fails the build only for the routes in `REFLOW_320_GATED_ROUTES`: the inventory list, the settings brands tab and the settings storage locations tab, which fit at this width in that state. The other routes are report-only until the shell follow-up lands.
-
-Measured causes at 320px:
-
-- Most other routes still overflow at 320px. `PageContainer` (`w-full max-w-page mx-auto p-6`) ended at x=336 when the sidebar was expanded, before the sheet change. Page header rows, breadcrumbs and header button groups do not wrap, the sales orders and vehicle stock tables and the workshop board toolbar extend past the page instead of scrolling in their own wrapper, and the board columns (`w-max`) do the same.
-
-Follow-up: wrapping header rows and breadcrumbs, scrolling table wrappers, and containing the board columns. Then add each route to `REFLOW_320_GATED_ROUTES`.
+`apps/core-web/e2e/phone-layout.spec.ts` opens every page of `e2e/utils/phone-layout-routes.ts` at 375px and at 320px and fails when the page scrolls sideways (WCAG 1.4.10). Below `md` the sidebar is a closed sheet, so the check sees the page content on its own. Pages that do not fit at 320px yet have the line `page scrolls sideways at 320px` in `e2e/phone-layout-exceptions.json`: the purchase order detail, the booking requests and the workshop report. Remove the line once the page fits. Pages that are not visited are listed in the same file.
 
 ## 200% zoom on the key pages (AUT-482)
 

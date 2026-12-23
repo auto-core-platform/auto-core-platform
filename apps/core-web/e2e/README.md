@@ -163,6 +163,17 @@ Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings f
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
 Older findings in a file you change do not count against you.
 
+**Phone layout: do not measure 44px by hand.** `phone-layout.spec.ts` opens every page of `utils/phone-layout-routes.ts` at 375px and
+fails on each visible button, link, tab, select or text field below 44px and on a page that scrolls sideways. It names the page, the
+control, its size and the fix.
+
+- New page: add it to `utils/phone-layout-routes.ts` with one row of content. Do not write a phone spec for it.
+- `Button`, `Input`, `SelectTrigger`, `Textarea`, `TabsTrigger` and `ToggleGroupItem` are 44px on a phone in every state, also in
+  dialogs and menus: `src/components/ui/touch-floor.guard.test.ts` keeps it that way. They need no height check anywhere.
+- Still check by hand, with `expect.poll(heightOf(...))`: other controls that show up only after an action (dialog, menu, expanded
+  row), widths, checkbox and radio labels, and tablet sizes.
+- `phone-layout-exceptions.json` lists the known problems and the pages not visited. It may only get shorter.
+
 **3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
 passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
 rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the

@@ -179,7 +179,6 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         const box = (await control.boundingBox())!
         expect(box.x, 'left edge').toBeGreaterThanOrEqual(0)
         expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(width)
-        expect(box.height, 'height').toBeGreaterThanOrEqual(44)
       }
       await expectNoPageScroll(page)
     })

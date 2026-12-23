@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /**
  * AUT-751: the header of a list page (title, subtitle, actions) never runs past the screen and never squeezes the
@@ -53,7 +53,6 @@ test.describe('Page headers on a phone (AUT-751)', () => {
         // The title block keeps a readable width: the actions wrap below it instead of squeezing it.
         const block = (await title.locator('xpath=..').boundingBox())!
         expect(block.width, 'title block width').toBeGreaterThanOrEqual(width - 80)
-        expect(await controlsShorterThan44(title.locator("xpath=ancestor::div[contains(@class,'justify-between')][1]")), 'header controls under 44px').toEqual([])
         await testInfo.attach(`${name}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
     }

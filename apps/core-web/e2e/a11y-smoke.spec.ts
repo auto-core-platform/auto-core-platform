@@ -9,19 +9,8 @@ import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from './utils/a11y-smoke-route
  *
  * - axe serious, critical and color-contrast fail the build on every route (WCAG 2.2 AA tags).
  * - 200% zoom (a 640 CSS px layout viewport) fails the build on the three key pages.
- * - 320px reflow is measured on every route with the sidebar closed (the mobile sheet), and attached as
- *   `reflow-320-overflow`. Only the routes in REFLOW_320_GATED_ROUTES fail on horizontal scroll: the
- *   three that fit at this width today. The rest stay report-only until the header and table follow-up lands
- *   (docs/a11y-backlog.md).
+ * - 320px reflow and the 375px phone layout are measured in phone-layout.spec.ts.
  */
-
-/**
- * Routes that fit at 320px, so they fail on horizontal scroll. Add a route once its overflow is
- * fixed.
- */
-const REFLOW_320_GATED_ROUTES = new Set<string>([
-  'settings: storage locations tab',
-]);
 
 async function openRoute(page: Page, route: A11ySmokeRoute) {
   await route.mock(page);
@@ -98,32 +87,6 @@ test.describe('A11y smoke: dark theme contrast (AUT-659)', () => {
       await openRoute(page, route);
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
       await expectNoCriticalA11yViolations(page);
-    });
-  }
-});
-
-test.describe('A11y smoke: reflow at 320px (WCAG 1.4.10)', () => {
-  for (const route of A11Y_SMOKE_ROUTES) {
-    test(`${route.name} reflow at 320px`, async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 800 });
-      // Below md the sidebar is a closed sheet, so 320px measures the page content on its own.
-      await route.mock(page);
-      // The dialog is not opened here: this check measures the page layout, not the dialog.
-      await new AutoCorePage(page, route.name).navigate(route.path);
-      // Dialog routes are measured without `open` at 320px (see comment above).
-      if (!route.open) {
-        await route.ready(page);
-      }
-      await settleA11yPage(page);
-
-      const overflow = await measureOverflow(page);
-      await test.info().attach('reflow-320-overflow', {
-        body: JSON.stringify(overflow, null, 2),
-        contentType: 'application/json',
-      });
-      if (REFLOW_320_GATED_ROUTES.has(route.name)) {
-        await expectNoHorizontalScroll(page);
-      }
     });
   }
 });
