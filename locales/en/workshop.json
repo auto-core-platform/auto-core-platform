@@ -832,8 +832,8 @@
       "unknownBayDescriptionNoSite": "Not at this site. Choose another bay.",
       "slotCheck": {
         "loading": "Checking absences and occupancy …",
-        "error": "Occupancy not checked.",
-        "tooLong": "Period too long: occupancy not checked.",
+        "error": "Absences and occupancy not checked.",
+        "tooLong": "Period too long: absences and occupancy not checked.",
         "retry": "Check again"
       }
     },

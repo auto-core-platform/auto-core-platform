@@ -832,8 +832,8 @@
       "unknownBayDescriptionNoSite": "Nicht an diesem Standort. Anderen Arbeitsplatz wählen.",
       "slotCheck": {
         "loading": "Abwesenheit und Belegung werden geprüft …",
-        "error": "Belegung nicht geprüft.",
-        "tooLong": "Zeitraum zu lang: Belegung nicht geprüft.",
+        "error": "Abwesenheit und Belegung nicht geprüft.",
+        "tooLong": "Zeitraum zu lang: Abwesenheit und Belegung nicht geprüft.",
         "retry": "Erneut prüfen"
       }
     },

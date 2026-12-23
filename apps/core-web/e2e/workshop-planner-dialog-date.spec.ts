@@ -105,7 +105,7 @@ test('AUT-4119: WHEN the chosen day cannot be loaded THEN the sheet says it is u
   await changeDateToDayB(page)
 
   const unchecked = dialog.getByTestId('planner-slot-unchecked')
-  await expect(unchecked).toContainText('Belegung nicht geprüft.')
+  await expect(unchecked).toContainText('Abwesenheit und Belegung nicht geprüft.')
   const retry = unchecked.getByRole('button', { name: 'Erneut prüfen' })
   expect((await retry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
   await unchecked.scrollIntoViewIfNeeded()

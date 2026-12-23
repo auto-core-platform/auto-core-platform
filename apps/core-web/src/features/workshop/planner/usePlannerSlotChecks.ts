@@ -2,8 +2,7 @@ import { useMemo } from 'react'
 import type { components } from '@/api/generated/openapi'
 import type { PlannerBooking } from '@/api/workshop'
 import { outsideOpeningHours } from '@/features/workshop/planner/planner-hours'
-import { formatLocalDate } from '@/features/workshop/planner/planner-time'
-import { findMechanicAway, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
+import { findMechanicAwayInWindow, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
 import { findOverlappingBooking } from '@/features/workshop/planner/usePlannerScheduledOrder'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -37,11 +36,9 @@ export function usePlannerSlotChecks({
   endAt,
   ignoreOrderId,
 }: SlotCheckInput) {
-  const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
-
   const selectedMechanicAway = useMemo(
-    () => findMechanicAway(employeesAway, mechanicId, startDate, { startAt, endAt, timezone }),
-    [employeesAway, mechanicId, startDate, startAt, endAt, timezone],
+    () => findMechanicAwayInWindow(employeesAway, mechanicId, { startAt, endAt, timezone }),
+    [employeesAway, mechanicId, startAt, endAt, timezone],
   )
 
   const bayCollision = useMemo(
