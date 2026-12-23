@@ -135,6 +135,7 @@ A third correction type credits a **net amount** per invoice line (goodwill, pri
 - Stored: the credit item keeps `quantity = 0`, so the line's remaining quantity is unchanged and the rest can still be credited by quantity (net and VAT capped at what is left). The line snapshot carries `credit_amount_net`; no schema change.
 - Document and exports: the line reads "Preisnachlass: <original description>" (EN "Price reduction: …"), 1 × net amount, same VAT rate and revenue group as the original line. PDF and the DATEV/BMD/RZL exports read the credit note's totals, tax breakdown and revenue group, so they need no special case. `tenant_id` scoping is unchanged.
 - UI: correction type "Preisnachlass (Betrag oder %)" with a preview of the expected gross.
+- Draft editing (AUT-2951): in an open draft the net amount of each price reduction is editable up to the remaining net, and invoice lines can be added or removed (at least one stays; not on margin-scheme invoices). Totals come from the saved draft.
 
 ## API Contract Changes
 

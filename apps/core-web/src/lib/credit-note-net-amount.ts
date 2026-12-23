@@ -28,7 +28,7 @@ export function resolveNetAmount(value: string, unit: AmountCreditUnit, remainin
 }
 
 export function validateNetAmount(
-  line: AmountCreditLine,
+  line: Pick<AmountCreditLine, 'value' | 'remainingNet'>,
   unit: AmountCreditUnit,
 ): AmountValidation | null {
   const parsed = parseDecimalInput(line.value)

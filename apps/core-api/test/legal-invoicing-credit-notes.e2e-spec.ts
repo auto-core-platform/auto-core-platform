@@ -1839,6 +1839,95 @@ describe('Legal invoicing credit notes (e2e)', () => {
       expect(await storedDraft(draft.id)).toEqual(before);
     });
 
+    it('AUT-2951: changes, adds and removes price reduction lines up to the remaining net', async () => {
+      const invoice = await finalizeSalesInvoice(1, 100, 2);
+      const [first, second] = invoice.items as { id: string }[];
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-21',
+        reason: 'Kulanz',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: first.id, netAmount: '48.00' }],
+      }).expect(201);
+
+      const added = await patchCredit(draft.body.id, {
+        expectedVersion: 1,
+        lines: [
+          { originalItemId: first.id, netAmount: '50.00' },
+          { originalItemId: second.id, netAmount: '10.00' },
+        ],
+      }).expect(200);
+      expect(added.body.totalNet).toBe('60.00');
+      expect(added.body.totalGross).toBe('72.00');
+      expect(added.body.items).toHaveLength(2);
+
+      const removed = await patchCredit(draft.body.id, {
+        expectedVersion: 2,
+        lines: [{ originalItemId: second.id, netAmount: '100.00' }],
+      }).expect(200);
+      expect(removed.body.totalNet).toBe('100.00');
+      expect(removed.body.items).toHaveLength(1);
+      const before = await storedDraft(draft.body.id);
+
+      const above = await patchCredit(draft.body.id, {
+        expectedVersion: 3,
+        lines: [{ originalItemId: second.id, netAmount: '100.01' }],
+      }).expect(409);
+      expect(above.body.code).toBe('CREDIT_LIMIT_EXCEEDED');
+
+      const stale = await patchCredit(draft.body.id, {
+        expectedVersion: 2,
+        lines: [{ originalItemId: second.id, netAmount: '1.00' }],
+      }).expect(409);
+      expect(stale.body.code).toBe('CREDIT_NOTE_STALE');
+      expect(await storedDraft(draft.body.id)).toEqual(before);
+
+      const finalized = await finalizeCredit(
+        draft.body.id,
+        `aut-2951-${draft.body.id}`,
+        `Bearer ${authToken}`,
+        3,
+      ).expect(201);
+      expect(finalized.body.totalNet).toBe('100.00');
+      expect(finalized.body.totalGross).toBe('120.00');
+    });
+
+    it('AUT-2951: a SALES member is refused a line change with 403', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+      const salesBearer = await siteMemberBearer('SALES', 'aut2951-patch');
+
+      await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.id}`)
+        .set('Authorization', salesBearer)
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: invoice.items[1].id, netAmount: '1.00' }],
+        })
+        .expect(403);
+
+      expect(await storedDraft(draft.id)).toEqual(before);
+    });
+
+    it('AUT-2951: another tenant cannot change the lines of a draft (404)', async () => {
+      const { invoice, draft } = await createPartialDraftOnFirstLine();
+      const before = await storedDraft(draft.id);
+      const other = await createTestTenant(prisma, 'aut2951-other');
+
+      await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.id}`)
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(authService, other)}`,
+        )
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: invoice.items[1].id, netAmount: '1.00' }],
+        })
+        .expect(404);
+
+      expect(await storedDraft(draft.id)).toEqual(before);
+    });
+
     it('finalizes after PATCH with the totals of the updated draft', async () => {
       const { invoice, draft } = await createPartialDraftOnFirstLine();
       const patched = await patchCredit(draft.id, {
