@@ -15960,6 +15960,36 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/damages": {
+      "get": {
+        "operationId": "LoanerBookingsController_damages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingDamagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/cancel": {
       "post": {
         "operationId": "LoanerBookingsController_cancel",
@@ -59135,6 +59165,28 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "LoanerBookingDamagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "atHandover": {
+            "description": "Damages known when the loan started.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          },
+          "newAtReturn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "atHandover",
+          "newAtReturn"
         ]
       },
       "CreateLoanerBookingDto": {

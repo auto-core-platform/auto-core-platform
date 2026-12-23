@@ -2783,7 +2783,7 @@
     "odometer": "Kilometerstand",
     "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
-    "damageNotes": "Schäden / Notizen",
+    "damageNotes": "Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
     "signatureReturn": "Unterschrift Kunde (Rückgabe)",
     "bookingNotes": "Buchungsnotizen",
@@ -2799,7 +2799,13 @@
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
     "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
-    "licenceCheckedBy": "Ja, geprüft von {{name}}"
+    "licenceCheckedBy": "Ja, geprüft von {{name}}",
+    "knownDamages": "Bekannte Schäden",
+    "noKnownDamages": "Keine Schäden bekannt",
+    "newAtReturn": "Neu bei Rückgabe",
+    "noNewDamages": "Keine neuen Schäden",
+    "photos": "Schadensfotos",
+    "photoLoading": "Foto wird geladen …"
   },
   "checkIn": {
     "odometer": {
