@@ -104,10 +104,10 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 
 ---
 
-## Flaky test guards (advisory)
+## Flaky test guards
 
-Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. None of them
-blocks a PR.
+Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. Only
+the lint blocks a PR.
 
 **1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
@@ -136,8 +136,8 @@ Run it in CI for any spec, also for one that was left out:
 On your own machine, only for a few tests: `npm run build:e2e && npm run build:pwa`, then
 `npx playwright test --config=playwright.burn-in.config.ts --project=chromium e2e/my-feature.spec.ts`.
 
-**2. Lint for one-off checks** (step `Report new flaky test patterns` in `build.yaml`, shown as warnings in the PR). Run it with
-`npm run e2e-flake:check` in the repo root. Rules (`eslint-e2e-flake.config.js`):
+**2. Lint for one-off checks** (step `Check for new flaky test patterns in UI specs` in `build.yaml`). **It blocks the PR** when
+the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in the repo root after committing. Rules (`eslint-e2e-flake.config.js`):
 
 | Rule | Instead write |
 |---|---|
@@ -160,7 +160,7 @@ sheet is open: call `page.waitForURL(...)` before the click, not `toHaveURL` aft
 Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings from before the lint are frozen in
 `tools/e2e-flake-baseline.json` by file and source text, so moving code does not matter. For a deliberate exception, or after
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
-A finding that is merged without a baseline update shows up again on every later PR that touches the same file.
+Older findings in a file you change do not count against you.
 
 **3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
 passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
@@ -169,7 +169,7 @@ workflow run fails and the issue stays as it is. Start with the top rows, and ch
 "First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
 `GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
 
-**Make them blocking.** Lint: set `E2E_FLAKE_BLOCKING: 'true'` and remove `continue-on-error` in the step in `build.yaml`. Burn-in: remove `continue-on-error` in
+**Make the burn-in blocking too.** Remove `continue-on-error` in
 `ui-burn-in.yaml` and `(advisory)` from the job name (the orchestrator ignores failed checks with that suffix).
 
 ---
