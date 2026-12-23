@@ -5,6 +5,7 @@ import { loadEnv } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { e2eShellApiDefaultsPlugin } from './vite-plugins/e2e-shell-api-defaults.ts'
+import { e2eMarkUnmockedApiPlugin } from './vite-plugins/e2e-mark-unmocked-api.ts'
 import { emitServiceWorkerPlugin } from './vite-plugins/emit-service-worker.ts'
 import { emitVersionJsonPlugin } from './vite-plugins/emit-version-json.ts'
 // Production source maps are uploaded by Cloud Build under the git tag release.
@@ -27,6 +28,9 @@ export default defineConfig(({ mode }) => {
       emitVersionJsonPlugin(appVersion),
       emitServiceWorkerPlugin(appVersion, env),
       e2eShellApiDefaultsPlugin(process.env.E2E_SHELL_API_DEFAULTS === 'true'),
+      // After the shell defaults: what they answer is not unmocked. Left out otherwise, because Vite rebuilds its cached
+      // dependencies when the list of plugins changes.
+      ...(process.env.E2E_MARK_UNMOCKED_API === 'true' ? [e2eMarkUnmockedApiPlugin()] : []),
       ...(hasSentryUploadCredentials
         ? [
             sentryVitePlugin({
