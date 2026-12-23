@@ -160,7 +160,10 @@ describe('Fiscal period unlock (e2e)', () => {
     ['no reason', { new_lock_date: null }],
     ['a blank reason', { new_lock_date: null, reason: '   ' }],
     ['no new date', { reason: 'Grund' }],
-    ['an impossible date', { new_lock_date: '2026-02-31', reason: 'Grund' }],
+    [
+      'an impossible date',
+      { new_lock_date: `${day(0).slice(0, 4)}-02-31`, reason: 'Grund' },
+    ],
   ])(
     'WHEN the request has %s THEN 400 and nothing changes',
     async (_, body) => {

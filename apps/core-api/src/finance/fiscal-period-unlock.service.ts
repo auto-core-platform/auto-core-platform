@@ -73,7 +73,7 @@ export class FiscalPeriodUnlockService {
     if (!current) {
       return { currentLockDate: null, exports: [] };
     }
-    const exports = await this.prisma.accountingExport.findMany({
+    const exportRuns = await this.prisma.accountingExport.findMany({
       where: {
         tenant_id: tenantId,
         legal_entity_id: entityId,
@@ -85,7 +85,7 @@ export class FiscalPeriodUnlockService {
     });
     return {
       currentLockDate: isoDay(current),
-      exports: exports.map((run) => ({
+      exports: exportRuns.map((run) => ({
         id: run.id,
         dateFrom: isoDay(run.date_from),
         dateTo: isoDay(run.date_to),
