@@ -27,6 +27,10 @@ import {
   findRunningBoardWork,
 } from './workshop-board-handover.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import {
+  assertOrderFieldsNotStale,
+  expectedFieldsWhere,
+} from './workshop-order-field-conflict.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -163,7 +167,12 @@ export async function executeRescheduleOrder(
     );
 
     const updateResult = await tx.workshopOrder.updateMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        ...expectedFieldsWhere(dto),
+      },
       data: buildWorkshopOrderScheduleUpdateData(
         dto,
         scheduleData,
@@ -171,6 +180,7 @@ export async function executeRescheduleOrder(
       ),
     });
     if (updateResult.count === 0) {
+      await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
 
@@ -234,10 +244,16 @@ export async function executeUnscheduledMechanicUpdate(
       assertHandoverConfirmed(running, undefined);
     }
     const updateResult = await tx.workshopOrder.updateMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        ...expectedFieldsWhere(dto),
+      },
       data: { ...basicOrderUpdateData(dto), mechanic_id: dto.mechanicId },
     });
     if (updateResult.count === 0) {
+      await assertOrderFieldsNotStale(tx, { id, tenantId, siteId }, dto);
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
     return tx.workshopOrder.findFirstOrThrow({
@@ -252,10 +268,16 @@ export async function executeBasicOrderUpdate(
 ) {
   const { prisma, tenantId, siteId, id, dto } = params;
   const updateResult = await prisma.workshopOrder.updateMany({
-    where: { id, tenant_id: tenantId, site_id: siteId },
+    where: {
+      id,
+      tenant_id: tenantId,
+      site_id: siteId,
+      ...expectedFieldsWhere(dto),
+    },
     data: basicOrderUpdateData(dto),
   });
   if (updateResult.count === 0) {
+    await assertOrderFieldsNotStale(prisma, { id, tenantId, siteId }, dto);
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
 

@@ -494,6 +494,11 @@ export function workshopOrderDetailQueryOptions(id: string) {
   }
 }
 
+/** The stored order right now, past the cache: the other person's version after a 409 (AUT-4018). */
+export function fetchLatestWorkshopOrder(id: string): Promise<WorkshopOrder> {
+  return workshopOrderDetailQueryOptions(id).queryFn()
+}
+
 export function useWorkshopOrder(id: string) {
   return useQuery<WorkshopOrder>({
     ...workshopOrderDetailQueryOptions(id),
@@ -618,12 +623,15 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      expectedPickupPromisedAt,
     }: {
       id: string
       notes?: string
       reportedIssue?: string
       /** Pickup promised to the customer (ISO); null clears it. */
       pickupPromisedAt?: string | null
+      /** AUT-4018: the promise the editor started from; a different stored one is refused with 409. */
+      expectedPickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
       scheduledStartAt?: string
@@ -643,6 +651,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          expectedPickupPromisedAt,
         }),
       })
       if (!response.ok) {
@@ -656,6 +665,8 @@ export const useUpdateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },
+    // A refused save means the page shows an outdated order.
+    onError: (_error, { id }) => void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) }),
   })
 }
 
@@ -665,6 +676,10 @@ type UpdateWorkshopOrderNotesVariables = {
   reportedIssue?: string
   /** AUT-1938: null clears the priority. */
   priority?: WorkshopOrder['priority']
+  /** AUT-4018: the value the edit started from, per sent field. */
+  expectedNotes?: string
+  expectedReportedIssue?: string
+  expectedPriority?: WorkshopOrder['priority']
 }
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the

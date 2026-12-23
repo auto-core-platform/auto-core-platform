@@ -82,4 +82,29 @@ export class UpdateWorkshopOrderDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  // AUT-4018: last known value per field; a different stored value answers 409 WORKSHOP_ORDER_FIELD_STALE.
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  expectedReportedIssue?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  expectedNotes?: string | null;
+
+  @ApiPropertyOptional({
+    enum: WorkshopOrderPriority,
+    enumName: 'WorkshopOrderPriority',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsEnum(WorkshopOrderPriority)
+  expectedPriority?: WorkshopOrderPriority | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsISO8601()
+  expectedPickupPromisedAt?: string | null;
 }

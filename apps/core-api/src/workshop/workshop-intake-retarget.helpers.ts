@@ -27,6 +27,10 @@ import {
   resolveDefaultSiteBin,
   type DefaultLocationsLookup,
 } from './workshop-parts-return-location.helpers.js';
+import {
+  assertOrderFieldsNotStale,
+  expectedFieldsWhere,
+} from './workshop-order-field-conflict.helpers.js';
 
 export interface AssertOrderRetargetingPrerequisitesParams {
   prisma: PrismaService | Prisma.TransactionClient;
@@ -320,11 +324,17 @@ export async function executeUpdateOrderRetargeting(
         site_id: persistedSiteId,
         status: WorkshopOrderStatus.SCHEDULED,
         ...(dto.expectedSiteId ? { site_id: dto.expectedSiteId } : {}),
+        ...expectedFieldsWhere(dto),
       },
       data,
     });
 
     if (updateResult.count === 0) {
+      await assertOrderFieldsNotStale(
+        tx,
+        { id, tenantId, siteId: persistedSiteId },
+        dto,
+      );
       throw new ConflictException(
         'Workshop order state or site changed concurrently. Please refresh.',
       );
