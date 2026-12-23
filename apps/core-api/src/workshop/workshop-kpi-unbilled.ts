@@ -28,7 +28,7 @@ export async function loadUnbilledWork(
       site_id: query.siteId,
       status: WorkshopOrderStatus.COMPLETED,
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
-      invoices: { none: { tenant_id: tenantId } },
+      invoices: { none: { tenant_id: tenantId, fully_credited_at: null } },
       updatedAt: { lt: rangeEnd },
     },
     select: {

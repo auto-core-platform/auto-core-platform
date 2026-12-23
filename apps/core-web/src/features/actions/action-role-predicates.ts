@@ -337,6 +337,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
+export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
+  return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
+}
+
 /** Creating an employee follows `employee.create`, independent of leave management. */
 export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')
