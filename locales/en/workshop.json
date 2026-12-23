@@ -287,7 +287,11 @@
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
-      "matches_other": "{{count}} matches"
+      "matches_other": "{{count}} matches",
+      "ready": "ready for pickup",
+      "readySome": "{{count}} ready for pickup",
+      "searchAll": "Search all orders",
+      "plannedOn": "Planned on {{date}}"
     }
   },
   "mechanic": {

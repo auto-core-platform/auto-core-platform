@@ -631,6 +631,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_JOB_NOT_UNDOABLE',
       'IMPORT_JOB_PURGED',
       'IMPORT_JOB_STALE',
+      'IMPORT_JOB_UNDO_FAILED',
       'IMPORT_LABOR_CODE_CONFLICT',
       'IMPORT_LABOR_CODE_OTHER_MAKE',
       'IMPORT_LABOR_CODE_REQUIRED',
