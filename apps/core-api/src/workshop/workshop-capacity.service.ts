@@ -3,12 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import {
-  EmployeeRole,
-  LeaveRequestStatus,
-  WorkshopLineItemType,
-  WorkshopOrderStatus,
-} from '@prisma/client';
+import { WorkshopLineItemType } from '@prisma/client';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -21,24 +16,30 @@ import {
   buildCapacityBays,
   buildCapacityDays,
   buildCapacityTotals,
+  buildOpenFromThisWeek,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
+  needsEarlierStarts,
+  splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
+import { loadCompletionDays } from './workshop-capacity.finished.js';
 import {
   buildCapacityMechanics,
   buildCapacityStaffing,
-  worksAtSiteOn,
-  type CapacityMechanicInput,
 } from './workshop-capacity.mechanics.js';
+import { withBayOccupancy } from './workshop-capacity.occupancy.js';
+import {
+  capacityOrderFilter,
+  loadCapacityMechanics,
+} from './workshop-capacity.queries.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
-  formatUtcDate,
   isoMondayOnOrBefore,
   isValidIsoDate,
   isWithinWorkshopDateRange,
@@ -48,16 +49,6 @@ import {
 } from './workshop-planner.time.js';
 import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
-
-const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.SCHEDULED,
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
-const ON_FLOOR_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
 
 /**
  * Read-only capacity grid for the active site: bays x days with planned labor
@@ -105,7 +96,8 @@ export class WorkshopCapacityService {
       siteId,
     );
     const timezone = settings.timezone;
-    const today = formatLocalDate(new Date(), timezone);
+    const now = new Date();
+    const today = formatLocalDate(now, timezone);
     if (
       query.weekStart !== undefined &&
       !isWithinWorkshopDateRange(query.weekStart, today)
@@ -128,11 +120,13 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, CAPACITY_DAY_COUNT),
     );
 
-    // Earlier starts are only needed when the week shows today: toCapacityOrderRow
-    // carries them over to it; other weeks keep the lower bound.
-    const plannedStartFilter = dates.includes(today)
-      ? { lt: to }
-      : { gte: from, lt: to };
+    const completionDays = await loadCompletionDays(this.prisma, {
+      tenantId,
+      siteId,
+      from,
+      to,
+      timezone,
+    });
 
     const [bays, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
@@ -153,16 +147,11 @@ export class WorkshopCapacityService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          status: { in: ACTIVE_STATUSES },
-          OR: [
-            { scheduled_start_at: plannedStartFilter },
-            // Multi-day orders that began earlier and still run into the week.
-            {
-              scheduled_start_at: { lt: from },
-              scheduled_end_at: { gt: from },
-            },
-            { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
-          ],
+          ...capacityOrderFilter(
+            { from, to },
+            needsEarlierStarts(dates, today),
+            [...completionDays.keys()],
+          ),
         },
         select: {
           id: true,
@@ -182,6 +171,8 @@ export class WorkshopCapacityService {
             orderBy: { createdAt: 'asc' },
             select: {
               title: true,
+              mechanic_id: true,
+              mechanic: { select: { name: true } },
               line_items: {
                 where: {
                   tenant_id: tenantId,
@@ -197,7 +188,7 @@ export class WorkshopCapacityService {
       findOccupyingHolds(this.prisma, {
         tenantId,
         siteId,
-        now: new Date(),
+        now,
         overlapping: { from, to },
       }),
     ]);
@@ -217,14 +208,25 @@ export class WorkshopCapacityService {
       this.tenantContext.getAuthenticatedUser()?.role,
     ).permissions.has('online_booking.request.read');
     const orderRows = [
-      ...orders,
+      ...orders.map((order) => ({
+        ...order,
+        completedOn: completionDays.get(order.id) ?? null,
+      })),
       ...holds.map((hold) =>
         holdToCapacitySource({
           ...hold,
           customerName: mayReadNames ? hold.customerName : null,
         }),
       ),
-    ].flatMap((order) => toCapacityOrderRows(order, week));
+    ].flatMap((order) =>
+      withBayOccupancy(toCapacityOrderRows(order, week), order, week, now),
+    );
+    const { countedRows, openFromThisWeek } = buildOpenFromThisWeek(
+      orders,
+      week,
+    );
+    // AUT-3826: still-open cars load the day totals only, no bay or mechanic cell.
+    const totalRows = [...orderRows, ...countedRows];
     // Orders on a deactivated bay keep their own (inactive) row: never lost.
     const knownBayIds = new Set(bays.map((bay) => bay.id));
     const retiredBayIds = [
@@ -254,13 +256,15 @@ export class WorkshopCapacityService {
       (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
     );
 
-    const mechanics = await this.loadMechanics({
+    // Mechanic figures follow the task's mechanic; bays and days stay per order.
+    const mechanicRows = splitRowsByMechanic(orderRows);
+    const mechanics = await loadCapacityMechanics(this.prisma, {
       tenantId,
       siteId,
       dates,
       orderMechanicIds: [
         ...new Set(
-          orderRows
+          mechanicRows
             .map((row) => row.mechanicId)
             .filter((id): id is string => id !== null),
         ),
@@ -277,10 +281,11 @@ export class WorkshopCapacityService {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows, bays.length, staffing),
+      openFromThisWeek,
+      days: buildCapacityDays(dayInputs, totalRows, bays.length, staffing),
       totals: buildCapacityTotals(
         dayInputs,
-        orderRows,
+        totalRows,
         bays.length,
         today,
         staffing,
@@ -300,105 +305,15 @@ export class WorkshopCapacityService {
       mechanics: buildCapacityMechanics({
         mechanics,
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         siteId,
       }),
       unassignedMechanic: buildUnassignedCells({
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         by: 'mechanic',
       }),
     };
-  }
-
-  /**
-   * Active mechanics working at the site, plus every mechanic that carries an
-   * order in the week (also deactivated ones: their orders are never lost).
-   */
-  private async loadMechanics(input: {
-    tenantId: string;
-    siteId: string;
-    dates: string[];
-    orderMechanicIds: string[];
-  }): Promise<CapacityMechanicInput[]> {
-    const { tenantId, siteId, dates, orderMechanicIds } = input;
-    const employees = await this.prisma.employee.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: [
-          { role: EmployeeRole.MECHANIC, is_active: true },
-          { id: { in: orderMechanicIds } },
-        ],
-      },
-      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-      select: {
-        id: true,
-        name: true,
-        is_active: true,
-        role: true,
-        workSchedules: {
-          where: { tenant_id: tenantId },
-          select: {
-            effective_from: true,
-            site_id: true,
-            days: {
-              where: { tenant_id: tenantId },
-              select: {
-                weekday: true,
-                is_working: true,
-                start_time: true,
-                end_time: true,
-                break_minutes: true,
-              },
-            },
-          },
-        },
-      },
-    });
-    const withSchedules = employees.map((employee) => ({
-      id: employee.id,
-      name: employee.name,
-      isActive: employee.is_active && employee.role === EmployeeRole.MECHANIC,
-      schedules: employee.workSchedules.map((schedule) => ({
-        effectiveFrom: formatUtcDate(schedule.effective_from),
-        siteId: schedule.site_id,
-        days: schedule.days,
-      })),
-    }));
-    const shown = withSchedules.filter(
-      (mechanic) =>
-        orderMechanicIds.includes(mechanic.id) ||
-        dates.some((date) => worksAtSiteOn(mechanic.schedules, date, siteId)),
-    );
-    const leaves = shown.length
-      ? await this.prisma.leaveRequest.findMany({
-          where: {
-            tenant_id: tenantId,
-            employee_id: { in: shown.map((mechanic) => mechanic.id) },
-            status: LeaveRequestStatus.BOOKED,
-            start_on: {
-              lte: new Date(`${dates[dates.length - 1]}T00:00:00.000Z`),
-            },
-            end_on: { gte: new Date(`${dates[0]}T00:00:00.000Z`) },
-          },
-          select: {
-            employee_id: true,
-            start_on: true,
-            end_on: true,
-            day_part: true,
-          },
-        })
-      : [];
-    return shown.map((mechanic) => ({
-      ...mechanic,
-      leaves: leaves
-        .filter((leave) => leave.employee_id === mechanic.id)
-        .map((leave) => ({
-          startOn: formatUtcDate(leave.start_on),
-          endOn: formatUtcDate(leave.end_on),
-          dayPart: leave.day_part,
-        })),
-    }));
   }
 }
 

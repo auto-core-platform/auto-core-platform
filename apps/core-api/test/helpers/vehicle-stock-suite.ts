@@ -105,6 +105,8 @@ export async function createVehicleStockSuite(options?: {
     price?: number;
     /** Extra purchase fields, e.g. the registration data captured at intake. */
     extra?: Record<string, unknown>;
+    /** Confirms taking over a known vehicle whose owner is not the seller (AUT-3577). */
+    confirmOverwrite?: boolean;
   }) {
     const createRes = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
@@ -126,6 +128,7 @@ export async function createVehicleStockSuite(options?: {
     const receiveRes = await request(app.getHttpServer())
       .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
       .set('Authorization', `Bearer ${authToken}`)
+      .send({ confirm_stock_data_overwrite: opts.confirmOverwrite })
       .expect(201);
 
     return { purchase: createRes.body, received: receiveRes.body };
@@ -218,6 +221,33 @@ export type VehicleStockSuite = Awaited<
 >;
 
 /**
+ * Registers the fixture's setup and teardown for the enclosing `describe` and returns it. The returned
+ * object is filled in `beforeAll`, so read it only inside hooks and tests.
+ */
+export function useVehicleStockSuite(): VehicleStockSuite {
+  const suite = {} as VehicleStockSuite;
+  beforeAll(async () => {
+    Object.assign(suite, await createVehicleStockSuite());
+  });
+  afterAll(async () => {
+    await disposeVehicleStockSuite(suite);
+  });
+  return suite;
+}
+
+/** Books 2,400 net of external paint work on a stock vehicle. */
+export async function bookPaintCost(
+  suite: VehicleStockSuite,
+  vehicleId: string,
+) {
+  await request(suite.app.getHttpServer())
+    .post(`/api/vehicle-stock/${vehicleId}/costs`)
+    .set('Authorization', `Bearer ${suite.authToken}`)
+    .send({ category: 'PAINT', amount: 2400, supplier: 'Lackiererei' })
+    .expect(201);
+}
+
+/**
  * Removes the vehicle-stock fixture: brand rows and the tenant graphs first, then the app.
  */
 export async function disposeVehicleStockSuite({
@@ -241,4 +271,30 @@ export async function disposeVehicleStockSuite({
     await cleanupTestTenantGraph(basePrisma, otherTenantId);
   }
   await teardownTestApp(app, basePrisma);
+}
+
+/** Credits a finalized vehicle sale invoice in full, the precondition for a take-back. */
+export async function creditInvoiceInFull(
+  { app, prisma, authToken }: VehicleStockSuite,
+  invoiceId: string,
+) {
+  const auth = `Bearer ${authToken}`;
+  const committed = await prisma.invoice.findFirstOrThrow({
+    where: { id: invoiceId },
+    select: { date: true },
+  });
+  const credit = await request(app.getHttpServer())
+    .post(`/api/invoices/${invoiceId}/credit-notes`)
+    .set('Authorization', auth)
+    .send({
+      date: committed.date.toISOString().slice(0, 10),
+      reason: 'Rücktritt',
+      mode: 'FULL',
+    })
+    .expect(201);
+  await request(app.getHttpServer())
+    .post(`/api/credit-notes/${credit.body.id}/finalize`)
+    .set('Authorization', auth)
+    .send({ expectedVersion: 1, idempotencyKey: `full-credit-${invoiceId}` })
+    .expect(201);
 }

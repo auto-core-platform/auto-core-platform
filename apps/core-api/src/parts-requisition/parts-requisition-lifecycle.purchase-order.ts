@@ -17,17 +17,86 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateRequisitionPurchaseOrderDto } from './dto/create-requisition-purchase-order.dto.js';
 import { recomputeRequisitionStatus } from './parts-requisition.helpers.js';
 import { lockRequisitionReservations } from './parts-requisition-lifecycle.locking.js';
+import { lockPurchaseOrderHeader } from '../purchase/purchase-lock.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase/purchase-order-item-order.js';
 import { REQUISITION_SLICE_STATUSES } from './parts-requisition-lifecycle.types.js';
 import { validateRequisitionPoItems } from './parts-requisition-lifecycle.validation.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 
+export type RequisitionPurchaseOrderInput =
+  CreateRequisitionPurchaseOrderDto & {
+    /** Open draft of the same vendor to extend instead of creating an order (AUT-2781). */
+    purchaseOrderId?: string;
+  };
+
+async function createDraftHeader(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  vendorId: string,
+): Promise<{ id: string; nextLineNo: number }> {
+  const order = await createPurchaseOrderWithAllocatedNumber(
+    tx,
+    tenantId,
+    new Date(),
+    (orderNumber) =>
+      tx.purchaseOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vendor_id: vendorId,
+          order_number: orderNumber,
+          status: PurchaseOrderStatus.DRAFT,
+        },
+        select: { id: true },
+      }),
+  );
+  return { id: order.id, nextLineNo: 0 };
+}
+
+/** Locks the draft, so it cannot be sent or deleted while lines are appended (AUT-2781). */
+async function lockOpenDraft(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  orderId: string,
+  vendorId: string,
+): Promise<{ id: string; nextLineNo: number }> {
+  await lockPurchaseOrderHeader(tx, tenantId, orderId);
+  const order = await tx.purchaseOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: {
+      id: true,
+      status: true,
+      vendor_id: true,
+      items: { select: { line_no: true } },
+    },
+  });
+  if (!order) {
+    throw new NotFoundException('Purchase order not found');
+  }
+  if (order.status !== PurchaseOrderStatus.DRAFT) {
+    throw new ConflictException(
+      'The purchase order is no longer a draft. Please refresh and try again.',
+    );
+  }
+  if (order.vendor_id !== vendorId) {
+    throw new UnprocessableEntityException(
+      'The draft purchase order belongs to a different vendor.',
+    );
+  }
+  return {
+    id: order.id,
+    nextLineNo: Math.max(-1, ...order.items.map((item) => item.line_no)) + 1,
+  };
+}
+
 export async function executeCreateRequisitionPurchaseOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
-  requisitionId: string,
-  dto: CreateRequisitionPurchaseOrderDto,
+  requisitionIds: readonly string[],
+  dto: RequisitionPurchaseOrderInput,
   reservations: Array<{
     id: string;
     quantity: Prisma.Decimal;
@@ -40,22 +109,16 @@ export async function executeCreateRequisitionPurchaseOrder(
     reservations.map((reservation) => [reservation.id, reservation]),
   );
 
-  const purchaseOrder = await createPurchaseOrderWithAllocatedNumber(
-    tx,
-    tenantId,
-    new Date(),
-    (orderNumber) =>
-      tx.purchaseOrder.create({
-        data: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          vendor_id: dto.vendorId,
-          order_number: orderNumber,
-          status: PurchaseOrderStatus.DRAFT,
-        },
-        select: { id: true },
-      }),
-  );
+  const purchaseOrder = dto.purchaseOrderId
+    ? await lockOpenDraft(
+        tx,
+        tenantId,
+        siteId,
+        dto.purchaseOrderId,
+        dto.vendorId,
+      )
+    : await createDraftHeader(tx, tenantId, siteId, dto.vendorId);
+  const createdItemIds: string[] = [];
 
   await chunkedPromiseAll(dto.items, async (item) => {
     const reservation = reservationById.get(item.reservationId);
@@ -69,7 +132,7 @@ export async function executeCreateRequisitionPurchaseOrder(
       data: {
         tenant_id: tenantId,
         purchase_order_id: purchaseOrder.id,
-        line_no: dto.items.indexOf(item),
+        line_no: purchaseOrder.nextLineNo + dto.items.indexOf(item),
         catalog_item_id: reservation.workshop_task_line_item.catalog_item_id,
         quantity: reservation.quantity,
         unit_cost: item.unitCost,
@@ -77,6 +140,8 @@ export async function executeCreateRequisitionPurchaseOrder(
       },
       select: { id: true },
     });
+
+    createdItemIds.push(purchaseOrderItem.id);
 
     const linked = await tx.partsReservation.updateMany({
       where: {
@@ -94,7 +159,9 @@ export async function executeCreateRequisitionPurchaseOrder(
     }
   });
 
-  await recomputeRequisitionStatus(tx, tenantId, requisitionId);
+  for (const requisitionId of requisitionIds) {
+    await recomputeRequisitionStatus(tx, tenantId, requisitionId);
+  }
 
   const created = await tx.purchaseOrder.findFirst({
     where: { id: purchaseOrder.id, tenant_id: tenantId, site_id: siteId },
@@ -109,20 +176,22 @@ export async function executeCreateRequisitionPurchaseOrder(
   if (!created) {
     throw new NotFoundException('Purchase order not found');
   }
-  await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [created]);
-  await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created.items);
+  if (!dto.purchaseOrderId) {
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [created]);
+  }
+  await recordPurchaseCreateAudit(
+    tx,
+    'PurchaseOrderItem',
+    created.items.filter((item) => createdItemIds.includes(item.id)),
+  );
   return mapNestedCatalogItemsForHttp(created);
 }
 
-export async function executeCreatePurchaseOrderForRequisition(
+async function assertRequisitionOrderable(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  siteId: string,
   requisitionId: string,
-  dto: CreateRequisitionPurchaseOrderDto,
-): Promise<PurchaseOrderWithRelations> {
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-
+): Promise<void> {
   const requisition = await tx.partsRequisition.findFirst({
     where: { id: requisitionId, tenant_id: tenantId },
     select: { id: true, status: true },
@@ -137,6 +206,20 @@ export async function executeCreatePurchaseOrderForRequisition(
     throw new UnprocessableEntityException(
       'A terminal parts requisition cannot create a purchase order.',
     );
+  }
+}
+
+export async function executeCreatePurchaseOrderForRequisition(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  requisitionIds: readonly string[],
+  dto: RequisitionPurchaseOrderInput,
+): Promise<PurchaseOrderWithRelations> {
+  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+
+  for (const requisitionId of requisitionIds) {
+    await assertRequisitionOrderable(tx, tenantId, requisitionId);
   }
 
   const reservationIds = dto.items.map((item) => item.reservationId);
@@ -180,7 +263,7 @@ export async function executeCreatePurchaseOrderForRequisition(
     tx,
     tenantId,
     siteId,
-    requisitionId,
+    requisitionIds,
     dto.items,
     vendor,
     reservations,
@@ -190,7 +273,7 @@ export async function executeCreatePurchaseOrderForRequisition(
     tx,
     tenantId,
     siteId,
-    requisitionId,
+    requisitionIds,
     dto,
     reservations,
   );

@@ -53,8 +53,8 @@ export class StockTransferQueryService {
   }
 
   /**
-   * Steps waiting for the caller at one site (AUT-1682), counted in the database: approve/reject (OWNER/ADMIN)
-   * and ship at the source site, receive at the destination site. 403 without a membership on the site.
+   * Steps waiting for the caller at one site (AUT-1682; receive steps are filtered in memory): approve/reject (OWNER/ADMIN)
+   * and ship and accept a return at the source site, receive at the destination site. 403 without a membership on the site.
    */
   async countOpenSteps(siteId: string): Promise<{ count: number }> {
     const access = await this.accessService.loadCallerAccess();
@@ -66,16 +66,50 @@ export class StockTransferQueryService {
     const sourceStatuses: StockTransferStatus[] = access.isAdmin
       ? [StockTransferStatus.REQUESTED, StockTransferStatus.APPROVED]
       : [StockTransferStatus.APPROVED];
-    const count = await this.prisma.stockTransfer.count({
-      where: {
-        tenant_id: access.tenantId,
-        OR: [
-          { from_site_id: siteId, status: { in: sourceStatuses } },
-          { to_site_id: siteId, status: StockTransferStatus.SHIPPED },
-        ],
-      },
-    });
-    return { count };
+    const [sourceSteps, inbound] = await Promise.all([
+      this.prisma.stockTransfer.count({
+        where: {
+          tenant_id: access.tenantId,
+          OR: [
+            { from_site_id: siteId, status: { in: sourceStatuses } },
+            // AUT-3543: an announced return waits for the source site to accept it.
+            {
+              from_site_id: siteId,
+              status: StockTransferStatus.SHIPPED,
+              lines: { some: { returning_qty: { gt: 0 } } },
+            },
+          ],
+        },
+      }),
+      // A shipped transfer is a step for the destination only while something is left to receive.
+      this.prisma.stockTransfer.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          to_site_id: siteId,
+          status: StockTransferStatus.SHIPPED,
+        },
+        select: {
+          lines: {
+            select: {
+              shipped_qty: true,
+              received_qty: true,
+              returned_qty: true,
+              returning_qty: true,
+            },
+          },
+        },
+      }),
+    ]);
+    const receiveSteps = inbound.filter((transfer) =>
+      transfer.lines.some((line) =>
+        line.shipped_qty
+          .minus(line.received_qty)
+          .minus(line.returned_qty)
+          .minus(line.returning_qty)
+          .gt(0),
+      ),
+    ).length;
+    return { count: sourceSteps + receiveSteps };
   }
 
   async detail(id: string): Promise<SerializedStockTransfer> {

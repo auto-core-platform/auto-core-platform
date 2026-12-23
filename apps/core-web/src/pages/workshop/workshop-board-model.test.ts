@@ -3,6 +3,10 @@ import {
   buildQuickAssignTargets,
   buildWorkshopBoardColumns,
   buildWorkshopBoardStatusColumns,
+  isWaitingOnParts,
+  sortColumnsByPartsWait,
+  isWaitingOrder,
+  waitingReasonsOf,
 } from './workshop-board-model'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -135,7 +139,7 @@ describe('status columns', () => {
     ])
   })
 
-  it('puts parts shortage, waiting parts and open customer approval under waiting', () => {
+  it('puts parts shortage and paused-for-customer work under waiting, but not unpicked parts', () => {
     const orders = [
       o('s', { status: 'IN_PROGRESS', partsStatus: 'SHORTAGE' }),
       o('w', { status: 'INTAKE', partsStatus: 'WAITING' }),
@@ -147,8 +151,111 @@ describe('status columns', () => {
       o('done', { status: 'COMPLETED', partsStatus: 'WAITING' }),
     ]
     const cols = buildWorkshopBoardStatusColumns(orders, labelOf)
-    expect(cols.find((c) => c.id === 'waiting')?.orders.map((x) => x.id).sort()).toEqual(['c', 's', 'w'])
+    expect(cols.find((c) => c.id === 'waiting')?.orders.map((x) => x.id).sort()).toEqual(['c', 's'])
+    expect(cols.find((c) => c.id === 'intake')?.orders.map((x) => x.id)).toEqual(['w'])
     expect(cols.find((c) => c.id === 'inProgress')?.orders.map((x) => x.id)).toEqual(['ready'])
     expect(cols.find((c) => c.id === 'done')?.orders.map((x) => x.id)).toEqual(['done'])
+  })
+})
+
+describe('waiting on parts', () => {
+  type Task = BoardOrder['tasks'][number]
+  const task = (patch: Partial<Task>): Task => ({ id: 't', title: 'x', status: 'PAUSED', mechanicId: null, lineItems: [], ...patch })
+  const o = (id: string, patch: Partial<BoardOrder>): BoardOrder => ({ ...order, id, status: 'IN_PROGRESS', ...patch })
+  const missing = o('missing', { partsStatus: 'SHORTAGE' })
+  const notPicked = o('notPicked', { partsStatus: 'WAITING' })
+  const paused = o('paused', { partsStatus: 'READY', tasks: [task({ pauseReason: 'WAITING_PARTS' })] })
+  const waitingTask = o('waitingTask', { tasks: [task({ status: 'WAITING_PARTS' })] })
+  const ready = o('ready', { partsStatus: 'READY' })
+
+  it('covers missing, not picked and paused for parts, but not ready, done tasks or finished orders', () => {
+    expect([missing, notPicked, paused, waitingTask].map(isWaitingOnParts)).toEqual([true, true, true, true])
+    expect(
+      [
+        ready,
+        o('doneTask', { tasks: [task({ status: 'DONE', pauseReason: 'WAITING_PARTS' })] }),
+        o('customer', { tasks: [task({ status: 'WAITING_CUSTOMER', pauseReason: 'WAITING_CUSTOMER' })] }),
+        o('finished', { status: 'COMPLETED', partsStatus: 'SHORTAGE' }),
+      ].map(isWaitingOnParts),
+    ).toEqual([false, false, false, false])
+  })
+
+  it('puts missing and paused parts into the waiting lane, but not unpicked ones', () => {
+    const orders = [missing, paused, notPicked, ready]
+    const lane = buildWorkshopBoardStatusColumns(orders, (id) => id).find((c) => c.id === 'waiting')
+    expect(lane?.orders.map((x) => x.id)).toEqual(['missing', 'paused'])
+  })
+
+  it('lists missing parts first only while the parts filter is on', () => {
+    const columns = [{ id: 'c', label: 'c', orders: [notPicked, paused, missing] }]
+    const ids = (on: boolean) => sortColumnsByPartsWait(columns, on)[0].orders.map((x) => x.id)
+    expect(ids(true)).toEqual(['missing', 'paused', 'notPicked'])
+    expect(ids(false)).toEqual(['notPicked', 'paused', 'missing'])
+  })
+})
+
+describe('waiting rule (AUT-3746)', () => {
+  const o = (patch: Partial<BoardOrder>): BoardOrder => ({ ...order, ...patch })
+  const task = (patch: Partial<BoardOrder['tasks'][number]>): BoardOrder['tasks'][number] => ({
+    id: 't',
+    title: 'x',
+    status: 'NOT_STARTED',
+    mechanicId: null,
+    lineItems: [],
+    ...patch,
+  })
+  const laneOf = (value: BoardOrder) =>
+    buildWorkshopBoardStatusColumns([value], (id) => id).find((column) => column.orders.length === 1)?.id
+
+  it.each([
+    ['PENDING', 'waiting'],
+    ['DRAFT', 'intake'],
+    ['APPROVED', 'intake'],
+    ['DECLINED', 'intake'],
+    ['EXPIRED', 'intake'],
+    ['DEVIATES', 'intake'],
+    [null, 'intake'],
+  ] as const)('puts an order with estimate state %s into %s', (estimateState, lane) => {
+    expect(isWaitingOrder(o({ estimateState }))).toBe(lane === 'waiting')
+    expect(laneOf(o({ estimateState }))).toBe(lane)
+  })
+
+  it('keeps a planned appointment in Scheduled whatever is open', () => {
+    const planned = o({
+      status: 'SCHEDULED',
+      estimateState: 'PENDING',
+      partsStatus: 'SHORTAGE',
+      tasks: [task({ status: 'WAITING_PARTS' })],
+    })
+    expect(waitingReasonsOf(planned)).toEqual([])
+    expect(laneOf(planned)).toBe('scheduled')
+  })
+
+  it('never lists a finished order as waiting', () => {
+    expect(isWaitingOrder(o({ status: 'COMPLETED', estimateState: 'PENDING' }))).toBe(false)
+    expect(isWaitingOrder(o({ status: 'INVOICED', partsStatus: 'SHORTAGE' }))).toBe(false)
+  })
+
+  it('counts an open part request as missing even before anything is picked', () => {
+    const requested = o({
+      partsStatus: 'WAITING',
+      tasks: [
+        task({
+          lineItems: [
+            { id: 'l', type: 'PART', itemNo: 'X', description: 'Teil', quantity: 1, unitPrice: 0, partExecutionStatus: 'REQUESTED' },
+          ],
+        }),
+      ],
+    })
+    expect(waitingReasonsOf(requested)).toEqual(['partsMissing'])
+  })
+
+  it('names every reason of a waiting order', () => {
+    const stuck = o({
+      estimateState: 'PENDING',
+      partsStatus: 'SHORTAGE',
+      tasks: [task({ status: 'WAITING_PARTS' }), task({ id: 't2', status: 'WAITING_CUSTOMER' })],
+    })
+    expect(waitingReasonsOf(stuck)).toEqual(['estimatePending', 'partsMissing', 'pausedParts', 'pausedCustomer'])
   })
 })

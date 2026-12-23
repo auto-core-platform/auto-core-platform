@@ -2,6 +2,7 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { fetchResolvedLaborOperation, useLaborOperation } from "@/api/labor";
 import {
   applyResolvedLabor,
+  laborQtyText,
   type LaborResolveContext,
   type ResolvableLaborDraft,
 } from "./labor-resolution";
@@ -13,12 +14,12 @@ type ResolvableDraft = ResolvableLaborDraft & {
 
 interface LaborOperationRef {
   id: string;
-  standardHours: number;
+  standardHours: number | null;
 }
 
 /**
  * Resolves the time and rate of a staged labor operation for the order's vehicle and
- * customer, and applies them to the staged draft and quantity. Without both, it does nothing.
+ * customer, and applies them to the staged draft and quantity. Without a vehicle, it does nothing.
  */
 function useStagedLaborResolution<T extends ResolvableDraft>(
   context: LaborResolveContext | undefined,
@@ -32,7 +33,7 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
   }, [stagedOperationId]);
   return async function resolveStagedLabor(operation: LaborOperationRef) {
     const { vehicleId, customerId, date } = context ?? {};
-    if (!vehicleId || !customerId) return;
+    if (!vehicleId) return;
     setStaged((draft) => (draft ? { ...draft, isResolving: true } : draft));
     const resolved = await fetchResolvedLaborOperation(
       operation.id,
@@ -49,7 +50,9 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
     });
     if (!resolved || stagedIdRef.current !== operation.id) return;
     setQty((qty) =>
-      qty === String(operation.standardHours) ? String(resolved.standardHours) : qty,
+      qty === laborQtyText(operation.standardHours)
+        ? laborQtyText(resolved.standardHours)
+        : qty,
     );
   };
 }

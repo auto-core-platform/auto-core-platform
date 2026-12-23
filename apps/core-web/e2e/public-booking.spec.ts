@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import type { Page, Request, Route, TestInfo } from '@playwright/test'
+import type { Locator, Page, Request, Route, TestInfo } from '@playwright/test'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -26,6 +27,7 @@ const PROFILE = {
   minLeadHours: 24,
   holdTtlHours: 24,
   emailDeliveryAvailable: true,
+  retention: { unverifiedDays: 7, decidedDays: 90 },
   appointmentTypes: TYPES,
 }
 const REQUEST_ID = '00000000-0000-4000-8000-0000000000c1'
@@ -47,6 +49,7 @@ type MockOptions = {
   slotTakenCount?: number
   verifyError?: { status: number; code: string }
   resendError?: { status: number; code: string }
+  submitError?: { status: number; code: string; field_issues?: Array<{ field: string; code: string }> }
 }
 
 type MockState = {
@@ -113,6 +116,7 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
     }
     if (path === '/requests') {
       state.submitCalls += 1
+      if (options.submitError) return json(route, options.submitError.status, options.submitError)
       return json(route, 202, { requestId: REQUEST_ID })
     }
     if (path === `/requests/${REQUEST_ID}/resend-code`) {
@@ -570,6 +574,8 @@ test.describe('Public booking page /book/<slug>', () => {
       await expect(notice).toBeVisible()
       await expect(notice).toContainText(PROFILE.workshopName)
       await expect(notice).toContainText('Art. 6 Abs. 1 lit. b DSGVO')
+      await expect(notice).toContainText('löschen wir sie 7 Tage nach Ablauf')
+      await expect(notice).toContainText('90 Tage nach der Entscheidung')
       await expect(page.locator('input[type=checkbox]')).toHaveCount(0)
       await expect(page.getByText(/Newsletter|Marketing-Einwilligung/i)).toHaveCount(0)
       // The submit bar is sticky: at the end of the page it sits in its natural place, below the notice.
@@ -584,6 +590,162 @@ test.describe('Public booking page /book/<slug>', () => {
       await attach(page, testInfo, `booking-privacy-notice-de-${viewport.label}`)
     })
   }
+
+  /** The field carries `aria-invalid` and is described by the visible text. */
+  async function expectFieldError(page: Page, field: Locator, message: string) {
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(message)
+    await expect(page.getByText(message, { exact: true })).toHaveCount(1)
+  }
+
+  for (const [language, workshop, width, height] of [
+    ['de', deWorkshop, 390, 844],
+    ['en', enWorkshop, 375, 800],
+  ] as const) {
+    test(`AUT-3796: an empty form shows every error at its field and focuses the first one (${language})`, async ({
+      page,
+    }, testInfo) => {
+      if (language === 'en') await useEnglish(page)
+      await page.setViewportSize({ width, height })
+      const state = await mockBookingApi(page)
+      const errors = watchBrowserErrors(page)
+      const copy = workshop.publicBooking
+      await page.goto(`/book/${SLUG}`)
+      await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+      const radio = page.getByRole('radio', { name: /Reifenwechsel/ })
+      await expect(radio).toBeFocused()
+      await expect(radio).toBeInViewport()
+      await expect(page.getByText(copy.validation.type, { exact: true })).toBeInViewport()
+      await expectFieldError(page, page.getByRole('radiogroup'), copy.validation.type)
+      await expectFieldError(page, page.getByRole('group', { name: copy.step.slot, exact: true }), copy.validation.slot)
+      for (const key of ['name', 'email', 'plate'] as const) {
+        await expectFieldError(page, page.getByLabel(copy.fields[key], { exact: true }), copy.validation[key])
+      }
+      await expect(page.locator('[aria-invalid="true"]')).toHaveCount(5)
+      expect(state.submitCalls).toBe(0)
+      await expectNoHorizontalOverflow(page)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `booking-errors-empty-form-${language}-${width}`)
+    })
+  }
+
+  test('AUT-3796: the first remaining error is focused and a corrected field loses its error', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    const submit = page.getByRole('button', { name: copy.submit, exact: true })
+    await submit.click()
+    const name = page.getByLabel(copy.fields.name, { exact: true })
+    await expect(name).toBeFocused()
+    await expect(name).toBeInViewport()
+    await expectFieldError(page, name, copy.validation.name)
+    await attach(page, testInfo, 'booking-errors-name-first-de-390')
+
+    await name.fill('Erika Muster')
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText(copy.validation.name, { exact: true })).toHaveCount(0)
+    await submit.click()
+    await expect(page.getByLabel(copy.fields.email, { exact: true })).toBeFocused()
+  })
+
+  test('AUT-3796: a missing time is focused with its message on screen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+    await expect(page.getByTestId('booking-calendar')).toBeVisible()
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const group = page.getByRole('group', { name: copy.step.slot, exact: true })
+    await expect(group).toBeFocused()
+    await expect(page.getByText(copy.validation.slot, { exact: true })).toBeInViewport()
+    await expectFieldError(page, group, copy.validation.slot)
+    await attach(page, testInfo, 'booking-errors-missing-slot-de-390')
+  })
+
+  test('AUT-3796: the phone "abc" is rejected at the field before anything is sent', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const state = await mockBookingApi(page)
+    const errors = watchBrowserErrors(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    const phone = page.getByLabel(copy.fields.phone, { exact: true })
+    await phone.fill('abc')
+    const submit = page.getByRole('button', { name: copy.submit, exact: true })
+    await submit.click()
+
+    await expect(phone).toBeFocused()
+    await expect(phone).toBeInViewport()
+    await expectFieldError(page, phone, copy.validation.phone)
+    expect(state.submitCalls).toBe(0)
+    await attach(page, testInfo, 'booking-errors-phone-de-390')
+
+    await phone.fill('+43 664 1234567')
+    await submit.click()
+    await expect(page.getByLabel(copy.fields.code, { exact: true })).toBeVisible()
+    expect(state.submitCalls).toBe(1)
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-3796: a field rejected by the server shows its error at that field', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page, {
+      submitError: { status: 400, code: 'VALIDATION_FAILED', field_issues: [{ field: 'email', code: 'invalid_email' }] },
+    })
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const email = page.getByLabel(copy.fields.email, { exact: true })
+    await expect(email).toBeFocused()
+    await expect(email).toBeInViewport()
+    await expectFieldError(page, email, deErrors.issues.invalid_email)
+    await expect(page.getByRole('alert')).toHaveCount(1)
+    await attach(page, testInfo, 'booking-errors-server-field-de-390')
+  })
+
+  test('AUT-3796: a failure without a field is brought on screen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 640 })
+    await mockBookingApi(page, { submitError: { status: 429, code: 'UNKNOWN' } })
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await pickTypeAndSlot(page)
+    await fillContact(page, copy.fields)
+    await page.getByRole('button', { name: copy.submit, exact: true }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveText(copy.errors['429'])
+    await expect(alert).toBeFocused()
+    await expect(alert).toBeInViewport()
+    await attach(page, testInfo, 'booking-errors-general-de-390')
+  })
+
+  test('AUT-3796: a too short code is marked at the code field', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const state = await mockBookingApi(page)
+    await page.goto(`/book/${SLUG}`)
+    const copy = deWorkshop.publicBooking
+    await completeBooking(page, copy)
+    const code = page.getByLabel(copy.fields.code, { exact: true })
+    await code.fill('123')
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+
+    await expect(code).toBeFocused()
+    await expectFieldError(page, code, copy.validation.code)
+    expect(state.verifyCalls).toHaveLength(0)
+    await attach(page, testInfo, 'booking-errors-code-de-390')
+  })
 
   test('works without a login and shows no app chrome', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -600,5 +762,108 @@ test.describe('Public booking page /book/<slug>', () => {
     expect(state.forbidden).toEqual([])
     expect(await page.context().cookies()).toEqual([])
     await attach(page, testInfo, 'booking-no-chrome-no-session-de-1280')
+  })
+
+  /**
+   * AUT-3432, daily cap 1: the listing has two days, a held day disappears from it, and verify answers DAY_FULL for
+   * a day that someone else holds. `takeFirstDay` is that other customer.
+   */
+  async function mockCappedDays(page: Page) {
+    const firstStart = Date.now() + 48 * 3_600_000
+    const starts = [firstStart, firstStart + 3 * 86_400_000].map((start) => new Date(start).toISOString())
+    const taken = new Set<string>()
+    await page.route('**/api/public/online-booking/*/slots*', (route) => {
+      const url = new URL(route.request().url())
+      const from = Date.parse(url.searchParams.get('from') ?? '')
+      const to = Date.parse(url.searchParams.get('to') ?? '')
+      const slots = starts
+        .filter((start) => !taken.has(start) && Date.parse(start) >= from && Date.parse(start) <= to)
+        .map((startAt) => ({ startAt, endAt: new Date(Date.parse(startAt) + 1_800_000).toISOString() }))
+      return json(route, 200, { timezone: PROFILE.timezone, appointmentType: TYPES[0], slots })
+    })
+    await page.route('**/api/public/online-booking/*/requests/*/verify', (route) => {
+      const { slotStartAt } = route.request().postDataJSON() as { slotStartAt: string }
+      if (taken.has(slotStartAt)) return json(route, 409, { code: 'ONLINE_BOOKING_DAY_FULL' })
+      taken.add(slotStartAt)
+      return json(route, 200, {
+        requestId: REQUEST_ID,
+        status: 'HELD',
+        slotStartAt,
+        slotEndAt: new Date(Date.parse(slotStartAt) + 1_800_000).toISOString(),
+        holdExpiresAt: new Date(Date.parse(slotStartAt) - 3_600_000).toISOString(),
+      })
+    })
+    return { starts, takeFirstDay: () => taken.add(starts[0]) }
+  }
+
+  const freeDays = (page: Page) => page.getByTestId('booking-calendar').locator('button:enabled')
+
+  test('AUT-3432: after the first booking the full day is no longer selectable at 390px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const errors = watchBrowserErrors(page)
+    await mockBookingApi(page)
+    await mockCappedDays(page)
+    const copy = deWorkshop.publicBooking
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, copy)
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+    await expect(page.getByTestId('booking-done')).toBeVisible()
+
+    await page.goto(`/book/${SLUG}`)
+    await page.getByRole('radio', { name: /Reifenwechsel/ }).check()
+    await expect(freeDays(page)).toHaveCount(1)
+    await page.getByTestId('booking-calendar').scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'booking-full-day-hidden-de-390')
+  })
+
+  for (const [lang, copy] of [
+    ['de', deWorkshop.publicBooking],
+    ['en', enWorkshop.publicBooking as typeof deWorkshop.publicBooking],
+  ] as const) {
+    test(`AUT-3432: a day that fills up leads back to the calendar and keeps the inputs (${lang})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      if (lang === 'en') await useEnglish(page)
+      await mockBookingApi(page)
+      const days = await mockCappedDays(page)
+      await page.goto(`/book/${SLUG}`)
+      await completeBooking(page, copy)
+      days.takeFirstDay()
+      await page.getByRole('button', { name: copy.verify, exact: true }).click()
+
+      const alert = page.getByRole('alert').filter({ hasText: copy.dayFull })
+      await expect(alert).toBeInViewport()
+      await expect(freeDays(page)).toHaveCount(1)
+      await expect(page.getByLabel(copy.fields.code, { exact: true })).toHaveValue('123456')
+      await expectNoHorizontalOverflow(page)
+      await attach(page, testInfo, `booking-day-full-next-days-${lang}-390`)
+
+      await page.locator('[data-testid="booking-slots"] button[aria-pressed]').first().click()
+      await page.getByRole('button', { name: copy.verify, exact: true }).click()
+      await expect(page.getByTestId('booking-done')).toBeVisible()
+    })
+  }
+
+  test('AUT-3432: inputs stay after a full day when going back to the contact step', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockBookingApi(page)
+    const days = await mockCappedDays(page)
+    const copy = deWorkshop.publicBooking
+    await page.goto(`/book/${SLUG}`)
+    await completeBooking(page, copy)
+    days.takeFirstDay()
+    await page.getByRole('button', { name: copy.verify, exact: true }).click()
+    await expect(page.getByText(copy.dayFull)).toBeVisible()
+    await page.getByRole('button', { name: copy.changeEmail, exact: true }).click()
+
+    await expect(page.getByLabel(copy.fields.name, { exact: true })).toHaveValue('Erika Muster')
+    await expect(page.getByLabel(copy.fields.email, { exact: true })).toHaveValue('erika@example.com')
+    await expect(page.getByLabel(copy.fields.plate, { exact: true })).toHaveValue('W-12345X')
+    await testInfo.attach('booking-day-full-inputs-kept-de-390', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })

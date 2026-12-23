@@ -15,7 +15,9 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import {
+  SalesOrderCancelledCard,
   SalesOrderCustomerCard,
   SalesOrderInvoiceCard,
   SalesOrderItemsCard,
@@ -28,7 +30,9 @@ import {
   SalesOrderLinesEditor,
   SalesOrderLockedNotice,
 } from './SalesOrderLinesEditor'
+import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
@@ -68,6 +72,9 @@ export function SalesOrderHeaderActions({
     )
   }
 
+  // The invoice draft stays possible; issuing it is what the block refuses (AUT-3361).
+  const blocked = isCustomerBlocked(order.customer.block_level)
+
   return (
     <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
@@ -81,7 +88,13 @@ export function SalesOrderHeaderActions({
       className="gap-2 max-sm:min-h-11"
       disabled={pending}
       aria-busy={pending}
+      aria-describedby={blocked ? 'create-invoice-block-hint' : undefined}
     />
+    {blocked ? (
+      <p id="create-invoice-block-hint" className="text-xs text-destructive" data-testid="create-invoice-block-hint">
+        {t('orders.detail.createInvoiceBlocked')}
+      </p>
+    ) : null}
     {isSalesOrderInvoiceBlockedByNoItems(order) ? (
       <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
         {t('orders.detail.createInvoiceNoItems')}
@@ -127,13 +140,14 @@ function SalesOrderItemsWithPicking({
 }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
-  const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  const cancelled = order.status === 'CANCELLED'
+  const canRelease = order.status !== 'INVOICED' && !cancelled && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
-      {!isSalesOrderEditable(order) && <SalesOrderLockedNotice />}
+      {!isSalesOrderEditable(order) && !cancelled && <SalesOrderLockedNotice />}
       <SalesOrderItemsCard
         order={order}
         onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
@@ -204,9 +218,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           </Button>
         }
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {order.order_number}
             <StatusBadge status={order.status} />
+            <SalesOrderSiteBadge siteId={order.site_id} />
           </span>
         }
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
@@ -214,6 +229,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
+            <SalesOrderCancelControl order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
@@ -226,6 +242,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
+          <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
@@ -249,7 +266,7 @@ export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
+  const { data: order, isLoading } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,

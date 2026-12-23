@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
+import type { SignatureInk } from './signature-ink'
+import { useSignatureCanvas } from './useSignatureCanvas'
 
 export type CheckInSignaturePadHandle = {
   hasInk: () => boolean
@@ -27,19 +28,9 @@ type Props = {
   missing?: { acknowledged: boolean; name: boolean; signature: boolean }
   /** Receipt use: replaces the check-in title, notice and acknowledgement checkbox. */
   intro?: React.ReactNode
-}
-
-function clientPoint(
-  canvas: HTMLCanvasElement,
-  event: PointerEvent,
-): { x: number; y: number } {
-  const rect = canvas.getBoundingClientRect()
-  const scaleX = canvas.width / rect.width
-  const scaleY = canvas.height / rect.height
-  return {
-    x: (event.clientX - rect.left) * scaleX,
-    y: (event.clientY - rect.top) * scaleY,
-  }
+  /** Check-in only: strokes kept by the flow, and the entries they were signed against. */
+  inkRef?: React.RefObject<SignatureInk>
+  inkBasis?: string
 }
 
 function RequiredMark() {
@@ -146,143 +137,6 @@ function CheckInAcknowledgement({
   )
 }
 
-function useSignatureCanvas({
-  readOnly,
-  padRef,
-  onInkChange,
-  onSignatureCanvasClear,
-}: Pick<Props, 'readOnly' | 'padRef' | 'onInkChange' | 'onSignatureCanvasClear'>) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const drawingRef = useRef(false)
-  const hasInkRef = useRef(false)
-  const [hasInk, setHasInk] = useState(false)
-
-  const resizeCanvas = useCallback(() => {
-    const canvas = canvasRef.current
-    if (!canvas) {
-      return
-    }
-    const rect = canvas.getBoundingClientRect()
-    const width = Math.max(320, Math.floor(rect.width))
-    const height = Math.max(160, Math.floor(rect.height))
-    if (canvas.width !== width || canvas.height !== height) {
-      const ctx = canvas.getContext('2d')
-      const image = ctx?.getImageData(0, 0, canvas.width, canvas.height)
-      canvas.width = width
-      canvas.height = height
-      if (image && ctx) {
-        ctx.putImageData(image, 0, 0)
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    resizeCanvas()
-    window.addEventListener('resize', resizeCanvas)
-    return () => window.removeEventListener('resize', resizeCanvas)
-  }, [resizeCanvas])
-
-  const clearCanvas = useCallback(() => {
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) {
-      return
-    }
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    hasInkRef.current = false
-    setHasInk(false)
-    onInkChange?.(false)
-    onSignatureCanvasClear?.()
-  }, [onSignatureCanvasClear, onInkChange])
-
-  const canvasHasInk = useCallback(() => {
-    if (hasInkRef.current) {
-      return true
-    }
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) {
-      return false
-    }
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    for (let index = 3; index < data.length; index += 4) {
-      if (data[index] > 0) {
-        return true
-      }
-    }
-    return false
-  }, [])
-
-  useEffect(() => {
-    padRef.current = {
-      hasInk: canvasHasInk,
-      toPngBlob: async () => {
-        const canvas = canvasRef.current
-        if (!canvas || !canvasHasInk()) {
-          return null
-        }
-        return new Promise((resolve) => {
-          canvas.toBlob((blob) => resolve(blob), 'image/png')
-        })
-      },
-      clear: clearCanvas,
-    }
-  }, [canvasHasInk, clearCanvas, padRef])
-
-  const startStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (readOnly) {
-      return
-    }
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) {
-      return
-    }
-    canvas.setPointerCapture(event.pointerId)
-    drawingRef.current = true
-    const { x, y } = clientPoint(canvas, event.nativeEvent)
-    // Dark ink on a pad that is always light (`theme-light` on the canvas): the stored image is rendered on white documents.
-    ctx.strokeStyle = '#0f172a'
-    ctx.lineWidth = 2.5
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-  }
-
-  const continueStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current || readOnly) {
-      return
-    }
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) {
-      return
-    }
-    const { x, y } = clientPoint(canvas, event.nativeEvent)
-    ctx.lineTo(x, y)
-    ctx.stroke()
-    if (!hasInkRef.current) {
-      hasInkRef.current = true
-      setHasInk(true)
-      onInkChange?.(true)
-    }
-  }
-
-  const endStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) {
-      return
-    }
-    drawingRef.current = false
-    const canvas = canvasRef.current
-    if (canvas?.hasPointerCapture(event.pointerId)) {
-      canvas.releasePointerCapture(event.pointerId)
-    }
-  }
-
-  return { canvasRef, hasInk, clearCanvas, startStroke, continueStroke, endStroke }
-}
-
 export function CheckInSignaturePad({
   readOnly,
   signedByName,
@@ -295,6 +149,8 @@ export function CheckInSignaturePad({
   onInkChange,
   missing,
   intro,
+  inkRef,
+  inkBasis,
 }: Props) {
   const { t } = useTranslation('workshop')
   const { canvasRef, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
@@ -302,6 +158,8 @@ export function CheckInSignaturePad({
     padRef,
     onInkChange,
     onSignatureCanvasClear,
+    inkRef,
+    inkBasis,
   })
 
   return (

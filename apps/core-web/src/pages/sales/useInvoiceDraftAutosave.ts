@@ -1,12 +1,16 @@
 import * as React from "react"
 
+import { trackInvoiceDraftVersion, useInvoiceDraftConflict } from "@/api/invoice-draft-version"
 import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
+import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { dueDatePayload } from "@/lib/invoice-due-date"
 import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
+import { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
@@ -17,7 +21,7 @@ function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonl
   return Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => !invoiceLineHasError({ ...item, tax_rate: item.taxRate }, allowedTaxRates)) &&
+      payload.items.every((item) => !invoiceLineHasError({ ...item, unit_price: item.unitPrice, tax_rate: item.taxRate }, allowedTaxRates)) &&
       !invoiceTotalIsNegative(
         payload.items.map((item) => ({
           description: item.description,
@@ -56,6 +60,9 @@ export function useInvoiceDraftAutosave({
   paused = false,
   readOnly = false,
 }: UseInvoiceDraftAutosaveOptions) {
+  // While a date field holds a text that is no date, nothing is saved (AUT-3256).
+  const invalidDates = useInvalidDateFields(DRAFT_DATE_FIELDS)
+  const blocked = invalidDates.hasInvalid
   const lastSavedRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
   /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
@@ -89,11 +96,15 @@ export function useInvoiceDraftAutosave({
       line_discount_value: item.line_discount_value ?? null,
     }))
     draftNotesRef.current = invoice.notes ?? undefined
+    trackInvoiceDraftVersion(invoice.id, invoice.updatedAt)
     const { supplyDate, supplyDateTo } = draftSupplyDates(invoice)
+    // A default due date counts from the draft day, which is not the issue day: only a hand-set one is shown.
+    const dueDateManual = Boolean(invoice.due_date_manual)
+    const dueDate = dueDateManual ? new Date(invoice.due_date) : null
     editor.hydrateFromSnapshot({
       customer: invoice.customer,
-      date: new Date(invoice.date),
-      dueDate: new Date(invoice.due_date),
+      dueDate,
+      dueDateManual,
       supplyDate,
       supplyDateTo,
       items,
@@ -104,6 +115,7 @@ export function useInvoiceDraftAutosave({
           customerId: invoice.customer.id,
           items: items.map(invoiceEditorLineToPayloadItem),
           ...supplyDatePayload(supplyDate, supplyDateTo),
+          ...dueDatePayload(dueDateManual, dueDate),
           notes: draftNotesRef.current,
           ...(invoice.internal_notes ? { internalNotes: invoice.internal_notes } : {}),
         })
@@ -137,37 +149,39 @@ export function useInvoiceDraftAutosave({
   )
 
   const isValid = editor.isValid
-  const enabled = Boolean(!readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
+  // AUT-3323: after a version conflict nothing more is sent, also not when "reload" unmounts the editor.
+  const conflict = useInvoiceDraftConflict(invoiceId ?? "")
+  const enabled = Boolean(!conflict && !readOnly && invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id)
+  const { saveStatus, triggerAutoSave, holdSave, coverUnsaved, clearPendingSave, abortInFlightSave, markIdle, markInvalid } = useDebouncedAutoSave({
     save: saveDraft,
     enabled,
     shouldSave,
   })
 
-  // While paused the latest edits are not saved yet, so the header must not say "saved".
-  // Leaving the page in that window flushes them, because the debounce hook drops pending saves on unmount.
-  const latestPayloadRef = React.useRef<CreateInvoicePayload | null>(null)
-  const flushOnUnmountRef = React.useRef(false)
   React.useEffect(() => {
-    flushOnUnmountRef.current = paused && enabled
+    if (conflict) clearPendingSave()
+  }, [conflict, clearPendingSave])
+
+  // While paused the latest edits are not saved yet, so the header must not say "saved".
+  React.useEffect(() => {
     if (paused) markIdle()
-  }, [paused, enabled, markIdle])
-  React.useEffect(
-    () => () => {
-      const payload = latestPayloadRef.current
-      if (!flushOnUnmountRef.current || !payload || !shouldSaveDraft(payload, allowedTaxRatesRef.current)) return
-      void saveDraft(payload, new AbortController().signal).catch(() => undefined)
-    },
-    [saveDraft],
-  )
+  }, [paused, markIdle])
 
   React.useEffect(() => {
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
-    latestPayloadRef.current = payload
-    const inputs = [payload, editor.date, editor.dueDate]
+    const inputs = [payload, editor.dueDate]
     loadedInputsRef.current ??= JSON.stringify(inputs)
-    if (paused) return
+    if (blocked) {
+      markInvalid()
+      return
+    }
+    if (paused) {
+      // Not sent yet, but leaving the page now still saves it.
+      if (isValid) holdSave(payload)
+      else markInvalid()
+      return
+    }
     // Held-back input (bad line, empty date) must not leave the header on "saved". A draft that opens
     // already invalid has nothing pending, so it stays idle until the user edits it.
     const serializedInputs = JSON.stringify(inputs)
@@ -179,7 +193,7 @@ export function useInvoiceDraftAutosave({
     // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
     loadedInputsRef.current = serializedInputs
     triggerAutoSave(payload)
-  }, [buildPayload, triggerAutoSave, markInvalid, markIdle, isValid, paused, editor.date, editor.dueDate])
+  }, [buildPayload, triggerAutoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
 
-  return { saveStatus, clearPendingSave, abortInFlightSave }
+  return { saveStatus, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
 }

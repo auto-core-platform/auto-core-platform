@@ -29,7 +29,7 @@ vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: vi.fn() })
 const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
-  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
+  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false, mechanic_apprentice: false, mechanic_productive_percent: 100, utilisation_clocked_hours: '100',
   available_hours: '10.00', attended_hours: '12.50', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', presence_utilisation_percent: '60.00', missing_attendance_days: 3, closed_orders: 2,
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
@@ -152,7 +152,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(csv).not.toContain('Gebuchte Stunden')
   })
 
-  it('formats displayed percentages in German and exports matching decimal-point values', () => {
+  it('formats displayed percentages in German and exports matching decimal-comma values', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({
@@ -162,7 +162,7 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('75,00 %')
     expect(screen.getAllByText('75,00 %').length).toBeGreaterThanOrEqual(2)
-    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;31.00;75.00;80.00')
+    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10,00;7,50;6,00;100,00;25,50;31,00;75,00;80,00')
   })
 
   it('shows attended hours, time per attendance and the missing clock-in note with explanation', () => {
@@ -271,7 +271,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getAllByText(/^€\s2\.350,50$/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/€\s9\.876,54/).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/23500|1234567/)).not.toBeInTheDocument()
-    expect(serializeWorkshopKpiCsv({ ...reportData, data: [big] }, reportsT)).toContain('23500.00;1234567.80')
+    expect(serializeWorkshopKpiCsv({ ...reportData, data: [big] }, reportsT)).toContain('23500,00;1234567,80')
   })
 
   it('WHEN the report has workshop and counter issues THEN the card shows the split', () => {
@@ -296,7 +296,7 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getByTestId('kpi-rate-hint')).toBeInTheDocument()
     const csv = serializeWorkshopKpiCsv(reportData, reportsT)
     expect(csv).toContain(deReports.workshopKpi.csv.headers.effectiveHourlyRateEur)
-    expect(csv).toContain('125.50;16.67;13.33;0')
+    expect(csv).toContain('125,50;16,67;13,33;0')
   })
 
   it('WHEN a row has 0 hours THEN the rates show the placeholder and the CSV cell is empty', () => {
@@ -312,7 +312,7 @@ describe('WorkshopKpiReportsPage', () => {
     for (const r of screen.getAllByRole('row').filter((x) => /Müller|Gesamt/.test(x.textContent ?? ''))) {
       expect(within(r).getAllByText(placeholder).length).toBeGreaterThanOrEqual(2)
     }
-    expect(serializeWorkshopKpiCsv(data, reportsT)).toContain('125.50;;;0')
+    expect(serializeWorkshopKpiCsv(data, reportsT)).toContain('125,50;;;0')
   })
 
   describe('row without mechanic', () => {
@@ -330,7 +330,7 @@ describe('WorkshopKpiReportsPage', () => {
       const csv = serializeWorkshopKpiCsv(withUnassigned, reportsT)
 
       expect(csv).toContain(`${deReports.workshopKpi.unassignedRow.label};2026-01`)
-      expect(csv).toContain('4.50;576.00;320.00')
+      expect(csv).toContain('4,50;576,00;320,00')
     })
   })
 
@@ -348,11 +348,52 @@ describe('WorkshopKpiReportsPage', () => {
     const lines = serializeWorkshopKpiStockCsv(reportData, reportsT).split('\r\n')
 
     expect(lines[0]).toBe('Abgangskosten (EUR);Durchschnittlicher Lagerwert (EUR);Lagerumschlag;Nicht bewertete Lagerpositionen')
-    expect(lines[1]).toContain('40.00;200.00;0.20;0')
+    expect(lines[1]).toContain('40,00;200,00;0,20;0')
     expect(lines[2]).toBe('')
     expect(lines[3]).toBe('Artikel-SKU;Artikel;Menge;Lagerwert (EUR);Tage seit Abgang')
-    expect(lines[4]).toBe('FILTER-1;"Filter; Öl";2.000;40.00;120')
+    expect(lines[4]).toBe('FILTER-1;"Filter; Öl";2,000;40,00;120')
     expect(lines.join('\n')).not.toContain('Auslastung')
+  })
+
+  it('WHEN a credit note makes figures negative THEN all three CSVs carry plain negative numbers without apostrophe', () => {
+    const negative = { ...row, sold_hours: '-5.00', labor_net_revenue: '-500.00', effective_hourly_rate: '-67.42' }
+    const report: WorkshopKpiReport = {
+      ...reportData,
+      data: [negative],
+      totals: { ...negative, key: 'total' },
+      parts_turnover: { ...reportData.parts_turnover, issued_cost: '-500.00' },
+    }
+    const files = [
+      serializeWorkshopKpiCsv(report, reportsT),
+      serializeWorkshopKpiMatrixCsv(report, 'sold', reportsT),
+      serializeWorkshopKpiStockCsv(report, reportsT),
+    ]
+
+    expect(files[0]).toContain(';-5,00;-500,00;')
+    expect(files[0]).toContain(';-67,42;')
+    expect(files[1]).toContain('Müller;-5,00;-5,00')
+    expect(files[2]).toContain('\r\n-500,00;200,00;')
+    expect(files.join('\n')).not.toContain("'")
+  })
+
+  it.each(['=1+1', '+1', '-1.50', '@cmd'])('WHEN a name or article starts like a formula (%s) THEN it stays neutralised and unchanged', (text) => {
+    const report: WorkshopKpiReport = {
+      ...reportData,
+      data: [{ ...row, mechanic_name: text }],
+      parts_turnover: { ...reportData.parts_turnover, slow_movers: [{ ...reportData.parts_turnover.slow_movers[0], name: text }] },
+    }
+
+    expect(serializeWorkshopKpiCsv(report, reportsT)).toContain(`\r\n'${text};`)
+    expect(serializeWorkshopKpiMatrixCsv(report, 'sold', reportsT)).toContain(`\r\n'${text};`)
+    expect(serializeWorkshopKpiStockCsv(report, reportsT)).toContain(`;'${text};`)
+  })
+
+  it('WHEN the UI is English THEN the file has the same number format as in German', () => {
+    const enT = i18n.getFixedT('en', 'reports')
+    const [deRows, enRows] = [reportsT, enT].map((t) => serializeWorkshopKpiStockCsv(reportData, t).split('\r\n'))
+
+    expect(enRows[1]).toBe(deRows[1])
+    expect(serializeWorkshopKpiCsv(reportData, enT)).toContain('10,00;7,50;6,00;100,00')
   })
 
   it('WHEN the export labels are looked up THEN DE and EN have both CSV buttons and the shared headers', () => {
@@ -630,7 +671,7 @@ describe('KPI period grouping (AUT-1971)', () => {
     const csv = serializeWorkshopKpiCsv(periodReport([periodRow('2026-11', 2)], 'month'), reportsT)
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
-    expect(csv).toContain('251.00')
+    expect(csv).toContain('251,00')
   })
 })
 
@@ -693,6 +734,9 @@ describe('useWorkshopKpiUrlState writes', () => {
     ['to', '2026-12-02'],
     ['siteId', 'site-2'],
     ['groupBy', 'month'],
+    ['compare', 'month'],
+    ['period', 'week'],
+    ['metric', 'sold'],
   ] as const)('writes %s into the URL and reads it back', (key, value) => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={['/workshop/reports/kpis?from=2026-12-01&to=2026-12-06']}>{children}</MemoryRouter>
@@ -701,6 +745,16 @@ describe('useWorkshopKpiUrlState writes', () => {
     act(() => result.current.state.update(key, value))
     expect(new URLSearchParams(result.current.search).get(key)).toBe(value)
     expect(result.current.state[key]).toBe(value)
+  })
+})
+
+describe('useWorkshopKpiUrlState fallbacks (AUT-2873)', () => {
+  it('ignores unknown comparison, period and metric values', () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/workshop/reports/kpis?compare=x&period=x&metric=x']}>{children}</MemoryRouter>
+    )
+    const { result } = renderHook(() => useWorkshopKpiUrlState(), { wrapper })
+    expect(result.current).toMatchObject({ compare: 'previous', period: 'range', metric: 'utilisation' })
   })
 })
 
@@ -775,7 +829,7 @@ describe('ThroughputCard (AUT-1982)', () => {
 describe('KPI mechanic x period matrix (AUT-1981)', () => {
   const cell = (id: string | null, name: string | null, period: string, available: string, clocked: string, sold: string): WorkshopKpiReportRow => ({
     ...row, key: `${id ?? 'unassigned'}:${period}`, period, mechanic_id: id, mechanic_name: name,
-    available_hours: available, clocked_hours: clocked, sold_hours: sold,
+    available_hours: available, clocked_hours: clocked, utilisation_clocked_hours: clocked, sold_hours: sold,
     utilisation_percent: (Number(clocked) / Number(available) * 100).toFixed(2), productivity_percent: '80.00',
   })
   const matrixData: WorkshopKpiReport = {
@@ -804,8 +858,8 @@ describe('KPI mechanic x period matrix (AUT-1981)', () => {
   it('WHEN the matrix is exported THEN the CSV has a column per period and the sums for the metric', () => {
     const csv = serializeWorkshopKpiMatrixCsv(matrixData, 'sold', reportsT).split('\r\n')
     expect(csv[0]).toBe('Mechaniker;2026-W01;2026-W02;Summe')
-    expect(csv[1]).toBe('Müller;24.00;16.00;40.00')
-    expect(csv[2]).toBe('Weber;40.00;;40.00')
-    expect(csv[3]).toBe('Summe;64.00;16.00;80.00')
+    expect(csv[1]).toBe('Müller;24,00;16,00;40,00')
+    expect(csv[2]).toBe('Weber;40,00;;40,00')
+    expect(csv[3]).toBe('Summe;64,00;16,00;80,00')
   })
 })

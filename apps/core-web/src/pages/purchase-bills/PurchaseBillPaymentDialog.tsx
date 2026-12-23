@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
-import { toast } from 'sonner'
 import { usePayPurchaseInvoice } from '@/api/usePurchaseInvoices'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -25,6 +24,8 @@ import {
 import { PurchaseBillPaymentFields } from './PurchaseBillPaymentFields'
 import { PurchaseBillPaymentSkonto } from './PurchaseBillPaymentSkonto'
 import { usePaymentGate } from './usePaymentGate'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
+import { usePaymentRecordedToast } from './usePaymentRecordedToast'
 
 type BillTerms = Omit<PaymentTerms, 'canOverrideSkonto'>
 
@@ -41,6 +42,7 @@ type Props = {
 export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openAmount, terms }: Props) {
     const { t } = useTranslation('finance')
     const payMutation = usePayPurchaseInvoice()
+    const announceRecorded = usePaymentRecordedToast(invoiceId)
     const [values, setValues] = useState<PaymentFormValues>(() =>
         initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount, terms),
     )
@@ -72,7 +74,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
         setError(null)
         try {
             await payMutation.mutateAsync({ id: invoiceId, payload: result.payload })
-            toast.success(t('purchaseBills.payment.recorded'))
+            announceRecorded()
             onOpenChange(false)
         } catch (err) {
             setError(getErrorMessage(err, t('purchaseBills.payment.recordFailed')))
@@ -88,7 +90,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                         {t('purchaseBills.payment.open', { amount: formatCurrency(openAmount) })}
                     </p>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <form onSubmit={guardDateTextSubmit(handleSubmit)} className="space-y-4" noValidate>
                     {terms && (
                         <PurchaseBillPaymentSkonto
                             values={values}

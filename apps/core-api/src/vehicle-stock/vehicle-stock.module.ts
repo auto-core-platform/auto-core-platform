@@ -1,4 +1,6 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { VehicleCostResponseInterceptor } from './vehicle-cost-response.interceptor.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
@@ -14,6 +16,7 @@ import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
+import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
@@ -30,6 +33,7 @@ import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 import { VehicleStockController } from './vehicle-stock.controller.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
+import { VehicleMarginVatCorrectionsService } from './vehicle-margin-vat-corrections.service.js';
 import {
   GcsVehicleMediaStorage,
   VEHICLE_MEDIA_STORAGE,
@@ -61,9 +65,11 @@ import {
   ],
   providers: [
     VehicleCostVisibility,
+    { provide: APP_INTERCEPTOR, useClass: VehicleCostResponseInterceptor },
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,
+    VehiclePurchaseReversalService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,
@@ -79,11 +85,13 @@ import {
     GewaehrleistungDueContactService,
     VehicleStockMoveService,
     VehicleStockReportsService,
+    VehicleMarginVatCorrectionsService,
     GcsVehicleMediaStorage,
     { provide: VEHICLE_MEDIA_STORAGE, useExisting: GcsVehicleMediaStorage },
     VehicleMediaService,
   ],
   exports: [
+    VehicleCostVisibility,
     VehicleLedgerService,
     VehicleSaleService,
     VehicleStockReportsService,

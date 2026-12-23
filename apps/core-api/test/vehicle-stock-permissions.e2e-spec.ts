@@ -129,6 +129,12 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     },
     { name: 'margin report', method: 'get', url: () => MARGIN, success: 200 },
     {
+      name: 'margin VAT corrections',
+      method: 'get',
+      url: () => `${STOCK}/reports/margin-vat-corrections`,
+      success: 200,
+    },
+    {
       name: 'gewaehrleistung due',
       method: 'get',
       url: () => `${STOCK}/gewaehrleistung-due?endsWithinDays=30`,
@@ -170,7 +176,9 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
   };
   const allRoutes = [...routes, moveRoute];
   // Purchase cost and margin need vehicle_stock.cost.read (AUT-1714): ADMIN and OWNER, not SALES.
-  const costRoutes = routes.filter((route) => route.name === 'margin report');
+  const costRoutes = routes.filter((route) =>
+    ['margin report', 'margin VAT corrections'].includes(route.name),
+  );
   const salesRoutes = routes.filter((route) => !costRoutes.includes(route));
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
@@ -181,7 +189,10 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         bearers[role],
         await route.body?.(),
       ).expect(403);
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
+      expect(res.body).toMatchObject({
+        statusCode: 403,
+        code: 'FORBIDDEN_PERMISSION',
+      });
     });
   });
 
@@ -191,7 +202,10 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       const res = await call(route.method, route.url(), bearers.SALES).expect(
         403,
       );
-      expect(res.body).toMatchObject({ statusCode: 403, code: 'FORBIDDEN_PERMISSION' });
+      expect(res.body).toMatchObject({
+        statusCode: 403,
+        code: 'FORBIDDEN_PERMISSION',
+      });
     });
 
     it('serves detail, list and stock age without any cost or margin field', async () => {
@@ -292,6 +306,160 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       ).expect(200);
       expect(res.body).toHaveProperty('cost_basis');
       expect(res.body).toHaveProperty('ledger_entries');
+    });
+  });
+
+  describe('Einstand outside the stock routes (AUT-3578)', () => {
+    const COST_TEXT = /stock_cost_basis|purchase_price/;
+
+    const salesPurchase = (tag: string) =>
+      call('post', '/api/vehicle-purchases', bearers.SALES, {
+        seller_type: 'VENDOR',
+        vendor_id: suite.vendorId,
+        vin: vin(tag),
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        purchase_price: 9000,
+      }).expect(201);
+
+    it.each([
+      ['GET /vehicles', () => '/api/vehicles?pageSize=50', 'stock_cost_basis'],
+      [
+        'GET /vehicles/:id',
+        () => `/api/vehicles/${vehicleId}`,
+        'purchase_price',
+      ],
+      [
+        'GET /vehicle-purchases',
+        () => '/api/vehicle-purchases?pageSize=50',
+        'purchase_price',
+      ],
+    ])('%s omits it for SALES and keeps it for ADMIN', async (_n, url, key) => {
+      const sales = await call('get', url(), bearers.SALES).expect(200);
+      const text = JSON.stringify(sales.body);
+      expect(text).toContain(vin('PERM1'));
+      expect(text).not.toMatch(COST_TEXT);
+      const admin = await call('get', url(), bearers.ADMIN).expect(200);
+      expect(JSON.stringify(admin.body)).toContain(key);
+    });
+
+    it('GET /vehicle-purchases/:id of a received purchase omits the price for SALES only', async () => {
+      const purchase = await suite.prisma.vehiclePurchase.findFirstOrThrow({
+        where: { tenant_id: suite.tenantId, vehicle_id: vehicleId },
+      });
+      const url = `/api/vehicle-purchases/${purchase.id}`;
+      const sales = await call('get', url, bearers.SALES).expect(200);
+      expect(sales.body.id).toBe(purchase.id);
+      expect(sales.body).not.toHaveProperty('purchase_price');
+      const admin = await call('get', url, bearers.ADMIN).expect(200);
+      expect(admin.body).toHaveProperty('purchase_price');
+    });
+
+    it('lets SALES record a purchase, see the draft price and lose it on receive', async () => {
+      const created = await salesPurchase('SALESEK');
+      expect(Number(created.body.purchase_price)).toBe(9000);
+      const url = `/api/vehicle-purchases/${created.body.id}`;
+      const patched = await call('patch', url, bearers.SALES, {
+        purchase_price: 9500,
+      }).expect(200);
+      expect(Number(patched.body.purchase_price)).toBe(9500);
+      const draft = await call('get', url, bearers.SALES).expect(200);
+      expect(Number(draft.body.purchase_price)).toBe(9500);
+
+      const received = await call(
+        'post',
+        `${url}/receive`,
+        bearers.SALES,
+      ).expect(201);
+      expect(JSON.stringify(received.body)).not.toMatch(COST_TEXT);
+      const after = await call('get', url, bearers.SALES).expect(200);
+      expect(after.body).not.toHaveProperty('purchase_price');
+    });
+
+    it.each(['SALES', 'ADMIN'] as const)(
+      'POST costs and reverse return the amount only with the permission (%s)',
+      async (role) => {
+        const { received } = await suite.createAndReceive({
+          vin: vin(`CST${role}`),
+          sellerType: 'VENDOR',
+        });
+        const url = `${STOCK}/${received.vehicle_id as string}/costs`;
+        const created = await call('post', url, bearers[role], {
+          category: 'TRANSPORT',
+          amount: 250,
+          notes: 'Synthetic transport',
+        }).expect(201);
+        const reversed = await call(
+          'post',
+          `${url}/${created.body.id as string}/reverse`,
+          bearers[role],
+        ).expect(201);
+        for (const res of [created, reversed]) {
+          if (role === 'ADMIN') {
+            expect(res.body).toHaveProperty('amount');
+          } else {
+            expect(res.body).not.toHaveProperty('amount');
+            expect(JSON.stringify(res.body)).not.toMatch(COST_TEXT);
+          }
+        }
+      },
+    );
+
+    it('omits the margin snapshot of a sold vehicle on vehicle and customer detail', async () => {
+      const { received } = await suite.createAndReceive({
+        vin: vin('SOLDEK'),
+        sellerType: 'CUSTOMER',
+        price: 9000,
+      });
+      const soldId = received.vehicle_id as string;
+      const sale = await call('post', '/api/vehicle-sales', bearers.ADMIN, {
+        vehicle_id: soldId,
+        customer_id: suite.buyerId,
+        sale_price: 12000,
+      }).expect(201);
+      await call(
+        'post',
+        `/api/vehicle-sales/${sale.body.id as string}/finalize`,
+        bearers.ADMIN,
+      ).expect(201);
+      const invoice = await suite.prisma.invoice.findFirstOrThrow({
+        where: { tenant_id: suite.tenantId, vehicle_id: soldId },
+      });
+      expect(invoice.snapshot).toMatchObject({
+        margin: { cost_basis: '9000.00' },
+      });
+
+      for (const url of [
+        `/api/vehicles/${soldId}`,
+        `/api/customers/${suite.buyerId}`,
+      ]) {
+        for (const role of ['SALES', 'ADMIN'] as const) {
+          const res = await call('get', url, bearers[role]).expect(200);
+          expect(res.body.invoices).toHaveLength(1);
+          expect(res.body.invoices[0]).not.toHaveProperty('snapshot');
+          if (role === 'SALES') {
+            expect(JSON.stringify(res.body)).not.toMatch(
+              /cost_basis|margin_tax|purchase_price/,
+            );
+          }
+        }
+      }
+      const admin = await call(
+        'get',
+        `/api/vehicles/${soldId}`,
+        bearers.ADMIN,
+      ).expect(200);
+      expect(Number(admin.body.sales[0].cost_basis_snapshot)).toBe(9000);
+    });
+
+    it('does not serve a purchase or vehicle of another tenant', async () => {
+      const foreign = `Bearer ${suite.otherAuthToken}`;
+      await call('get', `/api/vehicles/${vehicleId}`, foreign).expect(404);
+      const list = await call('get', '/api/vehicle-purchases', foreign).expect(
+        200,
+      );
+      expect(list.body.data).toEqual([]);
     });
   });
 

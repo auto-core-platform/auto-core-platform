@@ -93,4 +93,20 @@ describe('useAutoSaveLeaveGuard', () => {
 
     expect(options.flush).toHaveBeenCalledTimes(1)
   })
+
+  it('sends nothing and asks while a date text is no date (AUT-3256)', async () => {
+    const field = document.body.appendChild(document.createElement('input'))
+    field.setAttribute('data-date-field', '')
+    field.setAttribute('data-date-unread', '')
+    const { result, options } = renderGuard()
+    const proceed = vi.fn()
+
+    act(() => void window.dispatchEvent(new Event('beforeunload')))
+    await leave(proceed)
+
+    expect(options.flush).not.toHaveBeenCalled()
+    expect(proceed).not.toHaveBeenCalled()
+    expect(result.current.dialogOpen).toBe(true)
+    field.remove()
+  })
 })

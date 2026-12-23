@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { TyreSet } from '@/api/tyre-storage'
 import {
-  buildCheckInBody,
-  buildCheckOutBody,
-  buildCreateBody,
-  isSwapValid,
+  buildSwapBody,
   NEW_SET,
   oppositeSeason,
   pickIncoming,
   pickOutgoingSet,
+  swapBlockedReason,
   type SwapDraft,
 } from './tyre-swap-model'
 
 const set = (patch: Partial<TyreSet>) => ({ id: 's', season: 'WINTER', status: 'IN_STORAGE', ...patch }) as TyreSet
 const draft: SwapDraft = {
-  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', odometer: '88.000',
+  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', rimType: '', odometer: '88.000', billStorageFee: true,
 }
 const ctx = { workshopOrderId: 'wo', customerId: 'c', vehicleId: 'v' }
 
@@ -43,21 +41,40 @@ describe('tyre swap model', () => {
     expect(pickIncoming([out], out)).toBe(NEW_SET)
   })
 
-  it('needs a rack, a valid odometer and for a new set season and name', () => {
-    expect(isSwapValid(draft)).toBe(true)
-    expect(isSwapValid({ ...draft, locationId: '' })).toBe(false)
-    expect(isSwapValid({ ...draft, odometer: '45,3' })).toBe(false)
-    expect(isSwapValid({ ...draft, season: '' })).toBe(false)
-    expect(isSwapValid({ ...draft, label: ' ' })).toBe(false)
-    expect(isSwapValid({ ...draft, incomingId: 'x', season: '', label: '' })).toBe(true)
+  it('names what is still missing: set, season, name, rack, bin, odometer', () => {
+    const free = { blocked: false, pending: false }
+    expect(swapBlockedReason(draft, free)).toBeNull()
+    expect(swapBlockedReason({ ...draft, outgoingId: '' }, free)).toBe('tyreStorage.swap.outgoingRequired')
+    expect(swapBlockedReason(draft, free, 'pending')).toBe('tyreStorage.swap.checkPending')
+    expect(swapBlockedReason(draft, free, 'failed')).toBe('tyreStorage.swap.checkFailed')
+    expect(swapBlockedReason({ ...draft, season: '' }, free)).toBe('tyreStorage.einlagern.errors.season')
+    expect(swapBlockedReason({ ...draft, label: ' ' }, free)).toBe('tyreStorage.einlagern.errors.label')
+    expect(swapBlockedReason({ ...draft, locationId: '' }, free)).toBe('tyreStorage.einlagern.errors.rack')
+    expect(swapBlockedReason(draft, { blocked: true, pending: true })).toBe('tyreStorage.einlagern.reason.binPending')
+    expect(swapBlockedReason(draft, { blocked: true, pending: false })).toBe('tyreStorage.einlagern.reason.binOccupied')
+    expect(swapBlockedReason({ ...draft, odometer: '45,3' }, free)).toBe('tyreStorage.actionDialog.odometerInvalid')
+    expect(swapBlockedReason({ ...draft, incomingId: 'x', season: '', label: '' }, free)).toBeNull()
   })
 
-  it('links all three bodies to the order and sends the odometer once as a number', () => {
-    expect(buildCheckOutBody(draft, ctx)).toEqual({ workshopOrderId: 'wo', odometer: 88000 })
-    expect(buildCheckInBody(draft, ctx)).toEqual({ workshopOrderId: 'wo', odometer: 88000, locationId: 'rack', binLabel: 'A3' })
-    expect(buildCreateBody(draft, ctx)).toEqual({
-      workshopOrderId: 'wo', odometer: 88000, locationId: 'rack', binLabel: 'A3',
-      customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4,
+  it('sends both steps in one body with the odometer as a number and either a new or a known set', () => {
+    const shared = { workshopOrderId: 'wo', outgoingId: 'out', odometer: 88000, locationId: 'rack', binLabel: 'A3' }
+    expect(buildSwapBody(draft, ctx)).toEqual({
+      ...shared,
+      newSet: { customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4 },
     })
+    expect(buildSwapBody({ ...draft, incomingId: 'in' }, ctx)).toEqual({ ...shared, incomingId: 'in' })
+  })
+
+  it('adds the warning note, the wheels and the fee to the swap', () => {
+    const measurement = { weightClass: 'UP_TO_3500_KG' as const, wheels: [] }
+    expect(buildSwapBody(draft, ctx, { note: 'Warnung', measurement, billFee: true })).toMatchObject({
+      note: 'Warnung', billStorageFee: true, wheels: [], weightClass: 'UP_TO_3500_KG',
+    })
+  })
+
+  it('sends a picked rim type with the swap and nothing without a pick', () => {
+    expect(buildSwapBody({ ...draft, rimType: 'STEEL', incomingId: 'in' }, ctx).rimType).toBe('STEEL')
+    expect(buildSwapBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
+    expect(buildSwapBody(draft, ctx).rimType).toBeUndefined()
   })
 })

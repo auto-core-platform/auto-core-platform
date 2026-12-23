@@ -54,6 +54,7 @@ describe('buildStockTransferHistory', () => {
   it('lists every step with name and time, partial receipts and returns one by one', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer,
       audit: [
         {
@@ -107,6 +108,7 @@ describe('buildStockTransferHistory', () => {
           'u-anna',
         ),
       ],
+      returns: [],
       usersById,
     });
     expect(
@@ -120,14 +122,59 @@ describe('buildStockTransferHistory', () => {
       ['RETURNED', 'Anna Huber', '2026-12-04T10:00:00.000Z'],
     ]);
     expect(events[3].lines).toEqual([
-      { sku: 'OF-1', name: 'Oil Filter', quantity: '2' },
+      { sku: 'OF-1', name: 'Oil Filter', quantity: '2', binCode: null },
     ]);
     expect(JSON.stringify(events)).not.toContain('u-anna');
+  });
+
+  it('shows the announcement and a blocked acceptance as own steps with their own actor (AUT-3543)', () => {
+    const events = buildStockTransferHistory({
+      tenantId: 'tenant-1',
+      transfer,
+      includeSourceBin: true,
+      audit: [],
+      ledger: [
+        ledger(
+          'l1',
+          '2026-12-04T10:00:00Z',
+          'TRANSFER_IN',
+          'wien',
+          '2',
+          'u-ben',
+          'blocked',
+        ),
+      ],
+      returns: [
+        {
+          id: 'c1',
+          createdAt: new Date('2026-12-03T10:00:00Z'),
+          actor_user_id: 'u-anna',
+          history_lines: [{ sku: 'OF-1', name: 'Oil Filter', quantity: '2' }],
+        },
+        // A return from before the announcement existed: only its ledger rows count.
+        {
+          id: 'c0',
+          createdAt: new Date('2026-12-02T10:00:00Z'),
+          actor_user_id: null,
+          history_lines: null,
+        },
+      ],
+      usersById,
+    });
+    expect(
+      events
+        .filter((e) => e.kind.startsWith('RETURN'))
+        .map((e) => [e.kind, e.actorName, e.lines[0]?.quantity]),
+    ).toEqual([
+      ['RETURN_ANNOUNCED', 'Anna Huber', '2'],
+      ['RETURN_BLOCKED', null, '2'],
+    ]);
   });
 
   it('keeps legacy steps without time and shows reject reason', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: {
         ...transfer,
         status: 'REJECTED',
@@ -136,6 +183,7 @@ describe('buildStockTransferHistory', () => {
       },
       audit: [],
       ledger: [],
+      returns: [],
       usersById,
     });
     expect(
@@ -150,6 +198,7 @@ describe('buildStockTransferHistory', () => {
   it('shows only the requested step for a fresh transfer', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: {
         ...transfer,
         status: 'REQUESTED',
@@ -158,6 +207,7 @@ describe('buildStockTransferHistory', () => {
       },
       audit: [],
       ledger: [],
+      returns: [],
       usersById,
     });
     expect(events.map((e) => e.kind)).toEqual(['REQUESTED']);
@@ -168,6 +218,7 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
   it('uses the stored user when a receipt row or an audit email has no match', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: { ...transfer, received_by_user_id: 'u-ben' },
       audit: [
         {
@@ -191,6 +242,7 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
           created_by_user_id: null,
         },
       ],
+      returns: [],
       usersById,
     });
     expect(events.find((e) => e.kind === 'APPROVED')?.actorName).toBe(

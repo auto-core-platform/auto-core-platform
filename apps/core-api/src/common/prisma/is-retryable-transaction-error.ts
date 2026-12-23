@@ -33,8 +33,20 @@ function prismaDatabaseSqlState(
   return undefined;
 }
 
-function isPostgresRetrySqlState(code: string): boolean {
-  return RETRYABLE_PG_SQLSTATES.has(code);
+/** Raw queries report P2010 and keep the Postgres error in `meta.driverAdapterError`. */
+function rawQuerySqlState(
+  error: Prisma.PrismaClientKnownRequestError,
+): string | undefined {
+  const cause = readErrorCause(error.meta?.driverAdapterError);
+  if (!cause || typeof cause !== 'object') {
+    return undefined;
+  }
+  const { originalCode } = cause as { originalCode?: unknown };
+  return typeof originalCode === 'string' ? originalCode : undefined;
+}
+
+function isPostgresRetrySqlState(code: string | undefined): boolean {
+  return code !== undefined && RETRYABLE_PG_SQLSTATES.has(code);
 }
 
 type AdapterCauseShape = {
@@ -87,11 +99,11 @@ function isNodeConnectionError(error: unknown): boolean {
 function isRetryablePrismaKnownError(
   error: Prisma.PrismaClientKnownRequestError,
 ): boolean {
-  if (RETRYABLE_PRISMA_CODES.has(error.code)) {
-    return true;
-  }
-  const sqlState = prismaDatabaseSqlState(error);
-  return sqlState !== undefined && isPostgresRetrySqlState(sqlState);
+  return (
+    RETRYABLE_PRISMA_CODES.has(error.code) ||
+    isPostgresRetrySqlState(prismaDatabaseSqlState(error)) ||
+    isPostgresRetrySqlState(rawQuerySqlState(error))
+  );
 }
 
 function isRetryableAdapterShape(node: unknown): boolean {

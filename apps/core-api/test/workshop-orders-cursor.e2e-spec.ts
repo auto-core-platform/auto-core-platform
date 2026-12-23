@@ -326,4 +326,133 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
       .expect(200);
     expect(countRes.body).toMatchObject({ count: 1, isCapped: false });
   });
+
+  it('returns the order with the exact number in any status, and only with matchExactNumber (AUT-4021)', async () => {
+    await prisma.workshopOrder.createMany({
+      data: (['INVOICED', 'COMPLETED'] as const).map((status, index) => ({
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `WO-2026-006${index + 5}`,
+        vehicle_id: vehicleId,
+        status,
+        odometer: 1000,
+        fuel_level: 50,
+      })),
+    });
+    const open = { statuses: 'SCHEDULED,INTAKE,IN_PROGRESS' };
+    const exact = { ...open, search: 'wo-2026-0065', matchExactNumber: 'true' };
+    const numbers = (body: { data: { order_number: string }[] }) =>
+      body.data.map((row) => row.order_number);
+
+    const cursor = await list(exact).expect(200);
+    expect(numbers(cursor.body)).toEqual(['WO-2026-0065']);
+    const counted = await count().query(exact).expect(200);
+    expect(counted.body.count).toBe(1);
+    const offset = await request(app.getHttpServer())
+      .get(ORDERS)
+      .query({ ...exact, sortField: 'order_number' })
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(numbers(offset.body)).toEqual(['WO-2026-0065']);
+
+    const withoutOptIn = await list({ ...open, search: 'WO-2026-0065' }).expect(200);
+    expect(withoutOptIn.body.data).toEqual([]);
+    const partial = await list({ ...exact, search: 'WO-2026-006' }).expect(200);
+    expect(partial.body.data).toEqual([]);
+    const wildcard = await list({ ...exact, search: 'WO-2026-006_' }).expect(200);
+    expect(wildcard.body.data).toEqual([]);
+  });
+
+  // Regression: the pickup count includes another site or tenant, a handed over car or another day (AUT-2860).
+  it('counts and lists only owed pickups of the range at the active site', async () => {
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: siteId, tenant_id: tenant.tenantId },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'PICK-2',
+        name: 'Pickup Nebenstandort',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    const otherTenant = await createTestTenant(basePrisma, 'wo-pickup-other');
+    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenant.tenantId);
+    try {
+      const otherTenantSiteId = await resolveTestMainSiteId(
+        otherPrisma,
+        otherTenant.tenantId,
+      );
+      const otherVehicle = await otherPrisma.vehicle.create({
+        data: {
+          tenant_id: otherTenant.tenantId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          vin: 'WOPICKUPE2E000001',
+        },
+      });
+      // Any 24 hour range: the filter is half-open on the stored instants, not tied to "today".
+      const dayMs = 86_400_000;
+      const from = new Date(Date.now());
+      const before = new Date(from.getTime() + dayMs);
+      const inside = new Date(from.getTime() + dayMs / 2);
+      const base = {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        vehicle_id: vehicleId,
+        odometer: 1000,
+        fuel_level: 50,
+        status: 'COMPLETED' as const,
+        pickup_promised_at: inside,
+      };
+      await prisma.workshopOrder.createMany({
+        data: [
+          { ...base, order_number: 'WO-PICK-OWED' },
+          { ...base, order_number: 'WO-PICK-FROM', pickup_promised_at: from },
+          { ...base, order_number: 'WO-PICK-NEXT', pickup_promised_at: before },
+          { ...base, order_number: 'WO-PICK-GONE', vehicle_handed_over_at: inside },
+          { ...base, order_number: 'WO-PICK-SITE', site_id: otherSite.id },
+        ],
+      });
+      await otherPrisma.workshopOrder.create({
+        data: {
+          ...base,
+          tenant_id: otherTenant.tenantId,
+          site_id: otherTenantSiteId,
+          vehicle_id: otherVehicle.id,
+          order_number: 'WO-PICK-TENANT',
+        },
+      });
+      const query = {
+        statuses: 'COMPLETED',
+        pickupFrom: from.toISOString(),
+        pickupBefore: before.toISOString(),
+      };
+
+      const offset = await request(app.getHttpServer())
+        .get(ORDERS)
+        .query(query)
+        .set('Authorization', bearer)
+        .expect(200);
+      const numbers = (offset.body.data as { order_number: string }[])
+        .map((row) => row.order_number)
+        .sort();
+      expect(numbers).toEqual(['WO-PICK-FROM', 'WO-PICK-OWED']);
+      expect(offset.body.meta.total).toBe(2);
+      const cursor = await list(query).expect(200);
+      expect(cursor.body.data).toHaveLength(2);
+      const counted = await count().query(query).expect(200);
+      expect(counted.body.count).toBe(2);
+      await list({ pickupFrom: 'heute' }).expect(400);
+    } finally {
+      await prisma.workshopOrder.deleteMany({
+        where: { tenant_id: tenant.tenantId },
+      });
+      await cleanupTestTenantGraph(otherPrisma, otherTenant.tenantId);
+    }
+  });
 });

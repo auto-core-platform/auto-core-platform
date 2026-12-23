@@ -223,13 +223,13 @@ describe('useInvoiceDraftAutosave', () => {
       )
     })
 
-    it('does not save on unmount when it was not paused', () => {
+    it('saves the edit still waiting for the debounce when the page is left', () => {
       const mutateAsync = vi.fn().mockResolvedValue(undefined)
       const { unmount } = renderAutosave({ mutateAsync, buildPayload: editedPayload })
 
       unmount()
 
-      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('does not report "saved" while paused', async () => {
@@ -367,5 +367,27 @@ describe('useInvoiceDraftAutosave', () => {
       rerender({ isPaused: false })
       expect(result.current.saveStatus).toBe('invalid')
     })
+  })
+})
+
+describe('useInvoiceDraftAutosave with an invalid date (AUT-3256)', () => {
+  it('saves nothing and reports the draft as not saved', async () => {
+    vi.useFakeTimers()
+    const mutateAsync = vi.fn()
+    const { result } = renderAutosave({
+      mutateAsync,
+      buildPayload: () => ({ customerId: 'cust-1', items: [] }) as unknown as CreateInvoicePayload,
+    })
+    act(() => {
+      result.current.invalidDates.report.dueDate(true)
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 2)
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(result.current.saveStatus).toBe('invalid')
+    vi.useRealTimers()
   })
 })

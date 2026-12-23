@@ -65,7 +65,7 @@ for (const width of WIDTHS) {
       expect(problems, 'console, page and network errors').toEqual([])
     })
 
-    test('Szenario 2: Neues Fahrzeug zeigt keine Beispielwerte, Marke, Modell und Baujahr tragen das Sternchen', async ({ page }, testInfo) => {
+    test('Szenario 2: Neues Fahrzeug zeigt keine Beispielwerte, nur Marke und Modell tragen das Sternchen', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       await mockBase(page)
       await mockCursorList(page, { path: '/api/vehicles', rows: [] })
@@ -77,10 +77,13 @@ for (const width of WIDTHS) {
       const year = dialog.getByRole('spinbutton', { name: deVehicles.dialog.year })
       await expect(make).not.toHaveAttribute('placeholder', /.+/)
       await expect(model).not.toHaveAttribute('placeholder', /.+/)
-      for (const [field, name] of [[make, deVehicles.dialog.make], [model, deVehicles.dialog.model], [year, deVehicles.dialog.year]] as const) {
+      for (const [field, name] of [[make, deVehicles.dialog.make], [model, deVehicles.dialog.model]] as const) {
         await expect(field).toHaveAttribute('aria-required', 'true')
         expect(await hasRequiredMarker(dialog.locator('label', { hasText: name }).first())).toBe(true)
       }
+      // AUT-2836: the build year is unknown on the phone, so it carries no marker.
+      await expect(year).not.toHaveAttribute('aria-required', 'true')
+      expect(await hasRequiredMarker(dialog.locator('label', { hasText: deVehicles.dialog.year }).first())).toBe(false)
       await expect(dialog.getByText(deVehicles.dialog.requiredNote)).toBeVisible()
       await dialog.getByRole('button', { name: deVehicles.dialog.create }).scrollIntoViewIfNeeded()
       await testInfo.attach(`aut2639-vehicle-dialog-no-examples-required-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

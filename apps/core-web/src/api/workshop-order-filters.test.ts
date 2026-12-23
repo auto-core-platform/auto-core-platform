@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeWorkshopOrderQuickFilter, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter } from './workshop-order-filters'
+import { activeWorkshopOrderQuickFilter, allViewWorkshopOrderQuery, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter } from './workshop-order-filters'
 
 describe('resolveWorkshopOrderDays', () => {
   it('WHEN a schedule filter holds today or tomorrow THEN it becomes a Vienna-midnight instant, other filters stay', () => {
@@ -44,6 +44,7 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
         { field: 'waiting_tasks', value: 'true' },
       ],
     ],
+    ['pickup: the shared pickup rule of the API, no status list', [{ field: 'status', value: 'pickup' }], [{ field: 'pickup_ready', value: 'true' }]],
     ['ready: completed orders only', [{ field: 'status', value: 'ready' }], [{ field: 'statuses', value: 'COMPLETED' }]],
     ['all: no restriction', [{ field: 'status', value: 'all' }], []],
     ['an order status (donut drill-down): exactly that status', [{ field: 'status', value: 'INVOICED' }], [{ field: 'statuses', value: 'INVOICED' }]],
@@ -72,5 +73,22 @@ describe('activeWorkshopOrderQuickFilter (AUT-2034)', () => {
     ['an explicit schedule', [{ field: 'scheduled_before', value: 'today' }], undefined],
   ])('WHEN the URL has %s THEN the pressed toggle is %s', (_name, filters, expected) => {
     expect(activeWorkshopOrderQuickFilter(filters)).toBe(expected)
+  })
+})
+
+describe('allViewWorkshopOrderQuery (AUT-4021)', () => {
+  it('drops the view restriction and keeps the search and other filters', () => {
+    const query = allViewWorkshopOrderQuery({
+      page: 1,
+      pageSize: 10,
+      search: 'Leitner',
+      filters: [
+        { field: 'status', value: 'ready' },
+        { field: 'statuses', value: 'COMPLETED' },
+        { field: 'estimate_state', value: 'PENDING' },
+      ],
+    })
+    expect(query.search).toBe('Leitner')
+    expect(query.filters).toEqual([{ field: 'estimate_state', value: 'PENDING' }])
   })
 })

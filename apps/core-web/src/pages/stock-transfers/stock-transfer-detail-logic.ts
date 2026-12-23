@@ -1,5 +1,8 @@
 import type { Access } from '@/access/access'
+import { quantityIssue } from '@/components/inventory/quantity-field'
 import type { StockTransfer } from '@/api/stock-transfers'
+import { formatQuantityInput } from '@/lib/format'
+import { normalizeGermanQuantity, parseGermanQuantity } from '@/lib/german-quantity'
 import {
   canApproveOrRejectTransfer,
   canCancelTransfer,
@@ -8,10 +11,12 @@ import {
   canPrintDeliveryNote,
   canPrintPackingSlip,
   canShipTransfer,
+  hasAcceptReturnMembership,
   hasReceiveMembership,
   hasShipMembership,
   resolveShipSourceLocationId,
 } from './stock-transfer-permissions'
+import type { SplitRow } from './ship-source-options'
 import { outstandingQty } from './stock-transfer-progress'
 
 export interface TransferViewer {
@@ -32,6 +37,8 @@ const NO_ACCESS = {
   showReceiveControls: false,
   needsFromSiteForShip: false,
   needsToSiteForReceive: false,
+  canAcceptReturn: false,
+  needsFromSiteForAccept: false,
 }
 
 export type TransferAccess = typeof NO_ACCESS
@@ -49,6 +56,9 @@ export function getTransferAccess(
   const receiveMember = hasReceiveMembership(transfer, memberSiteIds)
   const canShip = canShipTransfer(transfer, memberSiteIds, activeSiteId)
   const canReceive = canReceiveTransfer(transfer, memberSiteIds, activeSiteId)
+  // Bins come from the active site, so accepting a return needs the source site to be active.
+  const acceptMember = hasAcceptReturnMembership(transfer, memberSiteIds)
+  const atSource = activeSiteId === transfer.fromSiteId
 
   return {
     canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, access),
@@ -65,19 +75,33 @@ export function getTransferAccess(
     showReceiveControls: receiveMember && canReceive,
     needsFromSiteForShip: shipMember && activeSiteId !== transfer.fromSiteId,
     needsToSiteForReceive: receiveMember && activeSiteId !== transfer.toSiteId,
+    canAcceptReturn: acceptMember && atSource,
+    needsFromSiteForAccept: acceptMember && !atSource,
   }
 }
 
 export function buildShipLines(
   transfer: StockTransfer,
   sourceLocationByLine: Record<string, string>,
+  splitByLine: Record<string, SplitRow[]> = {},
 ) {
   return transfer.lines
     .filter((line) => Number(line.approvedQty) > 0)
-    .map((line) => ({
-      id: line.id,
-      sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
-    }))
+    .map((line) => {
+      const split = splitByLine[line.id]
+      return split?.length
+        ? {
+            id: line.id,
+            sources: split.map((row) => ({
+              locationId: row.locationId,
+              quantity: parseGermanQuantity(row.quantity),
+            })),
+          }
+        : {
+            id: line.id,
+            sourceLocationId: resolveShipSourceLocationId(line, sourceLocationByLine)!,
+          }
+    })
 }
 
 export function buildReceiveLines(
@@ -88,7 +112,7 @@ export function buildReceiveLines(
   return transfer.lines
     .map((line) => ({
       id: line.id,
-      receiveQty: Number(receiveQtyByLine[line.id] ?? '0'),
+      receiveQty: parseGermanQuantity(receiveQtyByLine[line.id] ?? '0'),
       destLocationId: line.destLocationId ?? destLocationByLine[line.id] ?? '',
     }))
     .filter((line) => line.receiveQty && line.destLocationId)
@@ -109,7 +133,7 @@ export function findReceiveIssues(
   const open = transfer.lines.filter((line) => outstandingQty(line) > 0)
   const nothingReceivable = buildReceiveLines(transfer, receiveQtyByLine, destLocationByLine).length === 0
   for (const line of open) {
-    const hasQty = Number(receiveQtyByLine[line.id] ?? '0') > 0
+    const hasQty = parseGermanQuantity(receiveQtyByLine[line.id] ?? '0') > 0
     const hasDest = Boolean(line.destLocationId ?? destLocationByLine[line.id])
     const flagQty = nothingReceivable && !hasQty
     const flagDest = !hasDest && (hasQty || nothingReceivable)
@@ -121,24 +145,50 @@ export function findReceiveIssues(
 export function buildReturnLines(
   transfer: StockTransfer,
   returnQtyByLine: Record<string, string>,
+  wrongItemNotes: Record<string, string> = {},
 ) {
   return transfer.lines
-    .map((line) => ({ id: line.id, returnQty: Number(returnQtyByLine[line.id] ?? '0') }))
+    .map((line) => {
+      const wrongItemNote = wrongItemNotes[line.id]?.trim()
+      return {
+        id: line.id,
+        returnQty: parseGermanQuantity(returnQtyByLine[line.id] ?? '0'),
+        ...(wrongItemNote ? { wrongItemNote } : {}),
+      }
+    })
     .filter((line) => line.returnQty)
+}
+
+/** Why a typed receive or return quantity cannot be booked; an empty field or 0 just skips the position. */
+export function bookingQtyIssue(text: string, unit: string | null | undefined) {
+  if (text.trim() === '') return null
+  return quantityIssue(normalizeGermanQuantity(text), { unit, rule: 'nonNegative' })
+}
+
+/** True when an open position holds a typed quantity that must not be silently dropped or misread. */
+export function hasInvalidBookingQty(transfer: StockTransfer, qtyByLine: Record<string, string>) {
+  return transfer.lines.some(
+    (line) => outstandingQty(line) > 0 && bookingQtyIssue(qtyByLine[line.id] ?? '', line.unit) !== null,
+  )
+}
+
+/** True when a row of a bin split holds a quantity the part cannot be shipped in, e.g. half a piece. */
+export function hasInvalidSplitQty(transfer: StockTransfer, splitByLine: Record<string, SplitRow[]>) {
+  return transfer.lines.some((line) =>
+    (splitByLine[line.id] ?? []).some((row) => bookingQtyIssue(row.quantity, line.unit) !== null),
+  )
 }
 
 /** Pre-filled approve quantity: the full requested quantity, shown without trailing zeros. */
 export function defaultApproveQty(line: StockTransfer['lines'][number]) {
-  return String(Number(line.requestedQty))
+  return formatQuantityInput(line.requestedQty)
 }
 
-/** True when the typed quantity is a number between 0 and the requested quantity with at most 3 decimals. */
-function isValidApproveQty(raw: string, requestedQty: number) {
-  if (raw.trim() === '') return false
-  const qty = Number(raw)
-  return (
-    Number.isFinite(qty) && qty >= 0 && qty <= requestedQty && Math.round(qty * 1000) / 1000 === qty
-  )
+/** Why a typed approve quantity is refused: 0 up to the requested quantity, whole for piece parts. */
+export function approveQtyIssue(text: string, line: StockTransfer['lines'][number]) {
+  const issue = quantityIssue(normalizeGermanQuantity(text), { unit: line.unit, rule: 'nonNegative' })
+  if (issue) return issue
+  return parseGermanQuantity(text) > Number(line.requestedQty) ? ('aboveRequested' as const) : null
 }
 
 /** Approve payload per line (quantity and optional source bin), or null when a typed quantity is invalid. */
@@ -150,11 +200,11 @@ export function buildApproveLines(
   const lines = []
   for (const line of transfer.lines) {
     const raw = approveQtyByLine[line.id] ?? defaultApproveQty(line)
-    if (!isValidApproveQty(raw, Number(line.requestedQty))) return null
+    if (approveQtyIssue(raw, line)) return null
     const sourceLocationId = line.sourceLocationId ? undefined : sourceLocationByLine[line.id]
     lines.push({
       id: line.id,
-      approvedQty: Number(raw),
+      approvedQty: parseGermanQuantity(raw),
       ...(sourceLocationId ? { sourceLocationId } : {}),
     })
   }

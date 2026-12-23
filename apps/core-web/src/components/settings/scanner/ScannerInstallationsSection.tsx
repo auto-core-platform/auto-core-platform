@@ -6,6 +6,7 @@ import {
   useAddScannerInstallation,
   useRemoveScannerInstallation,
   useRemoveScannerMapping,
+  useSetScannerEntryBlocked,
   type ScannerIntegration,
   type ScannerOptions,
 } from '@/api/scanner-integrations'
@@ -14,6 +15,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { ScannerEntryActions } from './ScannerEntryActions'
 import { ScannerMappingForm } from './ScannerMappingForm'
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -26,6 +28,7 @@ export function ScannerInstallationsSection({ integration, options }: ScannerIns
   const addInstallation = useAddScannerInstallation()
   const removeInstallation = useRemoveScannerInstallation()
   const removeMapping = useRemoveScannerMapping()
+  const setBlocked = useSetScannerEntryBlocked()
   const [installationId, setInstallationId] = React.useState('')
   const [name, setName] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
@@ -70,14 +73,12 @@ export function ScannerInstallationsSection({ integration, options }: ScannerIns
               <code className='break-all font-mono text-xs'>{installation.installationId}</code>
               {installation.name ? <div className='text-sm text-muted-foreground'>{installation.name}</div> : null}
             </div>
-            <Button
-              variant='outline'
-              size='sm'
-              className='min-h-11'
-              onClick={() => void run(() => removeInstallation.mutateAsync({ id: integration.id, installationRowId: installation.id }))}
-            >
-              {t('scanner.actions.remove')}
-            </Button>
+            <ScannerEntryActions
+              entry={installation}
+              revoked={revoked}
+              onRemove={() => void run(() => removeInstallation.mutateAsync({ id: integration.id, installationRowId: installation.id }))}
+              onSetBlocked={(blocked) => void run(() => setBlocked.mutateAsync({ id: integration.id, kind: 'installations', entryId: installation.id, blocked }))}
+            />
           </div>
           <ul className='space-y-2'>
             {installation.mappings.map((mapping) => (

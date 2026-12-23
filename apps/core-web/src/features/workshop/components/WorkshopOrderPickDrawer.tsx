@@ -63,6 +63,7 @@ import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
+import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -444,6 +445,13 @@ function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: stri
   )
 }
 
+/** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
+function focusUnlessEditing(target: HTMLElement | null) {
+  const active = document.activeElement
+  if (active instanceof HTMLInputElement && active.type === 'number' && active.form === target?.closest('form')) return
+  target?.focus()
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -527,7 +535,7 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, (quantities) => {
     setQuantityEdits(quantities)
     setFormError(null)
     setLineError(null)
@@ -538,8 +546,7 @@ function WorkshopOrderPickDrawerBody({
 
     const focusTimer = window.setTimeout(() => {
       // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
-      const target = selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current
-      target?.focus()
+      focusUnlessEditing(selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current)
     }, 20)
 
     return () => window.clearTimeout(focusTimer)
@@ -647,9 +654,22 @@ function WorkshopOrderPickDrawerBody({
     isOrderLoading,
   })
 
+  const handleKeyDown = usePickScanKeys({
+    scanInputRef,
+    isPickEligible,
+    isPending: pickPartsMutation.isPending,
+    lineCount: requiredLineCount,
+    canConfirm: !isConfirmDisabled,
+    quantityEdits,
+    setQuantityEdits,
+    onScan: handleScan,
+    onConfirm: () => void handleConfirmPick(),
+  })
+
   return (
     <form
       noValidate
+      onKeyDownCapture={handleKeyDown}
       className='flex h-full flex-col'
       onSubmit={(event) => {
         event.preventDefault()
@@ -708,7 +728,7 @@ function WorkshopOrderPickDrawerBody({
           onSelect={(id) => {
             setSelectedStagingLocationId(id)
             setFormError(null)
-            window.setTimeout(() => scanInputRef.current?.focus(), 50)
+            window.setTimeout(() => focusUnlessEditing(scanInputRef.current), 50)
           }}
         />
 

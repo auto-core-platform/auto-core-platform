@@ -2,7 +2,6 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +13,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDate, formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, hasAttendanceData, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 import { UnassignedMechanicsNotice } from './workshop-kpi-unassigned-mechanics'
+import { KpiPersonBadges } from './workshop-kpi-person-badges'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 import { KpiRowTargetBadge } from './workshop-kpi-targets'
@@ -122,13 +122,14 @@ export function KpiFilters({
       <div className="grid gap-1 text-sm">
         <label htmlFor="workshop-report-compare">{t('workshopKpi.compare.label')}</label>
         <Select value={compare} onValueChange={(value) => onCompareChange(value as KpiCompareMode)}>
-          <SelectTrigger id="workshop-report-compare" className="w-44">
+          <SelectTrigger id="workshop-report-compare" className="w-80 max-w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="previous">{t('workshopKpi.compare.previous')}</SelectItem>
-            <SelectItem value="year">{t('workshopKpi.compare.year')}</SelectItem>
-            <SelectItem value="off">{t('workshopKpi.compare.off')}</SelectItem>
+            <SelectItem value="previous" className="max-sm:min-h-11">{t('workshopKpi.compare.previous')}</SelectItem>
+            <SelectItem value="month" className="max-sm:min-h-11">{t('workshopKpi.compare.month')}</SelectItem>
+            <SelectItem value="year" className="max-sm:min-h-11">{t('workshopKpi.compare.year')}</SelectItem>
+            <SelectItem value="off" className="max-sm:min-h-11">{t('workshopKpi.compare.off')}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -168,9 +169,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
         ) : (
           <>
             {first}
-            {row.mechanic_inactive && (
-              <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
-            )}
+            <KpiPersonBadges row={row} />
           </>
         )}
       </FirstCell>

@@ -21,13 +21,18 @@ export class StockTransferLedgerPostingService {
     tenantId: string,
     {
       transfer,
-      sourceByLine,
+      movements,
     }: {
       transfer: StockTransferWithSitesAndLines;
-      sourceByLine: Array<[string, string]>;
+      /** One entry per line and source bin (AUT-3547: a line may use several). */
+      movements: Array<{
+        lineId: string;
+        locationId: string;
+        quantity: { toString(): string };
+      }>;
     },
   ): Promise<void> {
-    if (sourceByLine.length === 0) {
+    if (movements.length === 0) {
       return;
     }
     const transitLocation = await this.getFromSiteTransitLocation(
@@ -39,7 +44,7 @@ export class StockTransferLedgerPostingService {
     const linesById = new Map(transfer.lines.map((line) => [line.id, line]));
     const itemIds = [
       ...new Set(
-        sourceByLine.map(([lineId]) => linesById.get(lineId)!.catalog_item_id),
+        movements.map(({ lineId }) => linesById.get(lineId)!.catalog_item_id),
       ),
     ];
     const catalogItems = await tx.catalogItem.findMany({
@@ -56,14 +61,14 @@ export class StockTransferLedgerPostingService {
       ]),
     );
     const transactions: RecordTransactionParams[] = [];
-    for (const [lineId, sourceLocationId] of sourceByLine) {
+    for (const { lineId, locationId, quantity } of movements) {
       const line = linesById.get(lineId)!;
       transactions.push(
         ...buildTransferLedgerPair({
           itemId: line.catalog_item_id,
-          outLocationId: sourceLocationId,
+          outLocationId: locationId,
           inLocationId: transitLocation.id,
-          quantity: line.approved_qty.toString(),
+          quantity: quantity.toString(),
           transferId: transfer.id,
           movementGroupId: randomUUID(),
           costBasis: costsByItem.get(line.catalog_item_id) ?? null,
@@ -152,6 +157,42 @@ export class StockTransferLedgerPostingService {
       allowedLocationTypes: TRANSFER_ENABLED_LOCATION_TYPES,
       authorizedSiteIds: [transfer.from_site_id, transfer.to_site_id],
     });
+  }
+
+  /**
+   * The system location for held goods of a site (AUT-3543), created on first use.
+   * Callers hold the site locks, so two acceptances cannot create it twice.
+   */
+  async ensureBlockedLocation(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+  ): Promise<{ id: string }> {
+    const where = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      type: LocationType.blocked,
+      is_system: true,
+      deletedAt: null,
+    };
+    const existing = await tx.storageLocation.findFirst({
+      where,
+      select: { id: true },
+    });
+    return (
+      existing ??
+      tx.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: 'SYS-BLOCKED',
+          name: 'Sperrlager',
+          type: LocationType.blocked,
+          is_system: true,
+        },
+        select: { id: true },
+      })
+    );
   }
 
   async getFromSiteTransitLocation(

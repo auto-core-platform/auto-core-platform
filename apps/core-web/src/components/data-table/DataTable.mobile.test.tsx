@@ -226,6 +226,59 @@ describe('DataTable list mode', () => {
     expect(details.parentElement).toHaveClass('w-full')
   })
 
+  it('opens the row on a tap on any free spot of the card, also below the tap target (AUT-2770)', () => {
+    const onRowClick = vi.fn()
+    const dateColumn: ColumnDef<Row> = { id: 'issued', header: 'Datum', cell: () => <span>18.12.2026</span>, meta: { mobile: 'additional' } }
+    render(<Harness columns={[...baseColumns, detailsColumn, dateColumn]} rowBehaviour={{ onRowClick }} />)
+
+    const row = screen.getAllByRole('listitem')[0]
+    fireEvent.click(row)
+    fireEvent.click(within(row).getByText('Lieferbar 3'))
+    fireEvent.click(within(row).getByText('18.12.2026'))
+    expect(onRowClick.mock.calls).toEqual([[rows[0]], [rows[0]], [rows[0]]])
+  })
+
+  it('leaves links, controls and menus inside the card to themselves (AUT-2770)', () => {
+    const onRowClick = vi.fn()
+    const onAction = vi.fn()
+    const controls: ColumnDef<Row> = {
+      id: 'details',
+      meta: { mobile: 'details' },
+      cell: () => (
+        <>
+          <a href="#vendor">Lieferant</a>
+          <button type="button">Mahnen</button>
+          <label>Notiz<input aria-label="Notizfeld" /></label>
+        </>
+      ),
+    }
+    render(
+      <Harness
+        columns={[...baseColumns, controls]}
+        rowBehaviour={{ onRowClick, getRowContextActions: () => [{ id: 'order.open', label: 'Öffnen', onClick: onAction }] }}
+      />,
+    )
+
+    const row = screen.getAllByRole('listitem')[0]
+    fireEvent.click(within(row).getByRole('link', { name: 'Lieferant' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Mahnen' }))
+    fireEvent.click(within(row).getByText('Notiz'))
+    fireEvent.pointerDown(within(row).getByRole('button', { name: deCommon.dataTable.rowActions }), { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Öffnen' }))
+    expect(onAction).toHaveBeenCalledTimes(1)
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it('follows the detail link on a tap on a free spot when the list has no onRowClick (AUT-2770)', () => {
+    render(<Harness columns={[...baseColumns, detailsColumn]} rowBehaviour={{ getRowHref: (row) => `/orders/${row.id}` }} />)
+    const link = screen.getAllByRole('link')[0]
+    const followed = vi.fn()
+    link.addEventListener('click', followed)
+
+    fireEvent.click(within(screen.getAllByRole('listitem')[0]).getByText('Lieferbar 3'))
+    expect(followed).toHaveBeenCalledTimes(1)
+  })
+
   it('labels an additional field with meta.label when the header is a component', () => {
     const dateColumn: ColumnDef<Row> = {
       accessorKey: 'vehicle',

@@ -15,6 +15,23 @@ export class StockTransferLineBinAvailabilityDto {
   qty!: string;
 }
 
+export class StockTransferLineSourceBinDto {
+  @ApiProperty()
+  locationId!: string;
+
+  @ApiProperty({ example: 'A01' })
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: '3' })
+  quantity!: string;
+
+  @ApiProperty({ example: '0' })
+  returnedQty!: string;
+}
+
 export class StockTransferLineResponseDto {
   @ApiProperty()
   id!: string;
@@ -27,6 +44,14 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ type: String, nullable: true, example: 'Oil Filter' })
   name!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'pcs',
+    description: 'Unit of the part; decides whole pieces vs. decimals.',
+  })
+  unit!: string | null;
 
   @ApiProperty({ example: '5.000' })
   requestedQty!: string;
@@ -42,6 +67,19 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ example: '0.000' })
   returnedQty!: string;
+
+  @ApiProperty({
+    description: 'Announced return not yet accepted by the source site',
+  })
+  returningQty!: string;
+
+  @ApiProperty({
+    description: 'Part of returnedQty held in the blocked location',
+  })
+  blockedQty!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  wrongItemNote!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   sourceLocationId!: string | null;
@@ -60,6 +98,14 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   toBinName!: string | null;
+
+  @ApiProperty({
+    type: [StockTransferLineSourceBinDto],
+    nullable: true,
+    description:
+      'Bins of a line shipped from several bins; null otherwise. Source-site members only.',
+  })
+  sourceBins!: StockTransferLineSourceBinDto[] | null;
 
   @ApiProperty({
     type: String,
@@ -171,6 +217,15 @@ export class StockTransferHistoryLineDto {
 
   @ApiProperty({ example: '2' })
   quantity!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'A01',
+    description:
+      'Source bin of a shipped or returned quantity; source-site members only.',
+  })
+  binCode!: string | null;
 }
 
 export class StockTransferHistoryEventDto {
@@ -185,6 +240,8 @@ export class StockTransferHistoryEventDto {
       'CANCELLED',
       'SHIPPED',
       'RECEIVED',
+      'RETURN_ANNOUNCED',
+      'RETURN_BLOCKED',
       'RETURNED',
     ],
   })

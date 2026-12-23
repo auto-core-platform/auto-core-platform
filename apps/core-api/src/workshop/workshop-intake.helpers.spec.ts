@@ -183,38 +183,56 @@ describe('workshop-intake.helpers', () => {
 
   describe('buildWorkshopOrderOrderBy', () => {
     it('defaults to createdAt desc', () => {
-      expect(buildWorkshopOrderOrderBy()).toEqual({ createdAt: 'desc' });
+      expect(buildWorkshopOrderOrderBy()).toEqual([
+        { createdAt: 'desc' },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports status sort', () => {
-      expect(buildWorkshopOrderOrderBy('status', 'asc')).toEqual({
-        status: 'asc',
-      });
+      expect(buildWorkshopOrderOrderBy('status', 'asc')).toEqual([
+        {
+          status: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports orderNo and order_number sort', () => {
-      expect(buildWorkshopOrderOrderBy('orderNo', 'asc')).toEqual({
-        order_number: 'asc',
-      });
-      expect(buildWorkshopOrderOrderBy('order_number', 'desc')).toEqual({
-        order_number: 'desc',
-      });
+      expect(buildWorkshopOrderOrderBy('orderNo', 'asc')).toEqual([
+        {
+          order_number: 'asc',
+        },
+        { id: 'asc' },
+      ]);
+      expect(buildWorkshopOrderOrderBy('order_number', 'desc')).toEqual([
+        {
+          order_number: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports id sort', () => {
-      expect(buildWorkshopOrderOrderBy('id', 'asc')).toEqual({ id: 'asc' });
+      expect(buildWorkshopOrderOrderBy('id', 'asc')).toEqual([{ id: 'asc' }]);
     });
 
     it('supports customer sort', () => {
-      expect(buildWorkshopOrderOrderBy('customer', 'desc')).toEqual({
-        customer: { last_name: 'desc' },
-      });
+      expect(buildWorkshopOrderOrderBy('customer', 'desc')).toEqual([
+        {
+          customer: { last_name: 'desc' },
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports vehicle sort', () => {
-      expect(buildWorkshopOrderOrderBy('vehicle', 'asc')).toEqual({
-        vehicle: { make: 'asc' },
-      });
+      expect(buildWorkshopOrderOrderBy('vehicle', 'asc')).toEqual([
+        {
+          vehicle: { make: 'asc' },
+        },
+        { id: 'asc' },
+      ]);
     });
   });
 
@@ -724,6 +742,78 @@ describe('workshop-intake.helpers', () => {
       expect(result.id).toBe('wo-scheduled');
     });
 
+    describe('a planned order without a bay (AUT-2836)', () => {
+      const buildTx = () =>
+        ({
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+          customer: { findFirst: jest.fn().mockResolvedValue(null) },
+          workshopOrder: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn().mockResolvedValue({ id: 'wo-phone' }),
+          },
+        }) as any;
+
+      const create = (tx: any, startOffsetMs: number) => {
+        const start = new Date(Date.now() + startOffsetMs);
+        const scheduleService = { assertCanBook: jest.fn() };
+        const domainEventStore = { appendInTx: jest.fn() };
+        const result = executeCreateOrder({
+          tx,
+          tenantId: 'tenant-1',
+          siteId: 'site-1',
+          dto: {
+            vehicleId: 'v-1',
+            customerId: 'c-1',
+            status: WorkshopOrderStatus.SCHEDULED,
+            scheduledStartAt: start.toISOString(),
+            scheduledEndAt: new Date(start.getTime() + 3_600_000).toISOString(),
+          },
+          purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+          vehicleId: 'v-1',
+          isScheduled: true,
+          scheduleService,
+          generateOrderNumber: jest.fn().mockResolvedValue('WO-2026-0006'),
+          domainEventStore,
+        });
+        return { result, start, scheduleService, domainEventStore };
+      };
+
+      it('stores it as SCHEDULED with its slot, without km, fuel or a bay', async () => {
+        const tx = buildTx();
+        const { result, start, scheduleService, domainEventStore } = create(
+          tx,
+          24 * 3_600_000,
+        );
+
+        await result;
+
+        const data = tx.workshopOrder.create.mock.calls[0][0].data;
+        expect(data).toMatchObject({
+          status: WorkshopOrderStatus.SCHEDULED,
+          bay_id: null,
+          mechanic_id: null,
+          scheduled_start_at: start,
+          odometer: null,
+          fuel_level: null,
+        });
+        expect(scheduleService.assertCanBook).not.toHaveBeenCalled();
+        expect(domainEventStore.appendInTx).toHaveBeenCalled();
+      });
+
+      it('refuses a start in the past and writes nothing', async () => {
+        const tx = buildTx();
+        const { result } = create(tx, -24 * 3_600_000);
+
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'SCHEDULE_START_IN_PAST' },
+        });
+        expect(tx.workshopOrder.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('promotes scheduled order if not scheduled and scheduled order exists', async () => {
       const scheduledDate = new Date();
       const tx = {
@@ -1133,7 +1223,9 @@ describe('workshop-intake.helpers', () => {
         candidateName: 'Max Mustermann',
         candidatePhone: '+43 664 1234567',
       });
-      expect((error as ConflictException).getResponse()).not.toHaveProperty('candidateEmailMatch');
+      expect((error as ConflictException).getResponse()).not.toHaveProperty(
+        'candidateEmailMatch',
+      );
       expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-1',
       });
@@ -1407,6 +1499,36 @@ describe('workshop-intake.helpers', () => {
       });
     });
 
+    it('stores an unknown year as 0 instead of inventing one (AUT-2836)', async () => {
+      const tx = {
+        ...ownerSyncMocks(),
+        vehicle: {
+          create: jest.fn().mockResolvedValue({ id: 'v-new' }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'v-new',
+            customer: { id: 'c-1' },
+          }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      } as any;
+
+      await createNewIntakeVehicle({
+        tx,
+        tenantId: 'tenant-1',
+        dto: asFake<RegisterIntakeDto>({
+          plate: 'ABC-123',
+          make: 'Audi',
+          model: 'A4',
+        }),
+        customerId: 'c-1',
+        vin: null,
+      });
+
+      expect(tx.vehicle.create.mock.calls[0][0].data).toMatchObject({
+        year: 0,
+      });
+    });
+
     it('resolves existing vehicle when found', async () => {
       const tx = {
         ...ownerSyncMocks(),
@@ -1439,21 +1561,20 @@ describe('workshop-intake.helpers', () => {
     });
 
     it('executes register intake workflow', async () => {
-      const prisma = {
-        customer: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }),
+      const tx = {
+        ...ownerSyncMocks(),
+        $executeRaw: jest.fn().mockResolvedValue(1),
+        vehicle: {
+          create: jest.fn().mockResolvedValue({ id: 'v-registered' }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce(null) // free check
+            .mockResolvedValue({ id: 'v-registered' }),
         },
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
-        $transaction: jest.fn().mockImplementation((cb) =>
-          cb({
-            ...ownerSyncMocks(),
-            vehicle: {
-              create: jest.fn().mockResolvedValue({ id: 'v-registered' }),
-              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-              findFirst: jest.fn().mockResolvedValue({ id: 'v-registered' }),
-            },
-          }),
-        ),
+      };
+      const prisma = {
+        $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
       } as any;
 
       const result = await executeRegisterIntake(
@@ -1520,7 +1641,24 @@ describe('workshop-intake.helpers', () => {
             create: jest.fn().mockResolvedValue({ id: 'c-new' }),
           },
           vehicle: { findFirst: jest.fn().mockResolvedValue(existing) },
-          $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
+          $transaction: jest.fn().mockImplementation((cb) =>
+            cb({
+              ...tx,
+              $executeRaw: jest.fn().mockResolvedValue(1),
+              customer: {
+                ...prisma.customer,
+                findFirst: tx.customer.findFirst,
+              },
+              vehicle: {
+                ...tx.vehicle,
+                // The free check reads the owner; every later read is the write path.
+                findFirst: (args: { select?: { customer?: unknown } }) =>
+                  args.select?.customer
+                    ? prisma.vehicle.findFirst(args)
+                    : tx.vehicle.findFirst(args),
+              },
+            }),
+          ),
         } as any;
         return { prisma, tx };
       };
@@ -1595,7 +1733,6 @@ describe('workshop-intake.helpers', () => {
             }),
           );
           expect(prisma.customer.create).not.toHaveBeenCalled();
-          expect(prisma.$transaction).not.toHaveBeenCalled();
           expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
           return;
         }
@@ -1615,6 +1752,32 @@ describe('workshop-intake.helpers', () => {
             valid_to: null,
           }),
         });
+      });
+
+      it('AUT-4016: locks plate then VIN per tenant before it looks for the vehicle', async () => {
+        const executeRaw = jest.fn().mockResolvedValue(1);
+        const findFirst = jest.fn().mockResolvedValue(golf);
+        const prisma = {
+          $transaction: jest.fn().mockImplementation((cb) =>
+            cb({ $executeRaw: executeRaw, vehicle: { findFirst } }),
+          ),
+        } as any;
+
+        await expect(
+          executeRegisterIntake(
+            prisma,
+            'tenant-1',
+            intake({ plate: 'w neu 1' }),
+          ),
+        ).rejects.toBeInstanceOf(ConflictException);
+
+        expect(executeRaw.mock.calls.map((call) => call[1])).toEqual([
+          'workshop_register:tenant-1:plate:WNEU1',
+          'workshop_register:tenant-1:vin:VWZZZ123456789012',
+        ]);
+        expect(executeRaw.mock.invocationCallOrder[1]).toBeLessThan(
+          findFirst.mock.invocationCallOrder[0],
+        );
       });
 
       it('needs no confirmation when owner and plate stay the same', async () => {
@@ -1674,6 +1837,31 @@ describe('workshop-intake.helpers', () => {
 
       expect(result.data).toHaveLength(1);
       expect(result.meta.total).toBe(1);
+    });
+
+    it('keeps the board later-day lookup inside tenant and site (AUT-3743)', async () => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      const count = jest.fn().mockResolvedValue(0);
+
+      await executeFindAllWorkshopOrders(
+        { workshopOrder: { findMany, count } } as any,
+        'tenant-1',
+        'site-1',
+        {
+          search: 'W-10111T',
+          statuses: 'SCHEDULED',
+          scheduledFrom: new Date().toISOString(),
+        },
+      );
+
+      const scope = expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+        }),
+      });
+      expect(findMany).toHaveBeenCalledWith(scope);
+      expect(count).toHaveBeenCalledWith(scope);
     });
 
     it('executes findOne returning normalized order', async () => {

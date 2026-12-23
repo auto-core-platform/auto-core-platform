@@ -42,13 +42,19 @@ Delete fails if the customer still owns a sales order, invoice, workshop order, 
 
 Next: [Vehicles](/en/workflows/vehicles) if a car is on the driveway, or [Sales orders](/en/workflows/sales-orders) for a counter sale.
 
+## Merge duplicate customers
+
+On the duplicate record click **Merge** (also in Ctrl+K) and choose the **target customer**. Differing master data is shown side by side, followed by the number of vehicles, orders and invoices. **Merge permanently** moves everything to the target and removes the other record. Issued documents stay unchanged, a withdrawal keeps applying, and old links lead to the target. This cannot be undone. Allowed for **OWNER**, **ADMIN** and **SALES**.
+
+Not possible if both are invoiced for the same order, both have an open privacy signature, or one record was erased under GDPR.
+
 ## Name, greeting and billing
 
 Without a name the form does not save: **Please enter a last or first name.** or **Please enter a company name.** The hint is *** Required**.
 
 **Salutation**, **Title** and **Letter greeting** (placeholder **Automatic**) are on the form. **Payment terms** with **Payment term (days)**; empty uses the company default and overrides it once days are set. **Price group** chooses the hourly rate, see [Labor](/en/settings/labor).
 
-**Bill-to customer (different)** sets another customer as payer. **Block level**: **No block**, **Invoicing blocked** or **All blocked**. **Override block as owner** lifts the block for that action. Badges: **Invoicing blocked**, **All blocked**. After a restricted import: **Restricted** and **Lift restriction**.
+**Bill-to customer (different)** sets another customer as payer. **Block level**: **No block**, **Invoicing blocked** or **All blocked**. **Override block as owner** lifts the block for that action. Badges: **Invoicing blocked**, **All blocked**. Sales order: block and reason show under the selected customer and in the **Customer** card. With **All blocked** no new order is created unless the owner overrides with an **Override reason** and clicks **Done**. With **Invoicing blocked** the order stays possible, and the page warns before **Create invoice**. After a restricted import: **Restricted** and **Lift restriction**.
 
 On the card, **Open** shows the balance from [Receivables](/en/workflows/receivables), with **of which overdue** when something is overdue.
 

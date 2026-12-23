@@ -81,6 +81,7 @@ export const DE_WORKSHOP = {
     chip: deWorkshop.capacity.chip,
     move: deWorkshop.capacity.move,
     slots: deWorkshop.capacity.slots,
+    switchAndPlan: deWorkshop.capacity.switchAndPlan,
   },
   orderIntake: {
     title: deWorkshop.orderIntake.title,

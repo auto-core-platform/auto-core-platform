@@ -29,6 +29,8 @@ import { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleStockMoveService } from './vehicle-stock-move.service.js';
 import { VehicleStockReportsService } from './vehicle-stock-reports.service.js';
+import { VehicleMarginVatCorrectionsService } from './vehicle-margin-vat-corrections.service.js';
+import { VehicleMarginVatCorrectionsResponseDto } from './dto/vehicle-margin-vat-corrections.dto.js';
 import {
   VehicleStockAgeReportQueryDto,
   VehicleStockMarginReportQueryDto,
@@ -75,6 +77,7 @@ export class VehicleStockController {
     private readonly gewaehrleistungDueContact: GewaehrleistungDueContactService,
     private readonly tenantContext: TenantContextService,
     private readonly costVisibility: VehicleCostVisibility,
+    private readonly vatCorrections: VehicleMarginVatCorrectionsService,
   ) {}
 
   @Get('capped-count')
@@ -183,6 +186,15 @@ export class VehicleStockController {
     return this.reports.margin(query);
   }
 
+  @Get('reports/margin-vat-corrections')
+  @ApiOperation({
+    summary: 'List invoiced vehicle sales whose stored margin VAT is wrong',
+  })
+  @ApiOkResponse({ type: VehicleMarginVatCorrectionsResponseDto })
+  marginVatCorrections() {
+    return this.vatCorrections.list();
+  }
+
   @Get('gewaehrleistung-due/capped-count')
   @ApiOperation({
     operationId: 'VehicleStockController_gewaehrleistungDueCappedCount',
@@ -267,7 +279,9 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Body() dto: CreateVehicleCostDto,
   ) {
-    return this.costVisibility.project(this.costs.create(vehicleId, dto));
+    return this.costVisibility.projectCostEntry(
+      this.costs.create(vehicleId, dto),
+    );
   }
 
   @Post(':vehicleId/costs/:entryId/reverse')
@@ -276,6 +290,8 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Param('entryId') entryId: string,
   ) {
-    return this.costVisibility.project(this.costs.reverse(vehicleId, entryId));
+    return this.costVisibility.projectCostEntry(
+      this.costs.reverse(vehicleId, entryId),
+    );
   }
 }

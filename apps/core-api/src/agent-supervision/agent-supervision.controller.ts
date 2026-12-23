@@ -1,9 +1,24 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AgentProposalAuthorization } from '../agent-proposal/agent-proposal.authorization.js';
 import { AgentSupervisionTriageService } from './agent-supervision-triage.service.js';
 import {
   AgentSupervisionTriageListResponseDto,
+  MarkSupervisionTriageSeenDto,
+  AgentSupervisionTriageSummaryResponseDto,
   QueryAgentSupervisionTriageDto,
 } from './dto/agent-supervision-triage.dto.js';
 
@@ -27,5 +42,28 @@ export class AgentSupervisionController {
   ): Promise<AgentSupervisionTriageListResponseDto> {
     this.authorization.assertSupervisor();
     return this.triageService.listTriage(query);
+  }
+
+  @Post('triage/seen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Mark a triage hint as seen (hides it for the team)',
+  })
+  @ApiNoContentResponse()
+  markTriageSeen(@Body() dto: MarkSupervisionTriageSeenDto): Promise<void> {
+    this.authorization.assertSupervisor();
+    return this.triageService.markSeen(dto);
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Open supervision entries of the active site',
+    description:
+      'Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.',
+  })
+  @ApiOkResponse({ type: AgentSupervisionTriageSummaryResponseDto })
+  getSummary(): Promise<AgentSupervisionTriageSummaryResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.triageService.getSummary();
   }
 }

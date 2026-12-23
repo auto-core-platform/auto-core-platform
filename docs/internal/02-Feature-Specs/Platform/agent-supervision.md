@@ -70,6 +70,7 @@ Permission matrix (`agent.supervision.read`, `agent.proposal.read`, `.approve`, 
 | `GET` | `/api/agent-proposals` | Lists proposals for tenant. Supports `status` and `limit` query parameters. |
 | `POST` | `/api/agent-proposals/:id/approve` | Re-evaluates policy rules, executes payload with atomic CAS idempotency lock, records approver and trace ID. |
 | `POST` | `/api/agent-proposals/:id/reject` | Marks proposal `REJECTED` with optional reason and audit logs the rejection. Executes no payload. |
+| `POST` | `/api/agent-proposals/:id/complete-manually` | Closes a pending `HUMAN_ONLY` proposal as done by the caller: status `EXECUTED`, `decided_by`, `decided_at`, agent action log entry. Executes no payload; repeating it changes nothing. Permission `agent.proposal.apply`, same `SALES` scope as approve. Other tiers answer `422`, rejected or failed proposals `409`. |
 | `POST` | `/api/agent-proposals` | Creates proposal (for agent workers and test seeding). |
 
 ## Safety Invariants
@@ -95,8 +96,9 @@ Accessible in `apps/core-web` under route `/agent/supervision`, gated by runtime
   - Displays pending proposal cards with formatted actions, agent names, creation times, target entity references, and EUR currency amounts. The agent name is the one the agent registered (for example `mcp:<client>`), the same name the matching Activity row shows. It falls back to the agent ID in the payload, then to the generic word `agent`.
   - Decided proposals (visible under "Show all statuses") show `Decided by` with the person's name or email.
   - Expandable JSON details panel for dry-run preview diffs and payload arguments.
-  - **Critical Safety Guard**: Actions with tier `HUMAN_ONLY` do not render an Approve button; instead, they render a prominent "Do this manually" notice.
+  - **Critical Safety Guard**: Actions with tier `HUMAN_ONLY` do not render an Approve button; instead, while pending they offer a link to the record (draft invoice, order, sales order, vehicle or customer) and "Mark as done" (AUT-2797). A card marked done shows "Done manually by … on …".
   - Reject opens a modal dialog allowing an optional rejection reason.
+  - **Preview warnings** (`warnings`, field `diff[].warning`, customer `duplicate_candidates`): a pending card shows them in a yellow box above the buttons, the approve button reads "Apply anyway" and asks for confirmation (button and Cmd+K alike). Bulk approval leaves these proposals out and names them. Mileage is shown as `35.120 km` (DE).
   - A successful Approve shows the toast "Proposal approved"; a successful reject shows "Proposal rejected". A failed Approve or reject shows the error toast only.
 - **Activity Tab**:
   - Displays historic agent actions from `GET /api/agent-actions`.

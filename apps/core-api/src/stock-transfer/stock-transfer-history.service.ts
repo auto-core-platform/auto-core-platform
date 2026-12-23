@@ -5,6 +5,7 @@ import {
   buildStockTransferHistory,
   type HistoryAuditRow,
   type HistoryLedgerRow,
+  type HistoryReturnRow,
   type HistoryUser,
   type StockTransferHistoryEvent,
 } from './stock-transfer-history.mapper.js';
@@ -33,7 +34,7 @@ export class StockTransferHistoryService {
       throw new NotFoundException('Stock transfer not found');
     }
 
-    const [audit, ledger] = await Promise.all([
+    const [audit, ledger, returns] = await Promise.all([
       this.prisma.auditLog.findMany({
         where: {
           tenant_id: access.tenantId,
@@ -66,9 +67,23 @@ export class StockTransferHistoryService {
           quantity: true,
           created_by_user_id: true,
           item: { select: { sku: true, name: true } },
-          location: { select: { type: true } },
+          location: { select: { type: true, code: true } },
         },
       }) as Promise<HistoryLedgerRow[]>,
+      this.prisma.stockTransferCommand.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          transfer_id: id,
+          action: 'RETURN',
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          createdAt: true,
+          actor_user_id: true,
+          history_lines: true,
+        },
+      }) as Promise<HistoryReturnRow[]>,
     ]);
 
     const userIds = new Set(
@@ -78,6 +93,7 @@ export class StockTransferHistoryService {
         transfer.shipped_by_user_id,
         transfer.received_by_user_id,
         ...ledger.map((row) => row.created_by_user_id),
+        ...returns.map((row) => row.actor_user_id),
       ].filter((value): value is string => Boolean(value)),
     );
     // Audit rows store the sign-in uid as actor_user_id; the transfer and ledger columns hold user ids.
@@ -113,9 +129,11 @@ export class StockTransferHistoryService {
 
     return buildStockTransferHistory({
       tenantId: access.tenantId,
+      includeSourceBin: access.accessBySite.has(transfer.from_site_id),
       transfer,
       audit,
       ledger,
+      returns,
       usersById: new Map([
         ...users.map((user): [string, HistoryUser] => [user.id, user]),
         ...users.flatMap((user): [string, HistoryUser][] =>

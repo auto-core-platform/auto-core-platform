@@ -5,6 +5,7 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatDate } from '@/lib/format'
 import { formatInvoiceNumber } from '@/lib/format/display'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
@@ -16,6 +17,8 @@ import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
+import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
+import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
 
@@ -42,6 +45,26 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
   )
 }
 
+/** Why and when a cancelled order ended. */
+export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  if (order.status !== 'CANCELLED') return null
+
+  return (
+    <Card data-testid="sales-order-cancelled-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.cancel.cardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        <p className="whitespace-pre-wrap break-words">{order.cancel_reason}</p>
+        {order.cancelled_at && (
+          <p className="text-sm text-muted-foreground">{formatDate(order.cancelled_at)}</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
 
@@ -54,6 +77,8 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
         <div className="font-medium text-lg">
           {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
         </div>
+        <OverdueInvoicesHint customerId={customer.id} />
+        <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
         <div className="text-sm text-muted-foreground mt-2">
           <div>{customer.email}</div>
           <div>{customer.phone}</div>

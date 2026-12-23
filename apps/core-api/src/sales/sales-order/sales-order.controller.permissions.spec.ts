@@ -12,6 +12,7 @@ const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/sales-orders' },
   { handler: 'update', method: 'PATCH', path: '/api/sales-orders/o1' },
   { handler: 'remove', method: 'DELETE', path: '/api/sales-orders/o1' },
+  { handler: 'cancel', method: 'POST', path: '/api/sales-orders/o1/cancel' },
   {
     handler: 'createInvoice',
     method: 'POST',
@@ -23,6 +24,12 @@ const WRITES: Route[] = [
     path: '/api/sales-orders/o1/release-picks',
   },
 ];
+
+const PART_SEARCH: Route = {
+  handler: 'searchParts',
+  method: 'GET',
+  path: '/api/sales-orders/o1/parts',
+};
 
 const READS: Route[] = [
   { handler: 'findAll', method: 'GET', path: '/api/sales-orders' },
@@ -67,7 +74,7 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
     const classified = handlers.filter(
       (name) => `SalesOrderController.${name}` in OPERATION_TABLE,
     );
-    const routed = [...WRITES, ...READS].map((r) => r.handler);
+    const routed = [...WRITES, PART_SEARCH, ...READS].map((r) => r.handler);
     expect([...routed].sort()).toEqual([...classified].sort());
   });
 
@@ -77,6 +84,22 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
       await expect(canActivate('ACCOUNTING', route)).rejects.toThrow(
         ForbiddenException,
       );
+    },
+  );
+
+  it.each(['ACCOUNTING', 'TECH'])(
+    'denies %s on the order part search with 403 (AUT-3362)',
+    async (role) => {
+      await expect(canActivate(role, PART_SEARCH)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'allows %s on the order part search (AUT-3362)',
+    async (role) => {
+      await expect(canActivate(role, PART_SEARCH)).resolves.toBe(true);
     },
   );
 

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Post,
   Body,
   Patch,
@@ -27,9 +28,14 @@ import {
   IDEMPOTENCY_KEY_HEADER,
 } from '../../customer/customer-create-idempotency.service.js';
 import { SalesOrderService } from './sales-order.service.js';
+import { SalesOrderPartsService } from './sales-order-parts.service.js';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
+import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js';
+import { InventoryItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { salesOrderStatusQueryFilter } from './sales-order-list-cursor.js';
+import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
@@ -60,6 +66,7 @@ export class SalesOrderController {
     private readonly salesOrderService: SalesOrderService,
     private readonly salesOrderList: SalesOrderListService,
     private readonly createIdempotency: CustomerCreateIdempotencyService,
+    private readonly orderParts: SalesOrderPartsService,
   ) {}
 
   @Post()
@@ -92,7 +99,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -123,7 +130,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -287,6 +294,19 @@ export class SalesOrderController {
     return { ...order, ...salesOrderBarcode(order.order_number) };
   }
 
+  @Get(':id/parts')
+  @ApiOperation({
+    summary: "Part search with stock and bins of the order's site (AUT-3362)",
+  })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiPaginatedResponse(InventoryItemResponseDto)
+  searchParts(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query('search') search?: string,
+  ) {
+    return this.orderParts.search(id, search);
+  }
+
   @Patch(':id')
   @ApiOkResponse({ type: SalesOrderResponseDto })
   update(@Param('id') id: string, @Body() updateDto: UpdateSalesOrderDto) {
@@ -296,6 +316,16 @@ export class SalesOrderController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.salesOrderService.remove(id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel an order without an invoice; picked parts return to stock',
+  })
+  @ApiOkResponse({ type: SalesOrderResponseDto })
+  cancel(@Param('id') id: string, @Body() dto: CancelSalesOrderDto) {
+    return this.salesOrderService.cancel(id, dto.reason);
   }
 
   @Post(':id/release-picks')

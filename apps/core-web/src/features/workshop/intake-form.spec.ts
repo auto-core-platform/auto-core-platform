@@ -88,6 +88,24 @@ describe('intake form helpers', () => {
     expect(intakeSubmitReason({ ...base, tab: 'existing', selectedVehicleId: 'veh-1', selectedVehicleCustomerId: 'c-1', odometer: '1', fuelLevel: '50' })).toBeNull()
   })
 
+  it('leaves km and fuel open for a planned order, but still refuses wrong ones (AUT-2836)', () => {
+    const base = {
+      tab: 'existing' as const,
+      selectedVehicleId: 'veh-1',
+      selectedVehicleCustomerId: 'c-1',
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'new' as const,
+      odometer: '',
+      fuelLevel: '',
+      planned: true,
+    }
+    expect(intakeSubmitReason(base)).toBeNull()
+    expect(intakeSubmitReason({ ...base, odometer: '-1' })).toBe('odometerInvalid')
+    expect(intakeSubmitReason({ ...base, fuelLevel: '150' })).toBe('fuelRange')
+    expect(intakeSubmitReason({ ...base, planned: false })).toBe('odometer')
+  })
+
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {
     const base = {
       tab: 'new-vehicle' as const,
@@ -104,7 +122,9 @@ describe('intake form helpers', () => {
     expect(
       canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '1800' }, selectedCustomerId: 'c-1' }),
     ).toBe(false)
-    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '' }, selectedCustomerId: 'c-1' })).toBe(false)
+    // AUT-2836: the year may stay empty, and is then left out of the registration instead of being invented.
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '' }, selectedCustomerId: 'c-1' })).toBe(true)
+    expect(buildRegisterPayload({ ...base.newVehicle, year: '' }, base.newCustomer, 'existing', 'c-1')).not.toHaveProperty('year')
     expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '2099' }, selectedCustomerId: 'c-1' })).toBe(false)
   })
 

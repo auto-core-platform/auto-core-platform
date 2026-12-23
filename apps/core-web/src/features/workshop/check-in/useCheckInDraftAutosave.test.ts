@@ -7,6 +7,8 @@ import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 const mutateAsync = vi.fn()
 
 vi.mock('@/api/workshop-check-in', () => ({
+  // A colleague's save: the server holds other draft fields than this device knows.
+  fetchWorkshopCheckInRecord: vi.fn(async () => ({ ...baseRecord, revision: 3, odometer: 89000 })),
   useUpdateWorkshopCheckInDraft: () => ({
     mutateAsync,
   }),
@@ -176,7 +178,7 @@ describe('useCheckInDraftAutosave', () => {
     mutateAsync.mockClear()
 
     rerender({
-      record: { ...baseRecord, revision: 3, odometer: 88000 },
+      record: { ...baseRecord, revision: 3, odometer: 88100 },
     })
 
     await waitFor(() => {
@@ -185,7 +187,7 @@ describe('useCheckInDraftAutosave', () => {
 
     let flushedRevision = 0
     await act(async () => {
-      flushedRevision = await result.current.flushBeforeNavigate()
+      flushedRevision = (await result.current.flushBeforeNavigate()) ?? 0
     })
     expect(flushedRevision).toBe(3)
     expect(mutateAsync).not.toHaveBeenCalled()
@@ -206,5 +208,260 @@ describe('useCheckInDraftAutosave', () => {
     })
 
     expect(mutateAsync.mock.calls[0][0].body.expected_revision).toBe(3)
+  })
+
+  it('stores offline without a request and sends the latest draft once when the network is back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue({ ...baseRecord, revision: 2 })
+    const persistDraftLocally = vi.fn(async () => {})
+
+    const { result, rerender } = renderHook(
+      ({ record }) =>
+        useCheckInDraftAutosave({
+          orderId: 'order-1',
+          record,
+          readOnly: false,
+          persistDraftLocally,
+        }),
+      { initialProps: { record: baseRecord } },
+    )
+    await waitFor(() => {
+      expect(result.current.draft?.odometer).toBe(88000)
+    })
+
+    act(() => {
+      result.current.patchDraft({ odometer: 88100 })
+    })
+    let revision: number | undefined = 0
+    await act(async () => {
+      revision = await result.current.flushBeforeNavigate()
+    })
+    act(() => {
+      result.current.patchDraft({ key_count: 2 })
+    })
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+
+    expect(revision).toBeUndefined()
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(persistDraftLocally).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key_count: 2 }),
+      true,
+      true,
+      1,
+    )
+
+    // Someone else saved meanwhile: the send keeps the old base, so the server can refuse it.
+    rerender({ record: { ...baseRecord, revision: 3 } })
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateAsync.mock.calls[0][0].body).toMatchObject({
+      odometer: 88100,
+      key_count: 2,
+      expected_revision: 1,
+    })
+    onLine.mockRestore()
+  })
+
+  it('keeps a draft restored from the device unsent until the server has it', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    mutateAsync.mockReset()
+    mutateAsync.mockResolvedValue({ ...baseRecord, revision: 2 })
+
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false }),
+    )
+    await waitFor(() => {
+      expect(result.current.draft?.odometer).toBe(88000)
+    })
+
+    act(() => {
+      result.current.restoreLocalDraft({ ...result.current.draft!, odometer: 88200 }, 1)
+    })
+    let revision: number | undefined = 0
+    await act(async () => {
+      revision = await result.current.flushBeforeNavigate()
+    })
+    expect(revision).toBeUndefined()
+
+    onLine.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateAsync.mock.calls[0][0].body).toMatchObject({ odometer: 88200, expected_revision: 1 })
+    onLine.mockRestore()
+  })
+
+  it('sends a photo link later when the save ran while the photo was still queued', async () => {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async () => ({ ...baseRecord, revision: 2 }))
+    const pendingMediaIds = vi.fn<() => Promise<string[]>>().mockResolvedValue([])
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({
+        orderId: 'order-1',
+        record: baseRecord,
+        readOnly: false,
+        pendingMediaIds,
+      }),
+    )
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    const marker = { id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['photo'] }
+
+    pendingMediaIds.mockResolvedValueOnce(['photo'])
+    act(() => result.current.patchDraft({ damage_markers: [marker] }))
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual([])
+
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual(['photo'])
+  })
+})
+
+describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => {
+  const corrected = { ...baseRecord, revision: 3, odometer: 88500 }
+
+  async function openDraft(onRevisionConflict = vi.fn(async () => corrected)) {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async ({ body }) => ({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
+    const hook = renderHook(
+      ({ record }) =>
+        useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: false, onRevisionConflict }),
+      { initialProps: { record: baseRecord } },
+    )
+    await waitFor(() => expect(hook.result.current.draft?.odometer).toBe(88000))
+    return { ...hook, onRevisionConflict }
+  }
+
+  const sentBodies = () => mutateAsync.mock.calls.map(([call]) => call.body)
+
+  it('takes the corrected km into an untouched draft, so a later edit sends it', async () => {
+    const { result, rerender, onRevisionConflict } = await openDraft()
+
+    rerender({ record: corrected })
+    await waitFor(() => expect(result.current.draft?.odometer).toBe(88500))
+    act(() => result.current.patchDraft({ key_count: 2 }))
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+
+    expect(sentBodies().at(-1)).toMatchObject({ odometer: 88500, key_count: 2, expected_revision: 3 })
+    expect(onRevisionConflict).not.toHaveBeenCalled()
+  })
+
+  it('saves an unsaved edit on top of the corrected km', async () => {
+    const { result, rerender } = await openDraft()
+
+    act(() => result.current.patchDraft({ key_count: 2 }))
+    rerender({ record: corrected })
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(sentBodies()).toEqual([expect.objectContaining({ odometer: 88500, key_count: 2, expected_revision: 3 })])
+  })
+
+  it('raises the conflict and keeps the old revision when the user changed the km too', async () => {
+    const { result, rerender, onRevisionConflict } = await openDraft()
+
+    act(() => result.current.patchDraft({ odometer: 88100 }))
+    rerender({ record: corrected })
+
+    await waitFor(() => expect(onRevisionConflict).toHaveBeenCalledTimes(1))
+    expect(result.current.draft?.odometer).toBe(88100)
+    let revision: number | undefined = 0
+    await act(async () => {
+      revision = await result.current.flushBeforeNavigate()
+    })
+    expect(sentBodies().every((body) => body.expected_revision === 1)).toBe(true)
+    expect(revision).not.toBe(3)
+  })
+
+  it('does not take km of its own save without an answer for a correction', async () => {
+    const { result, rerender, onRevisionConflict } = await openDraft()
+    mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    act(() => result.current.patchDraft({ odometer: 88200 }))
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    // Typed on while the server already holds the lost save.
+    act(() => result.current.patchDraft({ odometer: 88300 }))
+    rerender({ record: { ...baseRecord, revision: 2, odometer: 88200 } })
+
+    expect(onRevisionConflict).not.toHaveBeenCalled()
+    expect(result.current.draft?.odometer).toBe(88300)
+  })
+
+  /** Types the km and starts the save without waiting for its answer. */
+  async function typeKm(hook: Awaited<ReturnType<typeof openDraft>>, odometer: number) {
+    act(() => hook.result.current.patchDraft({ odometer }))
+    let flushed: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      flushed = hook.result.current.flushBeforeNavigate()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    return { flushed }
+  }
+
+  const sentKm = () => sentBodies().map((body) => body.odometer)
+
+  it.each([
+    ['two lost saves with different km', 88200, 88300],
+    ['the km set back to the original after a lost save', 88200, 88000],
+  ])('keeps the draft without a conflict: %s', async (_name, first, second) => {
+    const hook = await openDraft()
+    mutateAsync.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await typeKm(hook, first)
+    await typeKm(hook, second)
+    expect(sentKm()).toEqual([first, second])
+    // The server holds the first save; the record is refetched before the retry.
+    hook.rerender({ record: { ...baseRecord, revision: 2, odometer: first } })
+
+    expect(hook.onRevisionConflict).not.toHaveBeenCalled()
+    expect(hook.result.current.draft?.odometer).toBe(second)
+  })
+
+  it('takes over a superseded save that succeeded and leaves the newer km unsaved on top', async () => {
+    const hook = await openDraft()
+    const answers: Array<() => void> = []
+    mutateAsync.mockImplementation(
+      ({ body }) =>
+        new Promise((resolve) => {
+          answers.push(() => resolve({ ...baseRecord, ...body, revision: body.expected_revision + 1 }))
+        }),
+    )
+
+    const first = await typeKm(hook, 88200)
+    const second = await typeKm(hook, 88300)
+    await act(async () => {
+      answers[0]()
+      await first.flushed
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    // The first save's record arrives while the newer one is still running.
+    hook.rerender({ record: { ...baseRecord, revision: 2, odometer: 88200 } })
+    expect(hook.onRevisionConflict).not.toHaveBeenCalled()
+    expect(hook.result.current.draft?.odometer).toBe(88300)
+
+    await act(async () => {
+      answers[1]()
+      await second.flushed
+    })
+    expect(sentBodies().at(-1)).toMatchObject({ odometer: 88300, expected_revision: 2 })
   })
 })

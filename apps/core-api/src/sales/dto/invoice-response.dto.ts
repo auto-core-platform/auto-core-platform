@@ -113,6 +113,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   status!: InvoiceStatus;
 
   @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    description: 'Send back as `expectedUpdatedAt` when saving a draft.',
+  })
+  updatedAt?: string;
+
+  @ApiProperty({
     type: [Number],
     required: false,
     example: [20, 13, 10, 0],
@@ -185,6 +193,12 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty()
   due_date!: Date;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the due date was set by hand; otherwise it is computed from the issue day.',
+  })
+  due_date_manual?: boolean;
 
   @ApiPropertyOptional({
     type: String,

@@ -3,6 +3,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { isEmailDeliveryAvailable } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../workshop/workshop-planner.service.js';
+import { plannerBayFilter } from '../workshop/workshop-planner.queries.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { roundUpToSlotGrid } from '../workshop/workshop-planner.slot-data.js';
 import type {
@@ -11,9 +12,13 @@ import type {
 } from './dto/public-online-booking.dto.js';
 import {
   ONLINE_BOOKING_NOT_FOUND,
+  ONLINE_BOOKING_RETENTION,
   PUBLIC_SLUG_PATTERN,
 } from './online-booking.constants.js';
-import { isInsideBookingWindow } from './online-booking-limits.js';
+import {
+  isInsideBookingWindow,
+  keepSlotsOnDaysWithOnlineRoom,
+} from './online-booking-limits.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 
 export type PublicSlotsView = {
@@ -26,8 +31,8 @@ export type PublicSlotsView = {
  * Public, unauthenticated slot list of one site (ADR-0041 §3, §6.6). The slug resolves to `{ tenantId, siteId }`
  * server-side; both are then passed explicitly to the slot engine. Only start and end times leave this service.
  *
- * Occupancy is scheduled orders and holds. Slots outside `[now + min_lead_hours, now + max_days_ahead]` are dropped
- * with the same function the booking check uses, so the list never offers a slot outside the booking window.
+ * Occupancy is scheduled orders and holds. Slots outside `[now + min_lead_hours, now + max_days_ahead]` and days at
+ * the daily cap or online share are dropped with the same functions the booking check uses (AUT-2516, AUT-3432).
  */
 @Injectable()
 export class PublicOnlineBookingService {
@@ -91,10 +96,27 @@ export class PublicOnlineBookingService {
     // Same window as the booking check: no past slots, none inside the lead time, none beyond the horizon (AUT-2516).
     const now = new Date();
     const starts = new Map<number, { startAt: string; endAt: string }>();
-    for (const slot of result.slots) {
-      if (!isInsideBookingWindow(slot.startAt, now, limits)) {
-        continue;
-      }
+    const inWindow = result.slots.filter((slot) =>
+      isInsideBookingWindow(slot.startAt, now, limits),
+    );
+    const [holidays, activeBayCount] = await Promise.all([
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+      this.prisma.bay.count({
+        where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
+      }),
+    ]);
+    const open = await keepSlotsOnDaysWithOnlineRoom(this.prisma, inWindow, {
+      site: { tenantId, siteId, ...limits },
+      now,
+      timeZone: result.timezone,
+      holidays,
+      openingHours: siteSettings.openingHours,
+      activeBayCount,
+      durationMinutes,
+    });
+    for (const slot of open) {
       starts.set(slot.startAt.getTime(), {
         startAt: slot.startAt.toISOString(),
         endAt: slot.endAt.toISOString(),
@@ -175,6 +197,7 @@ export class PublicOnlineBookingService {
       minLeadHours: limits.minLeadHours,
       holdTtlHours: limits.holdTtlHours,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
+      retention: ONLINE_BOOKING_RETENTION,
       appointmentTypes: types
         .filter(
           (type) =>

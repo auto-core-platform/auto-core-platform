@@ -91,3 +91,96 @@ describe('VehicleCostVisibility', () => {
     expect(await service.canRead()).toBe(false);
   });
 });
+
+const purchase = (status: string) => ({
+  id: 'p1',
+  status,
+  purchase_price: '23500.00',
+});
+
+describe('VehicleCostVisibility.redact', () => {
+  const body = {
+    vehicle: { stock_cost_basis: '23500.00', make: 'Volvo' },
+    sales: [
+      {
+        cost_basis_snapshot: '23500.00',
+        margin_vat_snapshot: '10.00',
+        purchase_price_snapshot: '23500.00',
+        trade_in_purchase: { status: 'DRAFT', purchase_price: '4000.00' },
+      },
+    ],
+    received: purchase('RECEIVED'),
+    drafts: [purchase('DRAFT')],
+    ledger: { cost_basis: '5.00' },
+  };
+
+  it('removes the Einstand anywhere without the permission, keeps the trade-in allowance and other domains', async () => {
+    const { service } = visibility(['vehicle_purchase.read']);
+    await expect(service.redact(body)).resolves.toEqual({
+      vehicle: { make: 'Volvo' },
+      sales: [{ trade_in_purchase: body.sales[0].trade_in_purchase }],
+      received: { id: 'p1', status: 'RECEIVED' },
+      drafts: [{ id: 'p1', status: 'DRAFT' }],
+      ledger: { cost_basis: '5.00' },
+    });
+  });
+
+  it('keeps the price of a draft for a caller who records purchases', async () => {
+    const { service } = visibility(['vehicle_purchase.create']);
+    await expect(
+      service.redact([purchase('DRAFT'), purchase('CANCELLED')]),
+    ).resolves.toEqual([purchase('DRAFT'), { id: 'p1', status: 'CANCELLED' }]);
+  });
+
+  it('returns the body unchanged with vehicle_stock.cost.read', async () => {
+    const { service } = visibility(['vehicle_stock.cost.read']);
+    await expect(service.redact(body)).resolves.toBe(body);
+  });
+
+  it('resolves no permission for a response without cost', async () => {
+    const { service, resolver } = visibility([]);
+    const other = { items: [{ purchase_order: 'PO-1' }], at: new Date(0) };
+    await expect(service.redact(other)).resolves.toBe(other);
+    expect(resolver.resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe('invoice snapshot margin block', () => {
+  it('loses cost basis and margin VAT without the permission', async () => {
+    const { service } = visibility([]);
+    await expect(
+      service.redact({
+        snapshot: {
+          margin: {
+            cost_basis: '23500.00',
+            purchase_price: '23000.00',
+            margin_tax: '10.00',
+            rate: '20',
+          },
+        },
+      }),
+    ).resolves.toEqual({ snapshot: { margin: { rate: '20' } } });
+  });
+});
+
+describe('VehicleCostVisibility.projectCostEntry', () => {
+  const entry = {
+    id: 'l1',
+    amount: '250.00',
+    vehicle: { stock_cost_basis: '23750.00' },
+  };
+
+  it('removes amount and cost basis of a booked entry without the permission', async () => {
+    const { service } = visibility(['vehicle_stock.cost.create']);
+    await expect(
+      service.projectCostEntry(Promise.resolve(entry)),
+    ).resolves.toEqual({ id: 'l1', vehicle: {} });
+  });
+
+  it('keeps them with the permission', async () => {
+    const { service } = visibility(['vehicle_stock.cost.read']);
+    await expect(
+      service.projectCostEntry(Promise.resolve(entry)),
+    ).resolves.toBe(entry);
+  });
+});

@@ -11,6 +11,8 @@ import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type Vehic
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { MarginSellerTotals } from './MarginSellerTotals'
+import { creditRowLabel, marginRowPath } from './margin-credit-row'
+import { exportVatCorrectionsCsv } from './vat-corrections-csv'
 import { SellerSelect } from './SellerSelect'
 import { useSellerEmployees } from './useVehicleSaleSeller'
 import type { ReportSort, ReportSortDirection } from './vehicle-stock-report-sort'
@@ -99,13 +101,14 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
     t('reports.csvMargin.grossMarginPercent'),
     t('reports.csvMargin.daysToSell'),
     t('reports.csvMargin.marginTaxation'),
+    t('reports.csvMargin.creditNote'),
   ]
   const body = rows.map((row) => [
     formatDate(row.invoice_date), row.sale_number, row.make, row.model,
     String(row.year), row.seller_name ?? '', inventoryRoleLabel(row.inventory_role, t), csvAmount(row.sale_price),
     csvAmount(row.cost_basis_snapshot), csvAmount(row.gross_margin_eur),
     csvAmount(row.gross_margin_percent), row.days_to_sell === null ? '' : String(row.days_to_sell),
-    marginTaxLabel(row.margin_taxed, t),
+    marginTaxLabel(row.margin_taxed, t), creditRowLabel(row, t) ?? '',
   ])
   return serializeCsv([header, ...body])
 }
@@ -231,6 +234,13 @@ function marginPercentLabel(row: VehicleStockMarginReportRow, emDash: string) {
   return row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
+function marginDocumentCell(row: VehicleStockMarginReportRow, t: ReportsTranslate, emDash: string): ReportCell {
+  const credit = creditRowLabel(row, t)
+  if (credit) return <ReportLink key="invoice" to={marginRowPath(row)}>{credit}</ReportLink>
+  if (!row.invoice_number) return emDash
+  return <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
+}
+
 function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCell[] {
   return [
     formatDate(row.invoice_date), ...siteParts,
@@ -238,9 +248,7 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
     row.buyer_name,
     row.seller_name ?? emDash,
     <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
-    row.invoice_number
-      ? <ReportLink key="invoice" to={`/sales/invoices/${row.invoice_id}`}>{row.invoice_number}</ReportLink>
-      : emDash,
+    marginDocumentCell(row, t, emDash),
     roleLabel(row.inventory_role, t),
     formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
     formatMoney(row.gross_margin_eur), marginPercentLabel(row, emDash),
@@ -249,9 +257,11 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
 }
 
 function marginCard(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
+  const vehicle = `${row.make} ${row.model} (${row.year})`
+  const credit = creditRowLabel(row, t)
   return {
-    title: `${row.make} ${row.model} (${row.year})`,
-    subtitle: [row.sale_number, row.buyer_name, row.seller_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].filter(Boolean).join(' · '),
+    title: credit ?? vehicle,
+    subtitle: [credit && vehicle, row.sale_number, row.buyer_name, row.seller_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].filter(Boolean).join(' · '),
     trailing: formatMoney(row.gross_margin_eur),
     trailingSub: marginPercentLabel(row, emDash),
   }
@@ -351,6 +361,7 @@ export default function VehicleStockReportsPage() {
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
     exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
+    exportVatCorrections: () => { void exportVatCorrectionsCsv(t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
@@ -378,6 +389,7 @@ export default function VehicleStockReportsPage() {
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.vatCorrections} record={actionRecord} runContext={actionContext} access={access} variant="outline" />
           <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} access={access} variant="default" />
         </div>
       </div>
@@ -586,7 +598,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
         onSetSort={onSetSort}
         rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id)))}
         cards={marginRows.map((row) => marginCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
-        onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
+        onRowClick={(index) => navigate(marginRowPath(marginRows[index]))}
       />
     </>
   )

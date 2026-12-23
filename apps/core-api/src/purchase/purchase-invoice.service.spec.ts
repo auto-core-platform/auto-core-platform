@@ -875,9 +875,37 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('WHEN sorted by Skonto deadline THEN every group is counted and read with the tenant scope', async () => {
+      mockPrisma.purchaseInvoice.findMany.mockClear();
+      mockPrisma.purchaseInvoice.count.mockClear();
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
+
+      const result = await service.findAll(
+        undefined,
+        PurchaseInvoiceStatus.POSTED,
+        1,
+        25,
+        'skonto_deadline',
+        'asc',
+      );
+
+      expect(result.meta.total).toBe(3);
+      const calls = [
+        ...mockPrisma.purchaseInvoice.count.mock.calls,
+        ...mockPrisma.purchaseInvoice.findMany.mock.calls,
+      ];
+      expect(calls).toHaveLength(6);
+      for (const [args] of calls) {
+        expect(args).toMatchObject({
+          where: { AND: [{ tenant_id: expect.any(String) }, {}] },
+        });
+      }
+    });
+
     it('should paginate and sort correctly', async () => {
       mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
-        { id: 'inv-1', total_amount: '10.00', payments: [] },
+        { id: 'inv-1', total_amount: '10.00', payments: [], lines: [] },
       ]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 

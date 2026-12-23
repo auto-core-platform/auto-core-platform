@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
   WorkshopBookingRequestStatus,
+  WorkshopOrderStatus,
   type Prisma,
   type WorkshopHoliday,
   type WorkshopOpeningHour,
@@ -19,6 +20,7 @@ import {
 import {
   MAX_HOLDS_PER_PERSON,
   ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
+  ONLINE_BOOKING_DAY_FULL_CODE,
 } from './online-booking.constants.js';
 
 /** A slug resolved to its site, with the site's online booking limits flattened. */
@@ -73,7 +75,10 @@ export type CapacityContext = {
   plateNormalized: string;
 };
 
-/** One generic answer for every limit, so the page never says which limit was hit (ADR-0041 §9.5). */
+/**
+ * One generic answer for the open-hold and per-person limits, so the page never says which one was hit
+ * (ADR-0041 §9.5).
+ */
 export function contactWorkshopError(): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
@@ -81,54 +86,80 @@ export function contactWorkshopError(): ConflictException {
   });
 }
 
-/** An unexpired hold, or an accepted request, counts as an online booking (ADR-0041 §6). */
-function onlineBookingWhere(
-  ctx: CapacityContext,
-): Prisma.WorkshopBookingRequestWhereInput {
-  return {
-    tenant_id: ctx.site.tenantId,
-    site_id: ctx.site.siteId,
-    OR: [
-      {
-        status: WorkshopBookingRequestStatus.HELD,
-        hold_expires_at: { gt: ctx.now },
-      },
-      { status: WorkshopBookingRequestStatus.ACCEPTED },
-    ],
-  };
+/** Daily cap or online share of the chosen day reached: the customer can pick another day (AUT-3432). */
+function dayFullError(): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_DAY_FULL_CODE,
+    message: 'This day is fully booked online.',
+  });
 }
 
-function localDayBounds(ctx: CapacityContext): {
-  isoDate: string;
-  start: Date;
-  end: Date;
-} {
-  const isoDate = formatLocalDate(ctx.slotStart, ctx.timeZone);
-  const day = parseLocalDate(isoDate);
-  const next = parseLocalDate(addIsoDays(isoDate, 1));
-  return {
-    isoDate,
-    start: zonedWallClockToUtc(
-      ctx.timeZone,
-      day.year,
-      day.month,
-      day.day,
-      0,
-      0,
-    ),
-    end: zonedWallClockToUtc(
-      ctx.timeZone,
-      next.year,
-      next.month,
-      next.day,
-      0,
-      0,
-    ),
-  };
+type BookingCountDb = Pick<
+  Prisma.TransactionClient,
+  'workshopBookingRequest' | 'workshopOrder'
+>;
+
+type DayBooking = {
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+};
+
+/** What the daily cap and the online share of ADR-0041 §6.2 and §6.5 are measured against. */
+export type OnlineDayRules = {
+  site: Pick<PublicBookingSite, 'dailyOnlineCap' | 'onlineSharePercent'>;
+  holidays: WorkshopHoliday[];
+  openingHours: WorkshopOpeningHour[];
+  activeBayCount: number;
+  durationMinutes: number;
+};
+
+function localMidnight(isoDate: string, timeZone: string): Date {
+  const { year, month, day } = parseLocalDate(isoDate);
+  return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
 }
 
-function bookableMinutesOfDay(ctx: CapacityContext, isoDate: string): number {
-  const hours = effectiveHours(isoDate, ctx.holidays, ctx.openingHours);
+/**
+ * ADR-0041 §6: the online bookings starting on the local days `firstDay` to `lastDay`, both included, are the
+ * unexpired holds plus the orders created from an online request. An accepted booking counts through its order
+ * (AUT-3781): on the order's current day, not once it is cancelled, and a request added to an existing order never
+ * counts.
+ */
+async function findOnlineBookings(
+  db: BookingCountDb,
+  site: Pick<PublicBookingSite, 'tenantId' | 'siteId'>,
+  now: Date,
+  days: { firstDay: string; lastDay: string; timeZone: string },
+): Promise<DayBooking[]> {
+  const startsInRange = {
+    gte: localMidnight(days.firstDay, days.timeZone),
+    lt: localMidnight(addIsoDays(days.lastDay, 1), days.timeZone),
+  };
+  const select = { scheduled_start_at: true, scheduled_end_at: true } as const;
+  const holds = await db.workshopBookingRequest.findMany({
+    where: {
+      tenant_id: site.tenantId,
+      site_id: site.siteId,
+      scheduled_start_at: startsInRange,
+      status: WorkshopBookingRequestStatus.HELD,
+      hold_expires_at: { gt: now },
+    },
+    select,
+  });
+  const orders = await db.workshopOrder.findMany({
+    where: {
+      tenant_id: site.tenantId,
+      site_id: site.siteId,
+      scheduled_start_at: startsInRange,
+      online_booking_request_id: { not: null },
+      status: { not: WorkshopOrderStatus.CANCELLED },
+    },
+    select,
+  });
+  return [...holds, ...orders];
+}
+
+function bookableMinutesOfDay(rules: OnlineDayRules, isoDate: string): number {
+  const hours = effectiveHours(isoDate, rules.holidays, rules.openingHours);
   if (hours.isClosed || !hours.openTime || !hours.closeTime) {
     return 0;
   }
@@ -139,12 +170,77 @@ function bookableMinutesOfDay(ctx: CapacityContext, isoDate: string): number {
     close.minute -
     (open.hour * 60 + open.minute) -
     breakMinutes(hours);
-  return Math.max(0, perBay) * ctx.activeBayCount;
+  return Math.max(0, perBay) * rules.activeBayCount;
+}
+
+/**
+ * ADR-0041 §6.2 and §6.5: does this local day take one more online booking of this duration? The single source for
+ * the public slot list and the booking check (AUT-3432).
+ */
+function dayHasOnlineRoom(
+  isoDate: string,
+  sameDay: DayBooking[],
+  rules: OnlineDayRules,
+): boolean {
+  if (sameDay.length + 1 > rules.site.dailyOnlineCap) {
+    return false;
+  }
+  const usedMinutes = sameDay.reduce(
+    (sum, row) =>
+      row.scheduled_start_at && row.scheduled_end_at
+        ? sum +
+          (row.scheduled_end_at.getTime() - row.scheduled_start_at.getTime()) /
+            60_000
+        : sum,
+    0,
+  );
+  return (
+    (usedMinutes + rules.durationMinutes) * 100 <=
+    rules.site.onlineSharePercent * bookableMinutesOfDay(rules, isoDate)
+  );
+}
+
+/** Drops the slots of days that the booking check would reject. Bookings are loaded once for all days. */
+export async function keepSlotsOnDaysWithOnlineRoom<
+  T extends { startAt: Date },
+>(
+  db: BookingCountDb,
+  slots: T[],
+  context: OnlineDayRules & {
+    site: PublicBookingSite;
+    now: Date;
+    timeZone: string;
+  },
+): Promise<T[]> {
+  if (slots.length === 0) {
+    return slots;
+  }
+  const { site, now, timeZone } = context;
+  const dayOf = (start: Date) => formatLocalDate(start, timeZone);
+  const days = [...new Set(slots.map((slot) => dayOf(slot.startAt)))].sort();
+  const rows = await findOnlineBookings(db, site, now, {
+    firstDay: days[0],
+    lastDay: days[days.length - 1],
+    timeZone,
+  });
+  const open = new Set(
+    days.filter((day) =>
+      dayHasOnlineRoom(
+        day,
+        rows.filter(
+          (row) =>
+            row.scheduled_start_at && dayOf(row.scheduled_start_at) === day,
+        ),
+        context,
+      ),
+    ),
+  );
+  return slots.filter((slot) => open.has(dayOf(slot.startAt)));
 }
 
 /**
  * ADR-0041 §6.2-6.5. Runs inside the booking transaction after the site row lock, so the counts cannot move
- * under it. Any limit hit gives the same generic error.
+ * under it. Open-hold and per-person limits give the generic error, a full day says so.
  */
 export async function assertWithinOnlineLimits(
   ctx: CapacityContext,
@@ -176,32 +272,13 @@ export async function assertWithinOnlineLimits(
     throw contactWorkshopError();
   }
 
-  const day = localDayBounds(ctx);
-  const sameDay = await ctx.tx.workshopBookingRequest.findMany({
-    where: {
-      ...onlineBookingWhere(ctx),
-      scheduled_start_at: { gte: day.start, lt: day.end },
-    },
-    select: { scheduled_start_at: true, scheduled_end_at: true },
+  const isoDate = formatLocalDate(ctx.slotStart, ctx.timeZone);
+  const sameDay = await findOnlineBookings(ctx.tx, ctx.site, ctx.now, {
+    firstDay: isoDate,
+    lastDay: isoDate,
+    timeZone: ctx.timeZone,
   });
-  if (sameDay.length + 1 > ctx.site.dailyOnlineCap) {
-    throw contactWorkshopError();
-  }
-
-  const usedMinutes = sameDay.reduce(
-    (sum, row) =>
-      row.scheduled_start_at && row.scheduled_end_at
-        ? sum +
-          (row.scheduled_end_at.getTime() - row.scheduled_start_at.getTime()) /
-            60_000
-        : sum,
-    0,
-  );
-  const bookable = bookableMinutesOfDay(ctx, day.isoDate);
-  if (
-    (usedMinutes + ctx.durationMinutes) * 100 >
-    ctx.site.onlineSharePercent * bookable
-  ) {
-    throw contactWorkshopError();
+  if (!dayHasOnlineRoom(isoDate, sameDay, ctx)) {
+    throw dayFullError();
   }
 }

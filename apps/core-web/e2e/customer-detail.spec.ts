@@ -14,6 +14,8 @@ import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+import { heightOf } from './utils/height-of';
+import { trackRequests } from './utils/settled-requests';
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
@@ -62,7 +64,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
-      expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(editor)).toBeGreaterThanOrEqual(44);
     });
   }
 });
@@ -237,11 +239,11 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await page.goto(`/customers/${CUSTOMER_ID}`);
       const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
       await expect(invoicesChip).toBeVisible();
-      expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(invoicesChip)).toBeGreaterThanOrEqual(44);
 
       await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
       const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
-      expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(openLink)).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(hasHorizontalOverflow).toBe(false);
@@ -724,10 +726,10 @@ test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }));
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ customer_id: CUSTOMER_ID, controller_legal_entity_id: 'le-1', controller_legal_entity_name: 'Demo GmbH', revision: 1, processing_status: 'ACTIVE', preferences: [] }) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } }) }),
     );
 
     await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 812 });
@@ -985,45 +987,40 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     ['de', DE_CUSTOMERS, DE_CONSENT_PURPOSE, 1280],
     ['en', enCustomers, enEnums.consentPurpose, 375],
   ] as const) {
-    test(`WHEN the consent dialog is opened at ${width} (${language}) THEN purposes show labels, no raw enum and no text version (AUT-2471)`, async ({ page }, testInfo) => {
+    test(`WHEN the consent dialog is opened at ${width} (${language}) THEN purposes show labels, no raw enum and nothing to type (AUT-2471)`, async ({ page }, testInfo) => {
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
       await mockCustomerDetailForPhone(page);
-      let recorded: Record<string, unknown> | null = null;
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/communication-events`), async (route) => {
-        recorded = route.request().postDataJSON() as Record<string, unknown>;
-        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
-      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/consent-texts`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            templateVersionId: '44444444-4444-4444-8444-444444444444',
+            textVersion: '2026-1',
+            texts: [{ purpose: 'PICKERL_REMINDER', channel: 'EMAIL', text: 'Ich stimme zu' }],
+          }),
+        }),
+      );
       await page.setViewportSize({ width, height: 812 });
       await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
 
       await page.getByRole('button', { name: copy.consent.grantDialogTitle }).click();
       const dialog = page.getByRole('dialog');
-      const select = dialog.getByLabel(copy.consent.purpose, { exact: true });
-      await expect(select).toBeVisible();
-      const options = await select.locator('option').allTextContents();
-      expect(options).toEqual(CONSENT_PURPOSES.map((purpose) => labels[purpose]));
-      for (const purpose of CONSENT_PURPOSES) expect(options).not.toContain(purpose);
-      // Anti-criterion: no text-version control or text anywhere in the dialog.
+      const rows = dialog.getByTestId('consent-grant-grid').locator('tbody th');
+      await expect(rows).toHaveText(CONSENT_PURPOSES.map((purpose) => labels[purpose]));
+      for (const purpose of CONSENT_PURPOSES) await expect(dialog.getByText(purpose, { exact: true })).toHaveCount(0);
       await expect(dialog.getByText(/Textversion|Text version|mkt-v1/)).toHaveCount(0);
-      await expect(dialog.getByRole('textbox')).toHaveCount(1);
-      await expect(dialog.locator('input')).toHaveCount(0);
-      await select.selectOption('PICKERL_REMINDER');
-      await expect(select).toHaveValue('PICKERL_REMINDER');
+      await expect(dialog.getByRole('textbox')).toHaveCount(0);
       await expectNoPageScroll(page);
       await testInfo.attach(`consent-dialog-purpose-labels-${language}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-
-      // The hidden text version is still stored with the consent.
-      await dialog.getByLabel(copy.consent.textShown).fill('Ich stimme zu');
-      await dialog.getByRole('button', { name: copy.consent.confirmGrant }).click();
-      await expect.poll(() => recorded?.text_version).toBe('mkt-v1');
-      expect(recorded).toMatchObject({ purpose: 'PICKERL_REMINDER', status: 'GRANTED' });
     });
   }
 
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
+    const requestsSettled = trackRequests(page);
     await mockCustomerDetailForPhone(page);
 
     await test.step('Kontaktpräferenzen at 375, 390 and 1280: Aktueller Stand is visible without inner scroll or page overflow', async () => {
@@ -1066,8 +1063,12 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         );
       }
       await ensureDefaultScopeContextHandshake(page);
+      // The page of the step before must not report into this one.
+      await requestsSettled();
       const errors = trackErrors(page);
       for (const width of PHONE_WIDTHS) {
+        // Opening the page again cancels what the previous one still loads.
+        await requestsSettled();
         await page.setViewportSize({ width, height: 812 });
         await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
 
@@ -1158,7 +1159,7 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
       const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
-      if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (width === 375) await expect.poll(heightOf(pencil)).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {
         body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),

@@ -6,6 +6,7 @@ import {
   normalizeVehicleIdentityValue,
   normalizeVehicleVin,
 } from './vehicle-identity.util.js';
+import { UNKNOWN_VEHICLE_YEAR } from './vehicle-incomplete.util.js';
 
 export interface ExistingVehicleIdentity {
   id: string;
@@ -23,6 +24,8 @@ export function buildVehicleCreatePayload(
 
   return {
     ...scalarData,
+    // AUT-2836: a year nobody knows is stored as "unknown", never invented.
+    year: scalarData.year ?? UNKNOWN_VEHICLE_YEAR,
     ...(vin !== undefined ? { vin: normalizeVehicleVin(vin) } : {}),
     ...(custom_fields !== undefined
       ? { custom_fields: custom_fields as Prisma.InputJsonValue }
@@ -36,10 +39,17 @@ export function buildVehicleUpdatePayload(
   existingVehicle: ExistingVehicleIdentity,
   updateVehicleDto: UpdateVehicleDto,
 ): Prisma.VehicleUncheckedUpdateManyInput {
-  // owner_valid_from only steers the OWNER hand-over; it is no vehicle column.
-  const { customer_id, vin, custom_fields, owner_valid_from, ...scalarData } =
-    updateVehicleDto;
+  // owner_valid_from steers the OWNER hand-over and expected_values the conflict guard; no columns.
+  const {
+    customer_id,
+    vin,
+    custom_fields,
+    owner_valid_from,
+    expected_values,
+    ...scalarData
+  } = updateVehicleDto;
   void owner_valid_from;
+  void expected_values;
   const identityChanged = hasVehicleIdentityChanged(
     existingVehicle,
     updateVehicleDto,
@@ -83,8 +93,10 @@ export function buildVehicleIdentityGuard(
   id: string,
   tenantId: string,
   existingVehicle: ExistingVehicleIdentity,
+  expectedWhere?: Prisma.VehicleWhereInput,
 ): Prisma.VehicleWhereInput {
   return {
+    ...expectedWhere,
     id,
     tenant_id: tenantId,
     vin: existingVehicle.vin,

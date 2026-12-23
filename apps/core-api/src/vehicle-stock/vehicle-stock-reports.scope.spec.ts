@@ -26,7 +26,9 @@ describe('VehicleStockReportsService MCP scope', () => {
       count: jest.fn(),
       aggregate: jest.fn(),
     },
-    invoice: { aggregate: jest.fn(), findMany: jest.fn() },
+    invoice: { aggregate: jest.fn() },
+    creditNote: { findMany: jest.fn() },
+    site: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
   const siteContext = {
@@ -48,7 +50,7 @@ describe('VehicleStockReportsService MCP scope', () => {
     prisma.vehicleSale.count.mockResolvedValue(0);
     prisma.vehicleSale.aggregate.mockResolvedValue({ _sum: {}, _avg: {} });
     prisma.invoice.aggregate.mockResolvedValue({ _sum: {}, _avg: {} });
-    prisma.invoice.findMany.mockResolvedValue([]);
+    prisma.creditNote.findMany.mockResolvedValue([]);
     service = new VehicleStockReportsService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,

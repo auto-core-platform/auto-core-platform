@@ -23,6 +23,8 @@ function setup(user: object | undefined) {
       findFirstOrThrow: jest.fn().mockImplementation(() =>
         Promise.resolve({
           id: 'r-1',
+          customer_name: 'Max Muster',
+          phone: null,
           bay_id: 'bay-1',
           scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
           scheduled_end_at: new Date('2026-12-14T09:00:00Z'),

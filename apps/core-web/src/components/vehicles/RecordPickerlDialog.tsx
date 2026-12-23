@@ -20,6 +20,7 @@ import { PickerlSuggestionNotes } from './PickerlSuggestionNotes'
 import { PickerlOpenOrder } from './PickerlOpenOrder'
 import { useRecordPickerlOrderLink } from './useRecordPickerlOrderLink'
 import { usePickerlSuggestionState } from './pickerl-suggestion'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type RecordPickerlDialogProps = {
   vehicleId: string
@@ -184,7 +185,7 @@ export function RecordPickerlDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('common:actions.cancel')}
           </Button>
-          <Button onClick={() => void handleSubmit()} disabled={createRecord.isPending}>
+          <Button onClick={guardDateSave(handleSubmit)} disabled={createRecord.isPending}>
             {t('common:actions.save')}
           </Button>
         </DialogFooter>

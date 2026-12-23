@@ -29,3 +29,17 @@ export function vehicleYearMessage(
     const problem = vehicleYearProblem(value, now)
     return problem === null || messages[problem]
 }
+
+/** A vehicle without a known year may be saved without one (AUT-2836); a known year cannot be blanked. */
+export function isVehicleYearRequired(vehicle: { year: number } | undefined): boolean {
+    return vehicle !== undefined && vehicle.year > 0
+}
+
+/** Form validation for a year that may stay empty unless required. */
+export function optionalVehicleYearMessage(
+    value: string,
+    required: boolean,
+    messages: { required: string; range: string },
+): true | string {
+    return !required && value.trim() === '' ? true : vehicleYearMessage(value, messages)
+}

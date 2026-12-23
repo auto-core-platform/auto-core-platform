@@ -11,7 +11,13 @@ import {
   CATALOG_ITEM_NAME_MAX_LENGTH,
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from '../inventory/dto/inventory-item-text.js';
+import {
+  isSameImportUnit,
+  normalizeImportUnit,
+  parseImportAmount,
+} from './import-german-values.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { assessImportPrices } from './import-price-check.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -70,7 +76,7 @@ export type NormalizedPartRow = {
 };
 
 /** At most 2 decimals and 9.999.999,99, the same cap as the REST price DTOs (AUT-2495). */
-const NON_NEGATIVE_MONEY = /^(0|[1-9][0-9]{0,6})(\.\d{1,2})?$/;
+const MAX_MONEY = 9_999_999.99;
 const EAN_LENGTHS = new Set([8, 12, 13, 14]);
 
 export function isValidGs1Ean(ean: string): boolean {
@@ -96,7 +102,8 @@ function parseOptionalMoney(
   if (!raw) {
     return null;
   }
-  if (!NON_NEGATIVE_MONEY.test(raw)) {
+  const amount = parseImportAmount(raw);
+  if (amount === null || amount > MAX_MONEY) {
     issues.push({
       code,
       message: `${field} must be a non-negative net amount`,
@@ -104,7 +111,7 @@ function parseOptionalMoney(
     });
     return null;
   }
-  return Math.round(Number(raw) * 100) / 100;
+  return Math.round(amount * 100) / 100;
 }
 
 function parseOptionalBoolean(
@@ -240,7 +247,7 @@ function readRequiredPartStrings(
     });
   }
 
-  const unit = cell(record, mapping, 'unit');
+  const unit = normalizeImportUnit(cell(record, mapping, 'unit'));
   if (!unit) {
     issues.push({
       code: IMPORT_ERROR_CODES.UNIT_REQUIRED,
@@ -458,7 +465,7 @@ function isPartRecordEqual(
   const comparableExisting: Record<string, unknown> = {
     sku: existing.sku,
     name: existing.name,
-    unit: existing.unit,
+    unit: isSameImportUnit(existing.unit, row.unit) ? row.unit : existing.unit,
     cost_price: existing.cost_price,
     retail_price: existing.retail_price,
     ean: existing.ean,
@@ -499,6 +506,50 @@ function isPartRecordEqual(
   return (
     existingCore === row.is_core_part && existingCharge === row.core_charge_net
   );
+}
+
+type PlannedPrices = { cost: number | null; retail: number };
+
+/**
+ * The prices an update would leave on the item, or null when it changes neither. Blank
+ * values never overwrite, and fill_empty_only keeps a filled price.
+ */
+function changedPartPrices(
+  existing: PartCatalogSnapshot,
+  row: NormalizedPartRow,
+  fillEmptyOnly: boolean,
+): PlannedPrices | null {
+  const keepCost = fillEmptyOnly && existing.cost_price !== null;
+  const cost = keepCost
+    ? existing.cost_price
+    : (row.cost_price ?? existing.cost_price);
+  const retail = fillEmptyOnly ? existing.retail_price : row.retail_price;
+  return cost === existing.cost_price && retail === existing.retail_price
+    ? null
+    : { cost, retail };
+}
+
+/** A CREATE or UPDATE result with the price warnings for what it would write. */
+function writtenPartResult(
+  entry: { rowNo: number; warnings: ImportRowIssue[] },
+  externalId: string,
+  entityId: string | null,
+  payload: Record<string, unknown>,
+  prices: PlannedPrices | null,
+): DryRunRowResult {
+  const assessment = assessImportPrices(
+    prices?.cost ?? null,
+    prices?.retail ?? 0,
+  );
+  return {
+    row_no: entry.rowNo,
+    external_id: externalId,
+    action: entityId ? ImportRowAction.UPDATE : ImportRowAction.CREATE,
+    entity_id: entityId,
+    errors: [],
+    warnings: [...entry.warnings, ...assessment.warnings],
+    normalized: { ...payload, price_check: assessment.check },
+  };
 }
 
 function addExistingSupersessionEdges(
@@ -675,15 +726,10 @@ export function planPartDryRunRows(
 
     const payload = buildPartPayload(row);
     if (!entityId) {
-      return {
-        row_no: entry.rowNo,
-        external_id: row.external_id,
-        action: ImportRowAction.CREATE,
-        entity_id: null,
-        errors: [],
-        warnings: entry.warnings,
-        normalized: payload,
-      };
+      return writtenPartResult(entry, row.external_id, null, payload, {
+        cost: row.cost_price,
+        retail: row.retail_price,
+      });
     }
 
     const existing = context.itemById.get(entityId);
@@ -720,14 +766,9 @@ export function planPartDryRunRows(
       };
     }
 
-    return {
-      row_no: entry.rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.UPDATE,
-      entity_id: entityId,
-      errors: [],
-      warnings: entry.warnings,
-      normalized: payload,
-    };
+    const prices = existing
+      ? changedPartPrices(existing, row, options.fill_empty_only === true)
+      : { cost: row.cost_price, retail: row.retail_price };
+    return writtenPartResult(entry, row.external_id, entityId, payload, prices);
   });
 }

@@ -26,6 +26,8 @@ vi.mock('@/features/actions/use-action-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useActionAccess: () => forRole(accessRole.current) }
 })
+const bookingSwitch = vi.hoisted(() => ({ on: true }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { onlineBookingEnabled: bookingSwitch.on } }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/api/workshop-free-slots', () => ({ useWorkshopFreeSlots: vi.fn() }))
 vi.mock('@/api/online-booking', async (importOriginal) => ({
@@ -34,7 +36,8 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useBookingRequestMatch: vi.fn(),
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
-  useBookingRequestHistory: vi.fn(),
+  useBookingRequestHistory: vi.fn(() => ({ data: undefined })),
+  useSetBookingRetentionHold: vi.fn(),
   useOnlineBookingSettings: vi.fn(),
 }))
 
@@ -56,7 +59,7 @@ const request: BookingRequestItem = {
   openOrder: null,
 }
 
-const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z' }
+const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false }
 
 const exactMatch: BookingRequestMatch = {
   customerStatus: 'MATCHED',
@@ -109,7 +112,12 @@ function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1', 
     mutateAsync: reject,
     isPending: false,
   } as unknown as ReturnType<typeof onlineBookingApi.useRejectBookingRequest>)
-  return { accept, reject }
+  const hold = vi.fn()
+  vi.mocked(onlineBookingApi.useSetBookingRetentionHold).mockReturnValue({
+    mutate: hold,
+    isPending: false,
+  } as unknown as ReturnType<typeof onlineBookingApi.useSetBookingRetentionHold>)
+  return { accept, reject, hold }
 }
 
 function acceptedText(number: string) {
@@ -417,6 +425,26 @@ describe('BookingRequestsPage', () => {
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.attach, copy.reject])
   })
 
+  it('AUT-3776: offers a separate appointment next to an open order of another day and accepts without attaching', async () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, separateAllowed: true } }] })
+    const { accept } = mockMutations()
+    renderPage()
+    const card = screen.getByTestId('booking-request-card')
+    expect(within(card).getByTestId('booking-request-open-order').getAttribute('href')).toBe('/workshop/orders/order-9')
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      copy.acceptSeparate,
+      copy.attach,
+      copy.reschedule,
+      copy.reject,
+    ])
+    fireEvent.click(within(card).getByRole('button', { name: copy.acceptSeparate }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain(copy.acceptTitle)
+    fireEvent.click(await within(dialog).findByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(1))
+    expect((accept.mock.calls[0]?.[0] as { data: Record<string, unknown> }).data).not.toHaveProperty('attachToOrderId')
+  })
+
   it('attaches to the open order after the confirm dialog, without a customer or vehicle choice', async () => {
     mockList({ data: [{ ...request, openOrder }] })
     const { accept } = mockMutations()
@@ -556,6 +584,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     vehicleLabel: null,
     appointmentTypeName: 'Service',
     slotStartAt: '2026-12-11T09:00:00.000Z',
+    requestedStartAt: null,
     status: 'REJECTED',
     reason: 'NO_CAPACITY',
     decidedAt: '2026-12-09T08:00:00.000Z',
@@ -563,6 +592,8 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     orderNumber: null,
     attached: false,
     decidedByName: 'Anna Berger',
+    retentionHold: false,
+    anonymized: false,
     ...patch,
   })
 
@@ -590,7 +621,21 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     mockList({ data: [] })
     mockMutations()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    bookingSwitch.on = true
+  })
+
+  it('AUT-3782: WHEN online booking is off THEN only the history shows and the Sperrvermerk still works', () => {
+    bookingSwitch.on = false
+    const { hold } = mockMutations()
+    mockHistory({ items: [done({ id: 'h-2' })] })
+    renderPage('/workshop/booking-requests')
+    expect(screen.queryByRole('tab', { name: copy.tabOpen })).toBeNull()
+    expect(onlineBookingApi.useBookingRequests).toHaveBeenLastCalledWith({ enabled: false })
+    fireEvent.click(screen.getByRole('button', { name: copy.holdAdd }))
+    expect(hold.mock.calls.map(([input]) => input)).toEqual([{ id: 'h-2', hold: true }])
+  })
 
   it('shows status, reason, decision date and the order link of done requests', () => {
     mockHistory({
@@ -612,6 +657,28 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
   })
 
+  it('AUT-3782: an anonymised row shows as anonymised without a hold button; others set and lift the Sperrvermerk', () => {
+    const { hold } = mockMutations()
+    mockHistory({
+      items: [
+        done({ anonymized: true, customerName: 'Anonymisiert', plate: '' }),
+        done({ id: 'h-2' }),
+        done({ id: 'h-3', retentionHold: true }),
+      ],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const [gone, open, held] = screen.getAllByTestId('booking-request-history-card') as HTMLElement[]
+    expect(within(gone!).getByText(copy.anonymized)).toBeTruthy()
+    expect(within(gone!).queryByRole('button')).toBeNull()
+    fireEvent.click(within(open!).getByRole('button', { name: copy.holdAdd }))
+    expect(within(held!).getByText(copy.holdBadge)).toBeTruthy()
+    fireEvent.click(within(held!).getByRole('button', { name: copy.holdLift }))
+    expect(hold.mock.calls.map(([input]) => input)).toEqual([
+      { id: 'h-2', hold: true },
+      { id: 'h-3', hold: false },
+    ])
+  })
+
   it('AUT-2713: an attached request shows the released wish slot and the order link, an accepted one keeps "Termin"', () => {
     mockHistory({
       items: [
@@ -626,6 +693,21 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(within(attached as HTMLElement).getByRole('link').getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(within(accepted as HTMLElement).getByText(copy.slot)).toBeTruthy()
     expect(within(accepted as HTMLElement).queryByText(copy.slotReleased)).toBeNull()
+  })
+
+  it('AUT-3791: names the requested slot only on a request that was booked with another time', () => {
+    mockHistory({
+      items: [
+        done({ id: 'h-5', status: 'ACCEPTED', reason: null, requestedStartAt: '2026-12-10T08:00:00.000Z' }),
+        done({ id: 'h-6', status: 'ACCEPTED', reason: null }),
+      ],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const [moved, kept] = screen.getAllByTestId('booking-request-history-card')
+    expect(within(moved as HTMLElement).getByText(copy.slotRequested)).toBeTruthy()
+    expect(moved?.textContent).toContain(formatDateTime('2026-12-10T08:00:00.000Z'))
+    expect(moved?.textContent).toContain(formatDateTime('2026-12-11T09:00:00.000Z'))
+    expect(within(kept as HTMLElement).queryByText(copy.slotRequested)).toBeNull()
   })
 
   it('shows who decided, or only the time for a lapsed hold (AUT-1892)', () => {

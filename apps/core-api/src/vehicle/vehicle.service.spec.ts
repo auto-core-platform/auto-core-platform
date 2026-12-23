@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
 import { VEHICLE_IDENTITY_RESET } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
+import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
@@ -32,7 +33,13 @@ describe('VehicleService', () => {
     vehicleMakeAlias: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
-    workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
+    workshopOrder: {
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+    };
+    salesOrder: { findMany: jest.Mock };
+    invoice: { count: jest.Mock };
     pickerlContactLog: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -56,7 +63,13 @@ describe('VehicleService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockImplementation(async ({ data }) => data),
       },
-      workshopOrder: { findFirst: jest.fn(), findMany: jest.fn() },
+      workshopOrder: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      invoice: { count: jest.fn().mockResolvedValue(0) },
       pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };
@@ -76,6 +89,14 @@ describe('VehicleService', () => {
         VehiclePersistenceService,
         VehicleWriteService,
         VehiclePickerlDueService,
+        {
+          provide: InvoiceReadScopeService,
+          useValue: {
+            siteWhere: jest
+              .fn()
+              .mockResolvedValue({ site_id: { in: ['site-1'] } }),
+          },
+        },
         {
           provide: CustomerConsentService,
           useValue: {
@@ -253,6 +274,7 @@ describe('VehicleService', () => {
       order_number: 'WO-57A-1',
       site_id: 'site-1',
       site: { name: 'Graz' },
+      scheduled_start_at: new Date('2027-01-08T08:00:00.000Z'),
       tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
     });
 
@@ -264,6 +286,7 @@ describe('VehicleService', () => {
       site_id: 'site-1',
       site_name: 'Graz',
       is_active_site: true,
+      scheduled_start_at: '2027-01-08T08:00:00.000Z',
       pickerl_task_id: 'task-1',
       pickerl_task_status: 'NOT_STARTED',
     });
@@ -289,6 +312,7 @@ describe('VehicleService', () => {
         order_number: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
         tasks: {
           where: { tenant_id: tenantId, title: '§57a Begutachtung' },
           orderBy: { createdAt: 'asc' },
@@ -336,6 +360,10 @@ describe('VehicleService', () => {
       parties: [],
       open_due_dates: [],
       open_notices: [],
+      open_sales_orders: [],
+      open_workshop_orders: [],
+      workshop_orders_meta: expect.objectContaining({ totalCount: 0 }),
+      invoices_meta: expect.objectContaining({ totalCount: 0 }),
       pickerl_due: expect.objectContaining({
         status: 'UNKNOWN',
         due_month: null,
@@ -467,11 +495,94 @@ describe('VehicleService', () => {
             where: { site_id: { in: ['site-1'] } },
           }),
           workshop_orders: expect.objectContaining({
-            where: { site_id: { in: ['site-1'] } },
+            where: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
           }),
         }),
       }),
     );
+  });
+
+  describe('vehicle detail history (AUT-3635)', () => {
+    const siteScoped = {
+      tenant_id: 'tenant-1',
+      vehicle_id: 'vehicle-1',
+      site_id: { in: ['site-1'] },
+    };
+    const oldOpenOrder = { id: 'wo-old', status: 'IN_PROGRESS' };
+
+    beforeEach(() => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: vehicleId,
+        customer: null,
+        sales: [],
+      });
+      prisma.workshopOrder.findMany.mockResolvedValue([oldOpenOrder]);
+      prisma.workshopOrder.count.mockResolvedValue(35);
+      prisma.invoice.count.mockResolvedValue(32);
+    });
+
+    it('loads every open order without a row limit, inside tenant and sites', async () => {
+      const result = await service.findOne(vehicleId);
+
+      expect(result.open_workshop_orders).toEqual([oldOpenOrder]);
+      const workshopArgs = prisma.workshopOrder.findMany.mock.calls[0][0];
+      expect(workshopArgs.where).toEqual({
+        ...siteScoped,
+        status: { notIn: ['INVOICED', 'CANCELLED'] },
+      });
+      expect(workshopArgs).not.toHaveProperty('take');
+      const salesArgs = prisma.salesOrder.findMany.mock.calls[0][0];
+      expect(salesArgs.where).toEqual({
+        ...siteScoped,
+        status: { notIn: ['INVOICED', 'CANCELLED'] },
+      });
+      expect(salesArgs).not.toHaveProperty('take');
+    });
+
+    it('names the totals and pages both histories', async () => {
+      const result = await service.findOne(vehicleId, { historyPage: 2 });
+
+      expect(result.workshop_orders_meta).toEqual({
+        page: 2,
+        pageSize: 20,
+        totalCount: 35,
+        pageCount: 2,
+        hasMore: false,
+      });
+      expect(result.invoices_meta.totalCount).toBe(32);
+      const { include } = prisma.vehicle.findFirst.mock.calls[0][0];
+      expect(include.workshop_orders).toMatchObject({ skip: 20, take: 20 });
+      expect(include.invoices).toMatchObject({
+        skip: 20,
+        take: 20,
+        where: { tenant_id: tenantId, site_id: { in: ['site-1'] } },
+      });
+      expect(prisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: siteScoped,
+      });
+      expect(prisma.invoice.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
+          site_id: { in: ['site-1'] },
+        },
+      });
+    });
+
+    it('returns empty lists and zero totals for a vehicle without history', async () => {
+      prisma.workshopOrder.findMany.mockResolvedValue([]);
+      prisma.workshopOrder.count.mockResolvedValue(0);
+      prisma.invoice.count.mockResolvedValue(0);
+
+      const result = await service.findOne(vehicleId);
+
+      expect(result.open_workshop_orders).toEqual([]);
+      expect(result.open_sales_orders).toEqual([]);
+      expect(result.invoices_meta).toMatchObject({
+        totalCount: 0,
+        hasMore: false,
+      });
+    });
   });
 
   it('throws NotFoundException when the tenant-scoped update affects no rows', async () => {
@@ -1048,7 +1159,7 @@ describe('VehicleService', () => {
         },
         skip: 10,
         take: 10,
-        orderBy: { make: 'asc' },
+        orderBy: [{ make: 'asc' }, { id: 'asc' }],
       });
     });
   });

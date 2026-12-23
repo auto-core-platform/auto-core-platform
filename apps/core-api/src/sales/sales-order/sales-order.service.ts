@@ -1,8 +1,3 @@
-import {
-  loadCatalogRevenueGroups,
-  loadDefaultRevenueGroups,
-  revenueGroupColumns,
-} from '../../finance/default-revenue-groups.helpers.js';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -19,13 +14,14 @@ import {
 } from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
-import { SalesOrderStatus, InvoiceStatus, Prisma } from '@prisma/client';
+import { AuditLogAction, SalesOrderStatus, Prisma } from '@prisma/client';
 import { FinanceService } from '../../finance/finance.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import {
   assertActiveTargetSiteMembership,
   assertPersistedSiteId,
+  lockSites,
   lockSitesAndAssertActive,
 } from '../../site/document-retarget.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../../vehicle/vehicle-identity.util.js';
@@ -35,9 +31,13 @@ import {
   assertVehicleBelongsToTenant,
 } from '../helpers/sales-tenant-validation.helpers.js';
 import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
-import { buildInvoiceDueDate } from '../helpers/invoice-line-items.helpers.js';
-import { ensureSalesOrderInvoiceable } from '../helpers/invoice-sales-order-transition.helpers.js';
-import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
+import {
+  assertNotInvoicedMeanwhile,
+  createDraftInvoiceFromOrder,
+  lockSalesOrderRow,
+  orderAlreadyHasInvoice,
+  orderHasNoItems,
+} from '../helpers/sales-order-invoice.helpers.js';
 import {
   findDefaultSalesOrders,
   findPaginatedSalesOrders,
@@ -56,25 +56,16 @@ import {
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
+  lockSalesOrderForUpdate,
+  writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
+import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
-
-function orderAlreadyHasInvoice(invoiceId?: string) {
-  return new BadRequestException({
-    code: 'SALES_ORDER_HAS_INVOICE',
-    message: 'Order already has an invoice',
-    ...(invoiceId ? { invoiceId } : {}),
-  });
-}
-
-function orderHasNoItems() {
-  return new UnprocessableEntityException({
-    code: 'SALES_ORDER_NO_ITEMS',
-    message: 'Order has no items',
-  });
-}
+import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
+import { AuditService } from '../../audit/audit.service.js';
+import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
 @Injectable()
 export class SalesOrderService {
@@ -86,19 +77,59 @@ export class SalesOrderService {
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
     @Inject(SalesPickService) private readonly salesPicks: SalesPickService,
+    @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
+
+  private assertCustomerMayOrder(
+    tenantId: string,
+    customerId: string,
+    dto: CreateSalesOrderDto | UpdateSalesOrderDto,
+    auditAction?: AuditLogAction,
+  ) {
+    return assertSalesOrderCustomerAllowed(
+      {
+        prisma: this.prisma,
+        tenantContext: this.tenantContext,
+        auditService: this.auditService,
+      },
+      tenantId,
+      customerId,
+      dto,
+      auditAction,
+    );
+  }
+
+  /** Moving an order to another customer is a new order for that customer. */
+  private assertCustomerChangeAllowed(
+    tenantId: string,
+    currentCustomerId: string,
+    dto: UpdateSalesOrderDto,
+  ) {
+    if (!dto.customer_id || dto.customer_id === currentCustomerId) {
+      return Promise.resolve(() => Promise.resolve());
+    }
+    return this.assertCustomerMayOrder(
+      tenantId,
+      dto.customer_id,
+      dto,
+      AuditLogAction.UPDATE,
+    );
+  }
 
   async create(createDto: CreateSalesOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    if (createDto.customer_id) {
-      await assertCustomerBelongsToTenant(
-        this.prisma,
-        createDto.customer_id,
-        tenantId,
-      );
-    }
+    await assertCustomerBelongsToTenant(
+      this.prisma,
+      createDto.customer_id,
+      tenantId,
+    );
+    const recordBlockOverride = await this.assertCustomerMayOrder(
+      tenantId,
+      createDto.customer_id,
+      createDto,
+    );
 
     if (createDto.vehicle_id) {
       await assertVehicleBelongsToTenant(
@@ -164,7 +195,7 @@ export class SalesOrderService {
         reason: 'NEW_INTERACTION',
       });
 
-      return tx.salesOrder.create({
+      const created = await tx.salesOrder.create({
         data: {
           tenant_id: tenantId,
           site_id: siteId,
@@ -184,6 +215,8 @@ export class SalesOrderService {
           vehicle: true,
         },
       });
+      await recordBlockOverride(tx, created.id);
+      return created;
     });
 
     // Lines in request order so clients can map ids back to rows.
@@ -290,6 +323,14 @@ export class SalesOrderService {
   ): Promise<boolean> {
     assertSalesOrderContentEditable(order, updateDto);
 
+    // Fails early, before line checks that would misread lines the other person removed.
+    await assertSalesOrderNotStale(
+      this.prisma,
+      tenantId,
+      order,
+      updateDto.expectedUpdatedAt,
+    );
+
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -347,6 +388,12 @@ export class SalesOrderService {
       updateDto,
     );
 
+    const recordBlockOverride = await this.assertCustomerChangeAllowed(
+      tenantId,
+      order.customer_id,
+      updateDto,
+    );
+
     const replacement = updateDto.items
       ? await prepareReplacementItems(
           this.prisma,
@@ -370,7 +417,6 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
-      total_amount: replacement?.totalAmount ?? order.total_amount,
     };
 
     if (isRetargeting) {
@@ -384,16 +430,40 @@ export class SalesOrderService {
     const statusChanging =
       nextStatus !== undefined && nextStatus !== order.status;
 
+    const pickScope =
+      replacement || isRetargeting
+        ? await this.salesPicks.findScope()
+        : undefined;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const siteIds = isRetargeting
+      ? [persistedSiteId, updateDto.siteId!]
+      : [persistedSiteId];
+    // A notes or line edit stays possible on an inactive site.
+    const lockOrderSites =
+      isRetargeting || statusChanging ? lockSitesAndAssertActive : lockSites;
+
     return this.prisma.$transaction(async (tx) => {
+      // Sites before the order row, the order invoice finalization takes them in. Every edit takes
+      // the site lock: it writes the order row more than once, and each later write re-checks the
+      // site key, so an edit holding only the row would deadlock against a holder of the site.
+      await lockOrderSites(tx, tenantId, siteIds);
+      // An invoice created meanwhile is reported as such, before the version check below.
+      await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
+      if (touchesSalesOrderContent(order, updateDto)) {
+        await assertNotInvoicedMeanwhile(tx, tenantId, id);
+      }
+      const current = await lockSalesOrderForUpdate(tx, {
+        id,
+        tenantId,
+        siteId: persistedSiteId,
+        authorizedSiteIds,
+        expectedUpdatedAt: updateDto.expectedUpdatedAt,
+      });
+      assertSalesOrderContentEditable(current, updateDto);
+
       if (isRetargeting) {
-        await lockSitesAndAssertActive(tx, tenantId, [
-          persistedSiteId,
-          updateDto.siteId!,
-        ]);
         // Picks sit on the old site's pick location, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id);
-      } else if (statusChanging) {
-        await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+        await this.salesPicks.releaseForOrder(tx, id, pickScope);
       }
 
       await persistSalesOrderUpdate(tx, {
@@ -404,8 +474,9 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
-        touchesContent: touchesSalesOrderContent(order, updateDto),
+        touchesContent: touchesSalesOrderContent(current, updateDto),
       });
+      await recordBlockOverride(tx, id);
 
       if (replacement) {
         await reconcileSalesOrderItems(tx, {
@@ -413,8 +484,9 @@ export class SalesOrderService {
           tenantId,
           items: replacement.items,
           releaseLines: (inner, reductions) =>
-            this.salesPicks.releaseForReductions(inner, reductions),
+            this.salesPicks.releaseForReductions(inner, reductions, pickScope),
         });
+        await writeSalesOrderTotalFromLines(tx, { id, tenantId });
       }
 
       const siteIdAfterWrite = isRetargeting
@@ -451,90 +523,26 @@ export class SalesOrderService {
       throw orderAlreadyHasInvoice(order.invoice.id);
     }
 
+    if (order.status === SalesOrderStatus.CANCELLED) {
+      throw orderIsCancelled();
+    }
+
     if (order.items.length === 0) {
       throw orderHasNoItems();
     }
 
-    // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
-    const [defaultGroups, catalogGroups] = await Promise.all([
-      loadDefaultRevenueGroups(this.prisma, tenantId),
-      loadCatalogRevenueGroups(
-        this.prisma,
-        tenantId,
-        order.items.map((item) => item.catalog_item_id),
-      ),
-    ]);
-
-    // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
-    const invoiceItemsData = order.items.map((item, index) => ({
-      tenant_id: tenantId,
-      catalog_item_id: item.catalog_item_id,
-      description: item.description,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      tax_rate: item.tax_rate,
-      line_discount_type: item.line_discount_type,
-      line_discount_value: item.line_discount_value,
-      // Invoice lines keep the list value; the discount is carried in the line discount fields.
-      line_total: item.quantity.mul(item.unit_price),
-      ...revenueGroupColumns(
-        (item.catalog_item_id
-          ? catalogGroups.get(item.catalog_item_id)
-          : undefined) ?? defaultGroups.manual,
-      ),
-      position: index, // display order; legacy rows all carry position 0
-    }));
-
-    const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
-      order.items.map((item) => ({
-        id: item.id,
-        quantity: item.quantity,
-        unitPrice: item.unit_price,
-        taxRate: item.tax_rate,
-        lineDiscountType: item.line_discount_type,
-        lineDiscountValue: item.line_discount_value,
-      })),
+    const siteId = assertPersistedSiteId(
+      order.site_id,
+      'Sales order site ownership is required',
     );
-
-    // 2. Create Invoice in Transaction
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const orderSiteId = assertPersistedSiteId(
-          order.site_id,
-          'Sales order site ownership is required',
-        );
-        const site = await tx.site.findFirst({
-          where: { id: orderSiteId, tenant_id: tenantId },
-          select: { id: true, legal_entity_id: true },
-        });
-        if (!site) {
-          throw new NotFoundException('Sales order site not found');
-        }
-
-        await ensureSalesOrderInvoiceable(tx, tenantId, orderSiteId, order.id);
-
-        const invoice = await tx.invoice.create({
-          data: {
-            tenant_id: tenantId,
-            customer_id: order.customer_id,
-            vehicle_id: order.vehicle_id,
-            sales_order_id: order.id,
-            site_id: site.id,
-            legal_entity_id: site.legal_entity_id,
-            currency: 'EUR',
-            status: InvoiceStatus.DRAFT,
-            due_date: buildInvoiceDueDate(),
-            total_net: totalNet,
-            total_tax: totalTax,
-            total_gross: totalGross,
-            items: {
-              create: invoiceItemsData,
-            },
-          },
-        });
-
-        return invoice;
-      });
+      return await this.prisma.$transaction((tx) =>
+        createDraftInvoiceFromOrder(tx, {
+          tenantId,
+          siteId,
+          orderId: order.id,
+        }),
+      );
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -588,6 +596,58 @@ export class SalesOrderService {
     });
 
     return { id };
+  }
+
+  /**
+   * Ends an order that has no invoice: picked parts go back to their bins, the lines stay readable and the
+   * reason is kept.
+   */
+  async cancel(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const where = {
+      id,
+      tenant_id: tenantId,
+      site_id: { in: authorizedSiteIds },
+    };
+    const found = await this.prisma.salesOrder.findFirst({
+      where,
+      select: { site_id: true },
+    });
+    if (!found) throw new NotFoundException(`Sales Order ${id} not found`);
+    const siteId = assertPersistedSiteId(
+      found.site_id,
+      'Sales order site ownership is required',
+    );
+    const pickScope = await this.salesPicks.findScope();
+
+    await this.prisma.$transaction(async (tx) => {
+      // Sites before the order row, the order invoice creation and finalization take them in.
+      await lockSites(tx, tenantId, [siteId]);
+      await lockSalesOrderRow(tx, tenantId, [siteId], id);
+      const order = await tx.salesOrder.findFirst({
+        where,
+        select: { status: true, invoice: { select: { id: true } } },
+      });
+      if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
+      if (order.status === SalesOrderStatus.CANCELLED) {
+        throw orderIsCancelled();
+      }
+      if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
+        throw orderAlreadyHasInvoice(order.invoice?.id);
+      }
+      await this.salesPicks.releaseForOrder(tx, id, pickScope);
+      await tx.salesOrder.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          status: SalesOrderStatus.CANCELLED,
+          cancel_reason: reason,
+          cancelled_at: new Date(),
+        },
+      });
+    });
+
+    return this.findOne(id);
   }
 
   /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */

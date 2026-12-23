@@ -458,6 +458,12 @@ describe('Workshop settings and holidays (e2e)', () => {
       .expect(403);
 
     await request(app.getHttpServer())
+      .patch('/api/workshop/holidays/11111111-1111-4111-8111-111111111111')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ name: 'Blocked' })
+      .expect(403);
+
+    await request(app.getHttpServer())
       .delete('/api/workshop/holidays/11111111-1111-4111-8111-111111111111')
       .set('Authorization', `Bearer ${salesToken}`)
       .expect(403);

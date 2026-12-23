@@ -3,6 +3,13 @@
     "description": "Agent supervision active: proposed agent actions require supervisor approval before execution. “Human Only” actions must be performed manually.",
     "infoAria": "Show supervision mode note"
   },
+  "summary": {
+    "waiting_one": "{{count}} entry awaits a decision",
+    "waiting_other": "{{count}} entries await a decision",
+    "none": "No open entries",
+    "expiresToday_one": "{{count}} expires today",
+    "expiresToday_other": "{{count}} expire today"
+  },
   "header": {
     "title": "Agent Supervision"
   },
@@ -35,7 +42,14 @@
       "AGENT_PROPOSAL_ORDER_INVOICED": "Order already invoiced – add the line as a supplement",
       "AGENT_PROPOSAL_ORDER_CANCELLED": "Order is cancelled – reject the proposal",
       "AGENT_PROPOSAL_ORDER_LOCKED": "Stock prep completed – reject the proposal",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Task or order is gone – reject the proposal",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Customer data changed – request a new proposal",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Data changed – request a new proposal",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "Email or VAT ID taken – edit the existing customer",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Vehicle already exists – use the existing one",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Action cannot run – do it manually",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Invalid data – enter it manually",
+      "unknown": "Unknown reason – check manually (ref. {{ref}})"
     },
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
@@ -68,7 +82,18 @@
     "approving": "Approving...",
     "reject": "Reject",
     "rejecting": "Rejecting...",
-    "doManually": "Do this manually",
+    "complete": "Mark as done",
+    "completeProposalAction": "Mark proposal as done",
+    "completeSuccess": "Marked as done",
+    "completeError": "Could not mark as done",
+    "completedBy": "Done manually by {{name}} on {{date}}",
+    "manualTarget": {
+      "invoice": "Open invoice",
+      "order": "Open order",
+      "salesOrder": "Open sales order",
+      "vehicle": "Open vehicle",
+      "customer": "Open customer"
+    },
     "humanOnlyNotice": "This action is classified as “Human Only” and cannot be executed automatically. Please perform this action manually in the system.",
     "emptyState": "No proposals waiting",
     "emptyStateDesc": "New agent proposals will appear here when submitted for approval.",
@@ -78,12 +103,21 @@
     "triageLoadError": "Could not load the supervision inbox. Retry or check your site access.",
     "proposalsLoadError": "Could not load pending proposal details. Other inbox items are still shown below.",
     "triagePageLoadError": "Could not load the next page of the supervision inbox.",
+    "impact": {
+      "sent": "Estimate {{estimate}} awaits customer · new {{next}} ({{delta}})",
+      "approved": "Estimate {{estimate}} approved · new {{next}} ({{delta}})",
+      "overThreshold": "Overrun: inform customer",
+      "duplicate": "Same line already on the order",
+      "newVersion": "Create new estimate version",
+      "notify": "Inform customer",
+      "followUp": "{{order}}: update estimate"
+    },
     "openRecord": "Open record",
     "opensInNewTab": "opens in new tab",
     "dueAt": "Due",
     "triageReason": {
-      "LOANER_RETURN_OVERDUE": "Loaner return overdue",
-      "LOANER_NOT_PICKED_UP": "Loaner not picked up",
+      "LOANER_RETURN_OVERDUE": "Return overdue",
+      "LOANER_NOT_PICKED_UP": "Not picked up",
       "WORKSHOP_TASK_WAITING_CUSTOMER": "Work blocked — waiting on customer",
       "ESTIMATE_AWAITING_CUSTOMER_RESPONSE": "Estimate (KVA) awaiting customer answer",
       "CUSTOMER_ESTIMATE_APPROVED": "Customer approved the estimate (KVA)",
@@ -105,7 +139,9 @@
       "approvedBy": "Already approved by {{name}}",
       "reasonSuffix": " – Reason: {{reason}}",
       "expired": "Expired on {{date}}",
-      "failed": "Execution failed"
+      "failed": "Execution failed",
+      "completed": "Already done manually",
+      "completedBy": "Already done manually by {{name}}"
     },
     "targetUnknown": "Record",
     "actionType": "Action type",
@@ -175,12 +211,42 @@
       "noticeText": "Text",
       "percent": "Discount",
       "reason": "Reason",
-      "becomes": "becomes"
+      "becomes": "becomes",
+      "customer": "Customer",
+      "plate": "Plate",
+      "order": "Order",
+      "loaner": "Loaner",
+      "none": "–",
+      "site": "Site"
+    },
+    "openReservation": "Open reservation",
+    "openReturn": "Open return",
+    "age": {
+      "overdue_one": "1 day overdue",
+      "overdue_other": "{{count}} days overdue",
+      "overdueToday": "overdue since today",
+      "notPickedUp_one": "pickup was 1 day ago",
+      "notPickedUp_other": "pickup was {{count}} days ago",
+      "notPickedUpToday": "pickup was today"
+    },
+    "seen": {
+      "action": "Mark hint as seen",
+      "button": "Seen",
+      "buttonFor": "Seen: {{hint}}",
+      "failed": "Could not mark the hint as seen."
+    },
+    "warning": {
+      "title": "Warning",
+      "approveAnyway": "Apply anyway",
+      "confirmTitle": "Apply despite warning?",
+      "cancel": "Cancel",
+      "skipped_one": "Skipped with warning – check individually:",
+      "skipped_other": "{{count}} skipped with warning – check individually:"
     }
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
-    "description": "Are you sure you want to reject this proposed action? The agent will not execute this payload.",
+    "description": "The agent will not run this proposal.",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "e.g. Price too low, customer already notified, manual inspection needed...",
     "cancel": "Cancel",
@@ -193,14 +259,17 @@
       "tierLabel": "Tier",
       "allTiers": "All tiers",
       "agentPlaceholder": "Filter by agent name...",
-      "actionOrTracePlaceholder": "Filter by action or trace ID...",
+      "actionOrTracePlaceholder": "Filter by trace ID...",
       "startDateLabel": "From",
-      "endDateLabel": "To"
+      "endDateLabel": "To",
+      "actionLabel": "Action",
+      "allActions": "All actions"
     },
     "columns": {
       "time": "Time",
       "agent": "Agent",
       "action": "Action",
+      "subject": "Record",
       "tier": "Tier",
       "status": "Status",
       "approver": "Decided by",
@@ -246,17 +315,18 @@
     "infoAria": "Show shadow mode note"
   },
   "traceDialog": {
-    "title": "Trace Audit & Correlation",
-    "description": "Review all actions and ADR-0015 audit log entries correlated with trace ID:",
-    "actionHistory": "Action Log Entries",
-    "correlatedAudit": "Correlated System Audit Logs (ADR-0015)",
-    "noAudit": "No correlated ADR-0015 audit records found for this trace.",
+    "title": "Activity details",
+    "description": "All actions and changes of this activity.",
+    "actionHistory": "Action history",
+    "correlatedAudit": "Change history",
+    "noAudit": "No changes recorded.",
     "close": "Close",
     "agentLabel": "Agent",
     "onBehalfOf": "On behalf of",
     "time": "Time",
     "user": "User",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Record"
   },
   "common": {
     "unknownUser": "Unknown user",
@@ -304,7 +374,15 @@
       "national_code": "National code"
     },
     "warnings": {
-      "mileage_decrease": "Mileage decreased compared to current recorded value"
+      "mileage_decrease": "Mileage decreased compared to current recorded value",
+      "vin_check": "VIN check digit does not match",
+      "duplicate_plate": "Another vehicle has the same plate",
+      "duplicate_owner_model": "Holder already has a matching vehicle",
+      "owner_gone": "Holder no longer exists – saved without",
+      "address_incomplete": "Address incomplete – needed for orders",
+      "duplicate_customer": "Possible duplicate: {{names}}",
+      "duplicate_customer_unnamed": "Possible duplicate customer",
+      "other": "Further warning – check details"
     }
   },
   "actionTypes": {

@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 import { Input } from '@/components/ui/input'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
@@ -146,8 +147,9 @@ export function WorkshopHolidayDialog({
     const save = async () => {
       try {
         if (isEditing && holiday) {
-          await updateMutation.mutateAsync({ id: holiday.id, payload })
+          const updated = await updateMutation.mutateAsync({ id: holiday.id, payload })
           toast.success(t('workshopHours.holidayDialog.toast.updated'))
+          toastLeaveRecalc(t, updated.leaveRecalc)
         } else {
           const created = await createMutation.mutateAsync(payload)
           toast.success(t('workshopHours.holidayDialog.toast.created'))
@@ -186,7 +188,7 @@ export function WorkshopHolidayDialog({
           <DialogTitle>{isEditing ? t('workshopHours.holidayDialog.editTitle') : t('workshopHours.holidayDialog.createTitle')}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className='space-y-4'>
+        <form onSubmit={guardDateTextSubmit(handleSubmit)} noValidate className='space-y-4'>
           <div className='space-y-2'>
             <Label htmlFor='holiday-name' className={REQUIRED_LABEL_CLASS}>{t('workshopHours.holidayDialog.name')}</Label>
             <Input

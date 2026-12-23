@@ -8,7 +8,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopHolidaySource } from '@prisma/client';
-import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
+import {
+  NO_HOLIDAY_CHANGE,
+  WorkshopHolidayChangeHooks,
+  addHolidayChanges,
+} from './workshop-holiday-change-hooks.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { isCalendarDateString } from '../common/validation/calendar-date.js';
@@ -37,6 +41,11 @@ export const WORKSHOP_HOLIDAY_DATE_TAKEN_CODE = 'WORKSHOP_HOLIDAY_DATE_TAKEN';
 const HOLIDAY_RANGE_INVALID_CODE = 'HOLIDAY_RANGE_INVALID';
 const HOLIDAY_RANGE_TOO_LARGE_CODE = 'HOLIDAY_RANGE_TOO_LARGE';
 const HOLIDAY_RANGE_MAX_YEARS = 10;
+
+type HolidayCalendarFields = Pick<
+  WorkshopHoliday,
+  'observed_on' | 'repeats_annually' | 'is_closed'
+>;
 
 type HolidayCollisionRow = {
   id: string;
@@ -256,7 +265,7 @@ export class WorkshopHolidayService {
   async updateHoliday(
     id: string,
     dto: UpdateWorkshopHolidayDto,
-  ): Promise<WorkshopHolidayDto> {
+  ): Promise<CreateWorkshopHolidayResponseDto> {
     this.assertTenantAdminAccess();
     const [tenantId, siteId] = await this.getActiveScope();
     const existing = await this.prisma.workshopHoliday.findFirst({
@@ -301,7 +310,13 @@ export class WorkshopHolidayService {
       },
     });
 
-    return this.toDto(updated);
+    const leaveRecalc = await this.recalcEditedHoliday(existing, {
+      observed_on: observedOn,
+      repeats_annually: repeatsAnnually,
+      is_closed: isClosed,
+    });
+
+    return { ...this.toDto(updated), leaveRecalc };
   }
 
   async deleteHoliday(id: string): Promise<HolidayLeaveRecalcDto> {
@@ -433,6 +448,36 @@ export class WorkshopHolidayService {
     }
     const day = formatUtcDateOnly(observedOn);
     return this.changeHooks.notify(day, day);
+  }
+
+  /**
+   * An edit counts as removing the old entry and adding the new one (AUT-3434).
+   * Name and opening times do not change what vacation is charged.
+   */
+  private async recalcEditedHoliday(
+    before: HolidayCalendarFields,
+    after: HolidayCalendarFields,
+  ): Promise<HolidayLeaveRecalcDto> {
+    const sameDay =
+      formatUtcDateOnly(before.observed_on) ===
+      formatUtcDateOnly(after.observed_on);
+    const sameRepeat = before.repeats_annually === after.repeats_annually;
+    if (sameDay && sameRepeat && before.is_closed === after.is_closed) {
+      return { ...NO_HOLIDAY_CHANGE };
+    }
+    const removed = await this.recalcLeaves(
+      before.observed_on,
+      before.repeats_annually,
+    );
+    // Two yearly entries cover the same range, whatever their day.
+    if (sameRepeat && (after.repeats_annually || sameDay)) {
+      return removed;
+    }
+    const added = await this.recalcLeaves(
+      after.observed_on,
+      after.repeats_annually,
+    );
+    return addHolidayChanges(removed, added);
   }
 
   private async assertNoCollision(

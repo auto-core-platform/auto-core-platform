@@ -108,11 +108,17 @@ async function addSites(
 
 /**
  * Makes `siteIds` the user's complete set of site memberships in the tenant: missing ones are created
- * (inactive ones reactivated), the others are removed. All writes use the caller's transaction.
+ * (inactive ones reactivated), the others are removed. All writes use the caller's transaction, so a
+ * throwing `beforeRemove` rolls them back.
  */
 export async function replaceMemberSites(
   db: SiteAssignmentDb,
-  input: { tenantId: string; userId: string; siteIds: readonly string[] },
+  input: {
+    tenantId: string;
+    userId: string;
+    siteIds: readonly string[];
+    beforeRemove: (removedSiteIds: string[]) => Promise<void>;
+  },
 ): Promise<SiteAssignmentResult> {
   const scope = { tenantId: input.tenantId, userId: input.userId };
   const wanted = uniqueIds(input.siteIds);
@@ -125,6 +131,7 @@ export async function replaceMemberSites(
   const remove = current
     .map((row) => row.site_id)
     .filter((siteId) => !wanted.includes(siteId));
+  await input.beforeRemove(remove);
   await applySiteChanges(db, scope, { create: [], reactivate: [], remove });
 
   return {

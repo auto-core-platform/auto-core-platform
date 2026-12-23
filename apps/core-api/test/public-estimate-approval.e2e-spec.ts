@@ -18,6 +18,7 @@ import {
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { ThrottlerStorageService } from './support/throttler.shim.js';
 import { DOMAIN_EVENT_TYPES } from '../src/domain-event-store/domain-event.constants.js';
 import { WORKSHOP_ESTIMATE_DECIDED_INTERNAL_NOTICE_CONSUMER } from '../src/domain-event-consumer/domain-event-consumer.constants.js';
 import { WorkshopEstimateDecidedConsumerService } from '../src/workshop/workshop-estimate-decided-consumer.service.js';
@@ -430,7 +431,24 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         entity_id: notices[0].id,
       }),
     );
-    void orderId;
+
+    // AUT-2796: marking the hint as seen hides it over HTTP.
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'INTAKE' },
+    });
+    await api()
+      .post('/api/agent-supervision/triage/seen')
+      .set(adminAuth())
+      .send({ kind: 'CUSTOMER_DECISION', entity_id: notices[0].id })
+      .expect(204);
+    const triageAfterSeen = await api()
+      .get('/api/agent-supervision/triage')
+      .set(adminAuth())
+      .expect(200);
+    expect(triageAfterSeen.body.data).not.toContainEqual(
+      expect.objectContaining({ entity_id: notices[0].id }),
+    );
   });
 
   it('declines without confirmations and records the decision', async () => {
@@ -629,5 +647,183 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       .expect(302);
     expect(generateSignedReadUrlMock).toHaveBeenCalledTimes(1);
   });
-});
 
+  describe('closed orders (AUT-3873)', () => {
+    // The public route allows 120 requests a minute per IP, and this whole file runs within one.
+    beforeAll(() => {
+      app.get(ThrottlerStorageService).reset();
+    });
+
+    const cancelOrder = (orderId: string) =>
+      api().post(`/api/workshop/orders/${orderId}/cancel`).set(adminAuth());
+
+    const invoiceOrder = (orderId: string) =>
+      prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { status: 'INVOICED' },
+      });
+
+    async function advisorApprove(versionId: string) {
+      const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { id: versionId },
+        select: { total_gross: true },
+      });
+      return api()
+        .post(`/api/workshop/estimates/${versionId}/approve-advisor`)
+        .set(adminAuth())
+        .send({
+          decision: 'APPROVED',
+          channel: 'PHONE',
+          amount_quoted_gross: version.total_gross!.toFixed(2),
+          note: 'Telefonisch bestätigt, Kunde möchte Termin am Freitag.',
+        });
+    }
+
+    async function statuses(orderId: string, versionId: string) {
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { id: versionId },
+      });
+      return { order: order.status, version: version.status };
+    }
+
+    async function expectLinkClosed(rawToken: string) {
+      const read = await publicRead(rawToken).expect(410);
+      expect(read.body.code).toBe('ESTIMATE_ORDER_CLOSED');
+      const decide = await publicDecide(rawToken, APPROVE).expect(410);
+      expect(decide.body.code).toBe('ESTIMATE_ORDER_CLOSED');
+    }
+
+    it('WHEN the order is cancelled THEN the sent version expires, the link refuses and the advisor cannot decide', async () => {
+      const { orderId, versionId, rawToken } = await estimateSentByEmail();
+
+      await cancelOrder(orderId).expect(200);
+
+      expect(await statuses(orderId, versionId)).toEqual({
+        order: 'CANCELLED',
+        version: 'EXPIRED',
+      });
+      await expectLinkClosed(rawToken);
+      const advisor = await advisorApprove(versionId);
+      expect(advisor.status).toBe(409);
+      expect(advisor.body.code).toBe('ESTIMATE_ORDER_CLOSED');
+      expect(
+        await prisma.workshopEstimateApproval.count({
+          where: { workshop_estimate_version_id: versionId },
+        }),
+      ).toBe(0);
+    });
+
+    it('WHEN the order is invoiced THEN the link and the advisor decision refuse', async () => {
+      const { orderId, versionId, rawToken } = await estimateSentByEmail();
+
+      await invoiceOrder(orderId);
+
+      await expectLinkClosed(rawToken);
+      const advisor = await advisorApprove(versionId);
+      expect(advisor.status).toBe(409);
+      expect(advisor.body.code).toBe('ESTIMATE_ORDER_CLOSED');
+      expect((await statuses(orderId, versionId)).version).toBe('SENT');
+    });
+
+    it.each(['CANCELLED', 'INVOICED'] as const)(
+      'WHEN a decided version belongs to a %s order THEN its link stays readable',
+      async (closedAs) => {
+        const { orderId, rawToken } = await estimateSentByEmail();
+        await publicDecide(rawToken, APPROVE).expect(200);
+
+        if (closedAs === 'CANCELLED') await cancelOrder(orderId).expect(200);
+        else await invoiceOrder(orderId);
+
+        const read = await publicRead(rawToken).expect(200);
+        expect(read.body.decision).toMatchObject({ decision: 'APPROVED' });
+      },
+    );
+
+    it('WHEN the order is open again THEN a new version can be sent and decided', async () => {
+      const { orderId, rawToken } = await estimateSentByEmail();
+      await cancelOrder(orderId).expect(200);
+      // No route reopens a cancelled order; the status is set directly.
+      await prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { status: 'INTAKE' },
+      });
+
+      const revised = await api()
+        .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
+        .set(adminAuth())
+        .expect(201);
+      const newToken = await sendWithEmail(revised.body.id as string);
+
+      await publicDecide(newToken, APPROVE).expect(200);
+      await publicDecide(rawToken, APPROVE).expect(410);
+    });
+
+    async function waitForLockWaiters(count: number) {
+      for (let attempt = 0; attempt < 200; attempt += 1) {
+        const [row] = await basePrisma.$queryRaw<Array<{ n: bigint }>>`
+          SELECT count(*) AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (Number(row.n) >= count) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`expected ${count} requests to wait for the order lock`);
+    }
+
+    /** Holds the order row, queues both requests behind it in the given order, then lets them run. */
+    async function raceOnOrderLock(
+      orderId: string,
+      first: () => request.Test,
+      second: () => request.Test,
+    ) {
+      const pending: Array<Promise<request.Response>> = [];
+      await basePrisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM workshop_orders WHERE id = ${orderId} FOR UPDATE`;
+          pending.push(first().then((res) => res));
+          await waitForLockWaiters(1);
+          pending.push(second().then((res) => res));
+          await waitForLockWaiters(2);
+        },
+        { timeout: 30_000 },
+      );
+      return Promise.all(pending);
+    }
+
+    it('WHEN cancel and accept run at once and cancel is first THEN the accept is refused', async () => {
+      const { orderId, versionId, rawToken } = await estimateSentByEmail();
+
+      const [cancelled, accepted] = await raceOnOrderLock(
+        orderId,
+        () => cancelOrder(orderId),
+        () => publicDecide(rawToken, APPROVE),
+      );
+
+      expect(cancelled.status).toBe(200);
+      expect(accepted.status).toBe(410);
+      expect(await statuses(orderId, versionId)).toEqual({
+        order: 'CANCELLED',
+        version: 'EXPIRED',
+      });
+    });
+
+    it('WHEN cancel and accept run at once and accept is first THEN the cancel is refused', async () => {
+      const { orderId, versionId, rawToken } = await estimateSentByEmail();
+
+      const [accepted, cancelled] = await raceOnOrderLock(
+        orderId,
+        () => publicDecide(rawToken, APPROVE),
+        () => cancelOrder(orderId),
+      );
+
+      expect(accepted.status).toBe(200);
+      expect(cancelled.status).toBe(409);
+      expect(await statuses(orderId, versionId)).toEqual({
+        order: 'INTAKE',
+        version: 'APPROVED',
+      });
+    });
+  });
+});

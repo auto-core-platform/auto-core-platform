@@ -6,6 +6,7 @@ import {
   normalizeVin,
 } from './vin.validation.js';
 import { readMappedFirstRegistrationDate } from './import-first-registration-date.util.js';
+import { parseVehicleMileage } from './number-parse.util.js';
 import { formatPlateOrNull } from '../vehicle/vehicle-plate.util.js';
 import type { CustomFieldsDryRunContext } from './customer-import.logic.js';
 import { extractDryRunCustomFields } from './import-custom-fields.util.js';
@@ -30,12 +31,24 @@ function parseYear(raw: string): number | null {
   return parsed;
 }
 
-function parseMileage(raw: string): number | null {
-  if (!raw.trim()) {
+function readMappedMileage(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  issues: ImportRowIssue[],
+): number | null {
+  const raw = cellValue(record, mapping, 'mileage');
+  if (!raw) {
     return null;
   }
-  const parsed = Number.parseInt(raw.replace(/\s+/g, ''), 10);
-  return Number.isFinite(parsed) ? parsed : null;
+  const mileage = parseVehicleMileage(raw);
+  if (mileage === null) {
+    issues.push({
+      code: 'IMPORT_MILEAGE_INVALID',
+      message: 'mileage must be a whole number of kilometers from 0 to 5000000',
+      field: 'mileage',
+    });
+  }
+  return mileage;
 }
 
 export function normalizeVehicleRow(
@@ -125,6 +138,8 @@ export function normalizeVehicleRow(
     warnings,
   );
 
+  const mileage = readMappedMileage(record, mapping, issues);
+
   const customFields = extractDryRunCustomFields(
     record,
     customFieldsContext,
@@ -143,7 +158,7 @@ export function normalizeVehicleRow(
       make,
       model,
       year: year!,
-      mileage: parseMileage(cellValue(record, mapping, 'mileage')),
+      mileage,
       color: cellValue(record, mapping, 'color') || null,
       owner_customer_external_id: ownerExternalId,
       owner_external_id_provided: ownerExternalIdRaw.length > 0,

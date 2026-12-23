@@ -77,6 +77,7 @@ export const ONLINE_BOOKING_THROTTLER_OPTIONS: ThrottlerOptions = {
 
 /** Public booking request errors (ADR-0041 §4, §8). All are client-safe and carry no tenant data. */
 export const ONLINE_BOOKING_SLOT_TAKEN_CODE = 'ONLINE_BOOKING_SLOT_TAKEN';
+export const ONLINE_BOOKING_DAY_FULL_CODE = 'ONLINE_BOOKING_DAY_FULL';
 export const ONLINE_BOOKING_CONTACT_WORKSHOP_CODE =
   'ONLINE_BOOKING_CONTACT_WORKSHOP';
 /** Staff decision on a held request (AUT-1153). */
@@ -105,6 +106,19 @@ export const ONLINE_BOOKING_REQUEST_EXPIRY_JOB =
 export const ONLINE_BOOKING_REQUEST_EXPIRY_BATCH = 200;
 export const ONLINE_BOOKING_REQUEST_REALTIME_TYPE = 'WORKSHOP_BOOKING_REQUEST';
 
+/**
+ * AUT-3782, ADR-0041 §9.3: the only place the retention periods are set. The daily job and the privacy notice on the
+ * booking page both read it.
+ */
+export const ONLINE_BOOKING_RETENTION = {
+  /** A request whose e-mail was never confirmed is deleted this many days after it expired. */
+  unverifiedDays: 7,
+  /** A decided or expired request is anonymised this many days after the decision. */
+  decidedDays: 90,
+} as const;
+export const ONLINE_BOOKING_RETENTION_JOB = 'online-booking-request-retention';
+export const ONLINE_BOOKING_RETENTION_BATCH = 200;
+
 export const ONLINE_BOOKING_REQUEST_GONE_CODE = 'ONLINE_BOOKING_REQUEST_GONE';
 export const ONLINE_BOOKING_OTP_INVALID_CODE = 'ONLINE_BOOKING_OTP_INVALID';
 export const ONLINE_BOOKING_OTP_EXPIRED_CODE = 'ONLINE_BOOKING_OTP_EXPIRED';
@@ -122,6 +136,12 @@ export const PENDING_REQUEST_TTL_MS = 15 * 60_000;
 /** ADR-0041 §4.2: the code is valid 10 minutes and may be tried 5 times per request. */
 export const OTP_VALIDITY_MS = 10 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
+/** ADR-0041 §4.1: code mails per normalised email address, platform-wide. */
+export const OTP_MAILS_PER_RECIPIENT_PER_HOUR = 5;
+export const OTP_MAILS_PER_RECIPIENT_PER_DAY = 10;
+/** ADR-0041 §4.1: unverified requests per site (storage bound). Staff are warned before it is full. */
+export const MAX_PENDING_REQUESTS_PER_SITE = 1000;
+export const PENDING_REQUESTS_WARNING_THRESHOLD = 500;
 /** AUT-2331: a new code at most once per 60 s and 3 times per request. */
 export const OTP_RESEND_MIN_INTERVAL_MS = 60_000;
 export const OTP_MAX_RESENDS = 3;

@@ -11,15 +11,15 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
 import {
-  awToHours,
   loadTenantAwMinutes,
   resolveAwMinutes,
 } from '../labor/labor-aw-hours.js';
 import {
   buildMakeBrandWhere,
   loadFitmentsByOperation,
-  pickFitmentStandardAw,
+  pickLaborTime,
 } from '../labor/labor-resolve.helpers.js';
+import { withStandardHours } from '../labor/labor-time-hours.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -129,27 +129,27 @@ export class CatalogService {
     );
     const labor = laborOperations
       .map((operation) => {
-        const fitmentAw = pickFitmentStandardAw(
-          fitmentsByOperation.get(operation.id) ?? [],
-          vehicle,
+        const time = withStandardHours(
+          pickLaborTime(
+            operation.standard_aw,
+            fitmentsByOperation.get(operation.id) ?? [],
+            vehicle,
+          ),
+          awMinutes,
         );
-        const standardAw = fitmentAw ?? Number(operation.standard_aw);
         return {
           id: operation.id,
           code: operation.code,
           description: operation.description,
-          standardAw,
-          standardHours: awToHours(standardAw, awMinutes).toNumber(),
+          ...time,
           hourlyRate: Number(operation.hourly_rate),
           categoryName: operation.category?.name ?? null,
-          timeSource:
-            fitmentAw !== null ? ('FITMENT' as const) : ('OPERATION' as const),
         };
       })
       .sort(
         (a, b) =>
-          Number(b.timeSource === 'FITMENT') -
-          Number(a.timeSource === 'FITMENT'),
+          Number(b.timeSource !== 'OPERATION') -
+          Number(a.timeSource !== 'OPERATION'),
       );
 
     return {
@@ -328,7 +328,11 @@ export class CatalogService {
                 tenant_id: tenantId,
                 site_id: siteId,
                 type: {
-                  notIn: [LocationType.staging_tote, LocationType.in_transit],
+                  notIn: [
+                    LocationType.staging_tote,
+                    LocationType.in_transit,
+                    LocationType.blocked,
+                  ],
                 },
               },
             },

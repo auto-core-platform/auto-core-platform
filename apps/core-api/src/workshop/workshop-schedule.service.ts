@@ -5,7 +5,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { EmployeeRole, WorkshopOrderStatus, type Prisma } from '@prisma/client';
+import {
+  EmployeeRole,
+  WorkshopOrderStatus,
+  WorkshopTaskStatus,
+  type Prisma,
+} from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
@@ -23,6 +28,12 @@ import {
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
   WORKSHOP_BAY_OCCUPIED_CODE,
 } from './workshop-booking-holds.js';
+import {
+  holdBayFromForCarsOnFloor,
+  nextBookedStart,
+  unscheduledBayRange,
+} from './workshop-board-bay-range.js';
+import { plannedLaborHoursOf } from './workshop-capacity.helpers.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import {
@@ -211,9 +222,24 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
       'SCHEDULED orders require bayId, scheduledStartAt, and scheduledEndAt',
     );
   }
+  return {
+    bayId: dto.bayId,
+    ...parseAppointmentSlot(
+      dto.scheduledStartAt,
+      dto.scheduledEndAt,
+      dto.allowPastStart,
+    ),
+  };
+}
 
-  const start = parseScheduleInstant(dto.scheduledStartAt);
-  const end = parseScheduleInstant(dto.scheduledEndAt);
+/** Start and end of an appointment: parsable, ordered, plausible and (unless allowed) not in the past. */
+export function parseAppointmentSlot(
+  startRaw: string,
+  endRaw: string,
+  allowPastStart?: boolean,
+): { start: Date; end: Date } {
+  const start = parseScheduleInstant(startRaw);
+  const end = parseScheduleInstant(endRaw);
   // An unparsable value is reported on its own field; only a real end <= start is an order error (AUT-2477).
   for (const [field, value] of [
     ['scheduledStartAt', start],
@@ -235,8 +261,8 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
   }
 
   assertScheduleWindowPlausible(start, end);
-  assertStartNotInPast(start, dto.allowPastStart);
-  return { bayId: dto.bayId, start, end };
+  assertStartNotInPast(start, allowPastStart);
+  return { start, end };
 }
 
 function assertScheduleChangeAllowed(
@@ -349,14 +375,15 @@ export class WorkshopScheduleService {
   }
 
   /**
-   * Board assignment (AUT-2511): same conflict check as a reschedule, for the order's own window (today's opening
-   * hours when it has none). Locks the bay row, ignores the order itself, holds included. Runs in the caller's transaction.
+   * Board assignment (AUT-2511): same conflict check as a reschedule, for the order's own window. Without one it
+   * checks from now for the open planned labor time and reports the bay's next booking today (AUT-3749).
+   * Locks the bay row, ignores the order itself, holds included. Runs in the caller's transaction.
    */
   async assertBayFreeForOrder(input: {
     tx: Prisma.TransactionClient;
     orderId: string;
     bayId: string;
-  }): Promise<void> {
+  }): Promise<{ nextBookedAt: Date | null }> {
     const { tx, orderId, bayId } = input;
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -372,31 +399,69 @@ export class WorkshopScheduleService {
     if (locked.count === 0) {
       throw new NotFoundException(`Bay ${bayId} not found`);
     }
+    const check = { db: tx, tenantId, siteId, bayId, excludeOrderId: orderId };
     const order = await tx.workshopOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { scheduled_start_at: true, scheduled_end_at: true },
+      select: {
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+        tasks: {
+          where: {
+            tenant_id: tenantId,
+            status: { not: WorkshopTaskStatus.DONE },
+          },
+          select: {
+            line_items: {
+              where: { tenant_id: tenantId, type: 'LABOR' },
+              select: { type: true, quantity: true },
+            },
+          },
+        },
+      },
     });
-    let range: { start: Date; end: Date };
     if (order?.scheduled_start_at && order.scheduled_end_at) {
-      range = { start: order.scheduled_start_at, end: order.scheduled_end_at };
-    } else {
-      const settings = await this.settingsService.getSettingsForSite(
-        tenantId,
-        siteId,
-      );
-      const holidays = await tx.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
+      await this.assertBayFree({
+        ...check,
+        start: order.scheduled_start_at,
+        end: order.scheduled_end_at,
       });
-      range = this.todayOpeningWindow(settings, holidays);
+      return { nextBookedAt: null };
     }
-    await this.assertBayFree({
-      db: tx,
+    const settings = await this.settingsService.getSettingsForSite(
       tenantId,
       siteId,
-      bayId,
-      ...range,
-      excludeOrderId: orderId,
+    );
+    const holidays = await tx.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
     });
+    const now = new Date();
+    const range = unscheduledBayRange(
+      now,
+      this.todayOpeningWindow(settings, holidays),
+      plannedLaborHoursOf(order?.tasks ?? []),
+    );
+    const { occupying, todayWindow } = await this.assertBayFree({
+      ...check,
+      ...range,
+      carsOnFloorHoldNow: true,
+    });
+    const holds = await findOccupyingHolds(tx, {
+      tenantId,
+      siteId,
+      now,
+      bayId,
+      overlapping: { from: range.end, to: todayWindow.end },
+    });
+    const windows = occupying.flatMap(
+      (row) => floorOccupancy(row, todayWindow, now)?.window ?? [],
+    );
+    return {
+      nextBookedAt: nextBookedStart(
+        [...windows, ...holds],
+        range.end,
+        todayWindow.end,
+      ),
+    };
   }
 
   /**
@@ -484,7 +549,12 @@ export class WorkshopScheduleService {
     end: Date;
     excludeOrderId?: string;
     excludeRequestId?: string;
-  }): Promise<void> {
+    /** Cars on the floor block from `start` on, whatever their planned start (AUT-3749). */
+    carsOnFloorHoldNow?: boolean;
+  }): Promise<{
+    occupying: OccupyingOrder[];
+    todayWindow: { start: Date; end: Date };
+  }> {
     const occupying = await input.db.workshopOrder.findMany({
       where: {
         tenant_id: input.tenantId,
@@ -513,7 +583,9 @@ export class WorkshopScheduleService {
     });
     const todayWindow = this.todayOpeningWindow(settings, holidays);
     const blocking = findBlockingWindow(
-      occupying,
+      input.carsOnFloorHoldNow
+        ? holdBayFromForCarsOnFloor(occupying, input.start, todayWindow.end)
+        : occupying,
       todayWindow,
       input,
       new Date(),
@@ -527,6 +599,7 @@ export class WorkshopScheduleService {
         endAt: blocking.end.toISOString(),
       });
     }
+    return { occupying, todayWindow };
   }
 
   /** Opening hours of today at the site, or the whole local day when closed (for orders without a window). */

@@ -22,6 +22,7 @@ import {
 } from '../common/utils/status-transition.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -29,6 +30,7 @@ import { RequestContextService } from '../common/services/request-context.servic
 import {
   SALE_STATE_CHANGED_MESSAGE,
   SELLABLE_STATUSES,
+  assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
 import {
   computeSaleWarrantySnapshot,
@@ -48,6 +50,7 @@ import {
   loadFinalizableTradeIn,
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 
@@ -180,6 +183,7 @@ export class VehicleSaleFinalizeService {
       tenantId,
       commitmentContext.ownership.siteId,
     );
+    assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,
       sale.vehicle_id,
@@ -197,7 +201,11 @@ export class VehicleSaleFinalizeService {
       sale,
       persistedSiteId,
     );
-    const figures = buildFinalizeFigures(sale, entries);
+    const figures = buildFinalizeFigures(
+      sale,
+      entries,
+      await loadSiteVatRate(tx, tenantId, commitmentContext.ownership.siteId),
+    );
 
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
       id,
@@ -205,7 +213,14 @@ export class VehicleSaleFinalizeService {
       from: VehicleSaleStatus.DRAFT,
       to: VehicleSaleStatus.INVOICED,
       extraWhere: { site_id: persistedSiteId },
-      extraData: warrantySnapshot,
+      // The stock write clears the reservation, so the sale keeps what was paid on it (AUT-3575).
+      extraData: {
+        ...warrantySnapshot,
+        reservation_deposit_snapshot: saleReservationDeposit({
+          ...sale,
+          status: VehicleSaleStatus.DRAFT,
+        }),
+      },
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
 
@@ -307,6 +322,7 @@ export class VehicleSaleFinalizeService {
       where: { id: posted.id },
       data: {
         cost_basis_snapshot: figures.basis,
+        purchase_price_snapshot: figures.purchasePrice,
         inventory_role_snapshot: sale.vehicle.inventory_role,
         margin_vat_snapshot: figures.vat,
         days_to_sell_snapshot: daysInStock(
@@ -330,7 +346,7 @@ export class VehicleSaleFinalizeService {
 
     await this.releaseStockAndPostLedger(tx, tenantId, posted, {
       persistedSiteId,
-      firstRegistrationDate: sale.vehicle.first_registration_date,
+      read: sale.vehicle,
     });
 
     return stockPurchaseId
@@ -378,7 +394,7 @@ export class VehicleSaleFinalizeService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     posted: FinalizeSale,
-    guard: { persistedSiteId: string; firstRegistrationDate: Date | null },
+    guard: { persistedSiteId: string; read: FinalizeSale['vehicle'] },
   ): Promise<void> {
     const stockGuard = await tx.vehicle.updateMany({
       where: {
@@ -387,7 +403,10 @@ export class VehicleSaleFinalizeService {
         site_id: guard.persistedSiteId,
         inventory_role: VehicleInventoryRole.USED,
         stock_status: { in: SELLABLE_STATUSES },
-        first_registration_date: guard.firstRegistrationDate,
+        first_registration_date: guard.read.first_registration_date,
+        // A reservation changed since it was snapshot must not be cleared unrecorded.
+        reserved_for_customer_id: guard.read.reserved_for_customer_id,
+        reservation_deposit: guard.read.reservation_deposit,
       },
       data: {
         stock_status: null,

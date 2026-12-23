@@ -7,7 +7,7 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
-/** AUT-1584: clearing the invoice or due date on a draft shows a field error instead of the crash page. */
+/** AUT-1584: clearing a date on a draft never crashes the page. AUT-3315: a cleared due date is automatic again. */
 const INVOICE_ID = 'inv-draft-1584'
 
 const draft = {
@@ -65,39 +65,82 @@ async function openDraft(page: Page, locale: 'de' | 'en') {
 }
 
 test.describe('Invoice draft date fields (AUT-1584)', () => {
-  for (const [locale, width] of [['de', 375]] as const) {
-    for (const [label, field] of [['due date', 'dueDate'], ['invoice date', 'invoiceDate']] as const) {
-      test(`WHEN the ${label} is cleared at ${width}px (${locale}) THEN a field error shows and finalize is disabled`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 812 })
-        const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, locale)
+  test('WHEN the due date is cleared at 375px (de) THEN the draft stays issuable without a field error', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
+    const dueDate = page.getByLabel(copy.invoices.draft.dueDate, { exact: true })
 
-        await page.getByLabel(copy.invoices.draft[field], { exact: true }).fill('')
+    await dueDate.fill('31.12.2099')
+    await dueDate.fill('')
 
-        await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
-        await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
-        await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
-        await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-        await expect(page.getByTestId('disabled-reason')).toHaveText(field === 'dueDate' ? deSales.invoices.draft.blockReason.dueDate : deSales.invoices.draft.blockReason.date)
-        expect(pageErrors).toEqual([])
-        expect(httpErrors).toEqual([])
-        expect(consoleErrors).toEqual([])
-        expect(failedRequests).toEqual([])
-        expect(httpErrors).toEqual([])
-        if (width < 600) {
-          // The header's finalize button overflows on a phone independently of this ticket, so only the date fields are measured.
-          for (const name of [copy.invoices.draft.invoiceDate, copy.invoices.draft.dueDate]) {
-            const box = (await page.getByLabel(name, { exact: true }).boundingBox())!
-            expect(box.x + box.width, name).toBeLessThanOrEqual(width)
-            expect(box.height, name).toBeGreaterThanOrEqual(44)
-          }
-        }
-        await testInfo.attach(`invoice-draft-${field}-cleared-${locale}-${width}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-      })
+    await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
+    await expect(dueDate).toHaveValue('')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
+    const box = (await dueDate.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(375)
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('invoice-draft-due-date-cleared-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({
+      pageErrors: [],
+      consoleErrors: [],
+      failedRequests: [],
+      httpErrors: [],
+    })
+  })
+})
+
+test.describe('Invoice draft date entry (AUT-3256)', () => {
+  test('WHEN short and impossible dates are typed at 375px THEN they are completed or stay and block issuing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const patches: Array<Record<string, unknown>> = []
+    // Registered before openDraft: its GET mocks hand every other method on to this one.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+    })
+    const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
+    const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
+    // Next year, so the completed due date never lies before the issue day, which would block issuing on its own.
+    const year = new Date().getFullYear() + 1
+
+    for (const field of ['dueDate', 'supplyDate', 'supplyDateTo'] as const) {
+      const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
+      const before = await input.inputValue()
+
+      await input.fill('31.11.2026')
+      await input.press('Tab')
+
+      await expect(input).toHaveValue('31.11.2026')
+      await expect(input).toHaveAccessibleDescription(deCommon.dateField.nonexistent)
+      await expect(finalize).toBeDisabled()
+      await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.invoices.draft.blockReason.invalidDate)
+      await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+      // Past the autosave debounce: nothing may be sent while the field is invalid.
+      const sent = patches.length
+      await page.waitForTimeout(1200)
+      expect(patches).toHaveLength(sent)
+      if (field === 'dueDate') {
+        await testInfo.attach('aut3256-invoice-draft-impossible-date-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      await input.fill(before)
+      await expect(finalize).toBeEnabled()
     }
-  }
+
+    for (const field of ['supplyDate', 'supplyDateTo', 'dueDate'] as const) {
+      const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
+      await input.fill(`1.12.${year % 100}`)
+      await input.press('Tab')
+      await expect(input).toHaveValue(`01.12.${year}`)
+    }
+    await expect(finalize).toBeEnabled()
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: `${year}-12-01`, supplyDateFrom: `${year}-12-01` })
+    await testInfo.attach('aut3256-invoice-draft-completed-dates-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({ pageErrors: [], consoleErrors: [], failedRequests: [], httpErrors: [] })
+  })
 })
 
 test.describe('Invoice finalize toast (AUT-1604)', () => {

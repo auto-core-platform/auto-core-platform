@@ -1,5 +1,6 @@
+import { CustomerHistoryMetaDto } from '../../customer/dto/customer-detail-response.dto.js';
 import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   PickerlContactChannel,
   PickerlContactOutcome,
@@ -33,6 +34,14 @@ export class OpenPickerlOrderDto {
     description: "True when the order belongs to the caller's active site.",
   })
   is_active_site!: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Planned start; null while the order has no appointment.',
+  })
+  scheduled_start_at!: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   pickerl_task_id?: string | null;
@@ -144,6 +153,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   nova_class?: string | null;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'Pickerl due every year (AUT-3664).',
+  })
+  pickerl_annual?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   emission_class?: string | null;
 
@@ -189,6 +204,20 @@ export class VehicleResponseDto extends DryRunMetaDto {
       'Detail only: open campaigns, recalls, remarks and warnings for the intake banner.',
   })
   open_notices?: VehicleOpenNoticeDto[];
+
+  @ApiProperty({
+    required: false,
+    type: () => CustomerHistoryMetaDto,
+    description: 'Detail only: paging of the workshop order history.',
+  })
+  workshop_orders_meta?: CustomerHistoryMetaDto;
+
+  @ApiProperty({
+    required: false,
+    type: () => CustomerHistoryMetaDto,
+    description: 'Detail only: paging of the invoice history.',
+  })
+  invoices_meta?: CustomerHistoryMetaDto;
 
   @ApiProperty({
     type: String,
