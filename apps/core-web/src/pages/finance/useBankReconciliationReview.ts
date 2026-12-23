@@ -382,6 +382,21 @@ function useBankReconciliationUndo(
   }
 }
 
+/** Palette entries for what the reference names: a recorded transfer to link, a legacy open item to file. */
+function referencePaletteItems(params: {
+  t: TFunction<'finance'>
+  recordedTransfers: readonly BankRecordedTransfer[]
+  onLinkRecorded: (transfer: BankRecordedTransfer) => void
+  legacyOpenItems: readonly BankLegacyOpenItem[]
+  onFileLegacy: (item: BankLegacyOpenItem) => void
+}) {
+  const { t, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy } = params
+  return [
+    ...recordedTransfers.slice(0, 1).map((transfer) => ({ id: ENTITY_ACTION_IDS.bankTransactionLink, label: t('bankReconciliation.recorded.link'), description: '', icon: Link2, onSelect: () => onLinkRecorded(transfer) })),
+    ...legacyOpenItems.slice(0, 1).map((item) => ({ id: ENTITY_ACTION_IDS.bankTransactionFileLegacy, label: t('bankReconciliation.legacy.file'), description: '', icon: Archive, onSelect: () => onFileLegacy(item) })),
+  ]
+}
+
 function useBankReconciliationPalette(params: {
   canManageReconciliation: boolean
   isOpenTx: boolean
@@ -437,10 +452,7 @@ function useBankReconciliationPalette(params: {
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirmReturn, label: t('bankReconciliation.returnDebit.confirm'), description: '', icon: Check, onSelect: onConfirmReturn }]
         : []),
       ...(isOpenTx
-        ? recordedTransfers.slice(0, 1).map((transfer) => ({ id: ENTITY_ACTION_IDS.bankTransactionLink, label: t('bankReconciliation.recorded.link'), description: '', icon: Link2, onSelect: () => onLinkRecorded(transfer) }))
-        : []),
-      ...(isOpenTx
-        ? legacyOpenItems.slice(0, 1).map((item) => ({ id: ENTITY_ACTION_IDS.bankTransactionFileLegacy, label: t('bankReconciliation.legacy.file'), description: '', icon: Archive, onSelect: () => onFileLegacy(item) }))
+        ? referencePaletteItems({ t, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy })
         : []),
       ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]

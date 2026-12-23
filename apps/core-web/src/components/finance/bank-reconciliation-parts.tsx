@@ -1014,6 +1014,49 @@ function OpenTransactionPanel({
   )
 }
 
+/** What the reference of an open transaction points to besides the invoice suggestions. */
+function ReferenceMatchNotices({
+  isConfirming,
+  isIgnoring,
+  recordedTransfers,
+  isLinking,
+  onLinkRecordedTransfer,
+  referencedInvoices,
+  legacyOpenItems,
+  isFilingLegacy,
+  onFileLegacy,
+}: Pick<
+  DetailPaneProps,
+  | 'recordedTransfers'
+  | 'isLinking'
+  | 'onLinkRecordedTransfer'
+  | 'referencedInvoices'
+  | 'legacyOpenItems'
+  | 'isFilingLegacy'
+  | 'onFileLegacy'
+  | 'isConfirming'
+  | 'isIgnoring'
+>) {
+  const isBusy = isConfirming || isIgnoring
+  return (
+    <>
+      <RecordedTransfersSuggestion
+        transfers={recordedTransfers}
+        isBusy={isBusy}
+        isLinking={isLinking}
+        onLink={onLinkRecordedTransfer}
+      />
+      <ReferencedInvoicesNotice invoices={referencedInvoices} />
+      <LegacyOpenItemsNotice
+        items={legacyOpenItems}
+        disabled={isFilingLegacy || isBusy}
+        isFiling={isFilingLegacy}
+        onFile={onFileLegacy}
+      />
+    </>
+  )
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
@@ -1057,28 +1100,24 @@ export function TransactionDetailPane({
           />
         ) : null}
         {isOpen ? (
-          <RecordedTransfersSuggestion
-            transfers={recordedTransfers}
-            isBusy={pane.isConfirming || pane.isIgnoring}
+          <>
+          <ReferenceMatchNotices
+            isConfirming={pane.isConfirming}
+            isIgnoring={pane.isIgnoring}
+            recordedTransfers={recordedTransfers}
             isLinking={isLinking}
-            onLink={onLinkRecordedTransfer}
+            onLinkRecordedTransfer={onLinkRecordedTransfer}
+            referencedInvoices={referencedInvoices}
+            legacyOpenItems={legacyOpenItems}
+            isFilingLegacy={isFilingLegacy}
+            onFileLegacy={onFileLegacy}
           />
-        ) : null}
-        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
-        {isOpen ? (
-          <LegacyOpenItemsNotice
-            items={legacyOpenItems}
-            disabled={isFilingLegacy || pane.isConfirming || pane.isIgnoring}
-            isFiling={isFilingLegacy}
-            onFile={onFileLegacy}
-          />
-        ) : null}
-        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
             canIgnore={transaction.status === 'UNMATCHED'}
           />
+          </>
         ) : null}
         {pane.canUndoTransaction ? (
           <PersistentUndoFooter isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />

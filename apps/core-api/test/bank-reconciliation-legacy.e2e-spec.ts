@@ -4,6 +4,7 @@ import request from 'supertest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { startBankApp } from './support/bank-recorded-transfer-app.js';
 import type { bankFixture } from './support/bank-reconciliation-fixture.js';
+import { seedLegacyOpenItemImport } from './support/legacy-import-seed.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)', () => {
@@ -34,27 +35,10 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
     const legalEntityId =
       overrides.legalEntityId ?? fixture.ownership.legal_entity_id;
     const source = { tenant_id, source_system: 'legacy-dms' };
-    const run = await prisma.migrationRun.create({
-      data: {
-        ...source,
-        legal_entity_id: legalEntityId,
-        name: `Run ${randomUUID()}`,
-        cutover_date: fixture.date,
-        status: overrides.applied === false ? 'DRY_RUN_DONE' : 'APPLIED',
-        manifest_json: {},
-        manifest_sha256: '0'.repeat(64),
-      },
-    });
-    const job = await prisma.importJob.create({
-      data: {
-        ...source,
-        entity_type: 'LEGACY_OPEN_ITEM',
-        file_name: 'legacy.csv',
-        file_sha256: '0'.repeat(64),
-        mapping_json: {},
-        options_json: {},
-        totals_json: {},
-      },
+    const { run, job } = await seedLegacyOpenItemImport(prisma, source, {
+      legal_entity_id: legalEntityId,
+      cutover_date: fixture.date,
+      status: overrides.applied === false ? 'DRY_RUN_DONE' : 'APPLIED',
     });
     const customer = await prisma.customer.create({
       data: { tenant_id, first_name: 'Franz', last_name: 'Huber' },
@@ -86,15 +70,15 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
     });
   };
 
-  const post = (path: string, body: object, header = admin) =>
+  const send = (method: 'get' | 'post', path: string, header: string) =>
     request(app.getHttpServer())
-      .post(`${api}${path}`)
-      .set('Authorization', header)
-      .send(body);
-  const suggestions = (id: string, header = admin) =>
-    request(app.getHttpServer())
-      .get(`${api}/transactions/${id}/suggestions`)
+      [method](`${api}${path}`)
       .set('Authorization', header);
+  const get = (path: string, header = admin) => send('get', path, header);
+  const post = (path: string, body: object, header = admin) =>
+    send('post', path, header).send(body);
+  const suggestions = (id: string, header = admin) =>
+    get(`/transactions/${id}/suggestions`, header);
   const file = (
     id: string,
     legacyDocumentId: string,
@@ -110,10 +94,9 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
     const batch = await post('/exports', {
       legal_entity_id: fixture.ownership.legal_entity_id,
     }).expect(200);
-    const download = await request(app.getHttpServer())
-      .get(`${api}/exports/${batch.body.id}/download`)
-      .set('Authorization', admin)
-      .expect(200);
+    const download = await get(`/exports/${batch.body.id}/download`).expect(
+      200,
+    );
     return { batch: batch.body, csv: download.text };
   };
   const snapshot = (id: string) =>
@@ -164,10 +147,7 @@ describe('Bank reconciliation: open item of the previous system (AUT-2978, e2e)'
     const filed = await file(transfer.id, item.id).expect(200);
     expect(filed.body).toMatchObject({ status: 'IGNORED', allocations: [] });
 
-    const list = await request(app.getHttpServer())
-      .get(`${api}/transactions?status=IGNORED`)
-      .set('Authorization', admin)
-      .expect(200);
+    const list = await get('/transactions?status=IGNORED').expect(200);
     expect(
       list.body.data.find((row: { id: string }) => row.id === transfer.id),
     ).toMatchObject({
