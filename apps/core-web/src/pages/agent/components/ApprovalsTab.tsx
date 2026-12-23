@@ -18,7 +18,6 @@ import {
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
-import { useCompleteProposal } from './use-complete-proposal'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
@@ -86,8 +85,7 @@ export function ApprovalsTab({
     refetch: refetchProposals,
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
 
-  const { approveMutation, handleApprove } = useApproveProposal()
-  const { handleComplete, completingId } = useCompleteProposal()
+  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
   const localize = useReasonLocalizer()
 

@@ -694,6 +694,17 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
   ) : null
 }
 
+/** Advisory banner of a manual-only proposal; gone once the work is marked done. */
+function HumanOnlyNotice({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  if (proposal.tier !== 'HUMAN_ONLY' || isManuallyCompleted(proposal)) return null
+  return (
+    <div className="rounded-md border border-info/30 bg-info/10 p-3 text-xs text-info">
+      <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
+    </div>
+  )
+}
+
 /**
  * The subject block of a card and the generic change list. Field changes of
  * customers and vehicles are named in the subject block (old → new), so the
@@ -759,12 +770,7 @@ export function ProposalCard({
 
       <ReasonNotices proposal={proposal} failureReason={failureReason} />
 
-      {/* Human-only advisory banner */}
-      {proposal.tier === 'HUMAN_ONLY' && !isManuallyCompleted(proposal) && (
-        <div className="rounded-md border border-info/30 bg-info/10 p-3 text-xs text-info">
-          <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
-        </div>
-      )}
+      <HumanOnlyNotice proposal={proposal} />
 
       <ProposalSubjectSummary proposal={proposal} subject={subject} />
 
