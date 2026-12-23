@@ -15,7 +15,7 @@ import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashb
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
 const STORAGE_PREFIX = 'acp:dashboard-widgets:'
-const MAX_WIDGETS = 30
+export const MAX_WIDGETS = 30
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 type CreateDashboardWidgetInput = Omit<DashboardWidget, 'id' | 'createdAt'>
@@ -29,6 +29,8 @@ type ImportResult = components['schemas']['ImportDashboardWidgetsResponseDto']
 type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
+  /** Like `addWidget`, but the list changes only once the server accepted the widget; rejects otherwise. */
+  createWidget: (input: CreateDashboardWidgetInput) => Promise<void>
   removeWidget: (id: string) => void
   updateWidget: (id: string, changes: DashboardWidgetChanges) => void
   /** Swaps a widget with another one (the visible neighbour when moving up/down). */
@@ -223,6 +225,20 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [patchList, rollbackWidget, settle, tenantId],
   )
 
+  const createWidget = React.useCallback(
+    async (input: CreateDashboardWidgetInput) => {
+      const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
+      try {
+        if (tenantId) await postWidget(widget)
+        patchList((list) => [...list, widget])
+      } finally {
+        // After a refusal too: the refetched list shows a limit reached on another device.
+        if (tenantId) void queryClient.invalidateQueries({ queryKey })
+      }
+    },
+    [patchList, queryClient, queryKey, tenantId],
+  )
+
   const offerDefaults = React.useCallback(
     (templates: CreateDashboardWidgetInput[]) => {
       if (!tenantId) return
@@ -341,7 +357,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults: tenantId ? offerDefaults : undefined, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, createWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey, defaultsOffered, offerDefaults, tenantId, load, query.isPending, query.isError, reload],
   )
 }
