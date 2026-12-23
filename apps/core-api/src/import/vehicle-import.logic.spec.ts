@@ -205,4 +205,42 @@ describe('vehicle-import.logic', () => {
     );
     expect(planned.action).toBe(ImportRowAction.UPDATE);
   });
+
+  describe('mileage range (AUT-3479)', () => {
+    const withMileage = (value: string) =>
+      normalizeVehicleRow(
+        {
+          'Fahrzeug-Nr': 'm-1',
+          FIN: '1HGCM82633A004352',
+          Marke: 'Make',
+          Modell: 'Model',
+          Baujahr: '2020',
+          Kilometerstand: value,
+        },
+        { ...mapping, mileage: 'Kilometerstand' },
+        {},
+      );
+
+    it.each(['9999999999', '5000001', '-1'])(
+      'turns %s into an error row that names the field',
+      (value) => {
+        const result = withMileage(value);
+        expect(result.row).toBeNull();
+        expect(result.issues).toEqual([
+          expect.objectContaining({
+            code: 'IMPORT_MILEAGE_INVALID',
+            field: 'mileage',
+          }),
+        ]);
+      },
+    );
+
+    it.each([
+      ['0', 0],
+      ['5000000', 5_000_000],
+      ['', null],
+    ])('accepts "%s"', (value, expected) => {
+      expect(withMileage(value).row?.mileage).toBe(expected);
+    });
+  });
 });
