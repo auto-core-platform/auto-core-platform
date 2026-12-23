@@ -58,7 +58,6 @@ function CorrectionForm({ booking, onClose }: { booking: LoanerBooking; onClose:
         value={form.odometer}
         error={form.errors.odometer}
         errorText={form.serverError ?? undefined}
-        min={booking.odometerOut ?? undefined}
         onChange={form.setOdometer}
       />
       <LoanerReturnJumpConfirm state={form.jump} />

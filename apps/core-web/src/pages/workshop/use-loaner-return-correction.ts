@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useCorrectLoanerReturn, type LoanerBooking } from '@/api/loaner-vehicles'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import { toDamagePayload, type LoanerDamageDraft } from './loaner-damage'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { findLoanerReturnJump, loanerLoanDays } from './loaner-return-jump'
@@ -19,7 +20,7 @@ const text = (value: number | null | undefined) => (value == null ? '' : String(
 
 /** A changed reading that is implausible for the loan duration needs the confirmation again. */
 function correctionJump(booking: LoanerBooking, odometer: string) {
-  if (odometer === text(booking.odometerIn) || !booking.returnedAt) return null
+  if (parseLoanerKm(odometer) === booking.odometerIn || !booking.returnedAt) return null
   const days = loanerLoanDays(booking.handedOverAt ?? booking.plannedFrom, booking.returnedAt)
   return findLoanerReturnJump(odometer, booking.odometerOut, days)
 }
@@ -28,7 +29,7 @@ function correctionJump(booking: LoanerBooking, odometer: string) {
 export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () => void) {
   const { t } = useTranslation('workshop')
   const correct = useCorrectLoanerReturn()
-  const [odometer, setOdometerValue] = useState(text(booking.odometerIn))
+  const [odometer, setOdometerValue] = useState(formatLoanerKm(text(booking.odometerIn)))
   const [fuel, setFuel] = useState(text(booking.fuelIn))
   const [damageNotes, setDamageNotes] = useState(booking.damageNotesIn ?? '')
   const [damageDrafts, setDamageDrafts] = useState<LoanerDamageDraft[]>([])
@@ -51,7 +52,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
       await correct.mutateAsync({
         id: booking.id,
         data: {
-          odometerIn: Number(odometer),
+          odometerIn: parseLoanerKm(odometer) as number,
           fuelIn: Number(fuel),
           damageNotesIn: changedDamageNotes(booking, damageNotes),
           newDamages: toDamagePayload(damageDrafts),

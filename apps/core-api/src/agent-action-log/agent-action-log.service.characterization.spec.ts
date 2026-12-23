@@ -50,6 +50,9 @@ describe('AgentActionLogService characterization', () => {
     user: {
       findMany: jest.fn(),
     },
+    tenantMember: {
+      findMany: jest.fn(),
+    },
   };
   const tenantContext = {
     getTenantId: jest.fn(),
@@ -95,6 +98,7 @@ describe('AgentActionLogService characterization', () => {
     tenantContext.getTenantId.mockResolvedValue('tenant-1');
     requestContext.getTraceId.mockReturnValue(traceId);
     prisma.user.findMany.mockResolvedValue([]);
+    prisma.tenantMember.findMany.mockResolvedValue([]);
     prisma.agentActionLog.create.mockResolvedValue({ id: 'log-1' });
     const module: TestingModule = await Test.createTestingModule({
       providers: [

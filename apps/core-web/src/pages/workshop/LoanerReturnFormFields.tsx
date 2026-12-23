@@ -15,7 +15,7 @@ type Props = {
   previewFailed: boolean
 }
 
-/** Input fields of the return dialog: odometer (min = hand-over reading), fuel, cost proposal, damage. */
+/** Input fields of the return dialog: odometer, fuel, cost proposal, damage. */
 export function LoanerReturnFormFields({ form, booking, preview, previewFailed }: Props) {
   const { t } = useTranslation('workshop')
   return (
@@ -26,7 +26,6 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         value={form.odometer}
         error={form.errors.odometer}
         errorText={form.serverOdometerError ?? undefined}
-        min={booking?.odometerOut ?? undefined}
         onChange={form.setOdometer}
       />
       <LoanerReturnJumpConfirm state={form.jump} />

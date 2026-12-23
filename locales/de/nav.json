@@ -18,6 +18,8 @@
     "removeAria": "Gespeicherte Ansicht {{name}} entfernen"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} offene Teilezeile",
+    "partsDemandOpenLines_other": "{{count}} offene Teilezeilen",
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
@@ -26,6 +28,10 @@
     "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
     "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
     "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab",
+    "agentSupervisionOpen_one": "{{count}} offener Agenten-Eintrag",
+    "agentSupervisionOpen_other": "{{count}} offene Agenten-Einträge",
+    "agentSupervisionOpenExpiring_one": "{{count}} offener Agenten-Eintrag, läuft heute ab",
+    "agentSupervisionOpenExpiring_other": "{{count}} offene Agenten-Einträge, heute laufen welche ab",
     "leavePendingRequests_one": "{{count}} offener Urlaubsantrag",
     "leavePendingRequests_other": "{{count}} offene Urlaubsanträge"
   },
@@ -59,6 +65,7 @@
     "iosDismiss": "Verstanden"
   },
   "modules": {
+    "partsDemand": "Teilebedarf",
     "dashboard": "Dashboard",
     "platformTenants": "Mandanten",
     "agentSupervision": "Agentenüberwachung",
@@ -105,6 +112,7 @@
     "margin": "Rohertrag-Bericht öffnen"
   },
   "navKeywords": {
+    "partsDemand": "Fehlteile Fehlmenge",
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
     "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
@@ -143,6 +151,18 @@
     "chooseSite": "Standort wählen",
     "noSiteAvailable": "Kein Standort freigegeben.",
     "sitesLoadFailed": "Standorte nicht geladen."
+  },
+  "siteSetup": {
+    "title": "Willkommen, richten wir Ihr Autohaus ein",
+    "company": "Firma",
+    "site": "Standort",
+    "done": "Erledigt",
+    "createCompany": "Firma anlegen",
+    "createSite": "Standort anlegen",
+    "assignTeam": "Team zuordnen",
+    "pending": "Ihr Autohaus wird noch eingerichtet.",
+    "contact": "Bitte wenden Sie sich an {{names}}.",
+    "contactFallback": "Inhaber oder Admin"
   },
   "globalSearch": {
     "title": "Globale Suche",

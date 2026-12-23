@@ -13,6 +13,10 @@ describe('findLoanerReturnJump', () => {
     expect(findLoanerReturnJump('101000', 10000, 1)).toEqual({ km: 91000, days: 1 })
   })
 
+  it('reads a thousands dot as typed in the field', () => {
+    expect(findLoanerReturnJump('101.000', 10000, 1)).toEqual({ km: 91000, days: 1 })
+  })
+
   it('is silent up to the limit and without a reading, hand-over value or duration', () => {
     expect(findLoanerReturnJump('11000', 10000, 1)).toBeNull()
     expect(findLoanerReturnJump('', 10000, 1)).toBeNull()

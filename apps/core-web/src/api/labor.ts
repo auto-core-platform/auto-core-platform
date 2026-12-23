@@ -257,10 +257,11 @@ export function useLaborOperation(id: string) {
 export async function fetchResolvedLaborOperation(
   id: string,
   vehicleId: string,
-  customerId: string,
+  customerId?: string | null,
   date?: string | null,
 ): Promise<ResolvedLaborOperation | null> {
-  const params = new URLSearchParams({ vehicleId, customerId })
+  const params = new URLSearchParams({ vehicleId })
+  if (customerId) params.set('customerId', customerId)
   if (date) params.set('date', date)
   try {
     const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)

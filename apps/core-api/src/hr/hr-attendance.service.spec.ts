@@ -21,6 +21,7 @@ describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
   let prisma: {
     $transaction: jest.Mock;
+    $executeRaw: jest.Mock;
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -61,6 +62,7 @@ describe('HrAttendanceService', () => {
       $transaction: jest.fn(async (cb: (tx: any) => Promise<any>) =>
         cb(prisma),
       ),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       attendanceEvent: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
@@ -1154,16 +1156,19 @@ describe('HrAttendanceService', () => {
       prisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: null },
       });
-      prisma.employeeWorkSchedule.findFirst.mockResolvedValueOnce({
-        days: [
-          {
-            is_working: true,
-            start_time: '08:00',
-            end_time: '12:00',
-            break_minutes: 0,
-          },
-        ],
-      });
+      // First lookup: the employee's site for the timezone; then the schedule.
+      prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          days: [
+            {
+              is_working: true,
+              start_time: '08:00',
+              end_time: '12:00',
+              break_minutes: 0,
+            },
+          ],
+        });
 
       expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
       prisma.employeeWorkSchedule.findFirst.mockResolvedValue(null);
@@ -1176,7 +1181,9 @@ describe('HrAttendanceService', () => {
       prisma.leaveRequest.aggregate.mockResolvedValue({
         _sum: { minutes_charged: null },
       });
+      // Site lookup, then no version effective yet, then the future one.
       prisma.employeeWorkSchedule.findFirst
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           days: [

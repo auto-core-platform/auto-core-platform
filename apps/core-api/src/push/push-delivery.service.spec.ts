@@ -49,6 +49,10 @@ function setup() {
         quiet_end_min: null,
       }),
     },
+    employee: {
+      findFirst: jest.fn().mockResolvedValue({ role: 'SERVICE_ADVISOR' }),
+    },
+    pushRoleDefault: { findFirst: jest.fn().mockResolvedValue(null) },
     pushDevice: {
       findMany: jest.fn().mockResolvedValue([
         { id: 'device-1', fcm_token: 'token-1' },
@@ -162,6 +166,66 @@ describe('PushDeliveryService', () => {
       kind: 'suppressed',
       reason: 'EVENT_NOT_ENABLED',
     });
+  });
+
+  it('sends an event of the role default to someone who never chose (AUT-3502)', async () => {
+    const { service, prisma } = setup();
+    prisma.pushPreference.findFirst.mockResolvedValue(null);
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({
+      enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
+    });
+
+    await expect(service.deliver(row(), NOW, ENV_ON)).resolves.toMatchObject({
+      kind: 'accepted',
+    });
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', user_id: 'user-1', is_active: true },
+      select: { role: true },
+    });
+    expect(prisma.pushRoleDefault.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', role: 'SERVICE_ADVISOR' },
+      select: { enabled_events: true },
+    });
+  });
+
+  it('lets a personal "everything off" win over the role default (AUT-3502)', async () => {
+    const { service, prisma } = setup();
+    prisma.pushPreference.findFirst.mockResolvedValue({
+      customized: true,
+      enabled_events: [],
+      quiet_start_min: null,
+      quiet_end_min: null,
+    });
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({
+      enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
+    });
+
+    await expect(service.deliver(row(), NOW, ENV_ON)).resolves.toEqual({
+      kind: 'suppressed',
+      reason: 'EVENT_NOT_ENABLED',
+    });
+  });
+
+  it('lets the role default replace a stored choice that is not personal (AUT-3502)', async () => {
+    const { service, prisma } = setup();
+    prisma.pushRoleDefault.findFirst.mockResolvedValue({ enabled_events: [] });
+
+    await expect(service.deliver(row(), NOW, ENV_ON)).resolves.toEqual({
+      kind: 'suppressed',
+      reason: 'EVENT_NOT_ENABLED',
+    });
+  });
+
+  it('has no role default to apply without an active employee (AUT-3502)', async () => {
+    const { service, prisma } = setup();
+    prisma.pushPreference.findFirst.mockResolvedValue(null);
+    prisma.employee.findFirst.mockResolvedValue(null);
+
+    await expect(service.deliver(row(), NOW, ENV_ON)).resolves.toEqual({
+      kind: 'suppressed',
+      reason: 'EVENT_NOT_ENABLED',
+    });
+    expect(prisma.pushRoleDefault.findFirst).not.toHaveBeenCalled();
   });
 
   it('suppresses inside quiet hours of the site time zone, overnight windows included', async () => {

@@ -189,6 +189,12 @@
       "customerNoteAria": "Remark on the invoice (visible to the customer)",
       "customerNoteSaved": "Remark saved",
       "customerNoteFailed": "Remark was not saved",
+      "conflict": {
+        "changed": "The draft was changed in the meantime",
+        "changedBy": "{{name}} changed this draft in the meantime",
+        "unsaved": "Your latest changes are not saved.",
+        "reload": "Reload"
+      },
       "noteConflict": "Conflict: {{note}}",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
@@ -201,6 +207,7 @@
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
+        "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
       }
@@ -281,6 +288,21 @@
         "complete": "Complete",
         "done": "Status updated"
       },
+      "cancel": {
+        "action": "Cancel order",
+        "title": "Cancel order {{orderNumber}}",
+        "hintLabel": "What cancelling does",
+        "effect": "Picked parts go back to their bins. The lines stay readable. A cancellation cannot be undone.",
+        "reasonLabel": "Reason",
+        "reasonPlaceholder": "e.g. customer no longer needs the parts",
+        "reasonRequired": "Enter a reason",
+        "back": "Back",
+        "submit": "Cancel order",
+        "done": "Order cancelled",
+        "hasInvoice": "The order already has an invoice and cannot be cancelled.",
+        "linesUnsaved": "Lines not saved – correct them first.",
+        "cardTitle": "Cancellation reason"
+      },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
       "releasePicksConfirm": "The parts go back to their bins.",
@@ -295,6 +317,8 @@
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
       "discountTotal": "Total discount",
+      "retrySave": "Save again",
+      "createInvoiceBlocked": "Customer block: issuing will be refused",
       "conflict": {
         "title": "Order was changed",
         "titleBy": "Order was changed by {{name}}",
@@ -318,7 +342,12 @@
         "title": "Changes not saved",
         "message": "Your lines are not saved yet.",
         "stay": "Stay here",
-        "discard": "Discard and leave"
+        "discard": "Discard and leave",
+        "line": "Line {{line}}, {{reason}}",
+        "quantityMissing": "Quantity missing",
+        "priceMissing": "Price missing",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Saving failed"
       }
     },
     "create": {
@@ -392,6 +421,11 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross"
+    },
+    "block": {
+      "noNewOrder": "Full block: no new order",
+      "invoiceRefused": "The invoice cannot be issued",
+      "overrideNeeded": "Override the block and give a reason first"
     }
   },
   "invoiceEditor": {

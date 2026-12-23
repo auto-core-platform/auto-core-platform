@@ -56,7 +56,7 @@ export interface VehicleListQuery {
   tenantId: string;
   search?: string;
   where: Prisma.VehicleWhereInput;
-  orderBy: Prisma.VehicleOrderByWithRelationInput;
+  orderBy: Prisma.VehicleOrderByWithRelationInput[];
   skip: number;
   take: number;
 }
@@ -177,6 +177,7 @@ export class VehiclePersistenceService {
     existingVehicle: ExistingVehicleIdentity,
     data: Prisma.VehicleUncheckedUpdateManyInput,
     resolveCustomFields?: ResolveCustomFields,
+    expectedWhere?: Prisma.VehicleWhereInput,
   ): Promise<number> {
     // customer_id is written by setOwnerInTx only, together with the OWNER party.
     const vehicleData = { ...data };
@@ -186,14 +187,24 @@ export class VehiclePersistenceService {
       return this.prisma.$transaction(async (tx) => {
         vehicleData.custom_fields = await resolveCustomFields(tx);
         const { count } = await tx.vehicle.updateMany({
-          where: buildVehicleIdentityGuard(id, tenantId, existingVehicle),
+          where: buildVehicleIdentityGuard(
+            id,
+            tenantId,
+            existingVehicle,
+            expectedWhere,
+          ),
           data: withPlateNormalized(vehicleData),
         });
         return count;
       });
     }
     const { count } = await this.prisma.vehicle.updateMany({
-      where: buildVehicleIdentityGuard(id, tenantId, existingVehicle),
+      where: buildVehicleIdentityGuard(
+        id,
+        tenantId,
+        existingVehicle,
+        expectedWhere,
+      ),
       data: withPlateNormalized(vehicleData),
     });
     return count;
@@ -212,8 +223,10 @@ export class VehiclePersistenceService {
     today: string;
     ownerValidFrom?: string;
     resolveCustomFields?: ResolveCustomFields;
+    expectedWhere?: Prisma.VehicleWhereInput;
   }): Promise<number> {
-    const { id, tenantId, existingVehicle, customerId, today } = input;
+    const { id, tenantId, existingVehicle, customerId, today, expectedWhere } =
+      input;
     // customer_id is written by setOwnerInTx only, together with the OWNER party.
     const data = { ...input.data };
     delete data.customer_id;
@@ -228,7 +241,12 @@ export class VehiclePersistenceService {
         select: { customer_id: true },
       });
       const { count } = await tx.vehicle.updateMany({
-        where: buildVehicleIdentityGuard(id, tenantId, existingVehicle),
+        where: buildVehicleIdentityGuard(
+          id,
+          tenantId,
+          existingVehicle,
+          expectedWhere,
+        ),
         data: withPlateNormalized(data),
       });
       // Repeating the current customer is not a change: no party is invented or moved.
@@ -246,9 +264,13 @@ export class VehiclePersistenceService {
     });
   }
 
-  async vehicleExists(id: string, tenantId: string): Promise<boolean> {
+  async vehicleExists(
+    id: string,
+    tenantId: string,
+    matching?: Prisma.VehicleWhereInput,
+  ): Promise<boolean> {
     const vehicle = await this.prisma.vehicle.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { ...matching, id, tenant_id: tenantId },
       select: { id: true },
     });
     return Boolean(vehicle);
@@ -567,6 +589,7 @@ export class VehiclePersistenceService {
         vehicle_id: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
       },
     });
   }
@@ -590,6 +613,7 @@ export class VehiclePersistenceService {
         order_number: true,
         site_id: true,
         site: { select: { name: true } },
+        scheduled_start_at: true,
         tasks: {
           where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
           orderBy: { createdAt: 'asc' },
@@ -605,6 +629,7 @@ export class VehiclePersistenceService {
       order_number: order.order_number,
       site_id: order.site_id,
       site: order.site,
+      scheduled_start_at: order.scheduled_start_at,
       pickerl_task_id: task?.id ?? null,
       pickerl_task_status: task?.status ?? null,
     };

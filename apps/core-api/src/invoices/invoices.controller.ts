@@ -32,6 +32,8 @@ import {
 import { InvoicePreviewService } from './invoice-preview.service.js';
 import { InvoicePreviewDto } from './dto/invoice-preview.dto.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
+import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
+import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
@@ -81,7 +83,14 @@ export class InvoicesController {
     private readonly invoicesService: InvoicesService,
     private readonly invoicePdfService: InvoicePdfService,
     private readonly invoicePreviewService: InvoicePreviewService,
+    private readonly costBearerSummaryService: OrderCostBearerSummaryService,
   ) {}
+
+  @Get('workshop-orders/:orderId/cost-bearers')
+  @ApiOkResponse({ type: OrderCostBearerSummaryDto })
+  getOrderCostBearers(@Param('orderId', ResourceIdPipe) orderId: string) {
+    return this.costBearerSummaryService.getSummary(orderId);
+  }
 
   @Post('drafts')
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })

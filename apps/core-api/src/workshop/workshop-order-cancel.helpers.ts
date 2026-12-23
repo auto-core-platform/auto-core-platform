@@ -7,6 +7,7 @@ import {
   WorkshopOrderStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import type { OnlineBookingEmailResult } from '../online-booking/online-booking-notification.service.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { releaseNoticesForCancelledOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import type {
@@ -14,6 +15,10 @@ import type {
   CancelWorkshopOrderPreviewItemDto,
   CancelWorkshopOrderPreviewResponseDto,
 } from './dto/cancel-workshop-order.dto.js';
+import {
+  findSentEstimateVersionIds,
+  withdrawOpenEstimatesInTx,
+} from './workshop-estimate-order-closed.js';
 import { appendWorkshopOrderCancelledDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { releaseActiveOrderReservations } from './workshop-intake-retarget.helpers.js';
@@ -23,6 +28,10 @@ import {
 } from './workshop-intake-update.helpers.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 import { resolveStagedReturnPreview } from './workshop-parts-return-location.helpers.js';
+import {
+  findCancelNoticeRecipient,
+  queueCancelNoticeInTx,
+} from './workshop-order-cancel-notice.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 /** Only an order whose work has not started can be cancelled (AUT-1159). */
@@ -191,7 +200,16 @@ export async function executeGetCancelPreview(
     });
   }
 
-  return { stagedParts };
+  const recipient = await findCancelNoticeRecipient(services.prisma, {
+    tenantId,
+    siteId: persistedSiteId,
+    orderId: id,
+  });
+
+  return {
+    stagedParts,
+    customerNotice: recipient ? { email: recipient.email } : null,
+  };
 }
 
 /**
@@ -224,7 +242,14 @@ export async function executeCancelWorkshopOrder(
     ]),
   );
 
-  return services.prisma.$transaction(async (tx) => {
+  const sentEstimateVersionIds = await findSentEstimateVersionIds(
+    services.prisma,
+    tenantId,
+    id,
+  );
+
+  let mail: OnlineBookingEmailResult | null = null;
+  const cancelled = await services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
       where: {
         id,
@@ -244,6 +269,12 @@ export async function executeCancelWorkshopOrder(
     }
     await assertNothingStarted(tx, tenantId, id);
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
+    await withdrawOpenEstimatesInTx(tx, {
+      tenantId,
+      orderId: id,
+      sentBefore: sentEstimateVersionIds,
+      signatures: services.estimateSignatures,
+    });
     // A cancelled order cannot edit its lines any more, so its reserved parts go back to stock here.
     await releaseActiveOrderReservations({
       tx,
@@ -271,9 +302,31 @@ export async function executeCancelWorkshopOrder(
         fromStatus: existing.status,
       },
     );
+    // After the guarded status update: a second click never gets here, so there is one mail at most.
+    if (dto?.notifyCustomer) {
+      mail = await queueCancelNoticeInTx(
+        tx,
+        requireNotifications(services),
+        { tenantId, siteId: persistedSiteId, orderId: id },
+        dto.customerMessage,
+      );
+    }
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: persistedSiteId },
       include: ORDER_WITH_INVOICE_RELATIONS,
     });
   });
+  if (mail) {
+    await requireNotifications(services).wakeUp(mail, tenantId);
+  }
+  return cancelled;
+}
+
+function requireNotifications(
+  services: WorkshopIntakeServices,
+): NonNullable<WorkshopIntakeServices['bookingNotifications']> {
+  if (!services.bookingNotifications) {
+    throw new Error('Cancel notice needs the online booking notifications');
+  }
+  return services.bookingNotifications;
 }

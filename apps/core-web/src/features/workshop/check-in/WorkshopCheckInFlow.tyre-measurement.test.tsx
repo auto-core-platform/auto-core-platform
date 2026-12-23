@@ -25,6 +25,7 @@ vi.mock('@/api/workshop-check-in', () => ({
   useCreateWorkshopCheckIn: () => ({ mutateAsync: vi.fn() }),
   useCompleteWorkshopCheckIn: () => ({ mutateAsync: mocks.complete, isPending: false }),
   useUploadWorkshopCheckInMedia: () => ({ mutateAsync: vi.fn() }),
+  useUpdateWorkshopCheckInInspection: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('./useCheckInDraftAutosave', () => ({
   useCheckInDraftAutosave: () => ({ draft: { condition_json: {}, damage_markers: [], warning_lights: [], odometer: 87000, fuel_level: 50 }, saveStatus: 'saved', flushBeforeNavigate: async () => 1 }),

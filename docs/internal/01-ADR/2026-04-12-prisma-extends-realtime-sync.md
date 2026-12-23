@@ -99,6 +99,12 @@ export function createDashboardRealtimeExtension(
 | `VENDOR` | `Vendor` |
 | `VEHICLE` | `Vehicle` |
 
+**Derived signal `WORKSHOP_CAPACITY` (AUT-3829):** a write to `LeaveRequest`, `Employee`, `EmployeeWorkSchedule`,
+`WorkshopHoliday`, `WorkshopOpeningHour`, `Site` or `Bay` also emits `{ type: 'WORKSHOP_CAPACITY', action: 'UPDATED',
+bulk: true }` to the tenant room (office roles only; not TECH or ACCOUNTING). It carries no id, name or absence
+reason, so capacity readers without HR rights learn only that the available hours may have changed
+(`prisma-dashboard-realtime.capacity.ts`).
+
 **Registration in PrismaService:**
 
 ```typescript

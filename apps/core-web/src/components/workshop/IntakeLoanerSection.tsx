@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
+import { Label } from '../ui/label'
+import { PickupDateTimeField } from './PickupDateTimeField'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 
 type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
 
 type Availability = NonNullable<IntakeLoaner['availability']['data']>['data']
 
-/** Radio list of today's loaners; occupied ones are disabled. */
+/** Radio list of the loaners for the period; occupied ones are disabled. */
 function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availability }) {
   const { t } = useTranslation('workshop')
   return (
@@ -37,6 +39,52 @@ function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availabili
   )
 }
 
+/** One end of the loan period: visible label, date and 24-hour time. */
+function PeriodField({ id, label, timeLabel, value, onChange, onTextInvalidChange }: {
+  id: string
+  label: string
+  timeLabel: string
+  value: string
+  onChange: (value: string) => void
+  onTextInvalidChange: (invalid: boolean) => void
+}) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{label}</Label>
+      <PickupDateTimeField id={id} value={value} onChange={onChange} timeLabel={timeLabel} onTextInvalidChange={onTextInvalidChange} />
+    </div>
+  )
+}
+
+function LoanerPeriodFields({ loaner }: { loaner: IntakeLoaner }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="space-y-1">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <PeriodField
+          id="intake-loaner-from"
+          label={t('orderIntake.loaner.from')}
+          timeLabel={t('orderIntake.loaner.fromTime')}
+          value={loaner.range.from}
+          onChange={(from) => loaner.change({ from })}
+          onTextInvalidChange={loaner.setFromTextInvalid}
+        />
+        <PeriodField
+          id="intake-loaner-to"
+          label={t('orderIntake.loaner.to')}
+          timeLabel={t('orderIntake.loaner.toTime')}
+          value={loaner.range.to}
+          onChange={(to) => loaner.change({ to })}
+          onTextInvalidChange={loaner.setToTextInvalid}
+        />
+      </div>
+      {loaner.periodValid ? null : (
+        <p role="alert" className="text-sm text-destructive">{t('loaner.availability.invalidRange')}</p>
+      )}
+    </div>
+  )
+}
+
 /** Loading, error, empty and list states of the loaner choices. */
 function LoanerChoices({ loaner }: { loaner: IntakeLoaner }) {
   const { t } = useTranslation('workshop')
@@ -50,7 +98,6 @@ function LoanerChoices({ loaner }: { loaner: IntakeLoaner }) {
       {!isLoading && !isError && !hasItems ? (
         <p className="text-sm text-muted-foreground">{t('orderIntake.loaner.empty')}</p>
       ) : null}
-      {hasItems ? <p className="text-xs text-muted-foreground">{t('orderIntake.loaner.today')}</p> : null}
       <LoanerList loaner={loaner} items={items} />
       {hasItems && !loaner.vehicleId ? (
         <p className="text-xs text-muted-foreground">{t('orderIntake.loaner.pickHint')}</p>
@@ -59,7 +106,7 @@ function LoanerChoices({ loaner }: { loaner: IntakeLoaner }) {
   )
 }
 
-/** "Loaner needed" block of the intake dialog: today's free and occupied loaner vehicles. */
+/** "Loaner needed" block of the intake dialog: loan period with its free and occupied loaner vehicles. */
 export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
   const { t } = useTranslation('workshop')
   if (!loaner.allowed) return null
@@ -73,7 +120,12 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
         />
         {t('orderIntake.loaner.needed')}
       </label>
-      {loaner.requested ? <LoanerChoices loaner={loaner} /> : null}
+      {loaner.requested ? (
+        <>
+          <LoanerPeriodFields loaner={loaner} />
+          {loaner.periodValid ? <LoanerChoices loaner={loaner} /> : null}
+        </>
+      ) : null}
     </div>
   )
 }

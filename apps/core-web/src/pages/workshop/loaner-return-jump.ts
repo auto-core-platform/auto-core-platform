@@ -1,3 +1,4 @@
+import { parseLoanerKm } from './loaner-km'
 import { LOANER_ODOMETER_JUMP_KM } from './loaner-protocol-validation'
 
 export type LoanerReturnJump = { km: number; days: number }
@@ -15,7 +16,8 @@ export function findLoanerReturnJump(
   odometerOut: number | null | undefined,
   days: number | undefined,
 ): LoanerReturnJump | null {
-  if (odometer.trim() === '' || odometerOut == null || days === undefined) return null
-  const km = Number(odometer) - odometerOut
+  const reading = parseLoanerKm(odometer)
+  if (reading === null || odometerOut == null || days === undefined) return null
+  const km = reading - odometerOut
   return km > LOANER_ODOMETER_JUMP_KM * days ? { km, days } : null
 }

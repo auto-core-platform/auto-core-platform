@@ -686,7 +686,7 @@ describe('LoanerVehiclesPage', () => {
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
       expect(screen.getByTestId('handover-odometer-last')).toHaveTextContent(/Zuletzt 18\.712 km am/)
-      expect(screen.getByLabelText('Kilometerstand')).toHaveValue(18712)
+      expect(screen.getByLabelText('Kilometerstand')).toHaveValue('18.712')
     })
 
     it('WHEN the reading is below the last one THEN it is rejected and nothing is sent', () => {
@@ -716,11 +716,53 @@ describe('LoanerVehiclesPage', () => {
       })
     })
 
+    function typeKm(value: string) {
+      const field = screen.getByLabelText('Kilometerstand')
+      fireEvent.change(field, { target: { value } })
+      fireEvent.blur(field)
+      return field
+    }
+
+    it.each(['125.000', '125 000', '125000'])('AUT-3979: WHEN "%s" is handed over THEN 125000 is saved and shown grouped', async (raw) => {
+      mockLastOdometer(null, null)
+      openHandOver()
+      expect(typeKm(raw)).toHaveValue('125.000')
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() => {
+        expect(handOverMutate).toHaveBeenCalledWith({
+          id: 'booking-reserved',
+          data: expect.objectContaining({ odometerOut: 125000 }),
+        })
+      })
+    })
+
+    it.each(['125,5', 'abc'])('AUT-3979: WHEN "%s" is entered THEN a field hint shows and nothing is sent', (raw) => {
+      mockLastOdometer(null, null)
+      openHandOver()
+      const field = typeKm(raw)
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      expect(screen.getByText('Kilometerstand ungültig')).toBeInTheDocument()
+      expect(field).toHaveValue(raw)
+      expect(field).toHaveAttribute('inputmode', 'numeric')
+      expect(handOverMutate).not.toHaveBeenCalled()
+    })
+
+    it('AUT-3979: WHEN a confirmed jump is regrouped on blur THEN the confirmation stays', () => {
+      mockLastOdometer(18712)
+      openHandOver()
+      const field = screen.getByLabelText('Kilometerstand')
+      fireEvent.change(field, { target: { value: '19713' } })
+      fireEvent.click(screen.getByLabelText(/Über 1\.000 km mehr als zuletzt/))
+      fireEvent.blur(field)
+      expect(field).toHaveValue('19.713')
+      expect(screen.getByLabelText(/Über 1\.000 km mehr als zuletzt/)).toBeChecked()
+    })
+
     it('WHEN the vehicle has no known reading THEN the field starts empty without hint', () => {
       mockLastOdometer(null, null)
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
-      expect(screen.getByLabelText('Kilometerstand')).toHaveValue(null)
+      expect(screen.getByLabelText('Kilometerstand')).toHaveValue('')
       expect(screen.queryByTestId('handover-odometer-last')).not.toBeInTheDocument()
     })
   })
@@ -773,6 +815,28 @@ describe('LoanerVehiclesPage', () => {
           odometerIn: 2100,
           fuelIn: 63,
         }),
+      })
+    })
+  })
+
+  it('AUT-3979: WHEN "125.000" is entered at return THEN 125000 is sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [handedOverBooking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '125.000' } })
+    // Implausible for 3 days, so the dialog asks first (AUT-3978); it reads the dot as thousands too.
+    fireEvent.click(screen.getByRole('checkbox', { name: /124\.000 km in 3 Tagen/ }))
+    fireEvent.click(screen.getByRole('radio', { name: '⅝' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ odometerIn: 125000, confirmOdometerJump: true }),
       })
     })
   })

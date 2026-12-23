@@ -1,7 +1,8 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatInvoiceNumber } from '@/lib/format'
 import type { DiscountType, Invoice } from '@/api/types'
 import { EMPTY_DISCOUNT_STATE, type DiscountState } from './useWorkshopCalculations'
@@ -15,6 +16,16 @@ export interface InvoiceLineDiscountUpdate {
   id: string
   discountType: DiscountType | null
   discountValue: number | null
+}
+
+/**
+ * The discount as the server takes it. Only an empty field or 0 means "no discount". Text that is no number keeps
+ * its type without an amount, so the server refuses it with an error and a stored discount is never removed.
+ */
+export function toDiscountPayload({ type, value }: DiscountState): Omit<InvoiceLineDiscountUpdate, 'id'> {
+  const amount = parseDecimalInput(value)
+  const none = !type || !value.trim() || amount === 0
+  return none ? { discountType: null, discountValue: null } : { discountType: type, discountValue: amount }
 }
 
 export function buildInvoiceLineDiscountUpdates(
@@ -34,14 +45,7 @@ export function buildInvoiceLineDiscountUpdates(
     )
     if (!invoiceItem) continue
 
-    const discountValue = discount.type
-      ? parseDiscountValue(discount.value)
-      : null
-    lineItemUpdatesById[invoiceItem.id] = {
-      id: invoiceItem.id,
-      discountType: discount.type,
-      discountValue,
-    }
+    lineItemUpdatesById[invoiceItem.id] = { id: invoiceItem.id, ...toDiscountPayload(discount) }
   }
 
   return Object.values(lineItemUpdatesById)
@@ -76,6 +80,11 @@ export function getDraftBlockReason(params: {
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
 }
 
+function primaryActionKey(openInvoice: boolean, rebill: boolean) {
+  if (openInvoice) return 'checkout.openInvoice'
+  return rebill ? 'checkout.rebill' : 'checkout.primaryAction'
+}
+
 export function getCheckoutCapabilities(params: {
   orderStatus?: string
   activeInvoiceId: string | null
@@ -83,6 +92,8 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
+  /** AUT-4049: an invoice of this order was credited in full and no new one exists yet. */
+  isCredited?: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -95,9 +106,10 @@ export function getCheckoutCapabilities(params: {
     !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
-  const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
-    ? i18n.t('checkout.openInvoice', { ns: 'workshop' })
-    : i18n.t('checkout.primaryAction', { ns: 'workshop' })
+  const primaryCheckoutActionLabel = i18n.t(
+    primaryActionKey(isInvoicedWithLinkedInvoice, !!params.isCredited && !params.activeInvoiceId && params.orderStatus === 'COMPLETED'),
+    { ns: 'workshop' },
+  )
 
   return {
     canCreateDraftInCheckout,
@@ -173,6 +185,8 @@ export async function executeCreateDraftInvoice(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** Creates the draft again once declined or unconfirmed extra work is settled (AUT-3871). */
+    retry?: () => void
   },
 ): Promise<string | null> {
   try {
@@ -191,6 +205,11 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
+    const extraWork = estimateGate ? extraWorkConflictOf(error) : null
+    if (estimateGate && extraWork) {
+      void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
+      return null
+    }
     const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
@@ -273,6 +292,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
   /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
   onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
+  /** Called instead of the error toast while extra work is declined or unconfirmed (AUT-3871). */
+  onExtraWork?: (conflict: ExtraWorkConflict) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -284,6 +305,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     override,
     onCustomerIncomplete,
     onNumberTaken,
+    onExtraWork,
   } = params
 
   try {
@@ -311,6 +333,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
       onCustomerIncomplete(missing)
       return false
     }
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork && onExtraWork) {
+      onExtraWork(extraWork)
+      return false
+    }
     const numberTaken = invoiceNumberTakenNotice(error)
     if (numberTaken && onNumberTaken) {
       onNumberTaken(numberTaken)
@@ -321,4 +348,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     )
     return false
   }
+}
+
+export function hasAnyOrderInvoice(activeInvoiceId: string | null | undefined, order: { invoices?: unknown[] | null } | undefined): boolean {
+  return !!activeInvoiceId || !!order?.invoices?.length
 }

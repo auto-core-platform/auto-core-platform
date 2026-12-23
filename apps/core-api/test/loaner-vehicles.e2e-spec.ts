@@ -934,6 +934,92 @@ describe('Loaner vehicles (e2e)', () => {
       }
     });
 
+    async function handOverAt(
+      booking: { id: string; plannedFrom: string },
+      note: string,
+    ) {
+      moveClockToStart(booking);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerOut: 150,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          newDamages: [{ zone: 'FRONT', note }],
+        })
+        .expect(201);
+    }
+
+    async function protocolDamages(bookingId: string) {
+      const response = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-bookings/${bookingId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const notes = (rows: Array<{ note: string }>) =>
+        rows.map((row) => row.note);
+      return {
+        atHandover: notes(response.body.atHandover),
+        newAtReturn: notes(response.body.newAtReturn),
+      };
+    }
+
+    it('keeps an old protocol unchanged when a later loan adds damage (AUT-3991)', async () => {
+      // First loan: damage found at hand-over and another one at return.
+      const { booking: first } = await returnWithDamage();
+      const second = await createReservedBooking({
+        plannedFrom: '2026-11-02T08:00:00.000Z',
+        plannedTo: '2026-11-03T18:00:00.000Z',
+      });
+      await handOverAt(second, 'Steinschlag Haube');
+
+      await expect(protocolDamages(second.id)).resolves.toEqual({
+        atHandover: ['Kratzer Stoßstange hinten rechts', 'Steinschlag Haube'],
+        newAtReturn: [],
+      });
+      await expect(protocolDamages(first.id)).resolves.toEqual({
+        atHandover: [],
+        newAtReturn: ['Kratzer Stoßstange hinten rechts'],
+      });
+    });
+
+    it('shows all known damages before the hand-over (AUT-3991)', async () => {
+      await returnWithDamage();
+      const next = await createReservedBooking({
+        plannedFrom: '2026-11-02T08:00:00.000Z',
+        plannedTo: '2026-11-03T18:00:00.000Z',
+      });
+      await expect(protocolDamages(next.id)).resolves.toEqual({
+        atHandover: ['Kratzer Stoßstange hinten rechts'],
+        newAtReturn: [],
+      });
+    });
+
+    it('answers 403 to the mechanic and 404 from another site for protocol damages (AUT-3991)', async () => {
+      const booking = await createReservedBooking();
+      const url = `/api/workshop/loaner-bookings/${booking.id}/damages`;
+      await request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${mechanicToken}`)
+        .expect(403);
+      const switchSite = (activeSiteId: string) =>
+        runWithTenantContext(tenant.tenantId, () =>
+          basePrisma.user.update({
+            where: { id: adminUserId },
+            data: { active_site_id: activeSiteId },
+          }),
+        );
+      await switchSite(otherSiteId);
+      try {
+        await request(app.getHttpServer())
+          .get(url)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+      } finally {
+        await switchSite(siteId);
+      }
+    });
+
     it('rejects a damage list over the per-protocol maximum', async () => {
       const booking = await createReservedBooking();
       moveClockToStart(booking);

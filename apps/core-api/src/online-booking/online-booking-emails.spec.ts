@@ -1,6 +1,7 @@
 import {
   ONLINE_BOOKING_REJECTION_REASONS,
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingCancelledEmail,
   renderOnlineBookingOtpEmail,
   renderOnlineBookingRejectedEmail,
 } from './online-booking-emails.js';
@@ -245,6 +246,33 @@ describe('online booking emails', () => {
       }),
     ).toThrow();
   });
+});
+
+describe('online booking cancellation email (AUT-3784)', () => {
+  it.each([
+    ['de', 'Termin abgesagt', 'wurde abgesagt', '09:00'],
+    ['en', 'Appointment cancelled', 'has been cancelled', '09:00'],
+  ] as const)(
+    'renders the %s notice with the appointment, the staff message and no marketing',
+    (locale, subject, intro, time) => {
+      const draft = renderOnlineBookingCancelledEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        appointmentTypeName: 'Inspection',
+        startAt: START,
+        timeZone: 'Europe/Vienna',
+        note: '  Lift defect.  ',
+      });
+
+      expect(draft.subject).toContain(subject);
+      expect(draft.text).toContain(intro);
+      expect(draft.text).toContain(time);
+      expect(draft.text).toContain('Lift defect.');
+      expect(draft.text).toContain('+43 1 234567');
+      expectNoMarketing(draft.text);
+    },
+  );
 });
 
 describe('online booking code email', () => {

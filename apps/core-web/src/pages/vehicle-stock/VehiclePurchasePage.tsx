@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ArrowLeft } from 'lucide-react'
@@ -40,13 +41,16 @@ import {
   toPurchaseIdentity,
   validatePurchaseIdentity,
 } from './purchase-validation'
-import { PurchaseLeaveDialog, usePurchaseLeaveGuard } from './use-purchase-leave-guard'
+import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
+import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseVinField, usePurchaseVinInStock } from './PurchaseVinField'
 import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
+import { guardDateSave } from '@/components/ui/date-guard'
 import { usePurchaseAutosave } from './usePurchaseAutosave'
 import { usePurchaseHydration } from './usePurchaseHydration'
+import { usePurchaseLeaveAndReceive } from './usePurchaseLeaveAndReceive'
 
 type PurchaseForm = PurchaseRegistrationForm & {
   seller_type: 'VENDOR' | 'CUSTOMER'
@@ -102,6 +106,19 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
 
 type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
 
+/** The form payload plus what the form does not edit, so a correction starts from the same data. */
+function correctionDraft(
+  payload: CreateVehiclePurchaseInput | null,
+  existing: ExistingVehiclePurchase | undefined,
+): CreateVehiclePurchaseInput | null {
+  if (!payload) return null
+  return {
+    ...payload,
+    engine_code: existing?.engine_code ?? undefined,
+    location_id: existing?.location_id ?? undefined,
+  }
+}
+
 function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
   return {
     seller_type: existing.seller_type,
@@ -137,7 +154,9 @@ export default function VehiclePurchasePage() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const { id = 'new' } = useParams()
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
+  // The first save only changes the page's address, so it must pass the leave guard.
+  const replaceAddress = useNavigate()
   const isNew = id === 'new'
   const { data: existing } = useVehiclePurchase(id)
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
@@ -170,9 +189,9 @@ export default function VehiclePurchasePage() {
       // Only the number and address of the page change; the form keeps what was typed meanwhile.
       keepTypedInput(createdId)
       setPurchaseId(createdId)
-      navigate(`/vehicle-stock/purchases/${createdId}`, { replace: true })
+      replaceAddress(`/vehicle-stock/purchases/${createdId}`, { replace: true })
     },
-    [keepTypedInput, navigate],
+    [keepTypedInput, replaceAddress],
   )
   const onSaveError = useCallback(
     (error: unknown) => {
@@ -183,7 +202,7 @@ export default function VehiclePurchasePage() {
     },
     [t],
   )
-  const saveStatus = usePurchaseAutosave({
+  const autosave = usePurchaseAutosave({
     purchaseId,
     payload,
     isDraft,
@@ -194,14 +213,23 @@ export default function VehiclePurchasePage() {
     onCreated,
     onError: onSaveError,
   })
+  const { saveStatus } = autosave
   const { missingHint, hasUnsaved } = usePurchaseRequiredState(
     form,
     emptyForm,
     isDraft,
-    saveStatus,
     !payload || Boolean(vinInStockId),
   )
-  const leaveGuard = usePurchaseLeaveGuard(hasUnsaved)
+  const { leaveGuard, receiveSaved } = usePurchaseLeaveAndReceive({
+    autosave,
+    receive,
+    complete: Boolean(payload),
+    form,
+    existing,
+    toForm: buildPurchaseFormFromExisting,
+    missingHint,
+    hasUnsaved,
+  })
 
   const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
@@ -211,7 +239,7 @@ export default function VehiclePurchasePage() {
     () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber }),
     [invalidNumber, isDraft, purchaseId, vinInStockId],
   )
-  const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
+  const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
   const publishedActions = useMemo(
     () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
     [purchaseActions.back, purchaseActions.receive, purchaseId],
@@ -236,9 +264,7 @@ export default function VehiclePurchasePage() {
             className="max-sm:min-h-11 max-sm:min-w-11"
             aria-label={t('purchase.backAria')}
             data-action-id={purchaseActions.back.id}
-            onClick={() =>
-              leaveGuard.leave(() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext))
-            }
+            onClick={() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext)}
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -268,6 +294,8 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+
+      <PurchaseReversalPanel purchaseId={purchaseId} purchase={existing} draft={correctionDraft(payload, existing)} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">
@@ -385,7 +413,12 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
-      <PurchaseLeaveDialog open={leaveGuard.dialogOpen} onCancel={leaveGuard.cancel} onDiscard={leaveGuard.discard} />
+      <PurchaseLeaveDialog
+        open={leaveGuard.dialogOpen}
+        reason={autosave.failureReason}
+        onCancel={leaveGuard.cancel}
+        onDiscard={leaveGuard.discard}
+      />
       <StockDataDiffDialog
         warning={stockWarning}
         onConfirm={() => void receive(purchaseId, true)}

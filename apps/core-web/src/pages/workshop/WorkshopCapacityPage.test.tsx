@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formattedHours } from '@/test/format-assertions'
@@ -22,7 +23,9 @@ const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(session.role),
 }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+const switchSite = vi.fn()
 
 const dayDefinitions = [
   {
@@ -71,6 +74,7 @@ function emptyCell(date: string, capacityHours: number) {
     bookedHours: 0,
     freeHours: capacityHours,
     isOverbooked: false,
+    overloadHours: 0,
     orders: [],
   }
 }
@@ -156,6 +160,7 @@ function buildBays(): WorkshopCapacityBay[] {
     bookedHours: 10,
     freeHours: 0,
     isOverbooked: true,
+    overloadHours: 0.5,
     orders: [
       {
         orderId: 'order-3',
@@ -180,6 +185,7 @@ function buildBays(): WorkshopCapacityBay[] {
     ...emptyCell('2026-10-18', 0),
     bookedHours: 3,
     isOverbooked: true,
+    overloadHours: 3,
     orders: [
       {
         orderId: 'order-4',
@@ -284,6 +290,17 @@ describe('WorkshopCapacityPage', () => {
       ],
       isLoading: false,
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
+    switchSite.mockResolvedValue({})
+    vi.mocked(sitesApi.useSetActiveSite).mockImplementation(
+      (options) =>
+        ({
+          mutateAsync: async (siteId: string) => {
+            await switchSite(siteId)
+            options?.beforeRescope?.()
+          },
+          isPending: false,
+        }) as unknown as ReturnType<typeof sitesApi.useSetActiveSite>,
+    )
     mockCapacity({})
     session.role = 'ADMIN'
     mockHolidays(1)
@@ -589,7 +606,7 @@ describe('WorkshopCapacityPage', () => {
       expect(cell.textContent).not.toContain('Vergangen')
     })
     // only Bay 1 has bookings on the past Monday
-    expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/belegt$/).length).toBeGreaterThan(0)
     expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
     expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6 + 6)
     expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
@@ -649,12 +666,28 @@ describe('WorkshopCapacityPage', () => {
     ).toHaveAttribute('data-overbooked', 'false')
   })
 
+  it('AUT-3824: WHEN a bay is occupied all day THEN it offers no planning, WHEN only overbooked THEN it keeps its free time', () => {
+    const [bay1, bay2] = buildBays()
+    const [monday, tuesday, ...rest] = bay1.days
+    const occupied = { ...monday, bookedHours: 9.5, freeHours: 0 }
+    const overloaded = { ...tuesday, bookedHours: 2, freeHours: 7.5, isOverbooked: true, overloadHours: 1.5 }
+    mockCapacity({ data: buildWeek([{ ...bay1, days: [occupied, overloaded, ...rest] }, bay2]) })
+    renderPage()
+
+    const cells = screen.getByRole('rowheader', { name: 'Bay 1' }).closest('tr')!.querySelectorAll('td')
+    expect(cells[0]).toHaveTextContent(cap.cell.fullyBooked)
+    expect(within(cells[0]).queryByRole('link', { name: /im Planer planen/ })).not.toBeInTheDocument()
+    expect(cells[1]).toHaveTextContent(cap.cell.overbooked.replace('{{hours}}', formattedHours(1.5)))
+    expect(cells[1]).toHaveTextContent(cap.cell.free.replace('{{hours}}', formattedHours(7.5)))
+    expect(within(cells[1]).getByRole('link', { name: /im Planer planen/ })).toBeInTheDocument()
+  })
+
   // Regression: the meter label and value text were hard-coded English on the German page.
   it('announces the booked hours of a cell in German', () => {
     renderPage()
 
     const meters = screen.getAllByRole('meter', {
-      name: 'Bay 1 gebuchte Stunden',
+      name: 'Bay 1 belegte Stunden',
     })
     expect(meters.map((meter) => meter.getAttribute('aria-valuetext'))).toContain(
       `${formattedHours(6.5)} von ${formattedHours(9.5)}`,
@@ -819,6 +852,77 @@ describe('WorkshopCapacityPage', () => {
       expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
     },
   )
+
+  describe('AUT-3823: "Planen" in the view of another site', () => {
+    const planButton = () => screen.getAllByRole('button', { name: /im Planer planen/ })[0]
+    const title = i18n.t('capacity.switchAndPlan.title', { ns: 'workshop', site: 'Second site' })
+
+    it('WHEN the active site is shown THEN "Planen" stays a planner link without a question', () => {
+      renderPage()
+
+      expect(screen.getAllByRole('link', { name: /im Planer planen/ })[0]).toHaveAttribute(
+        'href',
+        expect.stringContaining('/workshop/planner?date=2026-10-12&bayId='),
+      )
+      expect(screen.queryByRole('button', { name: /im Planer planen/ })).not.toBeInTheDocument()
+    })
+
+    it('WHEN it is clicked THEN it asks with the site name and opens nothing yet', () => {
+      renderPage('/workshop/capacity?siteId=site-second')
+
+      expect(screen.queryByRole('link', { name: /im Planer planen/ })).not.toBeInTheDocument()
+      fireEvent.click(planButton())
+
+      expect(screen.getByRole('alertdialog', { name: title })).toBeInTheDocument()
+      expect(switchSite).not.toHaveBeenCalled()
+      expect(screen.getByTestId('location-search')).toHaveTextContent('?siteId=site-second')
+    })
+
+    it('WHEN it is confirmed THEN the site is switched first and the planner opens with that bay and day', async () => {
+      renderPage('/workshop/capacity?siteId=site-second')
+      fireEvent.click(planButton())
+      fireEvent.click(screen.getByRole('button', { name: cap.switchAndPlan.confirm }))
+
+      expect(switchSite).toHaveBeenCalledWith('site-second')
+      await waitFor(() =>
+        expect(screen.getByTestId('location-search')).toHaveTextContent(/\?date=2026-10-12&bayId=[^&]+&action=create/),
+      )
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('WHEN it is cancelled THEN neither the site nor the page changes', () => {
+      renderPage('/workshop/capacity?siteId=site-second')
+      fireEvent.click(planButton())
+      fireEvent.click(screen.getByRole('button', { name: cap.switchAndPlan.cancel }))
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(switchSite).not.toHaveBeenCalled()
+      expect(screen.getByTestId('location-search')).toHaveTextContent('?siteId=site-second')
+    })
+
+    it('WHEN the switch fails THEN the error is shown and the planner does not open', async () => {
+      switchSite.mockRejectedValue(new Error('Kein Zugriff'))
+      renderPage('/workshop/capacity?siteId=site-second')
+      fireEvent.click(planButton())
+      fireEvent.click(screen.getByRole('button', { name: cap.switchAndPlan.confirm }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(cap.switchAndPlan.failed))
+      expect(screen.getByRole('alertdialog', { name: title })).toBeInTheDocument()
+      expect(screen.getByTestId('location-search')).toHaveTextContent('?siteId=site-second')
+    })
+
+    it('WHEN the switch is running THEN the buttons are disabled and the reason is shown', () => {
+      vi.mocked(sitesApi.useSetActiveSite).mockReturnValue({
+        mutateAsync: switchSite,
+        isPending: true,
+      } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
+      renderPage('/workshop/capacity?siteId=site-second')
+      fireEvent.click(planButton())
+
+      expect(screen.getByRole('button', { name: cap.switchAndPlan.confirm })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(cap.switchAndPlan.pending)
+    })
+  })
 
   it('explains when the active site has no bays yet', () => {
     mockCapacity({ data: buildWeek([]) })
