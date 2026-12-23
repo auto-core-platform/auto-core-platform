@@ -246,6 +246,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_NOT_FOUND',
   'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
   'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
+  'VENDOR_CREDIT_NOTE_NOT_FOUND',
+  'VENDOR_CREDIT_NOTE_NUMBER_REQUIRED',
+  'VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER',
+  'VENDOR_CREDIT_NOTE_AMOUNT_INVALID',
+  'VENDOR_CREDIT_NOTE_DATE_INVALID',
+  'VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED',
+  'VENDOR_CREDIT_NOTE_BILL_INVALID',
+  'VENDOR_CREDIT_NOTE_VENDOR_MISMATCH',
+  'VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING',
   'VENDOR_HAS_LINKED_RECORDS',
   'VENDOR_VAT_ID_INVALID',
   'VENDOR_COUNTRY_INVALID',
@@ -1634,6 +1643,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
+  VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.
   SALES_ORDER_ITEM_DESCRIPTION_REQUIRED: ['line'],
   SALES_ORDER_ITEM_QUANTITY_INVALID: ['line'],
@@ -1658,6 +1668,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'purchaseInvoices',
     'vehiclePurchases',
     'vendorArticles',
+    'vendorCreditNotes',
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],

@@ -47,6 +47,9 @@ describe('VendorService', () => {
     vehiclePurchase: {
       count: jest.fn(),
     },
+    vendorCreditNote: {
+      count: jest.fn().mockResolvedValue(0),
+    },
   };
 
   beforeEach(async () => {
@@ -83,6 +86,7 @@ describe('VendorService', () => {
           purchase_invoices: 2,
           vehicle_purchases: 0,
           vendorArticles: 1,
+          vendorCreditNotes: 0,
         },
       });
 
@@ -917,6 +921,7 @@ describe('VendorService', () => {
           purchase_invoices: 0,
           vehicle_purchases: 0,
           vendorArticles: 0,
+          vendorCreditNotes: 0,
         },
       });
       await expect(service.findOne('v-1')).resolves.toEqual({

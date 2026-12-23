@@ -72,6 +72,8 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
   PURCHASE_INVOICE: '/purchase-bills/:id',
+  // Supplier credit notes have no page of their own; they are listed under payables.
+  VENDOR_CREDIT_NOTE: '/finance/payables',
 };
 
 export function accountingExportDocumentHref(
@@ -119,6 +121,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE: 'credit note',
   STOCK_ADJUSTMENT: 'stock adjustment',
   PURCHASE_INVOICE: 'purchase invoice',
+  VENDOR_CREDIT_NOTE: 'supplier credit note',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.

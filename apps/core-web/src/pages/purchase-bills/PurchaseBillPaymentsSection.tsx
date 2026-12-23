@@ -149,6 +149,8 @@ export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvo
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     {userName(payment.recorded_by_user)}
+                                    {payment.vendor_credit_note &&
+                                        ` · ${t('vendorCredit.offsetRow', { number: payment.vendor_credit_note.credit_number })}`}
                                     {parseFloat(payment.discount_amount) > 0 &&
                                         ` · ${t('purchaseBills.payment.discountShort', { amount: formatCurrency(parseFloat(payment.discount_amount)) })}`}
                                     {payment.note && ` · ${payment.note}`}

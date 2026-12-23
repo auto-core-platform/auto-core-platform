@@ -78,6 +78,18 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    // AUT-2779: vendor, bill and payables pages list supplier credit; specs not about it get none.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"),
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: "[]",
+            })
+          : route.fallback(),
+    );
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/workshop/settings"),
       (route) =>

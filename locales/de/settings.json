@@ -1233,6 +1233,7 @@
       "TenantMember": "Benutzer",
       "TyreSet": "Reifensatz",
       "VEHICLE": "Fahrzeug",
+      "VendorCreditNote": "Lieferantengutschrift",
       "Vehicle": "Fahrzeug",
       "VehicleInspectionRecord": "Fahrzeugprüfung",
       "VehicleLedgerEntry": "Fahrzeugbuchung",
@@ -2432,7 +2433,8 @@
         "INVOICE": "Rechnung",
         "CREDIT_NOTE": "Gutschrift",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
-        "PURCHASE_INVOICE": "Eingangsrechnung"
+        "PURCHASE_INVOICE": "Eingangsrechnung",
+        "VENDOR_CREDIT_NOTE": "Lieferantengutschrift"
       }
     }
   },

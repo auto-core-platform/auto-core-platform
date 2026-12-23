@@ -17,6 +17,7 @@ async function mockVendor(page: Page, opts: { bare?: boolean } = {}) {
     supportedBrands: opts.bare ? [] : ([{ id: 1, name: 'Bosch' }] as never),
   })
   await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))

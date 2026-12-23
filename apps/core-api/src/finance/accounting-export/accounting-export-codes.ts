@@ -8,6 +8,7 @@ export const ACCOUNTING_EXPORT_DOCUMENT_KINDS = [
   'CREDIT_NOTE',
   'STOCK_ADJUSTMENT',
   'PURCHASE_INVOICE',
+  'VENDOR_CREDIT_NOTE',
 ] as const satisfies readonly AccountingExportDocumentKind[];
 
 export const ACCOUNTING_EXPORT_BLOCKER_CODES = [

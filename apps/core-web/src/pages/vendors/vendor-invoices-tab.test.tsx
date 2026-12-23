@@ -35,11 +35,20 @@ describe('VendorPayablesSummary (AUT-1841)', () => {
   afterEach(cleanup)
 
   it('shows open and overdue amount with counts', () => {
-    const data: VendorPayables = { open_amount: '943.20', overdue_amount: '763.20', open_count: 3, overdue_count: 1 }
+    const data: VendorPayables = { open_amount: '943.20', overdue_amount: '763.20', open_count: 3, overdue_count: 1, credit_amount: '0.00' }
     api.payables.mockReturnValue({ data, error: null })
     render(<VendorPayablesSummary vendorId='v1' />)
     expect(screen.getByTestId('vendor-payables-open').textContent).toContain('943,20')
     expect(screen.getByTestId('vendor-payables-overdue').textContent).toContain('763,20')
+  })
+
+  it('shows a supplier credit that exceeds the open bills as a credit balance (AUT-2779)', () => {
+    const data: VendorPayables = { open_amount: '-25.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0, credit_amount: '25.00' }
+    api.payables.mockReturnValue({ data, error: null })
+    render(<VendorPayablesSummary vendorId='v1' />)
+    expect(screen.getByTestId('vendor-payables-open').textContent).toContain('25,00')
+    expect(screen.getByTestId('vendor-payables-open').textContent).not.toContain('-')
+    expect(screen.getByTestId('vendor-payables-credit').textContent).toContain('25,00')
   })
 
   it('shows the empty state without open bills', () => {

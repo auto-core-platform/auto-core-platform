@@ -618,6 +618,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
         legalEntity: {
           findMany: jest
@@ -1092,6 +1093,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
         inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
         legalEntity: {
           findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),

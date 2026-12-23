@@ -134,7 +134,10 @@ export function buildBmdNtcsBookingFields(
   row: AccountingExportBookingRow,
   steuercodes: BmdSteuercodes,
 ): string[] {
-  if (row.documentKind === 'PURCHASE_INVOICE') {
+  if (
+    row.documentKind === 'PURCHASE_INVOICE' ||
+    row.documentKind === 'VENDOR_CREDIT_NOTE'
+  ) {
     // Incoming bills are only loaded for DATEV profiles (AUT-1541).
     throw new Error('BMD export does not support incoming bills');
   }

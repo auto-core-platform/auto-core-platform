@@ -1,5 +1,9 @@
 export type AccountingExportDocumentKind =
-  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT' | 'PURCHASE_INVOICE';
+  | 'INVOICE'
+  | 'CREDIT_NOTE'
+  | 'STOCK_ADJUSTMENT'
+  | 'PURCHASE_INVOICE'
+  | 'VENDOR_CREDIT_NOTE';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'

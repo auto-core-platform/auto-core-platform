@@ -149,6 +149,7 @@ export const VENDOR_LINKED_COUNT_SELECT = {
   purchase_invoices: true,
   vehicle_purchases: true,
   vendorArticles: true,
+  vendorCreditNotes: true,
 } as const;
 
 export function sumLinkedRecords(count: {
@@ -156,12 +157,14 @@ export function sumLinkedRecords(count: {
   purchase_invoices: number;
   vehicle_purchases: number;
   vendorArticles: number;
+  vendorCreditNotes: number;
 }): number {
   return (
     count.purchase_orders +
     count.purchase_invoices +
     count.vehicle_purchases +
-    count.vendorArticles
+    count.vendorArticles +
+    count.vendorCreditNotes
   );
 }
 
@@ -725,6 +728,7 @@ export class VendorService {
       purchaseInvoicesCount,
       vehiclePurchasesCount,
       vendorArticlesCount,
+      vendorCreditNotesCount,
     ] = await Promise.all([
       // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
       this.prisma.purchaseOrder.count({
@@ -740,13 +744,17 @@ export class VendorService {
       this.prisma.vendorArticle.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
+      this.prisma.vendorCreditNote.count({
+        where: { tenant_id: tenantId, vendor_id: id },
+      }),
     ]);
 
     if (
       purchaseOrdersCount > 0 ||
       purchaseInvoicesCount > 0 ||
       vehiclePurchasesCount > 0 ||
-      vendorArticlesCount > 0
+      vendorArticlesCount > 0 ||
+      vendorCreditNotesCount > 0
     ) {
       throw new BadRequestException({
         code: 'VENDOR_HAS_LINKED_RECORDS',
@@ -755,6 +763,7 @@ export class VendorService {
         purchaseInvoices: String(purchaseInvoicesCount),
         vehiclePurchases: String(vehiclePurchasesCount),
         vendorArticles: String(vendorArticlesCount),
+        vendorCreditNotes: String(vendorCreditNotesCount),
       });
     }
 

@@ -14,6 +14,8 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
+import { PayablesCreditNotes } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
+import { VendorPayablesSummary } from '@/pages/vendors/vendor-invoices-tab'
 import { usePayablesColumns } from './payables-columns'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
@@ -38,6 +40,7 @@ export default function PayablesPage() {
     ...queryParams,
     filters: [...queryParams.filters.filter((filter) => filter.field !== 'status'), { field: 'status', value: 'POSTED' }],
   })
+  const vendorFilter = purchaseInvoiceVendorFilter(queryParams)
   const setFilter = (id: string, value: string | undefined) =>
     tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
 
@@ -56,7 +59,7 @@ export default function PayablesPage() {
           <div className='flex flex-wrap items-center gap-2'>
             <PayablesDueFilter active={purchaseInvoiceDueFilter(queryParams)} onChange={(due) => setFilter('due', due)} />
             <VendorCombobox
-              value={purchaseInvoiceVendorFilter(queryParams)}
+              value={vendorFilter}
               clearLabel={t('purchaseBills.list.vendorFilterAll')}
               onChange={(vendorId) => setFilter('vendorId', vendorId)}
               onClear={() => setFilter('vendorId', undefined)}
@@ -69,6 +72,10 @@ export default function PayablesPage() {
         }}
         {...tableState}
       />
+      <div className='mt-4 space-y-4'>
+        {vendorFilter && <VendorPayablesSummary vendorId={vendorFilter} />}
+        <PayablesCreditNotes vendorId={vendorFilter} />
+      </div>
     </>
   )
 }

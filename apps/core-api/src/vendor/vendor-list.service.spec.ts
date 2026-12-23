@@ -11,6 +11,7 @@ describe('VendorListService linked records (AUT-1836)', () => {
           purchase_invoices: 2,
           vehicle_purchases: 0,
           vendorArticles: 3,
+          vendorCreditNotes: 0,
         },
       },
       {
@@ -21,6 +22,7 @@ describe('VendorListService linked records (AUT-1836)', () => {
           purchase_invoices: 0,
           vehicle_purchases: 0,
           vendorArticles: 0,
+          vendorCreditNotes: 0,
         },
       },
     ]);

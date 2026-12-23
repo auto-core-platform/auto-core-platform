@@ -19,19 +19,32 @@ function dayLabel(value: string, missing: string) {
   return date ? formatDate(date) : missing
 }
 
+/** A negative balance means the supplier owes us: shown as a credit balance. */
+function NetAmount({ net }: { net: number }) {
+  const { t } = useTranslation(['finance'])
+  return net < 0 ? t('vendorCredit.balance', { amount: formatCurrency(-net) }) : formatCurrency(net)
+}
+
 /** Balance header of the supplier detail: open amount over all bills, of which overdue. */
 export function VendorPayablesSummary({ vendorId }: { vendorId: string }) {
   const { t } = useTranslation(['finance'])
   const { data, error } = useVendorPayables(vendorId)
   if (error) return <p role='alert' className='text-sm text-destructive'>{getErrorMessage(error)}</p>
   if (!data) return null
-  const hasOpen = data.open_count > 0
+  const credit = Number(data.credit_amount)
+  const net = Number(data.open_amount)
+  const hasOpen = data.open_count > 0 || credit > 0
   return (
     <section aria-label={t('vendors.detail.payables.title')} data-testid='vendor-payables' className='rounded-lg border p-4'>
       <h2 className='text-sm font-medium text-muted-foreground'>{t('vendors.detail.payables.title')}</h2>
       <p className='mt-1 text-2xl font-semibold' data-testid='vendor-payables-open'>
-        {hasOpen ? formatCurrency(Number(data.open_amount)) : t('vendors.detail.payables.none')}
+        {hasOpen ? <NetAmount net={net} /> : t('vendors.detail.payables.none')}
       </p>
+      {credit > 0 && (
+        <p className='text-sm text-muted-foreground' data-testid='vendor-payables-credit'>
+          {t('vendorCredit.included', { amount: formatCurrency(credit) })}
+        </p>
+      )}
       {hasOpen && data.overdue_count > 0 && (
         <p className='text-sm font-medium text-destructive' data-testid='vendor-payables-overdue'>
           {t('vendors.detail.payables.overdueOf', {

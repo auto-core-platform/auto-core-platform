@@ -1233,6 +1233,7 @@
       "TenantMember": "User",
       "TyreSet": "Tyre set",
       "VEHICLE": "Vehicle",
+      "VendorCreditNote": "Supplier credit note",
       "Vehicle": "Vehicle",
       "VehicleInspectionRecord": "Vehicle inspection",
       "VehicleLedgerEntry": "Vehicle ledger entry",
@@ -2432,7 +2433,8 @@
         "INVOICE": "Invoice",
         "CREDIT_NOTE": "Credit note",
         "STOCK_ADJUSTMENT": "Stock adjustment",
-        "PURCHASE_INVOICE": "Incoming bill"
+        "PURCHASE_INVOICE": "Incoming bill",
+        "VENDOR_CREDIT_NOTE": "Supplier credit note"
       }
     }
   },

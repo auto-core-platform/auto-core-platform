@@ -177,6 +177,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PurchaseInvoiceItem',
   'PurchaseInvoiceLine',
   'PurchaseInvoicePayment',
+  'VendorCreditNote',
   'SalesOrder',
   'SalesOrderItem',
   'Invoice',
