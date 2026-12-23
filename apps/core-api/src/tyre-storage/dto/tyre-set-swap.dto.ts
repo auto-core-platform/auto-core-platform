@@ -7,10 +7,14 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { TyreSeason } from '@prisma/client';
+import { CHECK_IN_MAX_ODOMETER } from '../../workshop/workshop-check-in.rules.js';
+
+const MAX_TEXT_LENGTH = 120;
 
 /** The removed set, when it is not yet known to the system. */
 export class TyreSwapNewSetDto {
@@ -22,8 +26,9 @@ export class TyreSwapNewSetDto {
   @IsUUID()
   vehicleId!: string;
 
-  @ApiProperty()
+  @ApiProperty({ maxLength: MAX_TEXT_LENGTH })
   @IsString()
+  @MaxLength(MAX_TEXT_LENGTH)
   label!: string;
 
   @ApiProperty({ enum: TyreSeason, enumName: 'TyreSeason' })
@@ -52,15 +57,17 @@ export class TyreSetSwapDto {
   @IsUUID()
   locationId!: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: MAX_TEXT_LENGTH })
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_TEXT_LENGTH)
   binLabel?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ minimum: 0, maximum: CHECK_IN_MAX_ODOMETER })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(CHECK_IN_MAX_ODOMETER)
   odometer?: number;
 
   @ApiPropertyOptional()

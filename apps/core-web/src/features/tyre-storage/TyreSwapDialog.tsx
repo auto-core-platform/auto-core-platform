@@ -62,7 +62,7 @@ function SetSection({ swap }: { swap: SwapState }) {
           </SelectField>
           <div className="space-y-2">
             <Label htmlFor="tyre-swap-label">{t('tyreStorage.swap.label')}</Label>
-            <Input id="tyre-swap-label" className="min-h-11" value={draft.label} disabled={pending}
+            <Input id="tyre-swap-label" className="min-h-11" maxLength={120} value={draft.label} disabled={pending}
               onChange={(event) => swap.editLabel(event.target.value)} />
           </div>
         </>
@@ -84,7 +84,7 @@ function StorageSection({ swap }: { swap: SwapState }) {
       <NoRackHint show={racks.length === 0} otherRacksOnly={false} />
       <div className="space-y-2">
         <Label htmlFor="tyre-swap-bin">{t('tyreStorage.swap.bin')}</Label>
-        <Input id="tyre-swap-bin" className="min-h-11" value={draft.binLabel} disabled={pending}
+        <Input id="tyre-swap-bin" className="min-h-11" maxLength={120} value={draft.binLabel} disabled={pending}
           onChange={(event) => patch({ binLabel: event.target.value })} />
       </div>
       <div className="space-y-2">

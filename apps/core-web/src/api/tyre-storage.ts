@@ -275,6 +275,7 @@ export function useTyreSetAction() {
 export function useSwapTyreSets() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['tyre-sets', 'swap'],
     networkMode: 'always',
     retry: false,
     mutationFn: async (input: {
