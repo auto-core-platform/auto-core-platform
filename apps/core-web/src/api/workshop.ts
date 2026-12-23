@@ -26,6 +26,7 @@ import { buildDataTableUrl } from './data-table-query'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { readOffsetPage } from './cursor-recovery'
 import { laborKeys } from './labor'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { DETAIL_PREFETCH_GC_MS } from '@/lib/intent-prefetch'
 import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interaction/workshop-task-update-eligibility'
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
@@ -398,6 +399,13 @@ function normalizeTask(task: RawWorkshopTask): WorkshopTask {
   }
 }
 
+/** The API answers in snake_case; readers use either spelling (AUT-3822). */
+function normalizeSchedule(order: RawWorkshopOrder) {
+  const start = order.scheduled_start_at ?? order.scheduledStartAt ?? null
+  const end = order.scheduled_end_at ?? order.scheduledEndAt ?? null
+  return { scheduled_start_at: start, scheduledStartAt: start, scheduled_end_at: end, scheduledEndAt: end }
+}
+
 export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
   return {
     ...order,
@@ -405,7 +413,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
-    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
+    ...normalizeSchedule(order),
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -725,6 +733,7 @@ export interface CancelWorkshopOrderPreviewItem {
 
 export interface CancelWorkshopOrderPreviewResponse {
   stagedParts: CancelWorkshopOrderPreviewItem[]
+  customerNotice?: { email: string } | null
 }
 
 export type CancelWorkshopOrderInput =
@@ -733,6 +742,8 @@ export type CancelWorkshopOrderInput =
       id: string
       returnLocationId?: string
       returnLocations?: Array<{ reservationId: string; locationId: string }>
+      notifyCustomer?: boolean
+      customerMessage?: string
     }
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
@@ -744,6 +755,8 @@ export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean)
       return response.json()
     },
     enabled: Boolean(orderId) && enabled,
+    // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
+    gcTime: 0,
   })
 
 /** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
@@ -759,6 +772,9 @@ export const useCancelWorkshopOrder = () => {
           : JSON.stringify({
               ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
               ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+              ...(input.notifyCustomer
+                ? { notifyCustomer: true, customerMessage: input.customerMessage }
+                : {}),
             })
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
         method: 'POST',
@@ -768,6 +784,8 @@ export const useCancelWorkshopOrder = () => {
       return normalizeOrder(await response.json())
     },
     onSuccess: (order) => {
+      // Cancelling releases the planned campaign and recall notices of the order.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },
@@ -925,6 +943,8 @@ export const useDeleteWorkshopTask = () => {
       return normalizeOrder(json)
     },
     onSuccess: (order) => {
+      // Deleting a campaign task releases its planned notice.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
     },

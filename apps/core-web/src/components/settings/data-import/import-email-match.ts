@@ -8,11 +8,17 @@ export type ImportRowNameInfo = {
 }
 
 type RawNormalized = {
-  email_match?: { name?: unknown; external_id?: unknown; selectable?: unknown }
+  email_match?: { name?: unknown; external_id?: unknown; account_number?: unknown; selectable?: unknown }
   name_change?: { from?: unknown; to?: unknown }
 }
 
-/** Reads the shared e-mail and rename details the customer dry run stores on a row. */
+/** Customers show the source's number, suppliers their account number. */
+function holderNumber(match: NonNullable<RawNormalized['email_match']>): string | null {
+  const number = match.external_id ?? match.account_number
+  return typeof number === 'string' && number !== '' ? number : null
+}
+
+/** Reads the shared e-mail and rename details a customer or supplier dry run stores on a row. */
 export function readImportRowNameInfo(row: ImportJobRow): ImportRowNameInfo {
   const normalized = (row.normalized ?? {}) as RawNormalized
   const match = normalized.email_match
@@ -21,7 +27,7 @@ export function readImportRowNameInfo(row: ImportJobRow): ImportRowNameInfo {
     emailMatch: match
       ? {
           name: String(match.name ?? ''),
-          externalId: typeof match.external_id === 'string' ? match.external_id : null,
+          externalId: holderNumber(match),
           selectable: match.selectable === true,
         }
       : null,

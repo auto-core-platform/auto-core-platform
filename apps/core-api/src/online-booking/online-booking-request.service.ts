@@ -8,7 +8,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  NotificationEventType,
   Prisma,
   WorkshopBookingRequestStatus,
   type BayKind,
@@ -45,6 +44,7 @@ import {
   isInsideBookingWindow,
   type PublicBookingSite,
 } from './online-booking-limits.js';
+import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
 import {
   hashVerifyPayload,
   normalizeEmail,
@@ -59,6 +59,7 @@ import {
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 import {
   IDEMPOTENCY_KEY_PATTERN,
+  MAX_PENDING_REQUESTS_PER_SITE,
   ONLINE_BOOKING_CAPTCHA_INVALID_CODE,
   ONLINE_BOOKING_NOT_FOUND,
   PUBLIC_SLUG_PATTERN,
@@ -136,6 +137,7 @@ export class OnlineBookingRequestService {
     private readonly scheduleService: WorkshopScheduleService,
     private readonly otpDelivery: OnlineBookingOtpDelivery,
     private readonly realtime: DashboardRealtimeService,
+    private readonly brakes: OnlineBookingMailBrakes,
   ) {}
 
   /** Unknown slug, flag off, inactive tenant or site: one and the same 404. */
@@ -179,8 +181,9 @@ export class OnlineBookingRequestService {
     }
     const requestId = randomUUID();
     const code = generateOtpCode();
-    await this.prisma.workshopBookingRequest.create({
-      data: {
+    const stored = await this.storePending(
+      site,
+      {
         id: requestId,
         tenant_id: site.tenantId,
         site_id: site.siteId,
@@ -198,7 +201,23 @@ export class OnlineBookingRequestService {
         otp_issued_at: now,
         pending_expires_at: new Date(now.getTime() + PENDING_REQUEST_TTL_MS),
       },
-    });
+      now,
+    );
+    // Over the site's bound nothing is stored or sent; the answer stays the same (ADR-0041 §4.1).
+    if (!stored) {
+      return { requestId };
+    }
+    if (!(await this.brakes.takeRecipientMail(dto.email, now))) {
+      await this.prisma.workshopBookingRequest.updateMany({
+        where: {
+          id: requestId,
+          tenant_id: site.tenantId,
+          site_id: site.siteId,
+        },
+        data: { otp_suppressed: true },
+      });
+      return { requestId };
+    }
     await this.otpDelivery.deliver({
       tenantId: site.tenantId,
       siteId: site.siteId,
@@ -211,8 +230,41 @@ export class OnlineBookingRequestService {
   }
 
   /**
+   * Stores the request unless the site already holds the most unverified requests. The site row lock keeps
+   * parallel submits from passing the bound together. False means nothing was stored.
+   */
+  private async storePending(
+    site: PublicBookingSite,
+    data: Prisma.WorkshopBookingRequestUncheckedCreateInput,
+    now: Date,
+  ): Promise<boolean> {
+    const pending = await this.prisma.$transaction(async (tx) => {
+      await lockSitesAndAssertActive(tx, site.tenantId, [site.siteId]);
+      const count = await tx.workshopBookingRequest.count({
+        where: {
+          tenant_id: site.tenantId,
+          site_id: site.siteId,
+          status: WorkshopBookingRequestStatus.PENDING_VERIFICATION,
+          pending_expires_at: { gt: now },
+        },
+      });
+      if (count >= MAX_PENDING_REQUESTS_PER_SITE) {
+        return null;
+      }
+      await tx.workshopBookingRequest.create({ data });
+      return count + 1;
+    });
+    this.brakes.warnOnPendingRequests(
+      site,
+      pending ?? MAX_PENDING_REQUESTS_PER_SITE,
+    );
+    return pending !== null;
+  }
+
+  /**
    * AUT-2331: a new code for the same unverified request. The old code stops working, the validity restarts and
-   * exactly one new outbox row is written. At most once per minute and OTP_MAX_RESENDS times per request.
+   * exactly one new outbox row is written. At most once per minute and OTP_MAX_RESENDS times per request; each
+   * call counts, whether or not the recipient cap lets a mail out.
    */
   async resendCode(
     slug: string,
@@ -221,15 +273,7 @@ export class OnlineBookingRequestService {
   ): Promise<void> {
     const site = await this.resolveSite(slug);
     const request = await this.loadPending(site, requestId, now);
-    const sent = await this.prisma.notificationOutbox.count({
-      where: {
-        tenant_id: site.tenantId,
-        event_type: NotificationEventType.ONLINE_BOOKING_OTP,
-        source_entity_type: 'WorkshopBookingRequest',
-        source_entity_id: requestId,
-      },
-    });
-    const resends = Math.max(0, sent - 1);
+    const resends = request.otp_resend_count;
     if (resends >= OTP_MAX_RESENDS) {
       throw new HttpException(
         {
@@ -239,7 +283,6 @@ export class OnlineBookingRequestService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    const code = generateOtpCode();
     const swapped = await this.prisma.workshopBookingRequest.updateMany({
       where: {
         id: requestId,
@@ -252,9 +295,9 @@ export class OnlineBookingRequestService {
         },
       },
       data: {
-        otp_hash: hashOtpCode(requestId, code),
         otp_issued_at: now,
         otp_attempts: 0,
+        otp_resend_count: resends + 1,
         pending_expires_at: new Date(now.getTime() + PENDING_REQUEST_TTL_MS),
       },
     });
@@ -267,6 +310,20 @@ export class OnlineBookingRequestService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    // Over the recipient cap the answer is the same, and the code that was last mailed stays valid.
+    if (!(await this.brakes.takeRecipientMail(request.email, now))) {
+      return;
+    }
+    const code = generateOtpCode();
+    await this.prisma.workshopBookingRequest.updateMany({
+      where: {
+        id: requestId,
+        tenant_id: site.tenantId,
+        site_id: site.siteId,
+        status: WorkshopBookingRequestStatus.PENDING_VERIFICATION,
+      },
+      data: { otp_hash: hashOtpCode(requestId, code) },
+    });
     await this.otpDelivery.deliver({
       tenantId: site.tenantId,
       siteId: site.siteId,

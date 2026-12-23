@@ -12,7 +12,9 @@ import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
 import {
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingCancelledEmail,
   renderOnlineBookingRejectedEmail,
+  type AttachedOrderTimes,
   type OnlineBookingRejectionReason,
 } from './online-booking-emails.js';
 
@@ -35,6 +37,7 @@ const REQUEST_SELECT = {
   email: true,
   locale: true,
   scheduled_start_at: true,
+  requested_start_at: true,
   appointment_type: { select: { name: true } },
   site: {
     select: {
@@ -109,26 +112,35 @@ export class OnlineBookingNotificationService {
       tenantId: string;
       siteId: string;
       requestId: string;
-      /** Attached to an existing order: its appointment replaces the requested slot in the mail; `null` names no time. */
-      startAt?: Date | null;
+      /** Set when added to an existing order: the mail names its appointment and drops the wished time. */
+      attached?: AttachedOrderTimes;
     },
   ): Promise<OnlineBookingEmailResult> {
     return this.enqueueInTx(tx, input, {
       eventType: NotificationEventType.ONLINE_BOOKING_ACCEPTED,
       statuses: [WorkshopBookingRequestStatus.ACCEPTED],
       render: (row, locale, recipient) => {
-        // `undefined`: the request's own slot. `null`: attached to an order without a future appointment.
-        const startAt =
-          input.startAt === undefined ? row.scheduled_start_at : input.startAt;
-        if (input.startAt === undefined && !startAt) return null;
-        return renderOnlineBookingAcceptedEmail({
+        const facts = {
           recipientEmail: recipient,
           locale,
           workshop: workshopFacts(row),
           appointmentTypeName: row.appointment_type.name,
-          startAt,
           timeZone: row.site.timezone,
-        });
+        };
+        if (input.attached) {
+          return renderOnlineBookingAcceptedEmail({
+            ...facts,
+            attached: input.attached,
+          });
+        }
+        const startAt = row.scheduled_start_at;
+        return startAt
+          ? renderOnlineBookingAcceptedEmail({
+              ...facts,
+              startAt,
+              requestedStartAt: row.requested_start_at,
+            })
+          : null;
       },
     });
   }
@@ -166,6 +178,39 @@ export class OnlineBookingNotificationService {
     });
   }
 
+  /**
+   * AUT-3784: staff cancelled the order that came from this accepted request. Sent even with online booking switched
+   * off: the customer holds a confirmation for an appointment that no longer exists.
+   */
+  async enqueueCancelledInTx(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      siteId: string;
+      requestId: string;
+      orderId: string;
+      startAt: Date;
+      note?: string;
+    },
+  ): Promise<OnlineBookingEmailResult> {
+    return this.enqueueInTx(tx, input, {
+      eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CANCELLED,
+      statuses: [WorkshopBookingRequestStatus.ACCEPTED],
+      allowWhenFlagOff: true,
+      workshopOrderId: input.orderId,
+      render: (row, locale, recipient) =>
+        renderOnlineBookingCancelledEmail({
+          recipientEmail: recipient,
+          locale,
+          workshop: workshopFacts(row),
+          appointmentTypeName: row.appointment_type.name,
+          startAt: input.startAt,
+          timeZone: row.site.timezone,
+          note: input.note,
+        }),
+    });
+  }
+
   /** Wakes the sender worker for a newly written row. Call it after the transaction committed. */
   async wakeUp(result: OnlineBookingEmailResult, tenantId: string) {
     if (result.status !== 'queued' || !result.created) return;
@@ -187,6 +232,7 @@ export class OnlineBookingNotificationService {
         recipient: string,
       ) => EmailDraft | null;
       payload?: Prisma.InputJsonObject;
+      workshopOrderId?: string;
     },
   ): Promise<OnlineBookingEmailResult> {
     const eligible = await this.loadEligibleRequest(tx, input, spec);
@@ -205,6 +251,7 @@ export class OnlineBookingNotificationService {
       recipientKey: `online-booking-request:${row.id}`,
       sourceEntityType: 'WorkshopBookingRequest',
       sourceEntityId: row.id,
+      workshopOrderId: spec.workshopOrderId,
       email: draft,
       payload: { request_id: row.id, ...spec.payload },
     });
