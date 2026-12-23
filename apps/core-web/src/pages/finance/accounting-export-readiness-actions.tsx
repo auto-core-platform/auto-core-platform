@@ -30,6 +30,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   PURCHASE_TAX_RATE_UNSUPPORTED: 'settings',
   PURCHASE_EXPORT_TAX_KEY_MISSING: 'settings',
   PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: 'settings',
+  TRADE_IN_ACCOUNT_MISSING: 'settings',
   PURCHASE_RATED_LINE_NOT_EXPORTABLE: 'document',
 }
 
@@ -56,6 +57,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
     PURCHASE_TAX_RATE_UNSUPPORTED: t('accountingExportReadiness.whatToDo.PURCHASE_TAX_RATE_UNSUPPORTED'),
     PURCHASE_EXPORT_TAX_KEY_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_EXPORT_TAX_KEY_MISSING'),
     PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'),
+    TRADE_IN_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.TRADE_IN_ACCOUNT_MISSING'),
     PURCHASE_RATED_LINE_NOT_EXPORTABLE: t('accountingExportReadiness.whatToDo.PURCHASE_RATED_LINE_NOT_EXPORTABLE'),
   }
 }

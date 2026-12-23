@@ -263,6 +263,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The sale invoice is not fully credited.",
   VEHICLE_SALE_REVERSAL_TRADE_IN:
     "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
+  TRADE_IN_ACCOUNT_MISSING:
+    'The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
     "The vehicle was not sold from margin-scheme stock, or its cost basis is missing.",
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:

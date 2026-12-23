@@ -9152,6 +9152,7 @@
                 "PURCHASE_TAX_RATE_UNSUPPORTED",
                 "PURCHASE_EXPORT_TAX_KEY_MISSING",
                 "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+                "TRADE_IN_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -39893,6 +39894,12 @@
             "nullable": true,
             "maxLength": 9,
             "description": "Ledger account for the frozen margin VAT (1 to 9 digits). Required when enabled."
+          },
+          "tradeInAccount": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 9,
+            "description": "Ledger account for the trade-in line of a margin-scheme sale (1 to 9 digits). Required to export such a sale."
           }
         }
       },
@@ -48044,6 +48051,7 @@
               "PURCHASE_TAX_RATE_UNSUPPORTED",
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "TRADE_IN_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -48144,6 +48152,7 @@
               "PURCHASE_TAX_RATE_UNSUPPORTED",
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
+              "TRADE_IN_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },

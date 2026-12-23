@@ -1071,6 +1071,7 @@
     "TEXT_TOO_LONG": "The entered text is too long.",
     "TIME_CONTRADICTORY": "The specified times contradict each other. Please select one.",
     "TIME_IN_PAST": "The appointment date is in the past.",
+    "TRADE_IN_ACCOUNT_MISSING": "The trade-in account (marginScheme.tradeInAccount) is missing in the export profile.",
     "TRANSCRIPT_EMPTY": "The recording did not contain recognizable speech.",
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": "Transfer amount exceeds outstanding.",
     "TRANSFER_AMOUNT_INVALID": "Transfer amount invalid.",
