@@ -1068,6 +1068,7 @@
     "TYRE_EVENT_BEFORE_LATEST": "Der Zeitpunkt darf nicht vor dem letzten Eintrag liegen.",
     "TYRE_EVENT_IN_FUTURE": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
     "TYRE_EVENT_TYPE_UNSUPPORTED": "Dieser Vorgang wird nicht unterstützt.",
+    "TYRE_FEE_ALREADY_BILLED": "Die Einlagerungsgebühr für diese Saison wurde bereits berechnet.",
     "TYRE_FEE_CHECK_IN_ONLY": "Die Einlagerungsgebühr kann nur mit einer Einlagerung verrechnet werden.",
     "TYRE_FEE_NOT_CONFIGURED": "Es ist keine Einlagerungsgebühr hinterlegt.",
     "TYRE_FEE_ORDER_NOT_OPEN": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
