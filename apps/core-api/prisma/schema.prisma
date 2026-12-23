@@ -181,6 +181,7 @@ model Tenant {
   leaveNotices                     LeaveNotice[]
   attendanceEvents                 AttendanceEvent[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
+  employeeProductivity EmployeeProductivity[]
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
@@ -5053,6 +5054,7 @@ model Employee {
   hired_on                   DateTime?                   @db.Date
   annual_leave_minutes       Int                         @default(0)
   workSchedules              EmployeeWorkSchedule[]
+  productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
   leaveRequests              LeaveRequest[]
   leaveNotices               LeaveNotice[]
@@ -5070,6 +5072,25 @@ model Employee {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "employees_name_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "employees_phonetic_codes_idx")
   @@map("employees")
+}
+
+/// AUT-3943: productive share of an employee from `effective_from` on; `role` is the role at that time.
+model EmployeeProductivity {
+  id                 String       @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant       @relation(fields: [tenant_id], references: [id])
+  employee_id        String
+  employee           Employee     @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  effective_from     DateTime     @db.Date
+  role               EmployeeRole
+  productive_percent Int
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, employee_id, effective_from])
+  @@index([tenant_id])
+  @@map("employee_productivity")
 }
 
 model EmployeeWorkSchedule {
@@ -6542,6 +6563,8 @@ model WorkshopTaskLineItem {
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   standard_aw               Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4329: where the labor time came from; null = not recorded.
+  standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
@@ -7003,6 +7026,12 @@ model WorkshopCommandPreset {
   @@unique([tenant_id, preset_key, site_id])
   @@index([tenant_id, active])
   @@map("workshop_command_presets")
+}
+
+enum LaborStandardTimeSource {
+  VEHICLE
+  GENERAL
+  CHOSEN
 }
 
 model LaborOperation {

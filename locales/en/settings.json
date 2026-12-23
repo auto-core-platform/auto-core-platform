@@ -268,7 +268,8 @@
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "openMapping": "Open mapping",
-      "openMappingAria": "Open mapping: {{entity}}"
+      "openMappingAria": "Open mapping: {{entity}}",
+      "deviatingAt": "{{entity}}: differs, profile {{account}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -284,6 +285,16 @@
       "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
       "cancel": "Cancel",
       "confirm": "Deactivate"
+    },
+    "profileSync": {
+      "apply": "Also change the account in the accounting profile: {{names}}",
+      "entity": "{{entity}} (profile {{account}})",
+      "loading": "Loading accounting profiles…",
+      "loadFailed": "Profiles not loaded; they stay unchanged.",
+      "saveFailed": "Group saved, profile not changed: {{names}}",
+      "blocked": "The accounting profile stays unchanged.",
+      "blockedHintLabel": "Accounting profile note",
+      "blockedHint": "Invoices book to the account in the accounting profile. Ask an admin to change it there."
     }
   },
   "brands": {

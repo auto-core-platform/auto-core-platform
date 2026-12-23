@@ -123,6 +123,8 @@ describe('AgentProposalService approve lines', () => {
         data: {
           status: AgentProposalStatus.FAILED,
           reason: 'Workshop order non-existent-order not found',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });
@@ -154,6 +156,8 @@ describe('AgentProposalService approve lines', () => {
           status: AgentProposalStatus.FAILED,
           reason:
             'Action payload site (other-site-999) does not match caller authorized site (site-1)',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });
@@ -303,6 +307,8 @@ describe('AgentProposalService approve lines', () => {
         data: {
           status: AgentProposalStatus.FAILED,
           reason: 'Workshop order is already invoiced',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });
@@ -340,6 +346,8 @@ describe('AgentProposalService approve lines', () => {
         data: {
           status: AgentProposalStatus.FAILED,
           reason: 'Completed stock-prep orders cannot be edited',
+          decided_by: expect.any(String),
+          decided_at: expect.any(Date),
         },
       });
     });

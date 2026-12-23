@@ -444,6 +444,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation description is missing. Enter a description for this row.',
   IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED:
     'The fitment make or model is missing. Enter both values.',
+  IMPORT_LABOR_FITMENT_OVERLAP:
+    'The years overlap another standard time for this operation, model and engine. Separate the year ranges.',
   IMPORT_MILEAGE_INVALID:
     'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
   IMPORT_MAKE_REQUIRED:
@@ -624,6 +626,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_QUANTITY_NOT_WHOLE:
+    'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
     "The part was not found. Check the external part ID or import the part first.",
   LABOR_PACKAGE_CODE_TAKEN:
