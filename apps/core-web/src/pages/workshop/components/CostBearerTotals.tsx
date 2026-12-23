@@ -56,7 +56,9 @@ export function CostBearerTotals({ view, invoices }: { view: CostBearerView; inv
           key={group.cost_bearer}
           group={group}
           amount={group.cost_bearer === 'CUSTOMER' ? customer.gross : Number(group.total_gross)}
-          invoices={invoices.filter((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === group.cost_bearer)}
+          invoices={invoices.filter(
+            (invoice) => !invoice.fully_credited_at && (invoice.cost_bearer ?? 'CUSTOMER') === group.cost_bearer,
+          )}
         />
       ))}
       {summary.internal_net !== null && (

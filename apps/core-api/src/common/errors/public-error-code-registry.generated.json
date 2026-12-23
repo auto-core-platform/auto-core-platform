@@ -4694,6 +4694,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_OUTBOUND_VEHICLE_MISMATCH": {
       "public": true,
       "params": []
@@ -5558,6 +5562,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5567,6 +5575,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NOT_INVOICED": {
       "public": true,
       "params": []
     },

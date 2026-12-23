@@ -56,6 +56,26 @@ export function useCreateDraftInvoice(afterCreate?: (created: CreateDraftInvoice
   })
 }
 
+/** AUT-4049: reopens an invoiced order so that new lines can go on an additional invoice. */
+export function useStartSupplementaryBilling() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'supplementary-billing'],
+    mutationFn: async (orderId: string) => {
+      const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/supplementary-billing`, {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('workshop:billingNotice.supplementaryFailed'))
+      }
+    },
+    onSuccess: (_result, orderId) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+    },
+  })
+}
+
 export function useUpdateInvoiceDiscount() {
   const queryClient = useQueryClient()
   return useMutation({
