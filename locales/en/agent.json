@@ -187,7 +187,7 @@
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
-    "description": "Are you sure you want to reject this proposed action? The agent will not execute this payload.",
+    "description": "The agent will not run this proposal.",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "e.g. Price too low, customer already notified, manual inspection needed...",
     "cancel": "Cancel",
