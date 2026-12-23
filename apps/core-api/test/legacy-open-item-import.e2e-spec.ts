@@ -149,7 +149,9 @@ describe('Legacy open item import (e2e)', () => {
 
   async function importSnapshot(rows: Record<string, string>[]) {
     const job = await open.dryRun(csv(rows));
-    return open.applyJob(job.id);
+    return open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
   }
 
   /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused and the job stays unlocked. */
@@ -524,7 +526,9 @@ describe('Legacy open item import (e2e)', () => {
         remaining_amount: amount,
         payload_json: {},
         payload_sha256: 'b'.repeat(64),
-        retain_until: new Date(Date.UTC(new Date().getUTCFullYear() + 8, 11, 31)),
+        retain_until: new Date(
+          Date.UTC(new Date().getUTCFullYear() + 8, 11, 31),
+        ),
         import_job_id: jobA.id,
         migration_run_id: runA.id,
       })),
@@ -610,6 +614,53 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.items).toHaveLength(3);
   });
 
+  it('compares a one-row file with the current snapshot and replaces it only after confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([item({ remaining_amount: '100.00', balance_as_of: day(0) })]),
+    );
+    expect(job.totals.open_items_comparison).toEqual({
+      current_count: 3,
+      current_sum: '88.00',
+      current_as_of: day(-1),
+      current_sources: [SOURCE],
+      incoming_count: 1,
+      incoming_sum: '100.00',
+      removed: 2,
+      added: 0,
+      changed: 1,
+      large_drop: true,
+      source_changed: false,
+    });
+
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+
+    await open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
+    expect((await get('').expect(200)).body.items).toHaveLength(1);
+  });
+
+  it('applies an unchanged full file without any confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(csv(SNAPSHOT()));
+    expect(job.totals.open_items_comparison).toMatchObject({
+      removed: 0,
+      added: 0,
+      changed: 0,
+      large_drop: false,
+      source_changed: false,
+    });
+    await open.applyJob(job.id);
+  });
+
   it('warns on an older file and replaces the newer snapshot only after confirmation', async () => {
     await importSnapshot(SNAPSHOT());
     const job = await open.dryRun(
@@ -637,7 +688,16 @@ describe('Legacy open item import (e2e)', () => {
     );
     expect((await get('').expect(200)).body.items).toHaveLength(3);
 
-    await apply({ accept_older_snapshot: true }).expect(202);
+    const unconfirmed = await apply({ accept_older_snapshot: true }).expect(
+      400,
+    );
+    expect(unconfirmed.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    await apply({
+      accept_older_snapshot: true,
+      accept_snapshot_replacement: true,
+    }).expect(202);
     const list = (await get('').expect(200)).body;
     expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
       ['OLD-FILE'],

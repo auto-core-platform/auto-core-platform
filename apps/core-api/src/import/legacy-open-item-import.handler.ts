@@ -17,11 +17,19 @@ import type {
   ImportDryRunInput,
 } from './import-type-handler.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
-import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
+import type {
+  DryRunRowResult,
+  ImportJobOptions,
+  ImportJobTotals,
+} from './import.types.js';
 import {
   applyLegacyOpenItemRow,
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
+import {
+  loadOpenItemComparison,
+  needsSnapshotConfirmation,
+} from './legacy-open-item-import.comparison.js';
 import {
   loadCurrentSnapshotDays,
   planLegacyOpenItemDryRun,
@@ -39,6 +47,43 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     parsed: ParsedCsv,
   ): Promise<DryRunRowResult[]> {
     return planLegacyOpenItemDryRun(this.prisma, input, parsed);
+  }
+
+  /**
+   * Adds the comparison with the current snapshot. A file with error rows gets none: it is never
+   * applied and its counts would be incomplete. The background dry run calls this once per row
+   * batch; the comparison reads all rows itself, so later calls keep it.
+   */
+  async finishCreate(input: {
+    tenantId: string;
+    jobId: string;
+    totals: ImportJobTotals;
+  }): Promise<ImportJobTotals> {
+    const { tenantId, jobId, totals } = input;
+    if (totals.error > 0 || totals.open_items_comparison) {
+      return totals;
+    }
+    const job = await this.prisma.importJob.findFirst({
+      where: { tenant_id: tenantId, id: jobId },
+      select: { id: true, source_system: true },
+    });
+    const comparison = job
+      ? await loadOpenItemComparison(this.prisma, tenantId, job)
+      : null;
+    if (!comparison) {
+      return totals;
+    }
+    const withComparison = { ...totals, open_items_comparison: comparison };
+    // As for stock openings: the sync dry run already stored its totals.
+    await this.prisma.importJob.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: jobId,
+        status: ImportJobStatus.DRY_RUN_DONE,
+      },
+      data: { totals_json: withComparison },
+    });
+    return withComparison;
   }
 
   /**
@@ -80,7 +125,25 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
         });
       }
     }
+    if (input && input.effectiveOptions.accept_snapshot_replacement !== true) {
+      await this.assertReplacementConfirmed(input.tenantId, input.job);
+    }
     return super.prepareApply();
+  }
+
+  /** Checked against the snapshot that is current now, not the one the dry-run saw. */
+  private async assertReplacementConfirmed(
+    tenantId: string,
+    job: ImportApplyJob,
+  ): Promise<void> {
+    const comparison = await loadOpenItemComparison(this.prisma, tenantId, job);
+    if (needsSnapshotConfirmation(comparison)) {
+      throw new BadRequestException({
+        code: IMPORT_ERROR_CODES.SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION,
+        message:
+          'A large drop or a change of source system must be confirmed before it replaces the current open items',
+      });
+    }
   }
 
   /**

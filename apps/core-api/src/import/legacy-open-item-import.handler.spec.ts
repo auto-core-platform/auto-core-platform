@@ -1,10 +1,11 @@
-import { ImportRowAction } from '@prisma/client';
+import { ImportRowAction, Prisma } from '@prisma/client';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 
 function build(
   fileRow: { balance_as_of: string; legal_entity_id: string } | null,
   currentRuns: { legal_entity_id: string; day: string }[],
   errorRows: { row_no: number; entity_id: null; errors_json: unknown }[] = [],
+  replacement: { rows?: unknown[]; documents?: unknown[] } = {},
 ) {
   const rowFind = jest
     .fn()
@@ -18,7 +19,22 @@ function build(
   const prisma = {
     importJobRow: {
       findFirst: rowFind,
-      findMany: jest.fn().mockResolvedValue(errorRows),
+      findMany: jest.fn(({ where }: { where: { action: ImportRowAction } }) =>
+        Promise.resolve(
+          where.action === ImportRowAction.ERROR
+            ? errorRows
+            : (replacement.rows ?? []),
+        ),
+      ),
+    },
+    legacyDocument: {
+      findMany: jest.fn().mockResolvedValue(replacement.documents ?? []),
+    },
+    importJob: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'job-1', source_system: 'synthetic' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     migrationRun: { findMany: runFind },
   };
@@ -138,5 +154,112 @@ describe('LegacyOpenItemImportHandler.prepareApply error rows', () => {
     await expect(
       handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} }),
     ).resolves.toEqual({ vendor: null });
+  });
+});
+
+const incomingRow = (externalId: string) => ({
+  normalized_json: {
+    external_id: externalId,
+    legal_entity_id: 'le-1',
+    doc_no: externalId,
+    doc_date: '2026-01-01',
+    due_date: null,
+    customer_id: 'c-1',
+    original_amount: '10.00',
+    remaining_amount: '10.00',
+    instalments: [],
+  },
+});
+
+const currentDocument = (externalId: string, sourceSystem = 'synthetic') => ({
+  source_system: sourceSystem,
+  external_id: externalId,
+  doc_no: externalId,
+  doc_date: new Date('2026-01-01T00:00:00.000Z'),
+  due_date: null,
+  customer_id: 'c-1',
+  gross_total: new Prisma.Decimal('10'),
+  remaining_amount: new Prisma.Decimal('10'),
+  payload_json: { instalments: [] },
+});
+
+describe('LegacyOpenItemImportHandler snapshot replacement', () => {
+  const rows = [incomingRow('A')];
+  const dropping = ['A', 'B', 'C'].map((id) => currentDocument(id));
+  const totals = { rows: 1, create: 1, update: 0, skip: 0, error: 0 };
+
+  it('refuses a large drop until it is confirmed, scoped to tenant and legal entity', async () => {
+    const { handler, prisma } = build(NEWER_FILE, [], [], {
+      rows,
+      documents: dropping,
+    });
+    await expect(
+      handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} }),
+    ).rejects.toMatchObject({
+      response: { code: 'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION' },
+    });
+    expect(prisma.legacyDocument.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 't1',
+          legal_entity_id: 'le-1',
+          superseded_by_run_id: null,
+        }),
+      }),
+    );
+    await expect(
+      handler.prepareApply({
+        tenantId: 't1',
+        job,
+        effectiveOptions: { accept_snapshot_replacement: true },
+      }),
+    ).resolves.toEqual({ vendor: null });
+  });
+
+  it('refuses another source system even without a drop', async () => {
+    const { handler } = build(NEWER_FILE, [], [], {
+      rows,
+      documents: [currentDocument('A', 'other-source')],
+    });
+    await expect(
+      handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} }),
+    ).rejects.toMatchObject({
+      response: { code: 'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION' },
+    });
+  });
+
+  it('stores the comparison in the dry-run totals', async () => {
+    const { handler, prisma } = build(null, [], [], {
+      rows,
+      documents: dropping,
+    });
+    const result = await handler.finishCreate({
+      tenantId: 't1',
+      jobId: 'job-1',
+      totals,
+    });
+    expect(result.open_items_comparison).toMatchObject({
+      current_count: 3,
+      incoming_count: 1,
+      removed: 2,
+    });
+    expect(prisma.importJob.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { totals_json: result } }),
+    );
+  });
+
+  it('compares nothing for a file with error rows', async () => {
+    const { handler, prisma } = build(null, [], [], {
+      rows,
+      documents: dropping,
+    });
+    await expect(
+      handler.finishCreate({
+        tenantId: 't1',
+        jobId: 'job-1',
+        totals: { ...totals, error: 1 },
+      }),
+    ).resolves.toEqual({ ...totals, error: 1 });
+    expect(prisma.legacyDocument.findMany).not.toHaveBeenCalled();
   });
 });

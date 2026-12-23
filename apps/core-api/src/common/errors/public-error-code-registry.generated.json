@@ -1991,6 +1991,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_SOURCE_ALREADY_EXISTS": {
       "public": true,
       "params": []

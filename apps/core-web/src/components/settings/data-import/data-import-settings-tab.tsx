@@ -184,6 +184,9 @@ export function DataImportSettingsTab() {
             olderSnapshotRequired={model.apply.olderSnapshotRequired}
             olderSnapshotAccepted={model.apply.olderSnapshotAccepted}
             onOlderSnapshotAcceptedChange={model.apply.setOlderSnapshotAccepted}
+            snapshotReplacementRequired={model.apply.snapshotReplacementRequired}
+            snapshotReplacementAccepted={model.apply.snapshotReplacementAccepted}
+            onSnapshotReplacementAcceptedChange={model.apply.setSnapshotReplacementAccepted}
           />
         </TabsContent>
       </Tabs>

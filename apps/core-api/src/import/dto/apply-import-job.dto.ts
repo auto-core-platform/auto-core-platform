@@ -69,4 +69,13 @@ export class ApplyImportJobDto {
   @IsOptional()
   @IsBoolean()
   accept_older_snapshot?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirm that an open items file replaces the current snapshot although more than half of its items drop out or the source system changes',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  accept_snapshot_replacement?: boolean;
 }

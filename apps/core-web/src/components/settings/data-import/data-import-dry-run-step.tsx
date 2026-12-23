@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 
 import { DataImportDryRunRows } from './data-import-dry-run-rows'
 import type { SameCustomerChoice } from './data-import-email-match'
+import { DataImportOpenItemsComparison } from './data-import-open-items-comparison'
 import { DataImportSkippedColumns } from './data-import-skipped-columns'
 import {
   DataImportDryRunSupplierPanels,
@@ -128,6 +129,8 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
       ) : null}
 
       <DataImportDryRunTotalsBadges job={job} />
+
+      <DataImportOpenItemsComparison job={job} />
 
       {snapshotBlocked ? (
         <Alert variant="destructive" data-testid="open-item-snapshot-blocked">
