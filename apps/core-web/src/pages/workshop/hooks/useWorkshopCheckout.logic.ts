@@ -349,3 +349,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     return false
   }
 }
+
+export function hasAnyOrderInvoice(activeInvoiceId: string | null | undefined, order: { invoices?: unknown[] | null } | undefined): boolean {
+  return !!activeInvoiceId || !!order?.invoices?.length
+}
