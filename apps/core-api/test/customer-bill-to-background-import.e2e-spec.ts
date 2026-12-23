@@ -98,7 +98,8 @@ describe('Customer import bill-to across background batches (AUT-4317, e2e)', ()
   }
 
   async function importInBackground(sourceSystem: string, rows: string[][]) {
-    await prisma().importSource.create({
+    await prisma().importSource.createMany({
+      skipDuplicates: true,
       data: {
         tenant_id: tenant.tenantId,
         key: sourceSystem,
@@ -159,40 +160,62 @@ describe('Customer import bill-to across background batches (AUT-4317, e2e)', ()
     );
   }
 
-  it('finds payers in earlier and later batches, a chain across batches and an unknown payer', async () => {
-    const jobId = await importInBackground('batches', [
-      row('PAYER-EARLY'),
-      row('FILL-1'),
-      row('C-LATER-PAYER', 'PAYER-LATE'),
-      row('C-CHAIN', 'MIDDLE'),
-      row('C-EARLIER-PAYER', 'PAYER-EARLY'),
-      row('C-UNKNOWN', 'MISSING'),
-      row('PAYER-LATE'),
-      row('MIDDLE', 'PAYER-EARLY'),
-    ]);
+  describe('payer and customer in different batches', () => {
+    let warnings: Record<string, string[]>;
+    let billTo: Record<string, string | null>;
 
-    expect(await warningCodesById(jobId)).toMatchObject({
-      'C-LATER-PAYER': [],
-      'C-EARLIER-PAYER': [],
-      'C-CHAIN': ['CUSTOMER_BILL_TO_CHAIN'],
-      'C-UNKNOWN': ['CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN'],
-      MIDDLE: [],
-    });
-    await apply(jobId);
-    expect(
-      await billToOf([
+    beforeAll(async () => {
+      const jobId = await importInBackground('batches', [
+        row('PAYER-EARLY'),
+        row('FILL-1'),
+        row('C-LATER-PAYER', 'PAYER-LATE'),
+        row('C-CHAIN', 'MIDDLE'),
+        row('C-EARLIER-PAYER', 'PAYER-EARLY'),
+        row('C-UNKNOWN', 'MISSING'),
+        row('PAYER-LATE'),
+        row('MIDDLE', 'PAYER-EARLY'),
+      ]);
+      warnings = await warningCodesById(jobId);
+      await apply(jobId);
+      billTo = await billToOf([
         'C-LATER-PAYER',
         'C-EARLIER-PAYER',
         'C-CHAIN',
         'C-UNKNOWN',
         'MIDDLE',
-      ]),
-    ).toEqual({
-      'C-LATER-PAYER': 'PAYER-LATE',
-      'C-EARLIER-PAYER': 'PAYER-EARLY',
-      'C-CHAIN': null,
-      'C-UNKNOWN': null,
-      MIDDLE: 'PAYER-EARLY',
+      ]);
+    });
+
+    it('links a payer from an earlier batch', () => {
+      expect(warnings['C-EARLIER-PAYER']).toEqual([]);
+      expect(billTo['C-EARLIER-PAYER']).toBe('PAYER-EARLY');
+    });
+
+    it('links a payer from a later batch', () => {
+      expect(warnings['C-LATER-PAYER']).toEqual([]);
+      expect(billTo['C-LATER-PAYER']).toBe('PAYER-LATE');
+    });
+
+    it('warns about a chain across batches and leaves the customer without bill-to', () => {
+      expect(warnings['C-CHAIN']).toEqual(['CUSTOMER_BILL_TO_CHAIN']);
+      expect(billTo['C-CHAIN']).toBeNull();
+      expect(billTo.MIDDLE).toBe('PAYER-EARLY');
+    });
+
+    it('warns about a payer that is neither in the file nor in ACP', () => {
+      expect(warnings['C-UNKNOWN']).toEqual([
+        'CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN',
+      ]);
+      expect(billTo['C-UNKNOWN']).toBeNull();
+    });
+
+    it('finds a payer that only ACP knows from an earlier import', async () => {
+      const jobId = await importInBackground('batches', [
+        row('C-ACP-FILL-1'),
+        row('C-ACP-FILL-2'),
+        row('C-ACP-PAYER', 'PAYER-EARLY'),
+      ]);
+      expect((await warningCodesById(jobId))['C-ACP-PAYER']).toEqual([]);
     });
   });
 
