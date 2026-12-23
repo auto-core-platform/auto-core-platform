@@ -855,6 +855,8 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_PART_REQUEST_NOT_OPEN:
     'This part request is no longer open.',
   WORKSHOP_PART_NOT_ISSUED: 'No issue to undo.',
+  WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED:
+    "This part is on an issued invoice. Create a credit note first.",
   WORKSHOP_PART_NOT_STAGED:
     'Nothing staged for this part. Pick it first.',
   WORKSHOP_LINE_ITEMS_VERSION_CONFLICT:

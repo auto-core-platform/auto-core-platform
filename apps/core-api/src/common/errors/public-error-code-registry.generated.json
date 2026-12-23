@@ -5648,6 +5648,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
       "public": true,
       "params": []
