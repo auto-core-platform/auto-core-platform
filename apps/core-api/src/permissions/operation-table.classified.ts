@@ -59,6 +59,11 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'Own site memberships. Mechanic-accessible.',
     EVERY_ROLE,
   ),
+  'MeSiteController.getSiteSetup': classified(
+    'session',
+    'Setup state of the own tenant and the names of its owners or admins, for a member without a site. Mechanic-accessible.',
+    EVERY_ROLE,
+  ),
   'MeSiteController.setActiveSite': ownSession(
     'Authorized context selection among the own site memberships.',
     EVERY_ROLE,

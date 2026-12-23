@@ -6,6 +6,18 @@ export type RescheduleNoticeTarget = {
   orderId: string
   orderNumber: string
   customerName: string | null
+  /** Set when the dialog follows a drag, so it can name both appointments and take the move back (AUT-4120). */
+  move?: PlannerMove
+}
+
+/** A move the server accepted and that can still be taken back (AUT-4120). */
+export type PlannerMove = {
+  previousLabel: string
+  nextLabel: string
+  /** Restores bay, start and end. Resolves to null on success, otherwise to the message to show. */
+  undo: () => Promise<string | null>
+  /** Shows the "moved" toast with "Rückgängig", unless the move was already taken back. */
+  announce: () => void
 }
 
 /** Opens the dialog for a planner card whose customer is not yet told about the move. */
