@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
+import { heightOf } from './utils/height-of';
 import { createMockVendor } from './utils/mock-factories';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import type { MockReadinessDocument } from './utils/accounting-export-readiness-mocks';
@@ -43,7 +44,7 @@ async function open(page: Page, { saveStatus = 200, saveError = {}, documents = 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: vendorId }) });
   });
   await page.goto(URL);
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByText('ER-1', { exact: true })).toBeVisible();
   return { ...errors, saved };
 }
 
@@ -148,13 +149,13 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     test('WHEN used at 375px THEN action, input and save are 44px targets and the account saves', async ({ page }, testInfo) => {
       const { consoleErrors, failedResponses } = await open(page);
       const action = actions(page).first();
-      expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(action)).toBeGreaterThanOrEqual(44);
       await action.tap();
       const dialog = page.getByRole('dialog');
       const input = dialog.getByLabel('Kreditorennr. *');
       const save = dialog.getByRole('button', { name: 'Speichern' });
       await input.fill('70001');
-      for (const target of [input, save]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      for (const target of [input, save]) await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44);
       await testInfo.attach('creditor-account-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
       await save.tap();
       await expect(counter(page, 2)).toBeVisible();
