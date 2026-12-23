@@ -5774,6 +5774,36 @@
         ]
       }
     },
+    "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
+      "get": {
+        "operationId": "InvoicesController_getOrderCostBearers",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCostBearerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -18373,6 +18403,14 @@
         "operationId": "WarrantyClaimController_create",
         "parameters": [
           {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "orderId",
             "required": true,
             "in": "path",
@@ -18485,6 +18523,35 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WarrantyClaimController_delete",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -19639,6 +19706,38 @@
           }
         },
         "summary": "Reject an agent proposal",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
+    "/api/agent-proposals/{id}/complete-manually": {
+      "post": {
+        "description": "Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.",
+        "operationId": "AgentProposalController_completeProposalManually",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a manual-only agent proposal as done",
         "tags": [
           "Agent Proposals"
         ]
@@ -38563,6 +38662,16 @@
             "type": "string",
             "example": "100.00"
           },
+          "net_amount": {
+            "type": "string",
+            "example": "83.33",
+            "description": "Net total of the lines (list rows only)."
+          },
+          "tax_amount": {
+            "type": "string",
+            "example": "16.67",
+            "description": "VAT: total minus net (list rows only)."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -43525,6 +43634,66 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "OrderCostBearerGroupDto": {
+        "type": "object",
+        "properties": {
+          "cost_bearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "total_net": {
+            "type": "string",
+            "example": "100.00",
+            "description": "Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now."
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "payer_missing": {
+            "type": "boolean",
+            "description": "No payer is configured for a draft yet."
+          }
+        },
+        "required": [
+          "cost_bearer",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "payer_missing"
+        ]
+      },
+      "OrderCostBearerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "split_invoicing": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCostBearerGroupDto"
+            }
+          },
+          "internal_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net value of internal work: no invoice."
+          }
+        },
+        "required": [
+          "split_invoicing",
+          "groups",
+          "internal_net"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -50726,6 +50895,28 @@
           "leaveId"
         ]
       },
+      "PlannerMechanicShareDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "share": {
+            "type": "number",
+            "description": "Fraction of the order's LABOR hours, 0 to 1."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "mechanicName",
+          "share"
+        ]
+      },
       "PlannerCustomerDto": {
         "type": "object",
         "properties": {
@@ -50888,6 +51079,13 @@
           "mechanicName": {
             "type": "string",
             "nullable": true
+          },
+          "mechanicShares": {
+            "description": "Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicShareDto"
+            }
           },
           "scheduledStartAt": {
             "type": "string"
@@ -52977,6 +53175,24 @@
           "year"
         ]
       },
+      "BoardMechanicHoursDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the order's mechanic."
+          },
+          "hours": {
+            "type": "number",
+            "example": 2.5
+          }
+        },
+        "required": [
+          "mechanicId",
+          "hours"
+        ]
+      },
       "BoardLineItemDto": {
         "type": "object",
         "properties": {
@@ -53177,7 +53393,14 @@
           "plannedLaborHoursOnDay": {
             "type": "number",
             "example": 1.5,
-            "description": "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+            "description": "Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+          },
+          "mechanicHoursOnDay": {
+            "description": "plannedLaborHoursOnDay split by the mechanic of each task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardMechanicHoursDto"
+            }
           },
           "tasks": {
             "type": "array",
@@ -53708,6 +53931,16 @@
             "type": "number",
             "nullable": true
           },
+          "standardTimeSource": {
+            "type": "string",
+            "enum": [
+              "VEHICLE",
+              "GENERAL",
+              "CHOSEN"
+            ],
+            "nullable": true,
+            "description": "Where the labor time came from (vehicle, general, chosen)."
+          },
           "actualHours": {
             "type": "number",
             "nullable": true
@@ -53894,6 +54127,10 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "example": "RE-D-1042"
           },
           "status": {
             "type": "string",
@@ -55584,6 +55821,20 @@
             "type": "number",
             "minimum": 0,
             "maximum": 99999999.99
+          },
+          "standardTimeSource": {
+            "type": "string",
+            "enum": [
+              "VEHICLE",
+              "GENERAL",
+              "CHOSEN"
+            ],
+            "description": "Where the time of a new LABOR line comes from; kept unchanged on existing lines."
+          },
+          "standardTimeFitmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "With source CHOSEN: the chosen fitment; omit for the general time."
           },
           "actualHours": {
             "type": "number",
@@ -64561,14 +64812,64 @@
           "meta"
         ]
       },
-      "ResolvedLaborOperationResponseDto": {
+      "LaborTimeCandidateDto": {
         "type": "object",
         "properties": {
+          "fitmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Fitment of this time; null = the general operation time"
+          },
           "standardAw": {
             "type": "number"
           },
           "standardHours": {
             "type": "number"
+          },
+          "make": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "yearFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "yearTo": {
+            "type": "number",
+            "nullable": true
+          },
+          "engineCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "fitmentId",
+          "standardAw",
+          "standardHours",
+          "make",
+          "model",
+          "yearFrom",
+          "yearTo",
+          "engineCode"
+        ]
+      },
+      "ResolvedLaborOperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "standardAw": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when the time is ambiguous"
+          },
+          "standardHours": {
+            "type": "number",
+            "nullable": true
           },
           "hourlyRate": {
             "type": "number"
@@ -64577,7 +64878,8 @@
             "type": "string",
             "enum": [
               "FITMENT",
-              "OPERATION"
+              "OPERATION",
+              "AMBIGUOUS"
             ]
           },
           "rateSource": {
@@ -64586,6 +64888,19 @@
               "PRICE_GROUP",
               "OPERATION"
             ]
+          },
+          "ambiguityReason": {
+            "type": "string",
+            "enum": [
+              "SEVERAL_TIMES",
+              "ENGINE_CODE_MISSING"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborTimeCandidateDto"
+            }
           }
         },
         "required": [
@@ -65703,19 +66018,35 @@
           },
           "standardAw": {
             "type": "number",
-            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time"
+            "nullable": true,
+            "description": "Time in AW for the order vehicle: the matching fitment time, else the operation standard time; null when ambiguous"
           },
           "timeSource": {
             "type": "string",
             "enum": [
               "FITMENT",
-              "OPERATION"
+              "OPERATION",
+              "AMBIGUOUS"
             ],
-            "description": "Where standardAw comes from (vehicle fitment or operation)"
+            "description": "Where standardAw comes from, or AMBIGUOUS"
           },
           "standardHours": {
             "type": "number",
+            "nullable": true,
             "description": "Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines"
+          },
+          "ambiguityReason": {
+            "type": "string",
+            "enum": [
+              "SEVERAL_TIMES",
+              "ENGINE_CODE_MISSING"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborTimeCandidateDto"
+            }
           },
           "hourlyRate": {
             "type": "number"
@@ -69049,6 +69380,29 @@
             "format": "date",
             "nullable": true
           },
+          "leaveServiceFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Service time for leave from; null means the hire date applies."
+          },
+          "leaveCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "leaveEntitlementMonths": {
+            "type": "number",
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "example": 12
+          },
+          "leaveRaiseMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
+          },
           "annualLeaveMinutes": {
             "type": "number"
           },
@@ -69063,7 +69417,7 @@
           },
           "entitledLeaveMinutes": {
             "type": "number",
-            "description": "Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.",
+            "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
@@ -69098,6 +69452,9 @@
           "role",
           "isActive",
           "sortOrder",
+          "leaveCountry",
+          "leaveEntitlementMonths",
+          "leaveRaiseMinutes",
           "annualLeaveMinutes",
           "carryoverMinutes",
           "leaveBalanceYear",
@@ -69296,6 +69653,11 @@
             "example": "pl-PL"
           },
           "hiredOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "leaveServiceFrom": {
             "type": "string",
             "format": "date",
             "nullable": true
@@ -70253,6 +70615,12 @@
           "bookable": {
             "type": "boolean",
             "example": true
+          },
+          "accruedMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).",
+            "example": null
           }
         },
         "required": [
@@ -70261,7 +70629,8 @@
           "minutesCharged",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
-          "bookable"
+          "bookable",
+          "accruedMinutes"
         ]
       },
       "LeavePreviewResponseDto": {
@@ -75599,7 +75968,8 @@
           "NONE",
           "STEEL",
           "ALLOY"
-        ]
+        ],
+        "description": "Null: nobody said. NONE: tyres only."
       },
       "TyreSetStatus": {
         "type": "string",
@@ -76136,6 +76506,8 @@
             "type": "number"
           },
           "rimType": {
+            "nullable": true,
+            "description": "Null: nobody said. NONE: tyres only.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/TyreRimType"
@@ -76887,6 +77259,14 @@
           },
           "newSet": {
             "$ref": "#/components/schemas/TyreSwapNewSetDto"
+          },
+          "rimType": {
+            "description": "Of the removed set; omitted keeps a known set’s value.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
           }
         },
         "required": [
@@ -76963,6 +77343,14 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "rimType": {
+            "description": "Applied with a check-in; omitted keeps the stored value.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
           },
           "treadDepthMm": {
             "$ref": "#/components/schemas/TreadDepthDto"
@@ -77976,6 +78364,15 @@
               "REQUIRED_EXTERNAL_KASSE",
               "REQUIRED_ACP_RKSV"
             ]
+          },
+          "fiscalisationBlocker": {
+            "type": "string",
+            "enum": [
+              "ACP_COUNTRY",
+              "ACP_VAT_RATE"
+            ],
+            "nullable": true,
+            "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
           },
           "siteTimezone": {
             "type": "string",

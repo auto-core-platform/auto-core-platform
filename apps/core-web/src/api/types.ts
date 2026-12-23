@@ -149,6 +149,7 @@ export type LaborOperationSearchItem = OpenApiSchemas['LaborOperationSearchItemD
 export type LaborOperationSearchResponse =
     OpenApiSchemas['LaborOperationSearchResponseDto']
 
+export type CatalogLaborSearchItem = OpenApiSchemas['CatalogLaborSearchItemDto']
 export type CatalogPartSearchItem = OpenApiSchemas['CatalogPartSearchItemDto']
 export type CatalogSearchResponse = OpenApiSchemas['CatalogSearchResponseDto']
 
@@ -189,3 +190,7 @@ export interface VendorArticle {
   createdAt?: string
   updatedAt?: string
 }
+
+export type OrderCostBearerSummary = OpenApiSchemas['OrderCostBearerSummaryDto']
+export type OrderCostBearerGroup = OpenApiSchemas['OrderCostBearerGroupDto']
+export type WorkshopInvoiceSummary = OpenApiSchemas['WorkshopInvoiceSummaryDto']
