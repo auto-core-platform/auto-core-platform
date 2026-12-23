@@ -32978,6 +32978,31 @@
         ]
       }
     },
+    "/api/agent-supervision/triage/seen": {
+      "post": {
+        "operationId": "AgentSupervisionController_markTriageSeen",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSupervisionTriageSeenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a triage hint as seen (hides it for the team)",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
     "/api/decision-shadow-logs": {
       "get": {
         "description": "Returns cursor-paginated, read-only Jev/decision-adapter shadow rows for the authenticated tenant. Suggestions are never applied.",
@@ -80437,6 +80462,44 @@
           "intent"
         ]
       },
+      "AgentSupervisionTriageSubjectDto": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the customer's vehicle on the order."
+          },
+          "order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "vehicle_plate",
+          "order_number",
+          "loaner_name",
+          "loaner_plate"
+        ]
+      },
       "AgentSupervisionTriageItemDto": {
         "type": "object",
         "properties": {
@@ -80478,6 +80541,16 @@
               "APPROVE_REJECT",
               "OPEN_RECORD"
             ]
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Who and what the hint is about; null for agent proposals.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentSupervisionTriageSubjectDto"
+              }
+            ]
           }
         },
         "required": [
@@ -80487,7 +80560,8 @@
           "reason",
           "created_at",
           "record_link",
-          "allowed_action"
+          "allowed_action",
+          "subject"
         ]
       },
       "AgentSupervisionTriageListResponseDto": {
@@ -80506,6 +80580,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MarkSupervisionTriageSeenDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_WAITING",
+              "CUSTOMER_DECISION",
+              "OVERDUE_LOANER"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
         ]
       },
       "DecisionShadowSuggestionDto": {

@@ -20,6 +20,7 @@ import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
+import { useTriageSeenPalette } from './use-triage-seen'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { loadSettledProposalMessage } from '../settled-proposal'
@@ -34,6 +35,8 @@ interface ApprovalsTabProps {
 type DisplayRow =
   | { type: 'proposal'; proposal: AgentProposal }
   | { type: 'triage'; item: AgentSupervisionTriageItem }
+
+const NO_HINTS: AgentSupervisionTriageItem[] = []
 
 export function ApprovalsTab({
   onSelectTraceId,
@@ -63,6 +66,7 @@ export function ApprovalsTab({
     () => triageData?.data ?? [],
     [triageData?.data],
   )
+  useTriageSeenPalette(pendingOnly ? triageItems : NO_HINTS)
   const pendingApprovalIds = useMemo(
     () =>
       triageItems

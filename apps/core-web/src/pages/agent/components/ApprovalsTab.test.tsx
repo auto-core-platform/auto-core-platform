@@ -31,6 +31,8 @@ import deAgent from '../../../../../../locales/de/agent.json'
 import { formatDefaultSupervisionChangeLabel } from '../agent-proposal-change-preview'
 import { ApprovalsTab } from './ApprovalsTab'
 
+const mutateSeen = vi.hoisted(() => vi.fn())
+
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -49,6 +51,7 @@ vi.mock('@/api/agent-proposals', () => ({
 
 vi.mock('@/api/agent-supervision-triage', () => ({
   useAgentSupervisionTriage: vi.fn(),
+  useMarkTriageSeen: () => ({ mutate: mutateSeen, isPending: false }),
 }))
 
 const mutateApprove = vi.fn()
@@ -478,12 +481,44 @@ describe('ApprovalsTab characterization', () => {
       )
       const link = within(withDue).getByTestId('triage-open-with-due')
       expect(link).toHaveAttribute('href', '/loaners/with-due')
-      expect(link).toHaveTextContent(deAgent.approvals.openRecord)
+      expect(link).toHaveTextContent(deAgent.approvals.openReturn)
       expect(link.className).toContain('pointer-coarse:min-h-11')
 
       const noDue = screen.getByTestId('triage-card-OVERDUE_LOANER-no-due')
       expect(noDue).toHaveTextContent(formatDateTime(createdAt))
       expect(noDue).not.toHaveTextContent(deAgent.approvals.dueAt)
+    })
+
+    const subject = {
+      customer_name: 'Lena Muster',
+      customer_phone: '+43 660 111 22 33',
+      vehicle_plate: 'W-AB 1',
+      order_number: 'WO-1',
+      loaner_name: 'Ersatzwagen 1',
+      loaner_plate: 'W-LO 1',
+    }
+
+    it('names the subject, offers the phone number and labels a not-picked-up loaner', () => {
+      renderTab({
+        triageItems: [
+          triageItem({ reason: 'LOANER_NOT_PICKED_UP', due_at: new Date().toISOString(), subject }),
+        ],
+      })
+
+      const hint = screen.getByTestId('triage-card-OVERDUE_LOANER-loaner-1')
+      for (const text of ['Lena Muster', 'W-AB 1', 'WO-1', 'Ersatzwagen 1 · W-LO 1', deAgent.approvals.triageReason.LOANER_NOT_PICKED_UP, deAgent.approvals.age.notPickedUpToday]) {
+        expect(hint).toHaveTextContent(text)
+      }
+      expect(within(hint).getByRole('link', { name: '+43 660 111 22 33' })).toHaveAttribute('href', 'tel:+436601112233')
+      expect(within(hint).getByTestId('triage-open-loaner-1')).toHaveTextContent(deAgent.approvals.openReservation)
+    })
+
+    it('marks a hint as seen from the card', () => {
+      renderTab({ triageItems: [triageItem({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1', reason: 'CUSTOMER_ESTIMATE_APPROVED', subject })] })
+
+      fireEvent.click(screen.getByTestId('triage-seen-notice-1'))
+
+      expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1' }, expect.anything())
     })
 
     it('keeps the triage order and drops a pending approval whose proposal is missing', () => {

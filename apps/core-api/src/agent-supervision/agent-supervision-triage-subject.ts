@@ -1,0 +1,103 @@
+import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { workshopOrderIdFromRecordLink } from '../workshop/workshop-order-communications.js';
+import type { SupervisionTriageCandidate } from './agent-supervision-triage-order.js';
+import type { AgentSupervisionTriageSubjectDto } from './dto/agent-supervision-triage.dto.js';
+
+const CUSTOMER_SELECT = {
+  type: true,
+  company_name: true,
+  first_name: true,
+  last_name: true,
+  phone: true,
+} as const;
+
+const ORDER_SELECT = {
+  id: true,
+  order_number: true,
+  callback_phone: true,
+  customer: { select: CUSTOMER_SELECT },
+  vehicle: { select: { plate: true } },
+} as const;
+
+const clean = (value: string | null | undefined) => value?.trim() || null;
+
+/**
+ * Who and what each hint is about (customer, phone, plate, order, loaner),
+ * keyed by `entity_id`. Tenant- and site-scoped; agent proposals name their
+ * subject on their own card.
+ */
+export async function loadTriageSubjects(
+  prisma: PrismaService,
+  tenantId: string,
+  siteIds: readonly string[],
+  items: readonly SupervisionTriageCandidate[],
+): Promise<Map<string, AgentSupervisionTriageSubjectDto>> {
+  const bookingIds = items
+    .filter((item) => item.kind === 'OVERDUE_LOANER')
+    .map((item) => item.entity_id);
+  const orderItems = items.flatMap((item) => {
+    const orderId = workshopOrderIdFromRecordLink(item.record_link);
+    return orderId ? [{ entityId: item.entity_id, orderId }] : [];
+  });
+  const [bookings, orders] = await Promise.all([
+    bookingIds.length
+      ? prisma.loanerBooking.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: bookingIds },
+            loaner_vehicle: { site_id: { in: [...siteIds] } },
+          },
+          select: {
+            id: true,
+            customer: { select: CUSTOMER_SELECT },
+            loaner_vehicle: {
+              select: {
+                display_name: true,
+                vehicle: { select: { plate: true } },
+              },
+            },
+            workshop_order: { select: ORDER_SELECT },
+          },
+        })
+      : [],
+    orderItems.length
+      ? prisma.workshopOrder.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: orderItems.map((item) => item.orderId) },
+            site_id: { in: [...siteIds] },
+          },
+          select: ORDER_SELECT,
+        })
+      : [],
+  ]);
+
+  const result = new Map<string, AgentSupervisionTriageSubjectDto>();
+  for (const booking of bookings) {
+    const order = booking.workshop_order;
+    result.set(booking.id, {
+      customer_name: formatCustomerName(booking.customer),
+      customer_phone: clean(booking.customer.phone),
+      vehicle_plate: clean(order?.vehicle.plate),
+      order_number: clean(order?.order_number),
+      loaner_name: booking.loaner_vehicle.display_name,
+      loaner_plate: clean(booking.loaner_vehicle.vehicle.plate),
+    });
+  }
+  const ordersById = new Map(orders.map((order) => [order.id, order]));
+  for (const { entityId, orderId } of orderItems) {
+    const order = ordersById.get(orderId);
+    if (!order) continue;
+    result.set(entityId, {
+      customer_name: formatCustomerName(order.customer),
+      customer_phone:
+        clean(order.callback_phone) ?? clean(order.customer?.phone),
+      vehicle_plate: clean(order.vehicle.plate),
+      order_number: clean(order.order_number),
+      loaner_name: null,
+      loaner_plate: null,
+    });
+  }
+  return result;
+}

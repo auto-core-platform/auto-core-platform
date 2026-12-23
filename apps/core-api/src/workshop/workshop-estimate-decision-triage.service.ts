@@ -145,6 +145,14 @@ export class WorkshopEstimateDecisionTriageService {
       const waitingCustomerCount =
         waitingCustomerCountByOrder.get(orderId) ?? 0;
       const reason = triageReasonFromPayload(payload, waitingCustomerCount);
+      // Approved and already being worked on: nothing left for the advisor to do.
+      if (
+        reason === 'CUSTOMER_ESTIMATE_APPROVED' &&
+        orderState === WorkshopOrderStatus.IN_PROGRESS &&
+        waitingCustomerCount === 0
+      ) {
+        continue;
+      }
       items.push({
         kind: 'CUSTOMER_DECISION',
         entity_id: row.id,

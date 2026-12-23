@@ -178,6 +178,7 @@ model Tenant {
   workshopHolidays                 WorkshopHoliday[]
   employeeLeaveBalances            EmployeeLeaveBalance[]
   leaveRequests                    LeaveRequest[]
+  supervisionTriageAcks            SupervisionTriageAck[]
   leaveNotices                     LeaveNotice[]
   attendanceEvents                 AttendanceEvent[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
@@ -5216,6 +5217,23 @@ enum LeaveNoticeKind {
   UPDATED
   CANCELLED_BY_OFFICE
   CANCELLED_BY_EMPLOYEE
+}
+
+/// AUT-2796: a supervision triage hint marked as seen; hidden while `state_key` stays the same.
+model SupervisionTriageAck {
+  id                      String   @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  kind                    String
+  entity_id               String
+  /// Empty except for loaner hints, where a new due date or reason is a new hint.
+  state_key               String
+  acknowledged_by_user_id String
+  createdAt               DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, kind, entity_id, state_key])
+  @@map("supervision_triage_acks")
 }
 
 /// AUT-3086: unread in-app leave decision, change, and cancellation notices for employees and managers.

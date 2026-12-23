@@ -622,6 +622,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'AgentSupervisionController.markTriageSeen': op(
+    'agent.supervision.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'DomainEventFeedController.list': op(
     'agent.domain_event.read',
     ADMINS,

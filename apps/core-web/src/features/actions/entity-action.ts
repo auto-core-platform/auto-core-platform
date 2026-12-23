@@ -142,6 +142,7 @@ export const ENTITY_ACTION_IDS = {
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
+  agentSupervisionMarkSeen: 'agentSupervision.markSeen',
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestAcceptSeparate: 'bookingRequest.acceptSeparate',
   bookingRequestReschedule: 'bookingRequest.reschedule',
