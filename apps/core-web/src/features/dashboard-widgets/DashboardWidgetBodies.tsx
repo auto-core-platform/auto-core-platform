@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
-import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime, formatNumber, normalizeForSearch } from '@/lib/format'
 
 /** The five chart tokens of the theme (`--chart-1` … `--chart-5`); they switch with light and dark. */
 const DONUT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
@@ -41,12 +42,21 @@ function visiblePreviewFields(rows: unknown[], source: DashboardWidgetTableSourc
   })
 }
 
-function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], noPreviewLabel: string): string {
+function formatPreviewValue(row: unknown, source: DashboardWidgetTableSource, fieldKey: string, t: TFunction<'common'>): string {
+  const text = formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey)
+  const format = source.previewFormats?.[fieldKey]
+  if (!text || !format) return text
+  if (format === 'dateTime') return formatDateTime(text)
+  if (format === 'dueDate') return t('dashboard.dueOn', { date: formatDate(text) })
+  return t('dashboard.openAmount', { amount: formatCurrency(Number(text)) })
+}
+
+function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, fieldKeys: string[], t: TFunction<'common'>): string {
   const text = fieldKeys
-    .map((fieldKey) => formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey))
+    .map((fieldKey) => formatPreviewValue(row, source, fieldKey, t))
     .filter(Boolean)
     .join(' · ')
-  return text || noPreviewLabel
+  return text || t('dashboard.noPreviewData')
 }
 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
@@ -58,19 +68,19 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
     <>
       <ul className="space-y-2">
         {shownRows.map((row, index) => {
-          const text = renderListPreviewRow(row, source, fieldKeys, t('dashboard.noPreviewData'))
+          const text = renderListPreviewRow(row, source, fieldKeys, t)
           const href = source.detailHref?.(row) ?? null
           return (
             <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
               {href ? (
                 <Link
                   to={href}
-                  className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center rounded-sm py-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {text}
                 </Link>
               ) : (
-                <span className="block pb-2">{text}</span>
+                <span className="block pb-2 [overflow-wrap:anywhere]">{text}</span>
               )}
             </li>
           )
@@ -133,8 +143,9 @@ function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
     if (!widget.groupByField) return []
     // Grouped by wire value; the label is for display only, the click filters with the wire value.
     const groups = new Map<string, { name: string; value: number }>()
+    const valueKey = source.fields.find((field) => field.key === widget.groupByField)?.valueKey ?? widget.groupByField
     for (const row of data.rows) {
-      const raw = stringifyValue(getValueByPath(row, widget.groupByField))
+      const raw = stringifyValue(getValueByPath(row, valueKey))
       const group = groups.get(raw) ?? {
         name: formatFieldValue(raw, source, widget.groupByField) || t('dashboard.unknownGroup'),
         value: 0,

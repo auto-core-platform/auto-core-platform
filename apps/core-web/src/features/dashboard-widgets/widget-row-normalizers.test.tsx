@@ -71,7 +71,7 @@ describe('pickerl-due widget rows (AUT-2336)', () => {
 
   it('leaves the rows of other sources untouched', () => {
     const rows = [{ id: 'a', customer: { last_name: 'X' } }]
-    expect(normalizeWidgetRows('customers', rows)).toBe(rows)
+    expect(normalizeWidgetRows('vendors', rows)).toBe(rows)
   })
 })
 

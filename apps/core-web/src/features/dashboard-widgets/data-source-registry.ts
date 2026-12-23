@@ -34,6 +34,8 @@ type WidgetSourceDefinition = {
    * known to the widget: it is never matched on a row (which would drop every row) and the widget says so instead.
    */
   clientFilterFields?: readonly string[]
+  /** `filter_*` fields the client matches against another row field than their name (the list shows that value). */
+  clientFilterAliases?: Readonly<Record<string, string>>
   /** The href a widget stores for the list URL the user is on; a list default the widget would not know becomes explicit. */
   widgetHref?: (href: string) => string
   /**
@@ -82,6 +84,8 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
     serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     clientFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
+    // A donut segment of "Kunde" carries the full customer name (company or first and last name).
+    clientFilterAliases: { 'customer.last_name': 'customer_name' },
     buildApiUrl: (queryParams, _searchParams, today) =>
       buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(withWidgetQuickFilter(queryParams), today), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
@@ -309,9 +313,9 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
 
   // Fields the API applies exactly are dropped from the client filters, so rows are not narrowed twice.
   const isServerField = (field: string) => source.serverFilterFields?.includes(field) ?? false
-  const clientFilters = queryParams.filters.filter(
-    (filter) => !isServerField(filter.field) && (source.clientFilterFields?.includes(filter.field) ?? false),
-  )
+  const clientFilters = queryParams.filters
+    .filter((filter) => !isServerField(filter.field) && (source.clientFilterFields?.includes(filter.field) ?? false))
+    .map((filter) => ({ ...filter, field: source.clientFilterAliases?.[filter.field] ?? filter.field }))
   const unsupportedFilters = [
     ...new Set(
       queryParams.filters
@@ -346,7 +350,10 @@ async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
 export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?: { signal: AbortSignal; digest?: string }): Promise<WidgetRowsResult> {
   const countPath = widgetSourceDefinitions.find((source) => source.key === sourceKey)?.cappedCountPath
-  if (countPath) return fetchScopedWidgetRows(apiUrl, countPath, scope?.signal ?? new AbortController().signal, scope?.digest)
+  if (countPath) {
+    const page = await fetchScopedWidgetRows(apiUrl, countPath, scope?.signal ?? new AbortController().signal, scope?.digest)
+    return { ...page, rows: normalizeWidgetRows(sourceKey, page.rows) }
+  }
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {
