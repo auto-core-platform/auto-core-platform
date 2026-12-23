@@ -8,6 +8,9 @@ import { deWorkshop } from '@/test/de-workshop'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
+vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
+  IntakePaymentHint: ({ customer }: { customer: { id: string } | null }) => (customer ? <span data-testid="payment-hint">{customer.id}</span> : null),
+}))
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -108,6 +111,7 @@ describe('RegistrationDocumentIntakeStep', () => {
     expect(start).toBeDisabled()
     expect(screen.getByTestId('intake-blocked-reason')).toHaveTextContent('Straße, PLZ, Ort')
     expect(screen.getByTestId('intake-customer-completion')).toBeInTheDocument()
+    expect(screen.getByTestId('payment-hint')).toHaveTextContent('cus-holder')
 
     fireEvent.change(screen.getByLabelText(/Straße/), { target: { value: 'Hauptstraße 1' } })
     fireEvent.change(screen.getByLabelText(/PLZ/), { target: { value: '1010' } })

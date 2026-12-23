@@ -17,6 +17,7 @@ import {
   type RegistrationIntakeDetail,
 } from '@/api/workshop'
 import { RegistrationDocumentReview } from './RegistrationDocumentReview'
+import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
 import { useRegistrationCustomerIdentity } from './use-registration-customer-identity'
 
@@ -114,7 +115,12 @@ export function RegistrationDocumentIntakeStep({
       {intake && intake.state !== 'FAILED' ? (
         <RegistrationDocumentReview
           intake={intake}
-          completion={<IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />}
+          completion={
+            <>
+              <IntakePaymentHint customer={identity.customer} />
+              <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+            </>
+          }
           checkInBlockedReason={identity.blockedReason}
           onApply={async (body) => {
             await applyIntake.mutateAsync({ id: intake.id, body })
