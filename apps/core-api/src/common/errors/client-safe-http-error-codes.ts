@@ -57,6 +57,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_CLOSE_BEFORE_OPEN',
   'WORKSHOP_BREAK_OUTSIDE_HOURS',
   'PICKERL_ORDER_AT_OTHER_SITE',
+  'WORKSHOP_ORDER_AT_OTHER_SITE',
   'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED',
   'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
   'RESCHEDULE_NOTICE_NOT_PENDING',
@@ -1462,6 +1463,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'scheduledStartAt',
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
+  WORKSHOP_ORDER_AT_OTHER_SITE: ['siteId', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.

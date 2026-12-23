@@ -262,6 +262,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceCreateCreditNote: 'invoice.createCreditNote',
   invoiceOpenWorkshopOrder: 'invoice.openWorkshopOrder',
   invoiceSwitchSite: 'invoice.switchSite',
+  workOrderSwitchSite: 'workOrder.switchSite',
   invoiceFinalize: 'invoice.finalize',
   invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',

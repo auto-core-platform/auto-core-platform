@@ -27,7 +27,7 @@ import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/Or
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
-import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
+import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
@@ -66,11 +66,11 @@ function swapOrderOf(order: WorkshopOrder, isLocked: boolean): SwapOrder | undef
 
 export function WorkshopOrderDetails() {
   const { id = "" } = useParams<{ id: string }>();
-  const { data: order, isLoading } = useWorkshopOrder(id);
+  const { data: order, isLoading, error, refetch } = useWorkshopOrder(id);
   useDocumentTitle(order?.order_number);
 
   if (isLoading) return <OrderLoading />;
-  if (!order) return <OrderNotFound />;
+  if (!order) return <OrderUnavailable orderId={id} error={error} onRetry={() => void refetch()} />;
   return <WorkshopOrderView order={order} />;
 }
 

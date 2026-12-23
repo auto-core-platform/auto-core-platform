@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   LoanerBookingStatus,
   PartsReservationStatus,
@@ -32,6 +31,7 @@ import {
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -539,6 +539,7 @@ export async function executeFindOneWorkshopOrder(
   siteId: string,
   id: string,
   defaultLocations?: DefaultLocationsLookup,
+  listAuthorizedSiteIds: () => Promise<string[]> = () => Promise.resolve([]),
 ) {
   const order = await prisma.workshopOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
@@ -550,7 +551,11 @@ export async function executeFindOneWorkshopOrder(
   });
 
   if (!order) {
-    throw new NotFoundException(`Workshop order ${id} not found`);
+    throw await workshopOrderNotFound(
+      prisma,
+      { tenantId, siteId, id },
+      listAuthorizedSiteIds,
+    );
   }
 
   await applyStagedReturnBins({
