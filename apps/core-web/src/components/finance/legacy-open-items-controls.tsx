@@ -260,8 +260,24 @@ function LegacyOpenItemsPager({
   )
 }
 
+/** Open and overdue sum of the current filter, over all pages. */
+function LegacyOpenItemsTotals({ totals }: { totals: LegacyOpenItemList['totals'] }) {
+  const { t } = useTranslation('finance')
+  return (
+    <p className='flex flex-wrap gap-x-2 text-sm font-medium'>
+      <span data-testid='legacy-open-items-total'>
+        {t('legacyOpenItems.total', { amount: formatCurrency(totals.remaining_amount, 'EUR') })}
+      </span>
+      <span aria-hidden='true'>·</span>
+      <span data-testid='legacy-open-items-overdue-total'>
+        {t('legacyOpenItems.overdueTotal', { amount: formatCurrency(totals.overdue_amount, 'EUR') })}
+      </span>
+    </p>
+  )
+}
+
 type ListStateProps = {
-  data: (PageInfo & { totals: { remaining_amount: string } }) | undefined
+  data: (PageInfo & { totals: LegacyOpenItemList['totals'] }) | undefined
   isPending: boolean
   isError: boolean
   isRetrying: boolean
@@ -299,11 +315,7 @@ function LegacyOpenItemsState({
   }
   return (
     <>
-      <p className='text-sm font-medium' data-testid='legacy-open-items-total'>
-        {t('legacyOpenItems.total', {
-          amount: formatCurrency(data.totals.remaining_amount, 'EUR'),
-        })}
-      </p>
+      <LegacyOpenItemsTotals totals={data.totals} />
       {children}
       <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} />
     </>

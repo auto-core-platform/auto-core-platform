@@ -6,14 +6,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
+  overdueCentsOf,
   sumToMoney,
   toLegacyOpenItemView,
   type LegacyOpenItemView,
 } from './legacy-open-item.view.js';
-import {
-  formatMoneyFromCents,
-  parseMoneyToCents,
-} from '../import/migration-money.util.js';
+import { formatMoneyFromCents } from '../import/migration-money.util.js';
 import {
   legacyOpenItemCsvLabels,
   legacyOpenItemCsvLine,
@@ -175,24 +173,24 @@ export class LegacyOpenItemService {
     );
   }
 
-  /** Overdue part per customer: the overdue rates of split items, else the whole remaining amount. */
+  /** Overdue part per customer, by the same rule as the overall overdue sum. */
   private async overdueCentsByCustomer(
     where: Prisma.LegacyDocumentWhereInput,
     today: string,
   ): Promise<Map<string | null, bigint>> {
     const rows = await this.prisma.legacyDocument.findMany({
       where: { AND: [where, overdueWhere(today)] },
-      include: { customer: CUSTOMER_SELECT },
+      select: {
+        customer_id: true,
+        remaining_amount: true,
+        payload_json: true,
+      },
     });
     const totals = new Map<string | null, bigint>();
     for (const row of rows) {
-      const view = toLegacyOpenItemView(row, today);
-      const part = view.overdue_instalment_count
-        ? view.overdue_amount
-        : view.remaining_amount;
       totals.set(
         row.customer_id,
-        (totals.get(row.customer_id) ?? 0n) + parseMoneyToCents(part),
+        (totals.get(row.customer_id) ?? 0n) + overdueCentsOf(row, today),
       );
     }
     return totals;
@@ -205,7 +203,7 @@ export class LegacyOpenItemService {
   ) {
     const { tenantId, today, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [groups, sum, asOf] = await Promise.all([
+    const [groups, sum, overdueSum, asOf] = await Promise.all([
       this.prisma.legacyDocument.groupBy({
         by: ['customer_id'],
         where,
@@ -220,6 +218,7 @@ export class LegacyOpenItemService {
         where,
         _sum: { remaining_amount: true },
       }),
+      this.overdueTotal(tenantId, filter, today),
       this.snapshotAsOf(all),
     ]);
     const start = (paging.page - 1) * paging.pageSize;
@@ -258,7 +257,10 @@ export class LegacyOpenItemService {
       page: paging.page,
       page_size: paging.pageSize,
       total: groups.length,
-      totals: { remaining_amount: sumToMoney(sum._sum.remaining_amount) },
+      totals: {
+        remaining_amount: sumToMoney(sum._sum.remaining_amount),
+        overdue_amount: overdueSum,
+      },
     };
   }
 
@@ -295,6 +297,21 @@ export class LegacyOpenItemService {
     };
   }
 
+  /** Overdue amount of the filtered snapshot over all pages; instalments still to come do not count. */
+  private async overdueTotal(
+    tenantId: string,
+    filter: LegacyOpenItemFilter,
+    today: string,
+  ): Promise<string> {
+    const rows = await this.prisma.legacyDocument.findMany({
+      where: this.currentWhere(tenantId, { ...filter, overdue: true }, today),
+      select: { remaining_amount: true, payload_json: true },
+    });
+    return formatMoneyFromCents(
+      rows.reduce((total, row) => total + overdueCentsOf(row, today), 0n),
+    );
+  }
+
   private async snapshotAsOf(
     where: Prisma.LegacyDocumentWhereInput,
   ): Promise<string | null> {
@@ -311,7 +328,7 @@ export class LegacyOpenItemService {
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
     const { tenantId, today, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [rows, total, sum, asOf] = await Promise.all([
+    const [rows, total, sum, overdueSum, asOf] = await Promise.all([
       this.prisma.legacyDocument.findMany({
         where,
         orderBy: LIST_ORDER_BY,
@@ -324,6 +341,7 @@ export class LegacyOpenItemService {
         where,
         _sum: { remaining_amount: true },
       }),
+      this.overdueTotal(tenantId, filter, today),
       this.snapshotAsOf(all),
     ]);
     return {
@@ -332,7 +350,10 @@ export class LegacyOpenItemService {
       page: paging.page,
       page_size: paging.pageSize,
       total,
-      totals: { remaining_amount: sumToMoney(sum._sum.remaining_amount) },
+      totals: {
+        remaining_amount: sumToMoney(sum._sum.remaining_amount),
+        overdue_amount: overdueSum,
+      },
     };
   }
 

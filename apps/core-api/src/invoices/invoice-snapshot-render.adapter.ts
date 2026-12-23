@@ -1,5 +1,6 @@
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
+import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
 export function toRenderableInvoiceSnapshot(
@@ -32,7 +33,7 @@ export function toRenderableInvoiceSnapshot(
       : {}),
     vehicle: snapshot.vehicle,
     items: snapshot.items.map((item) => ({
-      description: item.description,
+      description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: item.quantity,
       unit_price: item.unit_price,
       tax_rate: item.tax_rate,

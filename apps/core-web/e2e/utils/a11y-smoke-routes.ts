@@ -579,7 +579,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         page: 1,
         page_size: 50,
         total: 1,
-        totals: { remaining_amount: '70.00' },
+        totals: { remaining_amount: '70.00', overdue_amount: '40.00' },
       });
     },
     ready: async (page) => {

@@ -245,7 +245,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
       page: 2,
       page_size: 1,
       total: 2,
-      totals: { remaining_amount: '20.00' },
+      totals: { remaining_amount: '20.00', overdue_amount: '10.00' },
     });
     for (const mock of [groupBy, aggregate, findMany, customers]) {
       expect(JSON.stringify(mock.mock.calls[0][0].where)).toContain(
@@ -261,7 +261,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
     ).resolves.toMatchObject({
       items: [],
       total: 0,
-      totals: { remaining_amount: '0.00' },
+      totals: { remaining_amount: '0.00', overdue_amount: '0.00' },
     });
   });
 });

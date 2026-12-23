@@ -92,7 +92,7 @@ const customersPage = (items = CUSTOMER_TOTALS) => ({
   page: 1,
   page_size: 50,
   total: items.length,
-  totals: { remaining_amount: '88.00' },
+  totals: { remaining_amount: '88.00', overdue_amount: '70.00' },
 })
 
 /** Two pages of a 3-item snapshot. */
@@ -103,7 +103,7 @@ function listPage(page: number, total = 3) {
     page,
     page_size: 2,
     total,
-    totals: { remaining_amount: '88.00' },
+    totals: { remaining_amount: '88.00', overdue_amount: '70.00' },
   }
 }
 

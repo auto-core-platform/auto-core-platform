@@ -89,6 +89,8 @@ export class LegacyOpenItemResponseDto {
 
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
 }
 
 export class LegacyOpenItemListResponseDto {
