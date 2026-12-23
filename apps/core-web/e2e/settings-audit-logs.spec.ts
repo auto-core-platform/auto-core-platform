@@ -389,10 +389,11 @@ for (const width of [375, 1280] as const) {
 
       await page.getByRole('button', { name: /UPDATE Finanzeinstellungen finance-settings-1/ }).first().click()
       const sheet = page.getByRole('dialog', { name: deSettings.auditLogs.sheet.title })
-      for (const text of ['Anna Huber', '06.12.2026, 10:36', '30.11.2026', '31.10.2026', 'Datum vertippt', 'Werkstatt GmbH']) {
+      for (const text of ['Anna Huber', '06.12.2026, 10:36', 'Datum vertippt', 'Werkstatt GmbH']) {
         await expect(sheet.getByText(text, { exact: true }).first()).toBeVisible()
       }
-      await expect(sheet).not.toContainText('T00:00:00')
+      // The table reads as calendar days; the raw data section below keeps the stored timestamps.
+      await expect(sheet.getByRole('row', { name: /^Sperrdatum\s+30\.11\.2026\s+31\.10\.2026$/ })).toBeVisible()
       await expectNoPageScroll(page)
       await testInfo.attach(`audit-logs-period-unlock-details-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
