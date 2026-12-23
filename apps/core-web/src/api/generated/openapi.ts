@@ -15599,6 +15599,8 @@ export interface components {
         };
         LegacyOpenItemTotalsDto: {
             remaining_amount: string;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
         LegacyOpenItemListResponseDto: {
@@ -17354,6 +17356,10 @@ export interface components {
             ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
+            /** @description VAT rate of the line in percent (AUT-4368). */
+            taxRate?: number;
+            /** @description Reason for 0 % VAT, printed on the invoice. */
+            taxReason?: string | null;
             catalogItemId?: string | null;
             /** @description Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked. */
             unit?: string;
@@ -17530,6 +17536,8 @@ export interface components {
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
             onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
+            /** @description VAT rates a line of this order may carry, by the country of its site (order detail). */
+            allowedTaxRates?: number[];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -17950,6 +17958,10 @@ export interface components {
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
+            /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */
+            taxRate?: number;
+            /** @description Reason for 0 % VAT, printed on the invoice. */
+            taxReason?: string | null;
             /** Format: uuid */
             laborOperationId?: string;
             /**
