@@ -12,7 +12,7 @@ const task = (
 ): WorkshopOrderBlockerInput['tasks'][number] => ({
   status,
   mechanic_id: null,
-  updatedAt: at(1),
+  status_changed_at: at(1),
   line_items: [],
   ...extra,
 });
@@ -86,7 +86,7 @@ describe('deriveWorkshopOrderBlocker (AUT-4022)', () => {
 
   it('names waiting tasks before missing part lines', () => {
     expect(
-      reason({ tasks: [task('WAITING_PARTS', { updatedAt: at(20) })] }),
+      reason({ tasks: [task('WAITING_PARTS', { status_changed_at: at(20) })] }),
     ).toEqual({ kind: 'WAITING_PARTS', since: at(20) });
     expect(reason({ tasks: [task('WAITING_CUSTOMER')] })?.kind).toBe(
       'WAITING_CUSTOMER',
@@ -144,6 +144,31 @@ describe('deriveWorkshopOrderBlocker (AUT-4022)', () => {
     expect(reason({ status: 'INTAKE' })?.kind).toBe('WAITING_TO_START');
     expect(reason({ tasks: [] })?.kind).toBe('NO_TASKS');
     expect(reason({})).toMatchObject({ count: 0, total: 1 });
+  });
+
+  it('counts no wait before a future appointment', () => {
+    const booking = {
+      status: 'SCHEDULED',
+      scheduled_start_at: at(-24),
+    } as const;
+    expect(reason(booking)).toEqual({
+      kind: 'WAITING_FOR_ARRIVAL',
+      since: null,
+    });
+    expect(reason({ ...booking, mechanic_id: null })).toEqual({
+      kind: 'NO_MECHANIC',
+      since: null,
+    });
+  });
+
+  it('counts a missing mechanic from the passed appointment', () => {
+    expect(
+      reason({
+        status: 'SCHEDULED',
+        scheduled_start_at: at(30),
+        mechanic_id: null,
+      }),
+    ).toEqual({ kind: 'NO_MECHANIC', since: at(30) });
   });
 
   it('has no reason for invoiced and cancelled orders', () => {

@@ -52970,7 +52970,9 @@
             ]
           },
           "since": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Null while the appointment is still ahead."
           },
           "count": {
             "type": "number"

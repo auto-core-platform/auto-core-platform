@@ -16427,7 +16427,8 @@ export interface components {
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
             kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
-            since: string;
+            /** @description Null while the appointment is still ahead. */
+            since: string | null;
             count?: number;
             total?: number;
         };

@@ -22,7 +22,7 @@ export const WORKSHOP_ORDER_BLOCKER_SELECT = {
     select: {
       status: true,
       mechanic_id: true,
-      updatedAt: true,
+      status_changed_at: true,
       line_items: {
         select: { type: true, part_execution_status: true, createdAt: true },
       },
@@ -46,8 +46,9 @@ export const WORKSHOP_ORDER_BLOCKER_SELECT = {
 
 /**
  * Ids of one page sorted by the start of the reason (`asc` = longest hanging first). The reason is derived, not
- * stored, so the orders that can have one are read with a narrow select and sorted here; orders without a reason
- * (invoiced, cancelled) follow, newest first.
+ * stored, so the orders that can have one are read with a narrow select and sorted here. In both directions the
+ * orders that wait come first, then those whose appointment is still ahead, then orders without a reason (invoiced,
+ * cancelled), newest first.
  */
 export async function findBlockerSortedOrderIds(
   prisma: PrismaService,
@@ -68,9 +69,17 @@ export async function findBlockerSortedOrderIds(
   const sorted = candidates
     .map((order) => ({
       id: order.id,
-      since: deriveWorkshopOrderBlocker(order, now)?.since.getTime() ?? 0,
+      since: deriveWorkshopOrderBlocker(order, now)?.since?.getTime() ?? null,
     }))
-    .sort((a, b) => sign * (a.since - b.since) || a.id.localeCompare(b.id));
+    .sort((a, b) => {
+      if (a.since === null || b.since === null) {
+        return (
+          Number(a.since === null) - Number(b.since === null) ||
+          a.id.localeCompare(b.id)
+        );
+      }
+      return sign * (a.since - b.since) || a.id.localeCompare(b.id);
+    });
   const ids = sorted
     .slice(page.skip, page.skip + page.pageSize)
     .map((entry) => entry.id);

@@ -138,7 +138,8 @@ export function useWorkshopOrderListColumns(
       {
         // The column id is the server's sort field: ascending lists the longest wait first (AUT-4022).
         id: 'blockerSince',
-        accessorFn: (row) => row.blocker?.since ?? '',
+        // Not the duration itself: a reason without one must still show on the phone card.
+        accessorFn: (row) => row.blocker?.kind ?? '',
         meta: { mobile: 'additional', label: t('orders.list.columns.reason') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.reason')} />

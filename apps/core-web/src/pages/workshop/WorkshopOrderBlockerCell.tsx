@@ -32,8 +32,8 @@ function sinceText(t: TFunction<'workshop'>, since: string): string {
 export function WorkshopOrderBlockerCell({ blocker, t }: { blocker: Blocker; t: TFunction<'workshop'> }) {
   return (
     <span className="block min-w-0 break-words md:min-w-44" data-testid="workshop-order-blocker">
-      <span>{REASONS[blocker.kind](t, blocker)}</span>{' '}
-      <span className="whitespace-nowrap text-muted-foreground">{sinceText(t, blocker.since)}</span>
+      <span>{REASONS[blocker.kind](t, blocker)}</span>
+      {blocker.since ? <span className="whitespace-nowrap text-muted-foreground"> {sinceText(t, blocker.since)}</span> : null}
     </span>
   )
 }

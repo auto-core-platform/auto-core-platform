@@ -26,4 +26,9 @@ describe('WorkshopOrderBlockerCell (AUT-4022)', () => {
     render(<WorkshopOrderBlockerCell blocker={{ kind, since: new Date(Date.now() - 3 * 3_600_000).toISOString() }} t={t} />)
     expect(screen.getByTestId('workshop-order-blocker')).toHaveTextContent(`${key} orders.list.since.hours`)
   })
+
+  it('WHEN the appointment is still ahead THEN the reason shows without a duration', () => {
+    render(<WorkshopOrderBlockerCell blocker={{ kind: 'WAITING_FOR_ARRIVAL', since: null }} t={t} />)
+    expect(screen.getByTestId('workshop-order-blocker').textContent).toBe('nextStep.waitingForArrival')
+  })
 })

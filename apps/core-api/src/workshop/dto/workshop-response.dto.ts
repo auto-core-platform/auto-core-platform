@@ -60,8 +60,12 @@ export class WorkshopOrderBlockerDto {
   @ApiProperty({ enum: WORKSHOP_ORDER_BLOCKER_KINDS })
   kind!: WorkshopOrderBlockerKind;
 
-  @ApiProperty({ type: String })
-  since!: string | Date;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null while the appointment is still ahead.',
+  })
+  since!: string | Date | null;
 
   @ApiProperty({ type: Number, required: false })
   count?: number;

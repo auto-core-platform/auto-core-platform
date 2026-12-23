@@ -36,6 +36,8 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
       pickup?: Date;
       status?: 'SCHEDULED' | 'IN_PROGRESS' | 'INVOICED';
       estimateSentAt?: Date;
+      createdAt?: Date;
+      waitingPartsSince?: Date;
       tenantId?: string;
       siteId?: string;
     } = {},
@@ -54,8 +56,20 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
         status: data.status ?? 'SCHEDULED',
         scheduled_start_at: data.scheduledStartAt,
         pickup_promised_at: data.pickup,
+        createdAt: data.createdAt,
       },
     });
+    if (data.waitingPartsSince) {
+      await db.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          title: number,
+          status: 'WAITING_PARTS',
+          status_changed_at: data.waitingPartsSince,
+        },
+      });
+    }
     if (data.estimateSentAt) {
       const estimate = await db.workshopEstimate.create({
         data: {
@@ -111,7 +125,15 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     await seed('WO-PICKUP-LATE', { pickup: at(-18) });
     await seed('WO-PICKUP-TODAY', { pickup: at(5) });
     await seed('WO-PLANNED-PAST', { scheduledStartAt: at(-30) });
-    await seed('WO-FUTURE', { scheduledStartAt: at(72), pickup: at(80) });
+    // Booked three weeks ago for later: nothing waits yet.
+    await seed('WO-FUTURE', {
+      scheduledStartAt: at(72),
+      pickup: at(80),
+      createdAt: at(-500),
+    });
+    await seed('WO-PARTS', {
+      waitingPartsSince: at(-144),
+    });
     await seed('WO-KVA', { estimateSentAt: at(-48) });
     await seed('WO-BILLED', { status: 'INVOICED', pickup: at(-40) });
     await seed('WO-OTHER-SITE', {
@@ -149,34 +171,69 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     expect(body.meta.total).toBe(3);
   });
 
-  it('counts a sent, unanswered estimate as waiting, for this site only', async () => {
+  it('counts a sent, unanswered estimate and a waiting task as waiting, for this site only', async () => {
     const { body } = await list({ waitingTasks: 'true' });
-    expect(numbers(body)).toEqual(['WO-KVA']);
-    expect(body.data[0].blocker).toMatchObject({
+    expect(numbers(body).sort()).toEqual(['WO-KVA', 'WO-PARTS']);
+    const blockerOf = (number: string) =>
+      body.data.find(
+        (order: { order_number: string }) => order.order_number === number,
+      ).blocker;
+    expect(blockerOf('WO-KVA')).toMatchObject({
       kind: 'AWAITING_APPROVAL',
       since: at(-48).toISOString(),
     });
   });
 
-  it('sorts by duration across pages and puts orders without a reason last', async () => {
+  // Regression: "updatedAt" restarted the wait on every goods receipt or part link (line_items_version).
+  it('keeps the wait of a task across line-item writes and restarts it on a status change', async () => {
+    const parts = async () => {
+      const { body } = await list({ search: 'WO-PARTS' });
+      return body.data[0].blocker;
+    };
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, title: 'WO-PARTS' },
+    });
+    await prisma.workshopTask.update({
+      where: { id: task.id },
+      data: { line_items_version: { increment: 1 } },
+    });
+    expect((await parts()).since).toBe(at(-144).toISOString());
+
+    for (const status of ['IN_PROGRESS', 'WAITING_PARTS'] as const) {
+      await prisma.workshopTask.update({
+        where: { id: task.id },
+        data: { status },
+      });
+    }
+    expect(Date.parse((await parts()).since)).toBeGreaterThan(now - HOUR);
+    await prisma.workshopTask.update({
+      where: { id: task.id },
+      data: { status_changed_at: at(-144) },
+    });
+  });
+
+  it('sorts by duration across pages: waits first, then future appointments, then orders without a reason', async () => {
     const query = {
       statuses: 'SCHEDULED,INVOICED',
       sortField: 'blockerSince',
       sortDirection: 'asc',
-      pageSize: '3',
+      pageSize: '4',
     };
     const first = await list({ ...query, page: '1' });
-    expect(numbers(first.body).slice(0, 2)).toEqual([
+    const second = await list({ ...query, page: '2' });
+    const order = [...numbers(first.body), ...numbers(second.body)];
+    // Parts for six days, estimate for two, appointment missed 30 h ago, pickup missed 18 h ago.
+    expect(order.slice(0, 4)).toEqual([
+      'WO-PARTS',
       'WO-KVA',
+      'WO-PLANNED-PAST',
       'WO-PICKUP-LATE',
     ]);
-    const second = await list({ ...query, page: '2' });
-    expect(numbers(second.body).at(-1)).toBe('WO-BILLED');
+    expect(order.slice(-2)).toEqual(['WO-FUTURE', 'WO-BILLED']);
+    expect(new Set(order).size).toBe(7);
+    expect(second.body.meta.total).toBe(7);
     expect(second.body.data.at(-1).blocker).toBeNull();
-    expect(second.body.meta.total).toBe(6);
-    expect(
-      new Set([...numbers(first.body), ...numbers(second.body)]).size,
-    ).toBe(6);
+    expect(second.body.data.at(-2).blocker.since).toBeNull();
   });
 
   it('rejects a malformed due instant', async () => {

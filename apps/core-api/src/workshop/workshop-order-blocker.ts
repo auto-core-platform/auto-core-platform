@@ -35,7 +35,8 @@ export type WorkshopOrderBlockerKind =
 
 export interface WorkshopOrderBlocker {
   kind: WorkshopOrderBlockerKind;
-  since: Date;
+  /** `null` while nothing is waiting yet: the appointment is still ahead. */
+  since: Date | null;
   /** Missing parts (PARTS_MISSING) or finished tasks (WORK_RUNNING). */
   count?: number;
   /** All tasks of the order (WORK_RUNNING). */
@@ -53,7 +54,7 @@ export const BLOCKER_ORDER_STATUSES: WorkshopOrderStatus[] = [
 type BlockerTask = {
   status: WorkshopTaskStatus;
   mechanic_id: string | null;
-  updatedAt: Date;
+  status_changed_at: Date;
   line_items: Array<{
     type: string;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
@@ -98,13 +99,16 @@ const latest = (dates: Date[]) =>
 const isOpen = (order: WorkshopOrderBlockerInput) =>
   order.status !== WorkshopOrderStatus.COMPLETED;
 
-/** The appointment once it has passed, otherwise the day the order was opened. */
-const waitingSince = (order: WorkshopOrderBlockerInput, now: Date) =>
-  order.scheduled_start_at && order.scheduled_start_at < now
-    ? order.scheduled_start_at
-    : order.createdAt;
+/**
+ * Start of a wait that hangs on the appointment: nothing waits before it, so an advance booking has none yet. An
+ * order without an appointment waits since it was opened.
+ */
+const waitingSince = (order: WorkshopOrderBlockerInput, now: Date) => {
+  if (!order.scheduled_start_at) return order.createdAt;
+  return order.scheduled_start_at <= now ? order.scheduled_start_at : null;
+};
 
-const checkInOpen: Rule = (order) => {
+const checkInOpen: Rule = (order, now) => {
   if (
     order.status !== WorkshopOrderStatus.INTAKE &&
     order.status !== WorkshopOrderStatus.IN_PROGRESS
@@ -114,7 +118,7 @@ const checkInOpen: Rule = (order) => {
   if (order.check_in?.status === WorkshopCheckInStatus.COMPLETED) return null;
   return {
     kind: 'CHECK_IN_OPEN',
-    since: order.check_in?.createdAt ?? order.createdAt,
+    since: order.check_in?.createdAt ?? waitingSince(order, now),
   };
 };
 
@@ -137,12 +141,15 @@ const estimateBlocker: Rule = (order, now) => {
   };
 };
 
-/** Task states have no own timestamp, so the last change of the waiting task stands for the start of the wait. */
+/** The longest waiting task counts; its status timestamp stays put on line-item writes. */
 const waitingTask: Rule = (order) => {
   for (const kind of ['WAITING_PARTS', 'WAITING_CUSTOMER'] as const) {
     const waiting = order.tasks.filter((task) => task.status === kind);
     if (waiting.length > 0) {
-      return { kind, since: earliest(waiting.map((task) => task.updatedAt)) };
+      return {
+        kind,
+        since: earliest(waiting.map((task) => task.status_changed_at)),
+      };
     }
   }
   return null;
@@ -173,7 +180,7 @@ const readyForBilling: Rule = (order) => {
   return {
     kind: 'READY_FOR_BILLING',
     since: order.tasks.length
-      ? latest(order.tasks.map((task) => task.updatedAt))
+      ? latest(order.tasks.map((task) => task.status_changed_at))
       : order.updatedAt,
   };
 };
@@ -183,11 +190,11 @@ const pickupOverdue: Rule = (order, now) =>
     ? { kind: 'PICKUP_OVERDUE', since: order.pickup_promised_at }
     : null;
 
-const noMechanic: Rule = (order) =>
+const noMechanic: Rule = (order, now) =>
   isOpen(order) &&
   !order.mechanic_id &&
   !order.tasks.some((task) => task.mechanic_id)
-    ? { kind: 'NO_MECHANIC', since: order.createdAt }
+    ? { kind: 'NO_MECHANIC', since: waitingSince(order, now) }
     : null;
 
 const progress: Rule = (order, now) => {
