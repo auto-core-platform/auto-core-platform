@@ -149,6 +149,21 @@ describe('SalesOrderService', () => {
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
+    invoice: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
+  };
+
+  // Inside the transaction the order is read again, under the row lock.
+  const readLockedOrder = async () => ({
+    ...(await service.findOne('so-1')),
+    status: SalesOrderStatus.DRAFT,
+  });
+  const revenueGroupDb = {
+    $queryRaw: jest.fn(async () => [{ id: 'site-1', is_active: true }]),
+    financeSettings: mockPrisma.financeSettings,
+    revenueGroup: mockPrisma.revenueGroup,
+    catalogItem: mockPrisma.catalogItem,
   };
 
   const mockSalesPicks = {
@@ -197,6 +212,10 @@ describe('SalesOrderService', () => {
 
     service = module.get<SalesOrderService>(SalesOrderService);
     jest.clearAllMocks();
+    // Row locks: one active site row, or the one locked order row.
+    transactionContext.$queryRaw.mockResolvedValue([
+      { id: 'site-1', is_active: true },
+    ]);
   });
 
   it('does not expose identity resolution state from created sales order vehicles', async () => {
@@ -639,10 +658,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -701,10 +719,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -758,10 +775,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -837,10 +853,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -898,10 +913,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -974,10 +988,9 @@ describe('SalesOrderService', () => {
           .fn()
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
+      ...revenueGroupDb,
       salesOrder: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest.fn().mockImplementation(readLockedOrder),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -1050,10 +1063,9 @@ describe('SalesOrderService', () => {
             .fn()
             .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
         },
+        ...revenueGroupDb,
         salesOrder: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+          findFirst: jest.fn().mockImplementation(readLockedOrder),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         invoice: {
@@ -1225,6 +1237,36 @@ describe('SalesOrderService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('AUT-3357: a notes edit locks the site before it touches the order row', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
+      total_amount: new Prisma.Decimal(20),
+      items: [],
+    });
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      site_id: 'site-1',
+      status: SalesOrderStatus.DRAFT,
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+
+    await service.update('so-1', { notes: 'Call customer' });
+
+    const [siteLock] = transactionContext.$queryRaw.mock.calls;
+    expect((siteLock[0] as string[]).join('')).toContain('FROM sites');
+    expect(
+      transactionContext.$queryRaw.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      transactionContext.salesOrder.updateMany.mock.invocationCallOrder[0],
+    );
+  });
+
   it('does not write status on field-only sales order updates', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -1378,7 +1420,7 @@ describe('SalesOrderService', () => {
       mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
       mockPrisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-2' });
 
-      transactionContext.$queryRaw.mockResolvedValue([
+      transactionContext.$queryRaw.mockResolvedValueOnce([
         { id: 'site-1', is_active: true },
         { id: 'site-2', is_active: true },
       ]);

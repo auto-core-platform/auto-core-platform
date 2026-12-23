@@ -385,8 +385,8 @@ const DEFINITIONS = [
   ],
   [
     'legacy_open_item.flag.read',
-    'Hinweis auf überfällige Altposten ansehen',
-    'View overdue legacy items flag',
+    'Hinweis auf überfällige Rechnungen ansehen',
+    'View overdue invoices flag',
   ],
   [
     'legacy_open_item.read',
