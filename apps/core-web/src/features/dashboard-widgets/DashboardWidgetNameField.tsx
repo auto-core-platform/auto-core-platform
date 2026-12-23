@@ -39,13 +39,13 @@ export function DashboardWidgetNameField({ value, invalid, inputRef, onChange }:
 }
 
 /** Notice (not a blocker) that an identical widget is already on the dashboard, with a link to it. */
-export function DuplicateWidgetHint({ visible }: { visible: boolean }) {
+export function DuplicateWidgetHint({ visible, onFollow }: { visible: boolean, onFollow?: () => void }) {
   const { t } = useTranslation('common')
   if (!visible) return null
   return (
     <p role="status" className="text-sm text-muted-foreground">
       {t('dashboard.widgetDuplicateHint')}{' '}
-      <Link to={APP_ROUTE_PATHS.dashboard} className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
+      <Link to={APP_ROUTE_PATHS.dashboard} onClick={onFollow} className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2">
         {t('dashboard.widgetDuplicateLink')}
       </Link>
     </p>

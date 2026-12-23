@@ -154,6 +154,8 @@
     "groupByRequired": "Select a Group By field.",
     "sumColumnRequired": "Select a column to sum.",
     "widgetAdded": "Widget added to dashboard.",
+    "widgetAddedToast": "Widget added",
+    "widgetPositionName": "{{name}} (position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
