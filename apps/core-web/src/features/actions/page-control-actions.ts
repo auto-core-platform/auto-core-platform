@@ -1,17 +1,5 @@
 import type { TFunction } from 'i18next'
-import {
-  BookmarkPlus,
-  CheckCheck,
-  CircleCheck,
-  FilePlus,
-  Plus,
-  RotateCw,
-  Star,
-  Trash2,
-  X,
-  Check,
-  Save,
-} from 'lucide-react'
+import { BookmarkPlus, CheckCheck, CircleCheck, FilePlus, Plus, RotateCw, Star, Trash2, X, Check, Save, RotateCcw } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
 import { canCreateWorkshopEntry } from './action-role-predicates'
@@ -294,7 +282,7 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve` and `agentProposal.reject`: children are the pending proposals that can be decided. */
+/** Approve and reject take the pending proposals, `agentProposal.resubmit` the expired ones. */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -308,6 +296,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    resubmit: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalResubmit,
+      t('approvals.resubmitProposalAction'),
+      RotateCcw,
+      (access) => can(access, 'agent.proposal.submit'),
     ),
   }
 }

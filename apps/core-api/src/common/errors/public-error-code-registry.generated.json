@@ -40,6 +40,14 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []

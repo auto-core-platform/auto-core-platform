@@ -1,0 +1,38 @@
+import type { AgentProposal } from '@/api/agent-proposals'
+
+const SOON_MS = 24 * 60 * 60 * 1000
+
+/** An open proposal with less than 24 hours left (AUT-2799). */
+export function isExpiringSoon(proposal: AgentProposal, now: number = Date.now()): boolean {
+  if (proposal.status !== 'PENDING') return false
+  const left = Date.parse(proposal.expires_at) - now
+  return left > 0 && left < SOON_MS
+}
+
+/** Within the 24 hours: does the proposal still lapse today (local calendar day)? */
+export function expiresToday(proposal: AgentProposal, now: Date = new Date()): boolean {
+  return new Date(proposal.expires_at).toDateString() === now.toDateString()
+}
+
+/** Expiring proposals move to the top, the soonest first; all other rows keep their order. */
+export function expiringSoonFirst<T extends { type: string; proposal?: AgentProposal }>(
+  rows: T[],
+  now: number = Date.now(),
+): T[] {
+  const isSoon = (row: T) => Boolean(row.proposal && isExpiringSoon(row.proposal, now))
+  const lapsesAt = (row: T) => Date.parse(row.proposal?.expires_at ?? '')
+  return [
+    ...rows.filter(isSoon).sort((a, b) => lapsesAt(a) - lapsesAt(b)),
+    ...rows.filter((row) => !isSoon(row)),
+  ]
+}
+
+/** HUMAN_ONLY work was never approvable, so it is not offered again. */
+export const isResubmittable = (proposal: AgentProposal): boolean =>
+  proposal.status === 'EXPIRED' && proposal.tier !== 'HUMAN_ONLY'
+
+/** Creation time of the expired proposal this one replaces, if any. */
+export function resubmittedFromDate(proposal: AgentProposal): string | null {
+  const source = proposal.preview_json?.resubmitted_from as { created_at?: unknown } | undefined
+  return typeof source?.created_at === 'string' ? source.created_at : null
+}

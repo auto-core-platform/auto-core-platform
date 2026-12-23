@@ -10,6 +10,8 @@ type ReasonCode =
   | 'AGENT_PROPOSAL_ORDER_CANCELLED'
   | 'AGENT_PROPOSAL_ORDER_LOCKED'
   | 'AGENT_PROPOSAL_TARGET_CHANGED'
+  | 'AGENT_PROPOSAL_ALREADY_RESUBMITTED'
+  | 'CUSTOMER_NO_CHANGES'
 
 /** Fallback for answers without a code (single approval answers with the English message only). */
 const MESSAGE_CODES: ReadonlyArray<readonly [RegExp, ReasonCode]> = [
@@ -24,6 +26,8 @@ const REASON_TEXT: Record<ReasonCode, (t: TFunction<'agent'>) => string> = {
   AGENT_PROPOSAL_ORDER_CANCELLED: (t) => t('approvals.reasons.AGENT_PROPOSAL_ORDER_CANCELLED'),
   AGENT_PROPOSAL_ORDER_LOCKED: (t) => t('approvals.reasons.AGENT_PROPOSAL_ORDER_LOCKED'),
   AGENT_PROPOSAL_TARGET_CHANGED: (t) => t('approvals.reasons.AGENT_PROPOSAL_TARGET_CHANGED'),
+  AGENT_PROPOSAL_ALREADY_RESUBMITTED: (t) => t('approvals.reasons.AGENT_PROPOSAL_ALREADY_RESUBMITTED'),
+  CUSTOMER_NO_CHANGES: (t) => t('approvals.reasons.CUSTOMER_NO_CHANGES'),
 }
 
 const isReasonCode = (code: string | null | undefined): code is ReasonCode =>

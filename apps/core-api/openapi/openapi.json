@@ -19602,6 +19602,38 @@
         ]
       }
     },
+    "/api/agent-proposals/{id}/resubmit": {
+      "post": {
+        "description": "Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.",
+        "operationId": "AgentProposalController_resubmitProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit an expired agent proposal again",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
     "/api/agent-proposals/{id}/reject": {
       "post": {
         "description": "Transitions proposal to REJECTED with reason and logs the rejection in agent action audit logs.",

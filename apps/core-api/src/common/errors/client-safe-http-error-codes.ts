@@ -554,6 +554,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_TOTAL_TOO_LARGE',
   // AUT-2792: SALES sees the card but may not approve an action closed to its role. The card shows the hint.
   'AGENT_PROPOSAL_ACTION_NOT_PERMITTED',
+  'AGENT_PROPOSAL_ALREADY_RESUBMITTED',
+  'AGENT_PROPOSAL_NOT_EXPIRED',
   // AUT-2495 R8: inventory price decimals/range.
   'PRICE_TOO_PRECISE',
   'PRICE_OUT_OF_RANGE',

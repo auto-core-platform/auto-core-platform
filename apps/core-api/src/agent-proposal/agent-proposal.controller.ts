@@ -15,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import { AgentProposalAuthorization } from './agent-proposal.authorization.js';
 import { AgentProposalService } from './agent-proposal.service.js';
+import { AgentProposalResubmitService } from './agent-proposal-resubmit.service.js';
 import {
   BatchApplyAgentProposalsDto,
   BatchApplyAgentProposalsResponseDto,
@@ -32,6 +33,7 @@ export class AgentProposalController {
   constructor(
     private readonly agentProposalService: AgentProposalService,
     private readonly authorization: AgentProposalAuthorization,
+    private readonly resubmissions: AgentProposalResubmitService,
   ) {}
 
   @Get()
@@ -87,6 +89,19 @@ export class AgentProposalController {
   ): Promise<BatchApplyAgentProposalsResponseDto> {
     this.authorization.assertSupervisor();
     return this.agentProposalService.batchApplyProposals(body);
+  }
+
+  @Post(':id/resubmit')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Submit an expired agent proposal again',
+    description:
+      'Checks the target as it is now and stores a new pending proposal that refers to the expired one (preview_json.resubmitted_from). The expired proposal stays expired.',
+  })
+  @ApiCreatedResponse({ type: AgentProposalResponseDto })
+  resubmitProposal(@Param('id') id: string): Promise<AgentProposalResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.resubmissions.resubmitProposal(id);
   }
 
   @Post(':id/reject')

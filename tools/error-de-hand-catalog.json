@@ -1323,5 +1323,7 @@
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
   "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
-  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+  "AGENT_PROPOSAL_ALREADY_RESUBMITTED": "Dieser Vorschlag wurde bereits erneut vorgelegt.",
+  "AGENT_PROPOSAL_NOT_EXPIRED": "Dieser Vorschlag ist noch nicht abgelaufen."
 }

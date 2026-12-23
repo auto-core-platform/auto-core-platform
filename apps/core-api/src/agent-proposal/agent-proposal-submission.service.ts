@@ -35,6 +35,13 @@ export type SubmitPendingActionOptions = {
    * key. The REST submit route never sets this.
    */
   command_id?: string;
+  /** Keeps the proposing agent when a proposal is submitted again (AUT-2799). */
+  created_by_agent?: string;
+  /**
+   * A resubmission was already queued once, so it only has to pass the approval
+   * rule (not HUMAN_ONLY), not be rated PROPOSE again (AUT-2799).
+   */
+  resubmission?: boolean;
   /** Extra keys merged into `preview_json` (e.g. `command_fingerprint`). */
   preview_json?: Record<string, unknown>;
 };
@@ -150,7 +157,7 @@ export class AgentProposalSubmissionService {
       payload,
       executor,
     );
-    this.assertProposeTier(evaluation);
+    this.assertProposeTier(evaluation, options?.resubmission);
 
     const { intendedSiteId, simulation } = await this.simulatePendingAction(
       executor,
@@ -185,11 +192,18 @@ export class AgentProposalSubmissionService {
       tier: AgentPolicyTier.PROPOSE,
       trace_id: traceId,
       command_id: options?.command_id,
+      created_by_agent: options?.created_by_agent,
     });
   }
 
-  private assertProposeTier(evaluation: { tier: AgentPolicyTier }): void {
-    if (evaluation.tier !== AgentPolicyTier.PROPOSE) {
+  private assertProposeTier(
+    evaluation: { tier: AgentPolicyTier },
+    resubmission = false,
+  ): void {
+    const allowed = resubmission
+      ? evaluation.tier !== AgentPolicyTier.HUMAN_ONLY
+      : evaluation.tier === AgentPolicyTier.PROPOSE;
+    if (!allowed) {
       throw new UnprocessableEntityException(
         'Only actions currently evaluated as PROPOSE can be submitted for approval',
       );

@@ -14,7 +14,7 @@ import { ApproveProposalButton, RejectProposalButton } from './ApprovalsTab.deci
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { resolveActionLabel } from '../agent-action-label'
 import { resolveDecidedByLabel, resolveProposalAgentName } from '../agent-labels'
 import {
@@ -39,6 +39,8 @@ import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
+import { ExpiryInfo, ResubmitProposalAction } from './ApprovalsTab.expiry'
+import { isResubmittable } from '../proposal-expiry'
 
 type Payload = Record<string, unknown>
 
@@ -231,7 +233,6 @@ function ProposalSummary({
   inGroup: boolean
 }) {
   const { t } = useTranslation('agent')
-  const isPending = proposal.status === 'PENDING'
 
   return (
     <div className="space-y-1">
@@ -279,12 +280,7 @@ function ProposalSummary({
           <Clock className="inline mr-1 h-3 w-3" aria-hidden="true" />
           {formatDateTime(proposal.created_at)}
         </span>
-        {proposal.expires_at && isPending && (
-          <span className="text-warning">
-            {t('approvals.expiresAt')}:{' '}
-            {formatDate(proposal.expires_at)}
-          </span>
-        )}
+        <ExpiryInfo proposal={proposal} />
       </div>
     </div>
   )
@@ -321,25 +317,41 @@ function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
   )
 }
 
+/** A decided or lapsed card: only an expired one still has something to do. */
+function SettledActions({
+  proposal,
+  isResubmitPending,
+  onResubmit,
+}: {
+  proposal: AgentProposal
+  isResubmitPending: boolean
+  onResubmit: (proposal: AgentProposal) => void
+}) {
+  if (isResubmittable(proposal)) {
+    return <ResubmitProposalAction proposal={proposal} pending={isResubmitPending} onResubmit={onResubmit} />
+  }
+  return <div className="flex items-center gap-2">{proposal.tier === 'HUMAN_ONLY' ? <ManualHint /> : null}</div>
+}
+
 function ProposalActions({
   proposal,
   isActionPending,
   onApprove,
   onReject,
+  onResubmit,
+  isResubmitPending,
 }: {
   proposal: AgentProposal
   isActionPending: boolean
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
+  onResubmit: (proposal: AgentProposal) => void
+  isResubmitPending: boolean
 }) {
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
 
   if (proposal.status !== 'PENDING') {
-    return (
-      <div className="flex items-center gap-2">
-        {isHumanOnly ? <ManualHint /> : null}
-      </div>
-    )
+    return <SettledActions proposal={proposal} isResubmitPending={isResubmitPending} onResubmit={onResubmit} />
   }
 
   return (
@@ -626,6 +638,8 @@ interface ProposalCardProps {
   onExpandedChange: (id: string | null) => void
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
+  onResubmit: (proposal: AgentProposal) => void
+  isResubmitPending: boolean
   onSelectTraceId?: (traceId: string) => void
   selection?: ProposalCardSelection
   /** Why the last bulk approval of this card failed. */
@@ -689,6 +703,8 @@ export function ProposalCard({
   onExpandedChange,
   onApprove,
   onReject,
+  onResubmit,
+  isResubmitPending,
   onSelectTraceId,
   selection,
   failureReason,
@@ -720,6 +736,8 @@ export function ProposalCard({
           isActionPending={isActionPending}
           onApprove={onApprove}
           onReject={onReject}
+          onResubmit={onResubmit}
+          isResubmitPending={isResubmitPending}
         />
       </div>
 

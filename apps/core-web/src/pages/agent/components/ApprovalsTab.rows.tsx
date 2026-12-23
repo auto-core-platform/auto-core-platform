@@ -14,14 +14,16 @@ interface ApprovalsRowsProps {
   canBatch: boolean
   expandedId: string | null
   approve: { isPending: boolean; variables: string | undefined }
+  resubmit: { isPending: boolean; variables: string | undefined }
   onExpandedChange: (id: string | null) => void
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
+  onResubmit: (proposal: AgentProposal) => void
   onSelectTraceId?: (traceId: string) => void
 }
 
 /** The inbox rows: triage cards, order groups of line proposals and single proposal cards. */
-export function ApprovalsRows({ rows, batch, canBatch, approve, ...handlers }: ApprovalsRowsProps) {
+export function ApprovalsRows({ rows, batch, canBatch, approve, resubmit, ...handlers }: ApprovalsRowsProps) {
   const renderProposal = (proposal: AgentProposal, inGroup = false) => (
     <ProposalCard
       key={proposal.id}
@@ -32,6 +34,8 @@ export function ApprovalsRows({ rows, batch, canBatch, approve, ...handlers }: A
       onExpandedChange={handlers.onExpandedChange}
       onApprove={handlers.onApprove}
       onReject={handlers.onReject}
+      onResubmit={handlers.onResubmit}
+      isResubmitPending={resubmit.isPending && resubmit.variables === proposal.id}
       onSelectTraceId={handlers.onSelectTraceId}
       selection={
         canBatch && isBatchApprovable(proposal)
