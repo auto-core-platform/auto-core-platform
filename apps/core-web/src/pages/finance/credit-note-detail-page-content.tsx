@@ -269,7 +269,7 @@ export default function CreditNoteDetailPage() {
             vehicleSaleId={originalInvoice?.vehicle_sale_id}
             access={access}
           />
-          <CreditNoteStockReturnHint lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
+          <CreditNoteStockReturnHint creditNoteId={creditNote.id} lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
           <CreditedLinesCard
             creditNote={creditNote}
             originalInvoice={originalInvoice}

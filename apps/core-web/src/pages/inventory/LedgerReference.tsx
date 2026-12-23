@@ -11,6 +11,7 @@ const DOCUMENT_ROUTES: Partial<Record<LedgerReferenceData['kind'], string>> = {
   INVENTORY_COUNT: APP_ROUTE_PATHS.inventoryCountDetail,
   INVOICE: APP_ROUTE_PATHS.salesInvoiceDetail,
   WORK_ORDER: APP_ROUTE_PATHS.workshopOrderDetail,
+  CREDIT_NOTE: APP_ROUTE_PATHS.creditNoteDetail,
 }
 
 /** Translated, human-readable ledger reference; never shows raw codes or internal ids. */

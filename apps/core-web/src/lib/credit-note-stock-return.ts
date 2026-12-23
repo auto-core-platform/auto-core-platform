@@ -1,5 +1,5 @@
 import type { Invoice } from '@/api/types'
-import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
+import type { CreditNoteResponseDto, CreditNoteStockReturnsResponseDto } from '@/api/useCreditNotes'
 
 export type StockReturnLine = {
   itemId: string
@@ -29,7 +29,29 @@ export function getStockReturnLines(
   }))
 }
 
-/** Ledger deep link that opens the receive dialog with the quantity prefilled. */
-export function buildStockReturnPath(line: Pick<StockReturnLine, 'itemId' | 'quantity'>): string {
-  return `/inventory/${encodeURIComponent(line.itemId)}/ledger?receive=1&quantity=${encodeURIComponent(line.quantity)}`
+export type StockReturnProgress = {
+  /** Booked quantity, null while nothing is back. */
+  booked: string | null
+  remaining: string
+  lastBookedAt: string | null
+}
+
+/** Server state of one hint line; undefined until it is known, so nothing can be booked blind. */
+export function getStockReturnProgress(
+  line: Pick<StockReturnLine, 'itemId'>,
+  status: CreditNoteStockReturnsResponseDto | undefined,
+): StockReturnProgress | undefined {
+  const entry = status?.lines.find((candidate) => candidate.itemId === line.itemId)
+  if (!entry) return undefined
+  return {
+    booked: Number(entry.bookedQuantity) > 0 ? entry.bookedQuantity : null,
+    remaining: entry.remainingQuantity,
+    lastBookedAt: entry.lastBookedAt,
+  }
+}
+
+/** Ledger deep link that opens the receive dialog for this credit note with the open quantity prefilled. */
+export function buildStockReturnPath(line: Pick<StockReturnLine, 'itemId' | 'quantity'>, creditNoteId: string): string {
+  const query = new URLSearchParams({ receive: '1', quantity: line.quantity, creditNote: creditNoteId })
+  return `/inventory/${encodeURIComponent(line.itemId)}/ledger?${query.toString()}`
 }

@@ -344,7 +344,7 @@ export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...inventoryKeys.all, 'receive-stock'],
-        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string }) => {
+        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string; creditNoteId?: string }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}/receive`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

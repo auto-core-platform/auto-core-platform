@@ -7,6 +7,7 @@ const lookups = {
   purchaseOrders: new Map([['PO-2026-0003', 'po-id']]),
   inventoryCounts: new Map([['CNT-1', 'cnt-id']]),
   invoices: new Map([['INV-2026-0007', 'inv-id']]),
+  creditNotes: new Map([['CN-2026-0026', 'cn-id']]),
 };
 
 const row = (over: Partial<LedgerReferenceRow>): LedgerReferenceRow => ({
@@ -46,6 +47,19 @@ describe('classifyLedgerReference', () => {
         lookups,
       ),
     ).toEqual({ kind: 'TRANSFER', number: null, document_id: null });
+  });
+
+  it('links a customer return to its credit note', () => {
+    expect(
+      classifyLedgerReference(
+        row({ type: 'PURCHASE_RECEIPT', reference_id: 'CN-2026-0026' }),
+        lookups,
+      ),
+    ).toEqual({
+      kind: 'CREDIT_NOTE',
+      number: 'CN-2026-0026',
+      document_id: 'cn-id',
+    });
   });
 
   it('links purchase orders and counts by number', () => {

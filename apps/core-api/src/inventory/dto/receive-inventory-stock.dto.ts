@@ -36,4 +36,12 @@ export class ReceiveInventoryStockDto {
   @IsString()
   @MaxLength(100)
   reference?: string;
+
+  /**
+   * Customer return for this finalized credit note: the receipt is referenced by the credit note number
+   * (`reference` is ignored) and cannot exceed the credited quantity that is still open.
+   */
+  @IsOptional()
+  @IsUUID()
+  creditNoteId?: string;
 }
