@@ -140,7 +140,6 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
         model: 'Octavia',
         year: 2016,
         mileage: 98000,
-        first_registration_date: '2016-03-01',
       })
       .expect(200);
     const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
