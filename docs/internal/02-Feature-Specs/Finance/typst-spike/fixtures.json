@@ -1,0 +1,222 @@
+{
+  "invoice": {
+    "id": "invoice-RE-DE-DE-STANDARD-TALL-LOGO-TEN-PAGES",
+    "invoice_number": "RE-DE-DE-STANDARD-TALL-LOGO-TEN-PAGES",
+    "date": "2026-09-20T00:00:00.000Z",
+    "due_date": "2026-10-04T00:00:00.000Z",
+    "total_net": "10000.00",
+    "total_tax": "1900.00",
+    "total_gross": "11900.00",
+    "notes": "Frozen legal fixture note",
+    "tax_mode": "STANDARD",
+    "schema_version": 2,
+    "template_version": "invoice-brand-v1",
+    "document_kind": "INVOICE",
+    "currency": "EUR",
+    "seller": {
+      "name": "Werkstatt GmbH",
+      "country_iso": "DE",
+      "address_street": "Hauptstraße 1",
+      "address_line2": null,
+      "address_zip": "10115",
+      "address_city": "Berlin",
+      "tax_number": "12/345/67890",
+      "vat_id": "DE123456789",
+      "iban": "DE89370400440532013000",
+      "bic": "COBADEFFXXX",
+      "bank_name": "Commerzbank",
+      "email": "rechnung@werkstatt.example",
+      "phone": "+4312345678",
+      "registration_number": "FN 123456a",
+      "registration_court": "Handelsgericht Wien mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben ",
+      "representatives": "Max Mustermann bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter "
+    },
+    "supply_date_from": "2026-09-18",
+    "supply_date_to": "2026-09-20",
+    "payment_terms": {
+      "days": 14,
+      "text": "Zahlbar innerhalb von 14 Tagen ohne Abzug."
+    },
+    "tax_breakdown": [
+      {
+        "rate": "19.00",
+        "net": "10000.00",
+        "tax": "1900.00",
+        "gross": "11900.00"
+      }
+    ],
+    "customer": {
+      "type": "COMPANY",
+      "company_name": "Kunden AG",
+      "first_name": "Erika",
+      "last_name": "Muster",
+      "email": "erika@kunden.example",
+      "phone": "+43111111",
+      "vat_id": "DE987654321",
+      "address_street": "Kundenweg 9",
+      "address_city": "München",
+      "address_zip": "80331",
+      "address_country": "Deutschland"
+    },
+    "vehicle": {
+      "make": "BMW",
+      "model": "320d",
+      "year": 2019,
+      "engine_code": null,
+      "vin": "WBA8E9G50JNU12345",
+      "plate": "W-AB 1234"
+    },
+    "snapshot_created_at": "2026-09-20T12:00:00.000Z",
+    "branding": {
+      "schema_version": 1,
+      "profile_id": "profile-1",
+      "profile_revision": 3,
+      "preset_id": "standard-v1",
+      "renderer_version": "invoice-brand-v1",
+      "font_id": "acp-sans-v1",
+      "tokens": {
+        "primary_color": "#334155",
+        "secondary_color": "#E5E7EB",
+        "header_band": "primary",
+        "footer_band": "secondary",
+        "header_text": "Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North W",
+        "footer_text": "Keine Veränderung der Rechnungsdaten. Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service "
+      },
+      "logo": {
+        "asset_id": "asset-de-standard-tall-logo-ten-pages",
+        "bucket": "test-bucket",
+        "key": "test/de-standard-tall-logo-ten-pages.png",
+        "generation": "1",
+        "sha256": "89392aa29d97c279a8606e94bdb6636834ba055027d468fb8bd92a64d5112b91",
+        "mime_type": "image/png",
+        "width": 120,
+        "height": 360
+      },
+      "resolved_at": "2026-09-20T12:00:00.000Z"
+    },
+    "sample": {
+      "description": "Fixture line 001 — protected service detail protected service detail protected service detail protected service detail protected service detail protected service detail ",
+      "quantity": "1",
+      "unit_price": "100.00",
+      "tax_rate": "19.00",
+      "line_discount_type": null,
+      "line_discount_value": null,
+      "line_total": "100.00",
+      "revenue_group_name": "Service"
+    }
+  },
+  "credit": {
+    "id": "credit-de-standard-tall-logo-ten-pages",
+    "invoice_number": "CN-DE-DE-STANDARD-TALL-LOGO-TEN-PAGES",
+    "date": "2026-10-12T00:00:00.000Z",
+    "due_date": "2026-10-12T00:00:00.000Z",
+    "total_net": "10000.00",
+    "total_tax": "1900.00",
+    "total_gross": "11900.00",
+    "notes": "Frozen legal fixture note",
+    "tax_mode": "STANDARD",
+    "customer": {
+      "type": "COMPANY",
+      "company_name": "Kunden AG",
+      "first_name": "Erika",
+      "last_name": "Muster",
+      "email": "erika@kunden.example",
+      "phone": "+43111111",
+      "vat_id": "DE987654321",
+      "address_street": "Kundenweg 9",
+      "address_city": "München",
+      "address_zip": "80331",
+      "address_country": "Deutschland"
+    },
+    "vehicle": {
+      "make": "BMW",
+      "model": "320d",
+      "year": 2019,
+      "engine_code": null,
+      "vin": "WBA8E9G50JNU12345",
+      "plate": "W-AB 1234"
+    },
+    "snapshot_created_at": "2026-09-20T12:00:00.000Z",
+    "schema_version": 2,
+    "template_version": "invoice-brand-v1",
+    "branding": {
+      "schema_version": 1,
+      "profile_id": "profile-1",
+      "profile_revision": 3,
+      "preset_id": "standard-v1",
+      "renderer_version": "invoice-brand-v1",
+      "font_id": "acp-sans-v1",
+      "tokens": {
+        "primary_color": "#334155",
+        "secondary_color": "#E5E7EB",
+        "header_band": "primary",
+        "footer_band": "secondary",
+        "header_text": "Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North Workshop & North W",
+        "footer_text": "Keine Veränderung der Rechnungsdaten. Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service Werkstatt Service "
+      },
+      "logo": {
+        "asset_id": "asset-de-standard-tall-logo-ten-pages",
+        "bucket": "test-bucket",
+        "key": "test/de-standard-tall-logo-ten-pages.png",
+        "generation": "1",
+        "sha256": "89392aa29d97c279a8606e94bdb6636834ba055027d468fb8bd92a64d5112b91",
+        "mime_type": "image/png",
+        "width": 120,
+        "height": 360
+      },
+      "resolved_at": "2026-09-20T12:00:00.000Z"
+    },
+    "seller": {
+      "name": "Werkstatt GmbH",
+      "country_iso": "DE",
+      "address_street": "Hauptstraße 1",
+      "address_line2": null,
+      "address_zip": "10115",
+      "address_city": "Berlin",
+      "tax_number": "12/345/67890",
+      "vat_id": "DE123456789",
+      "iban": "DE89370400440532013000",
+      "bic": "COBADEFFXXX",
+      "bank_name": "Commerzbank",
+      "email": "rechnung@werkstatt.example",
+      "phone": "+4312345678",
+      "registration_number": "FN 123456a",
+      "registration_court": "Handelsgericht Wien mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben mit ergänzenden Firmenbuchangaben ",
+      "representatives": "Max Mustermann bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter bevollmächtigter Vertreter "
+    },
+    "supply_date_from": "2026-09-18",
+    "supply_date_to": "2026-09-20",
+    "payment_terms": {
+      "days": 14,
+      "text": "Zahlbar innerhalb von 14 Tagen ohne Abzug."
+    },
+    "currency": "EUR",
+    "tax_breakdown": [
+      {
+        "rate": "19.00",
+        "net": "10000.00",
+        "tax": "1900.00",
+        "gross": "11900.00"
+      }
+    ],
+    "document_kind": "CREDIT_NOTE",
+    "credit_title": "Stornorechnung",
+    "original_document": {
+      "id": "invoice-RE-2026-0099",
+      "number": "RE-DE-DE-STANDARD-TALL-LOGO-TEN-PAGES",
+      "date": "2026-09-20",
+      "reason": "Visual fixture full credit",
+      "snapshot_version": 2
+    },
+    "sample": {
+      "description": "Fixture line 001 — protected service detail protected service detail protected service detail protected service detail protected service detail protected service detail ",
+      "quantity": "1",
+      "unit_price": "100.00",
+      "tax_rate": "19.00",
+      "line_discount_type": null,
+      "line_discount_value": null,
+      "line_total": "100.00",
+      "revenue_group_name": "Service"
+    }
+  }
+}
