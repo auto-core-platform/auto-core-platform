@@ -25,10 +25,13 @@ export function useIntakeLoaner(pickup = '') {
   const allowed =
     can(access, 'loaner.booking.create') && can(access, 'loaner.vehicle.availability.read')
   const [requested, setRequested] = useState(false)
-  const [vehicleId, setVehicleId] = useState<string | null>(null)
+  const [pickedId, setVehicleId] = useState<string | null>(null)
   const availabilityWindow = useMemo(() => intakeLoanerWindow(new Date(), pickupIso), [pickupIso])
   const untilPickup = new Date(availabilityWindow.to).toDateString() !== new Date(availabilityWindow.from).toDateString()
   const availability = useLoanerAvailability(availabilityWindow.from, availabilityWindow.to, { enabled: allowed && requested })
+  // A moved pickup changes the window: a pick only counts while that window lists the car as free (AUT-3910).
+  const vehicleId = availability.data?.data.some((item) => item.available && item.vehicle.id === pickedId) ? pickedId : null
+  const checking = allowed && requested && pickedId !== null && availability.isLoading
   const createBooking = useCreateLoanerBooking()
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */
@@ -61,6 +64,7 @@ export function useIntakeLoaner(pickup = '') {
     setVehicleId,
     availability,
     untilPickup,
+    checking,
     pending: createBooking.isPending,
     book,
   }

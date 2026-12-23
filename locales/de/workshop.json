@@ -2636,7 +2636,8 @@
       "fuelRange": "Tankfüllung 0–100 %",
       "fuel": "Tankfüllung (%) eingeben",
       "override": "Kundensperre: Begründung eingeben",
-      "creating": "Wird angelegt…"
+      "creating": "Wird angelegt…",
+      "loaner": "Ersatzwagen wird geprüft…"
     },
     "notesLabel": "Beschreibung des Problems",
     "internalNote": "Interne Notiz (optional)",

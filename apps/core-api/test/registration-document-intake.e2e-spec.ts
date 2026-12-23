@@ -216,6 +216,8 @@ describe('Registration document intake (e2e)', () => {
     expect(await tenantPrisma.workshopOrder.count()).toBe(0);
 
     const pickupPromisedAt = new Date(Date.now() + 86_400_000).toISOString();
+    const scheduledStartAt = new Date(Date.now() + 43_200_000).toISOString();
+    const scheduledEndAt = new Date(Date.now() + 46_800_000).toISOString();
     const order = await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -227,6 +229,8 @@ describe('Registration document intake (e2e)', () => {
         pickupPromisedAt,
         callbackPhone: '+43 660 2222222',
         approvalLimitCents: 25_000,
+        scheduledStartAt,
+        scheduledEndAt,
       })
       .expect(200);
     expect(order.body.workshopOrderId).toBeTruthy();
@@ -240,6 +244,8 @@ describe('Registration document intake (e2e)', () => {
       pickup_promised_at: new Date(pickupPromisedAt),
       callback_phone: '+43 660 2222222',
       approval_limit_cents: 25_000,
+      scheduled_start_at: new Date(scheduledStartAt),
+      scheduled_end_at: new Date(scheduledEndAt),
       fuel_level: 40,
     });
 

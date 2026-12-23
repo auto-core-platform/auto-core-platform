@@ -305,6 +305,7 @@ export function WorkshopOrderIntakeDialog({
     setOtherSiteOrder(null)
     setCustomerMatch(null)
     clearCreateError()
+    if (loaner.checking) return
     const scheduledDecision = decision.resolve()
     if (!scheduledDecision) return
     const commitment = pickerlMode ? {} : commitments.build()
@@ -392,11 +393,12 @@ export function WorkshopOrderIntakeDialog({
   }
   const canSubmit = canSubmitOrder(submitInput)
   const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending || registration.pending
-  const submitDisabled = !canSubmit || blockOverride.preventsSubmit
+  const submitDisabled = !canSubmit || blockOverride.preventsSubmit || loaner.checking
   // A blocked customer without owner rights is not user-fixable here (needs the owner), so no reason line.
   const idleReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
   // While the server has not answered, the button says so under itself (AUT-2480).
-  const submitReason = pending ? t('orderIntake.reason.creating') : idleReason
+  const waitReason = loaner.checking ? t('orderIntake.reason.loaner') : null
+  const submitReason = pending ? t('orderIntake.reason.creating') : (idleReason ?? waitReason)
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>

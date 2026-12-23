@@ -2636,7 +2636,8 @@
       "fuelRange": "Fuel level 0–100 %",
       "fuel": "Enter the fuel level (%)",
       "override": "Customer block: enter a reason",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "loaner": "Checking loaner availability…"
     },
     "notesLabel": "Problem description",
     "internalNote": "Internal note (optional)",

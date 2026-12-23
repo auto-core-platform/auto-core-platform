@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import { mockCheckInPage } from './utils/check-in-mocks'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-3910: the Zulassungsschein supplies customer and vehicle, the order carries everything the dialog shows. */
 const CUSTOMER = {
@@ -19,7 +21,7 @@ const INTAKE = {
 }
 const PERMISSIONS = [
   'customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create',
-  'loaner.booking.create', 'loaner.vehicle.availability.read',
+  'loaner.booking.create', 'loaner.vehicle.availability.read', 'workshop.check_in.read', 'invoice.read',
 ]
 const LOANER = {
   vehicle: { id: 'l1', siteId: 'site-1', vehicleId: 'veh-l1', displayName: 'W-ERS1UA', status: 'AVAILABLE', dailyRateCents: null, insuranceNote: null, active: true, createdAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:00:00.000Z' },
@@ -30,7 +32,12 @@ type Sent = { order?: Record<string, unknown>; booking?: Record<string, unknown>
 
 async function mockApi(page: Page, sent: Sent) {
   let applied = false
-  await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), PERMISSIONS)
+  await page.addInitScript((p) => {
+    window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p))
+    window.localStorage.setItem('e2e-active-site-id', 'e2e-site-1')
+  }, PERMISSIONS)
+  const order = { ...createMockWorkshopOrder({ id: 'order-3910', order_number: 'WO-2026-3910', status: 'INTAKE' }), odometer: 84500, fuel_level: 25 }
+  await mockCheckInPage(page, order, VEHICLE)
   const route = (path: string, body: unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill({ json: body }))
   await route('/api/me/sites', [])
@@ -60,6 +67,7 @@ async function mockApi(page: Page, sent: Sent) {
     return r.fulfill({ json: { state: 'APPLIED', workshopOrderId: 'order-3910', capturedSiteId: 'site-1' } })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (r) => {
+    if (r.request().method() !== 'POST') return r.fallback()
     sent.booking = r.request().postDataJSON() as Record<string, unknown>
     return r.fulfill({ status: 201, json: { id: 'booking-1' } })
   })
@@ -76,7 +84,8 @@ async function confirmDocument(page: Page, viewport: { width: number; height: nu
   await dialog.getByLabel('Vorderseite (Pflicht)').setInputFiles({ name: 'front.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('scan') })
   await dialog.getByRole('button', { name: 'Hochladen und prüfen' }).click()
   await dialog.getByRole('button', { name: 'Kunde und Fahrzeug bestätigen' }).click()
-  // The confirmation toast would cover the footer in the screenshots.
+  // The confirmation toast would cover the footer in the screenshots: wait until it came and went.
+  await expect(page.getByText('Kunde und Fahrzeug bestätigt')).toBeVisible()
   await expect(page.getByText('Kunde und Fahrzeug bestätigt')).toHaveCount(0, { timeout: 10_000 })
   return dialog
 }
@@ -106,6 +115,8 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
       await dialog.getByLabel('Tankfüllung (%)', { exact: true }).fill('25')
       await dialog.locator('#order-intake-notes').fill('Bremsen quietschen')
       await dialog.getByLabel('Interne Notiz').fill('Stammkunde')
+      await dialog.getByLabel('Termin ab (optional)').fill('10.12.2099')
+      await dialog.getByLabel('Termin ab: Uhrzeit').fill('09:00')
       await dialog.getByRole('button', { name: 'Morgen' }).click()
       await dialog.locator('#callbackPhone').fill('+43 660 2222222')
       await dialog.locator('#approvalLimit').fill('250')
@@ -128,11 +139,16 @@ test.describe('AUT-3910: Annahme über Zulassungsschein', () => {
         pickupPromisedAt: expect.any(String),
         callbackPhone: '+43 660 2222222',
         approvalLimitCents: 25000,
+        scheduledStartAt: expect.stringMatching(/^2099-12-10T/),
+        scheduledEndAt: expect.stringMatching(/^2099-12-10T/),
       })
       // The loaner is booked until the promised pickup day, not only until tonight.
       const pickupDay = new Date(sent.order?.pickupPromisedAt as string).toDateString()
       expect(new Date(sent.booking?.plannedTo as string).toDateString()).toBe(pickupDay)
       await expect(page).toHaveURL(/\/workshop\/orders\/order-3910\/check-in/)
+      await expect(page.locator('#check-in-odometer')).toHaveValue('84500')
+      // Covers the order request, the loaner booking and the check-in page.
+      expect(errors).toEqual([])
     })
   }
 })
