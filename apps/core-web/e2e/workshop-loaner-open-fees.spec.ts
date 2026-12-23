@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
@@ -60,6 +60,7 @@ async function openLoanerPage(page: Page, options: Options = {}) {
   await get('/api/workshop/loaner-vehicles', { data: fleet })
   await get('/api/workshop/loaner-vehicles/loaner-1/last-odometer', { odometer: null, recordedAt: null })
   await get('/api/workshop/loaner-vehicles/loaner-1/damages', { data: [] })
+  await get('/api/workshop/loaner-bookings/booking-2/damages', { data: [] })
   await get('/api/workshop/loaner-bookings/overdue', { data: [] })
   await get('/api/workshop/loaner-bookings/not-picked-up', { data: [] })
   await get('/api/workshop/orders', createMockListResponse(options.orders ?? [order]))
@@ -112,7 +113,7 @@ async function openLoanerPage(page: Page, options: Options = {}) {
 const openFee = { booking: booking('booking-1'), amountCents: 7800, costBearer: 'CUSTOMER' }
 const handedOver = booking('booking-2', { status: 'HANDED_OVER', returnedAt: null })
 
-async function shot(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
+async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
