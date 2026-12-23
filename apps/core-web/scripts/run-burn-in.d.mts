@@ -1,0 +1,13 @@
+export declare const BUDGET_SECONDS: number
+export declare function planBurnIn(
+  changedSpecs: readonly string[],
+  weights: Record<string, number>,
+  budget?: number,
+): { selected: string[]; leftOut: string[] }
+export declare function toBurnInSummary(
+  results: {
+    errors: string[]
+    tests: { project: string; file: string; title: string; planned: number; runs: number; failures: number; error: string | null }[]
+  },
+  leftOut: readonly string[],
+): string

@@ -12,6 +12,9 @@
     "apps/core-api/prisma/*.ts",
     "apps/core-api/scripts/**/*.{mjs,ts}",
     "apps/core-web/playwright.fullstack.config.ts",
+    "apps/core-web/playwright.burn-in.config.ts",
+    "apps/core-web/e2e-burn-in/*.{mjs,ts}",
+    "apps/core-web/eslint-e2e-flake.config.js",
     "apps/core-web/e2e-fullstack/**/*.{mjs,ts}",
     "tools/**/*.mjs"
   ],
