@@ -1,18 +1,16 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import type { Access } from '@/access/access'
-import { useTyreStorageSettings, type TyreSet } from '@/api/tyre-storage'
+import type { TyreSet } from '@/api/tyre-storage'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createTyreSetBillFeeAction, type TyreSetBillFeeContext } from '@/features/actions/tyre-set-row-actions'
+import type { TyreSetBillFeeContext } from '@/features/actions/tyre-set-row-actions'
 
 import { TyreStorageFeeDialog } from './TyreStorageFeeDialog'
 import { TYRE_STORAGE_FEE_OPEN } from './tyre-storage-list-constants'
+import { useBillFeeAction } from './use-bill-fee-action'
 
 function TyreFeeRowButton({ row, context, access }: { row: TyreSet; context: TyreSetBillFeeContext; access: Access }) {
-  const { t } = useTranslation('inventory')
-  const { data: settings } = useTyreStorageSettings()
-  const action = useMemo(() => createTyreSetBillFeeAction(t, settings?.storageFeeCurrentPeriod), [t, settings?.storageFeeCurrentPeriod])
+  const action = useBillFeeAction(row, access)
   return <RegistryActionButton action={action} record={row} runContext={context} access={access} showIcon={false} className="min-h-11" />
 }
 

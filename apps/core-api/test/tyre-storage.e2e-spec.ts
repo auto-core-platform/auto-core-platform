@@ -23,7 +23,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 const FEE_LINE_MIGRATION =
-  'prisma/migrations/20261223110000_aut4159_tyre_storage_fee_line/migration.sql';
+  'prisma/migrations/20261224100000_aut4159_tyre_storage_fee_line/migration.sql';
 
 describe('Tyre storage (e2e)', () => {
   let app: INestApplication;

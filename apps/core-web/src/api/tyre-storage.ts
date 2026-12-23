@@ -276,6 +276,7 @@ export function useTyreSetAction() {
 export function useBillTyreStorageFee() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['tyre-sets', 'storage-fee'],
     mutationFn: async ({ id, workshopOrderId }: { id: string; workshopOrderId: string }) => {
       const response = await fetchWithAuth(`/api/tyre-sets/${id}/storage-fee`, {
         method: 'POST',

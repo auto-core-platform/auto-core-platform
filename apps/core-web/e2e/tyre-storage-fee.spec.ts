@@ -377,6 +377,24 @@ test.describe('AUT-4159: Einlagerungsgebühr nachverrechnen', () => {
     await testInfo.attach('aut-4159-bill-fee-order-closed-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 
+  test('WHEN a technician opens a stored set THEN there is no fee button and no settings request (403 role)', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCommon(page, settingsWithFee)
+    await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'TECH'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => json(route, []))
+    await mockStoredSet(page)
+    const settingsRequests: string[] = []
+    page.on('request', (request) => { if (request.url().includes('/api/tyre-sets/settings')) settingsRequests.push(request.url()) })
+    await openSetPage(page)
+
+    await expect(page.getByRole('heading', { name: unbilledSet.label, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: FEE.bill })).toHaveCount(0)
+    expect(settingsRequests).toEqual([])
+    await testInfo.attach('aut-4159-technician-no-fee-button-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors).toEqual([])
+  })
+
   test('WHEN the fee is already billed for this season THEN the set offers no second billing', async ({ page }, testInfo) => {
     const flowErrors = collectFlowErrors(page)
     await page.setViewportSize({ width: 1280, height: 800 })
