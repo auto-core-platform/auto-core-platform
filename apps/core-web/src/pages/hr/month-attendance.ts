@@ -1,4 +1,4 @@
-import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
+import type { AttendanceCalendarDay, AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
 import { formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 
 export type MonthDay = {
@@ -9,6 +9,10 @@ export type MonthDay = {
   firstIn: string | null
   lastOut: string | null
   incomplete: boolean
+  nightMinutes: number
+  absences: AttendanceCalendarDay['absences']
+  holidayName: string | null
+  expectedWork: boolean
 }
 
 export type MonthEmployeeRow = {
@@ -27,16 +31,28 @@ export type MonthEmployeeRow = {
 const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
   new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
 
-const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, incomplete: false }
+const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false }
+const NO_CALENDAR = { absences: [], holidayName: null, expectedWork: false }
 
 /** Minutes come from the server day totals (one rule for every view); the UI only adds times and review flags from the events. */
-function summarizeDay(day: string, events: AttendanceEvent[], timezone: string, total: AttendanceDayTotals | undefined): MonthDay {
+function summarizeDay(
+  day: string,
+  events: AttendanceEvent[],
+  timezone: string,
+  total: AttendanceDayTotals | undefined,
+  calendar: AttendanceCalendarDay | undefined,
+): MonthDay {
   const sorted = [...events].sort(byTime)
   const first = sorted.find((event) => event.type === 'CLOCK_IN')
   const last = sorted[sorted.length - 1]
   const lastOut = last?.type === 'CLOCK_OUT' ? last : undefined
-  const { workMinutes, pauseMinutes, doctorMinutes, incomplete } = total ?? NO_MINUTES
+  const { workMinutes, pauseMinutes, doctorMinutes, nightMinutes, incomplete } = total ?? NO_MINUTES
+  const { absences, holidayName, expectedWork } = calendar ?? NO_CALENDAR
   return {
+    nightMinutes,
+    absences,
+    holidayName,
+    expectedWork,
     day,
     workMinutes,
     pauseMinutes,
@@ -56,27 +72,43 @@ function groupByDay(events: AttendanceEvent[], timezone: string) {
   return days
 }
 
-/** One row per employee with day detail and month totals; voided events are ignored, employees without events still get a row. */
+type MonthRowOptions = {
+  known?: ReadonlyMap<string, string>
+  unknown?: string
+  calendar?: readonly AttendanceCalendarDay[]
+  /** Every calendar day of the month; without it only days with a record are listed. */
+  monthDays?: readonly string[]
+}
+
+const byEmployeeDay = <T extends { employeeId: string; day: string }>(entries: readonly T[], employeeId: string) =>
+  new Map(entries.filter((entry) => entry.employeeId === employeeId).map((entry) => [entry.day, entry]))
+
+/**
+ * One row per employee with day detail and month totals; voided events are ignored, employees without events still get
+ * a row. A booked absence also adds a row, a holiday or a scheduled day alone does not.
+ */
 export function buildMonthRows(
   events: readonly AttendanceEvent[],
   employees: ReadonlyMap<string, string>,
   timezone: string,
   totals: readonly AttendanceDayTotals[],
-  names: { known?: ReadonlyMap<string, string>; unknown?: string } = {},
+  { known, unknown, calendar = [], monthDays = [] }: MonthRowOptions = {},
 ): MonthEmployeeRow[] {
   const effective = events.filter((event) => !event.voided)
   const roster = new Map(employees)
-  for (const { employeeId } of [...effective, ...totals]) {
-    if (!roster.has(employeeId)) roster.set(employeeId, names.known?.get(employeeId) ?? names.unknown ?? employeeId)
+  const absent = calendar.filter((entry) => entry.absences.length > 0)
+  for (const { employeeId } of [...effective, ...totals, ...absent]) {
+    if (!roster.has(employeeId)) roster.set(employeeId, known?.get(employeeId) ?? unknown ?? employeeId)
   }
   return [...roster.entries()]
     .map(([employeeId, name]) => {
       const own = effective.filter((event) => event.employeeId === employeeId)
-      const ownTotals = new Map(totals.filter((total) => total.employeeId === employeeId).map((total) => [total.day, total]))
+      const ownTotals = byEmployeeDay(totals, employeeId)
+      const ownCalendar = byEmployeeDay(calendar, employeeId)
       const byDay = groupByDay(own, timezone)
-      const days = [...new Set([...byDay.keys(), ...ownTotals.keys()])]
+      const days = [...new Set([...monthDays, ...byDay.keys(), ...ownTotals.keys()])]
         .sort((left, right) => left.localeCompare(right))
-        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day)))
+        .map((day) => summarizeDay(day, byDay.get(day) ?? [], timezone, ownTotals.get(day), ownCalendar.get(day)))
       return {
         employeeId,
         name,
@@ -93,51 +125,15 @@ export function buildMonthRows(
     .sort((left, right) => left.name.localeCompare(right.name))
 }
 
+/** A day with a booking or a booked absence (a month without any has nothing to export). */
+export function hasRecord(day: MonthDay): boolean {
+  return day.firstIn !== null || day.lastOut !== null || day.workMinutes > 0 || day.doctorMinutes > 0 || day.absences.length > 0
+}
+
 /** Minutes as `h:mm` for tables and CSV (payroll reads 9:10, not 9,17). */
 export function formatHoursMinutes(minutes: number): string {
   const safe = Math.max(0, Math.floor(minutes))
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
-}
-
-type MonthCsvLabels = {
-  header: readonly string[]
-  total: string
-  incomplete: string
-}
-
-/** CSV rows: header, then per employee every day with times and a closing total row. */
-export function buildMonthCsvRows(rows: readonly MonthEmployeeRow[], labels: MonthCsvLabels): string[][] {
-  const out: string[][] = [[...labels.header]]
-  for (const row of rows) {
-    for (const day of row.days) {
-      out.push([
-        row.name,
-        day.day,
-        day.firstIn ?? '',
-        day.lastOut ?? '',
-        formatHoursMinutes(day.workMinutes),
-        formatHoursMinutes(day.pauseMinutes),
-        formatHoursMinutes(day.doctorMinutes),
-        day.incomplete ? labels.incomplete : '',
-      ])
-    }
-    out.push([
-      row.name,
-      labels.total,
-      '',
-      '',
-      formatHoursMinutes(row.workMinutes),
-      formatHoursMinutes(row.pauseMinutes),
-      formatHoursMinutes(row.doctorMinutes),
-      row.incompleteDays > 0 ? String(row.incompleteDays) : '',
-    ])
-  }
-  return out
-}
-
-/** `anwesenheit_monat_2026-11.csv` */
-export function getMonthCsvFileName(month: string): string {
-  return `anwesenheit_monat_${month}.csv`
 }
 
 const SORT_VALUE: Record<string, (row: MonthEmployeeRow) => number | string> = {

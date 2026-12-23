@@ -7658,6 +7658,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN only, max 31 days) */
+        get: operations["HrController_attendanceCalendarDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/summary": {
         parameters: {
             query?: never;
@@ -22195,8 +22212,30 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description Minutes worked between 20:00 and 06:00 local on this day */
+            nightMinutes: number;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
+        };
+        /** @enum {string} */
+        LeaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+        AttendanceDayAbsenceDto: {
+            type: components["schemas"]["LeaveType"];
+            /** @description Absence minutes of this day; null without a work schedule */
+            minutes: number | null;
+        };
+        AttendanceCalendarDayDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-08
+             */
+            day: string;
+            absences: components["schemas"]["AttendanceDayAbsenceDto"][];
+            holidayName: string | null;
+            /** @description Scheduled working day of an active employee (no holiday, after hiring) */
+            expectedWork: boolean;
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -41305,6 +41344,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceDayTotalsDto"][];
+                };
+            };
+        };
+    };
+    HrController_attendanceCalendarDays: {
+        parameters: {
+            query: {
+                employeeId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceCalendarDayDto"][];
                 };
             };
         };

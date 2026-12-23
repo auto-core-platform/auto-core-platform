@@ -1,13 +1,15 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
-import { useHrAttendance, useHrAttendanceDayTotals } from '@/api/hr'
+import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { MonthDaysDialog } from '@/components/hr/MonthDaysDialog'
+import { useMonthExportLabels } from '@/components/hr/useMonthExportLabels'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -18,13 +20,21 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatMonthYear } from '@/lib/format'
 import { parseMonthParam, shiftMonth } from '@/pages/hr/leave-month-url-state'
 import {
-  buildMonthCsvRows,
   buildMonthRows,
   formatHoursMinutes,
-  getMonthCsvFileName,
+  hasRecord,
   sortMonthRows,
   type MonthEmployeeRow,
 } from '@/pages/hr/month-attendance'
+import {
+  absenceTypeText,
+  buildMonthDayCsvRows,
+  buildMonthTotalCsvRows,
+  dayHints,
+  getMonthCsvFileName,
+  getMonthTotalsCsvFileName,
+  type MonthExportLabels,
+} from '@/pages/hr/month-attendance-export'
 import { useSearchParamValue } from '@/pages/hr/clock-url-state'
 
 type MonthAttendanceSectionProps = {
@@ -67,7 +77,55 @@ function MonthSwitcher({ month, currentMonth, onChange }: { month: string; curre
   )
 }
 
-function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionProps['onOpenDay'], firstDayOf: (row: MonthEmployeeRow) => string) {
+/** Days per absence type, e.g. `Urlaub 2, Krankenstand 1`. */
+function absenceSummary(row: MonthEmployeeRow, labels: MonthExportLabels): string {
+  const counts = new Map<string, number>()
+  for (const day of row.days.filter((d) => d.absences.some((absence) => absence.minutes !== 0))) {
+    const type = absenceTypeText(day, labels)
+    counts.set(type, (counts.get(type) ?? 0) + 1)
+  }
+  return [...counts].map(([type, days]) => `${type} ${days}`).join(', ')
+}
+
+type MonthColumnOptions = {
+  t: TFunction<'hr'>
+  labels: MonthExportLabels
+  today: string
+  onOpenDay: MonthAttendanceSectionProps['onOpenDay']
+  onShowDays: (employeeId: string) => void
+  firstDayOf: (row: MonthEmployeeRow) => string
+}
+
+/** Absences, night hours, day hints and the way into the day list (AUT-3015). */
+function payrollColumns({ t, labels, today, onShowDays }: Pick<MonthColumnOptions, 't' | 'labels' | 'today' | 'onShowDays'>): ColumnDef<MonthEmployeeRow>[] {
+  const nightOf = (row: MonthEmployeeRow) => row.days.reduce((sum, day) => sum + day.nightMinutes, 0)
+  const hintedDays = (row: MonthEmployeeRow) => row.days.filter((day) => dayHints(day, today, labels).length > 0).length
+  const column = (id: string, label: string, value: (row: MonthEmployeeRow) => string | number): ColumnDef<MonthEmployeeRow> => ({
+    id,
+    accessorFn: value,
+    enableSorting: false,
+    meta: { label, mobile: 'details' },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={label} />,
+  })
+  return [
+    column('absences', t('clock.month.absences'), (row) => absenceSummary(row, labels) || '–'),
+    {
+      id: 'days',
+      enableSorting: false,
+      meta: { label: t('clock.month.days'), mobile: 'trailing' },
+      header: () => t('clock.month.days'),
+      cell: ({ row }) => (
+        <Button type='button' variant='outline' size='sm' className='min-h-11' aria-label={t('clock.month.showDays', { name: row.original.name })} onClick={() => onShowDays(row.original.employeeId)} data-action-exempt='ui-state'>
+          {t('clock.month.days')}
+        </Button>
+      ),
+    },
+    column('hints', t('clock.month.hints'), hintedDays),
+    column('nightMinutes', t('clock.month.night'), (row) => formatHoursMinutes(nightOf(row))),
+  ]
+}
+
+function useMonthColumns({ t, labels, today, onOpenDay, onShowDays, firstDayOf }: MonthColumnOptions) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
       id: key,
@@ -95,6 +153,8 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
         ),
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
+      // Next to the name, so absences and the day list are visible without scrolling the table.
+      ...payrollColumns({ t, labels, today, onShowDays }),
       minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
       minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
@@ -115,29 +175,56 @@ function useMonthColumns(t: TFunction<'hr'>, onOpenDay: MonthAttendanceSectionPr
       count('autoClosedCount', t('clock.month.autoClosed')),
       count('correctionCount', t('clock.month.corrections')),
     ]
-  }, [t, onOpenDay, firstDayOf])
+  }, [t, labels, today, onOpenDay, onShowDays, firstDayOf])
 }
 
-/** Events (times, review flags) and server day totals (minutes) of the month, loaded together. */
+function daysOfMonth(from: string, to: string): string[] {
+  const length = Number(to.slice(8))
+  return Array.from({ length }, (_, index) => `${from.slice(0, 8)}${String(index + 1).padStart(2, '0')}`)
+}
+
+/** Events (times, review flags), server day totals (minutes) and calendar (absences, holidays) of the month, loaded together. */
 function useMonthData(from: string, to: string) {
   const eventsQuery = useHrAttendance(from, to)
   const totalsQuery = useHrAttendanceDayTotals(from, to)
+  const calendarQuery = useHrAttendanceCalendar(from, to)
   return {
     events: eventsQuery.data ?? [],
     totals: totalsQuery.data ?? [],
-    isLoading: eventsQuery.isLoading || totalsQuery.isLoading,
-    error: eventsQuery.error ?? totalsQuery.error,
+    calendar: calendarQuery.data ?? [],
+    isLoading: eventsQuery.isLoading || totalsQuery.isLoading || calendarQuery.isLoading,
+    error: eventsQuery.error ?? totalsQuery.error ?? calendarQuery.error,
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals and incomplete days; CSV has every day. */
+/** The two payroll files: one line per person and day, and the month totals per person (AUT-3015). */
+function MonthExportButtons({ rows, month, today, disabled }: { rows: MonthEmployeeRow[]; month: string; today: string; disabled: boolean }) {
+  const { t } = useTranslation('hr')
+  const { labels, dayHeader, totalsHeader } = useMonthExportLabels()
+  return (
+    <div className='flex flex-wrap gap-2'>
+      <Button type='button' variant='outline' className='min-h-11' disabled={disabled} onClick={() => downloadCsv(serializeCsv(buildMonthDayCsvRows(rows, dayHeader, today, labels)), getMonthCsvFileName(month))} data-testid='month-attendance-export'>
+        <Download aria-hidden='true' />
+        {t('clock.month.export')}
+      </Button>
+      <Button type='button' variant='outline' className='min-h-11' disabled={disabled} onClick={() => downloadCsv(serializeCsv(buildMonthTotalCsvRows(rows, totalsHeader)), getMonthTotalsCsvFileName(month))} data-testid='month-attendance-export-totals'>
+        <Download aria-hidden='true' />
+        {t('clock.month.exportTotals')}
+      </Button>
+    </div>
+  )
+}
+
+/** Month overview for payroll: one row per employee with work, break and doctor totals, absences and incomplete days. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)
   const [monthParam, setMonth] = useSearchParamValue('month')
   const month = parseMonthParam(monthParam) ?? currentMonth
   const { from, to } = monthRange(month)
-  const { events, totals, isLoading, error } = useMonthData(from, to)
+  const { events, totals, calendar, isLoading, error } = useMonthData(from, to)
+  const { labels } = useMonthExportLabels()
+  const [daysOf, setDaysOf] = useState<string | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const { data: allEmployees } = useEmployees({ includeInactive: true, fetchAll: true })
@@ -146,25 +233,16 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
 
   const rows = useMemo(
     () => sortMonthRows(
-      buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName }),
+      buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName, calendar, monthDays: daysOfMonth(from, to) }),
       queryParams.sortField,
       queryParams.sortDirection,
     ),
-    [events, employeeNames, timezone, totals, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
+    [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, queryParams.sortField, queryParams.sortDirection],
   )
-  const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days[0]?.day ?? from, [from])
-  const columns = useMonthColumns(t, onOpenDay, firstDayOf)
+  const firstDayOf = useMemo(() => (row: MonthEmployeeRow) => row.days.find((d) => d.incomplete)?.day ?? row.days.find(hasRecord)?.day ?? from, [from])
+  const columns = useMonthColumns({ t, labels, today, onOpenDay, onShowDays: setDaysOf, firstDayOf })
   const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
   const pagedRows = rows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
-
-  const exportCsv = () => {
-    const csv = serializeCsv(buildMonthCsvRows(rows, {
-      header: [t('clock.columns.employee'), t('clock.columns.day'), t('clock.month.csv.in'), t('clock.month.csv.out'), t('clock.summary.work'), t('clock.summary.pause'), t('clock.summary.doctor'), t('clock.month.csv.status')],
-      total: t('clock.month.csv.total'),
-      incomplete: t('clock.month.csv.incomplete'),
-    }))
-    downloadCsv(csv, getMonthCsvFileName(month))
-  }
 
   return (
     <section className='space-y-4' aria-labelledby='month-attendance-heading'>
@@ -177,10 +255,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
-          <Button type='button' variant='outline' className='min-h-11' disabled={isLoading || rows.every((row) => row.days.length === 0)} onClick={exportCsv} data-testid='month-attendance-export'>
-            <Download aria-hidden='true' />
-            {t('clock.month.export')}
-          </Button>
+          <MonthExportButtons rows={rows} month={month} today={today} disabled={isLoading || Boolean(error) || !rows.some((row) => row.days.some(hasRecord))} />
         </div>
       </div>
 
@@ -201,6 +276,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenD
         setPagination={setPagination}
         {...tableState}
       />}
+      <MonthDaysDialog row={rows.find((row) => row.employeeId === daysOf) ?? null} today={today} onClose={() => setDaysOf(null)} />
     </section>
   )
 }

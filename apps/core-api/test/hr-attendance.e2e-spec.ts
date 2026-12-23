@@ -6,6 +6,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTestTenant,
+  resolveTestMainSiteId,
   runWithTenantContext,
   seedTestEmployee,
   seedTestTenantMember,
@@ -276,28 +277,31 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       // keep every event inside that Vienna day in summer and winter.
       const summaryDay = utcDateOnly(-30);
       const at = (hhmm: string) => new Date(`${summaryDay}T${hhmm}:00Z`);
-      const summaryEmployeeId = await runWithTenantContext(tenantId, async () => {
-        const employee = await seedTestEmployee(basePrisma, {
-          tenantId,
-          name: 'Summary Employee',
-          role: 'MECHANIC',
-        });
-        await basePrisma.attendanceEvent.createMany({
-          data: [
-            ['CLOCK_IN', '06:20'],
-            ['PAUSE', '11:00'],
-            ['CLOCK_IN', '11:30'],
-            ['CLOCK_OUT', '16:00'],
-          ].map(([type, time]) => ({
-            tenant_id: tenantId,
-            employee_id: employee.id,
-            type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
-            source: 'MANAGER' as const,
-            occurred_at: at(time),
-          })),
-        });
-        return employee.id;
-      });
+      const summaryEmployeeId = await runWithTenantContext(
+        tenantId,
+        async () => {
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: 'Summary Employee',
+            role: 'MECHANIC',
+          });
+          await basePrisma.attendanceEvent.createMany({
+            data: [
+              ['CLOCK_IN', '06:20'],
+              ['PAUSE', '11:00'],
+              ['CLOCK_IN', '11:30'],
+              ['CLOCK_OUT', '16:00'],
+            ].map(([type, time]) => ({
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
+              source: 'MANAGER' as const,
+              occurred_at: at(time),
+            })),
+          });
+          return employee.id;
+        },
+      );
 
       const res = await request(app.getHttpServer())
         .get(
@@ -315,6 +319,86 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         leaveDayPart: null,
         leaveConflict: false,
       });
+    });
+
+    it('TECH receives 403 on GET /api/hr/attendance/calendar (AUT-3015)', async () => {
+      await request(app.getHttpServer())
+        .get('/api/hr/attendance/calendar?from=2025-12-01&to=2025-12-31')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('OWNER gets absences, holidays and night minutes of the own tenant only (AUT-3015)', async () => {
+      // Historical fixture month (December 2025, Vienna = UTC+1); nothing here is compared with today.
+      const employeeId = await runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Calendar Employee',
+          role: 'MECHANIC',
+        });
+        const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+        await basePrisma.workshopHoliday.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            name: 'Mariä Empfängnis',
+            observed_on: new Date('2025-12-08T00:00:00Z'),
+          },
+        });
+        await basePrisma.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            start_on: new Date('2025-12-09T00:00:00Z'),
+            end_on: new Date('2025-12-09T00:00:00Z'),
+            leave_type: 'SICK',
+            minutes_charged: 462,
+            note: 'Diagnose',
+          },
+        });
+        await basePrisma.attendanceEvent.createMany({
+          data: [
+            ['CLOCK_IN', '2025-12-08T21:00:00Z'],
+            ['CLOCK_OUT', '2025-12-09T06:00:00Z'],
+          ].map(([type, at]) => ({
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            type: type as 'CLOCK_IN' | 'CLOCK_OUT',
+            source: 'MANAGER' as const,
+            occurred_at: new Date(at),
+          })),
+        });
+        return employee.id;
+      });
+      const get = (path: string) =>
+        request(app.getHttpServer())
+          .get(`/api/hr/attendance/${path}?from=2025-12-08&to=2025-12-09`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+      const calendar = (await get('calendar')).body as Array<{
+        employeeId: string;
+        day: string;
+        absences: unknown[];
+        holidayName: string | null;
+      }>;
+      const own = calendar.filter((row) => row.employeeId === employeeId);
+      expect(own).toMatchObject([
+        { day: '2025-12-08', holidayName: 'Mariä Empfängnis', absences: [] },
+        { day: '2025-12-09', absences: [{ type: 'SICK', minutes: 462 }] },
+      ]);
+      expect(JSON.stringify(calendar)).not.toContain('Diagnose');
+      expect(calendar.map((row) => row.employeeId)).not.toContain(
+        crossTenantEmployeeId,
+      );
+
+      const totals = (await get('day-totals')).body as Array<{
+        employeeId: string;
+      }>;
+      expect(totals.filter((row) => row.employeeId === employeeId)).toEqual([
+        expect.objectContaining({ day: '2025-12-08', nightMinutes: 120 }),
+        expect.objectContaining({ day: '2025-12-09', nightMinutes: 360 }),
+      ]);
     });
 
     it('OWNER can read the current clock state for an active employee', async () => {
@@ -542,7 +626,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
 
       // The missing Gehen of an earlier day, next to the stored 27 h shift.
-      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(201);
+      await clockOut(employeeId, `${utcDateOnly(-50)}T14:00:00.000Z`).expect(
+        201,
+      );
     });
 
     it.each([
@@ -585,7 +671,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     const listDay = (offset: number) => {
       const date = day(offset, '00:00').slice(0, 10);
       return request(app.getHttpServer())
-        .get(`/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`)
+        .get(
+          `/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`,
+        )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(200);
     };
@@ -716,7 +804,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         );
       });
 
-      it('WHEN today\'s Gehen is corrected to Pause THEN it is allowed', async () => {
+      it("WHEN today's Gehen is corrected to Pause THEN it is allowed", async () => {
         const { punch } = await seed('Today Gehen Pause');
         // Both entries must lie on today's Vienna day, also in the first minutes after midnight.
         const now = Date.now();
@@ -822,7 +910,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       }).expect(201);
 
       const listed = await listDay(-2);
-      const flagged = listed.body.find((e: { id: string }) => e.id === autoCloseId);
+      const flagged = listed.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(flagged.needsReview).toBe(true);
 
       const res = await post(
@@ -835,11 +925,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(res.body.state).toBe('CLOCKED_IN');
 
       const after = await listDay(-2);
-      const original = after.body.find((e: { id: string }) => e.id === autoCloseId);
+      const original = after.body.find(
+        (e: { id: string }) => e.id === autoCloseId,
+      );
       expect(original.voided).toBe(true);
       expect(original.voidReason).toBe('Gegangen um 16:30');
       expect(original.needsReview).toBe(false);
-      expect(after.body.some((e: { source: string }) => e.source === 'CORRECTION')).toBe(true);
+      expect(
+        after.body.some((e: { source: string }) => e.source === 'CORRECTION'),
+      ).toBe(true);
     });
 
     it('rejects an invalid correction with ATTENDANCE_SEQUENCE_INVALID', async () => {
@@ -885,13 +979,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       );
       expect(original.voided).toBe(false);
       expect(
-        after.dayOfFuture.some((e: { source: string }) => e.source === 'CORRECTION'),
+        after.dayOfFuture.some(
+          (e: { source: string }) => e.source === 'CORRECTION',
+        ),
       ).toBe(false);
     });
 
     it('cancels an entry with a reason and answers a second cancel idempotently with 200 (AUT-2690)', async () => {
       const list = await listDay(-1);
-      const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');
+      const todayIn = list.body.find(
+        (e: { type: string }) => e.type === 'CLOCK_IN',
+      );
       const res = await post(
         ownerAuthToken,
         `/api/hr/attendance/${todayIn.id}/cancel`,
@@ -998,7 +1096,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         ).toISOString(),
       }));
       for (const next of following) {
-        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(201);
+        await post(ownerAuthToken, '/api/hr/attendance/shift', next).expect(
+          201,
+        );
       }
 
       const from = shift.clockInAt.slice(0, 10);
@@ -1048,9 +1148,13 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     );
 
     it('returns 404 ATTENDANCE_EVENT_NOT_FOUND for an event of another tenant', async () => {
-      await post(ownerAuthToken, `/api/hr/attendance/${crossTenantEventId}/cancel`, {
-        reason: 'fremd',
-      })
+      await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${crossTenantEventId}/cancel`,
+        {
+          reason: 'fremd',
+        },
+      )
         .expect(404)
         .expect((res) => {
           expect(res.body.code).toBe('ATTENDANCE_EVENT_NOT_FOUND');

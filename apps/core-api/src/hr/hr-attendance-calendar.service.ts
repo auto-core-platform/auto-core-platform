@@ -1,0 +1,180 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  LeaveRequestStatus,
+  type LeaveRequest,
+  type WorkshopHoliday,
+} from '@prisma/client';
+import { findHoliday } from '../common/calendar/working-days.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  AttendanceCalendarDayDto,
+  AttendanceDayAbsenceDto,
+  QueryHrAttendanceDto,
+} from './dto/hr-attendance.dto.js';
+import { HrIdentityService } from './hr-identity.service.js';
+import {
+  HrWorkdayService,
+  enumerateIsoDates,
+  type SiteCalendarData,
+  type TenantCalendarData,
+  type WorkScheduleRow,
+} from './hr-workday.service.js';
+
+const MAX_DAYS = 31;
+
+type EmployeeRow = { id: string; is_active: boolean; hired_on: Date | null };
+
+type AbsenceRow = Pick<
+  LeaveRequest,
+  | 'employee_id'
+  | 'start_on'
+  | 'end_on'
+  | 'leave_type'
+  | 'day_part'
+  | 'minutes_charged'
+>;
+
+type EmployeeCalendar = {
+  employee: EmployeeRow;
+  schedules: WorkScheduleRow[];
+  leaves: AbsenceRow[];
+};
+
+const isoDay = (value: Date) => value.toISOString().slice(0, 10);
+
+/**
+ * Per employee and local day: booked absences, holiday of the employee's site and whether work was scheduled
+ * (AUT-3015). Read model of the month view and the payroll CSVs; absence notes are never loaded.
+ */
+@Injectable()
+export class HrAttendanceCalendarService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly identity: HrIdentityService,
+    private readonly tenantContext: TenantContextService,
+    private readonly workdays: HrWorkdayService,
+  ) {}
+
+  async getCalendarDays(
+    query: QueryHrAttendanceDto,
+  ): Promise<AttendanceCalendarDayDto[]> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const days = enumerateIsoDates(query.from, query.to);
+    if (days.length === 0) {
+      throw new BadRequestException(
+        'to date must be greater than or equal to from date',
+      );
+    }
+    if (days.length > MAX_DAYS) {
+      throw new BadRequestException('Date range cannot exceed 31 days');
+    }
+
+    const [employees, leaves, fallback] = await Promise.all([
+      this.prisma.employee.findMany({
+        where: {
+          tenant_id: tenantId,
+          ...(query.employeeId ? { id: query.employeeId } : {}),
+        },
+        select: { id: true, is_active: true, hired_on: true },
+      }),
+      this.loadAbsences(tenantId, query),
+      this.workdays.loadTenantCalendar(tenantId),
+    ]);
+    const schedules = await this.workdays.loadSchedulesByEmployee(
+      tenantId,
+      employees.map((employee) => employee.id),
+      query.to,
+    );
+    const sites = await this.workdays.loadSiteCalendars(
+      tenantId,
+      [...schedules.values()].flatMap((rows) =>
+        rows.flatMap((row) => (row.site_id ? [row.site_id] : [])),
+      ),
+    );
+
+    return employees.flatMap((employee) => {
+      const own: EmployeeCalendar = {
+        employee,
+        schedules: schedules.get(employee.id) ?? [],
+        leaves: leaves.filter((leave) => leave.employee_id === employee.id),
+      };
+      return days.flatMap((day) => this.calendarDay(day, own, fallback, sites));
+    });
+  }
+
+  private loadAbsences(
+    tenantId: string,
+    query: QueryHrAttendanceDto,
+  ): Promise<AbsenceRow[]> {
+    return this.prisma.leaveRequest.findMany({
+      where: {
+        tenant_id: tenantId,
+        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+        status: LeaveRequestStatus.BOOKED,
+        start_on: { lte: new Date(`${query.to}T00:00:00Z`) },
+        end_on: { gte: new Date(`${query.from}T00:00:00Z`) },
+      },
+      orderBy: [{ start_on: 'asc' }, { day_part: 'asc' }],
+      select: {
+        employee_id: true,
+        start_on: true,
+        end_on: true,
+        leave_type: true,
+        day_part: true,
+        minutes_charged: true,
+      },
+    });
+  }
+
+  /** Empty when there is nothing to say about the day. */
+  private calendarDay(
+    day: string,
+    { employee, schedules, leaves }: EmployeeCalendar,
+    fallback: TenantCalendarData,
+    sites: ReadonlyMap<string, SiteCalendarData>,
+  ): AttendanceCalendarDayDto[] {
+    const current = schedules.filter((s) => isoDay(s.effective_from) <= day);
+    const siteId = current[current.length - 1]?.site_id;
+    const holidays: WorkshopHoliday[] =
+      (siteId ? sites.get(siteId) : undefined)?.holidays ?? fallback.holidays;
+    const scheduled =
+      current.length === 0
+        ? null
+        : this.workdays.sumChargeable(
+            [day],
+            current,
+            fallback.openingHours,
+            fallback.holidays,
+            sites,
+          ).minutes;
+
+    const absences: AttendanceDayAbsenceDto[] = leaves
+      .filter(
+        (leave) => isoDay(leave.start_on) <= day && day <= isoDay(leave.end_on),
+      )
+      .map((leave) => ({
+        type: leave.leave_type,
+        // A single-day booking (also a half day) stores exactly its minutes; a range is split by the schedule.
+        minutes:
+          isoDay(leave.start_on) === isoDay(leave.end_on)
+            ? leave.minutes_charged
+            : scheduled,
+      }));
+    const holidayName = findHoliday(day, holidays)?.name ?? null;
+    const hired = !employee.hired_on || isoDay(employee.hired_on) <= day;
+    const expectedWork = employee.is_active && hired && (scheduled ?? 0) > 0;
+
+    if (absences.length === 0 && !holidayName && !expectedWork) return [];
+    return [
+      {
+        employeeId: employee.id,
+        day,
+        absences,
+        holidayName,
+        expectedWork,
+      },
+    ];
+  }
+}

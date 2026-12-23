@@ -36,10 +36,18 @@ const EVENTS = [
   event('b2', BERND.id, 'CLOCK_OUT', 3, '16:00', { source: 'AUTO_SHIFT_CLOSE', needsReview: true }),
 ]
 
-const total = (employeeId: string, day: number, workMinutes: number, pauseMinutes = 0, incomplete = false) => ({
-  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete,
+const total = (employeeId: string, day: number, workMinutes: number, pauseMinutes = 0, incomplete = false, nightMinutes = 0) => ({
+  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, workMinutes, pauseMinutes, doctorMinutes: 0, incomplete, nightMinutes,
 })
 const TOTALS = [total(ANNA.id, 3, 550, 30), total(ANNA.id, 4, 480), total(BERND.id, 3, 480)]
+const calendarDay = (employeeId: string, day: number, extra = {}) => ({
+  employeeId, day: `${prevMonth}-${String(day).padStart(2, '0')}`, absences: [], holidayName: null, expectedWork: true, ...extra,
+})
+// Day 4: work on a holiday; day 5: vacation.
+const CALENDAR = [
+  calendarDay(ANNA.id, 4, { holidayName: 'Testfeiertag', expectedWork: false }),
+  calendarDay(ANNA.id, 5, { absences: [{ type: 'VACATION', minutes: 480 }] }),
+]
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -52,6 +60,13 @@ function collectErrors(page: Page): string[] {
 }
 
 type MonthData = { events: unknown[]; totals: unknown[] }
+
+async function readDownload(page: Page, testId: string) {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId(testId).click()])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  return { name: download.suggestedFilename(), csv: Buffer.concat(chunks).toString('utf8') }
+}
 
 async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -70,6 +85,10 @@ async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = fal
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/calendar/, (route) => {
+    const from = new URL(route.request().url()).searchParams.get('from') ?? ''
+    return route.fulfill(json(from.startsWith(prevMonth) && !byMonth ? CALENDAR : []))
+  })
   await page.route(/\/api\/hr\/attendance\/day-totals/, (route) => {
     const from = new URL(route.request().url()).searchParams.get('from') ?? ''
     if (fail) return route.fulfill(json({ statusCode: 500, message: 'Auswertung kaputt' }, 500))
@@ -127,21 +146,40 @@ for (const width of [1280, 375]) {
   })
 }
 
-test('WHEN exporting THEN the CSV has employee, date, times and totals', async ({ page }, testInfo) => {
+test('WHEN exporting THEN both CSVs carry days, absences, holiday work and month totals (AUT-3015)', async ({ page }, testInfo) => {
   const errors = collectErrors(page)
   await mockHr(page)
   await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
   await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('Anna Leiter').first()).toBeVisible()
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('month-attendance-export').click()])
-  expect(download.suggestedFilename()).toBe(`anwesenheit_monat_${prevMonth}.csv`)
-  const stream = await download.createReadStream()
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
-  const csv = Buffer.concat(chunks).toString('utf8')
-  expect(csv).toContain(`Anna Leiter;${prevMonth}-03;07:20;17:00;9:10;0:30;0:00`)
+  const days = await readDownload(page, 'month-attendance-export')
+  expect(days.name).toBe(`anwesenheit_monat_${prevMonth}.csv`)
+  expect(days.csv).toContain('Personalnummer;Name;Datum;Wochentag;Beginn;Ende;Pause (h);Arbeit (h);Abwesenheitsart;Abwesenheit (h);Feiertag;Sonntag;Stunden 20–6 Uhr;Hinweis')
+  expect(days.csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-03;\\p{L}+;07:20;17:00;0,50;9,17;`, 'u'))
+  expect(days.csv).toMatch(/;Testfeiertag;(ja|nein);0,00;Arbeit am Feiertag\r\n/)
+  expect(days.csv).toContain(';Urlaub;8,00;')
+  const totals = await readDownload(page, 'month-attendance-export-totals')
+  expect(totals.name).toBe(`anwesenheit_summen_${prevMonth}.csv`)
+  expect(totals.csv).toContain(';Anna Leiter;17,17;0,50;')
   expect(errors).toEqual([])
-  expect(csv).toContain('Anna Leiter;Summe;;;17:10;0:30;0:00')
   await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
+test.describe('day list on a phone', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('WHEN Tage is opened THEN every day shows absence, holiday and hints (AUT-3015)', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+    await page.getByRole('button', { name: 'Tage von Anna Leiter anzeigen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Tage: Anna Leiter' })
+    await expect(dialog.getByTestId(`month-day-${prevMonth}-04`)).toContainText('Arbeit am Feiertag')
+    await expect(dialog.getByTestId(`month-day-${prevMonth}-05`)).toContainText('Urlaub')
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await dialog.getByTestId(`month-day-${prevMonth}-03`).scrollIntoViewIfNeeded()
+    await testInfo.attach('hr-clock-month-days-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
 
 test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV show 2:00 h, 5:30 h and 7:30 h (AUT-2997)', async ({ page }, testInfo) => {
@@ -158,14 +196,9 @@ test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV s
   await expect(region.getByText('7:30').first()).toBeVisible()
   await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
   await testInfo.attach('hr-clock-month-night-shift-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('month-attendance-export').click()])
-  const stream = await download.createReadStream()
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
-  const csv = Buffer.concat(chunks).toString('utf8')
-  expect(csv).toContain(`Anna Leiter;${prevMonth}-08;22:00;;2:00;0:00;0:00;`)
-  expect(csv).toContain(`Anna Leiter;${prevMonth}-09;02:30;06:00;5:30;0:30;0:00;`)
-  expect(csv).toContain('Anna Leiter;Summe;;;7:30;0:30;0:00')
+  const { csv } = await readDownload(page, 'month-attendance-export')
+  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-08;\\p{L}+;22:00;;0,00;2,00;`, 'u'))
+  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-09;\\p{L}+;02:30;06:00;0,50;5,50;`, 'u'))
   expect(errors).toEqual([])
 })
 
@@ -185,7 +218,7 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   const outAt = stamp(prevYear, prevMonthNo, 1, '06:00')
   const ev = (id: string, type: string, occurredAt: string) => ({ ...event(id, ANNA.id, type, 1, '00:00'), occurredAt, createdAt: occurredAt })
   const shift = [ev('m1', 'CLOCK_IN', inAt), ev('m2', 'CLOCK_OUT', outAt)]
-  const day = (m: string, d: number, minutes: number) => ({ employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false })
+  const day = (m: string, d: number, minutes: number) => ({ employeeId: ANNA.id, day: `${m}-${String(d).padStart(2, '0')}`, workMinutes: minutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false })
   await mockHr(page, {
     byMonth: {
       [firstMonth]: { events: [shift[0]], totals: [day(firstMonth, lastDay, 120)] },

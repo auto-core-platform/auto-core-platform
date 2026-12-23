@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AttendanceDayTotals, AttendanceEvent } from '@/api/hr'
-import { buildMonthCsvRows, buildMonthRows, formatHoursMinutes, getMonthCsvFileName, sortMonthRows } from './month-attendance'
+import { buildMonthRows, formatHoursMinutes, sortMonthRows } from './month-attendance'
 
 const ZONE = 'Europe/Vienna'
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -26,7 +26,7 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, incomplete: false, ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, ...extra,
 })
 const fullDayTotals = (employeeId: string, day: string) => [total(employeeId, day, 510, { pauseMinutes: 30 })]
 
@@ -54,8 +54,6 @@ describe('buildMonthRows', () => {
       ['2026-12-09', '5:30', false],
     ])
     expect(formatHoursMinutes(anna.workMinutes)).toBe('7:30')
-    const csv = buildMonthCsvRows([anna], { header: ['M'], total: 'Summe', incomplete: 'Unvollständig' })
-    expect(csv.slice(1).map((r) => r[4])).toEqual(['2:00', '5:30', '7:30'])
   })
 
   it('flags a past day the server calls incomplete and an auto-closed day', () => {
@@ -101,29 +99,29 @@ describe('buildMonthRows', () => {
   })
 })
 
-describe('CSV', () => {
-  it('lists every day with times and a total row per employee', () => {
-    const rows = buildMonthRows(fullDay(ANNA, '2026-11-03'), names, ZONE, fullDayTotals(ANNA, '2026-11-03'))
-    const csv = buildMonthCsvRows(rows, { header: ['Mitarbeiter', 'Datum'], total: 'Summe', incomplete: 'Unvollständig' })
-    expect(csv[1]).toEqual(['Anna Leiter', '2026-11-03', '08:00', '17:00', '8:30', '0:30', '0:00', ''])
-    expect(csv.at(-1)?.slice(0, 2)).toEqual(['Bernd Mechaniker', 'Summe'])
-    expect(csv).toContainEqual(['Anna Leiter', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
+describe('month days', () => {
+  it('formats minutes', () => {
+    expect(formatHoursMinutes(550)).toBe('9:10')
   })
 
-  it('formats minutes and file name', () => {
-    expect(formatHoursMinutes(550)).toBe('9:10')
-    expect(getMonthCsvFileName('2026-11')).toBe('anwesenheit_monat_2026-11.csv')
+  it('lists every day of the month and adds a row for an absent former employee, not for a holiday alone', () => {
+    const FORMER = '33333333-3333-4333-8333-333333333333'
+    const calendar = [
+      { employeeId: FORMER, day: '2026-11-03', absences: [{ type: 'SICK' as const, minutes: 480 }], holidayName: null, expectedWork: false },
+      { employeeId: '44444444-4444-4444-8444-444444444444', day: '2026-11-03', absences: [], holidayName: 'Feiertag', expectedWork: false },
+    ]
+    const rows = buildMonthRows([], names, ZONE, [], { calendar, monthDays: ['2026-11-02', '2026-11-03'] })
+    expect(rows.map((r) => r.employeeId).sort()).toEqual([ANNA, BERND, FORMER].sort())
+    expect(rows.find((r) => r.employeeId === FORMER)?.days.map((d) => [d.day, d.absences.length])).toEqual([['2026-11-02', 0], ['2026-11-03', 1]])
   })
 })
 
 describe('former employees and sorting', () => {
   const FORMER = '33333333-3333-4333-8333-333333333333'
 
-  it('keeps events of an employee outside the roster as a row and in the CSV', () => {
+  it('keeps events of an employee outside the roster as a row', () => {
     const rows = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { known: new Map([[FORMER, 'Carl Ehemalig']]) })
     expect(rows.map((r) => r.name)).toContain('Carl Ehemalig')
-    const csv = buildMonthCsvRows(rows, { header: ['M'], total: 'Summe', incomplete: 'U' })
-    expect(csv).toContainEqual(['Carl Ehemalig', 'Summe', '', '', '8:30', '0:30', '0:00', ''])
     const unnamed = buildMonthRows(fullDay(FORMER, '2026-11-03'), names, ZONE, fullDayTotals(FORMER, '2026-11-03'), { unknown: 'Ehemalig' })
     expect(unnamed.find((r) => r.employeeId === FORMER)?.name).toBe('Ehemalig')
   })
