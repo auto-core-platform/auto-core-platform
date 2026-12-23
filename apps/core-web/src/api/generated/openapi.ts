@@ -9898,6 +9898,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN) */
+        post: operations["SettlementController_reverseExternalSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-payouts": {
         parameters: {
             query?: never;
@@ -24788,11 +24805,13 @@ export interface components {
              * @example 2026-12-14
              */
             bookingDate: string | null;
-            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
+            /** @description Display name of the user who reversed a cash or card payment. */
+            reversedByName?: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -24812,7 +24831,7 @@ export interface components {
             invoiceCredit?: string;
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
-            /** @description Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
+            /** @description Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
             bankPayments?: components["schemas"]["BankPaymentHistoryItemDto"][];
         };
         RecordSettlementDto: {
@@ -45014,6 +45033,32 @@ export interface operations {
         };
     };
     SettlementController_reverseTransferPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_reverseExternalSettlement: {
         parameters: {
             query?: never;
             header?: never;

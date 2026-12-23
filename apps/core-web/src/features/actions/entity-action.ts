@@ -271,6 +271,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceFinalize: 'invoice.finalize',
   invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',
+  invoiceReverseSettlement: 'invoice.reverseSettlement',
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
   invoiceOffsetCredit: 'invoice.offsetCredit',
