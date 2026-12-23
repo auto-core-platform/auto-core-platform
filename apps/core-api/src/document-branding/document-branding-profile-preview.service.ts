@@ -54,11 +54,7 @@ export class DocumentBrandingProfilePreviewService {
       validatedTheme.logoAssetId,
     );
     const logoPng = validatedTheme.logoAssetId
-      ? await this.readLogo(
-          tenantId,
-          legalEntityId,
-          validatedTheme.logoAssetId,
-        )
+      ? await this.readLogo(tenantId, legalEntityId, validatedTheme.logoAssetId)
       : undefined;
     const { document, warnings, themeHash } = createDocumentBrandPreview(
       validatedTheme,
