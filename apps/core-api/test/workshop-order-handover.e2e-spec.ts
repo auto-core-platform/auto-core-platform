@@ -257,6 +257,60 @@ describe('Workshop order vehicle handover (AUT-2650 e2e)', () => {
     },
   );
 
+  it('answers 404 for an INVOICED order of another site and writes nothing (AUT-3325)', async () => {
+    const orderId = await createOrder('INVOICED');
+    const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntity.id,
+        code: 'WEST',
+        name: 'West site',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { site_id: otherSite.id },
+    });
+
+    await api()
+      .post(`/api/workshop/orders/${orderId}/handover`)
+      .set(auth())
+      .expect(404);
+
+    const row = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true },
+    });
+    expect(row.vehicle_handed_over_at).toBeNull();
+  });
+
+  it('does not hand over the order of another tenant (404)', async () => {
+    const orderId = await createOrder('INVOICED');
+    const other = await createTestTenant(basePrisma);
+    try {
+      await api()
+        .post(`/api/workshop/orders/${orderId}/handover`)
+        .set({
+          Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+        })
+        .expect(404);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, other.tenantId);
+    }
+    const row = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { vehicle_handed_over_at: true },
+    });
+    expect(row.vehicle_handed_over_at).toBeNull();
+  });
+
   it('refuses TECH with 403 and writes nothing', async () => {
     const orderId = await createOrder('COMPLETED');
     await setRole('TECH');

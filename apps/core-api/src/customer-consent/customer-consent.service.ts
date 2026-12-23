@@ -58,6 +58,7 @@ import {
   mintUnsubscribeToken,
 } from './customer-consent-token.helpers.js';
 import type { RecordCommunicationEventDto } from './dto/customer-consent.dto.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const PREFERENCE_CHANNELS: CustomerConsentChannel[] = ['EMAIL', 'SMS', 'PHONE'];
 
@@ -167,7 +168,10 @@ export class CustomerConsentService {
     const [rows, total] = await Promise.all([
       this.prisma.customerConsent.findMany({
         where,
-        orderBy: [{ sequence: 'desc' }, { recorded_at: 'desc' }],
+        orderBy: withIdTieBreak([
+          { sequence: 'desc' },
+          { recorded_at: 'desc' },
+        ]),
         skip,
         take: pageSize,
       }),

@@ -453,6 +453,12 @@
       "serverConfirmedReason": "Purchase patches change price, tax treatment and cost basis, which the server recalculates and validates against the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.reverse",
+      "owningHook": "useReverseVehiclePurchase",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",
@@ -1295,6 +1301,13 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Acknowledging a manager leave notice persists read state on the server for the authorized manager; the notice disappears only after the server confirms it."
+    },
+    {
+      "operationId": "workshop.estimate.resolveExtraWork",
+      "owningHook": "useResolveWorkshopExtraWork",
+      "sourceFile": "api/workshop-extra-work.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
     }
   ]
 }

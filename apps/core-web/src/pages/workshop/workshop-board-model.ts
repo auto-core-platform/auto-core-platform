@@ -106,6 +106,43 @@ function hasMissingParts(order: BoardOrder): boolean {
   )
 }
 
+/** An unfinished task that stands still because of parts, by task status or by pause reason. */
+function hasTaskWaitingOnParts(order: BoardOrder): boolean {
+  return order.tasks.some(
+    (task) => task.status !== 'DONE' && (task.status === 'WAITING_PARTS' || task.pauseReason === 'WAITING_PARTS'),
+  )
+}
+
+const PARTS_WAIT_RANK = { missing: 0, paused: 1, notPicked: 2, none: 3 } as const
+
+/** Why an open order waits on parts, most urgent first: missing, paused for parts, not picked yet. */
+function partsWaitRank(order: BoardOrder): number {
+  if (order.status === 'COMPLETED' || order.status === 'INVOICED') return PARTS_WAIT_RANK.none
+  if (hasMissingParts(order)) return PARTS_WAIT_RANK.missing
+  if (hasTaskWaitingOnParts(order)) return PARTS_WAIT_RANK.paused
+  return order.partsStatus === 'WAITING' ? PARTS_WAIT_RANK.notPicked : PARTS_WAIT_RANK.none
+}
+
+/**
+ * The "Teile wartend" filter: missing parts and pauses for parts, judged like the "Wartet" lane, plus parts that are
+ * not picked yet (they alone do not put an order into that lane).
+ */
+export function isWaitingOnParts(order: BoardOrder): boolean {
+  return partsWaitRank(order) !== PARTS_WAIT_RANK.none
+}
+
+/** With the parts filter on, each lane lists missing parts first; equal ranks keep their schedule order. */
+export function sortColumnsByPartsWait(
+  columns: WorkshopBoardColumnModel[],
+  partsWaiting: boolean,
+): WorkshopBoardColumnModel[] {
+  if (!partsWaiting) return columns
+  return columns.map((column) => ({
+    ...column,
+    orders: [...column.orders].sort((a, b) => partsWaitRank(a) - partsWaitRank(b)),
+  }))
+}
+
 /**
  * Why an order is stuck: estimate sent and undecided, parts missing, or work paused for parts or the customer.
  * Only orders in the workshop can wait: a planned appointment stays planned, a finished order stays done.
@@ -115,7 +152,7 @@ export function waitingReasonsOf(order: BoardOrder): WaitingReason[] {
   const reasons: Array<[WaitingReason, boolean]> = [
     ['estimatePending', order.estimateState === 'PENDING'],
     ['partsMissing', hasMissingParts(order)],
-    ['pausedParts', order.tasks.some((task) => task.status === 'WAITING_PARTS')],
+    ['pausedParts', hasTaskWaitingOnParts(order)],
     ['pausedCustomer', order.tasks.some((task) => task.status === 'WAITING_CUSTOMER')],
   ]
   return reasons.filter(([, applies]) => applies).map(([reason]) => reason)

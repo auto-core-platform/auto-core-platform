@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as salesOrdersApi from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { accessForRole } from '@/access/test-access'
+import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { deSales } from '@/test/de-sales'
 import { SalesOrderLinesEditor } from './SalesOrderLinesEditor'
 
@@ -79,6 +81,7 @@ const WAIT = { timeout: 4000 }
 describe('two people in one sales order (AUT-3355)', () => {
   beforeEach(() => {
     update.mockReset()
+    vi.mocked(toast.error).mockClear()
   })
   afterEach(cleanup)
 
@@ -100,6 +103,19 @@ describe('two people in one sales order (AUT-3355)', () => {
     })
     expect(screen.queryByTestId('sales-order-conflict')).not.toBeInTheDocument()
     expect(document.querySelectorAll('input[id$="-description"]')).toHaveLength(2)
+  })
+
+  it('WHEN the other lines are merged in THEN no save starts and the rejection is reported once (AUT-3353)', async () => {
+    update.mockRejectedValue(stale)
+    renderEditor(orderWith([row('l1', 'Bremsscheibe', 111), row('l2', 'BMW Filter', 12)], '2026-12-01T10:01:00.000Z'))
+
+    type(price(), '90')
+    await screen.findByTestId('sales-order-conflict', undefined, WAIT)
+    await waitFor(() => expect(price(1)).toHaveValue('12,00'))
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250))
+
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenCalledTimes(1)
   })
 
   it('WHEN a conflict is open THEN leaving asks, "stay" keeps the entry and the focus stays on the field', async () => {

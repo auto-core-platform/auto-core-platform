@@ -96,3 +96,38 @@ export function snapshotsEqual(
 ): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
 }
+
+export type CheckInVehicleValues = Pick<CheckInDraftSnapshot, 'odometer' | 'fuel_level'>
+
+export function vehicleValuesOf(snapshot: CheckInVehicleValues): CheckInVehicleValues {
+  return { odometer: snapshot.odometer, fuel_level: snapshot.fuel_level }
+}
+
+/**
+ * Compares a newer server record with the open draft (AUT-3909: km and fuel can be corrected on the order).
+ * `taken` holds the values the server changed that the draft may adopt. `conflict` is set when the user has
+ * changed the same field to something else.
+ */
+export function reconcileVehicleValues({
+  server,
+  seen,
+  draft,
+  inFlight,
+}: {
+  server: CheckInVehicleValues
+  /** What the server held when the draft last agreed with it. */
+  seen: CheckInVehicleValues
+  draft: CheckInVehicleValues
+  /** The snapshot currently being saved: finding it on the server is our own write. */
+  inFlight: CheckInVehicleValues | null
+}): { taken: Partial<CheckInVehicleValues>; conflict: boolean } {
+  const taken: Partial<CheckInVehicleValues> = {}
+  let conflict = false
+  for (const field of ['odometer', 'fuel_level'] as const) {
+    const value = server[field]
+    if (value === seen[field] || value === inFlight?.[field]) continue
+    if (draft[field] === seen[field] || draft[field] === value) taken[field] = value
+    else conflict = true
+  }
+  return { taken, conflict }
+}
