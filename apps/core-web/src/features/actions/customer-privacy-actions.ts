@@ -49,7 +49,7 @@ const canRead = (access: Access | null | undefined) => can(access, 'customer.con
 
 /** Why a new signature request cannot be created now; `undefined` when it can. */
 function createBlockedReason(record: CustomerPrivacyRecord, t: TFunction<'customers'>): string | undefined {
-  if (!record.state.currentVersion) return t('privacy.reasons.noTemplate')
+  if (!record.state.currentVersion) return t(`privacy.reasons.noTemplate.${record.state.customerType}`)
   if (record.options?.connection === 'NONE') return t('privacy.reasons.noConnection')
   if (record.options?.connection === 'PAUSED') return t('privacy.reasons.paused')
   return undefined
@@ -214,7 +214,6 @@ function paperActions(
       isAllowed: canRead,
       isEnabled: (record) => record.state.currentVersion !== null,
       whenUnavailable: 'hide',
-      unavailableReason: () => t('privacy.reasons.noTemplate'),
       run: runPage(ids.customerPrivacyPrintTemplate, (page) => page.printTemplate),
     },
     {
@@ -226,7 +225,6 @@ function paperActions(
       isAllowed: (access) => can(access, 'customer.consent.record'),
       isEnabled: (record) => record.state.paperVersions.length > 0,
       whenUnavailable: 'hide',
-      unavailableReason: () => t('privacy.reasons.noTemplate'),
       run: runPage(ids.customerPrivacyPaper, (page) => page.openPaper),
     },
     {

@@ -142,6 +142,25 @@ async function paperVersions(
   }));
 }
 
+/** Whether the company signs privacy declarations with autosign at all (a paused connection still counts). */
+async function usesAutosign(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+): Promise<boolean> {
+  const connection = await prisma.autosignConnection.findFirst({
+    where: {
+      tenant_id: tenantId,
+      legal_entity_id: legalEntityId,
+      enabled: true,
+      retired_at: null,
+      enabled_kinds: { has: KIND },
+    },
+    select: { id: true },
+  });
+  return connection !== null;
+}
+
 /** Receipts, requests and the current-version state per controller legal entity (ADR-0049 §8.1). */
 export async function buildPrivacyDeclarationsOverview(
   prisma: PrismaService,
@@ -201,7 +220,10 @@ export async function buildPrivacyDeclarationsOverview(
         take: MAX_REQUESTS,
       }),
     ]);
-    if (!published && receipts.length === 0 && requests.length === 0) continue;
+    // Without any declaration the controller is listed only if it uses autosign: the card then says what is missing.
+    const hasDeclaration = published || receipts.length || requests.length;
+    if (!hasDeclaration && !(await usesAutosign(prisma, tenantId, entity.id)))
+      continue;
     controllers.push({
       controllerLegalEntityId: entity.id,
       controllerName: entity.name,

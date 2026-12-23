@@ -275,7 +275,7 @@
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
-    "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
+    "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
     "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
@@ -463,8 +463,15 @@
       "paper": "Papierunterschrift erfassen",
       "paperProof": "Nachweis Papier"
     },
+    "template": {
+      "setUp": "Vorlage einrichten",
+      "askAdmin": "Administrator fragen"
+    },
     "reasons": {
-      "noTemplate": "Keine veröffentlichte Vorlage für diesen Kundentyp",
+      "noTemplate": {
+        "PRIVATE": "Für Privatkunden ist keine Vorlage veröffentlicht",
+        "COMPANY": "Für Firmenkunden ist keine Vorlage veröffentlicht"
+      },
       "noConnection": "Keine autosign-Verbindung für diese Firma",
       "paused": "autosign-Verbindung pausiert",
       "noTablet": "Kein Tablet aktiv",

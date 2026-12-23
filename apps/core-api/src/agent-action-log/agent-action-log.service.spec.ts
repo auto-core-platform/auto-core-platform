@@ -21,6 +21,9 @@ describe('AgentActionLogService', () => {
     user: {
       findMany: jest.fn().mockResolvedValue([]),
     },
+    tenantMember: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 
   const tenantContext = {
@@ -388,6 +391,60 @@ describe('AgentActionLogService', () => {
         onBehalfOfUserEmail: 'sam@example.com',
       });
     });
+  });
+
+  it('names the actor of each audit entry with one tenant-scoped lookup', async () => {
+    const auditRow = (id: string, actorUserId: string | null) => ({
+      id,
+      tenant_id: 'tenant-1',
+      entity_type: 'WorkshopTask',
+      entity_id: 'task-1',
+      action: 'CREATE',
+      actor_user_id: actorUserId,
+      actor_type: 'USER',
+      occurred_at: new Date('2026-10-10T10:00:00.000Z'),
+    });
+    prisma.agentActionLog.findMany.mockResolvedValue([
+      {
+        id: 'log-1',
+        tenant_id: 'tenant-1',
+        trace_id: '00000000-0000-4000-8000-00000000aa01',
+        on_behalf_of_user_id: null,
+      },
+    ]);
+    prisma.auditLog.findMany.mockResolvedValue([
+      auditRow('audit-1', 'uid-1'),
+      auditRow('audit-2', 'user-outside-tenant'),
+      auditRow('audit-3', null),
+    ]);
+    prisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user: {
+          id: 'user-1',
+          firebaseUid: 'uid-1',
+          email: 'erika@example.com',
+          firstName: 'Erika',
+          lastName: 'Huber',
+          employees: [],
+        },
+      },
+    ]);
+
+    const result = await service.findByTraceId(
+      '00000000-0000-4000-8000-00000000aa01',
+    );
+
+    expect(result.auditEntries.map((entry) => entry.actorName)).toEqual([
+      'Erika Huber',
+      null,
+      null,
+    ]);
+    expect(prisma.tenantMember.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.tenantMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
+    );
   });
 
   it('persists the NOT_EVALUATED tier for writes rejected before policy evaluation', async () => {

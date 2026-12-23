@@ -6,6 +6,25 @@ import {
 } from '../agent-action-log.types.js';
 import { AuditLogResponseDto } from '../../audit/dto/audit-log-response.dto.js';
 
+export class AgentActionSubjectRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ description: 'Order number, customer name or vehicle' })
+  label!: string;
+}
+
+export class AgentActionSubjectDto {
+  @ApiPropertyOptional({ type: AgentActionSubjectRefDto, nullable: true })
+  order?: AgentActionSubjectRefDto | null;
+
+  @ApiPropertyOptional({ type: AgentActionSubjectRefDto, nullable: true })
+  customer?: AgentActionSubjectRefDto | null;
+
+  @ApiPropertyOptional({ type: AgentActionSubjectRefDto, nullable: true })
+  vehicle?: AgentActionSubjectRefDto | null;
+}
+
 export class AgentActionLogResponseDto {
   @ApiProperty()
   id!: string;
@@ -74,6 +93,13 @@ export class AgentActionLogResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   revertedByLogId?: string | null;
+
+  @ApiPropertyOptional({
+    type: AgentActionSubjectDto,
+    nullable: true,
+    description: 'Order, customer or vehicle of the row (list endpoint only)',
+  })
+  subject?: AgentActionSubjectDto | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
