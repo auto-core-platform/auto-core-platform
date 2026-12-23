@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import {
@@ -19,6 +20,14 @@ const SOURCE = '00000000-0000-0000-0000-0000000000a1';
 const mockSettings = {
   getSettingsForSite: jest.fn(),
   getSettings: jest.fn(),
+};
+
+const hooks = { notify: jest.fn() };
+
+const NO_CHANGE = {
+  recalculatedLeaves: 0,
+  refundedMinutes: 0,
+  skippedLeaves: 0,
 };
 
 function day(isoDate: string, repeats = false, name = 'Feiertag') {
@@ -47,10 +56,12 @@ describe('WorkshopSiteCopyService', () => {
         workshopSiteProvider,
         workshopAuthorizedSiteProvider,
         { provide: WorkshopSettingsService, useValue: mockSettings },
+        { provide: WorkshopHolidayChangeHooks, useValue: hooks },
       ],
     }).compile();
     service = module.get(WorkshopSiteCopyService);
     resetWorkshopMocks();
+    hooks.notify.mockReset().mockResolvedValue(NO_CHANGE);
     mockSettings.getSettingsForSite.mockReset();
     mockSettings.getSettings.mockReset();
     mockTenantContext.getTenantId.mockResolvedValue(TENANT_ID);
@@ -78,7 +89,12 @@ describe('WorkshopSiteCopyService', () => {
                 },
               ],
             }
-          : { id: 'site-1', slot_minutes: 30, openingHours: [] },
+          : {
+              id: 'site-1',
+              timezone: 'Europe/Vienna',
+              slot_minutes: 30,
+              openingHours: [{ weekday: 1, is_closed: true }],
+            },
     );
     mockSettings.getSettings.mockResolvedValue({ slotMinutes: 15 });
 
@@ -92,7 +108,14 @@ describe('WorkshopSiteCopyService', () => {
       where: { tenant_id: TENANT_ID, site_id: 'site-1', weekday: 1 },
       data: { is_closed: false, open_time: '06:00', close_time: '14:00' },
     });
-    expect(result).toEqual({ slotMinutes: 15 });
+    expect(result).toEqual({ slotMinutes: 15, leaveRecalc: NO_CHANGE });
+    // Monday stops being a rest day, so vacation is re-charged from today on.
+    expect(hooks.notify).toHaveBeenCalledTimes(1);
+    expect(hooks.notify).toHaveBeenCalledWith(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(
+        new Date(),
+      ),
+    );
   });
 
   it('copies only holidays that do not collide with the target site', async () => {
@@ -106,12 +129,12 @@ describe('WorkshopSiteCopyService', () => {
 
     const result = await service.copyHolidays(SOURCE);
 
-    expect(result).toEqual({ copied: 2, skipped: 1 });
+    expect(result).toEqual({ copied: 2, skipped: 1, ...NO_CHANGE });
     const data = mockPrisma.workshopHoliday.createMany.mock.calls[0][0].data;
     expect(data).toHaveLength(2);
-    expect(data.every((row: { site_id: string }) => row.site_id === 'site-1')).toBe(
-      true,
-    );
+    expect(
+      data.every((row: { site_id: string }) => row.site_id === 'site-1'),
+    ).toBe(true);
   });
 
   it('returns an empty result when the source has no holidays', async () => {
@@ -119,7 +142,9 @@ describe('WorkshopSiteCopyService', () => {
     await expect(service.copyHolidays(SOURCE)).resolves.toEqual({
       copied: 0,
       skipped: 0,
+      ...NO_CHANGE,
     });
+    expect(hooks.notify).not.toHaveBeenCalled();
     expect(mockPrisma.workshopHoliday.createMany).not.toHaveBeenCalled();
   });
 

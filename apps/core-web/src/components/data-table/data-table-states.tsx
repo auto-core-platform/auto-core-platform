@@ -19,6 +19,8 @@ export type DataTableEmptyState = {
   action?: ReactNode
   /** Show this even while a search or filter is active, instead of the "no matches" message and reset button. */
   whenFiltered?: boolean
+  /** Label of the reset button under "no matches"; defaults to "Reset filters". */
+  resetLabel?: string
 }
 
 interface DataTableEmptyRowProps {
@@ -45,6 +47,17 @@ function resolveEmptyRow(emptyState: DataTableEmptyState | undefined, isFiltered
   return { shown, offersReset: isFiltered && !shown && isDefaultMessage }
 }
 
+function DataTableFilterReset({ label, onReset }: { label?: string; onReset: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <EmptyContent>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
+        {label ?? t('dataTable.resetFilters')}
+      </Button>
+    </EmptyContent>
+  )
+}
+
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
   const { t } = useTranslation('common')
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
@@ -68,11 +81,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
           {offersReset && onReset ? (
-            <EmptyContent>
-              <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
-                {t('dataTable.resetFilters')}
-              </Button>
-            </EmptyContent>
+            <DataTableFilterReset label={emptyState?.resetLabel} onReset={onReset} />
           ) : null}
           {suggestions?.type && term && onApplySearch ? (
             <DataTableSuggestions term={term} onApplySearch={onApplySearch} />

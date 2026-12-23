@@ -136,8 +136,7 @@ export class VehicleSaleReversalService {
       data: {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
-        // Deliberate: the take-back is a new stock receipt, so Standzeit restarts and the sale's own
-        // ledger rows (posted before this date) stay out of the next sale's cost window.
+        // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
         // The ADJUSTMENT row below brings it up to the original cost basis.
         stock_cost_basis: new Prisma.Decimal(0),
@@ -178,8 +177,8 @@ export class VehicleSaleReversalService {
       },
       tx,
     );
-    // The new stock cycle starts at the original cost basis: the next sale reads its basis from the
-    // ledger rows since `stock_received_at`, and the purchase rows lie before it.
+    // The new stock cycle starts at the original cost basis: the reversing SALE row above opens it, so
+    // the next sale does not count the purchase rows before it.
     await this.ledger.append(
       {
         vehicleId: sale.vehicle_id,

@@ -2021,6 +2021,7 @@
     "emptyAction": "Add loaner vehicle",
     "empty": "No loaner vehicles yet.",
     "searchPlaceholder": "Search loaner vehicles…",
+    "resetSearch": "Reset search",
     "rowAria": "Loaner vehicle {{name}}",
     "handOverBlockedPreparation": "Being prepared. Hand-over after “Available again”.",
     "returnNotice": {
@@ -2787,7 +2788,7 @@
     "odometer": "Odometer",
     "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
-    "damageNotes": "Damage / notes",
+    "damageNotes": "Notes",
     "signatureHandover": "Customer signature (handover)",
     "signatureReturn": "Customer signature (return)",
     "bookingNotes": "Booking notes",
@@ -2803,9 +2804,21 @@
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
     "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
-    "licenceCheckedBy": "Yes, checked by {{name}}"
+    "licenceCheckedBy": "Yes, checked by {{name}}",
+    "knownDamages": "Known damage",
+    "noKnownDamages": "No known damage",
+    "newAtReturn": "New at return",
+    "noNewDamages": "No new damage",
+    "photos": "Damage photos",
+    "photoLoading": "Loading photo …"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Last reading unavailable",
+      "confirm": "Confirm reading",
+      "confirmPalette": "Confirm odometer",
+      "nextBlocked": "Check the odometer"
+    },
     "flowLabel": "Vehicle check-in",
     "pageTitle": "Check-in {{orderNumber}}",
     "pageTitleFallback": "Vehicle check-in",
@@ -3170,6 +3183,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestAcceptSeparate": "Accept booking request as separate appointment",
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
@@ -3385,6 +3399,7 @@
     "existingOrder": "Open order {{orderNumber}}",
     "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
     "attach": "Add to order",
+    "acceptSeparate": "Accept as separate appointment",
     "attachReleased": "Order keeps {{orderSlot}}, requested {{wishSlot}} is released.",
     "attachReleasedNoSlot": "Requested {{wishSlot}} is released.",
     "slotRequested": "Requested slot",
@@ -3591,6 +3606,7 @@
     }
   },
   "handover": {
+    "nextStep": "Next step",
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
