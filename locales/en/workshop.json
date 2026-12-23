@@ -3018,6 +3018,8 @@
       "backToOrder": "Go to order",
       "retry": "Try again",
       "retryCreatePalette": "Retry creating check-in",
+      "removeRejectedPhotos": "Remove photo",
+      "removeRejectedPhotosPalette": "Remove unreadable photos",
       "retryUploadsPalette": "Retry photo upload",
       "addDamageMarker": "Add damage"
     },
@@ -3030,6 +3032,10 @@
       "pendingUpload": "Upload pending",
       "pendingUploads_one": "{{count}} upload pending",
       "pendingUploads_other": "{{count}} uploads pending",
+      "rejected_one": "Photo unreadable, please retake it",
+      "rejected_other": "{{count}} photos unreadable, please retake them",
+      "rejectedAlt": "Unreadable photo",
+      "addMarkerBlocked": "Photo is still processing.",
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…"
