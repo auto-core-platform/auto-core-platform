@@ -7,8 +7,9 @@ import {
 const MIN_PHONE_DIGIT_TAIL = 6;
 
 /**
- * Broad phone probe filter: matches rows whose stored spelling may differ only
- * by spaces or a +43 / 0 prefix. Post-filter with `normalizeMatchPhone`.
+ * Broad phone probe filter: `phone_digits` finds any spelling (slashes, brackets,
+ * +43 / 0), the `phone` clauses cover rows without the key. Post-filter with
+ * `normalizeMatchPhone`.
  */
 export function buildPhoneCandidateWhere(
   tenantId: string,
@@ -28,6 +29,7 @@ export function buildPhoneCandidateWhere(
     phone: { not: null },
     OR: [
       { phone: { contains: national, mode: 'insensitive' as const } },
+      { phone_digits: { contains: national } },
       ...tailVariants.map((variant) => ({
         phone: { contains: variant, mode: 'insensitive' as const },
       })),

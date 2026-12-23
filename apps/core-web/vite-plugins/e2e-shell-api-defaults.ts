@@ -10,6 +10,8 @@ import type { Plugin } from 'vite'
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/hr/leave/pending': [],
+  // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
+  '/api/customers/duplicate-check': { data: [] },
 }
 
 /** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */

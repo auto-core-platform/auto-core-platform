@@ -37,6 +37,7 @@ import {
 } from './ApprovalsTab.proposedLines'
 import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
+import { ProposalDuplicateHint } from './ApprovalsTab.duplicateHint'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
 
@@ -733,6 +734,8 @@ export function ProposalCard({
       )}
 
       <ProposalSubjectSummary proposal={proposal} subject={subject} />
+
+      <ProposalDuplicateHint proposal={proposal} />
 
       <ChangePreview proposal={proposal} changes={defaultChanges} />
 
