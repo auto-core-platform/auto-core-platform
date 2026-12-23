@@ -17,6 +17,8 @@ interface ApprovalsRowsProps {
   onExpandedChange: (id: string | null) => void
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
+  completingId: string | undefined
+  onComplete: (proposal: AgentProposal) => void
   onSelectTraceId?: (traceId: string) => void
 }
 
@@ -28,10 +30,15 @@ export function ApprovalsRows({ rows, batch, canBatch, approve, ...handlers }: A
       inGroup={inGroup}
       proposal={proposal}
       isExpanded={handlers.expandedId === proposal.id}
-      isActionPending={(approve.isPending && approve.variables === proposal.id) || batch.isPending}
+      isActionPending={
+        (approve.isPending && approve.variables === proposal.id) ||
+        handlers.completingId === proposal.id ||
+        batch.isPending
+      }
       onExpandedChange={handlers.onExpandedChange}
       onApprove={handlers.onApprove}
       onReject={handlers.onReject}
+      onComplete={handlers.onComplete}
       onSelectTraceId={handlers.onSelectTraceId}
       selection={
         canBatch && isBatchApprovable(proposal)

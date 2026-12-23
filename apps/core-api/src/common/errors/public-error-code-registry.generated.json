@@ -4137,6 +4137,14 @@
       "public": true,
       "params": []
     },
+    "SHORTAGE_ALREADY_ORDERED": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "workshopOrderNumber",
+        "orderNumber"
+      ]
+    },
     "SIGNATURE_CLIENT_REQUIRED": {
       "public": true,
       "params": []
@@ -5231,6 +5239,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_LINE_ALREADY_CLAIMED": {
       "public": true,
       "params": []
@@ -5244,6 +5256,10 @@
       "params": []
     },
     "WARRANTY_CLAIM_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_NOT_DELETABLE": {
       "public": true,
       "params": []
     },

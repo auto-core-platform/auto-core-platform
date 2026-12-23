@@ -5073,6 +5073,8 @@ model Employee {
   voiceNoteRateLimits        VoiceNoteRateLimit[]
   hired_on                   DateTime?                   @db.Date
   annual_leave_minutes       Int                         @default(0)
+  /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
+  leave_service_from         DateTime?                   @db.Date
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]

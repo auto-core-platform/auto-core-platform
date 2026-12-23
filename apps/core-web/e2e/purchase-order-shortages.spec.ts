@@ -795,4 +795,61 @@ test.describe('AUT-3545: refused and empty states', () => {
     await option.click()
     await expect(page.getByRole('dialog').locator('#transfer-workshop-order')).toContainText('WO-2026-0003')
   })
+
+  /** AUT-2784: two windows work the same list; the second order names the existing one. */
+  for (const { width, size } of [{ width: 1280, size: DESKTOP }, { width: 375, size: PHONE }]) {
+    test(`WHEN a second window orders an already ordered part THEN part, job and order link are named and other lines stay selected (de-${width})`, async ({ page, context }, testInfo) => {
+      const taken = { ...shortage, workshopTaskLineItemId: 'line-taken', itemNo: 'SP-1029-VOL', description: 'Zündkerze', workshopOrderNumber: 'WO-2026-0061' }
+      const free = { ...shortage, workshopTaskLineItemId: 'line-free', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
+      let rows: unknown[] = [taken, free]
+      let orders = 0
+      const second = await context.newPage()
+      const refused = { status: 409, urlSuffix: '/api/parts-requisitions/order' }
+      const errors = [trackErrors(page), trackErrors(second, refused)]
+      for (const window of [page, second]) {
+        await mockShell(window)
+        await window.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+          route.fulfill(json({ data: rows, meta: { total: rows.length, page: 1, pageSize: 1, pageCount: 1 } })),
+        )
+        await window.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+          orders += 1
+          if (orders === 1) {
+            rows = [free]
+            await route.fulfill(json(orderedPo, 201))
+            return
+          }
+          const line = { itemNo: 'SP-1029-VOL', workshopOrderNumber: 'WO-2026-0061', orderNumber: 'PO-2026-0007' }
+          await route.fulfill(json({ statusCode: 409, code: 'SHORTAGE_ALREADY_ORDERED', ...line, params: line, alreadyOrdered: [{ ...line, purchaseOrderId: 'po-7' }] }, 409))
+        })
+        await window.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+        await window.setViewportSize(size)
+        await window.goto('/purchase-orders/shortages')
+        await expect(window.getByTestId('shortage-row')).toHaveCount(2)
+        await pickVendor(window)
+      }
+
+      await page.getByRole('checkbox', { name: /AF-1030-AUD/ }).click()
+      await page.getByRole('button', { name: text.order }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+
+      await second.bringToFront()
+      await second.getByRole('button', { name: text.order }).click()
+      const notice = second.getByTestId('already-ordered')
+      await expect(notice).toContainText('SP-1029-VOL für WO-2026-0061 ist schon bestellt')
+      await expect(notice).toContainText(text.ownOrderNotCreated)
+      await expect(notice).toBeInViewport()
+      const link = notice.getByRole('link', { name: 'PO-2026-0007' })
+      await expect(link).toHaveAttribute('href', '/purchase-orders/po-7')
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(second.getByTestId('shortage-row')).toHaveCount(1)
+      await expect(second.getByRole('checkbox', { name: /AF-1030-AUD/ })).toBeChecked()
+      await expect(second.getByRole('button', { name: text.order })).toBeEnabled()
+      await expectNoPageScroll(second)
+      await testInfo.attach(`shortages-already-ordered-second-window-de-${width}`, { body: await second.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors.flat()).toEqual([])
+    })
+  }
 })
