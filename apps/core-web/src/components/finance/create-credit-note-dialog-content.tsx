@@ -487,7 +487,7 @@ export function CreateCreditNoteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
           <div className="flex items-center gap-2">
@@ -538,6 +538,10 @@ export function CreateCreditNoteDialog({
             />
           ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
+        </div>
+
+        {/* Pinned below the scrolling body, so the sum stays in view (AUT-2953). */}
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
           <CreditPreview
             invoice={invoice}
             mode={mode}
@@ -546,15 +550,14 @@ export function CreateCreditNoteDialog({
             partialLineErrors={partialLineErrors}
             amountGross={amount.previewGross}
           />
-        </div>
-
-        <CreateDraftFooter
-          pending={createMutation.isPending}
-          invalid={credit.invalid}
-          creditContext={creditContext}
-          onCancel={() => onOpenChange(false)}
-          onCreate={() => void handleCreate()}
-        />
+          <CreateDraftFooter
+            pending={createMutation.isPending}
+            invalid={credit.invalid}
+            creditContext={creditContext}
+            onCancel={() => onOpenChange(false)}
+            onCreate={() => void handleCreate()}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
