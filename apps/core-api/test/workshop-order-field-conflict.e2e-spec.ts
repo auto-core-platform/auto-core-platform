@@ -12,6 +12,13 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** Pickup promises a few days ahead of the run, so no calendar date is fixed in the spec. */
+function daysAhead(days: number): string {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}
+const PICKUP = daysAhead(7);
+const LATER_PICKUP = daysAhead(8);
+
 describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -128,7 +135,7 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
       expectedPriority: null,
     }).expect(200);
     await patch(order.id, {
-      pickupPromisedAt: '2031-03-04T15:00:00.000Z',
+      pickupPromisedAt: PICKUP,
       expectedPickupPromisedAt: null,
     }).expect(200);
 
@@ -139,7 +146,7 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
       priority: 'URGENT',
     });
     expect(row.pickup_promised_at?.toISOString()).toBe(
-      '2031-03-04T15:00:00.000Z',
+      PICKUP,
     );
   });
 
@@ -153,10 +160,10 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
     [
       'pickup time',
       {
-        pickupPromisedAt: '2031-03-05T15:00:00.000Z',
+        pickupPromisedAt: LATER_PICKUP,
         expectedPickupPromisedAt: null,
       },
-      { pickupPromisedAt: '2031-03-04T15:00:00.000Z' },
+      { pickupPromisedAt: PICKUP },
     ],
   ])('refuses an outdated %s', async (_field, mine, theirs) => {
     const order = await createIntakeOrder();

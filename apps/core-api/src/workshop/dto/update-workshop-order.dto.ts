@@ -6,8 +6,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 import { WorkshopOrderPriority } from '@prisma/client';
+
+/** The stored texts have no own limit; this is about what the JSON body limit lets through. */
+const EXPECTED_TEXT_MAX_LENGTH = 100_000;
 
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
@@ -87,11 +91,13 @@ export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
   expectedReportedIssue?: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
   @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
   expectedNotes?: string | null;
 
   @ApiPropertyOptional({
