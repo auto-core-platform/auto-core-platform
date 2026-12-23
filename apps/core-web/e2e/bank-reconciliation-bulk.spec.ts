@@ -82,8 +82,9 @@ async function open(page: Page) {
   return { confirms, undos }
 }
 
-const attach = async (testInfo: TestInfo, name: string, page: Page) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+async function attach(testInfo: TestInfo, name: string, page: Page) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
 
 const review = (page: Page) => page.locator('[data-action-id="bankTransaction.reviewMatches"]')
 const book = (page: Page) => page.locator('[data-action-id="bankTransaction.bookMatches"]')
