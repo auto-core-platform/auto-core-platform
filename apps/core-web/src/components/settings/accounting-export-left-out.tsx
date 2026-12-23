@@ -6,6 +6,8 @@ import type { components } from '@/api/generated/openapi'
 import { getErrorMessage } from '@/lib/error-utils'
 import { buildAccountingExportReadinessLink, type AccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { formatCurrency, formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { groupByCode } from './accounting-export-preview-blocker-groups'
+import { useExportReason } from './accounting-export-reason-label'
 
 export type LeftOutDocument = components['schemas']['AccountingExportLeftOutDocumentDto']
 
@@ -44,23 +46,59 @@ function leftOutCsvHref(documents: LeftOutDocument[], t: TFunction<'settings'>):
   return `data:text/csv;charset=utf-8,${encodeURIComponent(buildLeftOutCsv(documents, t))}`
 }
 
-/** The documents the profile cannot book: number, reason and amount, with a CSV download for the manual booking. */
-export function LeftOutList({ documents, filename }: { documents: LeftOutDocument[]; filename: string }) {
+/** One reason with its count, the filtered readiness list and the documents with their amounts. */
+function LeftOutGroup({ documents, scope }: { documents: LeftOutDocument[]; scope?: AccountingExportScope }) {
+  const { t } = useTranslation('settings')
+  const { reason, label } = useExportReason(documents[0].code)
+  return (
+    <li className="rounded-md border p-3 text-sm">
+      {label ? (
+        <p className="font-medium">
+          {t('accountingExport.preview.reasonCount', { reason: label, count: documents.length })}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">{getErrorMessage({ data: documents[0] })}</p>
+      <ul className="mt-2 space-y-1">
+        {documents.map((document) => (
+          <li key={document.id} className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span>
+              <span className="font-mono text-xs">{document.number ?? t('accountingExport.leftOut.noNumber')}</span>
+              <span className="text-xs text-muted-foreground"> · {formatIsoDateOnly(document.date)}</span>
+            </span>
+            <span className="tabular-nums">{formatCurrency(document.grossTotal)}</span>
+          </li>
+        ))}
+      </ul>
+      {scope && reason ? (
+        <Link
+          to={buildAccountingExportReadinessLink(scope, reason)}
+          className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
+        >
+          {t('accountingExport.leftOut.showInReadiness')}
+        </Link>
+      ) : null}
+    </li>
+  )
+}
+
+/** The documents the profile cannot book, grouped by reason, with a CSV download for the manual booking. */
+export function LeftOutList({
+  documents,
+  filename,
+  scope,
+}: {
+  documents: LeftOutDocument[]
+  filename: string
+  /** Set in the preview: each reason then links to the readiness list. */
+  scope?: AccountingExportScope
+}) {
   const { t } = useTranslation('settings')
   if (documents.length === 0) return null
   return (
     <div className="space-y-2">
       <ul className="space-y-2" data-testid="accounting-export-left-out-list">
-        {documents.map((document) => (
-          <li key={document.id} className="rounded-md border p-3 text-sm">
-            <p className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-mono text-xs">{document.number ?? t('accountingExport.leftOut.noNumber')}</span>
-              <span className="tabular-nums">{formatCurrency(document.grossTotal)}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {formatIsoDateOnly(document.date)} · {getErrorMessage({ data: document })}
-            </p>
-          </li>
+        {groupByCode(documents).map(([code, group]) => (
+          <LeftOutGroup key={code} documents={group} scope={scope} />
         ))}
       </ul>
       <a
@@ -91,8 +129,6 @@ export function LeftOutNotice({
 }) {
   const { t } = useTranslation('settings')
   if (count === 0) return null
-  const codes = new Set(documents.map((document) => document.code))
-  const reason = codes.size === 1 ? [...codes][0] : undefined
   return (
     <div
       className="space-y-2 rounded-md border border-warning bg-muted/40 p-3 text-foreground"
@@ -102,13 +138,7 @@ export function LeftOutNotice({
       <p className="text-sm font-medium">
         {t('accountingExport.leftOut.summary', { count, amount: formatCurrency(gross) })}
       </p>
-      <LeftOutList documents={documents} filename={filename} />
-      <Link
-        to={buildAccountingExportReadinessLink(scope, reason)}
-        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2"
-      >
-        {t('accountingExport.leftOut.showInReadiness')}
-      </Link>
+      <LeftOutList documents={documents} filename={filename} scope={scope} />
     </div>
   )
 }

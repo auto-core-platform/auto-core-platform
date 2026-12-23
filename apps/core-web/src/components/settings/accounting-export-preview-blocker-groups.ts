@@ -11,13 +11,18 @@ export type PreviewBlockerGroup = {
   documentNumbers: string[]
 }
 
-/** One group per blocker code, in the order the reasons first appear. */
-export function groupPreviewBlockers(blockers: AccountingExportBlockerDto[]): PreviewBlockerGroup[] {
-  const byCode = new Map<string, AccountingExportBlockerDto[]>()
-  for (const blocker of blockers) {
-    byCode.set(blocker.code, [...(byCode.get(blocker.code) ?? []), blocker])
+/** Items per reason code, in the order the reasons first appear. */
+export function groupByCode<T extends { code: string }>(items: T[]): [string, T[]][] {
+  const byCode = new Map<string, T[]>()
+  for (const item of items) {
+    byCode.set(item.code, [...(byCode.get(item.code) ?? []), item])
   }
-  return [...byCode].map(([code, items]) => ({
+  return [...byCode]
+}
+
+/** One group per blocker code. */
+export function groupPreviewBlockers(blockers: AccountingExportBlockerDto[]): PreviewBlockerGroup[] {
+  return groupByCode(blockers).map(([code, items]) => ({
     code,
     blocker: items[0],
     documentCount: new Set(items.flatMap((item) => item.documentId ?? item.documentNumber ?? [])).size,

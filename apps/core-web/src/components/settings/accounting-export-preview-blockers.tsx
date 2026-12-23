@@ -2,12 +2,10 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { components } from '@/api/generated/openapi'
-import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
-import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { buildAccountingExportReadinessLink, type AccountingExportScope } from '@/pages/finance/accounting-export-links'
-import { FILTERABLE_REASON_CODES } from '@/pages/finance/accounting-export-readiness-parts'
+import { useExportReason } from './accounting-export-reason-label'
 import { groupPreviewBlockers, type PreviewBlockerGroup } from './accounting-export-preview-blocker-groups'
 
 type AccountingExportBlockerDto = components['schemas']['AccountingExportBlockerDto']
@@ -42,12 +40,6 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
-const readinessReason = (code: string): AccountingExportBlockerCode | undefined =>
-  FILTERABLE_REASON_CODES.find((candidate) => candidate === code)
-
-// The reason labels live in the finance bundle, which the settings route does not load by itself.
-const REASON_LABEL_NAMESPACES = ['finance'] as const
-
 /** Preview blockers, one box per reason with the document count and the filtered readiness list. */
 export function ExportPreviewBlockers({
   blockers,
@@ -56,37 +48,24 @@ export function ExportPreviewBlockers({
   blockers: AccountingExportBlockerDto[]
   scope: AccountingExportScope
 }) {
-  const { status } = useLazyNamespaceBundleReady(REASON_LABEL_NAMESPACES)
   return (
     <ul className="space-y-2">
       {groupPreviewBlockers(blockers).map((group) => (
-        <BlockerGroupItem key={group.code} group={group} scope={scope} labelsReady={status === 'ready'} />
+        <BlockerGroupItem key={group.code} group={group} scope={scope} />
       ))}
     </ul>
   )
 }
 
-function BlockerGroupItem({
-  group,
-  scope,
-  labelsReady,
-}: {
-  group: PreviewBlockerGroup
-  scope: AccountingExportScope
-  labelsReady: boolean
-}) {
+function BlockerGroupItem({ group, scope }: { group: PreviewBlockerGroup; scope: AccountingExportScope }) {
   const { t } = useTranslation('settings')
-  const { t: tFinance } = useTranslation('finance')
   const settingsTab = getBlockerSettingsTab(group.code)
-  const reason = readinessReason(group.code)
+  const { reason, label } = useExportReason(group.code)
   return (
     <li className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">
-      {labelsReady && reason && group.documentCount > 0 ? (
+      {label && group.documentCount > 0 ? (
         <p className="font-medium">
-          {t('accountingExport.preview.reasonCount', {
-            reason: tFinance(`accountingExportReadiness.blockers.${reason}`),
-            count: group.documentCount,
-          })}
+          {t('accountingExport.preview.reasonCount', { reason: label, count: group.documentCount })}
         </p>
       ) : null}
       <p>{getErrorMessage({ data: group.blocker })}</p>
