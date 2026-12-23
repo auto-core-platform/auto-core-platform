@@ -25,7 +25,7 @@ describe('useInvoicePartSearch', () => {
   })
 
   it('offers the parts the inventory returned', () => {
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), [], 19))
 
     expect(result.current.inventoryItems).toEqual([part])
   })
@@ -33,13 +33,13 @@ describe('useInvoicePartSearch', () => {
   it('offers no parts while the inventory has no data', () => {
     mockInventory(undefined)
 
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), [], 19))
 
     expect(result.current.inventoryItems).toEqual([])
   })
 
   it('searches the inventory with the text the user typed', () => {
-    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), []))
+    const { result } = renderHook(() => useInvoicePartSearch(vi.fn(), [], 19))
 
     act(() => {
       result.current.setInventorySearch('brake')
@@ -50,7 +50,7 @@ describe('useInvoicePartSearch', () => {
 
   it('fills the line it was opened for with the picked part and closes the dialog', () => {
     const updateItem = vi.fn()
-    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity: 1 }, { quantity: 4 }]))
+    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity: 1 }, { quantity: 4 }], 19))
 
     act(() => {
       result.current.openPartSearch(1)
@@ -66,14 +66,14 @@ describe('useInvoicePartSearch', () => {
       sku: 'BS-1',
       description: 'Bremsscheibe',
       unit_price: 45,
-      tax_rate: 20,
+      tax_rate: 19,
     })
     expect(result.current.partSearchOpen).toBe(false)
   })
 
   it('closes the dialog and touches no line when a part is picked with no line opened', () => {
     const updateItem = vi.fn()
-    const { result } = renderHook(() => useInvoicePartSearch(updateItem, []))
+    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [], 19))
 
     act(() => {
       result.current.setPartSearchOpen(true)
@@ -88,7 +88,7 @@ describe('useInvoicePartSearch', () => {
 
   it.each([-2, 0, Number.NaN])('resets an invalid line quantity of %s to 1 when a part is picked', (quantity) => {
     const updateItem = vi.fn()
-    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity }]))
+    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity }], 19))
 
     act(() => {
       result.current.openPartSearch(0)
@@ -102,7 +102,7 @@ describe('useInvoicePartSearch', () => {
 
   it('keeps a valid line quantity when a part is picked', () => {
     const updateItem = vi.fn()
-    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity: 3 }]))
+    const { result } = renderHook(() => useInvoicePartSearch(updateItem, [{ quantity: 3 }], 19))
 
     act(() => {
       result.current.openPartSearch(0)

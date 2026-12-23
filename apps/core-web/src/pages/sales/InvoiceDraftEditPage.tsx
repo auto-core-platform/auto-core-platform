@@ -158,7 +158,7 @@ export default function InvoiceDraftEditPage() {
     buildPayload,
     updateInvoiceMutation,
   })
-  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items)
+  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items, editor.allowedTaxRates[0])
   useBeforeUnloadGuard(hasPendingUndo)
   const draft = getInvoiceDraftView({
     invoiceId,

@@ -12,9 +12,6 @@ import type { groupLinesByTask, InvoiceLineSummary } from './invoice-detail-line
 type TaskLineGroup = ReturnType<typeof groupLinesByTask>[number]
 type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
 
-/** VAT rate shown on a phone line only when it differs from the Austrian standard rate. */
-const STANDARD_TAX_RATE = 20
-
 /** The backend returns a remaining line for every line; it only says something once part of the line was credited. */
 function hasCreditedPart(summary: InvoiceLineSummary, remaining?: RemainingLine) {
   return Boolean(remaining) && toNumber(remaining!.remainingQuantity) !== toNumber(summary.item.quantity)
@@ -24,11 +21,14 @@ function PhoneLine({
   summary,
   remaining,
   showTax,
+  standardTaxRate,
   showRestHint,
 }: {
   summary: InvoiceLineSummary
   remaining?: RemainingLine
   showTax: boolean
+  /** The legal entity's standard rate (server's first allowed rate): a line only names a rate that differs. */
+  standardTaxRate: number | undefined
   showRestHint: boolean
 }) {
   const { t } = useTranslation('sales')
@@ -37,7 +37,7 @@ function PhoneLine({
   const taxRate = toNumber(item.tax_rate)
   const extras: string[] = []
   if (hasDiscount) extras.push(`${t('invoices.detail.columns.discount')} ${formatLineDiscount(summary)}`)
-  if (showTax && taxRate !== STANDARD_TAX_RATE) {
+  if (showTax && taxRate !== standardTaxRate) {
     extras.push(`${t('invoices.detail.columns.tax')} ${formatNumber(taxRate)}%`)
   }
   const showRest = hasCreditedPart(summary, remaining)
@@ -115,6 +115,7 @@ export function InvoicePhoneLines({
       summary={summary}
       remaining={remainingByItemId.get(summary.item.id)}
       showTax={showTax}
+      standardTaxRate={invoice.allowed_tax_rates?.[0]}
       showRestHint={summary.item.id === firstRestId}
     />
   )
