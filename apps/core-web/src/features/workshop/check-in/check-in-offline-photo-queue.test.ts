@@ -183,7 +183,7 @@ describe('processCheckInPhotoQueue', () => {
     }
 
     listQueuedPhotosForScope.mockResolvedValueOnce([photo]).mockResolvedValueOnce([])
-    uploadWorkshopCheckInMedia.mockRejectedValueOnce({
+    uploadWorkshopCheckInMedia.mockRejectedValue({
       code: 'CHECK_IN_CONFLICT',
       status: 409,
     })
@@ -203,7 +203,6 @@ describe('processCheckInPhotoQueue', () => {
       }),
     )
   })
-
 
   it('keeps the retry attempts untouched while offline', async () => {
     vi.stubGlobal('navigator', { onLine: false })
@@ -244,7 +243,7 @@ describe('processCheckInPhotoQueue', () => {
   })
 
   it.each([
-    ['the first attempt was sent from the same revision', undefined, 5],
+    ['no earlier attempt is on record, so the refetched revision counts', undefined, 4],
     ['the same revision twice', 4, 5],
     ['attempts from different revisions, so the applied one is unknown', 3, 4],
   ])('notes its own replayed upload (200): %s', async (_name, sentRevision, expected) => {
@@ -261,5 +260,66 @@ describe('processCheckInPhotoQueue', () => {
     await processCheckInPhotoQueue({ ...baseContext, sendTurn })
 
     expect(sendTurn.revision(4)).toBe(expected)
+  })
+
+  const queued = (id: string, extra: object = {}) => ({
+    clientUploadId: id,
+    fileName: 'a.jpg',
+    mimeType: 'image/jpeg',
+    blob: new Blob(['a']),
+    status: 'queued',
+    attempts: 0,
+    nextRetryAt: null,
+    createdAt: 1,
+    ...extra,
+  })
+  const revisionsSent = () => uploadWorkshopCheckInMedia.mock.calls.map((call) => call[1].expectedRevision)
+
+  it('retries a 409 once from the refetched revision, as after a draft save whose answer was lost', async () => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    listQueuedPhotosForScope.mockResolvedValueOnce([queued('photo-a')]).mockResolvedValue([])
+    uploadWorkshopCheckInMedia
+      .mockRejectedValueOnce({ code: 'CHECK_IN_CONFLICT', status: 409 })
+      .mockResolvedValue({ media: { id: 'photo-a' }, httpStatus: 201 })
+    const onUploadConflict = vi.fn()
+
+    await processCheckInPhotoQueue({ ...baseContext, onUploadConflict })
+
+    expect(revisionsSent()).toEqual([4, 5])
+    expect(onUploadConflict).not.toHaveBeenCalled()
+  })
+
+  it('sends two photos queued before a reload from the revision the server holds', async () => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    // The first upload was applied (4 to 5) before the tab was dropped; the record now says 5.
+    listQueuedPhotosForScope
+      .mockResolvedValueOnce([queued('photo-a', { sentRevision: 4 }), queued('photo-b', { createdAt: 2 })])
+      .mockResolvedValue([])
+    uploadWorkshopCheckInMedia
+      .mockResolvedValueOnce({ media: { id: 'photo-a' }, httpStatus: 200 })
+      .mockResolvedValue({ media: { id: 'photo-b' }, httpStatus: 201 })
+    const sendTurn = createCheckInSendTurn()
+
+    await processCheckInPhotoQueue({ ...baseContext, getExpectedRevision: () => 5, sendTurn })
+
+    expect(revisionsSent()).toEqual([5, 5])
+    expect(sendTurn.revision(5)).toBe(6)
+  })
+
+  it('stores the sent revision on the device before the request starts', async () => {
+    listQueuedPhotosForScope.mockReset()
+    uploadWorkshopCheckInMedia.mockReset()
+    listQueuedPhotosForScope.mockResolvedValueOnce([queued('photo-a')]).mockResolvedValue([])
+    uploadWorkshopCheckInMedia.mockImplementation(async () => {
+      expect(upsertQueuedPhoto).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'uploading', sentRevision: 4 }))
+      return { media: { id: 'photo-a' }, httpStatus: 201 }
+    })
+    const onUploaded = vi.fn()
+
+    await processCheckInPhotoQueue({ ...baseContext, onUploaded })
+
+    expect(onUploaded).toHaveBeenCalled()
   })
 })

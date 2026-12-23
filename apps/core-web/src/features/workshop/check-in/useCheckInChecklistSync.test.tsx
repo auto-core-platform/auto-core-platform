@@ -82,5 +82,29 @@ describe('useCheckInChecklistSync', () => {
     )
     expect(loadStored).toHaveBeenCalledTimes(1)
   })
-})
 
+  it('keeps the answers on a temporary server error and sends them again', async () => {
+    mutateAsync.mockClear()
+    mutateAsync.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }))
+    const queryClient = new QueryClient()
+    const { result } = renderHook(
+      () => useCheckInChecklistSync({ orderId: 'order-1', turn: createCheckInSendTurn(), scope: null }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        ),
+      },
+    )
+
+    await act(() =>
+      result.current.save([{ id: 'a', passed: false, notes: 'Riss' }], [{ id: 'a', passed: null, notes: null }] as never),
+    )
+    expect(result.current.answers.a.notes).toBe('Riss')
+
+    await act(async () => {
+      await expect(result.current.flush()).resolves.toBe(true)
+    })
+    expect(mutateAsync).toHaveBeenCalledTimes(2)
+    expect(result.current.answers).toEqual({})
+  })
+})

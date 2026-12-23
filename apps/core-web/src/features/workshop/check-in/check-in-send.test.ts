@@ -31,7 +31,7 @@ function input(send: ReturnType<typeof vi.fn<Send>>, unanswered: typeof snapshot
     turn: createCheckInSendTurn(),
     knownRevision: () => 1,
     baseline: (): typeof snapshot | null => null,
-    unansweredRef: { current: unanswered ? [unanswered] : [] },
+    unansweredRef: { current: unanswered ? [{ snapshot: unanswered, revision: 1 }] : [] },
     send,
   }
 }
@@ -59,15 +59,34 @@ describe('sendCheckInDraft', () => {
     const request = input(vi.fn<Send>().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(sendCheckInDraft(request)).resolves.toBe('unsent')
-    expect(request.unansweredRef.current).toEqual([snapshot])
+    expect(request.unansweredRef.current).toEqual([{ snapshot, revision: 1 }])
   })
 
   it('takes over the revision of its own unanswered save', async () => {
     vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValue({ ...record, revision: 2 })
     const send = vi.fn<Send>().mockRejectedValueOnce(conflict).mockResolvedValue({ ...record, revision: 3 })
 
-    await expect(sendCheckInDraft(input(send, snapshot))).resolves.toMatchObject({ revision: 3 })
+    const request = input(send, snapshot)
+    await expect(sendCheckInDraft(request)).resolves.toMatchObject({ revision: 3 })
     expect(send.mock.calls[1][0].body.expected_revision).toBe(2)
+    // A photo queued on revision 1 follows both own saves.
+    expect(request.turn.revision(1)).toBe(3)
+  })
+
+  it('leaves out links to queued photos and waits when nothing else changed', async () => {
+    const linked = { ...snapshot, damage_markers: [{ ...marker, media_ids: ['photo-a'] }] }
+    const send = vi.fn<Send>().mockResolvedValue({ ...record, revision: 2 })
+    const onOutgoing = vi.fn()
+    const pendingMediaIds = async () => ['photo-a']
+
+    await sendCheckInDraft({ ...input(send), snapshot: linked, pendingMediaIds, onOutgoing })
+    expect(send.mock.calls[0][0].body.damage_markers?.[0].media_ids).toEqual([])
+
+    const sent = onOutgoing.mock.calls[0][0]
+    await expect(
+      sendCheckInDraft({ ...input(send), snapshot: linked, pendingMediaIds, baseline: () => sent }),
+    ).resolves.toBe('unsent')
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the conflict when the server holds someone else’s change', async () => {
@@ -118,7 +137,7 @@ describe('sendCheckInDraft', () => {
     vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValue({ ...record, revision: 2, damage_markers_json: markers as never })
     const send = vi.fn<Send>().mockRejectedValueOnce(conflict).mockResolvedValue({ ...record, revision: 3 })
     const request = input(send)
-    request.unansweredRef.current = [...sent]
+    request.unansweredRef.current = sent.map((draft) => ({ snapshot: draft, revision: 1 }))
 
     await expect(sendCheckInDraft(request)).resolves.toMatchObject({ revision: 3 })
     expect(request.unansweredRef.current).toEqual([])

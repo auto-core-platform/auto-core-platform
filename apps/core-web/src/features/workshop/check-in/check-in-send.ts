@@ -1,6 +1,12 @@
 import { isNetworkError, isRequestTimeoutError } from '@/api/request-timeout'
 import { fetchWorkshopCheckInRecord, type UpdateWorkshopCheckInPayload, type WorkshopCheckIn } from '@/api/workshop-check-in'
-import { buildUpdatePayload, draftFromCheckIn, snapshotsEqual, type CheckInDraftSnapshot } from './check-in-draft'
+import {
+  buildUpdatePayload,
+  draftFromCheckIn,
+  snapshotsEqual,
+  withoutMedia,
+  type CheckInDraftSnapshot,
+} from './check-in-draft'
 import { resolveWorkshopCheckInErrorCode } from './check-in-errors'
 
 /**
@@ -40,6 +46,9 @@ export function isUnanswered(error: unknown): boolean {
   return !navigator.onLine || isNetworkError(error) || isRequestTimeoutError(error)
 }
 
+/** A draft sent without an answer, and the revision it was sent from. */
+export type UnansweredDraft = { snapshot: CheckInDraftSnapshot; revision: number }
+
 type SendDraftInput = {
   orderId: string
   snapshot: CheckInDraftSnapshot
@@ -49,7 +58,11 @@ type SendDraftInput = {
   /** The draft fields as this device last knew them on the server. */
   baseline: () => CheckInDraftSnapshot | null
   /** Every draft sent without an answer since the last confirmed one: the server may hold any of them. */
-  unansweredRef: { current: CheckInDraftSnapshot[] }
+  unansweredRef: { current: UnansweredDraft[] }
+  /** Photos still in the upload queue: the API refuses a marker that names one. */
+  pendingMediaIds?: () => Promise<string[]>
+  /** Told what is sent, which lacks links to queued photos. */
+  onOutgoing?: (sent: CheckInDraftSnapshot) => void
   send: (input: { orderId: string; body: UpdateWorkshopCheckInPayload }) => Promise<WorkshopCheckIn>
 }
 
@@ -60,14 +73,14 @@ async function sendAt(input: SendDraftInput, revision: number): Promise<Workshop
     turn.noteRevision(revision)
     return result
   } catch (error: unknown) {
-    if (isUnanswered(error)) input.unansweredRef.current.push(snapshot)
+    if (isUnanswered(error)) input.unansweredRef.current.push({ snapshot, revision })
     throw error
   }
 }
 
 /**
  * A 409 is a real conflict only when someone else changed the draft fields. If the server still holds what this
- * device last knew, or a save of ours that got no answer, only the revision moved (our photo or checklist
+ * device last knew, or a save of ours that got no answer, only the revision moved (our save, photo or checklist
  * answer, AUT-3901): send again on top of it.
  */
 async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn> {
@@ -79,15 +92,18 @@ async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckI
     if (!fresh) throw error
     const server = draftFromCheckIn(fresh)
     const baseline = input.baseline()
-    const known = baseline ? [baseline, ...input.unansweredRef.current] : input.unansweredRef.current
-    if (!known.some((draft) => snapshotsEqual(server, draft))) throw error
+    if (!baseline || !snapshotsEqual(server, baseline)) {
+      const own = input.unansweredRef.current.find((sent) => snapshotsEqual(server, sent.snapshot))
+      if (!own) throw error
+      input.turn.noteRevision(own.revision)
+    }
     return sendAt(input, fresh.revision)
   }
 }
 
 /**
- * Sends the draft when its turn comes. `unsent` means there is no network and the draft stays on the
- * device; `superseded` means a newer draft replaced it while waiting.
+ * Sends the draft when its turn comes. `unsent` means the server cannot take it yet (no network, or only links
+ * to queued photos are new) and it stays on the device; `superseded` means a newer draft replaced it.
  */
 export async function sendCheckInDraft(
   input: SendDraftInput,
@@ -96,8 +112,12 @@ export async function sendCheckInDraft(
   if (!navigator.onLine) return 'unsent'
   return input.turn.run(async () => {
     if (input.signal.aborted) return 'superseded'
+    const snapshot = withoutMedia(input.snapshot, (await input.pendingMediaIds?.()) ?? [])
+    input.onOutgoing?.(snapshot)
+    const baseline = input.baseline()
+    if (snapshot !== input.snapshot && baseline && snapshotsEqual(baseline, snapshot)) return 'unsent'
     try {
-      const result = await sendOverOwnChanges(input)
+      const result = await sendOverOwnChanges({ ...input, snapshot })
       input.unansweredRef.current = []
       return result
     } catch (error: unknown) {

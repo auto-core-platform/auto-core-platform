@@ -22,6 +22,7 @@ import {
   createCheckInSendTurn,
   sendCheckInDraft,
   type CheckInSendTurn,
+  type UnansweredDraft,
 } from './check-in-send'
 
 const UNSENT_RETRY_MS = 10_000
@@ -42,6 +43,8 @@ type Options = {
   orderPrefill?: CheckInOrderPrefill
   /** Shared with the photo queue so both send one at a time. */
   sendTurn?: CheckInSendTurn
+  /** Photos still queued for upload; damage markers are sent without them until they are on the server. */
+  pendingMediaIds?: () => Promise<string[]>
 }
 
 type PersistDraft = Options['persistDraftLocally']
@@ -77,10 +80,12 @@ export function useCheckInDraftAutosave({
   onServerDraftSaved,
   orderPrefill,
   sendTurn,
+  pendingMediaIds,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
   const updateDraftRef = useRef(updateDraft)
+  const pendingMediaIdsRef = useRef(pendingMediaIds)
   const onServerDraftSavedRef = useRef(onServerDraftSaved)
   const persistDraftLocallyRef = useRef(persistDraftLocally)
   const readOnlyRef = useRef(readOnly)
@@ -88,7 +93,7 @@ export function useCheckInDraftAutosave({
   const lastSavedRef = useRef<CheckInDraftSnapshot | null>(null)
   const revisionRef = useRef(1)
   const [turn] = useState(() => sendTurn ?? createCheckInSendTurn())
-  const unansweredRef = useRef<CheckInDraftSnapshot[]>([])
+  const unansweredRef = useRef<UnansweredDraft[]>([])
   // Set while the server lacks the draft. A refetch must not move its base, or a foreign change is overwritten.
   const unsentRef = useRef<{ baseRevision: number } | null>(null)
   const hydrateFromServerRef = useRef(false)
@@ -97,6 +102,7 @@ export function useCheckInDraftAutosave({
 
   useEffect(() => {
     updateDraftRef.current = updateDraft
+    pendingMediaIdsRef.current = pendingMediaIds
     onServerDraftSavedRef.current = onServerDraftSaved
     persistDraftLocallyRef.current = persistDraftLocally
     readOnlyRef.current = readOnly
@@ -105,6 +111,7 @@ export function useCheckInDraftAutosave({
   }, [
     onRevisionConflict,
     onServerDraftSaved,
+    pendingMediaIds,
     persistDraftLocally,
     readOnly,
     record,
@@ -119,12 +126,29 @@ export function useCheckInDraftAutosave({
     )
   }, [])
 
+  /** The server took `sent`; a draft with links it could not take yet stays unsent on top of it. */
+  const rememberSaved = useCallback(
+    async (snapshot: CheckInDraftSnapshot, sent: CheckInDraftSnapshot, revision: number) => {
+      revisionRef.current = revision
+      lastSavedRef.current = sent
+      if (sent !== snapshot) {
+        unsentRef.current = { baseRevision: revision }
+        await persistDraftLocallyRef.current?.(snapshot, true, true, revision)
+        return
+      }
+      unsentRef.current = null
+      await onServerDraftSavedRef.current?.(snapshot)
+    },
+    [],
+  )
+
   const save = useCallback(
     async (snapshot: CheckInDraftSnapshot, signal: AbortSignal) => {
       if (readOnlyRef.current || !recordRef.current || !shouldSaveSnapshot(snapshot)) {
         return
       }
       await persistBeforeSend(persistDraftLocallyRef.current, snapshot, unsentRef.current?.baseRevision)
+      let sent = snapshot
       try {
         const result = await sendCheckInDraft({
           orderId,
@@ -134,6 +158,10 @@ export function useCheckInDraftAutosave({
           knownRevision: () => unsentRef.current?.baseRevision ?? revisionRef.current,
           baseline: () => lastSavedRef.current,
           unansweredRef,
+          pendingMediaIds: pendingMediaIdsRef.current,
+          onOutgoing: (outgoing) => {
+            sent = outgoing
+          },
           send: (input) => updateDraftRef.current.mutateAsync(input),
         })
         if (result === 'unsent') {
@@ -144,16 +172,13 @@ export function useCheckInDraftAutosave({
         if (result === 'superseded' || signal.aborted) {
           return
         }
-        unsentRef.current = null
-        revisionRef.current = result.revision
-        lastSavedRef.current = snapshot
-        await onServerDraftSavedRef.current?.(snapshot)
+        await rememberSaved(snapshot, sent, result.revision)
       } catch (error: unknown) {
         await persistAfterFailure(persistDraftLocallyRef.current, snapshot, unsentRef.current?.baseRevision)
         throw error
       }
     },
-    [orderId, shouldSaveSnapshot, turn],
+    [orderId, rememberSaved, shouldSaveSnapshot, turn],
   )
 
   const debouncedSaveHelpersRef = useRef({
@@ -191,7 +216,7 @@ export function useCheckInDraftAutosave({
     [t],
   )
 
-  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } =
+  const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave, hasPendingSave } =
     useDebouncedAutoSave({
       enabled: Boolean(record) && !readOnly,
       save,
@@ -222,12 +247,15 @@ export function useCheckInDraftAutosave({
     latestDraftRef.current = draft
   }, [draft])
 
-  const resendUnsent = useCallback(() => {
+  const sendUnsent = useCallback(() => {
     if (unsentRef.current && latestDraftRef.current) {
       void triggerAutoSave(latestDraftRef.current, { immediate: true })
     }
   }, [triggerAutoSave])
-  useOnBackOnline(resendUnsent, UNSENT_RETRY_MS)
+  // A tick must not abort a save that is still running.
+  useOnBackOnline(() => {
+    if (!hasPendingSave()) sendUnsent()
+  }, UNSENT_RETRY_MS)
 
   const patchDraft = useCallback(
     (patch: Partial<CheckInDraftSnapshot>) => {
@@ -268,8 +296,8 @@ export function useCheckInDraftAutosave({
     }
     await triggerAutoSave(draft, { immediate: true })
     // Undefined: the server does not hold this draft yet.
-    return unsentRef.current ? undefined : revisionRef.current
-  }, [draft, readOnly, triggerAutoSave])
+    return unsentRef.current ? undefined : turn.revision(revisionRef.current)
+  }, [draft, readOnly, triggerAutoSave, turn])
 
   const replaceDraft = useCallback(
     (snapshot: CheckInDraftSnapshot, revision?: number) => {
@@ -303,6 +331,7 @@ export function useCheckInDraftAutosave({
     patchCondition,
     saveStatus,
     flushBeforeNavigate,
+    sendUnsent,
     readOnlyMessage: readOnly ? t('checkIn.completedBanner') : null,
   }
 }

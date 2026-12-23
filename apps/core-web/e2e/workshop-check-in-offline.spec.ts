@@ -148,7 +148,7 @@ test.describe('AUT-3901: check-in without network', () => {
     }
     const patchStatuses: number[] = []
     const checklistStatuses: number[] = []
-    let uploads = 0
+    const uploadedIds: string[] = []
     const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
     const conflict = () => json(409, { code: 'CHECK_IN_CONFLICT', message: 'stale' })
 
@@ -161,6 +161,12 @@ test.describe('AUT-3901: check-in without network', () => {
       if (expected_revision !== stored.revision) {
         patchStatuses.push(409)
         return route.fulfill(conflict())
+      }
+      // Like the API: a marker may only name photos that are uploaded.
+      const linked = ((damage_markers ?? []) as Array<{ media_ids: string[] }>).flatMap((marker) => marker.media_ids)
+      if (linked.some((id) => !uploadedIds.includes(id))) {
+        patchStatuses.push(422)
+        return route.fulfill(json(422, { code: 'CHECK_IN_MEDIA_INVALID', message: 'unknown photo' }))
       }
       Object.assign(stored, rest, { revision: stored.revision + 1 })
       if (condition) stored.condition_json = condition
@@ -182,11 +188,13 @@ test.describe('AUT-3901: check-in without network', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) => {
       if (route.request().method() !== 'POST') return route.fulfill(json(200, { data: [] }))
-      const expected = /name="expected_revision"\r\n\r\n(\d+)/.exec(route.request().postData() ?? '')?.[1]
+      const form = route.request().postData() ?? ''
+      const expected = /name="expected_revision"\r\n\r\n(\d+)/.exec(form)?.[1]
       if (Number(expected) !== stored.revision) return route.fulfill(conflict())
       stored.revision += 1
-      uploads += 1
-      return route.fulfill(json(201, { id: 'media-1', purpose: 'CHECK_IN', mime_type: 'image/png', size_bytes: 68 }))
+      const id = /name="client_upload_id"\r\n\r\n([^\r]+)/.exec(form)?.[1] ?? ''
+      uploadedIds.push(id)
+      return route.fulfill(json(201, { id, purpose: 'CHECK_IN', mime_type: 'image/png', size_bytes: 68 }))
     })
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-check-ins/check-in-offline-2/tyre-measurements'), (route) =>
@@ -226,6 +234,9 @@ test.describe('AUT-3901: check-in without network', () => {
       ),
     })
     await expect(page.getByText('1 Upload ausstehend')).toBeVisible()
+    // The new photo is selected, so the marker links it while it is still queued.
+    await page.getByTestId('check-in-add-marker').click()
+    await expect(page.getByTestId('check-in-damage-marker')).toHaveCount(1)
 
     await page.getByRole('button', { name: deWorkshop.checkIn.steps.review.nav, exact: true }).click()
     await expect(page.getByTestId('check-in-complete')).toBeDisabled()
@@ -239,11 +250,15 @@ test.describe('AUT-3901: check-in without network', () => {
 
     await context.setOffline(false)
     await expect
-      .poll(() => [stored.odometer, stored.key_count, uploads, checklist.items.filter((item) => item.passed).length])
+      .poll(() => [stored.odometer, stored.key_count, uploadedIds.length, checklist.items.filter((item) => item.passed).length])
       .toEqual([120500, 2, 1, 2])
+    await expect
+      .poll(() => (stored.damage_markers_json as Array<{ media_ids: string[] }>)[0]?.media_ids)
+      .toEqual(uploadedIds)
     await expect(page.getByTestId('check-in-save-indicator')).toHaveText(deWorkshop.checkIn.save.saved)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
-    expect(patchStatuses).toEqual([200])
+    // One save, or two when the draft goes out before the photo: never a 409 or 422.
+    expect(new Set(patchStatuses)).toEqual(new Set([200]))
     expect(checklistStatuses).toEqual([200])
     expect(errors).toEqual([])
     await page.getByTestId('check-in-save-indicator').scrollIntoViewIfNeeded()

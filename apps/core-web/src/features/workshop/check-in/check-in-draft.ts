@@ -86,6 +86,19 @@ export function buildUpdatePayload(
   }
 }
 
+/** Marker links to photos the server does not have yet are left out; the same object when there are none. */
+export function withoutMedia(snapshot: CheckInDraftSnapshot, mediaIds: string[]): CheckInDraftSnapshot {
+  const missing = new Set(mediaIds)
+  if (!snapshot.damage_markers.some((marker) => marker.media_ids?.some((id) => missing.has(id)))) return snapshot
+  return {
+    ...snapshot,
+    damage_markers: snapshot.damage_markers.map((marker) => ({
+      ...marker,
+      media_ids: (marker.media_ids ?? []).filter((id) => !missing.has(id)),
+    })),
+  }
+}
+
 export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
   return snapshot.odometer !== null && snapshot.fuel_level !== null
 }

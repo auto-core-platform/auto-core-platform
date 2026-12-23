@@ -37,4 +37,13 @@ describe('check-in checklist answers', () => {
 
     expect([sorted.applied, sorted.open, sorted.overruled].map(Object.keys)).toEqual([['a'], ['b'], ['c']])
   })
+
+  it('does not report an earlier answer of ours without a reply as someone else’s', () => {
+    const answered = addChecklistAnswers({}, [{ id: 'a', passed: true }], [{ id: 'a', passed: null, notes: null }])
+    const again = addChecklistAnswers(answered, [{ id: 'a', passed: false }], [])
+
+    const sorted = reconcileChecklistAnswers(again, [{ id: 'a', passed: true, notes: null }], [answered])
+
+    expect(Object.keys(sorted.open)).toEqual(['a'])
+  })
 })

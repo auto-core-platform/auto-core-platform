@@ -334,6 +334,11 @@ export function useCheckInOffline({
     [scope],
   )
 
+  const pendingPhotoIds = useCallback(
+    async () => (scope ? (await listQueuedPhotosForScope(scope)).map((photo) => photo.clientUploadId) : []),
+    [scope],
+  )
+
   const enqueuePhoto = useCallback(
     async (file: File, clientUploadId: string) => {
       if (!scope || readOnly) {
@@ -469,6 +474,7 @@ export function useCheckInOffline({
     persistDraftLocally,
     markDraftSynced,
     enqueuePhoto,
+    pendingPhotoIds,
     queuedPhotos,
     retryFailedUploads,
     discardLocalDraft,

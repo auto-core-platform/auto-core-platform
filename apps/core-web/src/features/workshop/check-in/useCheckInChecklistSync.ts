@@ -33,8 +33,13 @@ type Options = {
   orderId: string
   turn: CheckInSendTurn
   scope: CheckInOfflineScope | null
-  /** Called after a stale-revision (409) save, once the record has been refreshed. */
-  onRevisionConflict?: () => void
+}
+
+/** A rejection that sending again cannot change. Anything temporary keeps the answers on the device. */
+function isFinalRejection(error: unknown): boolean {
+  if (resolveWorkshopCheckInErrorCode(error) === 'CHECK_IN_COMPLETED') return true
+  const status = (error as { status?: number } | null)?.status ?? 0
+  return status >= 400 && status < 500 && ![401, 408, 409, 429].includes(status)
 }
 
 type StoredAnswers = NonNullable<Awaited<ReturnType<typeof loadCheckInChecklistAnswers>>>
@@ -61,7 +66,7 @@ function useStoredChecklistAnswers(scope: CheckInOfflineScope | null, onStored: 
  * Reception checklist answers: kept on the device while the server cannot be reached and sent in turn with the
  * draft and the photos (AUT-3901).
  */
-export function useCheckInChecklistSync({ orderId, turn, scope, onRevisionConflict }: Options) {
+export function useCheckInChecklistSync({ orderId, turn, scope }: Options) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   const checkInQuery = useWorkshopCheckIn(orderId)
@@ -71,6 +76,8 @@ export function useCheckInChecklistSync({ orderId, turn, scope, onRevisionConfli
   const answersRef = useRef(answers)
   /** Set while answers wait for the network: the revision they were given on. */
   const baseRef = useRef<number | null>(null)
+  /** Batches sent without a reply: the server may hold any of them. */
+  const unansweredRef = useRef<CheckInChecklistAnswers[]>([])
 
   const knownRevision = () =>
     queryClient.getQueryData<WorkshopCheckIn | null>(workshopCheckInKeys.record(orderId))?.revision ??
@@ -83,40 +90,38 @@ export function useCheckInChecklistSync({ orderId, turn, scope, onRevisionConfli
     if (scope) void saveCheckInChecklistAnswers(scope, next, baseRef.current ?? knownRevision())
   }
 
-  const keepForLater = () => {
+  const keepForLater = (error?: unknown) => {
+    // A server error is named once, not on every retry.
+    if (error && !isUnanswered(error) && baseRef.current === null) toast.error(t('checkIn.inspection.saveError'))
     baseRef.current ??= knownRevision()
     store(answersRef.current)
     return false
   }
 
   const send = async (batch: CheckInChecklistAnswers, revision: number) => {
-    await update.mutateAsync({ orderId, expectedRevision: revision, items: toChecklistItems(batch) })
+    try {
+      await update.mutateAsync({ orderId, expectedRevision: revision, items: toChecklistItems(batch) })
+    } catch (error: unknown) {
+      if (isUnanswered(error)) unansweredRef.current.push(batch)
+      throw error
+    }
+    unansweredRef.current = []
     turn.noteRevision(revision)
     baseRef.current = null
     store(dropSentAnswers(answersRef.current, batch))
   }
 
-  const refuse = async (batch: CheckInChecklistAnswers) => {
-    baseRef.current = null
-    store(dropSentAnswers(answersRef.current, batch))
-    await Promise.all([checkInQuery.refetch(), inspectionQuery.refetch()])
-    onRevisionConflict?.()
-  }
-
-  /** Queued answers met a newer revision: resend what nobody else touched, report the rest. */
+  /** The answers met a newer revision: resend what nobody else touched, report the rest. */
   const resend = async (batch: CheckInChecklistAnswers, sentFrom: number) => {
     const [record, inspection] = await Promise.all([
       fetchWorkshopCheckInRecord(orderId),
       inspectionQuery.refetch().then((result) => result.data as WorkshopCheckInInspection | undefined),
     ])
     if (!record || !inspection) throw new TypeError('Failed to fetch')
-    const { applied, open, overruled } = reconcileChecklistAnswers(batch, inspection.items)
+    const { applied, open, overruled } = reconcileChecklistAnswers(batch, inspection.items, unansweredRef.current)
     if (Object.keys(applied).length && record.revision === turn.revision(sentFrom + 1)) turn.noteRevision(sentFrom)
     store(dropSentAnswers(answersRef.current, { ...applied, ...overruled }))
-    if (Object.keys(overruled).length) {
-      toast.error(t('checkIn.inspection.saveError'))
-      onRevisionConflict?.()
-    }
+    if (Object.keys(overruled).length) toast.error(t('checkIn.inspection.saveError'))
     if (Object.keys(open).length) await send(open, record.revision)
     baseRef.current = null
     await checkInQuery.refetch()
@@ -126,26 +131,27 @@ export function useCheckInChecklistSync({ orderId, turn, scope, onRevisionConfli
   const flush = (): Promise<boolean> => {
     if (Object.keys(answersRef.current).length === 0) return Promise.resolve(true)
     if (!navigator.onLine) return Promise.resolve(keepForLater())
+    // On the device before the request, so a reload while it hangs keeps them.
+    store(answersRef.current)
     return turn.run(async () => {
       const batch = answersRef.current
       if (Object.keys(batch).length === 0) return true
-      const queued = baseRef.current !== null
       const revision = turn.revision(baseRef.current ?? knownRevision())
       try {
         try {
           await send(batch, revision)
         } catch (error: unknown) {
           if (resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT') throw error
-          if (queued) await resend(batch, revision)
-          else await refuse(batch)
+          await resend(batch, revision)
         }
+        return true
       } catch (error: unknown) {
-        if (isUnanswered(error)) return keepForLater()
+        if (!isFinalRejection(error)) return keepForLater(error)
         baseRef.current = null
         store(dropSentAnswers(answersRef.current, batch))
         toast.error(t('checkIn.inspection.saveError'))
+        return false
       }
-      return true
     })
   }
 

@@ -40,18 +40,28 @@ function holds(values: { passed: boolean | null; notes: string | null }, answer:
   return passed && (answer.notes === undefined || (values.notes ?? '') === answer.notes)
 }
 
+function isOwnState(server: Item, id: string, answer: CheckInChecklistAnswer, unanswered: CheckInChecklistAnswers[]) {
+  if (server.passed === answer.seen.passed && server.notes === answer.seen.notes) return true
+  return unanswered.some((sent) => sent[id] !== undefined && holds(server, sent[id]))
+}
+
 /**
- * Sorts queued answers after a conflict: `applied` are on the server already (our unanswered save), `open` are
- * on items nobody touched, `overruled` were changed by someone else.
+ * Sorts answers after a conflict: `applied` are on the server already (our unanswered save), `open` are on items
+ * nobody else touched (also when they hold an earlier answer of ours that got no reply), `overruled` were changed
+ * by someone else.
  */
-export function reconcileChecklistAnswers(answers: CheckInChecklistAnswers, serverItems: Item[]) {
+export function reconcileChecklistAnswers(
+  answers: CheckInChecklistAnswers,
+  serverItems: Item[],
+  unanswered: CheckInChecklistAnswers[] = [],
+) {
   const applied: CheckInChecklistAnswers = {}
   const open: CheckInChecklistAnswers = {}
   const overruled: CheckInChecklistAnswers = {}
   for (const [id, answer] of Object.entries(answers)) {
     const server = serverItems.find((item) => item.id === id)
     if (server && holds(server, answer)) applied[id] = answer
-    else if (server && server.passed === answer.seen.passed && server.notes === answer.seen.notes) open[id] = answer
+    else if (server && isOwnState(server, id, answer, unanswered)) open[id] = answer
     else overruled[id] = answer
   }
   return { applied, open, overruled }

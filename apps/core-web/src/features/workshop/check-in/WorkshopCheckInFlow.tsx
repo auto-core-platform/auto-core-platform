@@ -293,6 +293,10 @@ function CheckInConflictDialogHost({
   )
 }
 
+function completionWaitMessageKey() {
+  return navigator.onLine ? 'checkIn.errors.generic' : 'checkIn.complete.offline'
+}
+
 /** Completion needs the checklist answers and the draft on the server; undefined while either is not. */
 async function flushForCompletion(flushChecklist: () => Promise<boolean>, flushDraft: () => Promise<number | undefined>) {
   return (await flushChecklist()) ? flushDraft() : undefined
@@ -407,8 +411,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     [checkInQuery.data?.status],
   )
 
+  const pendingMediaIds = useCallback(async () => (await offlineRef.current?.pendingPhotoIds()) ?? [], [])
+
   const {
     draft,
+    sendUnsent,
     replaceDraft,
     restoreLocalDraft,
     patchDraft,
@@ -424,6 +431,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onServerDraftSaved,
     orderPrefill: orderPrefillFrom(orderQuery.data),
     sendTurn,
+    pendingMediaIds,
   })
 
   const onApplyLocalDraft = useCallback(
@@ -451,8 +459,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
           : [...previous, media],
       )
       void mediaQuery.refetch()
+      sendUnsent()
     },
-    [mediaQuery.refetch],
+    [mediaQuery.refetch, sendUnsent],
   )
 
   const onUploadConflict = useCallback(() => {
@@ -684,7 +693,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
 
     const revision = await flushForCompletion(checklist.flush, flushBeforeNavigate)
     if (revision === undefined) {
-      toast.error(t('checkIn.complete.offline'))
+      toast.error(t(completionWaitMessageKey()))
       return
     }
 

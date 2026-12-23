@@ -23,6 +23,7 @@ vi.mock('sonner', () => ({
 }))
 vi.mock('@/api/workshop-check-in', () => ({
   workshopCheckInKeys: { record: (id: string) => ['check-in', 'record', id] },
+  fetchWorkshopCheckInRecord: vi.fn(async () => ({ revision: 3 })),
   useWorkshopCheckIn: () => ({
     isError: false,
     data: {
@@ -53,8 +54,8 @@ beforeEach(() => {
 
 const turn = createCheckInSendTurn()
 
-function Harness({ onRevisionConflict, showRequiredErrors }: { onRevisionConflict?: () => void; showRequiredErrors?: boolean }) {
-  const checklist = useCheckInChecklistSync({ orderId: 'order-1', turn, scope: null, onRevisionConflict })
+function Harness({ showRequiredErrors }: { showRequiredErrors?: boolean }) {
+  const checklist = useCheckInChecklistSync({ orderId: 'order-1', turn, scope: null })
   return (
     <CheckInChecklistContext value={checklist}>
       <WorkshopCheckInInspectionChecklist orderId="order-1" showRequiredErrors={showRequiredErrors} />
@@ -62,11 +63,11 @@ function Harness({ onRevisionConflict, showRequiredErrors }: { onRevisionConflic
   )
 }
 
-function renderChecklist(onRevisionConflict?: () => void, showRequiredErrors?: boolean) {
+function renderChecklist(showRequiredErrors?: boolean) {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <Harness onRevisionConflict={onRevisionConflict} showRequiredErrors={showRequiredErrors} />
+      <Harness showRequiredErrors={showRequiredErrors} />
     </QueryClientProvider>,
   )
 }
@@ -78,28 +79,27 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
     refetchInspection.mockResolvedValue({ data: {} })
   })
 
-  it('refreshes the record and opens the conflict flow on CHECK_IN_CONFLICT', async () => {
+  it('reports an answer that someone else overruled on CHECK_IN_CONFLICT', async () => {
     mutateAsync.mockRejectedValueOnce(
       Object.assign(new Error('stale'), { status: 409, code: 'CHECK_IN_CONFLICT' }),
     )
-    const onRevisionConflict = vi.fn()
-    renderChecklist(onRevisionConflict)
+    refetchInspection.mockResolvedValue({
+      data: { items: [{ id: 'item-1', label_snapshot: 'Warnweste', passed: true, notes: null }] },
+    })
+    renderChecklist()
 
     fireEvent.click(
       screen.getByRole('button', { name: 'checkIn.inspection.failAria' }),
     )
 
-    await waitFor(() => expect(onRevisionConflict).toHaveBeenCalledTimes(1))
-    expect(refetchRecord).toHaveBeenCalled()
-    expect(screen.queryByText('checkIn.inspection.description')).not.toBeInTheDocument()
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('checkIn.inspection.saveError'))
     expect(refetchInspection).toHaveBeenCalled()
-    expect(toastError).not.toHaveBeenCalled()
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
   })
 
   it('shows a toast for other save failures', async () => {
     mutateAsync.mockRejectedValueOnce(new Error('boom'))
-    const onRevisionConflict = vi.fn()
-    renderChecklist(onRevisionConflict)
+    renderChecklist()
 
     fireEvent.click(
       screen.getByRole('button', { name: 'checkIn.inspection.failAria' }),
@@ -108,7 +108,6 @@ describe('WorkshopCheckInInspectionChecklist save errors', () => {
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith('checkIn.inspection.saveError'),
     )
-    expect(onRevisionConflict).not.toHaveBeenCalled()
   })
 
   describe('Alle OK', () => {
@@ -212,7 +211,7 @@ describe('WorkshopCheckInInspectionChecklist required items', () => {
 
   it('marks every open required item once Weiter was attempted', () => {
     items = required
-    renderChecklist(undefined, true)
+    renderChecklist(true)
     expect(screen.getAllByTestId('check-in-item-required-error')).toHaveLength(2)
   })
 
