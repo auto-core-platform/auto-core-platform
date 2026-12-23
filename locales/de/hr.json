@@ -292,6 +292,8 @@
         "to": "Gehen",
         "submit": "Nachtragen",
         "success": "Schicht nachgetragen",
+        "nextDay": "+1 Tag ({{date}})",
+        "duration": "Dauer {{duration}} h",
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
