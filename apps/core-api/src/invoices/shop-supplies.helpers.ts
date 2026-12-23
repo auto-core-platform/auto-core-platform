@@ -91,7 +91,11 @@ export function withShopSupplies<T extends BaseLine & { description?: string }>(
   // AUT-4368: lines may differ in rate; the surcharge takes the highest of its base, never less VAT.
   const chargeable = lines
     .filter((line) => inBase(line, settings.base))
-    .sort((a, b) => rateOf(b) - rateOf(a))[0];
+    .sort(
+      (a, b) =>
+        rateOf(b) - rateOf(a) ||
+        Number(Boolean(b.tax_reason)) - Number(Boolean(a.tax_reason)),
+    )[0];
   return [
     ...lines,
     {

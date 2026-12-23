@@ -140,6 +140,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'quantity',
     'unit_price',
     'gross_unit_price',
+    'tax_rate',
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',

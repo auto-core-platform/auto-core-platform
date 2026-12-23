@@ -6,27 +6,60 @@ import {
 } from './workshop-line-tax-rate.helpers.js';
 
 describe('workshop line tax rate helpers (AUT-4368)', () => {
-  const siteIn = (country_iso: string) => {
+  const siteIn = (
+    country_iso: string,
+    stored: Array<{ id: string; tax_rate: Prisma.Decimal | null }> = [],
+  ) => {
     const findFirst = jest
       .fn()
       .mockResolvedValue({ legal_entity: { country_iso } });
-    return { findFirst, prisma: { site: { findFirst } } as never };
+    const findMany = jest.fn().mockResolvedValue(stored);
+    return {
+      findFirst,
+      findMany,
+      prisma: {
+        site: { findFirst },
+        workshopTaskLineItem: { findMany },
+      } as never,
+    };
   };
+  const check = (
+    prisma: never,
+    items: Array<{ id?: string; taxRate?: number }>,
+  ) => assertLineTaxRatesAllowed(prisma, 't', 's', 'task', items);
 
   it('accepts the rates of the country and refuses others', async () => {
     const { prisma } = siteIn('DE');
-    await expect(
-      assertLineTaxRatesAllowed(prisma, 't', 's', [{ taxRate: 7 }, {}]),
-    ).resolves.toBeUndefined();
-    await expect(
-      assertLineTaxRatesAllowed(prisma, 't', 's', [{ taxRate: 20 }]),
-    ).rejects.toMatchObject({ status: 400 });
+    await expect(check(prisma, [{ taxRate: 7 }, {}])).resolves.toBeUndefined();
+    await expect(check(prisma, [{ taxRate: 20 }])).rejects.toMatchObject({
+      status: 400,
+    });
   });
 
-  it('does not query the site when no rate was sent', async () => {
-    const { prisma, findFirst } = siteIn('AT');
-    await assertLineTaxRatesAllowed(prisma, 't', 's', [{}]);
+  it('refuses only new or changed rates, not a stored one', async () => {
+    const { prisma } = siteIn('DE', [
+      { id: 'a', tax_rate: new Prisma.Decimal(20) },
+      { id: 'b', tax_rate: new Prisma.Decimal(20) },
+    ]);
+    await expect(
+      check(prisma, [
+        { id: 'a', taxRate: 19 },
+        { id: 'b', taxRate: 20 },
+      ]),
+    ).resolves.toBeUndefined();
+    await expect(
+      check(prisma, [{ id: 'a', taxRate: 13 }]),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(check(prisma, [{ taxRate: 20 }])).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('does not query when no rate was sent', async () => {
+    const { prisma, findFirst, findMany } = siteIn('AT');
+    await check(prisma, [{}]);
     expect(findFirst).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
   });
 
   it('maps a stored rate and leaves a line without one alone', () => {

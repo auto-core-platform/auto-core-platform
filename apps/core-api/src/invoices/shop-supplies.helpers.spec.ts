@@ -128,6 +128,16 @@ describe('withShopSupplies', () => {
     expect(String(withShopSupplies(mixed, settings())[3].tax_rate)).toBe('20');
   });
 
+  it('prefers a base line with a reason among equal rates (AUT-4368)', () => {
+    const zero = [
+      { ...lines[0], tax_rate: dec(0) },
+      { ...lines[1], tax_rate: dec(0), tax_reason: 'Durchlaufend' },
+    ];
+    expect(withShopSupplies(zero, settings())[2]).toMatchObject({
+      tax_reason: 'Durchlaufend',
+    });
+  });
+
   it('does not add a second line when drafted again', () => {
     const once = withShopSupplies(lines, settings());
     expect(withShopSupplies(once as typeof lines, settings())).toHaveLength(4);

@@ -25,7 +25,7 @@ import {
 type OrderTask = ExtraWorkState['order']['tasks'][number];
 type OrderLine = OrderTask['line_items'][number];
 
-/** Approved values of a line that grew since (quantity or price), else null. */
+/** Approved values of a line that grew since (quantity, price or VAT rate), else null. */
 function approvedValuesToRestore(
   line: OrderLine,
   approved: WorkshopEstimateLine,
@@ -41,6 +41,10 @@ function approvedValuesToRestore(
       approved.gross_unit_price != null
         ? new Prisma.Decimal(approved.gross_unit_price)
         : null,
+    // Only back down: an approval from before line rates may name a rate the country does not have.
+    ...(new Prisma.Decimal(current.tax_rate).gt(approved.tax_rate)
+      ? { tax_rate: new Prisma.Decimal(approved.tax_rate) }
+      : {}),
   };
 }
 

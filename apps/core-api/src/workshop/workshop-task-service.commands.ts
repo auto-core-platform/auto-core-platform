@@ -227,7 +227,13 @@ export async function runWorkshopTaskLineItemReplacement(
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
-  await assertLineTaxRatesAllowed(deps.prisma, tenantId, siteId, dto.items);
+  await assertLineTaxRatesAllowed(
+    deps.prisma,
+    tenantId,
+    siteId,
+    taskId,
+    dto.items,
+  );
   try {
     await deps.prisma.$transaction(async (tx) => {
       await assertOrderLineSumWithinCap(tx, {

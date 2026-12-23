@@ -68,9 +68,7 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
     items: unknown[],
   ) =>
     asAdmin(
-      api().patch(
-        `/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`,
-      ),
+      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
     ).send({ expectedLineItemsVersion, items });
 
   const storedLines = (taskId: string) =>
@@ -116,6 +114,23 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
     unitPrice: 50,
     ...extra,
   });
+
+  const saveFinanceSettings = (data: Record<string, unknown>) =>
+    prisma.financeSettings.upsert({
+      where: { tenant_id: tenantId },
+      update: data,
+      create: {
+        tenant_id: tenantId,
+        fiscal_year_start_month: 1,
+        next_invoice_number: 5001,
+        invoice_prefix: 'RE-VAT-',
+        next_sales_order_number: 5001,
+        sales_order_prefix: 'SO-VAT-',
+        next_workshop_order_number: 1,
+        workshop_order_prefix: 'WO-VAT-',
+        ...data,
+      },
+    });
 
   /** Completed order: part at 10 % (revenue group), labor at 20 %, fee at 0 %. */
   async function mixedOrder(
@@ -233,6 +248,81 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
     );
   });
 
+  it('prefills labor and fee lines from their default revenue groups', async () => {
+    const defaults = [
+      { item: labor(), column: 'default_revenue_group_labor_id', rate: 13 },
+      { item: fee(), column: 'default_revenue_group_fee_id', rate: 10 },
+    ];
+    const settings: Record<string, number> = {};
+    for (const { column, rate } of defaults) {
+      const group = await prisma.revenueGroup.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Default ${column}`,
+          tax_rate: rate,
+          account_number: `41${rate}`,
+        },
+      });
+      settings[column] = group.id;
+    }
+    await saveFinanceSettings(settings);
+    try {
+      const { taskId, orderId } = await orderWithTask();
+      await patchLines(
+        orderId,
+        taskId,
+        0,
+        defaults.map((entry) => entry.item),
+      ).expect(200);
+
+      expect(
+        (await storedLines(taskId)).map((l) => Number(l.tax_rate)),
+      ).toEqual(defaults.map((entry) => entry.rate));
+    } finally {
+      await saveFinanceSettings({
+        default_revenue_group_labor_id: null,
+        default_revenue_group_fee_id: null,
+      });
+    }
+  });
+
+  it('keeps old 20 % lines of a German company editable until they are corrected', async () => {
+    const { orderId, taskId } = await orderWithTask();
+    await patchLines(orderId, taskId, 0, [labor(), fee()]).expect(200);
+    // As the migration leaves lines of orders already billed at 20 %.
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId },
+      data: { tax_rate: 20 },
+    });
+    const entity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    await prisma.legalEntity.update({
+      where: { id: entity.id },
+      data: { country_iso: 'DE' },
+    });
+    try {
+      const [first, second] = await storedLines(taskId);
+      const lines = (laborRate: number, feeRate: number, qty = 2) => [
+        labor({ id: first.id, qty, taxRate: laborRate }),
+        fee({ id: second.id, taxRate: feeRate }),
+      ];
+      await patchLines(orderId, taskId, 1, lines(20, 20)).expect(200);
+      await patchLines(orderId, taskId, 2, lines(19, 20)).expect(200);
+      await patchLines(orderId, taskId, 3, lines(19, 19)).expect(200);
+      // Once corrected, 20 % is a changed rate and refused.
+      await patchLines(orderId, taskId, 4, lines(20, 19)).expect(400);
+      expect(
+        (await storedLines(taskId)).map((l) => Number(l.tax_rate)),
+      ).toEqual([19, 19]);
+    } finally {
+      await prisma.legalEntity.update({
+        where: { id: entity.id },
+        data: { country_iso: entity.country_iso },
+      });
+    }
+  });
+
   it('refuses a rate the country does not have and keeps the line unchanged', async () => {
     const { orderId, taskId } = await orderWithTask();
     await patchLines(orderId, taskId, 0, [labor()]).expect(200);
@@ -296,9 +386,11 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
       total_gross: '400.00',
     });
     expect(
-      (version.body.draft_preview.totals.tax_breakdown as Array<{ rate: string }>).map(
-        (b) => b.rate,
-      ),
+      (
+        version.body.draft_preview.totals.tax_breakdown as Array<{
+          rate: string;
+        }>
+      ).map((b) => b.rate),
     ).toEqual(expect.arrayContaining(['0.00', '10.00', '20.00']));
     const snapshot = invoice.snapshot as {
       tax_breakdown: Array<{ rate: string }>;
@@ -346,21 +438,7 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
   });
 
   it('split invoicing keeps the rate of each line on both invoices', async () => {
-    await prisma.financeSettings.upsert({
-      where: { tenant_id: tenantId },
-      update: { split_invoicing_enabled: true },
-      create: {
-        tenant_id: tenantId,
-        fiscal_year_start_month: 1,
-        next_invoice_number: 5001,
-        invoice_prefix: 'RE-VAT-',
-        next_sales_order_number: 5001,
-        sales_order_prefix: 'SO-VAT-',
-        next_workshop_order_number: 1,
-        workshop_order_prefix: 'WO-VAT-',
-        split_invoicing_enabled: true,
-      },
-    });
+    await saveFinanceSettings({ split_invoicing_enabled: true });
     await asAdmin(api().put('/api/finance/cost-bearer-payers'))
       .send({ cost_bearer: 'WARRANTY', payer_customer_id: customerId })
       .expect(200);

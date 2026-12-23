@@ -46,8 +46,8 @@ export type EstimateSourceLine = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
-  /** AUT-4368: null/omitted = the standard rate. */
-  tax_rate?: Prisma.Decimal | null;
+  /** AUT-4368: null = the standard rate. Required, so that a select without it fails the type check. */
+  tax_rate: Prisma.Decimal | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
