@@ -74,7 +74,7 @@ export function AttendanceDaySummary({ summary, timezone, t, onAddBreak }: Atten
       {summary.breakMissing ? (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
           <p className='text-sm font-medium text-destructive' role='status' data-testid='summary-break-missing'>
-            {t('clock.summary.breakMissing')}
+            {t('clock.summary.breakMissing', { pause: formatDayMinutes(summary.pauseMinutes).replace(' h', '') })}
           </p>
           {onAddBreak ? (
             <Button type='button' variant='outline' size='sm' className='min-h-11' data-testid='summary-add-break' onClick={onAddBreak}>

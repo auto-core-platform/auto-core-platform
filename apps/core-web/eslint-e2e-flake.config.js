@@ -18,6 +18,7 @@ export default defineConfig([
     rules: {
       'e2e-flake/no-one-off-geometry': 'error',
       'e2e-flake/no-one-off-capture': 'error',
+      'e2e-flake/no-one-off-branch': 'error',
       'playwright/missing-playwright-await': 'error',
       'playwright/prefer-web-first-assertions': 'error',
       'playwright/no-wait-for-timeout': 'error',

@@ -109,6 +109,12 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "drafts": {
+      "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
+      "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
+      "purchaseInvoices": "Eingangsrechnungen: {{count}}",
+      "creditNotes": "Gutschriften: {{count}}"
+    },
     "title": "Buchhaltungsexport-Bereitschaft",
     "pageHint": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
@@ -1571,6 +1577,7 @@
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
+    "snapshotLoaded": "Neuer Stand vom {{date}} geladen",
     "columns": {
       "customer": "Kunde",
       "docType": "Art",

@@ -56,10 +56,10 @@ function hasExactReference(reference: string, number: string): boolean {
 
 const INVOICE_ALIASES = new Set(['re', 'rg', 'nr', 'rechnung', 'rechnungsnr']);
 
-// Letters directly before the first digit group (separators skipped).
+// Word directly before the first digit group (separators skipped); it may end in digits (GS2-).
 function precedingWord(reference: string, index: number): string {
   const before = reference.slice(0, index).replace(/[\s.\-/:]+$/u, '');
-  return (before.match(/\p{L}+$/u)?.[0] ?? '').toLowerCase();
+  return (before.match(/\p{L}+\d*$/u)?.[0] ?? '').toLowerCase();
 }
 
 // Case, separators and an own/alias prefix are optional; the digit groups

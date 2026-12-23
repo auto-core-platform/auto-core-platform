@@ -292,6 +292,8 @@
         "to": "Clock out",
         "submit": "Add",
         "success": "Shift added",
+        "nextDay": "+1 day ({{date}})",
+        "duration": "Duration {{duration}} h",
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
@@ -355,7 +357,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
+      "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable.",
       "addBreak": "Add break"
@@ -372,12 +374,14 @@
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
         "in": "In",
         "out": "Out",
         "status": "Status",
+        "breakHint": "Break hint",
         "total": "Total",
         "incomplete": "Incomplete"
       },

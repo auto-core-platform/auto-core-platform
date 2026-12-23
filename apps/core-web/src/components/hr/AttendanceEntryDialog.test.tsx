@@ -386,7 +386,7 @@ describe('AttendanceEntryDialog', () => {
       expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(deHr.clock.entry.shift.blocker.fillAll)
 
       fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.from), { target: { value: '08:00' } })
-      fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.to), { target: { value: '07:00' } })
+      fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.to), { target: { value: '08:00' } })
       fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'Vergessen' } })
       expect(screen.getByTestId('attendance-shift-blocker')).toHaveTextContent(deHr.clock.entry.shift.blocker.order)
 
@@ -419,6 +419,22 @@ describe('AttendanceEntryDialog', () => {
 
     expect(mocks.shift).toHaveBeenCalledWith(
       expect.objectContaining({ breaks: [{ startAt: '2026-12-09T11:00:00.000Z', endAt: '2026-12-09T11:30:00.000Z' }] }),
+      expect.any(Object),
+    )
+  })
+
+  it('AUT-3005: a night shift shows next day and duration before saving and sends "Gehen" on the next day', () => {
+    render(<AttendanceEntryDialog target={{ mode: 'shift', employeeId: 'emp-1', day: '2025-12-14' }} timezone='Europe/Vienna' onClose={vi.fn()} />)
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.from), { target: { value: '22:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.shift.to), { target: { value: '06:00' } })
+    fireEvent.change(screen.getByLabelText(deHr.clock.entry.note), { target: { value: 'Pannendienst' } })
+    expect(screen.getByTestId('attendance-shift-next-day')).toHaveTextContent('+1 Tag (15.12.)')
+    expect(screen.getByTestId('attendance-shift-duration')).toHaveTextContent('Dauer 8:00 h')
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.entry.shift.submit }))
+
+    expect(mocks.shift).toHaveBeenCalledWith(
+      { employeeId: 'emp-1', clockInAt: '2025-12-14T21:00:00.000Z', clockOutAt: '2025-12-15T05:00:00.000Z', note: 'Pannendienst' },
       expect.any(Object),
     )
   })
