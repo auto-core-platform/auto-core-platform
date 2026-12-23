@@ -1,4 +1,9 @@
-import type { AgentProposal, CustomerType, Prisma } from '@prisma/client';
+import {
+  InvoiceStatus,
+  type AgentProposal,
+  type CustomerType,
+  type Prisma,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { formatCustomerName } from './agent-proposal-order-summary.js';
 import {
@@ -21,6 +26,8 @@ type SubjectRefs = {
   vehicleId: string | null;
   orderId: string | null;
   invoiceId: string | null;
+  /** `invoice.finalize`: the order whose draft invoice the card links to. */
+  draftInvoiceOrderId: string | null;
   bayId: string | null;
   changedCustomerFields: string[];
 };
@@ -77,6 +84,10 @@ export function readSubjectRefs(
         ? readString(payload, ['workshop_order_id', 'order_id'])
         : null,
     invoiceId: readString(payload, ['invoice_id']),
+    draftInvoiceOrderId:
+      actionType === 'invoice.finalize' && !readString(payload, ['invoice_id'])
+        ? readString(payload, ['workshop_order_id'])
+        : null,
     bayId: readString(payload, ['bay_id']),
     changedCustomerFields:
       actionType === 'customer.update' ? changedCustomerFields(section) : [],
@@ -126,6 +137,7 @@ type Lookups = {
   vehicles: Map<string, string>;
   orders: Map<string, string>;
   invoices: Map<string, string>;
+  draftInvoices: Map<string, AgentProposalSubjectRefDto>;
   bays: Map<string, string>;
 };
 
@@ -170,7 +182,10 @@ function buildContext(
     holder: customerRef(refs.holderId, lookups.customers),
     vehicle: ref(refs.vehicleId, lookups.vehicles),
     order: ref(refs.orderId, lookups.orders),
-    invoice: ref(refs.invoiceId, lookups.invoices),
+    invoice:
+      ref(refs.invoiceId, lookups.invoices) ??
+      lookups.draftInvoices.get(refs.draftInvoiceOrderId ?? '') ??
+      null,
     bay_name: refs.bayId ? (lookups.bays.get(refs.bayId) ?? null) : null,
     customer_current: currentCustomerValues(refs, lookups.customers),
   };
@@ -192,6 +207,39 @@ const CUSTOMER_SELECT = {
   address_country: true,
 } satisfies Prisma.CustomerSelect;
 
+/**
+ * The draft invoice of each order. Orders with several drafts (split billing)
+ * get none, so the card links to the order instead of guessing.
+ */
+async function loadDraftInvoices(
+  prisma: PrismaService,
+  tenantId: string,
+  orderIds: string[],
+): Promise<Map<string, AgentProposalSubjectRefDto>> {
+  if (orderIds.length === 0) return new Map();
+  const drafts = await prisma.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: { in: orderIds },
+      status: InvoiceStatus.DRAFT,
+    },
+    select: { id: true, draft_number: true, workshop_order_id: true },
+  });
+  return new Map(
+    drafts
+      .filter(
+        (draft) =>
+          drafts.filter(
+            (other) => other.workshop_order_id === draft.workshop_order_id,
+          ).length === 1,
+      )
+      .map((draft) => [
+        draft.workshop_order_id!,
+        { id: draft.id, label: draft.draft_number },
+      ]),
+  );
+}
+
 async function loadLookups(
   prisma: PrismaService,
   tenantId: string,
@@ -209,38 +257,40 @@ async function loadLookups(
     tenant_id: tenantId,
     id: { in: ids },
   });
-  const [customers, vehicles, orders, invoices, bays] = await Promise.all([
-    customerIds.length
-      ? prisma.customer.findMany({
-          where: inTenant(customerIds),
-          select: CUSTOMER_SELECT,
-        })
-      : [],
-    vehicleIds.length
-      ? prisma.vehicle.findMany({
-          where: inTenant(vehicleIds),
-          select: { id: true, plate: true, make: true, model: true },
-        })
-      : [],
-    orderIds.length && siteIds.length
-      ? prisma.workshopOrder.findMany({
-          where: { ...inTenant(orderIds), site_id: { in: [...siteIds] } },
-          select: { id: true, order_number: true },
-        })
-      : [],
-    invoiceIds.length
-      ? prisma.invoice.findMany({
-          where: inTenant(invoiceIds),
-          select: { id: true, invoice_number: true, draft_number: true },
-        })
-      : [],
-    bayIds.length
-      ? prisma.bay.findMany({
-          where: inTenant(bayIds),
-          select: { id: true, name: true },
-        })
-      : [],
-  ]);
+  const [customers, vehicles, orders, invoices, bays, draftInvoices] =
+    await Promise.all([
+      customerIds.length
+        ? prisma.customer.findMany({
+            where: inTenant(customerIds),
+            select: CUSTOMER_SELECT,
+          })
+        : [],
+      vehicleIds.length
+        ? prisma.vehicle.findMany({
+            where: inTenant(vehicleIds),
+            select: { id: true, plate: true, make: true, model: true },
+          })
+        : [],
+      orderIds.length && siteIds.length
+        ? prisma.workshopOrder.findMany({
+            where: { ...inTenant(orderIds), site_id: { in: [...siteIds] } },
+            select: { id: true, order_number: true },
+          })
+        : [],
+      invoiceIds.length
+        ? prisma.invoice.findMany({
+            where: inTenant(invoiceIds),
+            select: { id: true, invoice_number: true, draft_number: true },
+          })
+        : [],
+      bayIds.length
+        ? prisma.bay.findMany({
+            where: inTenant(bayIds),
+            select: { id: true, name: true },
+          })
+        : [],
+      loadDraftInvoices(prisma, tenantId, idsOf(refs, 'draftInvoiceOrderId')),
+    ]);
   return {
     customers: new Map(customers.map((row) => [row.id, row])),
     vehicles: new Map(
@@ -255,6 +305,7 @@ async function loadLookups(
     invoices: new Map(
       invoices.map((row) => [row.id, row.invoice_number ?? row.draft_number]),
     ),
+    draftInvoices,
     bays: new Map(bays.map((row) => [row.id, row.name])),
   };
 }
