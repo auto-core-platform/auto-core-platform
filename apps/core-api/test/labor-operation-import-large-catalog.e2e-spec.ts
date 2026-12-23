@@ -239,6 +239,8 @@ describe('Labor package import with a large catalog (e2e)', () => {
 
   it('dry-runs against more packages than the parameter limit', async () => {
     const tenantId = suite.tenant.tenantId;
+    // One day for the stored versions and the file, so their validity overlaps.
+    const validFrom = new Date().toISOString().slice(0, 10);
     await suite.prisma.importSource.create({
       data: { tenant_id: tenantId, key: SOURCE, label: 'Synthetic Import' },
     });
@@ -250,7 +252,7 @@ describe('Labor package import with a large catalog (e2e)', () => {
     await suite.basePrisma.$executeRaw`
       INSERT INTO labor_package_versions
         (id, tenant_id, package_id, version, valid_from, "updatedAt")
-      SELECT gen_random_uuid(), tenant_id, id, 1, DATE '2020-01-01', now()
+      SELECT gen_random_uuid(), tenant_id, id, 1, ${validFrom}::date, now()
       FROM labor_packages WHERE tenant_id = ${tenantId}`;
 
     const job = await dryRun(
@@ -259,7 +261,7 @@ describe('Labor package import with a large catalog (e2e)', () => {
         code: 'pkg-7',
         name: 'Package 7',
         version: String(version),
-        valid_from: '2020-01-01',
+        valid_from: validFrom,
       })),
     );
 
