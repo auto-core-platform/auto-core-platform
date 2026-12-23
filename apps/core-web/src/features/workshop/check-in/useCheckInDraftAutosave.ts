@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -15,6 +15,7 @@ import {
   type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
+  type CheckInVehicleValues,
 } from './check-in-draft'
 import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
@@ -31,6 +32,43 @@ type Options = {
   ) => Promise<void>
   onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
   orderPrefill?: CheckInOrderPrefill
+}
+
+/** Marks the snapshot as on its way, so the hydration can tell its own write from a correction. */
+async function sendTracked<T>(
+  inFlightRef: MutableRefObject<CheckInDraftSnapshot | null>,
+  snapshot: CheckInDraftSnapshot,
+  send: () => Promise<T>,
+): Promise<T> {
+  inFlightRef.current = snapshot
+  try {
+    return await send()
+  } finally {
+    if (inFlightRef.current === snapshot) {
+      inFlightRef.current = null
+    }
+  }
+}
+
+function acknowledgeSave(
+  refs: {
+    revisionRef: MutableRefObject<number>
+    lastSavedRef: MutableRefObject<CheckInDraftSnapshot | null>
+    seenValuesRef: MutableRefObject<CheckInVehicleValues>
+  },
+  revision: number,
+  snapshot: CheckInDraftSnapshot,
+) {
+  // A newer record (a correction on the order) may have arrived while this save was on its way.
+  if (revision <= refs.revisionRef.current) {
+    return
+  }
+  refs.revisionRef.current = revision
+  refs.lastSavedRef.current = snapshot
+  refs.seenValuesRef.current = {
+    odometer: snapshot.odometer ?? refs.seenValuesRef.current.odometer,
+    fuel_level: snapshot.fuel_level ?? refs.seenValuesRef.current.fuel_level,
+  }
 }
 
 export function useCheckInDraftAutosave({
@@ -52,6 +90,9 @@ export function useCheckInDraftAutosave({
   const lastSavedRef = useRef<CheckInDraftSnapshot | null>(null)
   const revisionRef = useRef(1)
   const hydrateFromServerRef = useRef(false)
+  const draftRef = useRef<CheckInDraftSnapshot | null>(null)
+  const seenValuesRef = useRef<CheckInVehicleValues>({ odometer: null, fuel_level: null })
+  const inFlightRef = useRef<CheckInDraftSnapshot | null>(null)
   const recordRef = useRef(record)
   const onRevisionConflictRef = useRef(onRevisionConflict)
 
@@ -96,15 +137,16 @@ export function useCheckInDraftAutosave({
         }
       }
       try {
-        const result = await updateDraftRef.current.mutateAsync({
-          orderId,
-          body: buildUpdatePayload(revisionRef.current, snapshot),
-        })
+        const result = await sendTracked(inFlightRef, snapshot, () =>
+          updateDraftRef.current.mutateAsync({
+            orderId,
+            body: buildUpdatePayload(revisionRef.current, snapshot),
+          }),
+        )
         if (signal.aborted) {
           return
         }
-        revisionRef.current = result.revision
-        lastSavedRef.current = snapshot
+        acknowledgeSave({ revisionRef, lastSavedRef, seenValuesRef }, result.revision, snapshot)
         await onServerDraftSavedRef.current?.(snapshot)
       } catch (error: unknown) {
         if (persistDraftLocallyRef.current) {
@@ -174,6 +216,28 @@ export function useCheckInDraftAutosave({
     }
   }, [abortInFlightSave, clearPendingSave])
 
+  useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
+
+  const onValuesConflict = useCallback(() => {
+    clearPendingSave()
+    abortInFlightSave()
+    void onRevisionConflictRef.current?.()
+  }, [abortInFlightSave, clearPendingSave])
+
+  const onValuesMerged = useCallback(
+    (merged: CheckInDraftSnapshot) => {
+      // A pending save still carries the superseded values.
+      clearPendingSave()
+      if (shouldSaveSnapshot(merged)) {
+        void persistDraftLocallyRef.current?.(merged, true, false)
+        void triggerAutoSave(merged)
+      }
+    },
+    [clearPendingSave, shouldSaveSnapshot, triggerAutoSave],
+  )
+
   useCheckInDraftHydration({
     record,
     readOnly,
@@ -183,6 +247,11 @@ export function useCheckInDraftAutosave({
     hydrateFromServerRef,
     setDraft,
     triggerAutoSave,
+    draftRef,
+    seenValuesRef,
+    inFlightRef,
+    onValuesConflict,
+    onValuesMerged,
   })
 
   const patchDraft = useCallback(

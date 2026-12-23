@@ -32,6 +32,7 @@ import {
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -126,6 +127,29 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
 } satisfies Prisma.WorkshopOrderInclude;
 
+/** Non-cancelled reservations of a part line; they yield `pickedQty`, `stagedQty` and `blocksCompletion`. */
+export function buildLineReservationsInclude(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      status: { not: PartsReservationStatus.CANCELLED },
+    },
+    select: {
+      workshop_task_line_item_id: true,
+      status: true,
+      quantity: true,
+      quantity_staged: true,
+      quantity_consumed: true,
+      quantity_returned: true,
+      quantity_received: true,
+      purchase_order_item_id: true,
+      detached_at: true,
+      location_id: true,
+      location: { select: { id: true, name: true, code: true } },
+    },
+  } satisfies Prisma.WorkshopTaskLineItem$parts_reservationsArgs;
+}
+
 /** AUT-2041: order detail include with the tenant-scoped staged/consumed reservations of each line. */
 export function buildOrderDetailInclude(tenantId: string) {
   return {
@@ -137,25 +161,7 @@ export function buildOrderDetailInclude(tenantId: string) {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
             catalog_item: { select: { unit: true, ean: true } },
-            parts_reservations: {
-              where: {
-                tenant_id: tenantId,
-                status: { not: PartsReservationStatus.CANCELLED },
-              },
-              select: {
-                workshop_task_line_item_id: true,
-                status: true,
-                quantity: true,
-                quantity_staged: true,
-                quantity_consumed: true,
-                quantity_returned: true,
-                quantity_received: true,
-                purchase_order_item_id: true,
-                detached_at: true,
-                location_id: true,
-                location: { select: { id: true, name: true, code: true } },
-              },
-            },
+            parts_reservations: buildLineReservationsInclude(tenantId),
           },
         },
       },
@@ -382,9 +388,9 @@ export function buildWorkshopOrderListWhere(
   };
 }
 
-export function buildWorkshopOrderOrderBy(
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'desc',
+function workshopOrderSortKey(
+  sortField: string | undefined,
+  sortDirection: 'asc' | 'desc',
 ): Prisma.WorkshopOrderOrderByWithRelationInput {
   switch (sortField) {
     case 'status':
@@ -401,6 +407,13 @@ export function buildWorkshopOrderOrderBy(
     default:
       return { createdAt: sortDirection };
   }
+}
+
+export function buildWorkshopOrderOrderBy(
+  sortField?: string,
+  sortDirection: 'asc' | 'desc' = 'desc',
+): Prisma.WorkshopOrderOrderByWithRelationInput[] {
+  return withIdTieBreak(workshopOrderSortKey(sortField, sortDirection));
 }
 
 export function buildVehicleSearchWhere(
