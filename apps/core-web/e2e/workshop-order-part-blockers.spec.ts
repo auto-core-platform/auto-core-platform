@@ -32,7 +32,7 @@ function partLine(state: PartState) {
   }
 }
 
-function buildOrder(state: PartState, options: { otherTaskOpen?: boolean; finished?: boolean } = {}) {
+function buildOrder(state: PartState, options: { otherTaskOpen?: boolean; finished?: boolean; line?: Record<string, unknown> } = {}) {
   const tasks = [
     ...(options.otherTaskOpen
       ? [{ id: 'TASK-0', title: 'Ölwechsel', done: false, status: 'IN_PROGRESS' as const, lineItems: [], mechanicNotes: '' }]
@@ -42,14 +42,14 @@ function buildOrder(state: PartState, options: { otherTaskOpen?: boolean; finish
       title: 'Bremsen vorne',
       done: options.finished ?? false,
       status: options.finished ? ('DONE' as const) : ('IN_PROGRESS' as const),
-      lineItems: [partLine(state)],
+      lineItems: [{ ...partLine(state), ...options.line }],
       mechanicNotes: '',
     },
   ]
   return { ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0059', status: 'IN_PROGRESS' }), tasks }
 }
 
-async function mockOrder(page: Page, start: PartState, options: { otherTaskOpen?: boolean } = {}) {
+async function mockOrder(page: Page, start: PartState, options: { otherTaskOpen?: boolean; line?: Record<string, unknown> } = {}) {
   const calls = { patches: [] as unknown[], issues: 0, cancels: 0, undos: 0 }
   let state = start
   let finished = false
@@ -131,6 +131,21 @@ for (const viewport of [
       expect(calls.patches).toHaveLength(0)
       expect(problems).toEqual([])
       await testInfo.attach(`aut-2404-finish-blocked-pending-pick-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the quantity was raised after staging THEN the order offers picking the rest, not issuing', async ({ page }, testInfo) => {
+      await mockOrder(page, 'PENDING_PICK', { line: { qty: 3, pickedQty: 2, stagedQty: 2 } })
+      const problems = watchFlowErrors(page)
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Nicht kommissioniert: BP-1014-ZF Bremsbelag vorne × 3')
+      await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: /^Entnehmen:/ })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
+      expect(problems).toEqual([])
+      await testInfo.attach(`aut-4076-order-raised-pick-rest-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a staged part is issued from the dialog THEN "Fertigmelden" becomes possible and DONE is sent without a 409', async ({ page }, testInfo) => {

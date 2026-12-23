@@ -8,6 +8,7 @@ import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard
 import { WorkshopRescheduleNoticeHost } from '@/components/workshop/WorkshopRescheduleNoticeHost'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
+import { useExtraWorkWarning } from '@/features/workshop/use-extra-work-warning'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { OrderPartiesSummary } from './OrderParties'
 
@@ -19,6 +20,7 @@ function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | und
 /** The estimate card (Kostenrahmen at its top) for the main column, with the not-the-holder hint (AUT-2531) above it. Only members who manage estimates see it. */
 export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   const access = useAccess()
+  useExtraWorkWarning(order)
   if (!canManageWorkshopEstimates(access)) return null
   return (
     <>

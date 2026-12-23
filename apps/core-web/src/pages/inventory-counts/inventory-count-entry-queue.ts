@@ -66,6 +66,8 @@ export function createCountEntryQueue(storageKey: string, errorText: (error: unk
   let state: CountEntryQueueState = { items: readStored(storageKey), unreachable: false, persisted: true }
   let running: Promise<void> | null = null
   let busy = false
+  /** The network came back during a run: that run may still fail on the old connection, so another one follows it. */
+  let resendAfterRun: CountEntrySend | null = null
   const listeners = new Set<() => void>()
   const waiters = new Map<string, Waiter>()
 
@@ -132,6 +134,9 @@ export function createCountEntryQueue(storageKey: string, errorText: (error: unk
       // Free first, then answer: whoever continues on "queued" can start the next run at once.
       busy = false
       for (const id of [...waiters.keys()]) settle(id, (waiter) => waiter.resolve('queued'))
+      const resend = resendAfterRun
+      resendAfterRun = null
+      if (resend) void flush(resend)
     }
   }
 
@@ -144,6 +149,12 @@ export function createCountEntryQueue(storageKey: string, errorText: (error: unk
     return running ?? Promise.resolve()
   }
 
+  /** The network is back: send now, or right after the send that is still running. */
+  const reconnected = (send: CountEntrySend) => {
+    if (busy) resendAfterRun = send
+    else void flush(send)
+  }
+
   return {
     getSnapshot: () => state,
     subscribe: (listener: () => void) => {
@@ -153,6 +164,7 @@ export function createCountEntryQueue(storageKey: string, errorText: (error: unk
       }
     },
     flush,
+    reconnected,
     discard: remove,
     submit: (draft: CountEntryDraft, send: CountEntrySend): Promise<SubmitOutcome> => {
       const item: QueuedCountEntry = { ...draft, id: crypto.randomUUID(), capturedAt: new Date().toISOString() }

@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "hr.employee.productivity.set",
+      "owningHook": "useSetEmployeeProductivity",
+      "sourceFile": "api/employees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the history (baseline record, role on the date) and today's share; the client cannot predict them."
+    },
+    {
       "operationId": "inventory.item.previewBulkPrice",
       "owningHook": "usePreviewGuardedPriceChanges",
       "sourceFile": "api/inventory-price-operations.ts",
@@ -343,6 +350,12 @@
       "serverConfirmedReason": "Consent events are an append-only legal record with server-assigned sequence and revision; the effective status is computed by the server."
     },
     {
+      "operationId": "customer.consent.record-grants",
+      "owningHook": "useRecordConsentGrants",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
+    },
+    {
       "operationId": "vehicle.party.add",
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",
@@ -453,6 +466,12 @@
       "serverConfirmedReason": "Purchase patches change price, tax treatment and cost basis, which the server recalculates and validates against the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.reverse",
+      "owningHook": "useReverseVehiclePurchase",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",
@@ -548,6 +567,13 @@
       "sourceFile": "api/invoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
+    },
+    {
+      "operationId": "workshop.order.supplementary-billing",
+      "owningHook": "useStartSupplementaryBilling",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
     },
     {
       "operationId": "invoice.discount.update",
@@ -849,6 +875,13 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.completeManually",
+      "owningHook": "useCompleteAgentProposal",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server claims the pending manual-only proposal, records person and time and writes the audit entry; a decided or expired proposal is refused."
+    },
+    {
       "operationId": "agentProposal.batchApply",
       "owningHook": "useBatchApplyAgentProposals",
       "sourceFile": "api/agent-proposals.ts",
@@ -896,6 +929,20 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
+    },
+    {
+      "operationId": "tyreOutbound.assign",
+      "owningHook": "useAssignTyreOutboundSet",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
+    },
+    {
+      "operationId": "tyreStorage.swapSets",
+      "owningHook": "useSwapTyreSets",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The swap checks permissions, tenant, site and set status on the server and books check-out and storage in one transaction."
     },
     {
       "operationId": "tyreStorage.previewSwapReminders",
@@ -1295,6 +1342,20 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Acknowledging a manager leave notice persists read state on the server for the authorized manager; the notice disappears only after the server confirms it."
+    },
+    {
+      "operationId": "workshop.estimate.resolveExtraWork",
+      "owningHook": "useResolveWorkshopExtraWork",
+      "sourceFile": "api/workshop-extra-work.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-claim.delete",
+      "owningHook": "useDeleteWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     }
   ]
 }

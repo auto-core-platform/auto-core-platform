@@ -65,6 +65,12 @@ export class ImportJobListItemDto {
 
   @ApiPropertyOptional()
   apply_failure_code?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Partially undone imports only: records the last undo run left in place.',
+  })
+  undo_open?: number;
 }
 
 export class ImportJobListMetaDto {

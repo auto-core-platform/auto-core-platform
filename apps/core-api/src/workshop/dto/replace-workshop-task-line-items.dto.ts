@@ -1,4 +1,8 @@
-import { CostBearer, WorkshopLineItemType } from '@prisma/client';
+import {
+  CostBearer,
+  LaborStandardTimeSource,
+  WorkshopLineItemType,
+} from '@prisma/client';
 import {
   IsArray,
   IsEnum,
@@ -103,6 +107,24 @@ export class ReplaceWorkshopTaskLineItemDto {
   @MaxLineItemHours()
   @Type(() => Number)
   standardAw?: number;
+
+  @ApiPropertyOptional({
+    enum: LaborStandardTimeSource,
+    description:
+      'Where the time of a new LABOR line comes from; kept unchanged on existing lines.',
+  })
+  @IsOptional()
+  @IsEnum(LaborStandardTimeSource)
+  standardTimeSource?: LaborStandardTimeSource;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'With source CHOSEN: the chosen fitment; omit for the general time.',
+  })
+  @IsOptional()
+  @IsUUID()
+  standardTimeFitmentId?: string;
 
   @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()

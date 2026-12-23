@@ -15,8 +15,16 @@ describe('boardInvoiceState (AUT-3738)', () => {
     ['a paid invoice', ['PAID', 'CANCELLED'], 'PAID'],
     ['a paid and an issued split invoice', ['PAID', 'ISSUED'], 'OPEN'],
     ['a paid and a draft split invoice', ['PAID', 'DRAFT'], 'DRAFT'],
+    ['only a fully credited invoice', ['CREDITED'], 'NONE'],
+    ['a credited invoice and a paid new one', ['CREDITED', 'PAID'], 'PAID'],
+    ['a credited invoice and a new draft', ['CREDITED', 'DRAFT'], 'DRAFT'],
   ] as const)('reads %s', (_name, statuses, expected) => {
-    const invoices = statuses.map((status: InvoiceStatus) => ({ status }));
+    // A fully credited invoice keeps the status ISSUED (AUT-4049).
+    const invoices = statuses.map((status: InvoiceStatus | 'CREDITED') =>
+      status === 'CREDITED'
+        ? { status: InvoiceStatus.ISSUED, fully_credited_at: new Date() }
+        : { status, fully_credited_at: null },
+    );
     expect(boardInvoiceState(invoices)).toBe(expected);
   });
 });

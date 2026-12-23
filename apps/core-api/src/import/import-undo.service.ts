@@ -30,6 +30,7 @@ import {
   importJobNotFound,
   importJobNotUndoable,
   importJobPurged,
+  importJobUndoFailed,
 } from './import-job.errors.js';
 import {
   serializeImportJob,
@@ -45,6 +46,7 @@ import {
   hasStagedImportJobRows,
   hasUndoableRows,
   resolveImportUndoBaseline,
+  writtenRowsFilter,
 } from './import-undo.helpers.js';
 import { UNDO_BLOCKED_REASONS } from './import-undo.types.js';
 import {
@@ -52,6 +54,7 @@ import {
   UNDO_RELEASED_LEASE_UNTIL,
   createUndoWorkerState,
   isUndoClaimStale,
+  isFailedUndoRun,
   isUndoLeaseHeld,
   nextUndoLeaseUntil,
   readUndoOutcome,
@@ -66,13 +69,14 @@ import { resolveImportWorkerTargetBaseUrl } from './import-worker-target.js';
 import {
   SUPPLIER_PRICE_LIST_ENTITY_TYPE,
   noUndoableRowsReason,
-  planUndoPriceEntries,
   planUndoRows,
   undoRowKey,
   type UndoPlanParams,
   type UndoPricePlanItem,
   type UndoRowPlanItem,
 } from './import-undo-plan.js';
+import { planUndoPriceEntries } from './import-undo-price-plan.js';
+import { restoreVendorArticles } from './import-undo-vendor-articles.js';
 import {
   deleteCreatedEntity,
   restoreUpdatedEntity,
@@ -99,10 +103,14 @@ type UndoRunContext = UndoProgress & {
   tenantId: string;
   jobId: string;
   entityType: string;
+  /** Supplier of a price-list job. */
+  vendorId: string | undefined;
   actor: UndoActor;
   leaseToken: string;
   appliedAt: Date;
   appliedRowsCount: number;
+  /** Leaves out rows an aborted apply never wrote. */
+  rowFilter: Prisma.ImportJobRowWhereInput;
   totalRows: number;
   claimSeq: number;
   recoverySeq: number;
@@ -188,6 +196,9 @@ export class ImportUndoService {
     const current = await this.prisma.importJob.findFirst({
       where: { tenant_id: tenantId, id: jobId },
     });
+    if (current && isFailedUndoRun(job, current)) {
+      throw importJobUndoFailed();
+    }
     return {
       httpStatus: current?.status === ImportJobStatus.UNDOING ? 202 : 200,
       job: this.serialize(current ?? job),
@@ -368,6 +379,7 @@ export class ImportUndoService {
         import_job_id: job.id,
         action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
         undone_at: null,
+        ...writtenRowsFilter(job),
       },
     });
   }
@@ -498,6 +510,7 @@ export class ImportUndoService {
       tenantId,
       jobId,
       entityType: job.entity_type,
+      vendorId: (options as { vendor_id?: string }).vendor_id,
       actor: {
         userId: worker.actor_user_id,
         email: worker.actor_email,
@@ -508,6 +521,7 @@ export class ImportUndoService {
       appliedRowsCount: getAppliedRowsCount(
         job.totals_json as ImportJobTotals | null,
       ),
+      rowFilter: writtenRowsFilter(job),
       totalRows: worker.total_rows,
       claimSeq: job.worker_claim_seq,
       recoverySeq: job.worker_recovery_seq,
@@ -603,6 +617,7 @@ export class ImportUndoService {
   private planParams(ctx: UndoRunContext): UndoPlanParams {
     return {
       tenantId: ctx.tenantId,
+      jobId: ctx.jobId,
       entityType: ctx.entityType,
       appliedAt: ctx.appliedAt,
       confirmedEntityIds: ctx.confirmedEntityIds,
@@ -617,6 +632,7 @@ export class ImportUndoService {
         action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
         undone_at: null,
         row_no: { gt: Number.parseInt(ctx.cursor, 10) || 0 },
+        ...ctx.rowFilter,
       },
       orderBy: { row_no: 'asc' },
       take: readImportUndoBatchSize(),
@@ -868,11 +884,8 @@ export class ImportUndoService {
       this.planParams(ctx),
       histories,
     );
-    const restored = await this.applyPricePlan(tx, ctx, plan);
-    const next = this.nextProgress(ctx, histories.length, cursor, {
-      deleted: 0,
-      restored,
-    });
+    const delta = await this.applyPricePlan(tx, ctx, plan);
+    const next = this.nextProgress(ctx, histories.length, cursor, delta);
     await this.persistUndoProgressInTx(tx, ctx, options, next);
     return next;
   }
@@ -951,29 +964,75 @@ export class ImportUndoService {
     tx: Prisma.TransactionClient,
     ctx: UndoRunContext,
     plan: UndoPricePlanItem[],
-  ): Promise<number> {
-    let restored = 0;
+  ): Promise<{ deleted: number; restored: number }> {
+    const delta = { deleted: 0, restored: 0 };
+    const undone: string[] = [];
     for (const item of plan) {
       if (!item.action) {
         this.blockEntity(ctx, item.key, item.reason);
         continue;
       }
-      await this.restorePriceEntry(tx, ctx, item.history);
+      // Before a removal, so a mapping re-pointed to the new article moves back first.
+      await restoreVendorArticles(tx, ctx, item);
+      if (item.action === 'delete') {
+        await this.deletePriceListArticle(tx, ctx, item);
+        delta.deleted++;
+      } else {
+        await this.restorePriceEntry(tx, ctx, item);
+        delta.restored++;
+      }
+      undone.push(item.key);
       delete ctx.blockedReasons[item.key];
-      restored++;
     }
-    return restored;
+    if (undone.length > 0) {
+      await tx.importJobRow.updateMany({
+        where: {
+          tenant_id: ctx.tenantId,
+          import_job_id: ctx.jobId,
+          entity_id: { in: undone },
+        },
+        data: { undone_at: new Date() },
+      });
+    }
+    return delta;
+  }
+
+  private async deletePriceListArticle(
+    tx: Prisma.TransactionClient,
+    ctx: UndoRunContext,
+    item: UndoPricePlanItem,
+  ): Promise<void> {
+    await deleteCreatedEntity(
+      tx,
+      ctx.tenantId,
+      'CATALOG_ITEM',
+      item.key,
+      ctx.jobId,
+    );
+    await this.audit.writeEntityAudit(
+      tx,
+      ctx.tenantId,
+      ctx.actor.userId,
+      ctx.jobId,
+      'CATALOG_ITEM',
+      item.key,
+      AuditLogAction.DELETE,
+      item.entity,
+      null,
+    );
   }
 
   private async restorePriceEntry(
     tx: Prisma.TransactionClient,
     ctx: UndoRunContext,
-    history: CatalogPriceHistory,
+    item: UndoPricePlanItem,
   ): Promise<void> {
+    const { history } = item;
     await tx.catalogItem.updateMany({
       where: { tenant_id: ctx.tenantId, id: history.catalog_item_id },
       data: {
-        cost_price: history.old_cost as Prisma.Decimal,
+        // Null means the article had no cost price before the import.
+        cost_price: history.old_cost,
         ...(history.old_retail != null
           ? { retail_price: history.old_retail }
           : {}),
@@ -987,11 +1046,14 @@ export class ImportUndoService {
       'CATALOG_ITEM',
       history.catalog_item_id,
       AuditLogAction.UPDATE,
-      { cost_price: history.new_cost, retail_price: history.new_retail },
+      item.entity,
       { cost_price: history.old_cost, retail_price: history.old_retail },
     );
     await tx.catalogPriceHistory.deleteMany({
-      where: { tenant_id: ctx.tenantId, id: history.id },
+      where: {
+        tenant_id: ctx.tenantId,
+        id: { in: item.histories.map((entry) => entry.id) },
+      },
     });
   }
 

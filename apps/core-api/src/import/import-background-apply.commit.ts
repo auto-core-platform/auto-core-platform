@@ -9,6 +9,7 @@ import {
   tallyImportApplyTotalsFromRows,
 } from './import-apply-persisted-totals.js';
 import { isBackgroundApplyOutcomeComplete } from './import-background-apply.totals.js';
+import { priceLossTotals } from './import-totals.util.js';
 const APPLY_TOTAL_KEYS = [
   'rows',
   'create',
@@ -21,7 +22,7 @@ function mergeMonotonicApplyTotals(
   storedTotals: ImportJobTotals,
   nextTotals: ImportJobTotals,
 ): ImportJobTotals {
-  const merged = { ...nextTotals };
+  const merged = { ...priceLossTotals(storedTotals), ...nextTotals };
   for (const key of APPLY_TOTAL_KEYS) {
     merged[key] = Math.max(storedTotals[key] ?? 0, nextTotals[key] ?? 0);
   }
@@ -140,18 +141,17 @@ export async function commitBackgroundApplySpanInTransaction(
   const finished = sequenceFinished && !retryStillPending;
   const totalsForPersist = finished
     ? await (async () => {
-        const { expectedRows, flaggedJumps } =
-          await readImportJobExpectedRowCount(
-            tx,
-            params.tenantId,
-            params.jobId,
-          );
+        const { expectedRows, carried } = await readImportJobExpectedRowCount(
+          tx,
+          params.tenantId,
+          params.jobId,
+        );
         const tallied = await tallyImportApplyTotalsFromRows(
           tx,
           params.tenantId,
           params.jobId,
           expectedRows,
-          flaggedJumps,
+          carried,
         );
         return storedTotals.custom_field_counts
           ? {

@@ -628,7 +628,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await summaryCall
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
-    await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+    await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
     await attach(page, testInfo, 'legacy-open-items-customer-badge-none-de-1280')
   })
 
@@ -706,13 +706,15 @@ test.describe('Legacy open items (AUT-630)', () => {
         status: 200,
         json: { customer_id: CUSTOMER_ID, has_overdue: true },
       })
-      const hint = page.getByTestId('legacy-overdue-flag')
-      await expect(hint).toHaveText(deCustomers.detail.legacyOverdueFlag)
+      const hint = page.getByTestId('overdue-invoices-hint')
+      // One hint for legacy items and ACP invoices together (AUT-2823).
+      await expect(hint).toHaveCount(1)
+      await expect(hint).toHaveText(deCustomers.detail.overdueInvoicesHint)
       await expect(hint).not.toContainText(/\d/)
       await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
       expect(summaryCalls).toHaveLength(0)
       expect(errors).toEqual([])
-      await attach(page, testInfo, `legacy-overdue-flag-sales-de-${viewport.width}`)
+      await attach(page, testInfo, `overdue-invoices-hint-sales-customer-de-${viewport.width}`)
     })
   }
 
@@ -723,9 +725,9 @@ test.describe('Legacy open items (AUT-630)', () => {
     test(`AUT-1362: SALES sees no hint when ${noHint.name}`, async ({ page }, testInfo) => {
       const { errors } = await openCustomerAsSales(page, noHint.flag)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      await expect(page.getByTestId('legacy-overdue-flag')).toHaveCount(0)
+      await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
       expect(errors).toEqual([])
-      await attach(page, testInfo, `legacy-overdue-flag-sales-${noHint.shot}-de-1280`)
+      await attach(page, testInfo, `overdue-invoices-hint-sales-customer-${noHint.shot}-de-1280`)
     })
   }
 })
