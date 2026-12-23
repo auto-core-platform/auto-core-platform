@@ -52,7 +52,7 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
     expect(dayTexts()).toEqual([
       expect.stringMatching(/^04\.08\.2026UnvollständigKommen –Gehen –Arbeitszeit 2:00Pause 0:30$/),
       expect.stringMatching(/^05\.08\.2026Unvollständig.*Arbeitszeit 5:00/),
-      expect.stringMatching(/^03\.08\.2026Vollständig.*Arbeitszeit 8:00/),
+      expect.stringMatching(/^03\.08\.2026Kommen.*Arbeitszeit 8:00/),
     ])
     // 2:00 + 5:00 + 8:00 and 3 × 0:30 are the sums of the employee's row.
     const row = screen.getByRole('button', { name: 'Anna Leiter' }).closest('tr') as HTMLElement
@@ -89,6 +89,13 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
     expect(dayTexts()).toEqual([expect.stringContaining('Kommen 07:20Gehen 17:00Arbeitszeit 8:00Pause 0:30Arzt 1:00')])
   })
 
+  it('WHEN a shift is still running today THEN the day shows no status', () => {
+    api.events.mockReturnValue([{ id: 'e1', employeeId: 'anna', type: 'CLOCK_IN', occurredAt: '2026-09-15T06:00:00Z', voided: false }])
+    api.totals.mockReturnValue([total('2026-09-15', 120)])
+    renderSection(vi.fn(), '/hr/clock?view=month&details=anna')
+    expect(dayTexts()).toEqual([expect.stringMatching(/^15\.09\.2026Kommen 08:00Gehen –/)])
+  })
+
   it('WHEN an employee has no days THEN the expanded row says so', () => {
     renderSection()
     fireEvent.click(screen.getByRole('button', { name: 'Bernd Mechaniker' }))
@@ -99,6 +106,7 @@ describe('MonthAttendanceSection days (AUT-3017)', () => {
     await changeUiLanguage('en')
     renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&details=anna')
     expect(screen.getByRole('list', { name: 'Days of Anna Leiter' })).toBeInTheDocument()
-    expect(dayTexts()[2]).toContain('CompleteIn –Out –')
+    expect(dayTexts()[1]).toContain('IncompleteIn –Out –')
+    expect(dayTexts()[2]).toContain('2026In –Out –')
   })
 })

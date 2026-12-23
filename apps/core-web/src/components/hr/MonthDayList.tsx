@@ -23,9 +23,7 @@ function DayButton({ day, showDoctor, onOpen }: { day: MonthDay; showDoctor: boo
     <Button type='button' variant='ghost' className='h-auto min-h-11 w-full flex-col items-start gap-1 whitespace-normal px-3 py-2 text-left' data-testid='month-day' onClick={onOpen}>
       <span className='flex w-full flex-wrap items-center justify-between gap-2'>
         <span className='font-medium'>{formatDate(day.day)}</span>
-        <Badge variant={day.incomplete ? 'destructive' : 'secondary'}>
-          {day.incomplete ? t('clock.month.csv.incomplete') : t('clock.month.days.complete')}
-        </Badge>
+        {day.incomplete ? <Badge variant='destructive'>{t('clock.month.csv.incomplete')}</Badge> : null}
       </span>
       <span className='flex flex-wrap gap-x-3 text-sm font-normal text-muted-foreground'>
         {values.map(([label, value]) => (

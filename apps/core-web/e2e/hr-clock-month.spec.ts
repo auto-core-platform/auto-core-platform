@@ -221,7 +221,7 @@ test.describe('Zeiterfassung month days at 375px (AUT-3017)', () => {
     const days = region.getByTestId('month-day')
     await expect(days).toHaveCount(4)
     await expect(days.filter({ hasText: 'Unvollständig' })).toHaveCount(3)
-    await expect(days.last()).toContainText('Vollständig')
+    await expect(days.last()).not.toContainText('Unvollständig')
     await expectNoPageScroll(page)
     await testInfo.attach('hr-clock-month-days-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 

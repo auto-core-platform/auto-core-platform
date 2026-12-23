@@ -375,8 +375,7 @@
       },
       "days": {
         "label": "Days of {{name}}",
-        "empty": "No entries this month",
-        "complete": "Complete"
+        "empty": "No entries this month"
       },
       "unknownEmployee": "Former employee"
     },

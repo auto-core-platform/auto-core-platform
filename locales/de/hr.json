@@ -375,8 +375,7 @@
       },
       "days": {
         "label": "Tage von {{name}}",
-        "empty": "Keine Einträge in diesem Monat",
-        "complete": "Vollständig"
+        "empty": "Keine Einträge in diesem Monat"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
