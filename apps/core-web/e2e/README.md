@@ -164,7 +164,8 @@ A finding that is merged without a baseline update shows up again on every later
 
 **3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
 passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
-rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. Start with the top rows, and check
+rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
+workflow run fails and the issue stays as it is. Start with the top rows, and check
 "First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
 `GITHUB_TOKEN=$(gh auth token) node tools/flaky-report.mjs --state /tmp/flaky-report.json --max-runs 50`.
 

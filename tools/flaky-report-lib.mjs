@@ -17,34 +17,40 @@ const TITLE_LENGTH = 200
 const ERROR_LENGTH = 240
 /** With fewer runs in the period before, a share says too little for a trend. */
 const MIN_RUNS_FOR_TREND = 20
+/** The issue is updated only from at least this many runs, and closed only when this share of the period was checked. */
+const MIN_RUNS_TO_PUBLISH = 20
+const MIN_SHARE_TO_CLOSE = 0.9
+/** So many failed downloads are normal: archives that GitHub never delivers in full are tried every day. */
+const TOLERATED_FAILURES = 5
 
 const TIMESTAMP = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /
 const RUN_START = /^Running \d+ tests? using \d+ workers?/
 const COUNT = /^ {2}(\d+) (passed|failed|flaky|skipped|interrupted|did not run|errors?)\b/
+const PASSED_TEST = /^ +✓ +\d+ \[([\w-]+)\] › (\S+?):\d+:\d+ › (.+?)(?: \(retry #\d+\))? \([\d.]+m?s\)$/
 const LISTED_TEST = /^ {4}\[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
 const FAILURE_HEADER = /^ {2}\d+\) \[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
 
 /** Without the line number: it moves with every change of the spec. */
-const testKey = ([, project, file, title]) => JSON.stringify([project, file, title.replace(/ ─+$/, '').trim()])
+const testKey = ([, project, file, title]) => JSON.stringify([project, file, title.replace(/ ─+$/, '').trim().toWellFormed()])
 
-const newAttempt = () => ({ failed: [], flaky: [], errors: {}, finished: false, incomplete: false })
+const newAttempt = () => ({ passed: new Set(), failed: [], flaky: [], errors: {}, finished: false })
 
 /** Reads one line inside of a failure block: the first message, then the source line that Playwright marks with `>`. */
 function readErrorLine(errors, key, line) {
   const text = line.trim()
   if (!text) return
   if (!errors[key]) {
-    errors[key] = text.slice(0, ERROR_LENGTH)
+    // A cut can split an emoji; GitHub rejects half of one.
+    errors[key] = text.slice(0, ERROR_LENGTH).toWellFormed()
     return
   }
   const source = /^> *\d+ \| *(.+)$/.exec(text)?.[1]
-  if (source && !errors[key].includes(' ⟵ ')) errors[key] = `${errors[key].slice(0, ERROR_LENGTH / 2)} ⟵ ${source}`.slice(0, ERROR_LENGTH)
+  if (source && !errors[key].includes(' ⟵ ')) errors[key] = `${errors[key].slice(0, ERROR_LENGTH / 2)} ⟵ ${source}`.slice(0, ERROR_LENGTH).toWellFormed()
 }
 
 /** The count lines end a failure block and may start the list of the tests they count. Returns that list, if any. */
 function readCount(attempt, word) {
   attempt.finished = true
-  if (word === 'interrupted' || word === 'did not run') attempt.incomplete = true
   return word === 'failed' || word === 'flaky' ? attempt[word] : null
 }
 
@@ -54,6 +60,8 @@ function readRunLine(attempt, open, line) {
   if (header) return { key: testKey(header) }
   const count = COUNT.exec(line)
   if (count) return { list: readCount(attempt, count[2]) }
+  const passed = PASSED_TEST.exec(line)
+  if (passed) attempt.passed.add(testKey(passed))
   if (open.key) readErrorLine(attempt.errors, open.key, line)
   if (!open.list) return open
   const listed = LISTED_TEST.exec(line)
@@ -80,11 +88,11 @@ export function parseJobLog(log) {
 
 /**
  * Outcome per test for one shard, from all its Playwright runs on this commit: 'flaky' or 'failed' (never passed).
- * Every rerun covers at least the tests that failed before it, so a test that a complete rerun does not list passed there.
+ * Only the ✓ line of a test counts as a pass: a rerun can also skip it, or end before it with an error.
  */
 export function judgeShard(attempts) {
   const outcomes = {}
-  const passedAfter = (index, key) => attempts.slice(index + 1).some((rerun) => !rerun.incomplete && !rerun.failed.includes(key))
+  const passedAfter = (index, key) => attempts.slice(index + 1).some((rerun) => rerun.passed.has(key))
   attempts.forEach((attempt, index) => {
     const errorOf = (key) => outcomes[key]?.error || (attempt.errors[key] ?? '')
     for (const key of attempt.flaky) outcomes[key] = { outcome: 'flaky', error: errorOf(key) }
@@ -112,6 +120,7 @@ export function judgeRun(shards) {
 const share = (count, total) => (total === 0 ? 0 : count / total)
 const percent = (value) => `${value > 0 && value < 0.01 ? '<1' : Math.round(value * 100)} %`
 const day = (iso) => iso.slice(0, 10)
+const minute = (iso) => iso.slice(0, 16).replace('T', ' ')
 
 /** `to` is not part of the period. */
 function runsBetween(runs, from, to) {
@@ -120,13 +129,16 @@ function runsBetween(runs, from, to) {
 
 /**
  * `runs`: `{ id, at, kind, shards, tests }`. Runs without test data (`tests: null`) are not counted as evaluated.
+ * `listed`: all finished runs GitHub knows, `{ id, at }`, to tell how much of the period was checked.
  * Compares the last `days` days with the same number of days before.
  */
-export function rankFlakyTests(runs, { now, days }) {
+export function rankFlakyTests(runs, { now, days, listed }) {
   const evaluated = runs.filter((run) => run.tests).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const from = now - days * DAY_MS
   const current = runsBetween(evaluated, from, Infinity)
   const previous = runsBetween(evaluated, from - days * DAY_MS, from)
+  const checked = new Set(runs.map((run) => String(run.id)))
+  const listedNow = runsBetween(listed, from, Infinity)
   const tests = new Map()
   for (const run of evaluated) {
     for (const { key, outcome, error, shard } of run.tests) {
@@ -150,6 +162,10 @@ export function rankFlakyTests(runs, { now, days }) {
   return {
     ranking,
     current: current.length,
+    from: current.at(-1)?.at,
+    to: current[0]?.at,
+    listed: listedNow.length,
+    checked: listedNow.filter((run) => checked.has(String(run.id))).length,
     previous: previous.length,
     runsWithFlake: current.filter((run) => run.tests.some((test) => test.outcome === 'flaky')).length,
   }
@@ -161,6 +177,7 @@ export function rankFlakyTests(runs, { now, days }) {
  */
 export function inlineCode(text, maxLength) {
   const clean = stripVTControlCharacters(text)
+    .toWellFormed()
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ')
     .trim()
   const characters = [...clean]
@@ -195,18 +212,33 @@ function row(entry, report, repoUrl) {
   return `| ${cells.join(' | ')} |`
 }
 
+/**
+ * Why this result must not reach the issue, or null. A partial result would drop most tests from it, or close it.
+ * `downloads`: `{ tried, failed, stopped }` of this execution.
+ */
+export function findPublishBlocker(report, { tried, failed, stopped }) {
+  if (stopped) return 'GitHub refused further requests, so the downloads stopped early'
+  if (failed > TOLERATED_FAILURES && failed * 2 > tried) return `${failed} of ${tried} log downloads failed`
+  if (report.current < MIN_RUNS_TO_PUBLISH) return `only ${report.current} runs with UI tests were evaluated`
+  if (report.ranking.length === 0 && report.checked < report.listed * MIN_SHARE_TO_CLOSE) {
+    return `nothing is flaky so far, but only ${report.checked} of ${report.listed} runs were checked`
+  }
+  return null
+}
+
 /** The issue body and job summary. Drops rows from the end when it gets too long for an issue. */
-export function toReport(report, { now, days, historyDays, missing = 0, repoUrl }) {
-  const { ranking, current, runsWithFlake } = report
+export function toReport(report, { now, days, historyDays, repoUrl }) {
+  const { ranking, current, runsWithFlake, listed, checked } = report
+  const period = current > 0 ? ` from ${minute(report.from)} to ${minute(report.to)} UTC` : ''
   const head = [
     ISSUE_MARKER,
     '_Written by `.github/workflows/flaky-report.yaml`. Every run replaces this text, so put notes in a comment._',
-    `**${ranking.length} flaky tests** in the last ${days} days. ${runsWithFlake} of ${current} evaluated runs (merge queue and full UI runs) had at least one. ` +
-      `As of ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
+    `**${ranking.length} flaky tests** in ${current} runs with UI tests${period}. ${runsWithFlake} of these runs had at least one.`,
+    `Checked ${checked} of the ${listed} finished merge queue and full UI runs of the last ${days} days, as of ${minute(new Date(now).toISOString())} UTC.` +
+      (checked < listed ? ' The newest come first; the others follow on the next days, because the number of downloads per day is limited.' : ''),
     'Flaky: failed, then passed on a retry on the same commit. Tests that failed every time are only shown as "failed for good". ' +
-      `Trend: share of runs compared with the ${days} days before (${report.previous} runs). First seen: within the last ${historyDays} days. Example links: date and shard.`,
-    missing > 0 && `${missing} runs of the last ${days * 2} days are not evaluated yet: the number of log downloads per run is limited.`,
-  ].filter(Boolean)
+      `Trend: share of runs compared with the ${days} days before (${report.previous} evaluated runs). First seen: within the last ${historyDays} days. Example links: date and shard.`,
+  ]
   if (ranking.length === 0) return `${[...head, 'Nothing is flaky at the moment.'].join('\n\n')}\n`
 
   const foot = 'How to fix: `apps/core-web/e2e/README.md`, section "Flaky test guards".'
@@ -225,9 +257,31 @@ export function toReport(report, { now, days, historyDays, missing = 0, repoUrl 
 /** What to do with the one rolling issue. Only an issue this workflow wrote itself counts, whoever else copies the marker. */
 export function planIssue(issues, report) {
   const existing = issues
-    .filter((issue) => !issue.pull_request && issue.user?.login === 'github-actions[bot]' && issue.body?.startsWith(ISSUE_MARKER))
+    .filter((issue) => !issue.pull_request && issue.user?.login === 'github-actions[bot]' && issue.body?.includes(ISSUE_MARKER))
     .sort((a, b) => a.number - b.number)[0]
   const state = report.ranking.length > 0 ? 'open' : 'closed'
   if (existing) return existing.state === 'closed' && state === 'closed' ? { action: 'none' } : { action: 'update', number: existing.number, state }
   return { action: state === 'open' ? 'create' : 'none' }
+}
+
+const isTestResult = (test) => {
+  if (!['flaky', 'failed'].includes(test?.outcome) || typeof test.error !== 'string' || !/^\d+$/.test(test.shard)) return false
+  const key = JSON.parse(test.key)
+  return Array.isArray(key) && key.length === 3 && key.every((part) => typeof part === 'string')
+}
+const isRunResult = ([id, run]) =>
+  /^\d+$/.test(id) &&
+  Number.isInteger(run?.attempt) &&
+  typeof run.at === 'string' &&
+  !Number.isNaN(Date.parse(run.at)) &&
+  (run.tests === null || (Array.isArray(run.tests) && run.tests.every(isTestResult)))
+
+/** The stored results of earlier executions, or null when the text is anything else. */
+export function parseState(text) {
+  try {
+    const { runs } = JSON.parse(text)
+    return runs && !Array.isArray(runs) && Object.entries(runs).every(isRunResult) ? { runs } : null
+  } catch {
+    return null
+  }
 }

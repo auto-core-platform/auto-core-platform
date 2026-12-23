@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, it } from 'node:test'
-import { ISSUE_MARKER, inlineCode, judgeRun, parseJobLog, planIssue, rankFlakyTests, toReport } from './flaky-report-lib.mjs'
-import { createClient, evaluateNewRuns, listCandidates } from './flaky-report.mjs'
+import { ISSUE_MARKER, findPublishBlocker, inlineCode, judgeRun, parseJobLog, parseState, planIssue, rankFlakyTests, toReport } from './flaky-report-lib.mjs'
+import { createClient, evaluateNewRuns, listCandidates, restoreState } from './flaky-report.mjs'
 
 const list = (title, file = 'e2e/a.spec.ts') => `[chromium] › ${file}:12:3 › ${title}`
 const key = (title, file = 'e2e/a.spec.ts') => JSON.stringify(['chromium', file, title])
 const failure = (title, error) => ['', `  1) ${list(title)} ─────────`, '', `    ${error}`, '', '      80 |', '    > 81 |     expect(errors).toEqual([])', '         |                    ^', '']
 /** One Playwright run as the CI log shows it: timestamps, colours, web server noise. */
-function playwrightRun({ failed = [], flaky = [], passed = 5, notRun = 0 }) {
+function playwrightRun({ failed = [], flaky = [], passes = ['works'], passed = 5, notRun = 0 }) {
   const block = (names, word) => (names.length ? [`  \u001b[31m${names.length} ${word}\u001b[39m`, ...names.map((name) => `    ${list(name)} ───`)] : [])
   return [
     `Running ${failed.length + flaky.length + passed} tests using 4 workers`,
-    `  ✓  1 ${list('works')} (1.2s)`,
+    ...passes.map((name, index) => `  \u001b[32m✓\u001b[39m  ${index + 1} ${list(name)} (retry #1) (1.2s)`),
     '[WebServer] 1:48:31 PM [vite] http proxy error: /api/x',
     ...[...failed, ...flaky].flatMap((name) => failure(name, `Error: ${name} broke`)),
     ...block(failed, 'failed'),
@@ -33,15 +36,20 @@ describe('job logs', () => {
   })
 
   it('counts a test as flaky when a retry, the rerun of the script or a re-run of the job passed', () => {
-    assert.deepEqual(outcomes(log({ flaky: ['retry'], failed: ['rerun', 'broken'] }, { failed: ['broken'], passed: 1 })), {
+    assert.deepEqual(outcomes(log({ flaky: ['retry'], failed: ['rerun', 'broken'] }, { failed: ['broken'], passes: ['rerun'], passed: 1 })), {
       retry: 'flaky',
       rerun: 'flaky',
       broken: 'failed',
     })
-    assert.deepEqual(outcomes(log({ failed: ['x'] }, { failed: ['x'] }), log({})), { x: 'flaky' })
+    assert.deepEqual(outcomes(log({ failed: ['x'] }, { failed: ['x'] }), log({ passes: ['x'] })), { x: 'flaky' })
   })
 
-  it('does not take a rerun that broke off for a pass', () => {
+  it('does not take a rerun that broke off, skipped the test or ended with an error for a pass', () => {
+    const first = log({ failed: ['x'] })
+    const rerun = (...lines) => ['', 'Running 1 test using 1 worker', ...lines].join('\n')
+    assert.deepEqual(outcomes(first + rerun('  1 skipped')), { x: 'failed' })
+    assert.deepEqual(outcomes(first + rerun('  1 error was not a part of any test, see above for details')), { x: 'failed' })
+    assert.deepEqual(outcomes(first + rerun(`  ✓  1 ${list('x')} (950ms)`, '  1 passed (2.0s)')), { x: 'flaky' })
     assert.deepEqual(outcomes(log({ failed: ['x'] }, { passed: 1, notRun: 3 })), { x: 'failed' })
     assert.deepEqual(outcomes(`${log({ failed: ['x'] })}\nRunning 1 test using 1 worker\n`), { x: 'failed' })
   })
@@ -58,7 +66,7 @@ const run = (id, daysAgo, tests = []) => ({
   at: new Date(NOW - daysAgo * 86_400_000).toISOString(),
   tests: tests.map(([title, outcome, error = 'Error: x']) => ({ key: key(title), outcome, error, shard: '2' })),
 })
-const rank = (runs) => rankFlakyTests(runs, { now: NOW, days: 7 })
+const rank = (runs, listed = runs) => rankFlakyTests(runs, { now: NOW, days: 7, listed })
 const render = (report, extra) => toReport(report, { now: NOW, days: 7, historyDays: 30, repoUrl: 'https://github.com/o/r', ...extra })
 
 describe('ranking', () => {
@@ -85,6 +93,14 @@ describe('ranking', () => {
     assert.match(body, /`fresh` \| 1\/2 \(50 %\) \| new/)
   })
 
+  it('states the period and the runs it really covers', () => {
+    const listed = Array.from({ length: 10 }, (_, i) => run(i, i))
+    const body = render(rank([run(0, 0, [['x', 'flaky']]), run(1, 1), { ...run(2, 2), tests: null }], listed))
+    assert.match(body, /1 flaky tests\*\* in 2 runs with UI tests from 2026-12-22 12:00 to 2026-12-23 12:00 UTC\. 1 of these/)
+    assert.match(body, /Checked 3 of the 8 finished .* The newest come first/)
+    assert.doesNotMatch(render(rank([run(0, 0)])), /The newest come first/)
+  })
+
   it('stays below the size limit of an issue', () => {
     const many = Array.from({ length: 200 }, (_, i) => [`${i} ${'ü@|`'.repeat(100)}`, 'flaky', '|'.repeat(500)])
     const body = render(rank([run(1, 1, many)]))
@@ -98,6 +114,9 @@ describe('untrusted text', () => {
     assert.equal(inlineCode('a `b` | @team <img src=x>\n| c \\| d \u001b[31mred\u001b[39m \u202Eevil', 100), "`a 'b' \\| @\u200Bteam <img src=x> \\| c ⧵\\| d red evil`")
     assert.equal(inlineCode('x'.repeat(50), 10), `\`${'x'.repeat(9)}…\``)
     assert.equal(inlineCode(' \n', 10), '`(no text)`')
+    assert.ok(inlineCode('half \uD83D', 100).isWellFormed())
+    const cut = parseJobLog(['Running 1 test using 1 worker', ...failure('x', `${'e'.repeat(239)}😀`), '  1 failed', `    ${list('x')}`].join('\n'))
+    assert.ok(Object.values(cut[0].errors)[0].isWellFormed())
   })
 })
 
@@ -109,6 +128,7 @@ describe('issue', () => {
 
   it('updates its own issue in place and ignores copies of the marker', () => {
     const copy = { ...mine, number: 3, user: { login: 'someone' } }
+    assert.equal(planIssue([{ ...mine, body: `Note by a person\n${mine.body}` }], flaky).number, 7)
     assert.deepEqual(planIssue([copy, { ...mine, number: 9 }, mine], flaky), { action: 'update', number: 7, state: 'open' })
     assert.deepEqual(planIssue([copy], flaky), { action: 'create' })
   })
@@ -118,6 +138,81 @@ describe('issue', () => {
     assert.deepEqual(planIssue([{ ...mine, state: 'closed' }], clean), { action: 'none' })
     assert.deepEqual(planIssue([{ ...mine, state: 'closed' }], flaky), { action: 'update', number: 7, state: 'open' })
     assert.deepEqual(planIssue([], clean), { action: 'none' })
+  })
+})
+
+describe('partial results', () => {
+  const complete = { tried: 400, failed: 0, stopped: false }
+  const clean = (count, listed = count) => rank(Array.from({ length: count }, (_, i) => run(i, 1)), Array.from({ length: listed }, (_, i) => run(i, 1)))
+
+  it('do not reach the issue', () => {
+    assert.equal(findPublishBlocker(clean(100), complete), null)
+    assert.match(findPublishBlocker(clean(100), { ...complete, stopped: true }), /refused/)
+    assert.match(findPublishBlocker(clean(100), { ...complete, failed: 201 }), /201 of 400/)
+    assert.match(findPublishBlocker(clean(19), complete), /only 19 runs/)
+    // One archive that never arrives in full is no reason to stop for good.
+    assert.equal(findPublishBlocker(clean(100), { tried: 1, failed: 1, stopped: false }), null)
+  })
+
+  it('close the issue only when nearly the whole period was checked', () => {
+    assert.match(findPublishBlocker(clean(89, 100), complete), /only 89 of 100/)
+    assert.equal(findPublishBlocker(clean(90, 100), complete), null)
+    const flaky = rank(Array.from({ length: 30 }, (_, i) => run(i, 1, [['x', 'flaky']])), Array.from({ length: 100 }, (_, i) => run(i, 1)))
+    assert.equal(findPublishBlocker(flaky, complete), null)
+  })
+})
+
+/** A zip archive with one file, as GitHub sends it. */
+function zipOf(name, text) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'flaky-report-test-'))
+  try {
+    writeFileSync(path.join(directory, name), text)
+    execFileSync('python3', ['-I', '-m', 'zipfile', '-c', 'out.zip', name], { cwd: directory })
+    return readFileSync(path.join(directory, 'out.zip'))
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+describe('stored results', () => {
+  const stored = { 5: { attempt: 1, at: run(5, 1).at, tests: run(5, 1, [['x', 'flaky']]).tests }, 6: { attempt: 2, at: run(6, 1).at, tests: null } }
+  const text = JSON.stringify({ runs: stored })
+
+  it('are accepted only in the expected shape', () => {
+    assert.deepEqual(parseState(text), { runs: stored })
+    const broken = [undefined, '', '[]', '{"runs":[]}', '{"runs":{"x":{}}}', text.replace('"flaky"', '"good"'), text.replace('"attempt":1', '"attempt":"1"'), text.replace('"shard":"2"', '"shard":"](x)"')]
+    for (const value of broken) assert.equal(parseState(value), null, value)
+  })
+
+  /** GitHub with one artifact per run: run id -> archive, or a status for a refused download. */
+  const github = (runs, archives) => async (route) => {
+    if (route.startsWith('actions/workflows/')) {
+      assert.match(route, /flaky-report\.yaml\/runs\?branch=main&status=completed/)
+      return Response.json({ workflow_runs: runs })
+    }
+    const id = /\d+/.exec(route)[0]
+    if (!route.endsWith('/zip')) return Response.json({ artifacts: archives[id] === undefined ? [] : [{ id: Number(id), expired: false }] })
+    if (typeof archives[id] === 'number') throw Object.assign(new Error('refused'), { status: archives[id] })
+    return new Response(archives[id])
+  }
+  const own = (id, extra) => ({ id, head_branch: 'main', event: 'schedule', ...extra })
+  const good = zipOf('state.json', text)
+
+  it('come from the newest run on main', async () => {
+    assert.deepEqual(await restoreState(github([own(2), own(1)], { 2: good, 1: 'x' })), { state: { runs: stored }, note: null })
+    const foreign = [own(3, { event: 'pull_request' }), own(2, { head_branch: 'other' })]
+    assert.deepEqual((await restoreState(github(foreign, { 3: good, 2: good }))).state, { runs: {} })
+  })
+
+  it('fall back to an older run, then to nothing, and say so', async () => {
+    const damaged = await restoreState(github([own(4), own(3), own(2), own(1)], { 4: 'no zip', 3: zipOf('state.json', '{}'), 1: good }))
+    assert.deepEqual(damaged.state, { runs: stored })
+    assert.match(damaged.note, /those of run 1 were used/)
+    assert.match((await restoreState(github([], {}))).note, /started from nothing/)
+  })
+
+  it('are not replaced by nothing when GitHub refuses the download', async () => {
+    await assert.rejects(restoreState(github([own(1)], { 1: 403 })), /refused/)
   })
 })
 
@@ -134,10 +229,16 @@ describe('requests', () => {
     assert.deepEqual([Object.keys(state.runs), state.runs[2].tests, missing], [['1', '2'], null, 1])
   })
 
-  it('tries again another day after a rate limit', async () => {
+  it('keeps the issue when a rate limit stops the downloads after one clean run', async () => {
+    const archive = zipOf('4_Frontend UI Smoke (shard 1_6).txt', log({}))
+    const many = Array.from({ length: 400 }, (_, i) => ({ id: i + 1, attempt: 1, at: run(i, i / 1000).at }))
     const state = { runs: {} }
-    assert.equal((await evaluateNewRuns(failing(429), state, candidates, 9)).missing, 3)
-    assert.deepEqual(state.runs, {})
+    let requests = 0
+    const limited = async () => (requests++ === 0 ? new Response(archive) : failing(403)())
+    const downloads = await evaluateNewRuns(limited, state, many, 400)
+    const report = rank(Object.entries(state.runs).map(([id, entry]) => ({ id, ...entry })), many)
+    assert.deepEqual([report.current, downloads.stopped, downloads.missing], [1, true, 399])
+    assert.match(findPublishBlocker(report, { ...downloads, failed: downloads.problems.length }), /refused/)
   })
 
   it('downloads an archive again that GitHub cut off', async () => {
@@ -171,5 +272,10 @@ describe('.github/workflows/flaky-report.yaml', () => {
     assert.doesNotMatch(workflow, /^ {2}(pull_request|pull_request_target|merge_group|push|workflow_run):/m)
     assert.deepEqual(workflow.match(/^ +[\w-]+: write$/gm), ['      issues: write'])
     assert.doesNotMatch(workflow, /secrets\./)
+  })
+
+  it('keeps the results as an artifact also when the report fails', () => {
+    assert.match(workflow, /if: always\(\)\n +uses: actions\/upload-artifact@\S+ # \S+\n +with:\n +name: flaky-report-state\n/)
+    assert.doesNotMatch(workflow, /actions\/cache/)
   })
 })

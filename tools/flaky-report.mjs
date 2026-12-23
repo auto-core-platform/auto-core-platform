@@ -2,24 +2,30 @@
 /**
  * Ranks the flaky UI tests of the merge queue runs and full UI runs, see flaky-report-lib.mjs.
  *
- *   GITHUB_TOKEN=... node tools/flaky-report.mjs --state <file> [--max-runs 400] [--days 7] [--publish]
+ *   GITHUB_TOKEN=... node tools/flaky-report.mjs --state <file> [--restore] [--max-runs 400] [--days 7] [--publish]
  *
- * Without --publish it only reads, and prints the report. With it, it writes the job summary and the one rolling issue.
+ * Without --publish it only reads GitHub. With it, it also writes the one rolling issue, unless the result is only partial.
  *
  * One request downloads the logs of a whole run (about 4 MB), so a day costs about 250 requests; the workflow token has 1000 per
- * hour for the whole repository. The state file keeps the result of each run, so every run is downloaded only once.
+ * hour for the whole repository. The state file keeps the result of each run, so that it is not downloaded again. The workflow
+ * uploads it as an artifact, and --restore reads it from there. The Actions cache is no place for it: this repository fills it
+ * within an hour.
  */
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { ISSUE_LABEL, ISSUE_TITLE, judgeRun, planIssue, rankFlakyTests, toReport } from './flaky-report-lib.mjs'
+import { ISSUE_LABEL, ISSUE_TITLE, findPublishBlocker, judgeRun, parseState, planIssue, rankFlakyTests, toReport } from './flaky-report-lib.mjs'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const HISTORY_DAYS = 30
 const PARALLEL_DOWNLOADS = 6
+const WORKFLOW = 'flaky-report.yaml'
+const STATE_BRANCH = 'main'
+const STATE_ARTIFACT = 'flaky-report-state'
+const STATE_FILE = /^state\.json$/
 // Only the whole log of a job, at the top level of the archive: "4_Frontend UI Smoke (shard 3_6).txt".
 const SHARD_LOG = /^\d+_(?:Frontend UI Smoke|UI Full Regression) \(shard (\d+)_\d+\)\.txt$/
 
@@ -63,28 +69,29 @@ export async function listCandidates(request, { now, days }) {
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
-/** Shard number -> its log, from the zip archive GitHub returns for a run. */
-export function readShardLogs(archive) {
+/** The files at the top level of a zip archive whose name matches. */
+function readArchive(archive, pattern) {
   const directory = mkdtempSync(path.join(tmpdir(), 'flaky-report-'))
-  const file = path.join(directory, 'logs.zip')
+  const file = path.join(directory, 'archive.zip')
   const unzip = (...args) => execFileSync('unzip', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: 'pipe' })
   try {
     writeFileSync(file, archive)
-    const names = unzip('-Z1', file).split('\n').filter((name) => SHARD_LOG.test(name))
-    return names.map((name) => ({ shard: SHARD_LOG.exec(name)[1], log: unzip('-p', file, name) }))
+    const names = unzip('-Z1', file).split('\n').filter((name) => pattern.test(name))
+    return names.map((name) => ({ name, text: unzip('-p', file, name) }))
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
 }
 
-/** GitHub builds the archive while sending it and sometimes ends it too early, with status 200. unzip then rejects it. */
-async function downloadShardLogs(request, route, triesLeft = 2) {
+/** GitHub builds log archives while sending them and sometimes ends one too early, with status 200. unzip then rejects it. */
+async function downloadArchive(request, route, pattern, triesLeft = 2) {
   const response = await request(route)
   try {
-    return readShardLogs(Buffer.from(await response.arrayBuffer()))
+    return readArchive(Buffer.from(await response.arrayBuffer()), pattern)
   } catch (error) {
-    if (triesLeft === 0) throw error
-    return downloadShardLogs(request, route, triesLeft - 1)
+    // A new error, because `status` of this one is the exit code of unzip and not an HTTP status.
+    if (triesLeft === 0) throw new Error(`no complete archive: ${error.message.split('\n')[0]}`)
+    return downloadArchive(request, route, pattern, triesLeft - 1)
   }
 }
 
@@ -92,43 +99,81 @@ async function downloadShardLogs(request, route, triesLeft = 2) {
 export async function evaluateRun(request, { id, attempt }) {
   const shards = {}
   for (let number = 1; number <= attempt; number += 1) {
-    for (const { shard, log } of await downloadShardLogs(request, `actions/runs/${id}/attempts/${number}/logs`)) (shards[shard] ??= []).push(log)
+    for (const { name, text } of await downloadArchive(request, `actions/runs/${id}/attempts/${number}/logs`, SHARD_LOG)) {
+      const shard = SHARD_LOG.exec(name)[1]
+      ;(shards[shard] ??= []).push(text)
+    }
   }
   return judgeRun(shards)
 }
 
-function readState(file) {
+async function readStateArtifact(request, runId) {
+  const { artifacts } = await (await request(`actions/runs/${runId}/artifacts?name=${STATE_ARTIFACT}`)).json()
+  const newest = artifacts.filter((artifact) => !artifact.expired).sort((a, b) => b.id - a.id)[0]
+  if (!newest) return null
   try {
-    return JSON.parse(readFileSync(file, 'utf8'))
-  } catch {
-    return { runs: {} }
+    const [file] = await downloadArchive(request, `actions/artifacts/${newest.id}/zip`, STATE_FILE)
+    return parseState(file?.text)
+  } catch (error) {
+    // A refused request is no damaged artifact: starting empty would replace a good history.
+    if (error.status && ![404, 410].includes(error.status)) throw error
+    return null
   }
+}
+
+/**
+ * The results of the newest execution of this workflow on main that has them. `note` says so when an artifact was unusable.
+ * Only main, because runs on other branches can come from changed code.
+ */
+export async function restoreState(request) {
+  const response = await request(`actions/workflows/${WORKFLOW}/runs?branch=${STATE_BRANCH}&status=completed&per_page=10`)
+  const { workflow_runs: runs } = await response.json()
+  const own = runs.filter((run) => run.head_branch === STATE_BRANCH && ['schedule', 'workflow_dispatch'].includes(run.event))
+  for (const run of own) {
+    const state = await readStateArtifact(request, run.id)
+    if (!state) continue
+    const note = run === own[0] ? null : `The last execution left no usable results, so those of run ${Number(run.id)} were used.`
+    return { state, note }
+  }
+  return { state: { runs: {} }, note: 'No usable results of earlier executions were found, so this one started from nothing.' }
+}
+
+function readState(file) {
+  if (!existsSync(file)) return { runs: {} }
+  const state = parseState(readFileSync(file, 'utf8'))
+  if (!state) throw new Error(`${file} is not a state file of this script.`)
+  return state
 }
 
 /** Adds the results of the newest runs that are not in the state yet. Stops early when GitHub limits the requests. */
 export async function evaluateNewRuns(request, state, candidates, maxRuns) {
   const open = candidates.filter((run) => state.runs[run.id]?.attempt !== run.attempt)
   const queue = open.slice(0, maxRuns)
+  const tried = queue.length
   const problems = []
+  let stopped = false
   async function worker() {
     for (let run = queue.shift(); run; run = queue.shift()) {
       try {
         const result = await evaluateRun(request, run)
         state.runs[run.id] = { attempt: run.attempt, at: run.at, shards: result?.shards ?? 0, tests: result?.tests ?? null }
       } catch (error) {
-        problems.push(`run ${run.id}: ${error.message.split('\n')[0]}`)
+        problems.push(`run ${run.id}: ${error.message}`)
         // Logs that are gone stay gone; everything else is tried again on the next day.
         if ([404, 410].includes(error.status)) state.runs[run.id] = { attempt: run.attempt, at: run.at, shards: 0, tests: null }
-        if ([403, 429].includes(error.status)) queue.length = 0
+        if ([403, 429].includes(error.status)) {
+          stopped = true
+          queue.length = 0
+        }
       }
     }
   }
   await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, worker))
-  return { problems, missing: open.filter((run) => state.runs[run.id]?.attempt !== run.attempt).length }
+  return { tried, problems, stopped, missing: open.filter((run) => state.runs[run.id]?.attempt !== run.attempt).length }
 }
 
 async function publishIssue(request, report, body) {
-  const issues = await (await request(`issues?labels=${ISSUE_LABEL}&state=all&per_page=100`)).json()
+  const issues = await (await request(`issues?labels=${ISSUE_LABEL}&creator=github-actions%5Bbot%5D&state=all&per_page=100`)).json()
   const plan = planIssue(issues, report)
   if (plan.action === 'update') {
     await request(`issues/${plan.number}`, { method: 'PATCH', body: { title: ISSUE_TITLE, body, state: plan.state } })
@@ -149,6 +194,7 @@ async function main() {
       state: { type: 'string' },
       days: { type: 'string', default: '7' },
       'max-runs': { type: 'string', default: '400' },
+      restore: { type: 'boolean', default: false },
       publish: { type: 'boolean', default: false },
     },
   })
@@ -157,20 +203,23 @@ async function main() {
   const now = Date.now()
   const days = Number(values.days)
 
-  const state = values.state ? readState(values.state) : { runs: {} }
-  const candidates = await listCandidates(request, { now, days: days * 2 })
-  const { problems, missing } = await evaluateNewRuns(request, state, candidates, Number(values['max-runs']))
+  const { state, note } = values.restore ? await restoreState(request) : { state: values.state ? readState(values.state) : { runs: {} } }
+  const known = Object.keys(state.runs).length
+  const listed = await listCandidates(request, { now, days: days * 2 })
+  const downloads = await evaluateNewRuns(request, state, listed, Number(values['max-runs']))
   for (const [id, run] of Object.entries(state.runs)) if (Date.parse(run.at) < now - HISTORY_DAYS * DAY_MS) delete state.runs[id]
   if (values.state) writeFileSync(values.state, JSON.stringify(state))
-  console.error(`${candidates.length} runs found, ${missing} not evaluated yet, ${problems.length} problems`)
-  for (const problem of problems.slice(0, 20)) console.error(problem)
+  console.error(`${known} runs known, ${listed.length} listed, ${downloads.missing} not evaluated yet, ${downloads.problems.length} problems`)
+  for (const problem of downloads.problems.slice(0, 20)) console.error(problem)
 
-  const report = rankFlakyTests(Object.entries(state.runs).map(([id, run]) => ({ id, ...run })), { now, days })
-  // An empty result would close the issue although nothing was checked.
-  if (report.current === 0) throw new Error('No run could be evaluated, the issue stays as it is.')
-  const body = toReport(report, { now, days, historyDays: HISTORY_DAYS, missing, repoUrl: `https://github.com/${repo}` })
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, body)
-  else console.log(body)
+  const report = rankFlakyTests(Object.entries(state.runs).map(([id, run]) => ({ id, ...run })), { now, days, listed })
+  const body = toReport(report, { now, days, historyDays: HISTORY_DAYS, repoUrl: `https://github.com/${repo}` })
+  const blocker = findPublishBlocker(report, { ...downloads, failed: downloads.problems.length })
+  const summary = [note, blocker && `**Partial result, the issue stays as it is:** ${blocker}.`, body].filter(Boolean).join('\n\n')
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
+  else console.log(summary)
+  // Red, so that somebody notices when the issue is no longer updated.
+  if (blocker) throw new Error(`Partial result: ${blocker}.`)
   if (values.publish) await publishIssue(request, report, body)
 }
 

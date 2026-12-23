@@ -38,19 +38,24 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Restore the results of earlier runs
-        # Without them the script downloads the logs again, the newest runs first.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .flaky-report/state.json
-          key: flaky-report-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: flaky-report-v1-
-
       - name: Rank flaky tests
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          STATE_FILE: ${{ runner.temp }}/flaky-report/state.json
           # Only main writes the issue; a manual run on another branch fills only the job summary.
           PUBLISH: ${{ github.ref == 'refs/heads/main' && '--publish' || '' }}
         run: |
-          mkdir -p .flaky-report
-          node tools/flaky-report.mjs --state .flaky-report/state.json $PUBLISH
+          mkdir -p "$(dirname "$STATE_FILE")"
+          node tools/flaky-report.mjs --restore --state "$STATE_FILE" $PUBLISH
+
+      - name: Keep the results for the next run
+        # Also after a failure: the downloads are done, and the next run must not repeat them. --restore reads this artifact.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flaky-report-state
+          path: ${{ runner.temp }}/flaky-report/state.json
+          retention-days: 30
+          if-no-files-found: warn
+          # A re-run of the job writes it again.
+          overwrite: true
