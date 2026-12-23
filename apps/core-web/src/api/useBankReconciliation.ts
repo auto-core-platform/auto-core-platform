@@ -5,6 +5,7 @@ import { getErrorMessageFromResponse, getHttpErrorStatus, throwHttpError } from 
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables-refresh'
 import { throwApiResponseError } from './api-error'
 import type { components } from './generated/openapi'
 
@@ -427,6 +428,7 @@ export function useConfirmBankTransaction() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (data, variables) => {
+      refreshReceivables(queryClient)
       if (Number(data.unallocatedAmount) > 0) {
         await Promise.all([
           refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
@@ -531,6 +533,7 @@ export function useUndoBankTransaction() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
+      refreshReceivables(queryClient)
       await Promise.all([
         refreshBankTransactions(queryClient, scopeDigest, 'UNMATCHED'),
         refreshBankTransactions(queryClient, scopeDigest, 'MATCHED'),
@@ -567,6 +570,7 @@ export function useConfirmBankReturn() {
       return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
+      refreshReceivables(queryClient)
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       queryClient.removeQueries({
         queryKey: bankReconciliationKeys.returnSuggestions(scopeDigest, variables.transactionId),

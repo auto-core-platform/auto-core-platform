@@ -29,7 +29,8 @@ interface RevenueGroupTableProps {
 function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | undefined }) {
     const { t } = useTranslation('settings')
     if (!assignment) return null
-    if (assignment.missing.length === 0) {
+    const { missing, deviating } = assignment
+    if (missing.length === 0 && deviating.length === 0) {
         return (
             <span className="inline-flex items-center gap-1 text-sm text-success">
                 <Check className="h-4 w-4" aria-hidden="true" />
@@ -39,19 +40,29 @@ function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | u
     }
     return (
         <ul className="space-y-1 text-sm">
-            {assignment.missing.map((entity) => (
-                <li key={entity.id} className="flex flex-wrap items-center gap-x-2">
-                    <span className="text-destructive">{t('revenueGroups.table.missingAt', { entity: entity.name })}</span>
-                    <Link
-                        to={accountingProfilePath(entity.id)}
-                        aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
-                        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
-                    >
-                        {t('revenueGroups.table.openMapping')}
-                    </Link>
-                </li>
+            {missing.map((entity) => (
+                <MappingProblem key={entity.id} entity={entity} text={t('revenueGroups.table.missingAt', { entity: entity.name })} />
+            ))}
+            {deviating.map(({ entity, account }) => (
+                <MappingProblem key={entity.id} entity={entity} text={t('revenueGroups.table.deviatingAt', { entity: entity.name, account })} />
             ))}
         </ul>
+    )
+}
+
+function MappingProblem({ entity, text }: { entity: { id: string; name: string }; text: string }) {
+    const { t } = useTranslation('settings')
+    return (
+        <li className="flex flex-wrap items-center gap-x-2">
+            <span className="text-destructive">{text}</span>
+            <Link
+                to={accountingProfilePath(entity.id)}
+                aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
+                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
+            >
+                {t('revenueGroups.table.openMapping')}
+            </Link>
+        </li>
     )
 }
 

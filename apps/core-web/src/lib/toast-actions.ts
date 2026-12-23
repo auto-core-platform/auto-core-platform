@@ -40,8 +40,11 @@ export function toastSuccessWithUndo(
   duration: number = UNDO_TOAST_DURATION_MS,
   /** Runs once the toast is gone, however it closed (timeout, dismissed, or Undo clicked). */
   onClose?: () => void,
+  /** Second line under the message. */
+  description?: string,
 ) {
   return toast.success(message, {
+    description,
     duration,
     action: { label: undoLabel, onClick: onUndo },
     onDismiss: onClose,

@@ -56,15 +56,13 @@ function createService(role: string) {
     resolveScheduleForDate: jest.fn().mockResolvedValue({ days: [] }),
   };
   const workshopSettings = {
-    getSettingsForSite: jest
-      .fn()
-      .mockResolvedValue({
-        timezone: 'Europe/Vienna',
-        openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
-          weekday,
-          is_closed: false,
-        })),
-      }),
+    getSettingsForSite: jest.fn().mockResolvedValue({
+      timezone: 'Europe/Vienna',
+      openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        is_closed: false,
+      })),
+    }),
   };
   const service = new HrStaffAvailabilityService(
     prisma as never,
@@ -295,8 +293,16 @@ describe('HrStaffAvailabilityService', () => {
     }
 
     it.each([
-      ['closed holiday of the requested site', [holidayRow(SITE_ID, true)], '0.00'],
-      ['half holiday of the requested site', [holidayRow(SITE_ID, false)], '8.00'],
+      [
+        'closed holiday of the requested site',
+        [holidayRow(SITE_ID, true)],
+        '0.00',
+      ],
+      [
+        'half holiday of the requested site',
+        [holidayRow(SITE_ID, false)],
+        '8.00',
+      ],
       ['normal working day', [], '8.00'],
       [
         'closed holiday of another site only',
@@ -348,9 +354,12 @@ describe('HrStaffAvailabilityService', () => {
         const workday = new HrWorkdayService(
           prisma as never,
           {
-            getOrCreateSettings: jest.fn().mockResolvedValue({
+            readSettings: jest.fn().mockResolvedValue({
               id: SITE_ID,
-              ...(await workshopSettings.getSettingsForSite(TENANT_ID, SITE_ID)),
+              ...(await workshopSettings.getSettingsForSite(
+                TENANT_ID,
+                SITE_ID,
+              )),
             }),
           } as never,
           {} as never,

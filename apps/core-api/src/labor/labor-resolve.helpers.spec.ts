@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   loadLaborResolveContext,
+  pickLaborTime,
   resolveLaborValues,
 } from './labor-resolve.helpers.js';
 import { pickRateAt } from './labor-price-group-rate.helpers.js';
@@ -122,5 +123,91 @@ describe('price-group rate valid on the service date (AUT-2144)', () => {
       { customerId: 'c1' },
     );
     expect(Number(context.priceGroupRate)).toBe(100);
+  });
+});
+
+describe('pickLaborTime never guesses (AUT-4329)', () => {
+  const golf = {
+    make: 'Volkswagen',
+    model: 'Golf VII',
+    year: 2015,
+    engine_code: null as string | null,
+  };
+  const fitment = (
+    id: string,
+    standard_aw: number,
+    over: {
+      year_from?: number;
+      year_to?: number;
+      engine_code?: string;
+    } = {},
+  ) => ({
+    id,
+    make: 'Volkswagen',
+    model: 'Golf VII',
+    year_from: null,
+    year_to: null,
+    engine_code: null,
+    standard_aw,
+    ...over,
+  });
+
+  it('uses the time of several equally good entries that agree', () => {
+    const result = pickLaborTime(
+      10,
+      [
+        fitment('a', 22, { year_from: 2012, year_to: 2016 }),
+        fitment('b', 22, { year_from: 2014, year_to: 2019 }),
+      ],
+      golf,
+    );
+    expect(result).toEqual({ standardAw: 22, timeSource: 'FITMENT' });
+  });
+
+  it('returns the candidates and no time when overlapping years differ', () => {
+    const result = pickLaborTime(
+      10,
+      [
+        fitment('b', 30, { year_from: 2014, year_to: 2019 }),
+        fitment('a', 22, { year_from: 2012, year_to: 2016 }),
+      ],
+      golf,
+    );
+    expect(result).toMatchObject({
+      standardAw: null,
+      timeSource: 'AMBIGUOUS',
+      ambiguityReason: 'SEVERAL_TIMES',
+      candidates: [
+        { fitmentId: 'a', standardAw: 22, yearFrom: 2012, yearTo: 2016 },
+        { fitmentId: 'b', standardAw: 30, yearFrom: 2014, yearTo: 2019 },
+      ],
+    });
+  });
+
+  it('says the engine code is missing when only that decides the time', () => {
+    const fitments = [fitment('a', 22, { engine_code: 'CJSA' })];
+    expect(pickLaborTime(10, fitments, golf)).toMatchObject({
+      timeSource: 'AMBIGUOUS',
+      ambiguityReason: 'ENGINE_CODE_MISSING',
+      candidates: [
+        { fitmentId: null, standardAw: 10 },
+        { fitmentId: 'a', standardAw: 22, engineCode: 'CJSA' },
+      ],
+    });
+    expect(
+      pickLaborTime(10, fitments, { ...golf, engine_code: 'cjsa' }),
+    ).toEqual({ standardAw: 22, timeSource: 'FITMENT' });
+    expect(
+      pickLaborTime(10, fitments, { ...golf, engine_code: 'OTHER' }),
+    ).toEqual({ standardAw: 10, timeSource: 'OPERATION' });
+  });
+
+  it('is sure without an engine code when every engine has the general time', () => {
+    const result = pickLaborTime(
+      10,
+      [fitment('a', 10, { engine_code: 'CJSA' })],
+      golf,
+    );
+    expect(result).toEqual({ standardAw: 10, timeSource: 'OPERATION' });
   });
 });

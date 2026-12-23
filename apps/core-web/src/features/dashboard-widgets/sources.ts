@@ -150,11 +150,12 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       return typeof vehicleId === 'string' ? `/vehicles/${encodeURIComponent(vehicleId)}` : null
     },
     labelKey: 'dashboard.sources.gewaehrleistung-due',
-    listPreviewFields: ['vehicle.plate', 'customer.last_name', 'gewaehrleistung_ends_on'],
+    listPreviewFields: ['vehicle.plate', 'vehicle.label', 'gewaehrleistung_ends_on'],
     fields: [
       { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
+      { key: 'vehicle.label', labelKey: 'dashboard.fields.vehicle', type: 'categorical', listFilter: false },
       { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical', listFilter: false },
-      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical', listFilter: false },
+      { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical', enumFormat: 'calendarDay', listFilter: false },
     ],
   },
 ]

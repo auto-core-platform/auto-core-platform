@@ -33,7 +33,8 @@ export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduled
     .map((entry) => entry.order)
 }
 
-function isFinished(status: BoardOrder['status']): boolean {
+/** Finished or invoiced: the work is over, so the plan no longer matters. */
+export function isFinishedBoardOrder(status: BoardOrder['status']): boolean {
   return status === 'COMPLETED' || status === 'INVOICED'
 }
 
@@ -48,7 +49,7 @@ export function getBoardPromiseDelay(
   order: Pick<BoardOrder, 'status' | 'pickupPromisedAt'>,
   nowMs: number,
 ): number | null {
-  return isFinished(order.status) ? null : minutesSince(order.pickupPromisedAt, nowMs)
+  return isFinishedBoardOrder(order.status) ? null : minutesSince(order.pickupPromisedAt, nowMs)
 }
 
 /** "Overdue" board filter: planned end or promised pickup has passed. */
@@ -56,12 +57,12 @@ export function isBoardOrderOverdue(order: ScheduledOrder & Pick<BoardOrder, 'pi
   return getBoardScheduleDelay(order, nowMs)?.kind === 'overdue' || getBoardPromiseDelay(order, nowMs) !== null
 }
 
-/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. */
+/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. Finished orders are never delayed. */
 export function getBoardScheduleDelay(
   order: ScheduledOrder,
   nowMs: number,
 ): BoardScheduleDelay | null {
-  if (isFinished(order.status)) return null
+  if (isFinishedBoardOrder(order.status)) return null
   const overdueMinutes = minutesSince(order.scheduledEndAt, nowMs)
   if (overdueMinutes !== null) return { kind: 'overdue', minutes: overdueMinutes }
   const start = toMillis(order.scheduledStartAt)

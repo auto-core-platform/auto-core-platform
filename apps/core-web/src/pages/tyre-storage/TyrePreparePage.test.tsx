@@ -43,6 +43,8 @@ function item(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     worstStatus: 'GOOD',
     dotWarning: false,
     setSource: 'ORDER_LINK',
+    needsSetChoice: false,
+    setAssignable: true,
     prepared: false,
     preparedAt: null,
     ...overrides,

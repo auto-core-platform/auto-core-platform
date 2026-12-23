@@ -365,12 +365,31 @@ describe('PublicEstimateApprovalPage', () => {
       'ESTIMATE_APPROVAL_SUPERSEDED',
       'Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.',
     ],
+    [
+      'ESTIMATE_ORDER_CLOSED',
+      'Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.',
+    ],
   ])('shows its own message for %s on load', async (code, message) => {
     asMock(publicApi.fetchPublicEstimate).mockRejectedValue(new publicApi.PublicEstimateApprovalError(410, code, 'gone'))
     render(<PublicEstimateApprovalPage token='tok-1' />)
 
     expect(await screen.findByText(message)).toBeTruthy()
     expect(screen.queryByText(/bereits verwendet/)).toBeNull()
+  })
+
+  it('replaces the form with the message when the order closed before the answer arrived (AUT-3873)', async () => {
+    await renderLoaded()
+    asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(410, 'ESTIMATE_ORDER_CLOSED', 'x'),
+    )
+
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    expect(
+      await screen.findByText('Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.'),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
   })
 
   it('keeps the form and shows a hint when the server rejects incomplete confirmations', async () => {

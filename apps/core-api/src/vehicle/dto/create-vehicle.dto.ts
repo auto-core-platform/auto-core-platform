@@ -30,9 +30,12 @@ export class CreateVehicleDto extends VehicleMasterDataFieldsDto {
   @VehicleMaxLength(VEHICLE_MAKE_MODEL_MAX_LENGTH)
   model!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description: 'Omitted when unknown (e.g. booked on the phone).',
+  })
+  @IsOptional()
   @IsInt()
-  year!: number;
+  year?: number;
 
   @NullableVehicleText(VehicleMaxLength(VEHICLE_ENGINE_CODE_MAX_LENGTH))
   engine_code?: string | null;

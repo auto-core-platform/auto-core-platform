@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calculator, CheckCircle2, Lock, Printer, Receipt, Send, XCircle } from 'lucide-react'
+import { Calculator, CheckCircle2, Lock, Printer, Receipt, Send, Trash2, XCircle } from 'lucide-react'
 
 import type { CostBearer, WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
 import { payerOptions } from '@/features/workshop/warranty-claims/claim-billing'
@@ -37,6 +37,8 @@ export type WarrantyClaimPageHandlers = {
   reject?: () => void
   /** Opens the close confirmation of the editor. */
   close?: () => void
+  /** Opens the delete confirmation of a draft. */
+  delete?: () => void
   /** Sets the claimed amount to the net total of the selected lines (autosaved like a typed amount). */
   useLinesTotal?: () => void
   /** AUT-4204: set who pays the claimed tasks after the decision. */
@@ -179,6 +181,14 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       icon: Lock,
       handler: 'close',
       isAvailable: canChangeTo('CLOSED'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimDelete,
+      kind: 'dialog',
+      label: t('registryActions.warrantyDelete'),
+      icon: Trash2,
+      handler: 'delete',
+      isAvailable: (claim) => claim.status === 'DRAFT',
     }),
     claimAction(t, {
       id: ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal,

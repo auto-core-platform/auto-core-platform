@@ -34,6 +34,11 @@ function createServices(overrides?: {
     invoice: { findFirst: jest.fn().mockResolvedValue(null) },
     loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopEstimateVersion: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     partsReservation: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
     },
@@ -62,6 +67,7 @@ function createServices(overrides?: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
     },
     storageLocation: tx.storageLocation,
+    workshopEstimateVersion: tx.workshopEstimateVersion,
     $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
   };
 
@@ -256,5 +262,36 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
     await executeCancelWorkshopOrder(services, 'wo-1');
 
     expect(releaseReservation).toHaveBeenCalledWith('res-open', {}, tx);
+  });
+});
+
+describe('cancellation ends sent estimate versions (AUT-3873)', () => {
+  it('expires every sent version and cancels its signature requests', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValue([{ id: 'ver-1' }]);
+    const cancelWithdrawnInTx = jest.fn().mockResolvedValue(undefined);
+    Object.assign(services, { estimateSignatures: { cancelWithdrawnInTx } });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(tx.workshopEstimateVersion.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'ver-1', status: 'SENT' },
+      data: { status: 'EXPIRED' },
+    });
+    expect(cancelWithdrawnInTx).toHaveBeenCalledWith(tx, {
+      tenantId: 'tenant-1',
+      versionId: 'ver-1',
+    });
+  });
+
+  it('refuses the cancellation when a version it saw as sent was approved meanwhile', async () => {
+    const { services, tx } = createServices();
+    tx.workshopEstimateVersion.findMany.mockResolvedValueOnce([{ id: 'ver-1' }]);
+    tx.workshopEstimateVersion.findFirst.mockResolvedValue({ id: 'ver-1' });
+
+    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
   });
 });

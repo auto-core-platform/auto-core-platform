@@ -29,6 +29,8 @@ import {
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
+import { DeleteWarrantyClaimDialog } from "./DeleteWarrantyClaimDialog";
+import { useDeleteWarrantyClaimDraft } from "./use-delete-warranty-claim-draft";
 import { DateField } from "@/components/ui/date-field"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +60,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { ClaimPayerPanel } from "./ClaimPayerPanel";
 import { useClaimPayer } from "./use-claim-payer";
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 type WarrantyClaimEditorProps = {
   orderId: string;
@@ -116,7 +119,8 @@ export function WarrantyClaimEditor({
   const hasCancelledLine = rows.some(
     (row) => row.cancelledOnOrder && draft.lineItemIds.includes(row.id),
   );
-  const isBusy = busyAction !== null;
+  const deletion = useDeleteWarrantyClaimDraft(orderId, claim.id);
+  const isBusy = busyAction !== null || deletion.isDeleting;
   const isSavingDecision = decisionOutcome !== null && busyAction === decisionOutcome;
   // Locked while a status change or a decision is in flight, so an edit cannot be sent to a claim that is about to lock.
   const contentLocked = !contentEditable || isBusy;
@@ -161,6 +165,7 @@ export function WarrantyClaimEditor({
    * go on: a status change or a PDF would otherwise use a version that lacks the edits.
    */
   const flushPendingChanges = async (): Promise<boolean> => {
+    if (holdsForInvalidDate()) return false;
     clearPendingSave();
     const snapshot = latestDraftRef.current;
     if (!parseClaimedAmount(snapshot.claimedAmount).valid) {
@@ -192,7 +197,22 @@ export function WarrantyClaimEditor({
       });
     };
   });
-  useEffect(() => () => saveOnUnmount.current(), []);
+  const { isDiscarded } = deletion;
+  useEffect(
+    () => () => {
+      if (!isDiscarded.current) saveOnUnmount.current();
+    },
+    [isDiscarded],
+  );
+
+  const deleteDraft = () =>
+    deletion.confirm({
+      stop: () => {
+        clearPendingSave();
+        return saveQueueRef.current;
+      },
+      resume: () => void triggerAutoSave(latestDraftRef.current),
+    });
 
   const toggleLine = (lineId: string, checked: boolean) => {
     const current = latestDraftRef.current.lineItemIds.filter((id) => id !== lineId);
@@ -258,6 +278,7 @@ export function WarrantyClaimEditor({
       approve: () => setDecisionOutcome("APPROVED"),
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
+      delete: () => deletion.setOpen(true),
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
       ...payer.handlers,
     },
@@ -482,6 +503,13 @@ export function WarrantyClaimEditor({
           setDecisionOutcome(null);
         }}
         onConfirm={(values) => void handleDecision(values)}
+      />
+
+      <DeleteWarrantyClaimDialog
+        open={deletion.open}
+        isDeleting={deletion.isDeleting}
+        onOpenChange={deletion.setOpen}
+        onConfirm={() => void deleteDraft()}
       />
 
       <AlertDialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>

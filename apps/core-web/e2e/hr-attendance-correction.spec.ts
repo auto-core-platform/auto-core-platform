@@ -139,6 +139,8 @@ for (const viewport of [
       expect(sent).toMatchObject({ employeeId: EMPLOYEE_ID, type: 'CLOCK_OUT', note: 'Freitag vergessen auszustempeln' })
       expect((sent as unknown as Record<string, unknown>).occurredAt).toBe(atVienna(yesterday, '16:30'))
 
+      // The open dialog keeps the focus, so a date typed before it closes never reaches the day field.
+      await expect(dialog).toBeHidden()
       await page.getByLabel('Anwesenheitstag').fill(yesterday)
       await expect(page.getByText('Freitag vergessen auszustempeln')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Korrigieren' }).first()).toBeVisible()

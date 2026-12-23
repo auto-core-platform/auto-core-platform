@@ -5,6 +5,10 @@ import {
   type UndoEntityRecord,
   type UndoGuardPrismaClient,
 } from './import-undo.types.js';
+import {
+  isUntouchedImportOwner,
+  type ImportVehicleOwners,
+} from './import-undo-vehicle-owner.js';
 
 const LEAWAY_MS = 1000;
 
@@ -33,6 +37,9 @@ export function isDocOrFinancialImport(entityType: string): boolean {
 export function isUndoSupportedEntityType(entityType: string): boolean {
   return SUPPORTED_UNDO_ENTITY_TYPES.has(entityType);
 }
+
+/** What the import wrote around its own rows; those links do not block their undo. */
+type ImportedLinks = { owners: ImportVehicleOwners; appliedAt: Date };
 
 type RefRow = Record<string, string | null>;
 
@@ -76,6 +83,10 @@ export async function checkEntitiesUndoEligibility(
   entityType: string,
   entityIds: string[],
   appliedAt: Date,
+  options: {
+    skipReferences?: boolean;
+    importOwners?: ImportVehicleOwners;
+  } = {},
 ): Promise<Map<string, ImportUndoEligibility>> {
   const ids = [...new Set(entityIds.filter(Boolean))];
   if (ids.length === 0) {
@@ -92,12 +103,13 @@ export async function checkEntitiesUndoEligibility(
   }
 
   const entities = await fetchEntities(client, tenantId, entityType, ids);
-  const blockedBy = await collectReferenceBlocks(
-    client,
-    tenantId,
-    entityType,
-    ids,
-  );
+  // References only forbid removing an entity; restoring prices keeps every document intact.
+  const blockedBy = options.skipReferences
+    ? new Map<string, ImportUndoEligibility>()
+    : await collectReferenceBlocks(client, tenantId, entityType, ids, {
+        owners: options.importOwners ?? new Map(),
+        appliedAt,
+      });
   const audits = await findModificationAudits(
     client,
     tenantId,
@@ -154,10 +166,11 @@ async function collectReferenceBlocks(
   tenantId: string,
   entityType: string,
   ids: string[],
+  imported: ImportedLinks,
 ): Promise<Map<string, ImportUndoEligibility>> {
   const idSet = new Set(ids);
   const blockedBy = new Map<string, ImportUndoEligibility>();
-  for (const check of buildRefChecks(client, tenantId, entityType)) {
+  for (const check of buildRefChecks(client, tenantId, entityType, imported)) {
     for (const row of await check.load(ids)) {
       const ownerId = ownerOf(row, check.owners, idSet);
       if (!ownerId || blockedBy.has(ownerId)) {
@@ -231,12 +244,13 @@ function buildRefChecks(
   client: UndoGuardPrismaClient,
   tenantId: string,
   entityType: string,
+  imported: ImportedLinks,
 ): BatchedRefCheck[] {
   switch (entityType) {
     case 'CUSTOMER':
       return customerRefChecks(client, tenantId);
     case 'VEHICLE':
-      return vehicleRefChecks(client, tenantId);
+      return vehicleRefChecks(client, tenantId, imported);
     case 'LABOR_OPERATION':
       return [
         refCheck(
@@ -361,6 +375,7 @@ function customerRefChecks(
 function vehicleRefChecks(
   client: UndoGuardPrismaClient,
   tenantId: string,
+  imported: ImportedLinks,
 ): BatchedRefCheck[] {
   const byVehicle = (
     type: string,
@@ -450,8 +465,21 @@ function vehicleRefChecks(
     byVehicle(
       'vehicleParty',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PARTY,
-      (ids) =>
-        client.vehicleParty.findMany({ where: vehicleWhere(ids), select }),
+      async (ids) => {
+        const parties = await client.vehicleParty.findMany({
+          where: vehicleWhere(ids),
+        });
+        return parties
+          .filter(
+            (party) =>
+              !isUntouchedImportOwner(
+                party,
+                imported.owners,
+                imported.appliedAt,
+              ),
+          )
+          .map(({ id, vehicle_id }) => ({ id, vehicle_id }));
+      },
     ),
     byVehicle(
       'vehicleNotice',
@@ -495,11 +523,30 @@ function catalogItemRefChecks(
     catalog_item_id: { in: ids },
   });
   return [
-    byCatalogItem(
+    refCheck(
       'inventoryTransaction',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_STOCK_MOVEMENT,
+      ['item_id'],
       (ids) =>
         client.inventoryTransaction.findMany({
+          where: { tenant_id: tenantId, item_id: { in: ids } },
+          select: { id: true, item_id: true },
+        }),
+    ),
+    byCatalogItem(
+      'salesOrderItem',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
+      (ids) =>
+        client.salesOrderItem.findMany({
+          where: catalogItemWhere(ids),
+          select,
+        }),
+    ),
+    byCatalogItem(
+      'workshopTaskLineItem',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_WORK_ORDER,
+      (ids) =>
+        client.workshopTaskLineItem.findMany({
           where: catalogItemWhere(ids),
           select,
         }),

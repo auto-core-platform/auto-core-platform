@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { IntegerInput } from "@/components/ui/integer-input"
 import { DateField } from '@/components/ui/date-field'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 import { InfoHint } from "@/components/ui/info-hint"
 import { Label } from "@/components/ui/label"
 import {
@@ -28,6 +29,7 @@ import { AccountingExportSettingsPanel } from "@/components/settings/accounting-
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
+import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -207,7 +209,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     }
 
     return (
-        <form onSubmit={form.handleSaveRequest} noValidate className="space-y-8">
+        <form onSubmit={guardDateTextSubmit(form.handleSaveRequest)} noValidate className="space-y-8">
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />
@@ -347,6 +349,7 @@ export function FinanceSettingsTab({
                 />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <SplitInvoicingSettings /> : null}
+                {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
             </TabsContent>

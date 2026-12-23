@@ -26,10 +26,11 @@ type Props = {
     letter_salutation?: string | null
   }
   onSaveText: (field: TextField, value: string) => Promise<void> | void
+  readOnly?: boolean
 }
 
 /** Salutation, titles and letter greeting on the customer detail page, edited in place. */
-export function CustomerSalutationSection({ customer, onSaveText }: Props) {
+export function CustomerSalutationSection({ customer, onSaveText, readOnly = false }: Props) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const saveSalutation = (salutation: CustomerSalutationValue | null) =>
@@ -59,22 +60,28 @@ export function CustomerSalutationSection({ customer, onSaveText }: Props) {
     <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
       <div>
         <div className='text-xs text-muted-foreground mb-1'>{t('salutation.label')}</div>
-        <Select
-          value={toSalutationSelectValue(customer.salutation)}
-          onValueChange={(value) => void saveSalutation(fromSalutationSelectValue(value))}
-        >
-          <SelectTrigger aria-label={t('salutation.aria.salutation')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_SALUTATION}>{t('salutation.none')}</SelectItem>
-            {CUSTOMER_SALUTATION_VALUES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(SALUTATION_OPTION_KEYS[value])}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {readOnly ? (
+          <div className='py-1 text-sm'>
+            {customer.salutation ? t(SALUTATION_OPTION_KEYS[customer.salutation]) : t('salutation.none')}
+          </div>
+        ) : (
+          <Select
+            value={toSalutationSelectValue(customer.salutation)}
+            onValueChange={(value) => void saveSalutation(fromSalutationSelectValue(value))}
+          >
+            <SelectTrigger aria-label={t('salutation.aria.salutation')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_SALUTATION}>{t('salutation.none')}</SelectItem>
+              {CUSTOMER_SALUTATION_VALUES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(SALUTATION_OPTION_KEYS[value])}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
       {textFields.map(({ name, label, placeholder, aria }) => (
         <div key={name}>
@@ -84,8 +91,9 @@ export function CustomerSalutationSection({ customer, onSaveText }: Props) {
             onSave={(nextValue) => onSaveText(name, nextValue)}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH[name]}
             placeholder={placeholder}
-            emptyText={t('salutation.empty')}
+            emptyText={readOnly ? '—' : t('salutation.empty')}
             ariaLabel={aria}
+            readOnly={readOnly}
           />
         </div>
       ))}

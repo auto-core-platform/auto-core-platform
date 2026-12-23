@@ -105,6 +105,7 @@ describe('VehicleCostVisibility.redact', () => {
       {
         cost_basis_snapshot: '23500.00',
         margin_vat_snapshot: '10.00',
+        purchase_price_snapshot: '23500.00',
         trade_in_purchase: { status: 'DRAFT', purchase_price: '4000.00' },
       },
     ],
@@ -150,7 +151,12 @@ describe('invoice snapshot margin block', () => {
     await expect(
       service.redact({
         snapshot: {
-          margin: { cost_basis: '23500.00', margin_tax: '10.00', rate: '20' },
+          margin: {
+            cost_basis: '23500.00',
+            purchase_price: '23000.00',
+            margin_tax: '10.00',
+            rate: '20',
+          },
         },
       }),
     ).resolves.toEqual({ snapshot: { margin: { rate: '20' } } });

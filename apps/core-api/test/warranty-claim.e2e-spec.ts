@@ -1109,6 +1109,129 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     });
   });
 
+  describe('repeated create and draft deletion (AUT-4227)', () => {
+    function postClaim(orderId: string, key: string, body: Record<string, unknown>) {
+      return request(app.getHttpServer())
+        .post(claimsPath(orderId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Idempotency-Key', key)
+        .send(body);
+    }
+
+    function deleteClaim(orderId: string, claimId: string, token = adminToken) {
+      return request(app.getHttpServer())
+        .delete(claimsPath(orderId, claimId))
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    function claimCount(orderId: string) {
+      return prisma.warrantyClaim.count({
+        where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
+      });
+    }
+
+    it('creates one claim when the same key is sent again', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      const body = { type: 'GARANTIE', complaint: 'Geräusch' };
+
+      const first = await postClaim(fixture.orderId, key, body).expect(201);
+      const second = await postClaim(fixture.orderId, key, body).expect(201);
+
+      expect(second.body.id).toBe(first.body.id);
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('creates one claim when two requests with the same key run at the same time', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      const body = { type: 'GARANTIE', complaint: 'Geräusch' };
+
+      const responses = await Promise.all([
+        postClaim(fixture.orderId, key, body),
+        postClaim(fixture.orderId, key, body),
+      ]);
+
+      for (const response of responses) {
+        expect([201, 409]).toContain(response.status);
+        if (response.status === 409) {
+          expect(response.body.code).toBe('IDEMPOTENCY_KEY_IN_PROGRESS');
+        }
+      }
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('refuses a key that was used with another body', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      await postClaim(fixture.orderId, key, { type: 'GARANTIE' }).expect(201);
+
+      const response = await postClaim(fixture.orderId, key, { type: 'KULANZ' }).expect(422);
+
+      expect(response.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('deletes a never submitted draft with its lines and records it in the audit log', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const advisorToken = await createMemberToken('SALES');
+
+      await deleteClaim(fixture.orderId, claimId, advisorToken).expect(204);
+
+      expect(await claimCount(fixture.orderId)).toBe(0);
+      expect(
+        await prisma.warrantyClaimLine.count({
+          where: { tenant_id: tenant.tenantId, warranty_claim_id: claimId },
+        }),
+      ).toBe(0);
+      const entries = await auditEntries(claimId);
+      expect(entries.map((entry) => entry.action)).toEqual(['CREATE', 'DELETE']);
+      expect(entries[1].before).toMatchObject({ id: claimId, status: 'DRAFT' });
+      await deleteClaim(fixture.orderId, claimId).expect(404);
+    });
+
+    it('keeps a claim that was submitted or closed', async () => {
+      const fixture = await seedOrder();
+      const submittedId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      await patchClaim(fixture.orderId, submittedId, { status: 'SUBMITTED_EXTERNALLY' });
+      const closedId = await createClaim(fixture.orderId);
+      await patchClaim(fixture.orderId, closedId, { status: 'CLOSED' });
+
+      for (const claimId of [submittedId, closedId]) {
+        const response = await deleteClaim(fixture.orderId, claimId).expect(409);
+        expect(response.body.code).toBe('WARRANTY_CLAIM_NOT_DELETABLE');
+      }
+      expect(await claimCount(fixture.orderId)).toBe(2);
+    });
+
+    it('keeps a draft that a task is assigned to', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId);
+      await prisma.workshopTask.updateMany({
+        where: { tenant_id: tenant.tenantId, workshop_order_id: fixture.orderId },
+        data: { warranty_claim_id: claimId },
+      });
+
+      const response = await deleteClaim(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_IN_USE');
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('refuses deletion by a mechanic and by another tenant', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId);
+      const mechanicToken = await createMemberToken('TECH');
+      const other = await createTestTenant(basePrisma, 'warranty-delete-other');
+      extraTenantIds.push(other.tenantId);
+
+      await deleteClaim(fixture.orderId, claimId, mechanicToken).expect(403);
+      await deleteClaim(fixture.orderId, claimId, createTestAuthToken(authService, other)).expect(404);
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+  });
+
   describe('printable summary', () => {
     it('renders a branded PDF summary of the claim', async () => {
       const fixture = await seedOrder();

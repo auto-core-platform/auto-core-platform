@@ -113,6 +113,23 @@ export function createRetryCheckInUploadsAction(
   }
 }
 
+/** `workOrder.removeRejectedCheckInPhotos`: discards the queued photos the API refused. */
+export function createRemoveRejectedCheckInPhotosAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderRemoveRejectedCheckInPhotos,
+    kind: 'run',
+    label: t('checkIn.actions.removeRejectedPhotos'),
+    paletteLabel: t('checkIn.actions.removeRejectedPhotosPalette'),
+    icon: Trash2,
+    isAllowed: (access) => can(access, 'workshop.check_in.media.upload'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
 function createFormAction(
   id: string,
   label: string,
@@ -164,6 +181,18 @@ export function createSalesOrderFinishAction(
     t('orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
+  )
+}
+
+/** `salesOrder.retrySave`: sends the lines of the order again after a failed save. */
+export function createSalesOrderRetrySaveAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderRetrySave,
+    t('orders.detail.retrySave'),
+    RotateCw,
+    (access) => can(access, 'sales.order.update'),
   )
 }
 
@@ -294,7 +323,7 @@ function createDecisionAction(
   }
 }
 
-/** `agentProposal.approve` and `agentProposal.reject`: children are the pending proposals that can be decided. */
+/** `agentProposal.approve`, `.reject` and `.complete` (manual-only): children are the pending proposals that can be decided. */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -308,6 +337,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.rejectProposalAction'),
       X,
       (access) => can(access, 'agent.proposal.reject'),
+    ),
+    complete: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalComplete,
+      t('approvals.completeProposalAction'),
+      CheckCheck,
+      (access) => can(access, 'agent.proposal.apply'),
     ),
   }
 }

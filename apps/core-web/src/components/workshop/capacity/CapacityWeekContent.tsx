@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import { CapacityReadOnlyContext } from '@/features/workshop/capacity/capacity-read-only'
 import { CapacityMechanicGrid } from './CapacityMechanicGrid'
+import { CapacityOpenOrders } from './CapacityOpenOrders'
 import { CapacityWeekView } from './CapacityWeekView'
 import { FreeSlotSearch } from './FreeSlotSearch'
 
@@ -59,7 +60,10 @@ export function CapacityWeekContent({ week, view, readOnly, isPlaceholderData }:
         aria-busy={isPlaceholderData}
         className={isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
       >
-        {view === 'bay' ? <CapacityWeekView week={week} /> : <MechanicView week={week} />}
+        <div className="space-y-3">
+          <CapacityOpenOrders week={week} />
+          {view === 'bay' ? <CapacityWeekView week={week} /> : <MechanicView week={week} />}
+        </div>
       </div>
     </CapacityReadOnlyContext.Provider>
   )

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { VehiclePartyRole, VehicleRecordSource } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from '../customer/customer-create-idempotency.service.js';
@@ -111,6 +112,16 @@ export async function deleteCreatedEntity(
       });
       return;
     case 'VEHICLE':
+      // The guard only lets an untouched imported holder through. The filter keeps any other
+      // party, whose foreign key then stops the vehicle delete.
+      await tx.vehicleParty.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          vehicle_id: entityId,
+          role: VehiclePartyRole.OWNER,
+          source: VehicleRecordSource.LEGACY_IMPORT,
+        },
+      });
       await tx.vehicle.deleteMany({
         where: { tenant_id: tenantId, id: entityId },
       });

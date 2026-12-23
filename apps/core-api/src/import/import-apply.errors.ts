@@ -84,7 +84,7 @@ export class ImportDuplicateCreateInJobError extends Error {
   }
 }
 
-/** Row-level domain failure surfaced from HTTP writers during apply (404/409/422). */
+/** Row-level domain failure surfaced from HTTP writers during apply (404/409/422, coded 400). */
 export class ImportRowDomainError extends Error {
   constructor(
     readonly code: string,
@@ -193,12 +193,14 @@ export function isRowLevelApplyError(error: unknown): boolean {
 export function coerceWriteRowToDomainError(error: unknown): unknown {
   if (error instanceof HttpException) {
     const status = error.getStatus();
-    if (status === 404 || status === 409 || status === 422) {
-      const response = error.getResponse();
-      const body =
-        typeof response === 'object' && response !== null
-          ? (response as Record<string, unknown>)
-          : {};
+    const response = error.getResponse();
+    const body =
+      typeof response === 'object' && response !== null
+        ? (response as Record<string, unknown>)
+        : {};
+    // A 400 is a row failure only with a domain code; an uncoded one stays fatal.
+    const isDomain400 = status === 400 && typeof body.code === 'string';
+    if (isDomain400 || status === 404 || status === 409 || status === 422) {
       const code =
         typeof body.code === 'string'
           ? body.code
