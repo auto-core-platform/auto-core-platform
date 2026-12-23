@@ -222,6 +222,19 @@ export class HrController {
     return this.attendanceCorrection.correct(eventId, dto);
   }
 
+  @Post('attendance/:eventId/confirm-review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: PunchResponseDto })
+  async confirmAttendanceReview(
+    @Param('eventId', ResourceIdPipe) eventId: string,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceCorrection.confirmReview(eventId);
+  }
+
   @Get('me/leave')
   @MechanicAccessible()
   @ApiOperation({

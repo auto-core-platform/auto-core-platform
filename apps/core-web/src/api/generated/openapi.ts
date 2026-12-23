@@ -7792,6 +7792,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/{eventId}/confirm-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only) */
+        post: operations["HrController_confirmAttendanceReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/me/leave": {
         parameters: {
             query?: never;
@@ -25162,6 +25179,13 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description Bank transaction of this payment, for the deep link. */
+            bankTransactionId: string | null;
+            /**
+             * @description Current status of that transaction (the list tab it is in).
+             * @enum {string|null}
+             */
+            bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
@@ -32780,10 +32804,12 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 legal_entity_id?: string;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -32815,12 +32841,14 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -41586,6 +41614,27 @@ export interface operations {
                 "application/json": components["schemas"]["CorrectHrAttendanceDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_confirmAttendanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

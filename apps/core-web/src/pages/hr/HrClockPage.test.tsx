@@ -45,6 +45,7 @@ vi.mock('@/api/hr', () => ({
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
   useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
+  useConfirmAttendanceReview: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
 vi.mock('@/api/employees', () => ({

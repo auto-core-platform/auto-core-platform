@@ -10317,7 +10317,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10330,6 +10330,16 @@
             "description": "AUT-2922: only transactions of this receiving account.",
             "schema": {
               "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -10436,7 +10446,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10471,6 +10481,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/BankTransactionStatus"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -25417,6 +25437,37 @@
           }
         },
         "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/confirm-review": {
+      "post": {
+        "operationId": "HrController_confirmAttendanceReview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -80765,6 +80816,21 @@
             "nullable": true,
             "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
+          "bankTransactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank transaction of this payment, for the deep link."
+          },
+          "bankTransactionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "UNMATCHED",
+              "MATCHED",
+              "IGNORED"
+            ],
+            "description": "Current status of that transaction (the list tab it is in)."
+          },
           "manual": {
             "type": "boolean",
             "description": "True for a transfer recorded by hand without a statement."
@@ -80787,6 +80853,8 @@
           "currency",
           "bookingDate",
           "reference",
+          "bankTransactionId",
+          "bankTransactionStatus",
           "manual",
           "reversalReason"
         ]
