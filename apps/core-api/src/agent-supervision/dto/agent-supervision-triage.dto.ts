@@ -76,3 +76,13 @@ export class AgentSupervisionTriageListResponseDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   next_cursor!: string | null;
 }
+
+export class AgentSupervisionTriageSummaryResponseDto {
+  @ApiProperty({ description: 'Open inbox entries of the active site.' })
+  count!: number;
+
+  @ApiProperty({
+    description: 'Pending proposals among them that expire today (Europe/Vienna).',
+  })
+  expires_today_count!: number;
+}

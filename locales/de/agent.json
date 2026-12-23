@@ -3,6 +3,13 @@
     "description": "Agentenüberwachung aktiv: Vorgeschlagene Aktionen erfordern eine Genehmigung vor der Ausführung. Aktionen der Stufe „Nur manuell“ müssen manuell durchgeführt werden.",
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
+  "summary": {
+    "waiting_one": "{{count}} Eintrag wartet auf Entscheidung",
+    "waiting_other": "{{count}} Einträge warten auf Entscheidung",
+    "none": "Keine offenen Einträge",
+    "expiresToday_one": "{{count}} läuft heute ab",
+    "expiresToday_other": "{{count}} laufen heute ab"
+  },
   "header": {
     "title": "Agentenüberwachung"
   },
