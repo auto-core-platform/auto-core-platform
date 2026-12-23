@@ -265,7 +265,7 @@ describe('Default site (e2e, AUT-4345)', () => {
       });
       // The second version starts today in the east, tomorrow or later in the west.
       const eastToday = todayIn(EAST);
-      for (const effectiveFrom of ['2020-01-01', eastToday]) {
+      for (const effectiveFrom of [todayIn(WEST), eastToday]) {
         await system.employeeWorkSchedule.create({
           data: {
             tenant_id: tenant.tenantId,
