@@ -82,9 +82,6 @@ const filtered = (query: URLSearchParams) => {
   }
 }
 
-const attach = async (page: Page, name: string, testInfo: import('@playwright/test').TestInfo) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 for (const width of [375, 1280]) {
   test(`WHEN a proposal is submitted and approved THEN both rows name action and record, and only the approval a decider at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
@@ -106,7 +103,7 @@ for (const width of [375, 1280]) {
     await expect(first.getByTestId('activity-subject-customer-log-submitted')).toContainText('Max Mustermann')
     if (width === 375) expect((await order.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await order.scrollIntoViewIfNeeded()
-    await attach(page, `aut-2805-activity-rows-de-${width}`, testInfo)
+    await testInfo.attach(`aut-2805-activity-rows-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 
@@ -120,7 +117,7 @@ for (const width of [375, 1280]) {
     await page.getByTestId('filter-status-select').selectOption({ label: 'Vorgeschlagen' })
     await expect(page.locator('[data-testid^="activity-row-"]')).toHaveCount(1)
     await expect(page.getByTestId('activity-row-log-submitted')).toBeVisible()
-    await attach(page, `aut-2805-activity-filter-de-${width}`, testInfo)
+    await testInfo.attach(`aut-2805-activity-filter-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 
@@ -135,7 +132,7 @@ for (const width of [375, 1280]) {
     await expect(dialog.getByText(DE_AGENT.actionTypes.workshop_booking_package.label)).toHaveCount(2)
     await expect(dialog.getByText('Erika Huber')).toBeVisible()
     await expect(dialog).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}|23c36e82|ADR-|WorkshopTask|workshop[._]|mcp\./)
-    await attach(page, `aut-2805-activity-dialog-de-${width}`, testInfo)
+    await testInfo.attach(`aut-2805-activity-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
 }
@@ -147,7 +144,7 @@ test('WHEN no row matches the selected action THEN the empty state shows', async
 
   await page.getByTestId('filter-action-select').selectOption({ label: DE_AGENT.actionTypes.payment_record.label })
   await expect(page.getByTestId('activity-empty-state')).toBeVisible()
-  await attach(page, 'aut-2805-activity-empty-de-375', testInfo)
+  await testInfo.attach('aut-2805-activity-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
 
@@ -156,5 +153,5 @@ test('WHEN the activity list fails to load THEN an error with retry shows', asyn
   await openActivity(page, () => ({ status: 500, data: [] }))
 
   await expect(page.getByRole('button', { name: DE_AGENT.common.retry })).toBeVisible({ timeout: 30_000 })
-  await attach(page, 'aut-2805-activity-error-de-375', testInfo)
+  await testInfo.attach('aut-2805-activity-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
