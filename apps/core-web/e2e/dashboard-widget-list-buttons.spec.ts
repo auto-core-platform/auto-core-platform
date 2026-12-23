@@ -1,11 +1,13 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { DE_COMMON } from './helpers/de-common'
 import vehiclesDe from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
+import { heightOf } from './utils/height-of'
 import { createMockCreditNote, createMockListResponse, createMockStockTransfer } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 /**
  * AUT-2865: the six lists that lacked „Zum Dashboard hinzufügen“ offer it, and the widget made from the filtered list
@@ -16,6 +18,20 @@ const BUTTON = DE_COMMON.dashboard.addToDashboard
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const byParam = <T extends Record<string, unknown>>(rows: T[], value: string | null, field: keyof T) =>
   value ? rows.filter((row) => value.split(',').includes(String(row[field]))) : rows
+
+/** The other cards of the dashboard page, all empty. A list mock registered later wins for its own path. */
+async function mockDashboardCards(page: Page) {
+  const empty = json(createMockListResponse([]))
+  for (const path of ['/api/customers', '/api/inventory', '/api/vehicles', '/api/workshop/orders', '/api/vehicles/pickerl-due', '/api/vehicle-stock/gewaehrleistung-due']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(empty))
+  }
+  for (const path of ['/api/reports/workshop-kpi-targets', '/api/reports/workshop-kpis']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(null)))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
+  )
+}
 
 async function mockShell(page: Page) {
   const widgets: unknown[] = []
@@ -28,6 +44,8 @@ async function mockShell(page: Page) {
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
+  await mockScopeContextHandshake(page)
+  await mockDashboardCards(page)
   // The role templates are not under test.
   await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'))
 }
@@ -160,7 +178,7 @@ for (const { key, url, shown, choose, mock } of LISTS) {
     await choose?.(page)
     await expect(rows(page)).toHaveCount(shown)
     const button = page.getByRole('button', { name: BUTTON, exact: true })
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(button)).toBeGreaterThanOrEqual(44)
     await expectNoPageScroll(page)
     await attach(page, testInfo, `aut-2865-${key}-list-button-de-375`)
 
