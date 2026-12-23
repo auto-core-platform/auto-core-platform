@@ -179,6 +179,8 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await page
       .getByRole('button', { name: deWorkshop.checkIn.offline.conflict.keepServer })
       .click()
+    // The dialog holds the page until the server version is loaded; fill() would type behind it.
+    await expect(conflictDialog).toHaveCount(0)
     await expect(
       page.locator('#check-in-odometer'),
     ).toHaveValue('89.000', { timeout: 5_000 })
