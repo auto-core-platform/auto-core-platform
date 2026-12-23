@@ -1,22 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  useAgentProposals,
-  useAgentProposalsByIds,
-  useRejectAgentProposal,
-} from '@/api/agent-proposals'
+import { useRejectAgentProposal } from '@/api/agent-proposals'
 import type { AgentProposal } from '@/api/agent-proposals'
-import {
-  useAgentSupervisionTriage,
-  type AgentSupervisionTriageItem,
-} from '@/api/agent-supervision-triage'
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
+import { useApprovalInbox } from './use-approval-inbox'
 import { useApproveProposal } from './use-approve-proposal'
 import { BatchSkippedNotice, ConfirmWarningDialog, useWarningConfirmation } from './ApprovalsTab.warnings'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
@@ -32,10 +25,6 @@ interface ApprovalsTabProps {
   onSelectTraceId?: (traceId: string) => void
 }
 
-type DisplayRow =
-  | { type: 'proposal'; proposal: AgentProposal }
-  | { type: 'triage'; item: AgentSupervisionTriageItem }
-
 export function ApprovalsTab({
   onSelectTraceId,
 }: ApprovalsTabProps) {
@@ -50,68 +39,19 @@ export function ApprovalsTab({
 
   useEffect(() => { void ensureNamespaceLoaded('agent') }, [])
 
-
-  const {
-    data: triageData,
-    isLoading: triageLoading,
-    isError: triageError,
-    isFetchNextPageError: triagePageError,
-    fetchNextPage: fetchMoreTriage,
-    refetch: refetchTriage,
-  } = useAgentSupervisionTriage({ limit: 50 }, pendingOnly)
-
-  const triageItems = useMemo(
-    () => triageData?.data ?? [],
-    [triageData?.data],
-  )
-  const pendingApprovalIds = useMemo(
-    () =>
-      triageItems
-        .filter((item) => item.kind === 'PENDING_APPROVAL')
-        .map((item) => item.entity_id),
-    [triageItems],
-  )
-
-  const pendingProposalsQuery = useAgentProposalsByIds(pendingApprovalIds, {
-    status: 'PENDING',
-    enabled: pendingOnly && pendingApprovalIds.length > 0,
-  })
-
-  const allProposalsQuery = useAgentProposals(history.filters, !pendingOnly)
-
-  const {
-    data: proposalsData,
-    isLoading: proposalsLoading,
-    isError: proposalsError,
-    refetch: refetchProposals,
-  } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
-
+  const inbox = useApprovalInbox(pendingOnly, history.filters)
+  const { proposals, flatRows, isLoading, isError, triageError, triagePageError, proposalsError } = inbox
+  const { fetchMoreTriage, refetchTriage, refetchProposals } = inbox
   const { approveMutation, handleApprove } = useApproveProposal()
   const confirmation = useWarningConfirmation(handleApprove)
   const rejectMutation = useRejectAgentProposal()
   const localize = useReasonLocalizer()
 
-  const proposals = useMemo(
-    () => proposalsData?.data ?? [],
-    [proposalsData?.data],
-  )
   useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal)
-  const proposalById = useMemo(
-    () => new Map(proposals.map((proposal) => [proposal.id, proposal])),
-    [proposals],
-  )
-
-  const isLoading = pendingOnly
-    ? triageLoading || proposalsLoading
-    : proposalsLoading
-  const isError = pendingOnly ? triageError : proposalsError
 
   const refetch = () => {
     batch.resetFailures()
-    void refetchProposals()
-    if (pendingOnly) {
-      void refetchTriage()
-    }
+    inbox.refetch()
   }
 
   const retryTriagePagination = () => {
@@ -121,18 +61,6 @@ export function ApprovalsTab({
     }
     void refetchTriage()
   }
-
-  const flatRows = useMemo<DisplayRow[]>(() => (pendingOnly
-    ? triageItems.flatMap((item): DisplayRow[] => {
-        if (item.kind === 'PENDING_APPROVAL') {
-          const proposal = proposalById.get(item.entity_id)
-          return proposal ? [{ type: 'proposal', proposal }] : []
-        }
-        return [{ type: 'triage', item }]
-      })
-    : proposals.map((proposal) => ({ type: 'proposal' as const, proposal }))),
-    [pendingOnly, triageItems, proposalById, proposals],
-  )
 
   const { rows: displayRows, batch, canBatch } = useApprovalRows(flatRows, pendingOnly)
 
@@ -293,7 +221,6 @@ export function ApprovalsTab({
           />
         </div>
       )}
-
 
       <ConfirmWarningDialog {...confirmation.dialog} />
 
