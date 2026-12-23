@@ -42,6 +42,8 @@ import {
 } from './workshop-pick-list.helpers.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
+import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
+
 @Injectable()
 export class WorkshopIntakeService {
   private readonly prisma: PrismaService;
@@ -56,6 +58,7 @@ export class WorkshopIntakeService {
   private readonly auditService?: AuditService;
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
+  private readonly bookingNotifications: OnlineBookingNotificationService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -67,6 +70,7 @@ export class WorkshopIntakeService {
     requestContext: RequestContextService,
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
+    bookingNotifications: OnlineBookingNotificationService,
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
@@ -80,6 +84,7 @@ export class WorkshopIntakeService {
     this.requestContext = requestContext;
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
+    this.bookingNotifications = bookingNotifications;
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
@@ -98,6 +103,7 @@ export class WorkshopIntakeService {
       auditService: this.auditService,
       defaultLocations: this.defaultLocations,
       estimateSignatures: this.estimateSignatures,
+      bookingNotifications: this.bookingNotifications,
     };
   }
 

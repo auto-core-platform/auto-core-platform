@@ -1,11 +1,15 @@
 import { INestApplication } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OnlineBookingOtpDelivery } from '../src/online-booking/online-booking-otp.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  clearCodeMailCounters,
+  nextBookableSlot,
+  solveAltcha,
+} from './helpers/online-booking-public.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -16,22 +20,6 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
-
-/** The next weekday at least three days ahead, 10:00 Vienna: clears the 24 h lead time. */
-function slot(): Date {
-  const day = new Date(Date.now() + 3 * 86_400_000);
-  while ([0, 6].includes(day.getUTCDay())) {
-    day.setUTCDate(day.getUTCDate() + 1);
-  }
-  return zonedWallClockToUtc(
-    'Europe/Vienna',
-    day.getUTCFullYear(),
-    day.getUTCMonth() + 1,
-    day.getUTCDate(),
-    10,
-    0,
-  );
-}
 
 describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   let app: INestApplication;
@@ -45,38 +33,10 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
 
   const api = (path: string) => `/api/public/online-booking/${slug}${path}`;
 
-  async function solveAltcha(): Promise<string> {
-    const res = await request(app.getHttpServer())
-      .get(api('/altcha-challenge'))
-      .expect(200);
-    const { challenge, salt, signature, maxnumber } = res.body as {
-      challenge: string;
-      salt: string;
-      signature: string;
-      maxnumber: number;
-    };
-    for (let number = 0; number <= maxnumber; number += 1) {
-      if (
-        createHash('sha256').update(`${salt}${number}`).digest('hex') ===
-        challenge
-      ) {
-        return Buffer.from(
-          JSON.stringify({
-            algorithm: 'SHA-256',
-            challenge,
-            number,
-            salt,
-            signature,
-          }),
-        ).toString('base64');
-      }
-    }
-    throw new Error('challenge not solvable');
-  }
-
   beforeAll(async () => {
     app = await createE2eApp(undefined, { productionErrorFilter: true });
     basePrisma = app.get(PrismaService);
+    await clearCodeMailCounters(app);
     tenant = await createTestTenant(basePrisma, 'aut1876');
     tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
@@ -118,7 +78,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   });
 
   it('WHEN a customer submits THEN one OTP outbox row exists, the code from its mail verifies and the request shows up for staff', async () => {
-    const altcha = await solveAltcha();
+    const altcha = await solveAltcha(app, api('/altcha-challenge'));
     const submitted = await request(app.getHttpServer())
       .post(api('/requests'))
       .send({
@@ -150,7 +110,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
     expect(code).toBeDefined();
     expect(JSON.stringify(row?.payload)).not.toContain(code);
 
-    const start = slot();
+    const start = nextBookableSlot();
     await request(app.getHttpServer())
       .post(api(`/requests/${requestId}/verify`))
       .set('Idempotency-Key', `key-${randomUUID()}`)
@@ -216,7 +176,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   });
   describe('resend code (AUT-2331)', () => {
     async function submitRequest(email: string): Promise<string> {
-      const altcha = await solveAltcha();
+      const altcha = await solveAltcha(app, api('/altcha-challenge'));
       const submitted = await request(app.getHttpServer())
         .post(api('/requests'))
         .send({
@@ -271,7 +231,9 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       const oldCode = codeOf(first?.body ?? null);
       const newCode = codeOf(rows[1]?.body ?? null);
       expect(newCode).not.toBe(oldCode);
-      const start = new Date(slot().getTime() + 2 * 3_600_000).toISOString();
+      const start = new Date(
+        nextBookableSlot().getTime() + 2 * 3_600_000,
+      ).toISOString();
       await request(app.getHttpServer())
         .post(api(`/requests/${requestId}/verify`))
         .set('Idempotency-Key', `key-${randomUUID()}`)

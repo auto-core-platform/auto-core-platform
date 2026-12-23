@@ -194,6 +194,18 @@ export function unwrapImportErrorReportRow(
   };
 }
 
+/**
+ * A repeated heading gets its position appended. Must stay in step with `importColumnKeys` of the
+ * web client, which stores these names in the column mapping.
+ */
+export function importColumnKeys(headers: string[], offset = 0): string[] {
+  return headers.map((header, index) =>
+    headers.indexOf(header) === headers.lastIndexOf(header)
+      ? header
+      : `${header} (Spalte ${index + offset + 1})`,
+  );
+}
+
 export function rowToRecord(
   headers: string[],
   cells: string[],
@@ -202,6 +214,13 @@ export function rowToRecord(
   const record: Record<string, string> = {};
   source.headers.forEach((header, index) => {
     record[header] = source.cells[index] ?? '';
+  });
+  // An error report has `row_no` in front of the source columns; positions count the file's.
+  const offset = source.headers.length === headers.length ? 0 : 1;
+  importColumnKeys(source.headers, offset).forEach((key, index) => {
+    if (key === source.headers[index]) return;
+    // Not enumerable: whoever walks the row still sees each heading of the file once.
+    Object.defineProperty(record, key, { value: source.cells[index] ?? '' });
   });
   return record;
 }

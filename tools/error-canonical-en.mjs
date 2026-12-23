@@ -288,6 +288,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -512,6 +513,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
@@ -1001,6 +1003,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_ORDER_ALREADY_INVOICED: "The order is already invoiced.",
   INVOICE_NOT_DRAFT: "Only draft invoices can be issued or changed.",
   CREDIT_NOTE_STALE: "The credit note was changed in the meantime. Reload it.",
+  SALES_ORDER_STALE: "The order was changed in the meantime. Check the new version.",
   VENDOR_BRAND_NOT_SUPPORTED: "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
   BANK_ALLOCATION_INVALID_AMOUNT: "The amount must be greater than 0.",
   BANK_ALLOCATION_EXCEEDS_BALANCE: "The amount is higher than the open balance of the invoice.",

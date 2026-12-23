@@ -1,6 +1,7 @@
 import {
   ONLINE_BOOKING_REJECTION_REASONS,
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingCancelledEmail,
   renderOnlineBookingOtpEmail,
   renderOnlineBookingRejectedEmail,
 } from './online-booking-emails.js';
@@ -50,6 +51,34 @@ describe('online booking emails', () => {
     expect(draft.replyToEmail).toBe('office@werkstatt.example');
     expect(draft.senderName).toBe('Werkstatt Muster');
   });
+
+  it.each([
+    ['de', 'Neuer Termin', 'statt', 'Wunschtermin', 'nicht möglich'],
+    ['en', 'New time', 'instead of', 'Your requested time', 'not available'],
+  ] as const)(
+    'AUT-3791: WHEN staff booked another start THEN the %s subject and text name the requested and the new time',
+    (locale, lead, joiner, wishLabel, refusal) => {
+      const draft = renderOnlineBookingAcceptedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        appointmentTypeName: 'Inspection',
+        startAt: new Date('2026-12-15T06:30:00.000Z'),
+        requestedStartAt: START,
+        timeZone: 'Europe/Vienna',
+      });
+      expect(draft.subject).toContain(lead);
+      expect(draft.subject).toContain(joiner);
+      expect(draft.text).toContain(wishLabel);
+      expect(draft.text).toContain(refusal);
+      for (const value of [draft.subject, draft.text]) {
+        expect(value).toContain('07:30');
+        expect(value).toContain('09:00');
+      }
+      expect(draft.text).not.toMatch(/ist bestätigt|is confirmed/);
+      expectNoMarketing(`${draft.subject}\n${draft.text}`);
+    },
+  );
 
   it('renders the English confirmation when the customer language is English', () => {
     const draft = accepted('en');
@@ -217,6 +246,33 @@ describe('online booking emails', () => {
       }),
     ).toThrow();
   });
+});
+
+describe('online booking cancellation email (AUT-3784)', () => {
+  it.each([
+    ['de', 'Termin abgesagt', 'wurde abgesagt', '09:00'],
+    ['en', 'Appointment cancelled', 'has been cancelled', '09:00'],
+  ] as const)(
+    'renders the %s notice with the appointment, the staff message and no marketing',
+    (locale, subject, intro, time) => {
+      const draft = renderOnlineBookingCancelledEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        appointmentTypeName: 'Inspection',
+        startAt: START,
+        timeZone: 'Europe/Vienna',
+        note: '  Lift defect.  ',
+      });
+
+      expect(draft.subject).toContain(subject);
+      expect(draft.text).toContain(intro);
+      expect(draft.text).toContain(time);
+      expect(draft.text).toContain('Lift defect.');
+      expect(draft.text).toContain('+43 1 234567');
+      expectNoMarketing(draft.text);
+    },
+  );
 });
 
 describe('online booking code email', () => {

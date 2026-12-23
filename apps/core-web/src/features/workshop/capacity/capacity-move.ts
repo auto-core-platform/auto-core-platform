@@ -1,7 +1,7 @@
 import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityOrder, WorkshopCapacityWeek } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { addLocalDays, formatLocalDate, localWallClockOnDate, parseLocalDate } from '@/features/workshop/planner/planner-time'
-import { formatHours } from './capacity-format'
+import { formatHours, isFinishedCapacityOrder } from './capacity-format'
 
 export type CapacityMoveBayTarget = { bayId: string; name: string }
 export type CapacityMoveDayTarget = { date: string }
@@ -75,7 +75,8 @@ function collidesIn(
   if (!cell) return false
   const own = windowOf(order)
   return cell.orders.some((other) => {
-    if (other.orderId === order.orderId) return false
+    // A finished order blocks no time: the planner accepts a booking over it.
+    if (other.orderId === order.orderId || isFinishedCapacityOrder(other)) return false
     if (holdsWholeDay(other, cell.date, today)) return true
     const window = windowOf(other)
     if (!own || !window) return false
