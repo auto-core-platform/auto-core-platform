@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -100,7 +100,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     kind: 'navigate',
     label: t('detail.newSalesOrder'),
     icon: Package,
-    isAllowed: canOpenCustomer,
+    isAllowed: canCreateSalesOrder,
     isEnabled: () => true,
     href: salesOrderHref,
     run: (record, { navigate }) => { navigate(salesOrderHref(record)) },
@@ -121,9 +121,9 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
 
   return {
     newEstimate,
-    create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canOpenCustomer, Plus),
+    create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canCreateCustomer, Plus),
     salesOrder,
-    startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
+    startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canCreateWorkshopEntry, Wrench),
     addVehicle: {
       ...dialogAction(ids.customerAddVehicle, t('detail.addVehicle'), customerPath, canCreateVehicle, Plus, 'vehicles'),
       paletteLabel: t('detail.addVehiclePalette'),
