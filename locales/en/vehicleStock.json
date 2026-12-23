@@ -265,6 +265,10 @@
       "title": "Sale not possible",
       "body": "New and demo vehicles (standard taxation) cannot be sold yet. Only used vehicles can be sold."
     },
+    "deposit": {
+      "rest": "Remaining {{amount}}",
+      "notOnInvoice": "Not on the invoice: collect only the remainder."
+    },
     "buyerBlocked": "Customer blocked",
     "buyerBlockedReason": "Customer blocked: {{reason}}",
     "buyerBlockedFinalize": "Customer blocked – no invoice possible",
