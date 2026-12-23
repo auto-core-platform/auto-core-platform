@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -9,6 +9,7 @@ import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-moc
 import { mockGewaehrleistungDueRow } from './utils/gewaehrleistung-due-rows'
 import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
+import { cancelledByNavigation } from './utils/cancelled-by-navigation'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
 
 /**
@@ -83,11 +84,14 @@ const GW_DUE_PATH = '/api/vehicle-stock/gewaehrleistung-due'
 /** Collects console errors, failed requests and error responses of the whole flow. */
 function trackProblems(page: Page) {
   const problems: string[] = []
+  const isCancelled = cancelledByNavigation(page)
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('requestfailed', (request) => {
+    if (!isCancelled(request)) problems.push(`requestfailed: ${request.url()}`)
+  })
   page.on('response', (response) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
   })
