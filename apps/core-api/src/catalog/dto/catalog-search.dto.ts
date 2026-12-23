@@ -1,4 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { LaborTimeCandidateDto } from '../../labor/dto/labor-time-candidate.dto.js';
+import {
+  LABOR_TIME_AMBIGUITIES,
+  LABOR_TIME_SOURCES,
+  type LaborTimeAmbiguity,
+  type LaborTimeSource,
+} from '../../labor/labor-resolve.helpers.js';
 
 export class CatalogLaborSearchItemDto {
   @ApiProperty({ format: 'uuid' })
@@ -11,22 +18,32 @@ export class CatalogLaborSearchItemDto {
   description!: string;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
-      'Time in AW for the order vehicle: the matching fitment time, else the operation standard time',
+      'Time in AW for the order vehicle: the matching fitment time, else the operation standard time; null when ambiguous',
   })
-  standardAw!: number;
+  standardAw!: number | null;
 
   @ApiProperty({
-    enum: ['FITMENT', 'OPERATION'],
-    description: 'Where standardAw comes from (vehicle fitment or operation)',
+    enum: LABOR_TIME_SOURCES,
+    description: 'Where standardAw comes from, or AMBIGUOUS',
   })
-  timeSource!: 'FITMENT' | 'OPERATION';
+  timeSource!: LaborTimeSource;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
       'Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines',
   })
-  standardHours!: number;
+  standardHours!: number | null;
+
+  @ApiProperty({ enum: LABOR_TIME_AMBIGUITIES, required: false })
+  ambiguityReason?: LaborTimeAmbiguity;
+
+  @ApiProperty({ type: () => [LaborTimeCandidateDto], required: false })
+  candidates?: LaborTimeCandidateDto[];
 
   @ApiProperty()
   hourlyRate!: number;

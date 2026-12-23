@@ -240,6 +240,15 @@ function SettlementAdminOnlyNotice() {
   )
 }
 
+function SettlementBlockedNotice({ blocker }: { blocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' }) {
+  const { t } = useTranslation('finance')
+  return (
+    <p className="max-w-sm text-right text-sm text-muted-foreground max-sm:max-w-none max-sm:text-left">
+      {t(`settlement.blocked.${blocker}`)}
+    </p>
+  )
+}
+
 type SettlementUiState = ReturnType<typeof settlementState>
 
 type InvoiceSettlementActionsBodyProps = {
@@ -299,6 +308,18 @@ function InvoiceSettlementActionsBody({
   )
 }
 
+/** AUT-4344: where ACP's own register cannot take the invoice, say so instead of showing the form. */
+function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
+  const blocker = useInvoiceSettlement(props.invoiceId).data?.fiscalisationBlocker
+  const blocked = props.showRecord ? blocker : null
+  return (
+    <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
+      {blocked ? <SettlementBlockedNotice blocker={blocked} /> : null}
+      <InvoiceSettlementActionsBody {...props} showRecord={props.showRecord && !blocked} />
+    </div>
+  )
+}
+
 export function InvoiceSettlementActions(props: Props) {
   return (
     <FinanceLocaleGate>
@@ -349,7 +370,7 @@ function InvoiceSettlementActionsLoaded({
   }
 
   return (
-    <InvoiceSettlementActionsBody
+    <FiscalisationGate
       invoiceId={invoiceId}
       access={access}
       needsExternalReceipt={needsExternalReceipt}
