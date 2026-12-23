@@ -29,14 +29,18 @@ function isSameTradeIn(
  */
 export async function assertDraftAsConfirmed(
   tx: Prisma.TransactionClient,
-  tenantId: string,
+  scope: { tenantId: string; siteId: string },
   sale: DraftSale,
   confirmed: ConfirmedVehicleSaleDto | undefined,
 ): Promise<void> {
   if (!confirmed) return;
   const tradeIn = sale.trade_in_purchase_id
     ? await tx.vehiclePurchase.findFirst({
-        where: { id: sale.trade_in_purchase_id, tenant_id: tenantId },
+        where: {
+          id: sale.trade_in_purchase_id,
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+        },
       })
     : null;
   if (

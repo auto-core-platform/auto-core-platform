@@ -194,7 +194,12 @@ export class VehicleSaleFinalizeService {
       commitmentContext.ownership.siteId,
     );
     // First check on the locked draft, so a changed sale is reported as that and not as a follow-on refusal.
-    await assertDraftAsConfirmed(tx, tenantId, sale, confirmed);
+    await assertDraftAsConfirmed(
+      tx,
+      { tenantId, siteId: persistedSiteId },
+      sale,
+      confirmed,
+    );
     assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,
