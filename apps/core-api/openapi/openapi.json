@@ -38991,6 +38991,13 @@
             "example": "12.50",
             "description": "Catalog cost price, offered as a default unit cost."
           },
+          "suggestedVendorIds": {
+            "description": "Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "catalogItemBrandId": {
             "type": "number",
             "nullable": true,
@@ -39060,6 +39067,7 @@
           "scheduledStartAt",
           "catalogItemId",
           "suggestedUnitCost",
+          "suggestedVendorIds",
           "catalogItemBrandId",
           "catalogItemBrandName",
           "freeQuantity",
@@ -39258,14 +39266,14 @@
       "OrderRequisitionShortagesDto": {
         "type": "object",
         "properties": {
-          "vehicleMakeBrandId": {
-            "type": "number",
-            "description": "Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.",
-            "example": 1
-          },
           "vendorId": {
             "type": "string",
             "format": "uuid"
+          },
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open draft purchase order of the same vendor and active site to extend. Omit to create a new order."
           },
           "items": {
             "type": "array",

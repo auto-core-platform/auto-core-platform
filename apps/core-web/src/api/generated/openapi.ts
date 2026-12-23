@@ -12297,6 +12297,8 @@ export interface components {
              * @example 12.50
              */
             suggestedUnitCost: string | null;
+            /** @description Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings. */
+            suggestedVendorIds: string[];
             /** @description Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make. */
             catalogItemBrandId: number | null;
             /** @description Name of the article brand, for messages. */
@@ -12387,13 +12389,13 @@ export interface components {
             unitCost: number;
         };
         OrderRequisitionShortagesDto: {
-            /**
-             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
-             * @example 1
-             */
-            vehicleMakeBrandId?: number;
             /** Format: uuid */
             vendorId: string;
+            /**
+             * Format: uuid
+             * @description Open draft purchase order of the same vendor and active site to extend. Omit to create a new order.
+             */
+            purchaseOrderId?: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
         };
         RequisitionPurchaseOrderItemDto: {
