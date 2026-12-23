@@ -11,6 +11,7 @@ import {
   bankStatementInvalidEntry,
   bankStatementUnknownAccount,
   bankStatementUnsupportedFormat,
+  bankStatementUnsupportedEncoding,
 } from './bank-matching.errors.js';
 import {
   type BankStatementImport,
@@ -61,6 +62,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { Camt053EncodingError } from './camt053.encoding.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -454,6 +456,20 @@ function existingImportResult(
   };
 }
 
+/** The public error code for a file the parser refused. */
+function statementRefusal(error: BadRequestException): BadRequestException {
+  if (error instanceof Camt053EmptyError) return bankStatementEmpty();
+  if (error instanceof Camt053EncodingError) {
+    return bankStatementUnsupportedEncoding();
+  }
+  if (error instanceof Camt053ContentError) {
+    return error.entry === null || error.field === null
+      ? bankStatementAccountMissing()
+      : bankStatementInvalidEntry(error.entry, error.field);
+  }
+  return bankStatementUnsupportedFormat();
+}
+
 @Injectable()
 export class BankReconciliationService {
   private readonly logger = new Logger(BankReconciliationService.name);
@@ -476,13 +492,7 @@ export class BankReconciliationService {
           ? `camt.053 import rejected: entry ${error.entry ?? '-'}, field ${error.field ?? '-'}`
           : 'camt.053 import rejected',
       );
-      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
-      if (error instanceof Camt053ContentError) {
-        throw error.entry === null || error.field === null
-          ? bankStatementAccountMissing()
-          : bankStatementInvalidEntry(error.entry, error.field);
-      }
-      throw bankStatementUnsupportedFormat();
+      throw statementRefusal(error);
     }
   }
 
