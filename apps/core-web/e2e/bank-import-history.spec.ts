@@ -160,6 +160,7 @@ test.describe("Bank import history (AUT-1326)", () => {
       // The upload in the step above left state.uploaded = true, as mockApis(page, { uploaded: true }) did.
       await page.setViewportSize({ width: 375, height: 812 });
       await page.reload();
+      await page.getByTestId("bank-import-summary").click();
       const historyButton = page.getByRole("button", {
         name: deFinance.bankReconciliation.imports.history,
       });

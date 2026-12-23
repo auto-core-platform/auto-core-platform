@@ -255,6 +255,7 @@ describe('Inventory Valuation (e2e)', () => {
               unit_price: new Decimal(100),
               gross_unit_price: null,
               tax_rate: new Decimal(20),
+              tax_reason: null,
               line_discount_type: null,
               line_discount_value: null,
               line_total: new Decimal(300),

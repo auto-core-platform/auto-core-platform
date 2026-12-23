@@ -1420,7 +1420,8 @@
       },
       "toBeforeFrom": "Bis liegt vor Von.",
       "account": "Konto",
-      "allAccounts": "Alle Konten"
+      "allAccounts": "Alle Konten",
+      "toggle": "Filter"
     },
     "ignoreDialog": {
       "title": "Grund für Ignorieren",
@@ -1457,7 +1458,11 @@
       "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
       "loadMore": "Mehr laden",
       "unknownUser": "Unbekannt",
-      "account": "Konto {{iban}}"
+      "account": "Konto {{iban}}",
+      "gapShort": "Lücke",
+      "accountCount_one": "{{count}} Konto",
+      "accountCount_other": "{{count}} Konten",
+      "summaryUntil": "Stand {{date}}"
     },
     "accounting": {
       "open": "Abgleich-Export",
@@ -1549,7 +1554,8 @@
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "empty": "Keine offenen Posten.",
-    "total": "Summe offen: {{amount}}",
+    "total": "Offen: {{amount}}",
+    "overdueTotal": "davon überfällig: {{amount}}",
     "loadFailed": "Offene Posten konnten nicht geladen werden.",
     "exportFailed": "Export fehlgeschlagen.",
     "forbidden": "Kein Zugriff auf offene Posten.",
@@ -1660,7 +1666,9 @@
       "reset": "Zurücksetzen",
       "invalidAmount": "Gültigen Betrag eingeben.",
       "region": "Filter",
-      "customerActive": "Kunde gewählt"
+      "customerActive": "Kunde gewählt",
+      "search": "Offene Posten durchsuchen",
+      "searchPlaceholder": "Nummer, Kunde oder Betrag"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
