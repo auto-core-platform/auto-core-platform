@@ -163,8 +163,9 @@ Checks that nothing was sent (`expect(errors).toEqual([])`) are fine. Findings f
 renaming a spec, run `npm run e2e-flake:baseline` and give the reason in the PR; comments that disable the rules are ignored.
 Older findings in a file you change do not count against you.
 
-**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the tests that failed and then
-passed on the same commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
+**3. Daily report** (`.github/workflows/flaky-report.yaml`, issue with the label `flaky-tests`). Ranks the UI tests and the Vitest
+unit tests (marked `unit`, CI retries them once, `scripts/vitest-flaky-reporter.ts`) that failed and then passed on the same
+commit in merge queue and full UI runs of the last 7 days, with the trend and example runs. The workflow
 rewrites the issue every day and closes it when nothing is flaky; put notes in a comment. When too little could be read, the
 workflow run fails and the issue stays as it is. Start with the top rows, and check
 "First error": `expect(errors).toEqual([])` usually means a request without a mock. Read-only on your own machine:
