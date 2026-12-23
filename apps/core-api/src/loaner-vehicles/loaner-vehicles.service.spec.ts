@@ -315,8 +315,10 @@ describe('LoanerVehiclesService', () => {
 
     it('throws the real period from the pre-check in the transactional create', async () => {
       const tx = {
-        $queryRaw: jest.fn(),
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'lv-1',
@@ -843,8 +845,10 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an overdue vehicle', async () => {
       const { svc } = buildService(null);
       const tx = {
-        $queryRaw: jest.fn(),
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         loanerBooking: {
           findFirst: jest.fn().mockResolvedValue({ id: 'handed-over' }),
@@ -1077,8 +1081,10 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an order of another customer', async () => {
       const { svc } = build(null);
       const tx = {
-        $queryRaw: jest.fn(),
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
         workshopOrder: {
@@ -1153,8 +1159,10 @@ describe('LoanerVehiclesService', () => {
       async ({ userId, employee, explicitId, expected }) => {
         const updateMany = jest.fn().mockResolvedValue({ count: 1 });
         const tx = {
-          $queryRaw: jest.fn(),
-          vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+          vehicle: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
           loanerBooking: {
             updateMany,
             findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
@@ -1214,8 +1222,10 @@ describe('LoanerVehiclesService', () => {
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
       const tx = {
-        $queryRaw: jest.fn(),
-        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         loanerBooking: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
@@ -1291,8 +1301,10 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
     };
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
-      $queryRaw: jest.fn(),
-      vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicle: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       loanerBooking: {
         updateMany,
         findFirst: jest.fn().mockResolvedValue(overlap),

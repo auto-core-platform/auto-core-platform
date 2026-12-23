@@ -11,6 +11,11 @@ export async function assertVehicleNotOnLoan(
   tenantId: string,
   vehicleId: string,
 ): Promise<void> {
+  const inFleet = await tx.loanerVehicle.findFirst({
+    where: { tenant_id: tenantId, vehicle_id: vehicleId },
+    select: { id: true },
+  });
+  if (!inFleet) return;
   // Same row lock as the hand-over, so a loan cannot start while the car is invoiced.
   await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
   const loan = await tx.loanerBooking.findFirst({
