@@ -99,6 +99,43 @@ export function getRemainingCommitment(
   return remaining.gt(ZERO) ? remaining : ZERO;
 }
 
+/**
+ * Status of a slice after stock was issued from the tote or an issue was taken back (AUT-4077). A slice with
+ * quantity that was never staged waits for it again (on the purchase order or for the pick), so it stays pickable.
+ */
+export function sliceStatusAfterIssueChange(
+  slice: Omit<ReservationSliceState, 'status'> & {
+    purchase_order_item_id?: string | null;
+    detached_at?: Date | null;
+  },
+): PartsReservationStatus {
+  const staged = new Prisma.Decimal(slice.quantity_staged);
+  if (getRemainingCommitment(slice).gt(staged)) {
+    return slice.purchase_order_item_id && !slice.detached_at
+      ? PartsReservationStatus.ORDERED
+      : PartsReservationStatus.OPEN;
+  }
+  return staged.gt(ZERO)
+    ? PartsReservationStatus.STAGED
+    : PartsReservationStatus.FULFILLED;
+}
+
+/** Whether staged plus issued quantity of all slices covers the line, so nothing is left to pick. */
+export function isLineQuantityCovered(
+  lineQuantity: Prisma.Decimal,
+  slices: ReadonlyArray<
+    Pick<ReservationSliceState, 'quantity_consumed' | 'quantity_staged'>
+  >,
+): boolean {
+  return slices
+    .reduce(
+      (sum, slice) =>
+        sum.add(slice.quantity_consumed).add(slice.quantity_staged),
+      ZERO,
+    )
+    .gte(lineQuantity);
+}
+
 export function allocateStagedConsumption(
   slices: readonly StagedConsumptionSlice[],
   requestedQuantity: Prisma.Decimal | number | string,

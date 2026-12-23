@@ -39,6 +39,7 @@ function renderStep(error: number, applyEnabled: boolean) {
     options: DEFAULT_IMPORT_OPTIONS,
     onOptionsChange: vi.fn(),
     dryRunStale: false,
+    skippedColumns: [],
     priceJumps: {
       acceptAll: false,
       acceptedRowNumbers: [],

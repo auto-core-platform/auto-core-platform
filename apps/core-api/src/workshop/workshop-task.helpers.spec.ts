@@ -854,6 +854,85 @@ describe('workshop-task.helpers', () => {
         assertLineQuantityDemand(existingItems, dto, reservations),
       ).not.toThrow();
     });
+
+    it('throws WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE when deleting or reducing below consumed even with returnLocationId', () => {
+      const existingItems = [{ id: 'line-1' }];
+      const dto = {
+        expectedLineItemsVersion: 1,
+        returnLocationId: 'bin-1',
+        items: [],
+      };
+      const reservations = [
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity: 2,
+          quantity_consumed: 2,
+          quantity_returned: 0,
+          status: PartsReservationStatus.FULFILLED,
+        },
+      ];
+
+      expect(() =>
+        assertLineQuantityDemand(existingItems, dto, reservations),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+          }),
+        }),
+      );
+    });
+
+    it('throws WORKSHOP_LINE_HAS_STAGED_PARTS when deleting a staged line without returnLocationId', () => {
+      const existingItems = [{ id: 'line-1' }];
+      const dto = {
+        expectedLineItemsVersion: 1,
+        items: [],
+      };
+      const reservations = [
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity: 2,
+          quantity_consumed: 0,
+          quantity_returned: 0,
+          quantity_staged: 2,
+          status: PartsReservationStatus.STAGED,
+        },
+      ];
+
+      expect(() =>
+        assertLineQuantityDemand(existingItems, dto, reservations),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+          }),
+        }),
+      );
+    });
+
+    it('allows deleting a staged non-consumed line when returnLocationId is provided', () => {
+      const existingItems = [{ id: 'line-1' }];
+      const dto = {
+        expectedLineItemsVersion: 1,
+        returnLocationId: 'bin-1',
+        items: [],
+      };
+      const reservations = [
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity: 2,
+          quantity_consumed: 0,
+          quantity_returned: 0,
+          quantity_staged: 2,
+          status: PartsReservationStatus.STAGED,
+        },
+      ];
+
+      expect(() =>
+        assertLineQuantityDemand(existingItems, dto, reservations),
+      ).not.toThrow();
+    });
   });
 
   describe('handleDeletedLineItems', () => {
@@ -1451,16 +1530,24 @@ describe('workshop-task.helpers', () => {
       expect(status).toBe(WorkshopPartLineExecutionStatus.CONSUMED);
     });
 
-    it('returns STAGED when staged > 0 and consumed < requested qty', () => {
-      const status = computePartItemExecutionStatus(2, [
-        {
-          workshop_task_line_item_id: 'line-1',
-          quantity_consumed: 0,
-          quantity_staged: 1,
-        },
-      ]);
-      expect(status).toBe(WorkshopPartLineExecutionStatus.STAGED);
-    });
+    it.each([
+      [2, 0, 2, WorkshopPartLineExecutionStatus.STAGED],
+      [2, 1, 1, WorkshopPartLineExecutionStatus.STAGED],
+      [3, 0, 2, WorkshopPartLineExecutionStatus.PENDING_PICK],
+      [3, 1, 1, WorkshopPartLineExecutionStatus.PENDING_PICK],
+    ])(
+      'qty %d with %d consumed and %d staged is %s',
+      (qty, consumed, staged, expected) => {
+        const status = computePartItemExecutionStatus(qty, [
+          {
+            workshop_task_line_item_id: 'line-1',
+            quantity_consumed: consumed,
+            quantity_staged: staged,
+          },
+        ]);
+        expect(status).toBe(expected);
+      },
+    );
 
     it('returns PENDING_PICK when no quantity is staged or consumed', () => {
       const status = computePartItemExecutionStatus(2, [

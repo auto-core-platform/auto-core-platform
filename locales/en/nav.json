@@ -25,7 +25,9 @@
     "bookingRequestsOpen_one": "{{count}} open booking request",
     "bookingRequestsOpen_other": "{{count}} open booking requests",
     "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
-    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon",
+    "leavePendingRequests_one": "{{count}} open leave request",
+    "leavePendingRequests_other": "{{count}} open leave requests"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -141,6 +143,18 @@
     "chooseSite": "Choose a site",
     "noSiteAvailable": "No site assigned.",
     "sitesLoadFailed": "Sites not loaded."
+  },
+  "siteSetup": {
+    "title": "Welcome, let's set up your dealership",
+    "company": "Company",
+    "site": "Site",
+    "done": "Done",
+    "createCompany": "Create company",
+    "createSite": "Create site",
+    "assignTeam": "Assign team",
+    "pending": "Your dealership is still being set up.",
+    "contact": "Please contact {{names}}.",
+    "contactFallback": "the owner or an admin"
   },
   "globalSearch": {
     "title": "Global Search",
@@ -328,6 +342,11 @@
     "backTo": "Back to {{name}}",
     "close": "Close",
     "backFailed": "Could not switch. Please reload the page.",
-    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept."
+    "bodyUnknown": "You now work in another dealership. Nothing was saved. Your input is kept.",
+    "movedTitle": "Dealership switched",
+    "movedBody": "You now work in {{active}}. Loading discards your input.",
+    "movedBodyUnknown": "You now work in another dealership. Loading discards your input.",
+    "load": "Load {{name}}",
+    "reload": "Reload"
   }
 }

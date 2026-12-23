@@ -35,6 +35,9 @@ const employee: Employee = {
   remainingLeaveMinutes: 11000,
   entitledLeaveMinutes: 11000,
   averageWorkdayMinutes: 480,
+  leaveCountry: 'DE',
+  leaveEntitlementMonths: 12,
+  leaveRaiseMinutes: null,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',
 }

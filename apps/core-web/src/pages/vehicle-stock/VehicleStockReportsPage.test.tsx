@@ -339,7 +339,7 @@ describe('VehicleStockReportsPage', () => {
       expect(triggerBlobDownload).toHaveBeenCalledTimes(1)
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
-      expect(csv).toContain('Rechnungsdatum;Verkaufsnummer;Marke')
+      expect(csv).toContain('Belegdatum;Verkaufsnummer;Marke')
       expect(csv).toContain('Standzeit bis Verkauf (Tage);Besteuerung')
       expect(csv).toMatch(/VS-2;.*;40;Regelbesteuert/)
       expect(csv).toContain('5.10.2026;VS-1;Audi;A4;2020;Anna Alt;Gebraucht;9500,00;10000,00;-500,00;-5,00;40;Differenzbesteuert')
@@ -378,7 +378,7 @@ describe('VehicleStockReportsPage', () => {
       inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
       cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
       days_to_sell: 10, margin_taxed: true, invoice_id: `inv-${id}`, invoice_number: null, site_id: null,
-      seller_employee_id: null, seller_name: null,
+      seller_employee_id: null, seller_name: null, credit_note_id: null, credit_note_number: null,
     })
     vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
       data: {
@@ -536,6 +536,38 @@ describe('VehicleStockReportsPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/sales/invoices/inv-1')
   })
 
+  const creditRow = {
+    ...marginSale, invoice_id: 'inv-1', invoice_number: 'RE-1', credit_note_id: 'cn-1', credit_note_number: 'CN-1',
+    invoice_date: '2026-12-20T00:00:00.000Z', sale_price: '-9500.00', cost_basis_snapshot: '-10000.00',
+    gross_margin_eur: '500.00', gross_margin_percent: null, days_to_sell: null,
+  }
+
+  it('AUT-3607: a credit note row links to the credit note and shows negative proceeds', () => {
+    mockMarginReport([creditRow], { count: -1, sale_price_total: '-9500.00' })
+    renderWithLocation()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText(/^-€\s9\.500,00$/)).toBeInTheDocument()
+    const link = table.getByRole('link', { name: 'Gutschrift CN-1 zu RE-1' })
+    expect(link).toHaveAttribute('href', '/finance/credit-notes/cn-1')
+    fireEvent.click(table.getByText('Differenzbesteuert').closest('tr')!)
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/credit-notes/cn-1')
+  })
+
+  it('AUT-3607: the margin CSV carries the minus row with its credit note', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({ rows: [creditRow], capped: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+
+    await waitFor(async () => {
+      const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
+      const csv = await blob.text()
+      expect(csv).toContain('Besteuerung;Gutschrift')
+      expect(csv).toContain('-9500,00;-10000,00;500,00;;;Differenzbesteuert;Gutschrift CN-1 zu RE-1')
+    })
+  })
+
   it('shows a dash instead of an invoice link when the invoice has no number', () => {
     mockMarginRows(null)
     renderWithLocation()
@@ -543,7 +575,7 @@ describe('VehicleStockReportsPage', () => {
     const table = within(screen.getByRole('table'))
     expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
     const saleRow = table.getByRole('link', { name: 'VS-1' }).closest('tr')!
-    // Cells: Rechnungsdatum, Standort (all sites), Verkaufsnummer, Käufer, Verkäufer, Fahrzeug, Rechnungsnummer.
+    // Cells: Belegdatum, Standort (all sites), Verkaufsnummer, Käufer, Verkäufer, Fahrzeug, Rechnungsnummer.
     expect(within(saleRow).getAllByRole('cell')[6]).toHaveTextContent('—')
     expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })

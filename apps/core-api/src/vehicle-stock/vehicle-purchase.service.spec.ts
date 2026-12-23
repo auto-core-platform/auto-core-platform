@@ -47,6 +47,7 @@ describe('VehiclePurchaseService', () => {
     brand: { findFirst: jest.Mock };
     vehicleMakeAlias: { findFirst: jest.Mock };
     vehicleParty: { findMany: jest.Mock };
+    workshopOrder: { findMany: jest.Mock };
     storageLocation: { findFirst: jest.Mock };
     vehicleLedgerEntry: { count: jest.Mock };
     user: { findUnique: jest.Mock };
@@ -83,6 +84,7 @@ describe('VehiclePurchaseService', () => {
       brand: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       storageLocation: { findFirst: jest.fn() },
       vehicleLedgerEntry: { count: jest.fn() },
       user: { findUnique: jest.fn() },
@@ -521,7 +523,8 @@ describe('VehiclePurchaseService', () => {
         vehicle_id: vehicleId,
       });
 
-      await service.receive(purchaseId);
+      // A replaced plate is confirmed first (AUT-3577).
+      await service.receive(purchaseId, true);
 
       expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
         where: { tenant_id: tenantId, vin: 'VF1ABC12345678901' },

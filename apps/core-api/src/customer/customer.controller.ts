@@ -16,6 +16,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { EraseCustomerDto } from './dto/erase-customer.dto.js';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -318,8 +319,11 @@ export class CustomerController {
   async erase(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
+    @Body() dto: EraseCustomerDto = {},
   ) {
-    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id);
+    const result = await this.customFieldsGdpr.eraseCustomerPersonalData(id, {
+      confirmOpenReservations: dto.confirmOpenReservations,
+    });
     // A repeated erase changed nothing: 200 instead of 201 (AUT-2665).
     if (result.already_erased) {
       res.status(HttpStatus.OK);

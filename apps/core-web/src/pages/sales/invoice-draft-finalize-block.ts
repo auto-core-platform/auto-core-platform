@@ -7,7 +7,6 @@ import { supplyDateRangeError } from "./invoice-draft-supply-dates"
 
 interface FinalizeBlockInput {
   customer: unknown
-  date: Date | null
   dueDate: Date | null
   supplyDate: Date | null
   supplyDateTo: Date | null
@@ -15,19 +14,21 @@ interface FinalizeBlockInput {
   allowedTaxRates: readonly number[]
 }
 
-type LineBlockKey = "description" | "quantity" | "taxRate"
+type LineBlockKey = "description" | "quantity" | "price" | "taxRate"
+
+/** The problem of one line that blocks issuing, or null. */
+function lineProblem(item: InvoiceEditorItem, allowedTaxRates: readonly number[]): LineBlockKey | null {
+  const errors = invoiceLineErrors(item)
+  if (errors.description) return "description"
+  if (errors.quantity) return "quantity"
+  if (errors.price) return "price"
+  return invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) ? "taxRate" : null
+}
 
 /** First line problem as a translation key and the 1-based position it belongs to. */
 function lineBlock(items: InvoiceEditorItem[], allowedTaxRates: readonly number[]): { key: LineBlockKey; position: number } | null {
   for (const [index, item] of items.entries()) {
-    const errors = invoiceLineErrors(item)
-    const key: LineBlockKey | null = errors.description
-      ? "description"
-      : errors.quantity
-        ? "quantity"
-        : invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates)
-          ? "taxRate"
-          : null
+    const key = lineProblem(item, allowedTaxRates)
     if (key) return { key, position: index + 1 }
   }
   return null
@@ -40,9 +41,7 @@ export function invoiceFinalizeBlockReason(input: FinalizeBlockInput, t: TFuncti
   const line = lineBlock(input.items, input.allowedTaxRates)
   if (line) return t(`invoices.draft.blockReason.${line.key}`, { position: line.position })
   if (invoiceTotalIsNegative(input.items)) return t("invoices.draft.blockReason.totalNegative")
-  if (!input.date) return t("invoices.draft.blockReason.date")
-  if (!input.dueDate) return t("invoices.draft.blockReason.dueDate")
-  if (dueBeforeInvoiceDate(input.date, input.dueDate)) return t("invoices.draft.blockReason.dueBeforeDate")
+  if (dueBeforeInvoiceDate(new Date(), input.dueDate)) return t("invoices.draft.blockReason.dueBeforeDate")
   if (supplyDateRangeError(input.supplyDate, input.supplyDateTo)) return t("invoices.draft.blockReason.supplyRange")
   return null
 }

@@ -6,15 +6,17 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
 import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-schedule-field-error'
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
-import {
-  type PlannerBooking,
-  useWorkshopResources,
-} from '@/api/workshop'
+import { useWorkshopResources } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
+import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
+import { usePlannerBaySelection } from '@/features/workshop/planner/usePlannerBaySelection'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
+import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
   isTimeLockedOrder,
   useScheduleError,
@@ -45,7 +47,6 @@ import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/pl
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
-type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export type PlannerCreatePrefill = {
   bayId?: string
@@ -57,6 +58,8 @@ export type PlannerCreatePrefill = {
   reportedProblem?: string
   /** An existing order without a slot: the sheet schedules it (bay, times, mechanic) instead of creating a new one. */
   orderId?: string
+  /** Open campaign or recall of the vehicle; becomes a task of the new order. */
+  noticeId?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -64,11 +67,11 @@ type PlannerCreateSheetProps = {
   onOpenChange: (open: boolean) => void
   prefill: PlannerCreatePrefill | null
   bays: PlannerBayLike[]
+  /** The planner is still loading its bays: none can be called unknown yet. */
+  baysLoading?: boolean
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
-  bookings: PlannerBooking[]
-  employeesAway: PlannerEmployeeAway[]
 }
 
 export function PlannerCreateSheet({
@@ -76,11 +79,10 @@ export function PlannerCreateSheet({
   onOpenChange,
   prefill,
   bays,
+  baysLoading = false,
   timezone,
   openings,
   holidays,
-  bookings,
-  employeesAway,
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -92,12 +94,13 @@ export function PlannerCreateSheet({
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
-  const [bayId, setBayId] = useState('')
+  const { bayId, setBayId, unknownBay } = usePlannerBaySelection(bays, baysLoading)
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
     open,
     scheduledOrderId,
@@ -109,7 +112,7 @@ export function PlannerCreateSheet({
   useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
-  }, [open, prefill])
+  }, [open, prefill, setBayId])
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,
@@ -145,9 +148,10 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
+  const slotDays = usePlannerSlotDayData(startAt, endAt, timezone)
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
-    bookings,
-    employeesAway,
+    bookings: slotDays.bookings,
+    employeesAway: slotDays.employeesAway,
     openings,
     holidays,
     timezone,
@@ -166,6 +170,7 @@ export function PlannerCreateSheet({
     startAt,
     endAt,
     bayCollision,
+    checking: slotDays.status === 'loading',
   })
   const submitPending = createOrder.isPending || isScheduling
 
@@ -194,6 +199,7 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
+      await addPlannedNotice(order.id, selectedVehicle.id)
       await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
@@ -215,6 +221,8 @@ export function PlannerCreateSheet({
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
+          {unknownBay && <PlannerUnknownBayAlert />}
+
           {!scheduledOrderId && (
           <PlannerVehicleSearch
             search={search}
@@ -278,6 +286,8 @@ export function PlannerCreateSheet({
               <AlertDescription>{t('planner.createSheet.outsideHoursDescription')}</AlertDescription>
             </Alert>
           )}
+
+          <PlannerSlotCheckNote status={slotDays.status} onRetry={slotDays.retry} />
 
           <MechanicAwayAlert
             employeeAway={selectedMechanicAway}

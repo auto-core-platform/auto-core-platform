@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { PlaywrightBrowserService } from './common/index.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
 import { LogLevelService } from './common/logging/index.js';
@@ -11,6 +12,7 @@ import {
 } from './prisma/runtime-database-url-health.js';
 
 async function bootstrap() {
+  assertNoEmulatorHostsInProduction();
   const env = validateEnv();
   const runtimeDatabaseUrlStatus = inspectRuntimeDatabaseUrls();
   logRuntimeDatabaseUrlStatus(runtimeDatabaseUrlStatus);

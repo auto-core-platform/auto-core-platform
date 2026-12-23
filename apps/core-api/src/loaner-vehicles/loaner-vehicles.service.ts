@@ -42,6 +42,7 @@ import type {
 import { getLoanerNow } from './loaner-clock.js';
 import {
   findLoanerDamagePhoto,
+  listLoanerBookingDamages,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -517,6 +518,16 @@ export class LoanerVehiclesService {
       bookingDetailInclude(canReadCustomer),
     );
     return mapLoanerBooking(row, canReadCustomer);
+  }
+
+  async getBookingDamages(id: string) {
+    this.authorization.assertReadAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    return listLoanerBookingDamages(this.prisma, tenantId, booking);
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {

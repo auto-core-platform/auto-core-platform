@@ -42,6 +42,7 @@ describe('seedDemoGewaehrleistungSales', () => {
           .mockImplementation(({ create }) => Promise.resolve(create)),
       },
       invoice: {
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockImplementation(({ data }) =>
           Promise.resolve({
             id: `invoice-${data.vehicle_sale_id}`,

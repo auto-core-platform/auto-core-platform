@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import GewaehrleistungDueList from './GewaehrleistungDueList'
 import deCommon from '../../../../../locales/de/common.json'
 import * as dueListApi from '@/api/gewaehrleistung-due-list'
@@ -149,6 +149,43 @@ describe('GewaehrleistungDueList', () => {
       expect(screen.getByText(/Wiedervorlage/)).toBeInTheDocument()
       const link = screen.getByRole('link', { name: /Auftrag WO-2026-0009 · Termin/ })
       expect(link).toHaveAttribute('href', '/workshop/orders/wo-1')
+    })
+
+    it('WHEN the note or stand text of a phone card is tapped THEN the vehicle opens (AUT-2770)', () => {
+      const width = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+      mockRows([
+        {
+          ...baseRow('a'),
+          follow_up: {
+            id: 'fu-1',
+            outcome: 'NO_ANSWER',
+            status: 'IN_PROGRESS',
+            note: 'Mailbox besprochen',
+            follow_up_on: null,
+            actor_name: 'Eva Berger',
+            created_at: '2026-12-08T09:00:00.000Z',
+            is_current: true,
+          },
+        },
+      ])
+      try {
+        for (const text of ['Mailbox besprochen', deVehicles.followUp.stand.IN_PROGRESS]) {
+          render(
+            <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+              <Routes>
+                <Route path="/vehicles/gewaehrleistung-due" element={<GewaehrleistungDueList />} />
+                <Route path="/vehicles/vehicle-a" element={<p>vehicle opened</p>} />
+              </Routes>
+            </MemoryRouter>,
+          )
+          fireEvent.click(within(screen.getByRole('listitem')).getByText(text))
+          expect(screen.getByText('vehicle opened')).toBeInTheDocument()
+          cleanup()
+        }
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+      }
     })
 
     it('shows the empty state for a stand without cases', () => {

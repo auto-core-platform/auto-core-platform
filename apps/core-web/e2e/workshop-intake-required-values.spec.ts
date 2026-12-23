@@ -62,6 +62,37 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
     })
   }
 
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 800 }]) {
+    test(`AUT-3920: WHEN the dialog is closed and reopened THEN Tankfüllung is empty and one tap sets it (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await openDialog(page, viewport)
+      const dialog = page.getByRole('dialog')
+      const fuel = dialog.getByLabel('Tankfüllung (%)', { exact: true })
+      await fuel.fill('75')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
+      await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('84500')
+      await expect(fuel).toHaveValue('')
+      await expect(page.getByTestId('disabled-reason')).toHaveText('Tankfüllung (%) eingeben')
+      await page.getByTestId('disabled-reason').scrollIntoViewIfNeeded()
+      await fuel.scrollIntoViewIfNeeded()
+      await testInfo.attach(`intake-reopened-fuel-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      const half = dialog.getByRole('radiogroup', { name: 'Tankfüllung Schnellwahl' }).getByRole('radio', { name: '½' })
+      await half.click()
+      await expect(fuel).toHaveValue('50')
+      await expect(half).toHaveAttribute('data-state', 'on')
+      const box = await half.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+      await expect(dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true })).toBeEnabled()
+      await half.scrollIntoViewIfNeeded()
+      await testInfo.attach(`intake-fuel-quick-pick-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  }
+
   test('WHEN Tankfüllung is 999 or km is negative THEN the field names the problem and nothing is sent', async ({ page }, testInfo) => {
     let sent = 0
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {

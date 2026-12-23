@@ -41,6 +41,7 @@ import type { CatalogueManifest } from './inspection-catalog.types.js';
 import type { PreviewInspectionCatalogueDto } from './dto/preview-inspection-catalogue.dto.js';
 import type { ActivateInspectionCatalogueDto } from './dto/activate-inspection-catalogue.dto.js';
 import type { CreateInspectionFindingReferenceDto } from './dto/inspection-catalogue-response.dto.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const MAX_REFERENCE_CODES = 50;
@@ -561,7 +562,7 @@ export class InspectionCatalogService {
             },
           },
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: withIdTieBreak({ createdAt: 'asc' }),
         skip,
         take,
       }),

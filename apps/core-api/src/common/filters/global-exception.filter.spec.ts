@@ -326,6 +326,20 @@ describe('GlobalExceptionFilter', () => {
       expect(mockJson.mock.calls[0][0]).toMatchObject({ code: 'HTTP_500' });
     });
 
+    it('AUT-3465: never returns Prisma client text, even outside production', () => {
+      process.env.NODE_ENV = 'development';
+      filter.catch(
+        new Prisma.PrismaClientValidationError(
+          'Invalid `prisma.revenueGroup.findMany()` invocation',
+          { clientVersion: 'test' },
+        ),
+        mockHost,
+      );
+
+      expect(mockStatus).toHaveBeenCalledWith(500);
+      expect(JSON.stringify(mockJson.mock.calls[0][0])).not.toContain('prisma.');
+    });
+
     it('masks production 5xx even when operational is true without an allowlisted code', () => {
       process.env.NODE_ENV = 'production';
       const exception = new HttpException(
