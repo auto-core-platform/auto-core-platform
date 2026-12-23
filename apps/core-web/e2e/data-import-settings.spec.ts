@@ -1478,6 +1478,63 @@ test.describe('AUT-3479: vehicle import with a value out of range (375px)', () =
     expect(flowErrors.consoleErrors).toEqual([])
     expect(failedImportCalls).toEqual([])
   })
+
+  test.describe('AUT-4305: opening stock with a fraction on a piece item', () => {
+    const openStockJob = async (page: Page, job: Partial<ImportJobMock>, rows: Parameters<typeof openJob>[2]) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/STOCK_OPENING_BALANCE'), (route) =>
+        route.fulfill({ json: { entity_type: 'STOCK_OPENING_BALANCE', fields: [], csv: '' } }),
+      )
+      return openJob(page, { entity_type: 'STOCK_OPENING_BALANCE', file_name: 'stock_opening.csv', ...job }, rows)
+    }
+
+    test('the dry run names row, SKU, unit and quantity and keeps the other row', async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      const params = { row: '1', sku: 'OIL-5W30', unit: 'Stk', quantity: '4.5' }
+      const failedImportCalls = await openStockJob(
+        page,
+        { totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 } },
+        [
+          {
+            ...plannedRow(1, null),
+            action: 'ERROR',
+            errors: [{ code: 'IMPORT_QUANTITY_NOT_WHOLE', field: 'quantity', message: 'x', params }],
+          },
+          plannedRow(2, null),
+        ],
+      )
+
+      const message = page.getByText('Zeile 1, SKU OIL-5W30: Menge 4,5 ist keine ganze Zahl')
+      await expect(message).toContainText('Einheit Stk')
+      await message.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
+      await expect(message).toBeInViewport({ ratio: 1 })
+      await testInfo.attach('opening-stock-fraction-error-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(flowErrors.consoleErrors).toEqual([])
+      expect(failedImportCalls).toEqual([])
+    })
+
+    test('a row the ledger rejects during apply leaves the other row imported', async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page)
+      const failedImportCalls = await openStockJob(
+        page,
+        { status: 'APPLIED', totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 } },
+        [errorRow(1, 'STOCK_QUANTITY_NOT_WHOLE'), plannedRow(2, 'p-2')],
+      )
+
+      await expect(page.getByRole('heading', { name: DE_SETTINGS.dataImport.result.title })).toBeVisible()
+      const message = page.getByText(deErrors.codes.STOCK_QUANTITY_NOT_WHOLE)
+      await message.evaluate((cell) => cell.scrollIntoView({ block: 'center' }))
+      await expect(message).toBeInViewport({ ratio: 1 })
+      await testInfo.attach('opening-stock-row-failed-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(flowErrors.consoleErrors).toEqual([])
+      expect(failedImportCalls).toEqual([])
+    })
+  })
 })
 
 test.describe('AUT-3483: columns the import leaves out', () => {
