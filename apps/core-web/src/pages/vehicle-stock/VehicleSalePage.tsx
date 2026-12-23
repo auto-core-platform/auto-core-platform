@@ -30,7 +30,7 @@ import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
-import { saleTaxBlock, saleTaxScheme } from './sale-tax'
+import { saleTax } from './sale-tax'
 import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
@@ -184,8 +184,7 @@ export default function VehicleSalePage() {
     price: form.priceNumber,
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
-  const taxScheme = saleTaxScheme(existing, vehicle)
-  const taxBlock = saleTaxBlock(existing, taxScheme, Boolean(currentTradeIn ?? tradeInPurchase))
+  const { taxScheme, taxBlock } = saleTax(existing, vehicle, currentTradeIn, tradeInPurchase)
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -291,7 +290,7 @@ export default function VehicleSalePage() {
               onValueChange={form.setSalePrice}
             />
           </label>
-          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={taxScheme === 'standard' ? undefined : vehicle} />
+          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} hideMargin={taxScheme === 'standard'} />
           <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}

@@ -45,12 +45,11 @@ import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
-import { PurchaseTaxSection, useTaxGapReason } from './PurchaseTaxSection'
+import { PurchaseTaxSection } from './PurchaseTaxSection'
+import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
   emptyPurchaseTax,
-  isBusinessSeller,
-  purchaseTaxGap,
   purchaseTaxToPayload,
   type PurchaseTaxForm,
 } from './purchase-tax'
@@ -163,6 +162,11 @@ function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer 
   }
 }
 
+/** Whether the stored draft can be booked into stock as the form shows it. */
+function isReceivable(isDraft: boolean, vinInStockId: unknown, invalidNumber: boolean, taxGap: unknown): boolean {
+  return isDraft && !vinInStockId && !invalidNumber && !taxGap
+}
+
 export default function VehiclePurchasePage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -200,12 +204,7 @@ export default function VehiclePurchasePage() {
   // A trade-in purchase belongs to its sale; the server refuses edits here.
   const isTradeIn = existing?.acquisition_kind === 'TRADE_IN'
   const isDraft = !existing || (existing.status === 'DRAFT' && !isTradeIn)
-  const business = isBusinessSeller(
-    form.seller_type,
-    customer?.id === form.customer_id ? customer?.type : undefined,
-  )
-  const taxGap = isDraft ? purchaseTaxGap(form, business) : null
-  const taxReason = useTaxGapReason(taxGap)
+  const { business, taxGap, receiveBlockedReason } = usePurchaseTaxState(form, customer, isDraft, purchaseId)
   const invalidNumber = hasInvalidPurchaseNumber(form)
   const onCreated = useCallback(
     (createdId: string) => {
@@ -259,7 +258,7 @@ export default function VehiclePurchasePage() {
 
   const purchaseRecord = useMemo(
     // An unclear number is not saved, so receiving would book the older stored one.
-    () => ({ id: purchaseId, isDraft: isDraft && !vinInStockId && !invalidNumber && !taxGap }),
+    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, vinInStockId, invalidNumber, taxGap) }),
     [invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
@@ -311,7 +310,7 @@ export default function VehiclePurchasePage() {
               runContext={purchaseRunContext}
               access={access}
               missingHint={missingHint}
-              blockedReason={purchaseId ? taxReason : null}
+              blockedReason={receiveBlockedReason}
             />
           </>
         }

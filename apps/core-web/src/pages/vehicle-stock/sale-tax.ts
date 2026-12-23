@@ -29,3 +29,14 @@ export function saleTaxBlock(
   if (sale?.tax_unconfirmed_purchase_id) return 'unconfirmed'
   return scheme === 'standard' && hasTradeIn ? 'tradeIn' : null
 }
+
+/** The tax type of the sale on screen and why it cannot be invoiced; a typed trade-in counts before a stored one. */
+export function saleTax(
+  sale: VehicleSale | undefined,
+  vehicle: TaxedVehicle | undefined,
+  typedTradeIn: object | null,
+  storedTradeIn: object | null | undefined,
+) {
+  const scheme = saleTaxScheme(sale, vehicle)
+  return { taxScheme: scheme, taxBlock: saleTaxBlock(sale, scheme, Boolean(typedTradeIn ?? storedTradeIn)) }
+}

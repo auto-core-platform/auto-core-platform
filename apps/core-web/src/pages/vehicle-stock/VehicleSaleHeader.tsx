@@ -108,6 +108,12 @@ function finalizeBlockReason(
   return taxBlock === 'tradeIn' ? t('sale.blockedTradeIn') : null
 }
 
+function SaleSaveStatus({ status }: { status: SaveStatus }) {
+  const { t } = useTranslation('vehicleStock')
+  if (status === 'idle') return null
+  return <span className={`text-sm ${SAVE_STATUS_CLASS[status]}`}>{t(`sale.saveStatus.${status}`)}</span>
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -160,18 +166,11 @@ export function VehicleSaleActions({
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
-  const saveStatusLabel = {
-    saving: t('sale.saveStatus.saving'),
-    saved: t('sale.saveStatus.saved'),
-    error: t('sale.saveStatus.error'),
-  }
   const reasonId = useId()
   const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing, taxBlock)
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {saveStatus === 'idle' ? null : (
-        <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
-      )}
+      <SaleSaveStatus status={saveStatus} />
       <CapabilityGate capability="kaufvertragAt">
         <RegistryActionButton
           action={saleActions.downloadKaufvertrag}
