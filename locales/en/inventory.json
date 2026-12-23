@@ -1254,6 +1254,11 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
+      "measure": "Measure removed wheels",
+      "unmeasured": "Set is marked as not yet measured",
+      "outgoingRequired": "Choose the set to hand out",
+      "checkPending": "Checking the set …",
+      "checkFailed": "The set could not be checked",
       "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
     }
   },

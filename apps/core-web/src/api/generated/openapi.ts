@@ -24113,6 +24113,17 @@ export interface components {
             locationId: string;
             binLabel?: string;
             odometer?: number;
+            /** @description Note of the check-out, e.g. a released safety warning. */
+            note?: string;
+            /** @description Measurement of the removed set, recorded with its check-in. */
+            wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /**
+             * @description Weight class for `wheels`; defaults to UP_TO_3500_KG.
+             * @enum {string}
+             */
+            weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
+            /** @description Puts the storage fee for the removed set on workshopOrderId (needs a configured fee). */
+            billStorageFee?: boolean;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */

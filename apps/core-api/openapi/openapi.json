@@ -77865,6 +77865,30 @@
             "minimum": 0,
             "maximum": 9999999
           },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Note of the check-out, e.g. a released safety warning."
+          },
+          "wheels": {
+            "description": "Measurement of the removed set, recorded with its check-in.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateTyreWheelDto"
+            }
+          },
+          "weightClass": {
+            "type": "string",
+            "enum": [
+              "UP_TO_3500_KG",
+              "OVER_3500_KG"
+            ],
+            "description": "Weight class for `wheels`; defaults to UP_TO_3500_KG."
+          },
+          "billStorageFee": {
+            "type": "boolean",
+            "description": "Puts the storage fee for the removed set on workshopOrderId (needs a configured fee)."
+          },
           "incomingId": {
             "type": "string"
           },

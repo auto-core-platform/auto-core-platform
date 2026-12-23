@@ -1254,6 +1254,11 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
+      "measure": "Abmontierte Räder messen",
+      "unmeasured": "Satz wird als noch nicht gemessen markiert",
+      "outgoingRequired": "Satz zum Ausgeben wählen",
+      "checkPending": "Satz wird geprüft …",
+      "checkFailed": "Satz konnte nicht geprüft werden",
       "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },
