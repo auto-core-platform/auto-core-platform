@@ -8,7 +8,7 @@ export declare function unknownSpecs(value: string | undefined, knownSpecs: read
 export declare function toBurnInSummary(
   results: {
     errors: string[]
-    tests: { project: string; file: string; title: string; planned: number; runs: number; failures: number; error: string | null }[]
+    tests: { project: string; file: string; title: string; planned: number; runs: number; failures: number; error: string | null; unmocked?: Record<string, number> }[]
   },
   plan: { selected: readonly string[]; leftOut: readonly string[] },
 ): string
