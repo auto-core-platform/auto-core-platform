@@ -20,12 +20,29 @@ function isPriceJumpFlagged(row: DryRunTotalsRow): boolean {
   );
 }
 
-function countPriceCheck(totals: ImportJobTotals, check: unknown): void {
+export function countPriceCheck(totals: ImportJobTotals, check: unknown): void {
   if (check === 'BELOW_COST') {
     totals.price_below_cost = (totals.price_below_cost ?? 0) + 1;
   } else if (check === 'NO_MARKUP') {
     totals.price_no_markup = (totals.price_no_markup ?? 0) + 1;
   }
+}
+
+/**
+ * The dry run's loss row counts. Apply totals start over, but a retry needs the same
+ * confirmation, so every rebuild of the totals carries them along.
+ */
+export function priceLossTotals(
+  totals: ImportJobTotals | null | undefined,
+): Pick<ImportJobTotals, 'price_below_cost' | 'price_no_markup'> {
+  return {
+    ...(totals?.price_below_cost
+      ? { price_below_cost: totals.price_below_cost }
+      : {}),
+    ...(totals?.price_no_markup
+      ? { price_no_markup: totals.price_no_markup }
+      : {}),
+  };
 }
 
 function countAction(totals: ImportJobTotals, action: ImportRowAction): void {
@@ -138,7 +155,7 @@ export function createResumedApplyTotals(
   totals.update = storedTotals.update ?? 0;
   totals.skip = storedTotals.skip ?? 0;
   totals.error = storedTotals.error ?? 0;
-  return totals;
+  return { ...totals, ...priceLossTotals(storedTotals) };
 }
 
 /** Counts a row that was written as CREATE or UPDATE. Other outcomes are not tallied here. */

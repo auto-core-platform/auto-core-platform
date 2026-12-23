@@ -202,6 +202,49 @@ describe('Import background worker (e2e)', () => {
     return response.body.id as string;
   }
 
+  it('AUT-3488: counts loss prices over all batches and applies them after the confirmation', async () => {
+    const mapping = {
+      external_id: 'external_id',
+      sku: 'sku',
+      name: 'name',
+      unit: 'unit',
+      cost_price: 'cost_price',
+      retail_price: 'retail_price',
+    };
+    const csv = [
+      Object.values(mapping).join(';'),
+      'BG-LOSS-1;BG-LOSS-1;Below cost;pcs;12.50;10.00',
+      'BG-LOSS-2;BG-LOSS-2;With markup;pcs;10.00;15.00',
+      'BG-LOSS-3;BG-LOSS-3;No markup;pcs;10.00;10.00',
+    ].join('\n');
+    const upload = await request(app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', `Bearer ${token}`)
+      .field('entityType', 'PART')
+      .field('sourceSystem', 'legacy-dms')
+      .field('mapping', JSON.stringify(mapping))
+      .attach('file', Buffer.from(csv, 'utf8'), 'parts.csv')
+      .expect(201);
+    const jobId = upload.body.id as string;
+    const counts = { price_below_cost: 1, price_no_markup: 1 };
+
+    const dryRunDone = await runDryRunUntilDone(jobId);
+    expect(dryRunDone?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+    expect(dryRunDone?.totals_json).toMatchObject(counts);
+
+    const apply = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/imports/${jobId}/apply`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    await apply({}).expect(400);
+    await apply({ accept_all_price_losses: true }).expect(202);
+
+    const applied = await runApplyUntilDone(jobId);
+    expect(applied?.status).toBe(ImportJobStatus.APPLIED);
+    expect(applied?.totals_json).toMatchObject({ create: 3, ...counts });
+  });
+
   it('resumes reconcile after a partial worker chunk and finishes dry-run', async () => {
     const jobId = await uploadBackgroundJob([
       ['BG-RES-1', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
