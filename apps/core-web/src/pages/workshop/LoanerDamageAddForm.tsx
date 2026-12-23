@@ -34,14 +34,14 @@ function ZoneSketch({ zone, errorId, groupRef, onSelect }: SketchProps) {
   )
 }
 
-function PhotoPicker({ photo, onPhoto }: { photo: string | undefined; onPhoto: (photo: string) => void }) {
+function PhotoPicker({ photo, onFile }: { photo: string | undefined; onFile: (processing: Promise<string>) => Promise<void> }) {
   const { t } = useTranslation('workshop')
   const fileInput = useRef<HTMLInputElement>(null)
 
   async function handleFile(file: File | undefined) {
     if (!file) return
     try {
-      onPhoto(await downscalePhoto(file))
+      await onFile(downscalePhoto(file))
     } catch {
       toast.error(t('loaner.damage.photoFailed'))
     }
@@ -126,8 +126,8 @@ export function LoanerDamageAddForm({ capture }: { capture: LoanerDamageCapture 
           ) : null}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
-          <PhotoPicker photo={entry.photo} onPhoto={(photo) => patch({ photo })} />
-          <LoanerFormButton className='ml-auto h-11' disabled={full} onClick={capture.add}>
+          <PhotoPicker photo={entry.photo} onFile={capture.takePhoto} />
+          <LoanerFormButton className='ml-auto h-11' disabled={full || capture.photoPending} onClick={capture.add}>
             {t('loaner.damage.add')}
           </LoanerFormButton>
         </div>

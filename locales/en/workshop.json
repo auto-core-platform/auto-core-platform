@@ -2261,6 +2261,7 @@
       "noteRequired": "Enter a description",
       "photoAdd": "Take photo",
       "photoReplace": "Replace photo",
+      "photoPending": "Processing photo…",
       "photoInput": "Photo",
       "photoAlt": "Damage photo",
       "photoFailed": "Photo could not be processed",

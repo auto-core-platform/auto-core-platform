@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { useHandOverLoanerBooking } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -66,6 +67,7 @@ function LoanerHandOverDialogContent({
     damage.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
+  const photoReason = damage.capture.photoPending ? t('loaner.damage.photoPending') : null
 
   async function save() {
     const next = validateLoanerProtocol({
@@ -149,9 +151,17 @@ function LoanerHandOverDialogContent({
           <Button variant='outline' onClick={discard.requestClose}>
             {t('actions.cancel')}
           </Button>
-          <Button className='h-11 px-6 text-base' onClick={save} disabled={handOver.isPending}>
-            {t('loaner.saveHandOver')}
-          </Button>
+          <div className='flex flex-col gap-1 sm:items-end'>
+            <Button
+              className='h-11 px-6 text-base'
+              onClick={save}
+              disabled={handOver.isPending || damage.capture.photoPending}
+              aria-describedby={disabledReasonDescribedBy('handover-save-reason', photoReason)}
+            >
+              {t('loaner.saveHandOver')}
+            </Button>
+            <DisabledReason id='handover-save-reason' reason={photoReason} />
+          </div>
         </DialogFooter>
         <LoanerDiscardPrompt guard={discard} />
       </DialogContent>

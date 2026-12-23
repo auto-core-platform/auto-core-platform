@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { LOANER_DAMAGE_MAX_DRAFTS, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
 
 type Entry = { zone: LoanerDamageZone | null; note: string; photo?: string }
@@ -19,14 +19,35 @@ export function useLoanerDamageCapture() {
   /** A new object asks the form to jump to the named field. */
   const [jump, setJump] = useState<{ field: LoanerDamageMissing } | null>(null)
 
-  const begun = entry.zone !== null || entry.photo !== undefined || entry.note.trim() !== ''
+  /** A picked photo is still being processed: it belongs to the entry, but is not part of it yet. */
+  const [photoPending, setPhotoPending] = useState(false)
+  /** Only the latest photo of the current entry may land; clearing the entry makes it stale. */
+  const photoRequest = useRef(0)
+
+  const begun = photoPending || entry.zone !== null || entry.photo !== undefined || entry.note.trim() !== ''
   const missing = missingField(entry)
 
   function patch(change: Partial<Entry>) {
     setEntry((current) => ({ ...current, ...change }))
   }
 
+  async function takePhoto(processing: Promise<string>) {
+    const request = ++photoRequest.current
+    const stale = () => request !== photoRequest.current
+    setPhotoPending(true)
+    try {
+      const photo = await processing
+      if (!stale()) patch({ photo })
+    } catch (error) {
+      if (!stale()) throw error
+    } finally {
+      if (!stale()) setPhotoPending(false)
+    }
+  }
+
   function clear() {
+    photoRequest.current += 1
+    setPhotoPending(false)
     setEntry(EMPTY_ENTRY)
     setFlagged(false)
   }
@@ -41,6 +62,7 @@ export function useLoanerDamageCapture() {
   }
 
   function add() {
+    if (photoPending) return
     if (missing) return flag(true)
     setDrafts(withEntry())
     clear()
@@ -48,6 +70,7 @@ export function useLoanerDamageCapture() {
 
   /** The damages to save, a begun entry included; null when that entry still misses a field (flagged). */
   function collect({ focus }: { focus: boolean }): LoanerDamageDraft[] | null {
+    if (photoPending) return null
     if (!begun) return drafts
     if (!missing) return withEntry()
     flag(focus)
@@ -58,6 +81,8 @@ export function useLoanerDamageCapture() {
     drafts,
     entry,
     patch,
+    takePhoto,
+    photoPending,
     add,
     clear,
     collect,
