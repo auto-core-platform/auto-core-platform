@@ -1304,9 +1304,11 @@
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
     "legacy": {
+      "heading": "Previous system",
+      "infoLabel": "About the legacy item",
       "item": "Legacy item {{number}}",
       "remaining": "remaining {{amount}}",
-      "hint": "Settled in accounting.",
+      "settlementHint": "Settled in accounting.",
       "file": "File as legacy item",
       "open": "View legacy item",
       "reason": "Previous system item {{number}}",

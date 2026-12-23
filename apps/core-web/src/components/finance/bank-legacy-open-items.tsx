@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Archive, Loader2 } from 'lucide-react'
 import type { BankLegacyOpenItem } from '@/api/useBankReconciliation'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
@@ -26,10 +27,7 @@ function LegacyOpenItemRow({
   ]
   return (
     <li className="space-y-2" data-legacy-open-item={item.docNo}>
-      <p className="break-words">
-        <span className="font-semibold">{parts.filter(Boolean).join(', ')}.</span>{' '}
-        {t('bankReconciliation.legacy.hint')}
-      </p>
+      <p className="break-words font-semibold">{parts.filter(Boolean).join(', ')}.</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <Button
           variant="outline"
@@ -69,6 +67,7 @@ export function LegacyOpenItemsNotice({
   isFiling: boolean
   onFile: (item: BankLegacyOpenItem) => void
 }) {
+  const { t } = useTranslation('finance')
   if (items.length === 0) return null
   return (
     <div
@@ -76,6 +75,10 @@ export function LegacyOpenItemsNotice({
       role="status"
       data-legacy-open-items
     >
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="font-semibold">{t('bankReconciliation.legacy.heading')}</h2>
+        <InfoHint label={t('bankReconciliation.legacy.infoLabel')}>{t('bankReconciliation.legacy.settlementHint')}</InfoHint>
+      </div>
       <ul className="space-y-3">
         {items.map((item) => (
           <LegacyOpenItemRow key={item.id} item={item} disabled={disabled} isFiling={isFiling} onFile={onFile} />

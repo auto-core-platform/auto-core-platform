@@ -1304,9 +1304,11 @@
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
     "legacy": {
+      "heading": "Vorsystem",
+      "infoLabel": "Info zum Altposten",
       "item": "Altposten {{number}}",
       "remaining": "Rest {{amount}}",
-      "hint": "Wird in der Buchhaltung ausgeglichen.",
+      "settlementHint": "Wird in der Buchhaltung ausgeglichen.",
       "file": "Als Altposten ablegen",
       "open": "Altposten anzeigen",
       "reason": "Altposten Vorsystem {{number}}",

@@ -58,7 +58,8 @@ test.describe('Bank reconciliation: open item of the previous system (AUT-2978)'
     const notice = page.locator('[data-legacy-open-items]')
     await expect(notice).toContainText('Altposten RE-A-1001, Franz Huber, Rest')
     await expect(notice).toContainText('450,00')
-    await expect(notice).toContainText(deFinance.bankReconciliation.legacy.hint)
+    await notice.getByRole('button', { name: deFinance.bankReconciliation.legacy.infoLabel }).click()
+    await expect(page.getByRole('dialog')).toContainText(deFinance.bankReconciliation.legacy.settlementHint)
     await expect(notice.getByRole('link', { name: deFinance.bankReconciliation.legacy.open })).toHaveAttribute(
       'href',
       '/finance/legacy-open-items?search=RE-A-1001',
@@ -121,8 +122,9 @@ test.describe('Bank reconciliation: open item of the previous system (AUT-2978)'
     await open(page, { lang: 'en' })
     const notice = page.locator('[data-legacy-open-items]')
     await expect(notice).toContainText('Legacy item RE-A-1001, Franz Huber, remaining')
-    await expect(notice).toContainText(enFinance.bankReconciliation.legacy.hint)
     await expect(notice.getByRole('button', { name: enFinance.bankReconciliation.legacy.file })).toBeVisible()
+    await notice.getByRole('button', { name: enFinance.bankReconciliation.legacy.infoLabel }).click()
+    await expect(page.getByRole('dialog')).toContainText(enFinance.bankReconciliation.legacy.settlementHint)
     await attach(page, testInfo, 'legacy-open-item-hint-en-1280')
   })
 
@@ -133,7 +135,8 @@ test.describe('Bank reconciliation: open item of the previous system (AUT-2978)'
     const button = page.getByRole('button', { name: deFinance.bankReconciliation.legacy.file })
     await button.scrollIntoViewIfNeeded()
     const link = page.getByRole('link', { name: deFinance.bankReconciliation.legacy.open })
-    for (const target of [button, link]) {
+    const info = page.getByRole('button', { name: deFinance.bankReconciliation.legacy.infoLabel })
+    for (const target of [button, link, info]) {
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     }
     await attach(page, testInfo, 'legacy-open-item-hint-de-375')

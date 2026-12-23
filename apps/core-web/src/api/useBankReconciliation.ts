@@ -473,16 +473,15 @@ export function useLinkBankPayment() {
   })
 }
 
-/** An action that moves an open transaction to the ignored tab: POST the input, then reload that tab. */
-function useMoveToIgnored<Input extends { transactionId: string; expectedVersion: number }>(
+/** Request and cache handling of an action that moves an open transaction to the ignored tab. */
+function useMoveToIgnoredOptions<Input extends { transactionId: string; expectedVersion: number }>(
   action: 'ignore' | 'file-legacy',
   failureKey: 'finance:bankReconciliation.toast.ignoreFailed' | 'finance:bankReconciliation.legacy.fileFailed',
 ) {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
 
-  return useMutation({
-    mutationKey: ['bank-reconciliation', action],
+  return {
     mutationFn: async ({ transactionId, ...body }: Input) => {
       const response = await fetchWithAuth(`/api/bank-reconciliation/transactions/${transactionId}/${action}`, {
         method: 'POST',
@@ -492,26 +491,29 @@ function useMoveToIgnored<Input extends { transactionId: string; expectedVersion
       if (!response.ok) await throwHttpError(response, i18n.t(failureKey))
       return (await response.json()) as BankTransactionActionResult
     },
-    onSuccess: async (_data, variables) => {
+    onSuccess: async (_data: BankTransactionActionResult, variables: Input) => {
       dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
       await refreshBankTransactions(queryClient, scopeDigest, 'IGNORED')
     },
-    onError: (error, variables) => reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
-  })
+    onError: (error: Error, variables: Input) =>
+      reloadAfterConflict(queryClient, scopeDigest, variables.transactionId, error),
+  }
 }
 
 export function useIgnoreBankTransaction() {
-  return useMoveToIgnored<{ transactionId: string; expectedVersion: number; reason: string }>(
+  const options = useMoveToIgnoredOptions<{ transactionId: string; expectedVersion: number; reason: string }>(
     'ignore',
     'finance:bankReconciliation.toast.ignoreFailed',
   )
+  return useMutation({ mutationKey: ['bank-reconciliation', 'ignore'], ...options })
 }
 
 export function useFileBankLegacyItem() {
-  return useMoveToIgnored<{ transactionId: string; expectedVersion: number; legacyDocumentId: string }>(
+  const options = useMoveToIgnoredOptions<{ transactionId: string; expectedVersion: number; legacyDocumentId: string }>(
     'file-legacy',
     'finance:bankReconciliation.legacy.fileFailed',
   )
+  return useMutation({ mutationKey: ['bank-reconciliation', 'file-legacy'], ...options })
 }
 
 export function useUndoBankTransaction() {
