@@ -525,6 +525,13 @@ test.describe('AUT-2855: adding a widget from the picker is visible', () => {
       // Sonner slides the toast in: wait until it rests, so the screenshot shows it readable.
       await expect(addedToast(page)).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
       await expect(addedToast(page)).toHaveCSS('opacity', '1')
+      // `toBeInViewport` ignores overlays: the toast must not lie on any part of the new card.
+      const toastBox = (await addedToast(page).boundingBox())!
+      const cardBox = (await customerCards(page).boundingBox())!
+      const apart =
+        toastBox.y + toastBox.height <= cardBox.y || cardBox.y + cardBox.height <= toastBox.y ||
+        toastBox.x + toastBox.width <= cardBox.x || cardBox.x + cardBox.width <= toastBox.x
+      expect(apart, JSON.stringify({ toastBox, cardBox })).toBe(true)
       await attach(page, testInfo, `aut-2855-widget-added-focused-toast-de-${width}`)
 
       await edit.click()

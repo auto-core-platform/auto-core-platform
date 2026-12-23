@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useIsMobile } from '@/hooks/use-mobile'
 import type { DashboardWidget } from '@/features/dashboard-widgets/types'
 
 const HIGHLIGHT_MS = 2500
@@ -14,10 +15,12 @@ function showCard(card: HTMLElement) {
 
 /**
  * What happens after a widget was added from the picker: a toast with "Edit", and once the dialog has closed the new
- * card is scrolled to, focused and highlighted. The toast goes away with the widget (failed save, removal) or the page.
+ * card is scrolled to, focused and highlighted. On phones the toast sits at the top: the new card is the last one on
+ * the page, so a toast at the bottom would cover it. The toast goes away with the widget (failed save, removal) or the page.
  */
 export function useRevealAddedWidget(widgets: readonly DashboardWidget[]) {
   const { t } = useTranslation('common')
+  const isMobile = useIsMobile()
   const revealId = useRef<string | null>(null)
   const notice = useRef<{ widgetId: string; toastId: string | number; listed: boolean } | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
@@ -41,10 +44,11 @@ export function useRevealAddedWidget(widgets: readonly DashboardWidget[]) {
       revealId.current = widgetId
       const toastId = toast.success(t('dashboard.widgetAddedToast'), {
         action: { label: t('dashboard.editWidget'), onClick: () => setEditId(widgetId) },
+        position: isMobile ? 'top-center' : undefined,
       })
       notice.current = { widgetId, toastId, listed: false }
     },
-    [t],
+    [t, isMobile],
   )
 
   const revealOnClose = useCallback((widgetId: string) => {
