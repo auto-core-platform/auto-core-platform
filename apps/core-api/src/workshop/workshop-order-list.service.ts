@@ -84,6 +84,8 @@ export class WorkshopOrderListService {
       | 'statuses'
       | 'scheduledFrom'
       | 'scheduledBefore'
+      | 'pickupFrom'
+      | 'pickupBefore'
       | 'estimateStates'
       | 'waitingTasks'
       | 'readyForPickup'

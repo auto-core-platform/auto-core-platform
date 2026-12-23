@@ -1,3 +1,4 @@
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
@@ -164,6 +165,7 @@ export default function CustomerList() {
     <>
       <PageHeader
         title={t('list.title')}
+        description={<ListSiteScopeNote />}
         actions={
           <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} label={t('list.addCustomer')} />
         }

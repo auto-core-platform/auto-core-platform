@@ -108,7 +108,7 @@ describe('PartsShortageQueue', () => {
   let reserveMutate: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
-    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, isLoadingError: Boolean(value.error) && !value.data, ...value })
 
   /** The per-make view (AUT-1575); the vendor view has its own block below. */
   const renderPage = (entry = '/?view=make') =>
@@ -307,6 +307,32 @@ describe('PartsShortageQueue', () => {
       { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
       expect.any(Object),
     )
+  })
+
+  it('keeps the rows, the vendor and the edited cost when a re-read fails (AUT-2783)', async () => {
+    setShortages({ data: [brakePads] })
+    const view = renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
+
+    setShortages({ data: [brakePads], error: new Error('502') })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument()
+    expect(screen.getByTestId('shortage-row')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveTextContent('Teile Nord')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('45')
+  })
+
+  it('shows the load error when nothing is loaded', () => {
+    setShortages({ error: new Error('502') })
+    renderPage()
+    expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
   })
 
   describe('free stock and open orders (AUT-2763)', () => {

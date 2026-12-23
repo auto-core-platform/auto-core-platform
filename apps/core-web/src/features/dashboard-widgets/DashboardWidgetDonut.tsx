@@ -19,16 +19,21 @@ const TOOLTIP_STYLE = {
 const ENTRY_CLASS =
   'flex min-h-11 w-full items-center gap-2 rounded-sm text-left text-sm text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** Grouped by wire value; the name is for display only, the click filters with the wire value. */
-function groupRows(rows: unknown[], source: DashboardWidgetTableSource, field: string, unknownName: string): DonutGroup[] {
-  const groups = new Map<string, DonutGroup>()
-  for (const row of rows) {
-    const raw = stringifyValue(getValueByPath(row, field))
-    const group = groups.get(raw) ?? { raw, name: formatFieldValue(raw, source, field) || unknownName, value: 0 }
-    group.value += 1
-    groups.set(raw, group)
+/**
+ * Grouped by wire value; the name is for display only, the click filters with the wire value. A server aggregate
+ * counts all matches, so it wins over the fetched rows (AUT-2850).
+ */
+function donutGroups(data: WidgetData, source: DashboardWidgetTableSource, field: string, unknownName: string): DonutGroup[] {
+  const counts = new Map<string, number>()
+  if (data.aggregate) {
+    for (const group of data.aggregate.groups) counts.set(group.status, group.count)
+  } else {
+    for (const row of data.rows) {
+      const raw = stringifyValue(getValueByPath(row, field))
+      counts.set(raw, (counts.get(raw) ?? 0) + 1)
+    }
   }
-  return [...groups.values()]
+  return Array.from(counts, ([raw, value]) => ({ raw, value, name: formatFieldValue(raw, source, field) || unknownName }))
 }
 
 type EntryProps = {
@@ -80,11 +85,11 @@ export function WidgetDonutBody({ widget, source, data }: WidgetDonutBodyProps) 
   const slices = useMemo(
     () =>
       field
-        ? buildDonutSlices(groupRows(data.rows, source, field, t('dashboard.unknownGroup')), (count) =>
+        ? buildDonutSlices(donutGroups(data, source, field, t('dashboard.unknownGroup')), (count) =>
             t('dashboard.donutOther', { count }),
           )
         : [],
-    [data.rows, t, source, field],
+    [data, t, source, field],
   )
 
   // A value the list cannot filter by has no link: it must not open the unfiltered list on its own.

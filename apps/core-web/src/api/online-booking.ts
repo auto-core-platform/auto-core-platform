@@ -15,6 +15,7 @@ export const onlineBookingKeys = {
   all: ['online-booking'] as const,
   settings: () => [...onlineBookingKeys.all, 'settings'] as const,
   types: () => [...onlineBookingKeys.all, 'appointment-types'] as const,
+  retention: () => [...onlineBookingKeys.all, 'retention'] as const,
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
@@ -121,7 +122,8 @@ export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
   summary: () => [...bookingRequestKeys.all, 'summary'] as const,
   match: (id: string) => [...bookingRequestKeys.all, 'match', id] as const,
-  history: (q: string) => [...bookingRequestKeys.all, 'history', q] as const,
+  histories: () => [...bookingRequestKeys.all, 'history'] as const,
+  history: (q: string) => [...bookingRequestKeys.histories(), q] as const,
 }
 
 export type BookingRequestSummary = components['schemas']['BookingRequestSummaryResponseDto']
@@ -234,6 +236,50 @@ export function useRejectBookingRequest() {
         queryKey: bookingRequestKeys.all,
         predicate: (query) => query.queryKey[2] !== 'match',
       })
+    },
+  })
+}
+
+export type BookingRetentionStatus = components['schemas']['BookingRetentionStatusDto']
+
+export function useBookingRetentionStatus() {
+  return useQuery<BookingRetentionStatus>({
+    queryKey: onlineBookingKeys.retention(),
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<BookingRetentionStatus>(
+        '/api/online-booking/retention',
+        i18n.t('settings:onlineBooking.retention.loadFailed'),
+        { signal },
+      ),
+  })
+}
+
+export function useApproveBookingRetention() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['online-booking', 'retention', 'approve'],
+    mutationFn: () =>
+      fetchJsonWithAuth<BookingRetentionStatus>(
+        '/api/online-booking/retention/approve',
+        i18n.t('settings:onlineBooking.retention.approveFailed'),
+        { method: 'POST' },
+      ),
+    onSuccess: (status) => queryClient.setQueryData(onlineBookingKeys.retention(), status),
+  })
+}
+
+export function useSetBookingRetentionHold() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['online-booking', 'request', 'retention-hold'],
+    mutationFn: ({ id, hold }: { id: string; hold: boolean }) =>
+      fetchJsonWithAuth<components['schemas']['BookingRetentionHoldResponseDto']>(
+        `/api/online-booking/requests/${id}/retention-hold`,
+        i18n.t('workshop:bookingRequests.holdFailed'),
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ hold }) },
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.histories() })
     },
   })
 }

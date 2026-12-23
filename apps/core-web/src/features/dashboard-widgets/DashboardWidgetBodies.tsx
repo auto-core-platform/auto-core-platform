@@ -4,6 +4,9 @@ import { WidgetDonutBody } from '@/features/dashboard-widgets/DashboardWidgetDon
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersByStatusBars'
+import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
+import { aggregateSum } from '@/features/dashboard-widgets/widget-aggregate'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
 
@@ -74,6 +77,14 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   )
 }
 
+function sumOfRows(rows: unknown[], field: string): number {
+  return rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, field)), 0)
+}
+
+function sumValue(widget: DashboardWidget, data: WidgetData): number {
+  return data.aggregate ? aggregateSum(data.aggregate, widget.metricField) : sumOfRows(data.rows, widget.metricField ?? '')
+}
+
 function formatMetric(widget: DashboardWidget, value: number, fieldType: string | undefined): string {
   if (widget.metricCalculation !== 'sum') return `${value}`
   if (fieldType !== 'currency') return formatNumber(value)
@@ -86,9 +97,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   const navigate = useNavigate()
   const isSum = widget.metricCalculation === 'sum' && Boolean(widget.metricField)
   const count = widgetCount(data)
-  const value = isSum
-    ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
-    : count.value
+  const value = isSum ? sumValue(widget, data) : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
   // The stored label is a snapshot (source key or English name): always show the translated source name.
   const sourceLabel = t(source.labelKey)
@@ -125,6 +134,25 @@ export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
   )
 }
 
+/** Instead of a partial sum or diagram: how much was loaded, and the list that has everything. */
+export function WidgetWithheldMessage({ widget, data }: { widget: DashboardWidget; data: WidgetData }) {
+  const { t } = useTranslation('common')
+  const key = widget.displayType === 'donut' ? 'dashboard.partialChartWithheld' : 'dashboard.partialSumWithheld'
+  return (
+    <>
+      <p className="text-sm font-medium text-foreground" data-testid="widget-partial-withheld">
+        {t(key, { count: data.fetchedCount, total: data.total })}
+      </p>
+      <Link
+        to={widget.href}
+        className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('dashboard.openFullList')}
+      </Link>
+    </>
+  )
+}
+
 /** The body of a widget card for its display type. */
 export function WidgetBody(props: WidgetBodyProps) {
   switch (props.widget.displayType) {
@@ -133,8 +161,13 @@ export function WidgetBody(props: WidgetBodyProps) {
     case 'metric':
       return <WidgetMetricBody {...props} />
     case 'donut':
-      // A new grouping starts over: no hint or open list of the previous one.
-      return <WidgetDonutBody key={props.widget.groupByField} {...props} />
+      // The open-orders role default is a bar list: counts stay visible and every status is a link (AUT-2863).
+      return isOpenOrdersByStatusWidget(props.widget) ? (
+        <OpenOrdersByStatusBars href={props.widget.href} source={props.source} rows={props.data.rows} />
+      ) : (
+        // A new grouping starts over: no hint or open list of the previous one.
+        <WidgetDonutBody key={props.widget.groupByField} {...props} />
+      )
     default:
       return null
   }

@@ -1,12 +1,32 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { WidgetBody } from './DashboardWidgetBodies'
 import { WidgetDonutBody } from './DashboardWidgetDonut'
 import { dashboardWidgetSourcesByKey } from './sources'
 import type { DashboardWidget } from './types'
+
+// jsdom gives the chart no size, so Recharts draws no slices: each slice is a button here, clicked with its index.
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
+  PieChart: ({ children }: { children: ReactNode }) => children,
+  Pie: ({ data, onClick }: { data: { name: string }[]; onClick: (entry: unknown, index: number) => void }) =>
+    data.map((slice, index) => (
+      <button key={slice.name} type="button" onClick={() => onClick(slice, index)}>
+        Segment {slice.name}
+      </button>
+    )),
+  Cell: () => null,
+  Tooltip: () => null,
+}))
+
+function CurrentUrl() {
+  const { pathname, search } = useLocation()
+  return <span data-testid="url">{`${pathname}${search}`}</span>
+}
 
 registerGermanUiForTests()
 
@@ -27,6 +47,7 @@ function renderDonut(sourceKey: string, groupByField: string, values: string[]) 
   render(
     <MemoryRouter>
       <WidgetDonutBody widget={widget} source={dashboardWidgetSourcesByKey[sourceKey]} data={{ rows, total: rows.length, fetchedCount: rows.length, hasClientFilters: false, unsupportedFilters: [] }} />
+      <CurrentUrl />
     </MemoryRouter>,
   )
 }
@@ -37,6 +58,33 @@ describe('donut widget legend (AUT-2864)', () => {
   it('WHEN a value can be filtered THEN its legend entry links to the filtered list', () => {
     renderDonut('vehicles', 'model', ['Golf', 'Golf', 'Polo'])
     expect(screen.getByRole('link', { name: 'Golf 2' })).toHaveAttribute('href', '/vehicles?filter_model=Golf')
+  })
+
+  it.each([0, 1, 2, 3, 4])('WHEN the slice of value %i is clicked THEN its filtered list opens', (index) => {
+    renderDonut('vehicles', 'model', MODELS)
+    fireEvent.click(screen.getByRole('button', { name: `Segment Modell ${index + 1}` }))
+    expect(screen.getByTestId('url')).toHaveTextContent(`/vehicles?filter_model=Modell+${index + 1}`)
+  })
+
+  it('WHEN the "Weitere" slice is clicked THEN the other values are listed and no list opens', () => {
+    renderDonut('vehicles', 'model', MODELS)
+    fireEvent.click(screen.getByRole('button', { name: 'Segment Weitere (3)' }))
+    expect(within(screen.getByTestId('widget-donut-rest')).getByRole('link', { name: 'Modell 6 1' })).toHaveAttribute('href', '/vehicles?filter_model=Modell+6')
+    expect(screen.getByTestId('url')).toHaveTextContent(/^\/$/)
+  })
+
+  it('WHEN the server counted all matches THEN the slices show those counts, not the fetched rows', () => {
+    const source = dashboardWidgetSourcesByKey.invoices
+    render(
+      <MemoryRouter>
+        <WidgetDonutBody
+          widget={{ id: 'w', name: 'W', sourceKey: 'invoices', sourceLabel: 'invoices', href: '/sales/invoices', displayType: 'donut', groupByField: 'status', createdAt: '2026-10-01T00:00:00.000Z' }}
+          source={source}
+          data={{ rows: [], total: 9, fetchedCount: 0, hasClientFilters: false, unsupportedFilters: [], aggregate: { count: 9, outstanding_amount: '0.00', total_gross: '0.00', groups: [{ status: 'PAID', count: 7 }, { status: 'OVERDUE', count: 2 }] } as never }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Bezahlt 7' })).toHaveAttribute('href', '/sales/invoices?filter_status=PAID')
   })
 
   it('WHEN "Weitere" is pressed THEN the other values are listed with their links, and pressed again they close', () => {

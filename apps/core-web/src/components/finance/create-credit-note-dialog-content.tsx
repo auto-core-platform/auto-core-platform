@@ -9,8 +9,9 @@ import {
 } from '@/api/useCreditNotes'
 import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
 import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
+import { CreateCreditNoteDiscountField } from '@/components/finance/create-credit-note-discount-field'
 import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
-import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
+import { useCreditDiscount } from '@/components/finance/use-credit-discount'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
@@ -45,6 +46,7 @@ import {
   type CreditQuantityValidation,
 } from '@/lib/credit-note-quantity'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type CreateCreditNoteDialogProps = {
   invoice: Invoice
@@ -116,7 +118,7 @@ type CreatePayloadInput = {
   mode: DialogMode
   date: string
   reason: string
-  amountLines: Array<{ originalItemId: string; netAmount: string }>
+  amountLines: Array<{ originalItemId: string; netAmount?: string; quantity?: string }>
   quantityLines: Array<{ originalItemId: string; quantity: string }>
 }
 
@@ -357,38 +359,44 @@ function buildPartialLines(
 /** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
 function useNothingLeftToCredit(context: { coverageStatus?: string } | undefined) {
   const { t } = useTranslation('finance')
-  const blocked = context?.coverageStatus === 'FULLY_CREDITED'
-  const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
-  return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+  const reason = context?.coverageStatus === 'FULLY_CREDITED' ? t('creditNotes.createDialog.fullyCredited') : null
+  return { reason }
 }
 
 function CreateDraftFooter({
   pending,
   invalid,
   creditContext,
+  discountReason,
   onCancel,
   onCreate,
 }: {
   pending: boolean
   invalid: boolean
+  discountReason: string | null
   creditContext: { coverageStatus?: string } | undefined
   onCancel: () => void
   onCreate: () => void
 }) {
   const { t } = useTranslation('finance')
   const nothingLeft = useNothingLeftToCredit(creditContext)
+  const reason = nothingLeft.reason ?? discountReason
   return (
     <>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           {t('actions.cancel')}
         </Button>
-        <Button onClick={onCreate} disabled={pending || invalid || nothingLeft.blocked} aria-describedby={nothingLeft.describedBy}>
+        <Button
+          onClick={onCreate}
+          disabled={pending || invalid || reason !== null}
+          aria-describedby={disabledReasonDescribedBy('credit-create-blocked', reason)}
+        >
           {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           {t('actions.createDraft')}
         </Button>
       </DialogFooter>
-      <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+      <DisabledReason id="credit-create-blocked" reason={reason} className="text-right" />
     </>
   )
 }
@@ -448,7 +456,7 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const amount = useAmountCreditLines(open, mode === 'AMOUNT', creditContext, invoice.items)
+  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items)
   const isAmountMode = mode === 'AMOUNT'
   const guard = useSubmitGuard(
     open,
@@ -528,14 +536,15 @@ export function CreateCreditNoteDialog({
             />
           ) : null}
           {isAmountMode ? (
-            <CreateCreditNoteAmountLinesTable
-              isCreditContextLoading={isCreditContextLoading}
-              lines={amount.lines}
-              unit={amount.unit}
-              errors={amount.errors}
-              onUnitChange={amount.changeUnit}
-              onLinesChange={amount.setLines}
-            />
+            <>
+              <CreateCreditNoteDiscountField total={amount.total} />
+              <CreateCreditNoteAmountLinesTable
+                isCreditContextLoading={isCreditContextLoading}
+                lines={amount.lines}
+                errors={amount.errors}
+                onLineChange={amount.editLine}
+              />
+            </>
           ) : null}
           <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
           <CreditPreview
@@ -552,8 +561,9 @@ export function CreateCreditNoteDialog({
           pending={createMutation.isPending}
           invalid={credit.invalid}
           creditContext={creditContext}
+          discountReason={amount.blockReason}
           onCancel={() => onOpenChange(false)}
-          onCreate={() => void handleCreate()}
+          onCreate={guardDateSave(handleCreate)}
         />
       </DialogContent>
     </Dialog>

@@ -1,5 +1,6 @@
-import { CalendarDays, FilterX } from 'lucide-react'
+import { CalendarDays, FilterX, Lock } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
 /** Page-only empty-state actions; the page itself is already gated, so any member who sees it may run them. */
@@ -26,5 +27,29 @@ export function createAccountingExportReadinessEmptyActions(t: TFunction<'financ
       isEnabled: () => true,
       run: (_record, { resetFilters }) => resetFilters(),
     },
+  }
+}
+
+export type CloseMonthRecord = { month: string; lockDateLabel: string }
+
+/** Moves the lock date to the end of the previous month (AUT-2891); it cannot be moved back, so it asks first. */
+export function createAccountingExportCloseMonthAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<CloseMonthRecord, { closeMonth: () => void }> {
+  return {
+    id: ids.accountingExportReadinessCloseMonth,
+    kind: 'run',
+    label: t('accountingExportReadiness.closeMonth.label'),
+    labelFor: ({ month }) => t('accountingExportReadiness.closeMonth.action', { month }),
+    icon: Lock,
+    confirm: ({ month, lockDateLabel }) => ({
+      title: t('accountingExportReadiness.closeMonth.action', { month }),
+      description: t('accountingExportReadiness.closeMonth.confirm', { date: lockDateLabel }),
+      confirmLabel: t('accountingExportReadiness.closeMonth.confirmButton'),
+      cancelLabel: t('actions.cancel'),
+    }),
+    isAllowed: (access) => can(access, 'finance.lock_date.advance'),
+    isEnabled: () => true,
+    run: (_record, { closeMonth }) => closeMonth(),
   }
 }
