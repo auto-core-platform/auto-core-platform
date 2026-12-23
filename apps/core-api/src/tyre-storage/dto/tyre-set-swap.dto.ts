@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -89,4 +90,12 @@ export class TyreSetSwapDto {
   @IsOptional()
   @IsEnum(TyreRimType)
   rimType?: TyreRimType;
+
+  @ApiPropertyOptional({
+    description:
+      'Hands out outgoingId although another set is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
 }

@@ -16,7 +16,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 )
 
 const shortage = { workshopTaskLineItemId: 'line-1', shortageQuantity: '2.000' } as PartsShortage
-const input = { vehicleMakeBrandId: 7, vendorId: 'v-1', lines: [{ shortage, unitCost: 12.5 }] }
+const input = { vendorId: 'v-1', lines: [{ shortage, unitCost: 12.5 }] }
 
 describe('parts requisition hooks', () => {
   afterEach(() => vi.clearAllMocks())
@@ -38,10 +38,18 @@ describe('parts requisition hooks', () => {
     const [url, init] = vi.mocked(fetchWithAuth).mock.calls[0] ?? []
     expect(url).toBe('/api/parts-requisitions/order')
     expect(JSON.parse(String(init?.body))).toEqual({
-      vehicleMakeBrandId: 7,
       vendorId: 'v-1',
       items: [{ workshopTaskLineItemId: 'line-1', quantity: 2, unitCost: 12.5 }],
     })
+  })
+
+  it('names the draft to extend (AUT-2781)', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValueOnce(json({ id: 'po-1' }))
+    const { result } = renderHook(() => useOrderShortages(), { wrapper })
+    await result.current.mutateAsync({ ...input, purchaseOrderId: 'po-1' })
+
+    const [, init] = vi.mocked(fetchWithAuth).mock.calls[0] ?? []
+    expect(JSON.parse(String(init?.body))).toMatchObject({ purchaseOrderId: 'po-1' })
   })
 
   it('rejects with the server message and refetches the shortages, which stay listed server-side', async () => {

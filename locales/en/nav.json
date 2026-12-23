@@ -26,6 +26,10 @@
     "bookingRequestsOpen_other": "{{count}} open booking requests",
     "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
     "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon",
+    "agentSupervisionOpen_one": "{{count}} open agent entry",
+    "agentSupervisionOpen_other": "{{count}} open agent entries",
+    "agentSupervisionOpenExpiring_one": "{{count}} open agent entry, expires today",
+    "agentSupervisionOpenExpiring_other": "{{count}} open agent entries, some expire today",
     "leavePendingRequests_one": "{{count}} open leave request",
     "leavePendingRequests_other": "{{count}} open leave requests"
   },
