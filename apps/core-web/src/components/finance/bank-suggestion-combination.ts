@@ -62,11 +62,19 @@ function namesInvoice(referenceText: string | null | undefined, invoiceNumber: s
   return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![0-9])`, 'iu').test(referenceText)
 }
 
+/**
+ * Named per the backend (INVOICE_NO_IN_REFERENCE also covers spellings like "RE 2026 0006")
+ * or literally in the reference text.
+ */
 function namedSuggestions(
   suggestions: readonly BankSuggestion[],
   referenceText: string | null | undefined,
 ) {
-  const named = suggestions.filter((suggestion) => namesInvoice(referenceText, suggestion.invoiceNumber))
+  const named = suggestions.filter(
+    (suggestion) =>
+      suggestion.reasons.some((reason) => reason.code === 'INVOICE_NO_IN_REFERENCE') ||
+      namesInvoice(referenceText, suggestion.invoiceNumber),
+  )
   const sumCents = named.reduce((total, suggestion) => total + toCents(suggestion.outstandingAmount), 0)
   return { named, sumCents }
 }

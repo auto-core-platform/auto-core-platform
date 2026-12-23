@@ -31,7 +31,8 @@ const SPLIT_RESPONSE = {
 const SUGGESTIONS = [
   bankSuggestion('inv-6', 'RE-2026-0006', '204.00', 90),
   bankSuggestion('inv-8', 'RE-2026-0008', '47.40', 80),
-  bankSuggestion('inv-4', 'RE-2026-0004', '90.00', 10),
+  // Not named in the reference: the backend sets no INVOICE_NO_IN_REFERENCE reason for it.
+  bankSuggestion('inv-4', 'RE-2026-0004', '90.00', 10, [{ code: 'NAME_SIMILAR', value: 'Max Mustermann' }]),
 ]
 
 async function enableBankModule(page: Page) {
