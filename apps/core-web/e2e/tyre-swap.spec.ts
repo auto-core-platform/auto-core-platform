@@ -150,7 +150,13 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible()
     await page.reload()
-    await expect(page.getByRole('button', { name: swap.open, exact: true })).toBeVisible()
+    const swapButton = page.getByRole('button', { name: swap.open, exact: true })
+    const stored = page.getByRole('link', { name: /Winter 18"/ })
+    await expect(stored).toContainText('Eingelagert')
+    await swapButton.scrollIntoViewIfNeeded()
+    // The screenshot must show the outcome: toBeVisible also passes below the fold.
+    await expect(swapButton).toBeInViewport()
+    await expect(stored).toBeInViewport()
     // The only write was the one swap request: there is no separate check-out that could have gone through alone.
     expect(state.calls.map((call) => call.path)).toEqual(['/api/tyre-sets/swap'])
     await testInfo.attach('aut-4160-swap-connection-lost-order-reloaded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
