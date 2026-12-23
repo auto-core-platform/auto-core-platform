@@ -305,6 +305,7 @@
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
+    "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
     "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
@@ -476,7 +477,8 @@
       "newVersionOpen": "Neue Fassung offen",
       "lastSigned": "Zuletzt: Fassung {{version}} am {{date}}",
       "requestOpen": "Anfrage offen seit {{date}}",
-      "never": "Noch nie unterschrieben"
+      "never": "Noch nie unterschrieben",
+      "currentPaper": "Aktuell: Fassung {{version}} auf Papier unterschrieben am {{date}}"
     },
     "actions": {
       "open": "Datenschutzerklärung öffnen",
@@ -487,6 +489,9 @@
       "refresh": "Status aktualisieren",
       "withdraw": "Anfrage zurückziehen",
       "signedPdf": "Nachweis-PDF",
+      "printTemplate": "Vorlage drucken",
+      "paper": "Papierunterschrift erfassen",
+      "paperProof": "Nachweis Papier",
       "resend": "Neu senden"
     },
     "template": {
@@ -513,7 +518,8 @@
       "linkEmailSent": "Link per E-Mail gesendet",
       "handoutCreated": "Link wird vorbereitet",
       "refreshed": "Status aktualisiert",
-      "withdrawn": "Anfrage zurückgezogen"
+      "withdrawn": "Anfrage zurückgezogen",
+      "paperSaved": "Papierunterschrift gespeichert"
     },
     "errors": {
       "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
@@ -527,7 +533,13 @@
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",
       "AUTOSIGN_UNREACHABLE": "autosign ist nicht erreichbar.",
-      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert."
+      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert.",
+      "PRIVACY_PAPER_ALREADY_RECORDED": "Dieses Papier ist schon erfasst.",
+      "PRIVACY_PAPER_TYPE_UNSUPPORTED": "Nur PDF, JPG oder PNG.",
+      "PRIVACY_PAPER_DATE_INVALID": "Das Datum darf nicht in der Zukunft liegen.",
+      "PRIVACY_PAPER_UNKNOWN_CONSENT": "Die Einwilligung gehört nicht zu dieser Fassung.",
+      "PURCHASE_DOCUMENT_TOO_LARGE": "Die Datei ist größer als 10 MB.",
+      "PURCHASE_DOCUMENT_REQUIRED": "Bitte eine Datei wählen."
     },
     "notApplied": {
       "title": "Nicht übernommene Angaben",
@@ -537,13 +549,29 @@
     },
     "source": {
       "signature": "Unterschrift (autosign)",
-      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}"
+      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}",
+      "paper": "Unterschrift (Papier)"
     },
     "timeline": {
       "receipt": "Datenschutzerklärung Fassung {{version}} unterschrieben",
       "receiptNote": "Hinweis zur Kenntnis genommen, keine Einwilligung.",
       "version": "Fassung {{version}}",
-      "showText": "Gezeigten Text anzeigen"
+      "showText": "Gezeigten Text anzeigen",
+      "signedOn": "Unterschrieben am {{date}}",
+      "paperRecordedBy": "Quelle: Papier – erfasst von {{name}}"
+    },
+    "paper": {
+      "version": "Fassung",
+      "date": "Unterschrieben am",
+      "file": "Foto oder Scan",
+      "consents": "Angekreuzte Einwilligungen",
+      "save": "Speichern",
+      "blocked": {
+        "dateAndFile": "Datum und Datei fehlen",
+        "date": "Datum fehlt",
+        "file": "Datei fehlt",
+        "fileTooLarge": "Datei größer als 10 MB"
+      }
     },
     "attempt": {
       "failed": "Senden am {{date}} fehlgeschlagen ({{channel}}): {{reason}}",

@@ -5852,6 +5852,54 @@
         ]
       }
     },
+    "/api/sales/invoices/aggregate": {
+      "get": {
+        "operationId": "SalesController_aggregate",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OPEN` (issued or finalized with a remaining balance) and `OVERDUE` (open and due date passed). Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceAggregateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count, sums and status groups over every match of the invoice list filter (tenant and site scoped)",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
       "get": {
         "operationId": "InvoicesController_getOrderCostBearers",
@@ -8212,6 +8260,47 @@
         ]
       }
     },
+    "/api/finance/settings/lock-date": {
+      "patch": {
+        "operationId": "FinanceController_advanceLockDate",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceLockDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockDateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/cost-bearer-payers": {
       "get": {
         "operationId": "FinanceController_listCostBearerPayers",
@@ -8614,6 +8703,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -8773,6 +8873,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -8899,6 +9010,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -9010,6 +9132,17 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
             }
           },
           {
@@ -9222,6 +9355,54 @@
         ]
       }
     },
+    "/api/finance/accounting-export-readiness/drafts": {
+      "get": {
+        "operationId": "AccountingExportReadinessController_drafts",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingExportDraftCountsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportReadiness"
+        ]
+      }
+    },
     "/api/finance/accounting-export-readiness": {
       "get": {
         "operationId": "AccountingExportReadinessController_readiness",
@@ -9375,12 +9556,39 @@
         "operationId": "LegacyOpenItemController_list",
         "parameters": [
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9431,6 +9639,20 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
+            }
           }
         ],
         "responses": {
@@ -9464,12 +9686,39 @@
             }
           },
           {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "description": "Only overdue items of this age group (days past due)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAYS_1_30",
+                "DAYS_31_60",
+                "DAYS_61_90",
+                "DAYS_91_PLUS"
+              ]
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           },
           {
@@ -9498,6 +9747,20 @@
             "schema": {
               "maxLength": 100,
               "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort column over all pages; also orders the CSV export",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "dueDate",
+                "remaining"
+              ]
             }
           }
         ],
@@ -10136,7 +10399,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10149,6 +10412,16 @@
             "description": "AUT-2922: only transactions of this receiving account.",
             "schema": {
               "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -10255,7 +10528,7 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Name, reference, bank reference or exact amount; terms are ANDed.",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
             "schema": {
               "maxLength": 200,
               "type": "string"
@@ -10290,6 +10563,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/BankTransactionStatus"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -12075,6 +12358,24 @@
             }
           },
           {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "readyForPickup",
             "required": false,
             "in": "query",
@@ -12246,6 +12547,24 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -17632,6 +17951,28 @@
         ]
       }
     },
+    "/api/vehicle-stock/reports/margin-vat-corrections": {
+      "get": {
+        "operationId": "VehicleStockController_marginVatCorrections",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMarginVatCorrectionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List invoiced vehicle sales whose stored margin VAT is wrong",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
       "get": {
         "operationId": "VehicleStockController_gewaehrleistungDueCappedCount",
@@ -20840,6 +21181,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "InvoiceCreditNotes"
+        ]
+      }
+    },
+    "/api/invoices/{id}/credit-notes/distribution": {
+      "post": {
+        "operationId": "InvoiceCreditNotesController_distribute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistributeCreditDiscountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditDiscountDistributionResponseDto"
                 }
               }
             }
@@ -25106,6 +25487,37 @@
           }
         },
         "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/confirm-review": {
+      "post": {
+        "operationId": "HrController_confirmAttendanceReview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -31896,6 +32308,55 @@
         ]
       }
     },
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseExternalSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-payouts": {
       "post": {
         "operationId": "SettlementController_recordCreditPayout",
@@ -33010,6 +33471,47 @@
         ]
       }
     },
+    "/api/online-booking/requests/{id}/retention-hold": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_setRetentionHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBookingRetentionHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionHoldResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or lift the Sperrvermerk that keeps a request from retention",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}": {
       "get": {
         "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
@@ -33113,6 +33615,50 @@
         "summary": "Free start times of one appointment type",
         "tags": [
           "public-online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention": {
+      "get": {
+        "operationId": "OnlineBookingRetentionController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retention periods, approval and due requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention/approve": {
+      "post": {
+        "operationId": "OnlineBookingRetentionController_approve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve the deletion of due booking requests",
+        "tags": [
+          "online-booking"
         ]
       }
     },
@@ -33456,6 +34002,31 @@
           }
         },
         "summary": "Deterministic read-only supervision triage inbox",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
+    "/api/agent-supervision/triage/seen": {
+      "post": {
+        "operationId": "AgentSupervisionController_markTriageSeen",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSupervisionTriageSeenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a triage hint as seen (hides it for the team)",
         "tags": [
           "Agent Supervision"
         ]
@@ -35102,6 +35673,52 @@
         "tags": [
           "scanner-integrations"
         ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setInstallationBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
       }
     },
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -35251,6 +35868,52 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setUserLinkBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -35492,6 +36155,175 @@
           },
           "404": {
             "description": "Customer not found."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/paper": {
+      "post": {
+        "operationId": "CustomerPrivacyDeclarationController_recordPaper",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "controllerLegalEntityId",
+                  "templateVersionId",
+                  "signedOn"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "controllerLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "templateVersionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "signedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "granted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer or controller not found."
+          },
+          "409": {
+            "description": "No such published version, or the paper is already recorded."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/template-pdf": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_templatePdf",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/receipts/{receiptId}/document": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_paperDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No paper declaration with this id."
           }
         },
         "tags": [
@@ -41119,7 +41951,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ],
             "nullable": true
           },
@@ -41248,7 +42081,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -41365,7 +42199,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "contact_address": {
@@ -41464,7 +42299,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -44039,6 +44875,71 @@
           "total",
           "sales_orders",
           "workshop_orders"
+        ]
+      },
+      "InvoiceAggregateGroupDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "105224.16"
+          },
+          "outstanding_amount": {
+            "type": "string",
+            "example": "70.00",
+            "description": "Open amount; drafts and cancelled invoices add none."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "total_gross",
+          "outstanding_amount",
+          "status"
+        ]
+      },
+      "InvoiceAggregateResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "105224.16"
+          },
+          "outstanding_amount": {
+            "type": "string",
+            "example": "70.00",
+            "description": "Open amount; drafts and cancelled invoices add none."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceAggregateGroupDto"
+            }
+          },
+          "scopeContextDigest": {
+            "type": "string",
+            "description": "Echo of the scope context digest (ADR-0038)."
+          }
+        },
+        "required": [
+          "count",
+          "total_gross",
+          "outstanding_amount",
+          "groups"
         ]
       },
       "InvoiceListEntryResponseDto": {
@@ -47267,6 +48168,18 @@
           "invoice_prefix": {
             "type": "string"
           },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "Absent without legal entity."
+          },
+          "next_credit_note_number": {
+            "type": "number",
+            "description": "Next credit note number of a prefix with {YYYY}."
+          },
+          "next_credit_note_number_without_year": {
+            "type": "number",
+            "description": "Next credit note number of a prefix without {YYYY}."
+          },
           "next_sales_order_number": {
             "type": "number"
           },
@@ -47366,6 +48279,10 @@
           "invoice_prefix": {
             "type": "string"
           },
+          "credit_note_prefix": {
+            "type": "string",
+            "description": "AUT-2948: credit note number prefix of the legal entity."
+          },
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
@@ -47407,6 +48324,34 @@
             "description": "Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it."
           }
         }
+      },
+      "AdvanceLockDateDto": {
+        "type": "object",
+        "properties": {
+          "lock_date": {
+            "type": "string",
+            "description": "New lock date (yyyy-MM-dd): before today and not before the stored one."
+          }
+        },
+        "required": [
+          "lock_date"
+        ]
+      },
+      "LockDateResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "lock_date": {
+            "type": "string",
+            "description": "Lock date as yyyy-MM-dd."
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "lock_date"
+        ]
       },
       "CostBearerPayerResponseDto": {
         "type": "object",
@@ -48803,6 +49748,21 @@
           "siteIds"
         ]
       },
+      "AccountingExportDraftCountsDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoices": {
+            "type": "number"
+          },
+          "creditNotes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "purchaseInvoices",
+          "creditNotes"
+        ]
+      },
       "AccountingExportReadinessProfileGapDto": {
         "type": "object",
         "properties": {
@@ -49253,6 +50213,10 @@
           "overdue": {
             "type": "boolean"
           },
+          "days_overdue": {
+            "type": "number",
+            "description": "Days past due; 0 when not overdue"
+          },
           "next_due_date": {
             "type": "string",
             "nullable": true
@@ -49282,6 +50246,7 @@
           "original_amount",
           "remaining_amount",
           "overdue",
+          "days_overdue",
           "next_due_date",
           "instalments",
           "overdue_instalment_count",
@@ -49318,6 +50283,10 @@
           "remaining_amount": {
             "type": "string"
           },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          },
           "by_customer": {
             "type": "array",
             "items": {
@@ -49327,7 +50296,48 @@
         },
         "required": [
           "remaining_amount",
+          "overdue_amount",
           "by_customer"
+        ]
+      },
+      "LegacyOpenItemAgeGroupDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "DAYS_1_30",
+              "DAYS_31_60",
+              "DAYS_61_90",
+              "DAYS_91_PLUS"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Past due part; future instalments excluded"
+          }
+        },
+        "required": [
+          "bucket",
+          "count",
+          "overdue_amount"
+        ]
+      },
+      "LegacyOpenItemAgingDto": {
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemAgeGroupDto"
+            }
+          }
+        },
+        "required": [
+          "buckets"
         ]
       },
       "LegacyOpenItemListResponseDto": {
@@ -49361,6 +50371,9 @@
           },
           "totals": {
             "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
           }
         },
         "required": [
@@ -49370,7 +50383,8 @@
           "total",
           "customers",
           "items",
-          "totals"
+          "totals",
+          "aging"
         ]
       },
       "LegacyOpenItemCustomerSummaryDto": {
@@ -49413,11 +50427,17 @@
           },
           "has_overdue": {
             "type": "boolean"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
           }
         },
         "required": [
           "customer_id",
-          "has_overdue"
+          "has_overdue",
+          "as_of"
         ]
       },
       "BankMatchReasonDto": {
@@ -49523,7 +50543,9 @@
         "properties": {
           "invoiceId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for NO_SITE_ACCESS: nothing but the number is disclosed."
           },
           "invoiceNumber": {
             "type": "string"
@@ -49536,7 +50558,8 @@
               "CANCELLED",
               "OTHER_ENTITY",
               "FOREIGN_CURRENCY",
-              "PAYMENT_PENDING"
+              "PAYMENT_PENDING",
+              "NO_SITE_ACCESS"
             ]
           },
           "creditNoteNumbers": {
@@ -50116,6 +51139,10 @@
               "$ref": "#/components/schemas/BankImportWarningDto"
             }
           },
+          "skippedPendingCount": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "deduplicated": {
             "type": "boolean"
           }
@@ -50137,6 +51164,7 @@
           "skippedZeroCount",
           "rejectedFutureCount",
           "warnings",
+          "skippedPendingCount",
           "deduplicated"
         ]
       },
@@ -50441,6 +51469,10 @@
           "rejected_future_count": {
             "type": "number"
           },
+          "skipped_pending_count": {
+            "type": "number",
+            "description": "Pending entries (PDNG), not imported."
+          },
           "warnings": {
             "type": "array",
             "items": {
@@ -50476,6 +51508,7 @@
           "duplicate_count",
           "skipped_zero_count",
           "rejected_future_count",
+          "skipped_pending_count",
           "warnings",
           "total_entries",
           "booking_from",
@@ -52718,6 +53751,33 @@
           "days"
         ]
       },
+      "WorkshopCapacityOpenOrdersDto": {
+        "type": "object",
+        "properties": {
+          "totalHours": {
+            "type": "number",
+            "example": 5.4,
+            "description": "Planned hours of these orders."
+          },
+          "countedOnDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          }
+        },
+        "required": [
+          "totalHours",
+          "countedOnDate",
+          "orders"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -52768,6 +53828,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "openFromThisWeek": {
+            "nullable": true,
+            "description": "Only for the week after the current one: cars still on the floor or overdue that have no planned day in it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityOpenOrdersDto"
+              }
+            ]
           }
         },
         "required": [
@@ -52800,7 +53870,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "customerId": {
             "type": "string"
@@ -52839,8 +53910,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleListItemDto": {
@@ -54869,6 +55939,15 @@
             "type": "number",
             "nullable": true
           },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate of the line in percent (AUT-4368)."
+          },
+          "taxReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason for 0 % VAT, printed on the invoice."
+          },
           "catalogItemId": {
             "type": "string",
             "nullable": true
@@ -55518,6 +56597,13 @@
                 "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
               }
             ]
+          },
+          "allowedTaxRates": {
+            "description": "VAT rates a line of this order may carry, by the country of its site (order detail).",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -56833,6 +57919,16 @@
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled)."
+          },
+          "taxReason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Reason for 0 % VAT, printed on the invoice."
           },
           "laborOperationId": {
             "type": "string",
@@ -62583,6 +63679,72 @@
           "totals"
         ]
       },
+      "VehicleMarginVatCorrectionRowDto": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sale_price": {
+            "type": "string",
+            "description": "Gross sale price."
+          },
+          "purchase_price": {
+            "type": "string",
+            "nullable": true
+          },
+          "tax_old": {
+            "type": "string",
+            "description": "Margin VAT stored on the invoice."
+          },
+          "tax_new": {
+            "type": "string",
+            "nullable": true,
+            "description": "Margin VAT on sale minus purchase price; null without a purchase price."
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          },
+          "exported": {
+            "type": "boolean",
+            "description": "Part of an accounting export run."
+          }
+        },
+        "required": [
+          "sale_id",
+          "invoice_number",
+          "invoice_date",
+          "sale_price",
+          "purchase_price",
+          "tax_old",
+          "tax_new",
+          "difference",
+          "exported"
+        ]
+      },
+      "VehicleMarginVatCorrectionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMarginVatCorrectionRowDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "PatchVehicleStockDto": {
         "type": "object",
         "properties": {
@@ -65694,6 +66856,85 @@
           "coverageStatus"
         ]
       },
+      "DistributeCreditDiscountDto": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "GROSS",
+              "NET",
+              "PERCENT"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "example": "100.00",
+            "description": "Total discount in euros (gross or net) or in percent."
+          },
+          "quantityLines": {
+            "description": "Lines credited by quantity in the same note; the discount skips them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNotePartialLineDto"
+            }
+          }
+        },
+        "required": [
+          "unit",
+          "value"
+        ]
+      },
+      "CreditDiscountShareDto": {
+        "type": "object",
+        "properties": {
+          "originalItemId": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "string",
+            "example": "83.33"
+          }
+        },
+        "required": [
+          "originalItemId",
+          "netAmount"
+        ]
+      },
+      "CreditDiscountDistributionResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditDiscountShareDto"
+            }
+          },
+          "discountNet": {
+            "type": "string",
+            "description": "Net the discount adds to the credit note."
+          },
+          "discountGross": {
+            "type": "string",
+            "description": "Gross the discount adds to the credit note."
+          },
+          "eligibleNet": {
+            "type": "string",
+            "description": "Remaining net the discount was spread over."
+          },
+          "totalGross": {
+            "type": "string",
+            "description": "Gross of the whole note, quantity lines included."
+          }
+        },
+        "required": [
+          "lines",
+          "discountNet",
+          "discountGross",
+          "eligibleNet",
+          "totalGross"
+        ]
+      },
       "CreateCreditNoteDto": {
         "type": "object",
         "properties": {
@@ -67917,7 +69158,8 @@
             "type": "string"
           },
           "year": {
-            "type": "number"
+            "type": "number",
+            "description": "Omitted when unknown (e.g. booked on the phone)."
           },
           "engine_code": {
             "type": "string",
@@ -67944,8 +69186,7 @@
         },
         "required": [
           "make",
-          "model",
-          "year"
+          "model"
         ]
       },
       "VehicleValuationResponseDto": {
@@ -71234,6 +72475,10 @@
             "type": "number",
             "description": "Minutes at the doctor on this local day"
           },
+          "breakMissing": {
+            "type": "boolean",
+            "description": "More than 6 h worked with less than 30 minutes break"
+          },
           "incomplete": {
             "type": "boolean",
             "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
@@ -71245,6 +72490,7 @@
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
+          "breakMissing",
           "incomplete"
         ]
       },
@@ -79641,7 +80887,22 @@
           "reference": {
             "type": "string",
             "nullable": true,
-            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+            "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
+          },
+          "bankTransactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank transaction of this payment, for the deep link."
+          },
+          "bankTransactionStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "UNMATCHED",
+              "MATCHED",
+              "IGNORED"
+            ],
+            "description": "Current status of that transaction (the list tab it is in)."
           },
           "manual": {
             "type": "boolean",
@@ -79650,6 +80911,11 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "reversedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who reversed a cash or card payment."
           }
         },
         "required": [
@@ -79660,6 +80926,8 @@
           "currency",
           "bookingDate",
           "reference",
+          "bankTransactionId",
+          "bankTransactionStatus",
           "manual",
           "reversalReason"
         ]
@@ -79714,7 +80982,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
@@ -81137,6 +82405,14 @@
               "ONLINE_BOOKING_DISABLED"
             ]
           },
+          "retentionHold": {
+            "type": "boolean",
+            "description": "Sperrvermerk: retention leaves the request"
+          },
+          "anonymized": {
+            "type": "boolean",
+            "description": "Retention removed the personal data"
+          },
           "decidedAt": {
             "type": "string",
             "description": "Decision time; the hold expiry for a lapsed hold."
@@ -81170,6 +82446,8 @@
           "requestedStartAt",
           "status",
           "reason",
+          "retentionHold",
+          "anonymized",
           "decidedAt",
           "orderId",
           "orderNumber",
@@ -81296,6 +82574,47 @@
           "reason"
         ]
       },
+      "SetBookingRetentionHoldDto": {
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hold"
+        ]
+      },
+      "BookingRetentionHoldResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "retentionHold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "retentionHold"
+        ]
+      },
+      "BookingRetentionPeriodsDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -81359,6 +82678,14 @@
             "type": "boolean",
             "description": "False while no email can be sent: the confirmation code would not reach the customer"
           },
+          "retention": {
+            "description": "Retention periods the privacy notice names (ADR-0041 §9.3)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionPeriodsDto"
+              }
+            ]
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -81377,6 +82704,7 @@
           "minLeadHours",
           "holdTtlHours",
           "emailDeliveryAvailable",
+          "retention",
           "appointmentTypes"
         ]
       },
@@ -81415,6 +82743,35 @@
           "timezone",
           "appointmentType",
           "slots"
+        ]
+      },
+      "BookingRetentionStatusDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "toDelete": {
+            "type": "number"
+          },
+          "toAnonymize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays",
+          "approvedAt",
+          "toDelete",
+          "toAnonymize"
         ]
       },
       "AltchaChallengeResponseDto": {
@@ -82151,6 +83508,50 @@
           "intent"
         ]
       },
+      "AgentSupervisionTriageSubjectDto": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the customer's vehicle on the order."
+          },
+          "order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the owning site when it is not the active one; its record opens only after switching."
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "vehicle_plate",
+          "order_number",
+          "loaner_name",
+          "loaner_plate",
+          "other_site_name"
+        ]
+      },
       "AgentSupervisionTriageItemDto": {
         "type": "object",
         "properties": {
@@ -82192,6 +83593,16 @@
               "APPROVE_REJECT",
               "OPEN_RECORD"
             ]
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Who and what the hint is about; null for agent proposals.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentSupervisionTriageSubjectDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82201,7 +83612,8 @@
           "reason",
           "created_at",
           "record_link",
-          "allowed_action"
+          "allowed_action",
+          "subject"
         ]
       },
       "AgentSupervisionTriageListResponseDto": {
@@ -82220,6 +83632,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MarkSupervisionTriageSeenDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_WAITING",
+              "CUSTOMER_DECISION",
+              "OVERDUE_LOANER"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
         ]
       },
       "AgentSupervisionTriageSummaryResponseDto": {
@@ -83923,6 +85356,14 @@
             "type": "string",
             "nullable": true
           },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
+          },
           "mappings": {
             "type": "array",
             "items": {
@@ -83934,6 +85375,8 @@
           "id",
           "installationId",
           "name",
+          "blocked",
+          "used",
           "mappings"
         ]
       },
@@ -83954,13 +85397,23 @@
           "userEmail": {
             "type": "string",
             "nullable": true
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
           }
         },
         "required": [
           "id",
           "scannerUserId",
           "userId",
-          "userEmail"
+          "userEmail",
+          "blocked",
+          "used"
         ]
       },
       "ScannerIntegrationResponseDto": {
@@ -84321,6 +85774,18 @@
           "installationId"
         ]
       },
+      "SetScannerEntryBlockedDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean",
+            "description": "True refuses further scans of this entry."
+          }
+        },
+        "required": [
+          "blocked"
+        ]
+      },
       "CreateScannerStorageMappingDto": {
         "type": "object",
         "properties": {
@@ -84651,6 +86116,64 @@
           "noticeTextVersion"
         ]
       },
+      "PrivacyPaperConsentDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The wording of the box in this version."
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "PrivacyPaperVersionDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperConsentDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "noticeTextVersion",
+          "consents"
+        ]
+      },
       "PrivacyDeclarationFieldOutcomeDto": {
         "type": "object",
         "properties": {
@@ -84710,18 +86233,32 @@
             "type": "string",
             "format": "date-time"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SIGNATURE",
+              "PAPER"
+            ]
+          },
           "deliveryChannel": {
             "type": "string",
             "enum": [
               "TABLET",
               "LINK_EMAIL",
               "LINK_HANDOUT"
-            ]
+            ],
+            "nullable": true,
+            "description": "Null for a signature on paper."
           },
           "signatureRequestId": {
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who recorded a signature on paper."
           },
           "fields": {
             "type": "array",
@@ -84737,8 +86274,10 @@
           "noticeTextVersion",
           "language",
           "suppliedAt",
+          "source",
           "deliveryChannel",
           "signatureRequestId",
+          "recordedByName",
           "fields"
         ]
       },
@@ -84769,6 +86308,13 @@
               }
             ]
           },
+          "paperVersions": {
+            "description": "Published and retired versions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperVersionDto"
+            }
+          },
           "newVersionOpen": {
             "type": "boolean",
             "description": "Computed: the latest receipt is older than a published version that requires a new signature."
@@ -84791,6 +86337,7 @@
           "controllerName",
           "customerType",
           "currentVersion",
+          "paperVersions",
           "newVersionOpen",
           "receipts",
           "requests"

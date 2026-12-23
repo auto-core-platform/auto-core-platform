@@ -52,6 +52,18 @@ describe('PurchaseOrderDeliveryFields', () => {
     expect(mutate).toHaveBeenLastCalledWith({ id: 'po-1', expectedDeliveryDate: null }, expect.any(Object))
   })
 
+  it.each([
+    ['a short date', '01.12.27', [[{ id: 'po-1', expectedDeliveryDate: '2027-12-01' }, expect.any(Object)]]],
+    ['an impossible date', '31.11.2026', []],
+  ])('WHEN a stored date is cleared and %s is typed and left THEN no null is sent', (_name, typed, requests) => {
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: '2026-12-24T00:00:00.000Z' })} />)
+    const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.change(input, { target: { value: typed } })
+    fireEvent.blur(input)
+    expect(mutate.mock.calls).toEqual(requests)
+  })
+
   it('WHEN a date is typed segment by segment THEN nothing is saved until the entry is finished', () => {
     render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: '2026-12-01T00:00:00.000Z' })} />)
     const input = screen.getByLabelText(deFinance.purchaseOrders.delivery.date)

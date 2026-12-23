@@ -18,6 +18,10 @@ vi.mock('@/api/vehicle-stock-photos', async (original) => ({
   useVehicleStockPhotos: () => ({ data: [] }),
 }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
   useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),

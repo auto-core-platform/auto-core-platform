@@ -225,12 +225,13 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     );
   });
 
+  // DE margin VAT of 20,000 - 10,000 purchase price at 19 % (AUT-3568).
   const tradeInSaleLines = [
-    '18333,33 "S" 8600',
-    '1666,67 "S" 1776',
+    '18403,36 "S" 8600',
+    '1596,64 "S" 1776',
     '15000,00 "H" 3980',
-    '18333,33 "H" 8600',
-    '1666,67 "H" 1776',
+    '18403,36 "H" 8600',
+    '1596,64 "H" 1776',
     '15000,00 "S" 3980',
   ];
 
@@ -272,7 +273,7 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
     ).toEqual(
-      [...tradeInSaleLines, '18333,33 "S" 8600', '1666,67 "S" 1776'].sort(),
+      [...tradeInSaleLines, '18403,36 "S" 8600', '1596,64 "S" 1776'].sort(),
     );
   });
 });

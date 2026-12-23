@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { ORDER_ID, agentProposal, openSupervision, watchErrors } from './helpers/agent-proposals'
 import { DE_AGENT } from './helpers/de-agent'
 

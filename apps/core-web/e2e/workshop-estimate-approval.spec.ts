@@ -283,8 +283,11 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(planButton).toBeVisible()
     await planButton.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    // The planner takes the parameters out of the URL as soon as it has opened the sheet: listen before the click.
+    const opened = page.waitForURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`), { waitUntil: 'commit' })
     await planButton.click()
-    await expect(page).toHaveURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`))
+    await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(problems).toEqual([])
   })
 

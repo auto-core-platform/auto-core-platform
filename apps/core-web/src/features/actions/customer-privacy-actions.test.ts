@@ -45,6 +45,7 @@ function record(overrides: Partial<PrivacyControllerState> = {}, options: Signat
       controllerName: 'Autohaus Nord GmbH',
       customerType: 'PRIVATE',
       currentVersion: { templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: '2026-12-v1' },
+      paperVersions: [],
       newVersionOpen: false,
       receipts: [],
       requests: [],
@@ -108,6 +109,8 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
           noticeTextVersion: '2026-12-v1',
           language: 'de',
           suppliedAt: '2026-12-02T10:00:00.000Z',
+          source: 'SIGNATURE',
+          recordedByName: null,
           deliveryChannel: 'TABLET',
           signatureRequestId: 'req-9',
           fields: [],
@@ -120,6 +123,45 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
     find(ids.customerPrivacySignedPdf).run(signed, { page: { openSignedPdf: (id) => opened.push(id) }, navigate: () => {} })
     expect(opened).toEqual(['req-9'])
     expect(find(ids.customerPrivacySignedPdf).isEnabled(record())).toBe(false)
+  })
+
+  it('WHEN autosign is paused THEN recording a paper signature and printing stay available (AUT-2833)', () => {
+    const paused = record({ paperVersions: [{ templateVersionId: 'v1', noticeTextVersion: '2026-12-v1', consents: [] }] }, { ...READY, connection: 'PAUSED' })
+
+    expect(find(ids.customerPrivacyPaper).isEnabled(paused)).toBe(true)
+    expect(find(ids.customerPrivacyPrintTemplate).isEnabled(paused)).toBe(true)
+    expect(find(ids.customerPrivacyPaper).isEnabled(record({ currentVersion: null }))).toBe(false)
+  })
+
+  it('WHEN a role may not record consents THEN "Papierunterschrift erfassen" is not offered', () => {
+    expect(find(ids.customerPrivacyPaper).isAllowed(accessForRole('SALES'))).toBe(true)
+    expect(find(ids.customerPrivacyPaper).isAllowed(accessForRole('TECH'))).toBe(false)
+  })
+
+  it('WHEN a receipt is on paper THEN "Nachweis Papier" opens its scan', () => {
+    const paper = record({
+      receipts: [
+        {
+          id: 'rec-paper',
+          templateVersionId: 'v1',
+          versionNumber: 1,
+          noticeTextVersion: '2026-12-v1',
+          language: 'de',
+          suppliedAt: '2026-12-02T12:00:00.000Z',
+          source: 'PAPER',
+          recordedByName: 'Sabine Berger',
+          deliveryChannel: null,
+          signatureRequestId: null,
+          fields: [],
+        },
+      ],
+    })
+    const opened: string[] = []
+
+    find(ids.customerPrivacyPaperProof).run(paper, { page: { openPaperProof: (id) => opened.push(id) }, navigate: () => {} })
+
+    expect(opened).toEqual(['rec-paper'])
+    expect(find(ids.customerPrivacyPaperProof).isEnabled(record())).toBe(false)
   })
 
   it('WHEN a card is not on screen THEN an action opens the consent tab of the customer', () => {
@@ -166,11 +208,24 @@ describe('resend of an unsuccessful request (AUT-2829)', () => {
   it('WHEN there is no unsuccessful request, or a later signature, THEN it is hidden', () => {
     const later = {
       id: 'rec-1', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de',
-      suppliedAt: '2026-12-02T10:00:00.000Z', deliveryChannel: 'TABLET' as const, signatureRequestId: 'req-9', fields: [],
+      suppliedAt: '2026-12-02T10:00:00.000Z', deliveryChannel: 'TABLET' as const, signatureRequestId: 'req-9', fields: [], source: 'SIGNATURE' as const, recordedByName: null,
     }
     for (const target of [record(), record({ requests: [REQUEST] }), record({ requests: [{ ...REQUEST, status: 'FAILED' }], receipts: [later] })]) {
       expect(typeof resend.whenUnavailable === 'function' && resend.whenUnavailable(target)).toBe('hide')
     }
+  })
+
+  it('WHEN the customer signed on paper on the day of the attempt or later THEN it is hidden, not for an earlier day', () => {
+    const paper = (suppliedAt: string) => ({
+      id: 'rec-2', templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: 'v1', language: 'de', suppliedAt,
+      source: 'PAPER' as const, deliveryChannel: null, signatureRequestId: null, recordedByName: 'Demo', fields: [],
+    })
+    const failed = { ...REQUEST, status: 'FAILED' as const, createdAt: '2026-12-02T15:00:00.000Z' }
+    const shown = (suppliedAt: string) => resend.isEnabled(record({ requests: [failed], receipts: [paper(suppliedAt)] }))
+
+    expect(shown('2026-12-02T12:00:00.000Z')).toBe(false)
+    expect(shown('2026-12-03T12:00:00.000Z')).toBe(false)
+    expect(shown('2026-12-01T12:00:00.000Z')).toBe(true)
   })
 
   it('WHEN the role may only read THEN "Neu senden" is not allowed', () => {

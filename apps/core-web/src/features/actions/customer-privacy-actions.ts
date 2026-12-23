@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next'
-import { FileSignature, Link2, Mail, QrCode, RefreshCw, Send, Tablet, Undo2 } from 'lucide-react'
+import { FileCheck, FilePen, FileSignature, Link2, Mail, Printer, QrCode, RefreshCw, Send, Tablet, Undo2 } from 'lucide-react'
 
 import { can, type Access } from '@/access/access'
 import type { PrivacyControllerState, PrivacyRequest } from '@/api/customer-privacy-declarations'
 import type { SignatureOptions } from '@/api/estimate-signature'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
 const OPEN_STATUSES: ReadonlySet<string> = new Set(['PREPARING', 'SENT', 'PARTIALLY_SIGNED'])
@@ -16,6 +17,8 @@ export type CustomerPrivacyRecord = {
   options: SignatureOptions | null
   /** The signed request whose PDF "Nachweis-PDF" opens; the newest receipt's request when not set. */
   pdfRequestId?: string
+  /** The paper receipt whose scan "Nachweis Papier" opens; the newest paper receipt when not set. */
+  paperReceiptId?: string
 }
 
 /** What the card does when a registry action runs; without a page handler the action opens the customer page. */
@@ -28,6 +31,9 @@ export type CustomerPrivacyContext = {
     refresh?: () => void
     withdraw?: () => void
     openSignedPdf?: (requestId: string) => void
+    printTemplate?: () => void
+    openPaper?: () => void
+    openPaperProof?: (receiptId: string) => void
   }
   navigate: (href: string) => void
 }
@@ -41,6 +47,15 @@ export const openPrivacyRequest = (state: PrivacyControllerState): PrivacyReques
 
 const UNSUCCESSFUL_STATUSES: ReadonlySet<string> = new Set(['FAILED', 'EXPIRED', 'CANCELLED'])
 
+const viennaDay = (date: Date) => formatLocalDateInZone(date, 'Europe/Vienna')
+
+/** A paper signature has a signing day but no time, so one of the same day counts as later than the attempt. */
+function signedAfter(receipt: PrivacyControllerState['receipts'][number], attempt: PrivacyRequest): boolean {
+  const signed = new Date(receipt.suppliedAt)
+  const started = new Date(attempt.createdAt)
+  return receipt.source === 'PAPER' ? viennaDay(signed) >= viennaDay(started) : signed >= started
+}
+
 /**
  * The newest request when it failed, expired or was cancelled and no signature came after it; requests and receipts
  * are listed newest first.
@@ -48,7 +63,7 @@ const UNSUCCESSFUL_STATUSES: ReadonlySet<string> = new Set(['FAILED', 'EXPIRED',
 export function lastUnsuccessfulPrivacyRequest(state: PrivacyControllerState): PrivacyRequest | undefined {
   const latest = state.requests[0]
   if (!latest || !UNSUCCESSFUL_STATUSES.has(latest.status)) return undefined
-  const signedSince = state.receipts.some((receipt) => Date.parse(receipt.suppliedAt) >= Date.parse(latest.createdAt))
+  const signedSince = state.receipts.some((receipt) => signedAfter(receipt, latest))
   return signedSince ? undefined : latest
 }
 
@@ -95,6 +110,9 @@ const hasOpenLink = (record: CustomerPrivacyRecord) => {
 }
 const signedRequestId = (record: CustomerPrivacyRecord) =>
   record.pdfRequestId ?? record.state.receipts.find((receipt) => receipt.signatureRequestId)?.signatureRequestId
+
+const paperReceiptId = (record: CustomerPrivacyRecord) =>
+  record.paperReceiptId ?? record.state.receipts.find((receipt) => receipt.source === 'PAPER')?.id
 
 /** Without a card on screen (Strg+K) the action opens the consent tab, whose card answers `?action=<id>`. */
 const privacyActionHref = (customerId: string, actionId: string) => `/customers/${customerId}?tab=consent&action=${actionId}`
@@ -222,11 +240,59 @@ export function createCustomerPrivacyActions(t: TFunction<'customers'>): EntityA
       icon: FileSignature,
       isAllowed: canRead,
       isEnabled: (record) => signedRequestId(record) !== undefined,
-      whenUnavailable: visibleWhen((record) => record.state.receipts.length > 0),
+      whenUnavailable: visibleWhen((record) => record.state.receipts.some((receipt) => receipt.signatureRequestId)),
       run: (record, context) => {
         const requestId = signedRequestId(record)
         if (requestId && context.page?.openSignedPdf) context.page.openSignedPdf(requestId)
         else context.navigate(privacyActionHref(record.customerId, ids.customerPrivacySignedPdf))
+      },
+    },
+    ...paperActions(t, searchKeywords),
+  ]
+}
+
+/** A signature on paper (AUT-2833): none of these needs an autosign connection. */
+function paperActions(
+  t: TFunction<'customers'>,
+  searchKeywords: string,
+): EntityActionDefinition<CustomerPrivacyRecord, CustomerPrivacyContext>[] {
+  const keywords = `${searchKeywords} Papier`
+  return [
+    {
+      id: ids.customerPrivacyPrintTemplate,
+      kind: 'run',
+      label: t('privacy.actions.printTemplate'),
+      searchKeywords: keywords,
+      icon: Printer,
+      isAllowed: canRead,
+      isEnabled: (record) => record.state.currentVersion !== null,
+      whenUnavailable: 'hide',
+      run: runPage(ids.customerPrivacyPrintTemplate, (page) => page.printTemplate),
+    },
+    {
+      id: ids.customerPrivacyPaper,
+      kind: 'dialog',
+      label: t('privacy.actions.paper'),
+      searchKeywords: keywords,
+      icon: FilePen,
+      isAllowed: (access) => can(access, 'customer.consent.record'),
+      isEnabled: (record) => record.state.paperVersions.length > 0,
+      whenUnavailable: 'hide',
+      run: runPage(ids.customerPrivacyPaper, (page) => page.openPaper),
+    },
+    {
+      id: ids.customerPrivacyPaperProof,
+      kind: 'run',
+      label: t('privacy.actions.paperProof'),
+      searchKeywords: keywords,
+      icon: FileCheck,
+      isAllowed: canRead,
+      isEnabled: (record) => paperReceiptId(record) !== undefined,
+      whenUnavailable: 'hide',
+      run: (record, context) => {
+        const receiptId = paperReceiptId(record)
+        if (receiptId && context.page?.openPaperProof) context.page.openPaperProof(receiptId)
+        else context.navigate(privacyActionHref(record.customerId, ids.customerPrivacyPaperProof))
       },
     },
   ]

@@ -325,7 +325,8 @@
       "costBasis": "Cost basis",
       "marginVat": "Margin VAT",
       "taxMode": "Tax mode",
-      "taxModeMarginScheme": "Margin scheme"
+      "taxModeMarginScheme": "Margin scheme",
+      "purchasePrice": "Purchase price (tax)"
     },
     "tradeIn": {
       "title": "Trade-in",
@@ -369,6 +370,7 @@
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open."
     },
+    "purchasePriceMissing": "Blocked: no purchase price recorded",
     "priceUnclear": "Check the sale price."
   },
   "reports": {
@@ -522,6 +524,21 @@
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
     "sortLowest": "{{column}}: lowest first",
+    "vatCorrections": "VAT correction list",
+    "vatCorrectionsEmpty": "No affected sales",
+    "csvVatFilename": "vat-corrections.csv",
+    "csvVat": {
+      "invoice": "Invoice",
+      "date": "Date",
+      "salePriceEur": "Sale price (EUR)",
+      "purchasePriceEur": "Purchase price (EUR)",
+      "taxOldEur": "Old VAT (EUR)",
+      "taxNewEur": "New VAT (EUR)",
+      "differenceEur": "Difference (EUR)",
+      "exported": "Exported",
+      "yes": "Yes",
+      "no": "No"
+    },
     "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
   },
   "listing": {
