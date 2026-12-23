@@ -135,7 +135,7 @@ class BankPaymentHistoryItemDto {
     type: String,
     nullable: true,
     description:
-      'Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN.',
+      'Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN.',
   })
   reference!: string | null;
 
@@ -152,6 +152,14 @@ class BankPaymentHistoryItemDto {
     description: 'Rest written off with this allocation (AUT-2915).',
   })
   writeOff?: PaymentWriteOffDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Display name of the user who reversed a cash or card payment.',
+  })
+  reversedByName?: string | null;
 }
 
 export class SettlementResponseDto {
@@ -201,7 +209,7 @@ export class SettlementResponseDto {
   @ApiPropertyOptional({
     type: [BankPaymentHistoryItemDto],
     description:
-      'Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
+      'Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.',
   })
   bankPayments?: BankPaymentHistoryItemDto[];
 }

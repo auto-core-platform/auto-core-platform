@@ -56,6 +56,7 @@ import {
   mapPaymentHistoryItem,
   mapSettlementResponse,
 } from './settlement.mapper.js';
+import { loadReversalActorNames } from './payment-history.js';
 import type { RecordSettlementDto } from './dto/record-settlement.dto.js';
 import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
@@ -218,9 +219,16 @@ export class SettlementService {
         : null,
     };
     if (!bankPayments.length) return settlement;
+    const reversedBy = await loadReversalActorNames(
+      this.prisma,
+      tenantId,
+      bankPayments,
+    );
     return {
       ...settlement,
-      bankPayments: bankPayments.map(mapPaymentHistoryItem),
+      bankPayments: bankPayments.map((row) =>
+        mapPaymentHistoryItem(row, reversedBy.get(row.id)),
+      ),
     };
   }
 
@@ -625,6 +633,8 @@ export class SettlementService {
           }),
           external_receipt_number: params.dto.externalReceiptNumber,
           external_receipt_date: new Date(params.dto.externalReceiptDate!),
+          // Status to restore when the payment is reversed (AUT-3319).
+          bank_reopen_status: params.invoice.status,
         },
       });
       if (settlesInvoice) {

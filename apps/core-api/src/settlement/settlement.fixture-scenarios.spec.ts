@@ -39,7 +39,9 @@ describe('Settlement fixture scenarios (fake fiskaly)', () => {
       expect(result.status).toBe(200);
       expect(result.body?.signed).toBe(true);
     }
-    expect(server.calls).toEqual([{ method: 'PUT', receiptId: fixtures.ids.normalReceiptId }]);
+    expect(server.calls).toEqual([
+      { method: 'PUT', receiptId: fixtures.ids.normalReceiptId },
+    ]);
   });
 
   it('rejection-schema returns definite 400', async () => {

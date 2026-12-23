@@ -92,6 +92,8 @@ export type BankPaymentHistoryItem = {
   reversalReason?: string | null
   /** Rest written off together with this allocation (AUT-2915). */
   writeOff?: components['schemas']['PaymentWriteOffDto']
+  /** Who reversed a cash or card payment (AUT-3319). */
+  reversedByName?: string | null
 }
 
 export type SettlementResponse = {

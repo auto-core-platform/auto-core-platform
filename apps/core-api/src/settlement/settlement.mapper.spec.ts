@@ -3,7 +3,9 @@ import { mapSettlementResponse } from './settlement.mapper.js';
 
 const invoice = { id: 'inv-1', status: 'ISSUED' } as Invoice;
 
-function payment(extra: object): Payment & { fiscal_receipts: FiscalReceipt[] } {
+function payment(
+  extra: object,
+): Payment & { fiscal_receipts: FiscalReceipt[] } {
   return {
     id: 'pay-1',
     idempotency_key: 'idem',
@@ -23,7 +25,11 @@ describe('mapSettlementResponse recordedByName (AUT-2381)', () => {
     const dto = mapSettlementResponse(
       invoice,
       payment({
-        recorded_by_user: { firstName: 'Anna', lastName: 'Berger', email: 'a@x.at' },
+        recorded_by_user: {
+          firstName: 'Anna',
+          lastName: 'Berger',
+          email: 'a@x.at',
+        },
       }),
     );
     expect(dto.payment?.recordedByName).toBe('Anna Berger');
@@ -32,10 +38,15 @@ describe('mapSettlementResponse recordedByName (AUT-2381)', () => {
   it('falls back to the email, null without user, and omits the field when not loaded', () => {
     const byEmail = mapSettlementResponse(
       invoice,
-      payment({ recorded_by_user: { firstName: null, lastName: null, email: 'a@x.at' } }),
+      payment({
+        recorded_by_user: { firstName: null, lastName: null, email: 'a@x.at' },
+      }),
     );
     expect(byEmail.payment?.recordedByName).toBe('a@x.at');
-    const none = mapSettlementResponse(invoice, payment({ recorded_by_user: null }));
+    const none = mapSettlementResponse(
+      invoice,
+      payment({ recorded_by_user: null }),
+    );
     expect(none.payment?.recordedByName).toBeNull();
     const notLoaded = mapSettlementResponse(invoice, payment({}));
     expect(notLoaded.payment).not.toHaveProperty('recordedByName');
