@@ -58,10 +58,22 @@ function toAddressColumns(data: VendorAddressInput) {
   };
 }
 import {
+  bankConfirmationIds,
   normalizeVendorBank,
   toVendorBankChanges,
   type VendorBankChange,
+  type VendorBankConfirmationView,
+  type VendorBankData,
 } from './vendor-bank.js';
+import {
+  ibanChangeColumns,
+  type IbanChange,
+  type VendorBankConfirmationInput,
+} from './vendor-bank-change.js';
+import { VENDOR_BANK_PERMISSION } from './vendor-bank-mask.interceptor.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
@@ -92,6 +104,7 @@ type VendorCreateInput = {
 
 type VendorUpdateInput = Partial<VendorCreateInput> & {
   expected?: VendorExpectedInput;
+  bankConfirmation?: VendorBankConfirmationInput;
 };
 
 export type VendorDuplicateCandidate = {
@@ -214,7 +227,22 @@ export class VendorService {
     private prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly permissions: PermissionResolver,
   ) {}
+
+  /** Setting or clearing bank details needs `vendor.bank.manage`; other vendor edits do not (AUT-3702). */
+  private async assertMayManageBank(bank: {
+    iban?: string | null;
+    bic?: string | null;
+  }): Promise<void> {
+    if (bank.iban === undefined && bank.bic === undefined) return;
+    const allowed = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissions,
+      VENDOR_BANK_PERMISSION,
+    );
+    if (!allowed) throw forbiddenPermission();
+  }
 
   async create(data: VendorCreateInput): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -241,6 +269,10 @@ export class VendorService {
       address.vat_id ?? null,
     );
     const bank = normalizeVendorBank(data);
+    // An empty value on a new vendor sets nothing and needs no bank right.
+    await this.assertMayManageBank(
+      Object.fromEntries(Object.entries(bank).filter(([, value]) => value)),
+    );
 
     const accountNumber = normalizeOptionalAccountNumber(data.accountNumber);
     if (accountNumber !== null) {
@@ -533,6 +565,34 @@ export class VendorService {
     return { data, meta: buildHistoryMeta(pagination, total) };
   }
 
+  /** Bank columns of an update; an IBAN change needs the phone confirmation (AUT-3702). */
+  private checkedBankUpdate(
+    existing: Vendor,
+    data: VendorBankData & {
+      bankConfirmation?: VendorBankConfirmationInput;
+    },
+  ) {
+    const bank = normalizeVendorBank(data);
+    const change = ibanChangeColumns(
+      existing.iban,
+      bank.iban,
+      data.bankConfirmation,
+      this.tenantContext.getAuthenticatedUser()?.userId ?? null,
+    );
+    if (!change) {
+      return { guard: {}, columns: bank, confirmation: undefined };
+    }
+    return {
+      // An IBAN change applies only to the value it was confirmed against.
+      guard: { iban: existing.iban },
+      columns: {
+        ...bank,
+        bank_confirmation_id: change.bank_confirmation_id,
+      },
+      confirmation: change.confirmation,
+    };
+  }
+
   async update(id: string, data: VendorUpdateInput): Promise<Vendor> {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -556,6 +616,8 @@ export class VendorService {
     if (!existing) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
+    // Before the conflict check: its 409 would tell a caller without the right whether a guessed IBAN is stored.
+    await this.assertMayManageBank(data);
     await this.assertNotChangedMeanwhile(tenantId, existing, data);
 
     const accountNumber = await this.checkedAccountNumberChange(
@@ -564,7 +626,7 @@ export class VendorService {
       data.accountNumber,
     );
     assertVendorPhones(data, existing);
-    const bank = normalizeVendorBank(data);
+    const bankUpdate = this.checkedBankUpdate(existing, data);
 
     assertValidPaymentTerms(paymentTermsAfterUpdate(existing, data));
 
@@ -585,37 +647,44 @@ export class VendorService {
       }
     }
 
-    const vendor = await this.prisma.vendor
-      .update({
-        where: data.expected
+    const args = {
+      where: {
+        ...(data.expected
           ? { id, tenant_id: tenantId, updatedAt: existing.updatedAt }
-          : { id },
-        data: {
-          name: data.name,
-          email: data.email,
-          account_number: accountNumber,
-          ...contactPatch(data),
-          ...bank,
-          payment_term_days: data.paymentTermDays,
-          skonto_days: data.skontoDays,
-          skonto_percent: data.skontoPercent,
-          is_active: data.isActive,
-          ...address,
-          supportedBrands: data.brandIds
-            ? {
-                set: data.brandIds.map((id) => ({ id })),
-              }
-            : undefined,
-        },
-        include: {
-          supportedBrands: true,
-        },
-      })
-      .catch((error: unknown) => {
-        const checked =
-          accountNumber === undefined ? existing.account_number : accountNumber;
-        return this.rethrowAccountNumberTaken(error, tenantId, checked, id);
-      });
+          : { id }),
+        ...bankUpdate.guard,
+      },
+      data: {
+        name: data.name,
+        email: data.email,
+        account_number: accountNumber,
+        ...contactPatch(data),
+        ...bankUpdate.columns,
+        payment_term_days: data.paymentTermDays,
+        skonto_days: data.skontoDays,
+        skonto_percent: data.skontoPercent,
+        is_active: data.isActive,
+        ...address,
+        supportedBrands: data.brandIds
+          ? {
+              set: data.brandIds.map((id) => ({ id })),
+            }
+          : undefined,
+      },
+      include: {
+        supportedBrands: true,
+      },
+    } satisfies Prisma.VendorUpdateArgs;
+
+    const vendor = await this.writeVendorUpdate(
+      tenantId,
+      args,
+      bankUpdate.confirmation,
+    ).catch((error: unknown) => {
+      const checked =
+        accountNumber === undefined ? existing.account_number : accountNumber;
+      return this.rethrowAccountNumberTaken(error, tenantId, checked, id);
+    });
 
     return vendor;
   }
@@ -668,6 +737,24 @@ export class VendorService {
     return emailByUid;
   }
 
+  /** A confirmed IBAN change stores its confirmation in the same transaction. */
+  private async writeVendorUpdate<
+    T extends Prisma.VendorUpdateArgs & { where: { id: string } },
+  >(tenantId: string, args: T, confirmation: IbanChange['confirmation']) {
+    if (!confirmation) return this.prisma.vendor.update(args);
+    return this.prisma.$transaction(async (tx) => {
+      const vendor = await tx.vendor.update(args);
+      await tx.vendorBankConfirmation.create({
+        data: {
+          ...confirmation,
+          tenant_id: tenantId,
+          vendor_id: args.where.id,
+        },
+      });
+      return vendor;
+    });
+  }
+
   /** Who changed the IBAN or BIC and when, newest first. Values are masked. */
   async getBankHistory(vendorId: string): Promise<VendorBankChange[]> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -707,7 +794,36 @@ export class VendorService {
       tenantId,
       rows.map((row) => row.actor_user_id),
     );
-    return toVendorBankChanges(rows, emailByUid);
+    return toVendorBankChanges(
+      rows,
+      emailByUid,
+      await this.findBankConfirmations(
+        tenantId,
+        vendorId,
+        bankConfirmationIds(rows),
+      ),
+    );
+  }
+
+  private async findBankConfirmations(
+    tenantId: string,
+    vendorId: string,
+    ids: string[],
+  ): Promise<Map<string, VendorBankConfirmationView>> {
+    if (ids.length === 0) return new Map();
+    const found = await this.prisma.vendorBankConfirmation.findMany({
+      where: { tenant_id: tenantId, vendor_id: vendorId, id: { in: ids } },
+      select: { id: true, contact_name: true, confirmed_on: true },
+    });
+    return new Map(
+      found.map((row) => [
+        row.id,
+        {
+          contactName: row.contact_name,
+          confirmedOn: row.confirmed_on.toISOString().slice(0, 10),
+        },
+      ]),
+    );
   }
 
   async remove(id: string): Promise<Vendor> {

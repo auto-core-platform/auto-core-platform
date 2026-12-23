@@ -68,6 +68,10 @@ describe('MechanicPartSuggestionService', () => {
       {
         tenant_id: 'tenant-1',
         site_id: 'site-1',
+        // AUT-3543: goods on the way, held as damaged or already picked are not in stock.
+        location: {
+          type: { notIn: ['staging_tote', 'in_transit', 'blocked'] },
+        },
       },
     );
     expect(JSON.stringify(result)).not.toMatch(/price/i);

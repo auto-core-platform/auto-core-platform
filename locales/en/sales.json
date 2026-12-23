@@ -287,6 +287,21 @@
         "complete": "Complete",
         "done": "Status updated"
       },
+      "cancel": {
+        "action": "Cancel order",
+        "title": "Cancel order {{orderNumber}}",
+        "hintLabel": "What cancelling does",
+        "effect": "Picked parts go back to their bins. The lines stay readable. A cancellation cannot be undone.",
+        "reasonLabel": "Reason",
+        "reasonPlaceholder": "e.g. customer no longer needs the parts",
+        "reasonRequired": "Enter a reason",
+        "back": "Back",
+        "submit": "Cancel order",
+        "done": "Order cancelled",
+        "hasInvoice": "The order already has an invoice and cannot be cancelled.",
+        "linesUnsaved": "Lines not saved – correct them first.",
+        "cardTitle": "Cancellation reason"
+      },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
       "releasePicksConfirm": "The parts go back to their bins.",

@@ -3997,6 +3997,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_HAS_INVOICE": {
       "public": true,
       "params": [
@@ -4376,6 +4380,21 @@
         "max"
       ]
     },
+    "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
+    },
+    "STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku",
+        "outstanding"
+      ]
+    },
     "STOCK_TRANSFER_APPROVED_QTY_INVALID": {
       "public": true,
       "params": [
@@ -4391,6 +4410,13 @@
     "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
       "public": true,
       "params": []
+    },
+    "STOCK_TRANSFER_DAMAGED_MUST_BLOCK": {
+      "public": true,
+      "params": [
+        "lineId",
+        "sku"
+      ]
     },
     "STOCK_TRANSFER_DEST_BIN_FROZEN": {
       "public": true,
@@ -4574,6 +4600,10 @@
     },
     "TIME_IN_PAST": {
       "public": true,
+      "params": []
+    },
+    "TRADE_IN_ACCOUNT_MISSING": {
+      "public": false,
       "params": []
     },
     "TRANSCRIPT_EMPTY": {
@@ -5053,6 +5083,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PHOTO_BUSY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_HEIC_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5062,6 +5100,10 @@
       "params": []
     },
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_UNREADABLE": {
       "public": true,
       "params": []
     },
@@ -5220,6 +5262,10 @@
         "existingVendorId",
         "existingVendorName"
       ]
+    },
+    "VENDOR_BANK_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "VENDOR_BIC_INVALID": {
       "public": true,

@@ -192,6 +192,8 @@ const ORDER_STATUS_RANK: Record<SalesOrderStatus, number> = {
   IN_PROGRESS: 2,
   COMPLETED: 3,
   INVOICED: 4,
+  // Cancelled by hand after seeding: nothing is left to advance.
+  CANCELLED: 5,
 };
 
 /** Creates the order (or picks up the one a stopped run left) and performs every step still missing. */
