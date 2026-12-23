@@ -75,12 +75,17 @@ describe('Vehicle purchase reversal (e2e)', () => {
     request(http())
       .get(`/api/vehicle-purchases/${id}/reversal`)
       .set('Authorization', owner());
-  const receive = async (tag: string, sellerType: 'VENDOR' | 'CUSTOMER') => {
+  const receive = async (
+    tag: string,
+    sellerType: 'VENDOR' | 'CUSTOMER',
+    confirmOverwrite?: boolean,
+  ) => {
     const { received } = await suite.createAndReceive({
       vin: vin(tag),
       sellerType,
       price: 12.5,
       extra: { plate: 'W 3576 AB' },
+      confirmOverwrite,
     });
     return {
       id: received.id as string,
@@ -205,7 +210,8 @@ describe('Vehicle purchase reversal (e2e)', () => {
         await patchOwner(vehicleId, null);
         expected = null;
       }
-      const { id } = await receive(tag, 'VENDOR');
+      // The vendor is not the owner on file, so the intake asks for confirmation.
+      const { id } = await receive(tag, 'VENDOR', true);
       expect((await vehicleOf(vehicleId)).customer_id).toBeNull();
 
       await reverse(id).expect(201);

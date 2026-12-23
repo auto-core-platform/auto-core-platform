@@ -133,7 +133,7 @@ test.describe('Vehicle purchase reversal (AUT-3576)', () => {
 
     await expect(page).toHaveURL(/\/vehicle-stock\/purchases\/p2$/);
     await expect(page.getByLabel(deVehicleStock.purchase.purchasePrice)).toBeEnabled();
-    await expect(page.getByLabel(deVehicleStock.purchase.purchasePrice)).toHaveValue('12.5');
+    await expect(page.getByLabel(deVehicleStock.purchase.purchasePrice)).toHaveValue('12,50');
     expect(sent.drafts).toEqual([expect.objectContaining({ vin: 'WVWZZZ1JZXW000001', purchase_price: 12.5, vendor_id: 'vendor-1' })]);
     await attach(page, 'aut3576-reversal-correction-draft-de-1280');
   });
@@ -163,7 +163,7 @@ test.describe('Vehicle purchase reversal (AUT-3576)', () => {
 
   test('WHEN a sales member opens a received purchase THEN no cancel action is offered', async ({ page }) => {
     await open(page, { role: 'SALES' });
-    await expect(page.getByLabel(deVehicleStock.purchase.purchasePrice)).toHaveValue('12.5');
+    await expect(page.getByLabel(deVehicleStock.purchase.purchasePrice)).toHaveValue('12,50');
     await expect(page.getByRole('button', { name: de.action })).toHaveCount(0);
     await attach(page, 'aut3576-reversal-sales-role-de-375');
   });

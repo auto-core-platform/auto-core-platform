@@ -105,6 +105,8 @@ export async function createVehicleStockSuite(options?: {
     price?: number;
     /** Extra purchase fields, e.g. the registration data captured at intake. */
     extra?: Record<string, unknown>;
+    /** Confirms taking over a known vehicle whose owner is not the seller (AUT-3577). */
+    confirmOverwrite?: boolean;
   }) {
     const createRes = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
@@ -126,6 +128,7 @@ export async function createVehicleStockSuite(options?: {
     const receiveRes = await request(app.getHttpServer())
       .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
       .set('Authorization', `Bearer ${authToken}`)
+      .send({ confirm_stock_data_overwrite: opts.confirmOverwrite })
       .expect(201);
 
     return { purchase: createRes.body, received: receiveRes.body };
