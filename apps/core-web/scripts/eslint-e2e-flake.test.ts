@@ -15,6 +15,7 @@ async function rulesFor(code: string, file = 'e2e/example.spec.ts') {
   return result.messages.map((message) => message.ruleId)
 }
 
+const BRANCH = 'e2e-flake/no-one-off-branch'
 const STRICT_TEST = 'e2e-flake/strict-test-import'
 
 const inTest = (body: string) => `test('example', async ({ page }) => {\n${body}\n})`
@@ -148,6 +149,49 @@ it('turns on the four plugin rules', async () => {
     'playwright/no-wait-for-timeout',
     'playwright/prefer-web-first-assertions',
   ])
+})
+
+describe(BRANCH, () => {
+  // Shortened from hr-employee-account.spec.ts before #3627: the list is still loading, so a desktop takes the phone branch.
+  const rowMenu = (open: string, imports = '') => `${imports}
+    async function openRowMenu(page: Page, name: string) {
+      const row = page.getByRole('row').filter({ hasText: name })
+      if (await row.count()) {
+        await row.click({ button: 'right' })
+        return
+      }
+      await page.getByRole('listitem').filter({ hasText: name }).click()
+    }
+    test('deactivates', async ({ page }) => {
+      ${open}
+      await openRowMenu(page, 'Huber')
+    })`
+  const OPEN = `await page.goto('/hr/employees')`
+
+  it.each([
+    ['the helper fixed in #3627', rowMenu(OPEN)],
+    ['a load state before it, which says nothing about the list', rowMenu(`${OPEN}; await page.waitForLoadState('domcontentloaded')`)],
+    ['a mock helper before it', rowMenu(`${OPEN}; await mockSites(page)`, `import { mockSites } from './utils/sites'`)],
+    ['a helper of the file that opens the page last', rowMenu('await openList(page)') + `\nasync function openList(page: Page) { ${OPEN} }`],
+    ['a choice between two locators', inTest(`await open.click(); const field = (await a.count()) > 0 ? a : b; await field.fill('x')`)],
+    ['a second click when the first one did not open it', inTest(`await page.keyboard.press('Escape'); if (!(await dialog.isVisible())) await open.click()`)],
+  ])('reports %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([BRANCH])
+  })
+
+  it.each([
+    ['a caller that waited for the list', rowMenu(`${OPEN}; await expect(page.getByText('Huber').first()).toBeVisible()`)],
+    ['a helper of the file that waits last', rowMenu('await openList(page)') + `\nasync function openList(page: Page) { ${OPEN}; await expect(page.getByRole('list')).toBeVisible() }`],
+    ['an imported helper that may wait', rowMenu(`await openList(page)`, `import { openList } from './helpers/list'`)],
+    ['a wait for the response', inTest(`await open.click(); await page.waitForResponse('/x'); if (await row.count()) await row.click()`)],
+    ['a wait for either result', inTest(`${OPEN}; await expect(row.or(card).first()).toBeVisible(); if (await row.count()) await row.click(); else await card.click()`)],
+    ['a retry', inTest(`${OPEN}; await expect(async () => { if (await next.isVisible()) await next.click(); await expect(cell).toBeVisible() }).toPass()`)],
+    ['leaving a loop', inTest(`await next.click(); for (;;) { if (!(await next.isVisible())) break; await next.click() }`)],
+    ['measuring only visible buttons', inTest(`await open.click(); if (await button.isVisible()) checked += 1`)],
+    ['the viewport width', inTest(`${OPEN}; if (width < 768) await card.click(); else await row.click()`)],
+  ])('accepts %s', async (_name, code) => {
+    expect(await rulesFor(code)).toEqual([])
+  })
 })
 
 describe(STRICT_TEST, () => {

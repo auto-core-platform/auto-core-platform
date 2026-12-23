@@ -1,6 +1,7 @@
 import { CalendarDays, FilterX, Hash, Lock } from 'lucide-react'
 import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
+import type { ReactNode } from 'react'
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
@@ -57,7 +58,7 @@ export function createSetCreditorAccountAction(
   }
 }
 
-export type CloseMonthRecord = { month: string; lockDateLabel: string }
+export type CloseMonthRecord = { month: string; lockDateLabel: string; details?: ReactNode }
 
 /** Moves the lock date to the end of the previous month (AUT-2891); it cannot be moved back, so it asks first. */
 export function createAccountingExportCloseMonthAction(
@@ -69,7 +70,8 @@ export function createAccountingExportCloseMonthAction(
     label: t('accountingExportReadiness.closeMonth.label'),
     labelFor: ({ month }) => t('accountingExportReadiness.closeMonth.action', { month }),
     icon: Lock,
-    confirm: ({ month, lockDateLabel }) => ({
+    confirm: ({ month, lockDateLabel, details }) => ({
+      details,
       title: t('accountingExportReadiness.closeMonth.action', { month }),
       description: t('accountingExportReadiness.closeMonth.confirm', { date: lockDateLabel }),
       confirmLabel: t('accountingExportReadiness.closeMonth.confirmButton'),
