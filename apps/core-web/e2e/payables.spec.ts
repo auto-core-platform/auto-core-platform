@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
@@ -37,14 +38,35 @@ function serverFilter(rows: typeof ROWS, params: URLSearchParams) {
   const today = viennaDay(0)
   return rows.filter((row) => {
     if (params.get('status') !== 'POSTED') return false
+    if (params.get('vendorId') && row.vendor_id !== params.get('vendorId')) return false
     if (due === 'overdue') return String(row.due_date).slice(0, 10) < today
     if (due === 'skonto') return row.skonto_deadline != null && String(row.skonto_deadline).slice(0, 10) >= today && String(row.skonto_deadline).slice(0, 10) <= viennaDay(7)
     return true
   })
 }
 
-async function mockPage(page: Page, rows = ROWS) {
+/** The server's sums over the same rows the list mock filters, for the vendor asked for (AUT-2767). */
+function serverSummary(rows: typeof ROWS, params: URLSearchParams) {
+  const inScope = rows.filter((row) => !params.get('vendorId') || row.vendor_id === params.get('vendorId'))
+  const today = viennaDay(0)
+  const day = (value: unknown) => String(value).slice(0, 10)
+  const bucket = (keep: (row: (typeof ROWS)[number]) => boolean) => {
+    const kept = inScope.filter(keep)
+    return { count: kept.length, amount: kept.reduce((sum, row) => sum + Number(row.open_amount), 0).toFixed(2) }
+  }
+  return {
+    open: bucket(() => true),
+    overdue: bucket((row) => day(row.due_date) < today),
+    due_soon: bucket((row) => day(row.due_date) >= today && day(row.due_date) <= viennaDay(7)),
+    skonto: bucket((row) => row.skonto_deadline != null && day(row.skonto_deadline) >= today && day(row.skonto_deadline) <= viennaDay(7)),
+  }
+}
+
+async function mockPage(page: Page, rows = ROWS, summaryStatus = 200) {
   await mockCursorList(page, { path: '/api/purchase-invoices', rows, filterRows: serverFilter })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) =>
+    route.fulfill({ status: summaryStatus, contentType: 'application/json', body: JSON.stringify(serverSummary(rows, new URL(route.request().url()).searchParams)) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
@@ -117,6 +139,101 @@ for (const width of [375, 1280]) {
       await new AutoCorePage(page, t.title).navigate('/finance/payables')
       await rowLocator(page, width).filter({ hasText: 'ER-SKONTO' }).getByText('ER-SKONTO').click()
       await expect(page).toHaveURL(/\/purchase-bills\/pay-skonto$/)
+    })
+  })
+}
+
+const summaryLabels = deFinance.purchaseBills.list.summary
+
+const OVERDUE_2 = {
+  ...createMockPurchaseBill({ id: 'pay-overdue-2', vendor_invoice_number: 'ER-OVERDUE-2', vendor, vendor_id: vendor.id, status: 'POSTED', due_date: viennaDay(-2), skonto_deadline: null }),
+  total_amount: '1000.45', paid_amount: '0.00', open_amount: '1000.45',
+}
+const SOON = {
+  ...createMockPurchaseBill({ id: 'pay-soon', vendor_invoice_number: 'ER-SOON', vendor, vendor_id: vendor.id, status: 'POSTED', due_date: viennaDay(3), skonto_deadline: null }),
+  total_amount: '80.00', paid_amount: '0.00', open_amount: '80.00',
+}
+const SUM_ROWS = [OVERDUE, OVERDUE_2, SOON, SKONTO]
+
+for (const width of [390, 1280]) {
+  test.describe(`Verbindlichkeiten sums (AUT-2767) at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } })
+    const tile = (page: Page, key: string) => page.getByTestId(`purchase-bill-summary-${key}`)
+
+    async function open(page: Page, path = '/finance/payables') {
+      await new AutoCorePage(page, t.title).navigate(path)
+    }
+
+    test('open, overdue, due-soon and Skonto sums are visible without sideways scrolling', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPage(page, SUM_ROWS)
+      await open(page)
+
+      await expect(tile(page, 'open')).toContainText('1.336,00')
+      await expect(tile(page, 'overdue')).toContainText('1.056,00')
+      await expect(tile(page, 'due_soon')).toContainText('80,00')
+      await expect(tile(page, 'skonto')).toContainText(summaryLabels.skonto)
+      await expect(tile(page, 'skonto')).toContainText('200,00')
+      expect((await tile(page, 'skonto').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+      await attach(testInfo, `payables-sums-de-${width}`, page)
+    })
+
+    test('tapping Überfällig filters the list and the match sum equals the sum of the rows', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPage(page, SUM_ROWS)
+      await open(page)
+      await tile(page, 'overdue').click()
+
+      await expect(tile(page, 'overdue')).toHaveAttribute('aria-pressed', 'true')
+      await expect(rowLocator(page, width)).toHaveCount(2)
+      const amounts = await page.getByTestId('payable-open-amount').allTextContents()
+      const cents = amounts.reduce((sum, text) => sum + Number(text.replace(/\D/g, '')), 0)
+      expect(cents).toBe(105600)
+      await expect(page.getByTestId('payables-matches')).toContainText('1.056,00')
+      await expect(page.getByTestId('payables-matches')).toContainText('2 Rechnungen')
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+      await attach(testInfo, `payables-sums-overdue-matches-de-${width}`, page)
+    })
+
+    test('a vendor filter shows the sum of that vendor', async ({ page }, testInfo) => {
+      await mockPage(page, [...SUM_ROWS, { ...SOON, id: 'pay-other', vendor_invoice_number: 'ER-OTHER', vendor_id: 'v-other' }])
+      await open(page, `/finance/payables?filter_vendorId=${vendor.id}`)
+
+      await expect(page.getByTestId('payables-matches')).toContainText('1.336,00')
+      await expect(tile(page, 'due_soon')).toContainText('80,00')
+      await attach(testInfo, `payables-sums-vendor-matches-de-${width}`, page)
+    })
+
+    test('failing sums give way to a short message and keep the list', async ({ page }, testInfo) => {
+      await mockPage(page, SUM_ROWS, 500)
+      await open(page)
+
+      await expect(page.getByText(summaryLabels.loadFailed)).toBeVisible()
+      await expect(rowLocator(page, width)).toHaveCount(4)
+      await attach(testInfo, `payables-sums-error-de-${width}`, page)
+    })
+
+    test('with no open bills every tile shows zero', async ({ page }, testInfo) => {
+      await mockPage(page, [])
+      await open(page)
+
+      for (const key of ['open', 'overdue', 'due_soon', 'skonto']) await expect(tile(page, key)).toContainText('0,00')
+      await expect(page.getByText(t.empty)).toBeVisible()
+      await attach(testInfo, `payables-sums-empty-de-${width}`, page)
+    })
+
+    test('"Zum Dashboard hinzufügen" adds the filtered payables list', async ({ page }, testInfo) => {
+      await mockPage(page, SUM_ROWS)
+      await open(page, '/finance/payables?filter_due=overdue')
+      await page.getByRole('button', { name: deCommon.dashboard.addToDashboard }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: deCommon.dashboard.addToDashboard }).click()
+
+      await expect(page.getByText(deCommon.dashboard.widgetAdded)).toBeVisible()
+      await attach(testInfo, `payables-add-to-dashboard-de-${width}`, page)
     })
   })
 }

@@ -15,6 +15,8 @@ import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { usePayablesColumns } from './payables-columns'
+import { PayablesSummary } from './PayablesSummary'
+import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
   const rest = previous.filter((filter) => filter.id !== id)
@@ -46,11 +48,13 @@ export default function PayablesPage() {
       <div className={PAGE_HEADER_ROW}>
         <h1 className='min-w-0 text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
       </div>
+      <PayablesSummary query={queryParams} onSelectDue={(due) => setFilter('due', due)} />
       <DataTable
         columns={columns}
         data={list.bills}
         saveViewTitle={t('payables.saveViewTitle')}
         emptyStateMessage={t('payables.empty')}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
         {...list.tableProps}
         toolbarFilters={
           <div className='flex flex-wrap items-center gap-2'>

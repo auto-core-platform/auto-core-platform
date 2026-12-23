@@ -308,6 +308,9 @@ export class PurchaseInvoiceSummaryResponseDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
   due_soon!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  skonto!: PurchaseInvoiceSummaryBucketDto;
 }
 
 export class PurchaseTaxPolicyResponseDto {

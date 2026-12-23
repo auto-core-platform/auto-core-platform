@@ -911,7 +911,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531) */
+        /** Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531) */
         get: operations["PurchaseInvoiceController_summary"];
         put?: never;
         post?: never;
@@ -12079,6 +12079,7 @@ export interface components {
             open: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             overdue: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
             due_soon: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
+            skonto: components["schemas"]["PurchaseInvoiceSummaryBucketDto"];
         };
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];

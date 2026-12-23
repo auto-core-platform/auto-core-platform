@@ -49,7 +49,26 @@ describe('summarizePurchaseInvoices (AUT-1531)', () => {
       open: { count: 0, amount: '0.00' },
       overdue: { count: 0, amount: '0.00' },
       due_soon: { count: 0, amount: '0.00' },
+      skonto: { count: 0, amount: '0.00' },
     });
+  });
+
+  it('WHEN a Skonto deadline falls into today to day +7 THEN the open amount is summed as skonto (AUT-2767)', () => {
+    const skontoRow = (total: string, deadline: string | null) => ({
+      ...row(total, '2027-01-31', [{ amount: '10.00' }]),
+      skonto_deadline: deadline ? day(deadline) : null,
+    });
+    const result = summarizePurchaseInvoices(
+      [
+        skontoRow('100.00', '2026-12-13'),
+        skontoRow('200.00', '2026-12-14'),
+        skontoRow('300.00', '2026-12-21'),
+        skontoRow('400.00', '2026-12-22'),
+        skontoRow('500.00', null),
+      ],
+      now,
+    );
+    expect(result.skonto).toEqual({ count: 2, amount: '480.00' });
   });
 
   it('WHEN the UTC day already rolled over but Vienna is still the day before THEN today is the Vienna day', () => {

@@ -195,3 +195,16 @@ describe('resolveWidgetRequest list filters (AUT-2844)', () => {
     },
   )
 })
+
+describe('widgetHrefForList payables (AUT-2767)', () => {
+  it('WHEN a widget is added from the payables page THEN it is stored as the bill list of posted bills', () => {
+    expect(widgetHrefForList('purchase-bills', '/finance/payables?filter_due=overdue&filter_vendorId=v-1')).toBe(
+      '/purchase-bills?filter_due=overdue&filter_vendorId=v-1&filter_status=POSTED',
+    )
+    expect(widgetHrefForList('purchase-bills', '/finance/payables?filter_status=DRAFT')).toBe('/purchase-bills?filter_status=POSTED')
+  })
+
+  it('WHEN a widget is added from the bill list THEN its href stays as it is', () => {
+    expect(widgetHrefForList('purchase-bills', '/purchase-bills?filter_status=DRAFT')).toBe('/purchase-bills?filter_status=DRAFT')
+  })
+})

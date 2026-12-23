@@ -754,6 +754,7 @@
         "open": "Open",
         "overdue": "Overdue",
         "due_soon": "Due in 7 days",
+        "skonto": "Discount possible in 7 days",
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
@@ -1559,6 +1560,8 @@
       "openAmount": "Open",
       "skontoDeadline": "Discount deadline"
     },
+    "matches_one": "Matches: {{amount}} ({{count}} bill)",
+    "matches_other": "Matches: {{amount}} ({{count}} bills)",
     "filter": {
       "label": "Due",
       "overdue": "Overdue",

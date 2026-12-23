@@ -66,11 +66,13 @@ export type PurchaseInvoiceSummary = {
   open: PurchaseInvoiceSummaryBucket;
   overdue: PurchaseInvoiceSummaryBucket;
   due_soon: PurchaseInvoiceSummaryBucket;
+  skonto: PurchaseInvoiceSummaryBucket;
 };
 
 type SummaryRow = {
   total_amount: Prisma.Decimal.Value;
   due_date: Date;
+  skonto_deadline?: Date | null;
   payments: readonly {
     amount: Prisma.Decimal.Value;
     discount_amount: Prisma.Decimal.Value;
@@ -78,7 +80,10 @@ type SummaryRow = {
   }[];
 };
 
-/** Open, overdue and due-soon sums of POSTED bills (drafts, paid and cancelled never count). */
+/**
+ * Open, overdue, due-soon and Skonto-ending sums of POSTED bills (drafts, paid and cancelled never count).
+ * `skonto` follows the `skonto` due filter and overlaps the others; its amount is the open amount before discount.
+ */
 export function summarizePurchaseInvoices(
   rows: readonly SummaryRow[],
   now: Date,
@@ -88,6 +93,7 @@ export function summarizePurchaseInvoices(
     open: { count: 0, amount: new Decimal(0) },
     overdue: { count: 0, amount: new Decimal(0) },
     due_soon: { count: 0, amount: new Decimal(0) },
+    skonto: { count: 0, amount: new Decimal(0) },
   };
   const add = (key: keyof typeof sums, amount: Decimal) => {
     sums[key].count += 1;
@@ -99,6 +105,8 @@ export function summarizePurchaseInvoices(
     add('open', open);
     if (row.due_date < today) add('overdue', open);
     else if (row.due_date < soonEnd) add('due_soon', open);
+    const deadline = row.skonto_deadline;
+    if (deadline && deadline >= today && deadline < soonEnd) add('skonto', open);
   }
   return {
     open: { count: sums.open.count, amount: sums.open.amount.toFixed(2) },
@@ -109,6 +117,10 @@ export function summarizePurchaseInvoices(
     due_soon: {
       count: sums.due_soon.count,
       amount: sums.due_soon.amount.toFixed(2),
+    },
+    skonto: {
+      count: sums.skonto.count,
+      amount: sums.skonto.amount.toFixed(2),
     },
   };
 }
