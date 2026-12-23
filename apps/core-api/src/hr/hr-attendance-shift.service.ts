@@ -28,6 +28,7 @@ import {
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
+import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 
 export const ATTENDANCE_SHIFT_INVALID = 'ATTENDANCE_SHIFT_INVALID';
 
@@ -190,6 +191,7 @@ export class HrAttendanceShiftService {
     const createdIds = await runSerializableWithRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await lockEmployeeAttendance(tx, tenantId, dto.employeeId);
           const window = await loadSequenceWindow(
             tx,
             tenantId,
@@ -247,7 +249,7 @@ export class HrAttendanceShiftService {
           }
           return ids;
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'ReadCommitted' },
       ),
     );
 
