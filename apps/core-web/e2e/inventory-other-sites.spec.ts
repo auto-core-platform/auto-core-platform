@@ -2,8 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { inventoryHistoryPage } from './helpers/inventory-history-page';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockInventoryItem, createMockStockTransfer } from './utils/mock-factories';
+import { createMockInventoryItem, createMockListResponse, createMockStockTransfer, createMockWorkshopOrder } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { trackErrors } from './utils/track-errors';
 
 const ITEM_ID = 'ef7fd022-4a3b-5b79-85e1-d50a05e72063';
@@ -101,6 +102,117 @@ for (const viewport of [
       await openDetail(page, { status: 500, body: { statusCode: 500, message: 'x' } });
       await expect(page.getByTestId('inventory-other-sites').getByRole('alert')).toHaveText(text.failed);
       await testInfo.attach(`other-sites-error-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  });
+}
+
+const ORDER_NUMBER = 'WO-2026-0068';
+const NOTE = 'Kunde wartet, Herr Huber';
+const stored = createMockStockTransfer({
+  id: 'tr-new',
+  fromSiteId: 'site-grz',
+  fromSiteName: 'Graz',
+  toSiteId: ACTIVE_SITE,
+  toSiteName: 'Wien',
+  note: NOTE,
+  neededBy: '2099-12-22',
+  workshopOrderId: 'order-68',
+  workshopOrderNumber: ORDER_NUMBER,
+});
+stored.lines = [
+  {
+    ...stored.lines[0],
+    catalogItemId: ITEM_ID,
+    sku: item.sku,
+    name: item.name,
+    requestedQty: 7,
+    sourceLocationId: 'bin-1',
+    fromBinCode: 'A-01',
+    fromBinName: 'A-01',
+  },
+];
+
+/** Opens the article's request dialog with order, needed-by date, note, source bin and quantity 7 filled in. */
+async function fillArticleRequest(page: Page) {
+  await ensureDefaultScopeContextHandshake(page);
+  await openDetail(page, { status: 200, body: grazStock });
+  for (const [path, body] of [
+    ['/api/saved-views', []],
+    ['/api/inventory/stock-at-site', []],
+    ['/api/bays', createMockListResponse([])],
+    ['/api/inventory', createMockListResponse([item])],
+  ] as const) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill({ json: [{ id: 'bin-1', code: 'A-01', name: 'A-01', type: 'bin', site_id: 'site-grz' }] }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill({ json: createMockListResponse([createMockWorkshopOrder({ id: 'order-68', order_number: ORDER_NUMBER })]) }),
+  );
+  await page.getByRole('button', { name: text.requestAria.replace('{{site}}', 'Graz') }).click();
+  const dialog = page.getByRole('dialog', { name: create.title });
+  await dialog.getByRole('textbox', { name: /AF-1012-HEL/ }).first().fill('7');
+  await dialog.locator('#transfer-needed-by').fill('22.12.2099');
+  await dialog.locator('#transfer-workshop-order').click();
+  await page.getByRole('option', { name: new RegExp(ORDER_NUMBER) }).click();
+  await dialog.getByLabel(create.note).fill(NOTE);
+  await dialog.getByRole('combobox', { name: create.sourceBinAria.replace('{{sku}}', item.sku) }).click();
+  await page.getByRole('option', { name: /A-01/ }).click();
+  return dialog;
+}
+
+for (const width of [375, 1280]) {
+  test.describe(`Umlagerung von der Artikelseite at ${width}px (AUT-3544)`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
+
+    test('WHEN a request is filed from the article page THEN order, needed-by date, note and source bin are in the transfer', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      let posted: unknown = null;
+      const dialog = await fillArticleRequest(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+        posted = route.request().postDataJSON();
+        await route.fulfill({ status: 201, json: stored });
+      });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/tr-new'), (route) => route.fulfill({ json: stored }));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/tr-new/history'), (route) => route.fulfill({ json: [] }));
+      await dialog.getByRole('button', { name: DE_INVENTORY.actions.submitRequest }).click();
+
+      await expect(page).toHaveURL(/\/stock-transfers\/tr-new$/);
+      expect(posted).toMatchObject({
+        note: NOTE,
+        neededBy: '2099-12-22',
+        workshopOrderId: 'order-68',
+        lines: [{ catalogItemId: ITEM_ID, requestedQty: 7, sourceLocationId: 'bin-1' }],
+      });
+      await expect(page.getByText(NOTE)).toBeVisible();
+      await expect(page.getByText('22.12.2099')).toBeVisible();
+      await expect(page.getByRole('link', { name: ORDER_NUMBER })).toBeVisible();
+      await expect(page.getByText(/A-01/).filter({ visible: true }).first()).toBeVisible();
+      // A tall viewport keeps the toast and the phone navigation below the source bin row.
+      await page.setViewportSize({ width, height: 1800 });
+      await testInfo.attach(`other-sites-request-created-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+
+    test('ERROR: WHEN the network fails THEN the dialog stays open with every entry', async ({ page }, testInfo) => {
+      const dialog = await fillArticleRequest(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.abort('failed'));
+      await dialog.locator('.dialog-body').evaluate((body) => body.scrollTo(0, 0));
+      await dialog.getByRole('button', { name: DE_INVENTORY.actions.submitRequest }).click();
+
+      const refusal = dialog.getByTestId('transfer-create-refused');
+      await expect(refusal).toHaveText(create.createUnconfirmed);
+      await expect(refusal).toBeInViewport();
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach(`other-sites-request-network-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await expect(dialog.getByRole('textbox', { name: /AF-1012-HEL/ }).first()).toHaveValue('7');
+      await expect(dialog.locator('#transfer-needed-by')).toHaveValue('22.12.2099');
+      await expect(dialog.locator('#transfer-workshop-order')).toContainText(ORDER_NUMBER);
+      await expect(dialog.getByLabel(create.note)).toHaveValue(NOTE);
+      await expect(dialog.getByRole('combobox', { name: create.sourceBinAria.replace('{{sku}}', item.sku) })).toContainText('A-01');
+      await page.setViewportSize({ width, height: 1400 });
+      await testInfo.attach(`other-sites-request-network-error-entries-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
 }
