@@ -819,23 +819,34 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-close-hidden-accounting-de-1280')
   })
 
-  test('AUT-2970: after closing, the customer shows neither badge nor hint', async ({ page }, testInfo) => {
-    // The admin's customer page also sums the ACP receivables: none here.
-    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
-      route.fulfill({ json: { referenceDate: '2026-11-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0, nonEurInvoiceCount: 0, buckets: [] } }),
-    )
-    const { errors } = await openCustomerAsSales(
-      page,
-      { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } },
-      {
-        role: 'ADMIN',
-        summary: { status: 200, json: { customer_id: CUSTOMER_ID, as_of: null, count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' } },
-      },
-    )
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Smith')
-    await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
-    await expect(page.getByTestId('overdue-invoices-hint')).toHaveCount(0)
-    expect(errors).toEqual([])
-    await attach(page, testInfo, 'legacy-open-items-closed-customer-admin-de-1280')
-  })
+  // Each role sees only one of the two: finance roles the badge, the counter (SALES) the amount-free hint.
+  for (const after of [
+    {
+      role: 'ADMIN' as const,
+      gone: 'badge',
+      testId: 'legacy-open-items-badge',
+      url: SUMMARY_URL,
+      summary: { status: 200, json: { customer_id: CUSTOMER_ID, as_of: null, count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' } },
+    },
+    { role: 'SALES' as const, gone: 'hint', testId: 'overdue-invoices-hint', url: FLAG_URL, summary: { status: 403, json: {} } },
+  ]) {
+    test(`AUT-2970: after closing, ${after.role} sees no ${after.gone} on the customer`, async ({ page }, testInfo) => {
+      // The admin's customer page also sums the ACP receivables: none here.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+        route.fulfill({ json: { referenceDate: '2026-11-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0, nonEurInvoiceCount: 0, buckets: [] } }),
+      )
+      // Absence proves something only once the answer that would show it has arrived.
+      const answered = page.waitForResponse(AutoCorePage.apiRouteMatcher(after.url))
+      const { errors } = await openCustomerAsSales(
+        page,
+        { status: 200, json: { customer_id: CUSTOMER_ID, has_overdue: false } },
+        { role: after.role, summary: after.summary },
+      )
+      await (await answered).finished()
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Smith')
+      await expect(page.getByTestId(after.testId)).toHaveCount(0)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `legacy-open-items-closed-customer-${after.role.toLowerCase()}-de-1280`)
+    })
+  }
 })
