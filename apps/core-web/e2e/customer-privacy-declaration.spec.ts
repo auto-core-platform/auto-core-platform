@@ -6,6 +6,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { DE_STATUS } from './helpers/de-enums'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
+import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /**
@@ -56,6 +57,7 @@ function request(overrides: Record<string, unknown> = {}) {
     sentAt: SENT_AT,
     signedAt: null,
     cancelReason: null,
+    errorType: null,
     integrityAlert: false,
     ...overrides,
   }
@@ -87,7 +89,7 @@ function newState(overrides: Partial<State> = {}): State {
   }
 }
 
-type Mocks = { revoked?: boolean }
+type Mocks = { revoked?: boolean; language?: 'de' | 'en' }
 
 async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
   const route = (path: string | RegExp, handler: Parameters<Page['route']>[1]) => page.route(AutoCorePage.apiRouteMatcher(path), handler)
@@ -131,7 +133,7 @@ async function mockCustomerPage(page: Page, state: State, mocks: Mocks = {}) {
 
 async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS)[number], mocks: Mocks = {}) {
   await mockNoLegacyDocuments(page)
-  await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
+  await page.addInitScript((language) => window.localStorage.setItem('acp:ui-language', language), mocks.language ?? 'de')
   await page.setViewportSize(viewport)
   await mockCustomerPage(page, state, mocks)
   await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`)
@@ -139,6 +141,66 @@ async function openConsent(page: Page, state: State, viewport: (typeof VIEWPORTS
   await expect(card).toBeVisible()
   return card
 }
+
+/** A literal part of a translated line: the text before its first placeholder. */
+const start = (line: string) => line.split('{{')[0]
+
+const ATTEMPTS = [
+  { name: 'failed', overrides: { status: 'FAILED', channel: 'LINK_EMAIL', errorType: 'PROVIDER_EMAIL_FAILED' }, key: 'failed', reason: ['failureReason', 'PROVIDER_EMAIL_FAILED'] },
+  { name: 'rejected', overrides: { status: 'FAILED', channel: 'LINK_HANDOUT', errorType: 'PROVIDER_REJECTED' }, key: 'rejected', reason: ['failureReason', 'PROVIDER_REJECTED'] },
+  { name: 'expired', overrides: { status: 'EXPIRED', channel: 'LINK_EMAIL' }, key: 'expired', reason: null },
+  { name: 'cancelled', overrides: { status: 'CANCELLED', channel: 'TABLET', cancelReason: 'WITHDRAWN' }, key: 'cancelled', reason: ['cancelReason', 'WITHDRAWN'] },
+] as const
+
+test.describe('Kunde → Einwilligungen: letzter Versuch (AUT-2829)', () => {
+  for (const viewport of VIEWPORTS) {
+    for (const attempt of ATTEMPTS) {
+      for (const [language, copy] of [['de', deCustomers], ['en', enCustomers]] as const) {
+        test(`WHEN the last request is ${attempt.name} THEN the card shows date, channel and reason (${language}, ${viewport.width}px)`, async ({ page }, testInfo) => {
+          const card = await openConsent(page, newState({ requests: [request(attempt.overrides)] }), viewport, { language })
+          const line = card.getByTestId('privacy-last-attempt')
+
+          const texts = copy.privacy.attempt
+          await expect(line).toContainText(start(texts[attempt.key]))
+          await expect(line).toContainText(texts.channel[attempt.overrides.channel])
+          await expect(line).toContainText(String(new Date(SENT_AT).getUTCFullYear()))
+          if (attempt.reason) {
+            const [group, code] = attempt.reason
+            await expect(line).toContainText((texts[group] as Record<string, string>)[code])
+            await expect(line).not.toContainText(code)
+          }
+          await expect(card.getByTestId('privacy-status')).toHaveText(copy.privacy.status.never)
+          const resend = line.getByRole('button', { name: copy.privacy.actions.resend })
+          await expect(resend).toBeEnabled()
+          expect((await resend.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+          await shot(page, line, testInfo, `privacy-attempt-${attempt.name}-${language}-${viewport.width}`)
+        })
+      }
+    }
+
+    test(`WHEN "Neu senden" is pressed THEN a new request uses the same channel and the line disappears (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const state = newState({ requests: [request({ status: 'EXPIRED', channel: 'LINK_EMAIL' })] })
+      const card = await openConsent(page, state, viewport)
+
+      await card.getByRole('button', { name: P.actions.resend }).click()
+
+      await expect(card.getByTestId('privacy-status')).toContainText('Anfrage offen seit')
+      await expect(card.getByTestId('privacy-last-attempt')).toHaveCount(0)
+      expect(state.created).toEqual([{ controllerLegalEntityId: LE_ID, channel: 'LINK_EMAIL' }])
+      await shot(page, card, testInfo, `privacy-attempt-resent-de-${viewport.width}`)
+    })
+
+    test(`WHEN the customer signed after the failed attempt THEN no hint is shown (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const state = newState({ requests: [request({ status: 'FAILED' })], receipts: [receipt(1, TEMPLATE_V1)], signed: true })
+      const card = await openConsent(page, state, viewport)
+
+      await expect(card.getByTestId('privacy-status')).toContainText('Aktuell: Fassung v1')
+      await expect(card.getByTestId('privacy-last-attempt')).toHaveCount(0)
+      await expect(card.getByRole('button', { name: P.actions.resend })).toHaveCount(0)
+      await shot(page, card, testInfo, `privacy-attempt-signed-later-de-${viewport.width}`)
+    })
+  }
+})
 
 test.describe('Kunde → Einwilligungen: Datenschutzerklärung (AUT-2736)', () => {
   for (const viewport of VIEWPORTS) {

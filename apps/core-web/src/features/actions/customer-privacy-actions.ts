@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { FileSignature, Link2, Mail, QrCode, RefreshCw, Tablet, Undo2 } from 'lucide-react'
+import { FileSignature, Link2, Mail, QrCode, RefreshCw, Send, Tablet, Undo2 } from 'lucide-react'
 
 import { can, type Access } from '@/access/access'
 import type { PrivacyControllerState, PrivacyRequest } from '@/api/customer-privacy-declarations'
@@ -39,6 +39,19 @@ export const isOpenPrivacyRequest = (request: PrivacyRequest | undefined): reque
 export const openPrivacyRequest = (state: PrivacyControllerState): PrivacyRequest | undefined =>
   state.requests.find((request) => isOpenPrivacyRequest(request))
 
+const UNSUCCESSFUL_STATUSES: ReadonlySet<string> = new Set(['FAILED', 'EXPIRED', 'CANCELLED'])
+
+/**
+ * The newest request when it failed, expired or was cancelled and no signature came after it; requests and receipts
+ * are listed newest first.
+ */
+export function lastUnsuccessfulPrivacyRequest(state: PrivacyControllerState): PrivacyRequest | undefined {
+  const latest = state.requests[0]
+  if (!latest || !UNSUCCESSFUL_STATUSES.has(latest.status)) return undefined
+  const signedSince = state.receipts.some((receipt) => Date.parse(receipt.suppliedAt) >= Date.parse(latest.createdAt))
+  return signedSince ? undefined : latest
+}
+
 const canRequest = (access: Access | null | undefined) => can(access, 'customer.privacy.signature.request')
 const canRead = (access: Access | null | undefined) => can(access, 'customer.consent.read')
 
@@ -60,6 +73,18 @@ function emailReason(record: CustomerPrivacyRecord, t: TFunction<'customers'>): 
   const blocked = createBlockedReason(record, t)
   if (blocked) return blocked
   return record.options?.customerHasEmail === false ? t('privacy.reasons.noEmail') : undefined
+}
+
+/** "Neu senden" repeats the channel of the unsuccessful attempt, with that channel's rules and handler. */
+const RESEND_BY_CHANNEL = {
+  TABLET: { reason: tabletReason, handler: 'openTablet' },
+  LINK_EMAIL: { reason: emailReason, handler: 'sendLinkEmail' },
+  LINK_HANDOUT: { reason: createBlockedReason, handler: 'handOutLink' },
+} as const
+
+function resendChannel(record: CustomerPrivacyRecord) {
+  const attempt = lastUnsuccessfulPrivacyRequest(record.state)
+  return attempt ? RESEND_BY_CHANNEL[attempt.channel] : undefined
 }
 
 const noOpenRequest = (record: CustomerPrivacyRecord) => openPrivacyRequest(record.state) === undefined
@@ -130,6 +155,24 @@ export function createCustomerPrivacyActions(t: TFunction<'customers'>): EntityA
       whenUnavailable: visibleWhen(noOpenRequest),
       unavailableReason: (record) => createBlockedReason(record, t),
       run: runPage(ids.customerPrivacyLinkHandout, (page) => page.handOutLink),
+    },
+    {
+      id: ids.customerPrivacyResend,
+      kind: 'run',
+      label: t('privacy.actions.resend'),
+      searchKeywords,
+      icon: Send,
+      isAllowed: canRequest,
+      isEnabled: (record) => {
+        const channel = resendChannel(record)
+        return channel !== undefined && channel.reason(record, t) === undefined
+      },
+      whenUnavailable: visibleWhen((record) => resendChannel(record) !== undefined),
+      unavailableReason: (record) => resendChannel(record)?.reason(record, t),
+      run: (record, context) => {
+        const channel = resendChannel(record)
+        runPage(ids.customerPrivacyResend, (page) => channel && page[channel.handler])(record, context)
+      },
     },
     {
       id: ids.customerPrivacyShowLink,

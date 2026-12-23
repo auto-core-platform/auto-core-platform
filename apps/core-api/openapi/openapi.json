@@ -83091,6 +83091,11 @@
             "type": "string",
             "nullable": true
           },
+          "errorType": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why a request failed (error type such as CLIENT_UNKNOWN), never a provider code or message."
+          },
           "integrityAlert": {
             "type": "boolean",
             "description": "An integrity alert is open on this request."
@@ -83105,6 +83110,7 @@
           "sentAt",
           "signedAt",
           "cancelReason",
+          "errorType",
           "integrityAlert"
         ]
       },
