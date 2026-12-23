@@ -79,10 +79,19 @@ function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-/** Imports ending on the same day that can precede a statement. */
-const PREDECESSOR_CANDIDATES = 5;
+const PERIOD_SELECT = {
+  id: true,
+  receiving_iban: true,
+  booking_from: true,
+  booking_to: true,
+  opening_balance: true,
+  closing_balance: true,
+} as const;
 
-function balanceIssues(rows: ImportRow[]): BankImportBalanceIssueDto[] {
+function balanceIssues(
+  rows: ImportRow[],
+  breaks: Map<string, string | null>,
+): BankImportBalanceIssueDto[] {
   return rows.flatMap((row) => {
     const period = {
       import_id: row.id,
@@ -94,7 +103,7 @@ function balanceIssues(rows: ImportRow[]): BankImportBalanceIssueDto[] {
       const amount = row.balance_difference.toFixed(2);
       issues.push({ ...period, kind: 'DIFFERENCE', amount });
     }
-    const missing = balanceBreak(row, rows);
+    const missing = breaks.get(row.id);
     if (missing) {
       issues.push({ ...period, kind: 'MISSING_STATEMENT', amount: missing });
     }
@@ -104,7 +113,7 @@ function balanceIssues(rows: ImportRow[]): BankImportBalanceIssueDto[] {
 
 function toImportDto(
   row: ImportRow,
-  previous: ImportRow[],
+  missing: string | null,
 ): BankStatementImportItemDto {
   return {
     id: row.id,
@@ -124,7 +133,7 @@ function toImportDto(
     opening_balance: row.opening_balance?.toFixed(2) ?? null,
     closing_balance: row.closing_balance?.toFixed(2) ?? null,
     balance_difference: row.balance_difference?.toFixed(2) ?? null,
-    balance_break: balanceBreak(row, previous),
+    balance_break: missing,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -177,13 +186,17 @@ export class BankImportHistoryService {
               bookedUntil = row.booking_to;
             }
           }
+          const breaks = await this.balanceBreaks(tenantId, [
+            latest,
+            ...recent,
+          ]);
           return {
             legal_entity_id: latest.legal_entity_id,
             receiving_iban,
-            last_import: toImportDto(latest, recent),
+            last_import: toImportDto(latest, breaks.get(latest.id) ?? null),
             booked_until: bookedUntil ? isoDate(bookedUntil) : null,
             gaps: findBookingGaps(covered),
-            balance_issues: balanceIssues(recent),
+            balance_issues: balanceIssues(recent, breaks),
           };
         },
       ),
@@ -192,30 +205,60 @@ export class BankImportHistoryService {
     return { data };
   }
 
-  /** The statements just before each row, which may be outside the page. */
-  private withPredecessors(tenantId: string, rows: ImportRow[]) {
-    return Promise.all(
-      rows.map(async (row) => ({
-        ...row,
-        previous:
-          row.opening_balance && row.booking_from
-            ? await this.prisma.bankStatementImport.findMany({
-                where: {
-                  tenant_id: tenantId,
-                  receiving_iban: row.receiving_iban,
-                  id: { not: row.id },
-                  booking_to: { lte: row.booking_from },
-                  NOT: {
-                    booking_from: row.booking_from,
-                    booking_to: row.booking_to,
-                  },
-                },
-                orderBy: [{ booking_to: 'desc' }, { createdAt: 'desc' }],
-                take: PREDECESSOR_CANDIDATES,
-                select: IMPORT_SELECT,
-              })
-            : [],
-      })),
+  /**
+   * Missing-statement amount per row, for header and history alike. Two queries
+   * whatever the number of rows: per account the latest end before the earliest
+   * row (also outside the page), then the periods from there up to the latest row.
+   */
+  private async balanceBreaks(
+    tenantId: string,
+    rows: ImportRow[],
+  ): Promise<Map<string, string | null>> {
+    const spans = new Map<string, { first: Date; last: Date }>();
+    for (const row of rows) {
+      const from = row.booking_from;
+      if (!from || !row.opening_balance) continue;
+      const span = spans.get(row.receiving_iban);
+      spans.set(row.receiving_iban, {
+        first: span && span.first < from ? span.first : from,
+        last: span && span.last > from ? span.last : from,
+      });
+    }
+    if (spans.size === 0) return new Map();
+    const floors = await this.prisma.bankStatementImport.groupBy({
+      by: ['receiving_iban'],
+      where: {
+        tenant_id: tenantId,
+        OR: [...spans].map(([receiving_iban, { first }]) => ({
+          receiving_iban,
+          booking_to: { lt: first },
+        })),
+      },
+      _max: { booking_to: true },
+    });
+    const floorByIban = new Map(
+      floors.map((f) => [f.receiving_iban, f._max.booking_to]),
+    );
+    const periods = await this.prisma.bankStatementImport.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [...spans].map(([receiving_iban, { first, last }]) => ({
+          receiving_iban,
+          booking_to: { gte: floorByIban.get(receiving_iban) ?? first },
+          booking_from: { lte: last },
+        })),
+      },
+      orderBy: [{ booking_to: 'desc' }, { createdAt: 'desc' }],
+      select: PERIOD_SELECT,
+    });
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        balanceBreak(
+          row,
+          periods.filter((p) => p.receiving_iban === row.receiving_iban),
+        ),
+      ]),
     );
   }
 
@@ -255,8 +298,14 @@ export class BankImportHistoryService {
         findMany: (where, orderBy, take) =>
           this.prisma.bankStatementImport
             .findMany({ where, orderBy, take, select: IMPORT_SELECT })
-            .then((rows) => this.withPredecessors(tenantId, rows)),
-        mapRow: (row) => toImportDto(row, row.previous),
+            .then(async (rows) => {
+              const breaks = await this.balanceBreaks(tenantId, rows);
+              return rows.map((row) => ({
+                ...row,
+                missing: breaks.get(row.id) ?? null,
+              }));
+            }),
+        mapRow: (row) => toImportDto(row, row.missing),
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
       },

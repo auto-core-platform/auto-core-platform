@@ -259,7 +259,10 @@ describe('Bank statement import history (e2e)', () => {
       return Buffer.from(
         camt053(ibanA, stmtId, [date])
           .toString('utf8')
-          .replace('<Ntry>', `${bal('OPBD', opening)}${bal('CLBD', closing)}<Ntry>`),
+          .replace(
+            '<Ntry>',
+            `${bal('OPBD', opening)}${bal('CLBD', closing)}<Ntry>`,
+          ),
         'utf8',
       );
     };
@@ -320,6 +323,37 @@ describe('Bank statement import history (e2e)', () => {
       closing_balance: null,
       balance_break: null,
     });
+
+    // The other tenant covers day 13-16 on the same IBAN: the break stays.
+    await runWithTenantContext(tenantBId, async () => {
+      await prismaB.legalEntity.updateMany({
+        where: { tenant_id: tenantBId, is_active: true },
+        data: { iban: ibanA },
+      });
+    });
+    await importFile(
+      ownerHeaderB,
+      camt053(ibanA, 'B-COVER', [day(14)], { from: day(13), to: day(16) }),
+    );
+    const unchanged = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .query({ limit: 1, receiving_iban: ibanA })
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(unchanged.body.data[0].balance_break).toBe('200.00');
+
+    // The same upload by the tenant itself covers the days, so no break is left.
+    await importFile(
+      ownerHeaderA,
+      camt053(ibanA, 'A-COVER', [day(14)], { from: day(13), to: day(16) }),
+    );
+    const covered = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(covered.body.data[0].balance_issues).toEqual([
+      expect.objectContaining({ kind: 'DIFFERENCE', amount: '3990.00' }),
+    ]);
   });
 
   it.each([

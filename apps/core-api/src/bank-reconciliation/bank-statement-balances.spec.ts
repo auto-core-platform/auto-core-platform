@@ -76,6 +76,22 @@ describe('fileBalances (AUT-2926)', () => {
     ).toBeNull();
   });
 
+  it('orders statements without FrToDt by their booking days', () => {
+    const later = stmt(
+      bal('OPBD', '1100.00') +
+        bal('CLBD', '1150.00') +
+        entry('50.00').replace('2026-11-10', '2026-11-11'),
+    );
+    const earlier = stmt(
+      bal('OPBD', '1000.00') + bal('CLBD', '1100.00') + entry('100.00'),
+    );
+    expect(fileBalances(file(later + earlier))).toEqual({
+      opening: '1000.00',
+      closing: '1150.00',
+      difference: '0.00',
+    });
+  });
+
   it('checks all pages of one statement together, ignoring interim balances', () => {
     const statements = file(
       stmt(
@@ -144,6 +160,42 @@ describe('balanceBreak (AUT-2926)', () => {
         previous,
       ]),
     ).toBeNull();
+  });
+
+  const november = period('nov', 1, 30, 900, 1000);
+  it.each([
+    {
+      name: 'overlapping date-range exports',
+      item: period('b', 40, 50, 1300, 1600),
+      others: [november, period('a', 31, 45, 1000, 1500)],
+      expected: null,
+    },
+    {
+      name: 'a monthly statement after the daily one of its first day',
+      item: period('month', 31, 61, 1000, 1500),
+      others: [november, period('day', 31, 31, 1000, 1100)],
+      expected: null,
+    },
+    {
+      name: 'a daily statement on the start day and nothing before it',
+      item: period('month', 31, 61, 1000, 1500),
+      others: [period('day', 31, 31, 1000, 1100)],
+      expected: null,
+    },
+    {
+      name: 'a gap although a daily statement exists for the start day',
+      item: period('month', 31, 61, 1200, 1500),
+      others: [november, period('day', 31, 31, 1200, 1300)],
+      expected: '200.00',
+    },
+    {
+      name: 'the second statement of one day',
+      item: period('b', 31, 33, 1100, 1500),
+      others: [november, period('day', 31, 31, 1000, 1100)],
+      expected: null,
+    },
+  ])('judges $name', ({ item, others, expected }) => {
+    expect(balanceBreak(item, others)).toBe(expected);
   });
 
   it('is quiet without balances, predecessor, or for the same period again', () => {

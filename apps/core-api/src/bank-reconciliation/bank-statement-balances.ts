@@ -26,8 +26,11 @@ function eurAmount(balance: ParsedCamt053Balance | null): string | null {
 export function fileBalances(
   statements: ParsedCamt053Statement[],
 ): FileBalances {
+  // Without FrToDt the earliest booking day orders the statements.
+  const start = (s: ParsedCamt053Statement): string =>
+    s.periodFrom ?? s.entries.map((e) => e.bookingDate).sort()[0] ?? '';
   const ordered = [...statements].sort((a, b) =>
-    (a.periodFrom ?? '').localeCompare(b.periodFrom ?? ''),
+    start(a).localeCompare(start(b)),
   );
   const pages = ordered.flatMap((s) => (s.page ? [s.page] : []));
   const hasStart = pages.length === 0 || pages.some((p) => p.isFirst);
@@ -65,18 +68,14 @@ export type BalancePeriod = {
   closing_balance: Prisma.Decimal | null;
 };
 
-function samePeriod(a: BalancePeriod, b: BalancePeriod): boolean {
-  return (
-    a.booking_from?.getTime() === b.booking_from?.getTime() &&
-    a.booking_to?.getTime() === b.booking_to?.getTime()
-  );
-}
-
 /**
  * Opening balance minus the previous statement's closing balance when they do
- * not match (a statement is missing), else null. The previous statement is the
- * one that ends latest on or before this one starts; several ending that day
- * are all accepted. `others` are imports of the same account.
+ * not match (a statement is missing), else null. Nothing is missing when
+ * another import already covers the days before the start. The previous
+ * statement is the one that ends latest before this one starts. An import
+ * ending on the start day can precede it or be part of it, so its closing
+ * balance is accepted but never reported. `others` are imports of the same
+ * account.
  */
 export function balanceBreak(
   item: BalancePeriod,
@@ -84,13 +83,17 @@ export function balanceBreak(
 ): string | null {
   const { booking_from: from, opening_balance: opening } = item;
   if (!from || !opening) return null;
-  const earlier = others.filter(
-    (o) =>
-      o.id !== item.id &&
-      o.booking_to !== null &&
-      o.booking_to <= from &&
-      !samePeriod(o, item),
+  const rest = others.filter((o) => o.id !== item.id && o.booking_to !== null);
+  const covered = rest.some(
+    (o) => o.booking_from! < from && o.booking_to! >= from,
   );
+  const continuesSameDay = rest.some(
+    (o) =>
+      o.booking_to!.getTime() === from.getTime() &&
+      o.closing_balance?.equals(opening),
+  );
+  if (covered || continuesSameDay) return null;
+  const earlier = rest.filter((o) => o.booking_to! < from);
   const latest = Math.max(...earlier.map((o) => o.booking_to!.getTime()));
   const closings = earlier
     .filter((o) => o.booking_to!.getTime() === latest)
