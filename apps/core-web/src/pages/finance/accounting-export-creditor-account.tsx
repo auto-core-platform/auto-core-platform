@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import { accountingExportKeys } from '@/api/useAccountingExports'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { useUpdateVendor } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
@@ -92,6 +92,7 @@ export function CreditorAccountDialog({
   const { t } = useTranslation('finance')
   const queryClient = useQueryClient()
   const updateVendor = useUpdateVendor()
+  const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const accountNumber = value.trim()
@@ -120,10 +121,20 @@ export function CreditorAccountDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent
+        className="sm:max-w-[425px]"
+        aria-describedby="creditor-account-vendor"
+        // The field, not the hint button before it, takes the focus.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          inputRef.current?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('accountingExportReadiness.creditorAccount.action')}</DialogTitle>
-          <DialogDescription className="break-words">{vendor.name}</DialogDescription>
+          <p id="creditor-account-vendor" className="break-words text-sm text-muted-foreground">
+            {vendor.name}
+          </p>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="grid gap-4" noValidate>
           <div className="grid gap-2">
@@ -139,7 +150,7 @@ export function CreditorAccountDialog({
               onChange={(event) => setValue(event.target.value)}
               inputMode="numeric"
               autoComplete="off"
-              autoFocus
+              ref={inputRef}
               className="max-sm:min-h-11"
               aria-required
               aria-invalid={error ? true : undefined}
