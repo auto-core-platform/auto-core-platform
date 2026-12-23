@@ -6,6 +6,7 @@ import { useCreateAttendanceShift } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -48,7 +49,7 @@ export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { em
   }
 
   return (
-    <form onSubmit={handleSubmit} className='space-y-4' noValidate data-testid='attendance-shift-form'>
+    <form onSubmit={guardDateTextSubmit(handleSubmit)} className='space-y-4' noValidate data-testid='attendance-shift-form'>
       <DialogHeader>
         <DialogTitle>{t('clock.entry.shift.title')}</DialogTitle>
       </DialogHeader>

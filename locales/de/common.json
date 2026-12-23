@@ -517,6 +517,7 @@
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
     "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "nonexistent": "Datum gibt es nicht",
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs.",
     "previousDay": "Vortag",
     "nextDay": "Folgetag",

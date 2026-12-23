@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { hasInvalidDateText } from '@/components/ui/date-guard'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 
 type AutoSaveLeaveGuardOptions = {
@@ -12,7 +13,8 @@ type AutoSaveLeaveGuardOptions = {
 
 /**
  * Leaving an autosaving form (link, sidebar, Strg+K, browser back, reload): a waiting change is saved at once and the
- * navigation continues. Only when that is not possible (invalid input, failed save) the user is asked.
+ * navigation continues. Only when that is not possible (invalid input, failed save) the user is asked. While a date text
+ * is no date nothing is sent, because the form still holds the date before it.
  */
 export function useAutoSaveLeaveGuard(options: AutoSaveLeaveGuardOptions) {
   const latest = useRef(options)
@@ -27,10 +29,11 @@ export function useAutoSaveLeaveGuard(options: AutoSaveLeaveGuardOptions) {
     const waiting = requested.current !== null
     requested.current = proceed
     if (waiting) return
-    let saved: boolean
-    do {
+    let saved = false
+    while (!hasInvalidDateText()) {
       saved = await latest.current.flush()
-    } while (latest.current.hasPendingSave())
+      if (!latest.current.hasPendingSave()) break
+    }
     const action = requested.current
     requested.current = null
     if (saved && !latest.current.isInputInvalid()) action()
@@ -40,7 +43,7 @@ export function useAutoSaveLeaveGuard(options: AutoSaveLeaveGuardOptions) {
   useUnsavedLeaveGuard(
     () => {
       const { hasPendingSave, saveFailed, isInputInvalid } = latest.current
-      return hasPendingSave() || saveFailed || isInputInvalid()
+      return hasPendingSave() || saveFailed || isInputInvalid() || hasInvalidDateText()
     },
     (proceed) => void saveThenProceed(proceed),
   )
@@ -48,7 +51,7 @@ export function useAutoSaveLeaveGuard(options: AutoSaveLeaveGuardOptions) {
   // Reload and tab close cannot wait; the request goes out while the browser asks.
   useEffect(() => {
     const onBeforeUnload = () => {
-      if (latest.current.hasPendingSave()) void latest.current.flush()
+      if (latest.current.hasPendingSave() && !hasInvalidDateText()) void latest.current.flush()
     }
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
