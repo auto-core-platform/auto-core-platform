@@ -15,6 +15,8 @@ import {
   type CreditNoteItem,
   type Invoice,
 } from '@prisma/client';
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { releaseFullyCreditedInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
   parsePositiveListInt,
@@ -84,6 +86,7 @@ import type {
   VoidCreditNoteDto,
 } from './dto/credit-note.dto.js';
 import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 
@@ -144,6 +147,7 @@ export class CreditNotesService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly creditNotePdfService: CreditNotePdfService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
@@ -296,7 +300,7 @@ export class CreditNotesService {
       this.prisma.creditNote.findMany({
         where,
         include: { items: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -682,6 +686,12 @@ export class CreditNotesService {
           where: { id, tenant_id: tenantId },
           include: { items: true },
         });
+        await this.reopenWorkshopOrderIfFullyCredited(
+          tx,
+          invoice,
+          originalSnapshot,
+          committedAt,
+        );
         return { finalized: row, timeZone: siteTimeZone };
       },
     );
@@ -705,6 +715,33 @@ export class CreditNotesService {
       priorCredits,
       timeZone,
     );
+  }
+
+  /** AUT-4049: counts every finalized credit note, so partial ones that add up to the invoice reopen it too. */
+  private async reopenWorkshopOrderIfFullyCredited(
+    tx: Prisma.TransactionClient,
+    invoice: Invoice,
+    originalSnapshot: InvoiceSnapshotV2,
+    creditedAt: Date,
+  ) {
+    if (!invoice.workshop_order_id) return;
+    const credits = await this.loadPriorCredits(
+      invoice.tenant_id,
+      invoice.id,
+      tx,
+    );
+    const coverage = this.resolveCoverageStatus(
+      this.buildRemainingLineDtos(originalSnapshot, credits),
+      credits,
+    );
+    if (coverage !== 'FULLY_CREDITED') return;
+    await releaseFullyCreditedInvoice(tx, this.domainEventStore, {
+      tenantId: invoice.tenant_id,
+      invoiceId: invoice.id,
+      orderId: invoice.workshop_order_id,
+      siteId: invoice.site_id!,
+      creditedAt,
+    });
   }
 
   async void(id: string, dto: VoidCreditNoteDto) {

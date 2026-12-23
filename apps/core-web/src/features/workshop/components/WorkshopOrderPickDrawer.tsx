@@ -63,6 +63,7 @@ import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
+import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -527,7 +528,7 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, (quantities) => {
     setQuantityEdits(quantities)
     setFormError(null)
     setLineError(null)
@@ -647,9 +648,22 @@ function WorkshopOrderPickDrawerBody({
     isOrderLoading,
   })
 
+  const handleKeyDown = usePickScanKeys({
+    scanInputRef,
+    isPickEligible,
+    isPending: pickPartsMutation.isPending,
+    lineCount: requiredLineCount,
+    canConfirm: !isConfirmDisabled,
+    quantityEdits,
+    setQuantityEdits,
+    onScan: handleScan,
+    onConfirm: () => void handleConfirmPick(),
+  })
+
   return (
     <form
       noValidate
+      onKeyDownCapture={handleKeyDown}
       className='flex h-full flex-col'
       onSubmit={(event) => {
         event.preventDefault()

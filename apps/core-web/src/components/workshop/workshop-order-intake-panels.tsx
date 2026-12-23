@@ -13,6 +13,7 @@ import { fuelLevelProblem } from '@/features/workshop/intake-form'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
+import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -333,6 +334,7 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange }: {
     <div className="space-y-1.5">
       <Label htmlFor="order-intake-fuel" className={REQUIRED_LABEL_CLASS}>{t('orderIntake.fuelPlaceholder')}</Label>
       <Input id="order-intake-fuel" aria-required aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />
       {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
     </div>
   )
@@ -379,13 +381,16 @@ export function IntakeOrderFields({
           onChange={(event) => onNotesChange(event.target.value)}
         />
       </div>
-      <Textarea
-        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={t('orderIntake.internalNote')}
-        placeholder={t('orderIntake.internalNotePlaceholder')}
-        value={internalNote}
-        onChange={(event) => onInternalNoteChange(event.target.value)}
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="order-intake-internal-note">{t('orderIntake.internalNote')}</Label>
+        <Textarea
+          id="order-intake-internal-note"
+          className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder={t('orderIntake.internalNotePlaceholder')}
+          value={internalNote}
+          onChange={(event) => onInternalNoteChange(event.target.value)}
+        />
+      </div>
     </div>
   )
 }

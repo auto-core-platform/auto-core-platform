@@ -54,6 +54,8 @@ describe('InvoiceFinalizationService span', () => {
       supplyTo: new Date(),
     })),
     persistV2Snapshot: jest.fn(async () => undefined),
+    lockCommitmentContext: jest.fn(async () => ({})),
+    lockInvoiceRow: jest.fn(async () => undefined),
   } as unknown as InvoiceSnapshotCommitService;
 
   const tx = {

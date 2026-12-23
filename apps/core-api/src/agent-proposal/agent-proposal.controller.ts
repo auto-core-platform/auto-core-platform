@@ -105,6 +105,21 @@ export class AgentProposalController {
     return this.agentProposalService.rejectProposal(id, body);
   }
 
+  @Post(':id/complete-manually')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Mark a manual-only agent proposal as done',
+    description:
+      'Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.',
+  })
+  @ApiOkResponse({ type: AgentProposalResponseDto })
+  completeProposalManually(
+    @Param('id') id: string,
+  ): Promise<AgentProposalResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.agentProposalService.completeProposalManually(id);
+  }
+
   @Post()
   @HttpCode(201)
   @ApiOperation({

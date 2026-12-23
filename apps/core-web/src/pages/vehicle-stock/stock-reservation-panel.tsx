@@ -1,14 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
-import type { Customer } from '@/api/types'
 import type {
   PatchVehicleStockInput,
   VehicleReservationEntry,
   VehicleReservationEvent,
   VehicleStockDetail,
 } from '@/api/vehicle-stock'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,137 +23,29 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { createVehicleStockReservationActions } from '@/features/actions/vehicle-stock-actions'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { formatCurrency } from '@/lib/utils'
 import {
-  defaultReservationUntil,
   formatReservationDay,
   isReservationExpired,
-  reservationDay,
   reservedByName,
   reservedCustomerName,
+  expectedReservation,
+  seenReservation,
+  type ReservationConflict,
+  type SeenReservation,
 } from './stock-reservation'
-import { BuyerBlockNotice, useBuyerBlock } from './buyer-block'
+import { ReservationDialog } from './reservation-dialog'
 import { toReservedCustomer } from './reserved-customer'
 
-type Confirm = 'change' | 'release' | null
-
-function depositText(deposit: VehicleStockDetail['reservation_deposit']): string {
-  if (deposit == null || Number(deposit) === 0) return ''
-  return String(Number(deposit))
-}
-
-function ReservationDialog({
-  open,
-  onOpenChange,
-  pending,
-  onSubmit,
-  initial,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  pending: boolean
-  onSubmit: (patch: PatchVehicleStockInput) => Promise<boolean>
-  /** The current reservation when re-reserving, so only what changes has to be edited. */
-  initial: VehicleStockDetail | null
-}) {
-  const { t } = useTranslation('vehicleStock')
-  const [customer, setCustomer] = useState<Customer | null>(() => (initial ? toReservedCustomer(initial) : null))
-  const [until, setUntil] = useState(() => reservationDay(initial?.reserved_until) ?? defaultReservationUntil(new Date()))
-  const [note, setNote] = useState(initial?.reservation_note ?? '')
-  const [deposit, setDeposit] = useState(() => depositText(initial?.reservation_deposit))
-  const buyerBlock = useBuyerBlock(customer?.id, open)
-  const depositValue = deposit === '' ? null : Number(deposit)
-  const depositInvalid = Number.isNaN(depositValue)
-
-  const submit = async () => {
-    if (!customer) return
-    const saved = await onSubmit({
-      reserved_for_customer_id: customer.id,
-      reserved_until: until || null,
-      reservation_note: note.trim() || null,
-      reservation_deposit: depositValue,
-    })
-    if (saved) onOpenChange(false)
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('reservation.dialogTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('reservation.dialogTitle')}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div>
-            <div id="reservation-customer-label" className="mb-1 text-xs text-muted-foreground">
-              {t('reservation.customer')}
-            </div>
-            <CustomerSearch value={customer} onChange={setCustomer} labelledBy="reservation-customer-label" />
-            <BuyerBlockNotice block={buyerBlock} />
-          </div>
-          <div>
-            <Label htmlFor="reservation-until" className="mb-1 text-xs text-muted-foreground">
-              {t('reservation.until')}
-            </Label>
-            <DateField id="reservation-until" value={until} onChange={setUntil} aria-label={t('reservation.until')} />
-          </div>
-          <div>
-            <Label htmlFor="reservation-note" className="mb-1 text-xs text-muted-foreground">
-              {t('reservation.note')}
-            </Label>
-            <Input
-              id="reservation-note"
-              value={note}
-              maxLength={500}
-              className="h-11 md:h-9"
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="reservation-deposit" className="mb-1 text-xs text-muted-foreground">
-              {t('reservation.deposit')}
-            </Label>
-            <NumberField
-              kind="amount"
-              id="reservation-deposit"
-              value={deposit}
-              className="h-11 md:h-9"
-              onValueChange={setDeposit}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" className="h-11 md:h-9" onClick={() => onOpenChange(false)}>
-            {t('reservation.cancel')}
-          </Button>
-          <Button className="h-11 md:h-9" disabled={!customer || depositInvalid || pending} onClick={() => void submit()}>
-            {t('reservation.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
+/** `seen` is the reservation the question was asked about. */
+type Confirm = { kind: 'change' | 'release'; seen: SeenReservation } | null
 
 function ReservationConfirm({
   kind,
   onCancel,
   onConfirm,
 }: {
-  kind: Confirm
+  kind: 'change' | 'release' | null
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -226,6 +117,21 @@ function useEventLabels() {
   }
 }
 
+/** The deposit of a history step, plus the one it replaced. */
+function depositHistory(entry: VehicleReservationEntry, t: TFunction<'vehicleStock'>): string {
+  const amount = Number(entry.deposit ?? 0)
+  const previous = Number(entry.previous_deposit ?? 0)
+  const parts: string[] = []
+  if (amount > 0) parts.push(t('reservation.depositLine', { amount: formatCurrency(amount) }))
+  if (previous > 0 && previous !== amount) {
+    const before = formatCurrency(previous)
+    parts.push(amount > 0 || entry.event === 'RESERVATION_CHANGED'
+      ? t('reservation.previousDeposit', { amount: before })
+      : t('reservation.depositLine', { amount: before }))
+  }
+  return parts.length ? ` · ${parts.join(', ')}` : ''
+}
+
 function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDetail['reservation_history']> }) {
   const { t } = useTranslation('vehicleStock')
   const eventLabels = useEventLabels()
@@ -238,6 +144,7 @@ function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDeta
           <li key={entry.id}>
             {formatReservationDay(entry.occurred_at)} ·{' '}
             {entry.event ? eventLabels(entry)[entry.event] : ''}
+            {depositHistory(entry, t)}
             {entry.reserved_until ? ` ${t('reservation.untilShort', { date: formatReservationDay(entry.reserved_until) })}` : ''}
             {entry.actor_name ? ` ${t('reservation.by', { name: entry.actor_name })}` : ''}
           </li>
@@ -255,7 +162,7 @@ export function StockReservation({
 }: {
   vehicle: VehicleStockDetail
   reserving: boolean
-  reserve: (patch: PatchVehicleStockInput) => Promise<boolean>
+  reserve: (patch: PatchVehicleStockInput, onConflict?: (conflict: ReservationConflict) => void) => Promise<boolean>
 }) {
   const { t } = useTranslation('vehicleStock')
   const [confirm, setConfirm] = useState<Confirm>(null)
@@ -271,10 +178,10 @@ export function StockReservation({
   const runContext = useMemo(
     () => ({
       reserve: openForm,
-      change: () => setConfirm('change'),
-      release: () => setConfirm('release'),
+      change: () => setConfirm({ kind: 'change', seen: seenReservation(vehicle) }),
+      release: () => setConfirm({ kind: 'release', seen: seenReservation(vehicle) }),
     }),
-    [openForm],
+    [openForm, vehicle],
   )
   // Cmd+K offers the same actions the buttons show: reserve while free, re-reserve and release while reserved.
   const paletteActions = useMemo(
@@ -294,10 +201,10 @@ export function StockReservation({
   }
 
   const confirmed = () => {
-    const kind = confirm
+    if (!confirm) return
     setConfirm(null)
-    if (kind === 'change') openForm()
-    if (kind === 'release') void reserve({ reserved_for_customer_id: null })
+    if (confirm.kind === 'change') openForm()
+    else void reserve({ reserved_for_customer_id: null, ...expectedReservation(confirm.seen) })
   }
 
   return (
@@ -315,14 +222,14 @@ export function StockReservation({
         )}
       </div>
       <ReservationHistory entries={vehicle.reservation_history ?? []} />
-      <ReservationConfirm kind={confirm} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
+      <ReservationConfirm kind={confirm?.kind ?? null} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
       <ReservationDialog
         key={formKey}
         open={formOpen}
         onOpenChange={setFormOpen}
         pending={reserving}
         onSubmit={reserve}
-        initial={reserved ? vehicle : null}
+        vehicle={vehicle}
       />
     </div>
   )

@@ -24,20 +24,37 @@ export function useCreateWarrantyClaimFlow(orderId: string, onCreated: (claimId:
     }
   }, [])
 
+  // Both are refs: a second click arrives before React has rendered the pending state.
+  const isLocked = useRef(false)
+  const attempt = useRef<{ request: string; key: string } | null>(null)
+
   const openDialog = () => {
+    isLocked.current = false
+    attempt.current = null
     setDialogKey((key) => key + 1)
     setOpen(true)
   }
 
+  /** A retry of the same entry keeps its key, so the API answers with the claim it may already have made. */
+  const keyFor = (values: CreateWarrantyClaimValues) => {
+    const request = JSON.stringify([orderId, values])
+    if (attempt.current?.request !== request) attempt.current = { request, key: crypto.randomUUID() }
+    return attempt.current.key
+  }
+
   const create = async (values: CreateWarrantyClaimValues) => {
+    if (isLocked.current) return
+    // Stays locked after success until the dialog is opened again: it is still clickable while it fades out.
+    isLocked.current = true
     try {
-      const created = await createClaim.mutateAsync({ orderId, payload: values })
+      const created = await createClaim.mutateAsync({ orderId, payload: values, idempotencyKey: keyFor(values) })
       if (isMounted.current) {
         setOpen(false)
         onCreated(created.id)
       }
       toast.success(t('warrantyClaimsPage.created'))
     } catch (error: unknown) {
+      isLocked.current = false
       toast.error(getErrorMessage(error, t('warrantyClaimsPage.createFailed')))
     }
   }

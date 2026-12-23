@@ -649,7 +649,10 @@ describe('LaborService', () => {
     });
 
     it('falls back to the operation time without a matching fitment', async () => {
-      mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
+      mockPrisma.vehicle.findFirst.mockResolvedValue({
+        ...vehicle,
+        engine_code: 'OTHER',
+      });
       mockPrisma.laborFitment.findMany.mockResolvedValue([
         fitment({ model: 'Fabia' }),
         fitment({ id: 'fit-2', year_from: 2021 }),
@@ -677,7 +680,7 @@ describe('LaborService', () => {
       );
     });
 
-    it('prefers the fitment with more set fields, then the lowest id', async () => {
+    it('prefers the fitment with more set fields and never breaks a tie by id', async () => {
       mockPrisma.vehicle.findFirst.mockResolvedValue({
         ...vehicle,
         engine_code: 'CAXA',
@@ -695,7 +698,16 @@ describe('LaborService', () => {
         fitment({ id: 'fit-a', standard_aw: 4 }),
       ]);
 
-      expect((await service.resolve('op-1', 'veh-1')).standardAw).toBe(4);
+      await expect(service.resolve('op-1', 'veh-1')).resolves.toMatchObject({
+        standardAw: null,
+        standardHours: null,
+        timeSource: 'AMBIGUOUS',
+        ambiguityReason: 'SEVERAL_TIMES',
+        candidates: [
+          { fitmentId: 'fit-b', standardAw: 3 },
+          { fitmentId: 'fit-a', standardAw: 4 },
+        ],
+      });
     });
 
     it("uses the customer's active price group rate", async () => {

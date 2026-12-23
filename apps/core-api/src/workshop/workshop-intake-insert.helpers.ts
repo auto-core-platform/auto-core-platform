@@ -23,6 +23,9 @@ import {
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
 import {
+  assertNoLiveOrderOnDays,
+  assertScheduledTextsUnchanged,
+  expectedTextsWhere,
   resolveScheduledOrderTarget,
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
@@ -117,6 +120,7 @@ export async function tryPromoteScheduledOrder(
       tenant_id: tenantId,
       site_id: siteId,
       status: WorkshopOrderStatus.SCHEDULED,
+      ...expectedTextsWhere(dto),
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
@@ -131,6 +135,12 @@ export async function tryPromoteScheduledOrder(
   });
 
   if (promoted.count === 0) {
+    // First: the scheduled order itself counts as a live order below.
+    await assertScheduledTextsUnchanged(
+      tx,
+      { id: target.id, tenantId, siteId },
+      dto,
+    );
     const live = await findLiveOrderForVehicle(
       tx,
       tenantId,
@@ -380,13 +390,17 @@ export async function executeCreateOrder(
       );
     }
   }
-  await assertNoLiveOrderForVehicle(
-    tx,
-    tenantId,
-    siteId,
-    dto.vehicleId,
-    !isScheduled && dto.createSeparate === true,
-  );
+  if (isScheduled) {
+    await assertNoLiveOrderOnDays(tx, tenantId, siteId, dto);
+  } else {
+    await assertNoLiveOrderForVehicle(
+      tx,
+      tenantId,
+      siteId,
+      dto.vehicleId,
+      dto.createSeparate === true,
+    );
+  }
 
   if (purpose === WorkshopOrderPurpose.STOCK_PREP) {
     await reserveStockPrepVehicle(tx, tenantId, vehicleId);

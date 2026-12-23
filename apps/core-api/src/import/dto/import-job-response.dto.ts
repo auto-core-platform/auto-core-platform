@@ -75,6 +75,12 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({ type: Number })
   flagged_jumps?: number;
 
+  @ApiPropertyOptional({ type: Number })
+  price_below_cost?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  price_no_markup?: number;
+
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
 
@@ -86,6 +92,14 @@ export class ImportJobTotalsDto {
     additionalProperties: { type: 'number' },
   })
   custom_field_counts?: Record<string, number>;
+}
+
+export class ImportWrittenCountsDto {
+  @ApiProperty()
+  create!: number;
+
+  @ApiProperty()
+  update!: number;
 }
 
 export class ImportJobResponseDto {
@@ -115,6 +129,19 @@ export class ImportJobResponseDto {
 
   @ApiProperty({ type: ImportJobTotalsDto })
   totals!: ImportJobTotalsDto;
+
+  @ApiPropertyOptional({
+    type: ImportWrittenCountsDto,
+    nullable: true,
+    description: 'Rows written by an apply that failed; null otherwise.',
+  })
+  written?: ImportWrittenCountsDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Only on a failed job: whether its written rows can be undone.',
+  })
+  undoable?: boolean;
 
   @ApiPropertyOptional({ type: ImportJobProgressDto, nullable: true })
   progress?: ImportJobProgressDto | null;

@@ -193,6 +193,49 @@ describe('Agent proposals per role (e2e)', () => {
     expect(res.body.status).toBe('REJECTED');
   });
 
+  // AUT-2793: decision.document_sort fails inside the claim transaction, the unknown type before it.
+  it.each([
+    ['decision.document_sort', 'AGENT_PROPOSAL_PAYLOAD_INVALID'],
+    ['discount.grant', 'AGENT_PROPOSAL_ACTION_UNAVAILABLE'],
+  ])('a failed %s approval keeps reason code and decider in the list', async (actionType, code) => {
+    const id = await seedProposal({ actionType });
+    await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${id}/approve`)
+      .set('Authorization', bearer.ADMIN);
+
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-proposals')
+      .query({ ids: id })
+      .set('Authorization', bearer.ADMIN);
+    expect(res.body.data[0]).toMatchObject({ status: 'FAILED', reason_code: code });
+    expect(res.body.data[0].decided_by).toEqual(expect.any(String));
+  });
+
+  it('SALES summary counts the active site and drops after a decision (AUT-2803)', async () => {
+    const summary = async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/agent-supervision/summary')
+        .set('Authorization', bearer.SALES);
+      expect(res.status).toBe(200);
+      return res.body as { count: number };
+    };
+    // Own-site and tenant-wide proposals; the two of the other site are not counted.
+    expect((await summary()).count).toBe(2);
+    await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${ids.own}/reject`)
+      .set('Authorization', bearer.SALES)
+      .send({})
+      .expect(200);
+    expect((await summary()).count).toBe(1);
+  });
+
+  it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on the supervision summary', async (role) => {
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-supervision/summary')
+      .set('Authorization', bearer[role]);
+    expect(res.status).toBe(403);
+  });
+
   it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on list, approve and reject', async (role) => {
     const list = await request(app.getHttpServer())
       .get('/api/agent-proposals')
@@ -205,5 +248,63 @@ describe('Agent proposals per role (e2e)', () => {
         .send({});
       expect(res.status).toBe(403);
     }
+  });
+
+  async function seedManualProposal() {
+    const created = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: randomUUID(),
+        action_type: 'payment.refund_customer',
+        payload_json: { amount_cents: 4500 },
+        tier: 'HUMAN_ONLY',
+        status: 'PENDING',
+      },
+    });
+    return created;
+  }
+
+  const complete = (id: string, role: keyof typeof bearer) =>
+    request(app.getHttpServer())
+      .post(`/api/agent-proposals/${id}/complete-manually`)
+      .set('Authorization', bearer[role]);
+
+  it('marks a manual-only proposal as done with person, time and one audit entry', async () => {
+    const manual = await seedManualProposal();
+
+    const first = await complete(manual.id, 'ADMIN');
+    expect(first.status).toBe(200);
+    expect(first.body.status).toBe('EXECUTED');
+    expect(first.body.decided_by).toEqual(expect.any(String));
+    expect(first.body.decided_at).toEqual(expect.any(String));
+    const repeat = await complete(manual.id, 'ADMIN');
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.decided_at).toBe(first.body.decided_at);
+
+    const logs = await prisma.agentActionLog.findMany({
+      where: { tenant_id: tenant.tenantId, trace_id: manual.trace_id },
+    });
+    expect(logs).toEqual([
+      expect.objectContaining({
+        status: 'EXECUTED',
+        tier: 'HUMAN_ONLY',
+        actor_type: 'USER',
+        on_behalf_of_user_id: expect.any(String),
+      }),
+    ]);
+  });
+
+  it('refuses to mark a PROPOSE proposal as done', async () => {
+    const res = await complete(ids.own, 'ADMIN');
+    expect(res.status).toBe(422);
+  });
+
+  it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on complete-manually', async (role) => {
+    const manual = await seedManualProposal();
+    expect((await complete(manual.id, role)).status).toBe(403);
+  });
+
+  it('SALES gets 404 marking a proposal it cannot see as done', async () => {
+    expect((await complete(ids.foreign, 'SALES')).status).toBe(404);
   });
 });

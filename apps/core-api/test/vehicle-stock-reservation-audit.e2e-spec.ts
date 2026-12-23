@@ -73,8 +73,39 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
         customer_name: BUYER_NAME,
         previous_customer_name: null,
         reserved_until: RESERVED_UNTIL,
+        deposit: '500.00',
         note: null,
       }),
     ]);
+  });
+
+  it('keeps the deposit on the sale after finalize, visible to its tenant only (AUT-3575)', async () => {
+    const server = suite.app.getHttpServer();
+    const auth = { Authorization: `Bearer ${suite.authToken}` };
+    const sale = await request(server)
+      .post('/api/vehicle-sales')
+      .set(auth)
+      .send({
+        vehicle_id: vehicleId,
+        customer_id: suite.buyerId,
+        sale_price: 15000,
+      })
+      .expect(201);
+    const url = `/api/vehicle-sales/${sale.body.id}`;
+    const draft = await request(server).get(url).set(auth).expect(200);
+    expect(Number(draft.body.reservation_deposit)).toBe(500);
+
+    await request(server).post(`${url}/finalize`).set(auth).expect(201);
+
+    const invoiced = await request(server).get(url).set(auth).expect(200);
+    expect(Number(invoiced.body.reservation_deposit)).toBe(500);
+    const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId, id: vehicleId },
+    });
+    expect(vehicle.reservation_deposit).toBeNull();
+    await request(server)
+      .get(url)
+      .set('Authorization', `Bearer ${suite.otherAuthToken}`)
+      .expect(404);
   });
 });

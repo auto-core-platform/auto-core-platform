@@ -56,7 +56,7 @@ export interface VehicleListQuery {
   tenantId: string;
   search?: string;
   where: Prisma.VehicleWhereInput;
-  orderBy: Prisma.VehicleOrderByWithRelationInput;
+  orderBy: Prisma.VehicleOrderByWithRelationInput[];
   skip: number;
   take: number;
 }
