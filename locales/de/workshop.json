@@ -2019,6 +2019,7 @@
     "emptyAction": "Ersatzfahrzeug anlegen",
     "empty": "Noch keine Ersatzfahrzeuge vorhanden.",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
+    "resetSearch": "Suche zurücksetzen",
     "rowAria": "Ersatzfahrzeug {{name}}",
     "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
     "returnNotice": {
@@ -2804,6 +2805,12 @@
     "licenceCheckedBy": "Ja, geprüft von {{name}}"
   },
   "checkIn": {
+    "odometer": {
+      "lastUnavailable": "Letzter Stand nicht verfügbar",
+      "confirm": "Stand bestätigen",
+      "confirmPalette": "Kilometerstand bestätigen",
+      "nextBlocked": "Kilometerstand prüfen"
+    },
     "flowLabel": "Fahrzeugannahme",
     "pageTitle": "Annahme {{orderNumber}}",
     "pageTitleFallback": "Fahrzeugannahme",
@@ -3168,6 +3175,7 @@
     "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestAcceptSeparate": "Buchungsanfrage als eigenen Termin annehmen",
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
@@ -3383,6 +3391,7 @@
     "existingOrder": "Offener Auftrag {{orderNumber}}",
     "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
     "attach": "Zum Auftrag hinzufügen",
+    "acceptSeparate": "Als eigenen Termin annehmen",
     "attachReleased": "Auftrag behält Termin {{orderSlot}}, Wunschtermin {{wishSlot}} wird freigegeben.",
     "attachReleasedNoSlot": "Wunschtermin {{wishSlot}} wird freigegeben.",
     "slotRequested": "Wunschtermin",

@@ -32,6 +32,12 @@ export class BookingRequestOpenOrderDto {
 
   @ApiProperty({ nullable: true, type: String })
   scheduledStartAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the requested days are free of the live orders of this plate, so a separate appointment can be booked.',
+  })
+  separateAllowed!: boolean;
 }
 
 export class BookingRequestListItemDto {

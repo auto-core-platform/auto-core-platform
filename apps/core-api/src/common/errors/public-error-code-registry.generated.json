@@ -1849,6 +1849,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_MILEAGE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MODEL_REQUIRED": {
       "public": true,
       "params": []
@@ -4998,6 +5002,15 @@
       "public": true,
       "params": [
         "maxYear"
+      ]
+    },
+    "VEHICLE_RESERVATION_CHANGED": {
+      "public": true,
+      "params": [
+        "customerId",
+        "customerName",
+        "reservedByName",
+        "reservedAt"
       ]
     },
     "VEHICLE_SALE_CUSTOMER_BLOCKED": {
