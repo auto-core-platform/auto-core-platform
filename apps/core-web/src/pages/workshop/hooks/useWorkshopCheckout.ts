@@ -1,5 +1,5 @@
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useCreateDraftInvoice,
@@ -18,6 +18,7 @@ import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -32,9 +33,10 @@ export function useWorkshopCheckout({
 }: UseWorkshopCheckoutOptions) {
   const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
-  const createDraftInvoice = useCreateDraftInvoice()
   const issueInvoice = useIssueInvoice()
   const updateInvoiceDiscount = useUpdateInvoiceDiscount()
+  const discountSave = useCheckoutDiscountPersistence(updateInvoiceDiscount.mutateAsync)
+  const createDraftInvoice = useCreateDraftInvoice(discountSave.saveToNewDrafts)
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const issueConfirm = useIssueConfirmState()
@@ -88,6 +90,24 @@ export function useWorkshopCheckout({
     isIssuePending: issueInvoice.isPending,
   })
 
+  useEffect(() => {
+    discountSave.sync({
+      invoiceId: activeInvoiceId,
+      fetchedInvoice,
+      isLocked,
+      overrides: discounts.lineDiscountOverrides,
+      rows: checkoutLineRowByRowKey,
+      groups: groupedCheckoutTasks,
+    })
+  })
+
+  // The server keeps stored discounts per line; save first, then place the ones for newly added lines.
+  const regenerateDraft = async () => {
+    if (!(await discountSave.save())) return
+    await draftMaintenance.handleRegenerateDraft()
+    discountSave.requestSave()
+  }
+
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
 
   const handlers = createWorkshopCheckoutEventHandlers({
@@ -110,7 +130,7 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     checkoutLineRows,
     discountSeedFromInvoice,
-    updateInvoiceDiscount,
+    updateInvoiceDiscount: { mutateAsync: discountSave.saveForIssue },
     beginIssueRequest: issueConfirm.beginRequest,
     endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
@@ -149,6 +169,7 @@ export function useWorkshopCheckout({
     onIssueOverrideChange: issueBlock.setOverride,
     issueBlocked: issueNeedsOverride(customerBlock.blockLevel, issueBlock.override),
     overrideKey: checkoutCustomerKey(order),
+    onCommitDiscounts: discountSave.requestSave,
   })
 
   return {
@@ -183,6 +204,8 @@ export function useWorkshopCheckout({
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
     ...draftMaintenance,
+    handleRegenerateDraft: regenerateDraft,
+    discountLeaveDialogProps: discountSave.leaveDialogProps,
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,

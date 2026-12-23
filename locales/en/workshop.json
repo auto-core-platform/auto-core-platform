@@ -2529,12 +2529,19 @@
     "waitingToStart": "Waiting for work to start"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Discount not saved",
+      "body": "Leaving loses the discount.",
+      "stay": "Stay",
+      "discard": "Discard discount"
+    },
     "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
     "toast": {
+      "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",

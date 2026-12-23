@@ -251,6 +251,7 @@ export function buildWorkshopCheckoutChrome(params: {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
   issueBlocked?: boolean
   overrideKey?: string
+  onCommitDiscounts?: () => void
 }): { footerProps: CheckoutFooterProps } {
   const footerProps = buildCheckoutFooterProps({
     isCheckoutOpen: params.isCheckoutOpen,
@@ -285,6 +286,7 @@ export function buildWorkshopCheckoutChrome(params: {
     onIssueOverrideChange: params.onIssueOverrideChange,
     issueBlocked: params.issueBlocked,
     overrideKey: params.overrideKey,
+    onCommitDiscounts: params.onCommitDiscounts,
     onReopenTask: params.handlers.handleReopenTask,
     fixedTotals: fixedInvoiceTotals(params.fetchedInvoice),
   })

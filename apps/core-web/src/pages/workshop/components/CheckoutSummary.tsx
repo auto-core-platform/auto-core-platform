@@ -26,6 +26,7 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
+import { sharedTaskPercent } from './shared-task-discount'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -63,6 +64,8 @@ export interface CheckoutSummaryProps {
   onLineDiscountValueChange: (rowKey: string, value: string) => void
   onCreateDraftInvoice: () => void
   onIssueInvoice: () => void
+  /** AUT-4046: a discount field was left or its type changed; store it on the draft. */
+  onCommitDiscounts?: () => void
   onReopenTask: (taskId: string) => void
   issueBlocked?: boolean
 }
@@ -281,6 +284,7 @@ export function CheckoutSummary({
   onIssueInvoice,
   onReopenTask,
   issueBlocked,
+  onCommitDiscounts,
   actionBinding,
 }: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -337,7 +341,7 @@ export function CheckoutSummary({
                 </TableRow>
               )}
               {groupedCheckoutTasks.map(({ task, lines, netTotal }) => {
-                const taskDiscountPercent = taskDiscountOverrides[task.id] ?? ''
+                const taskDiscountPercent = taskDiscountOverrides[task.id] ?? sharedTaskPercent(lines)
                 const isExpanded = expandedTaskGroups[task.id] === true
                 return (
                   <Fragment key={task.id}>
@@ -395,6 +399,7 @@ export function CheckoutSummary({
                             <Input
                               value={taskDiscountPercent}
                               onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
+                              onBlur={onCommitDiscounts}
                               className='h-8 w-full min-w-0 pr-6 text-right max-md:h-11 md:w-[110px]'
                               inputMode='decimal'
                               placeholder='0'
@@ -431,7 +436,10 @@ export function CheckoutSummary({
                           <div className='flex justify-end gap-2'>
                             <Select
                               value={line.discount.type ?? 'NONE'}
-                              onValueChange={(value) => onLineDiscountTypeChange(line.rowKey, value)}
+                              onValueChange={(value) => {
+                                onLineDiscountTypeChange(line.rowKey, value)
+                                onCommitDiscounts?.()
+                              }}
                               disabled={isLocked}
                             >
                               <SelectTrigger className='h-8 w-full min-w-0 text-xs max-md:h-11 md:w-[110px]'>
@@ -446,6 +454,7 @@ export function CheckoutSummary({
                           <Input
                             value={line.discount.value}
                             onChange={(e) => onLineDiscountValueChange(line.rowKey, e.target.value)}
+                            onBlur={onCommitDiscounts}
                             className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
                             inputMode='decimal'
                             placeholder='0'

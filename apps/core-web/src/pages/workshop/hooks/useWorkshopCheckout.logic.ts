@@ -34,13 +34,12 @@ export function buildInvoiceLineDiscountUpdates(
     )
     if (!invoiceItem) continue
 
-    const discountValue = discount.type
-      ? parseDiscountValue(discount.value)
-      : null
+    // A type without an amount (field cleared, or 0) means no discount; the server refuses half a pair.
+    const parsed = discount.type ? parseDiscountValue(discount.value) : null
     lineItemUpdatesById[invoiceItem.id] = {
       id: invoiceItem.id,
-      discountType: discount.type,
-      discountValue,
+      discountType: parsed ? discount.type : null,
+      discountValue: parsed || null,
     }
   }
 
