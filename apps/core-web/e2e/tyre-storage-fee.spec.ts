@@ -377,14 +377,17 @@ test.describe('AUT-4159: Einlagerungsgebühr nachverrechnen', () => {
       await openSetPage(page)
 
       const open = page.getByRole('button', { name: FEE.bill })
-      expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      await expect.poll(async () => Math.round((await open.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await open.click()
       const dialog = page.getByRole('dialog', { name: FEE.bill })
       await expect(dialog.getByRole('button', { name: FEE.submit, exact: true })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(FEE.orderReason)
       await expect(dialog.getByRole('link', { name: FEE.newOrder })).toHaveAttribute('href', /\/workshop\/intake\?vehicleId=veh-1/)
-      const submitBox = await dialog.getByRole('button', { name: FEE.submit, exact: true }).boundingBox()
-      expect((await dialog.getByTestId('disabled-reason').boundingBox())?.y ?? 0).toBeGreaterThan(submitBox?.y ?? Infinity)
+      await expect(async () => {
+        const submitBox = await dialog.getByRole('button', { name: FEE.submit, exact: true }).boundingBox()
+        const reasonBox = await dialog.getByTestId('disabled-reason').boundingBox()
+        expect(reasonBox?.y ?? 0).toBeGreaterThan(submitBox?.y ?? Infinity)
+      }).toPass()
       await expectNoPageScroll(page)
       await testInfo.attach(`aut-4159-bill-fee-dialog-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
