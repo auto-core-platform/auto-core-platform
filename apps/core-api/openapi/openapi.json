@@ -41917,6 +41917,18 @@
           "matchedOn"
         ]
       },
+      "VendorBankConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "confirmedOn": {
+            "type": "string",
+            "description": "Day of the phone call, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "confirmedOn"
+        ]
+      },
       "VendorExpectedDto": {
         "type": "object",
         "properties": {
@@ -41936,6 +41948,9 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "bankConfirmation": {
+            "$ref": "#/components/schemas/VendorBankConfirmationDto"
           },
           "expected": {
             "$ref": "#/components/schemas/VendorExpectedDto"
@@ -42244,6 +42259,22 @@
           "meta"
         ]
       },
+      "VendorBankConfirmationResponseDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string"
+          },
+          "confirmedOn": {
+            "type": "string",
+            "description": "Day of the phone call, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "contactName",
+          "confirmedOn"
+        ]
+      },
       "VendorBankChangeResponseDto": {
         "type": "object",
         "properties": {
@@ -42271,6 +42302,15 @@
           "occurredAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "confirmation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorBankConfirmationResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -42278,7 +42318,8 @@
           "oldValue",
           "newValue",
           "actorEmail",
-          "occurredAt"
+          "occurredAt",
+          "confirmation"
         ]
       },
       "CreateInvoiceItemDto": {

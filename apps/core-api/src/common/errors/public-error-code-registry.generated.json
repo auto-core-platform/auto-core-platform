@@ -5225,6 +5225,10 @@
         "existingVendorName"
       ]
     },
+    "VENDOR_BANK_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []

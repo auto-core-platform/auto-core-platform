@@ -291,6 +291,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       await p.invoice.deleteMany();
     },
   },
+  {
+    table: 'vendor_bank_confirmations',
+    clean: (p) => p.vendorBankConfirmation.deleteMany(),
+  },
   { table: 'vendor_articles', clean: (p) => p.vendorArticle.deleteMany() },
   {
     table: 'catalog_price_histories',

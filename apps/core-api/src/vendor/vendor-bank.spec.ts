@@ -90,6 +90,7 @@ describe('toVendorBankChanges', () => {
         newValue: 'AT61************3201',
         actorEmail: 'buchhaltung@example.test',
         occurredAt: occurred,
+        confirmation: null,
       },
     ]);
   });

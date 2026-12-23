@@ -432,6 +432,11 @@ export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
 }
 
+/** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */
+export function canManageVendorBank(access: Parameters<typeof canUpdateVendor>[0]) {
+  return can(access, 'vendor.bank.manage')
+}
+
 /** Mirrors backend `vendor.delete`. */
 export function canDeleteVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.delete')
