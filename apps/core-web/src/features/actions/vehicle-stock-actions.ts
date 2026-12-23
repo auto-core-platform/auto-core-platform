@@ -70,6 +70,8 @@ export type VehicleSaleActionRecord = {
   confirmSummary?: string
   /** The buyer is blocked for invoicing (AUT-3573). */
   buyerBlocked?: boolean
+  /** The car is out on a loaner booking (AUT-3982). */
+  vehicleOnLoan?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -373,7 +375,8 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     icon: CheckCircle2,
     isAllowed: canOpenVehicleStock,
     isEnabled: (record) =>
-      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving && !record.buyerBlocked,
+      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving && !record.buyerBlocked &&
+      !record.vehicleOnLoan,
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),

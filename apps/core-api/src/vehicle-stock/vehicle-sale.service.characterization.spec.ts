@@ -60,6 +60,7 @@ describe('VehicleSaleService characterization', () => {
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopOrder: { count: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn() },

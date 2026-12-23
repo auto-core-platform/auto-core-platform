@@ -94,6 +94,14 @@ export function VehicleSaleTitle({
   )
 }
 
+function finalizeBlockedReason(
+  t: ReturnType<typeof useTranslation<'vehicleStock'>>['t'],
+  { isDraft, vehicleOnLoan, buyerBlocked }: { isDraft: boolean; vehicleOnLoan: boolean; buyerBlocked: boolean },
+): string | null {
+  if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
+  return buyerBlocked ? t('sale.buyerBlockedFinalize') : null
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -104,10 +112,12 @@ export function VehicleSaleActions({
   isDownloading,
   confirmSummary,
   buyerBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
   buyerBlocked: boolean
+  vehicleOnLoan: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -133,8 +143,9 @@ export function VehicleSaleActions({
       isSaving: saveStatus === 'saving',
       confirmSummary,
       buyerBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [buyerBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
@@ -146,7 +157,7 @@ export function VehicleSaleActions({
     error: t('sale.saveStatus.error'),
   }
   const blockedReasonId = useId()
-  const blockedReason = buyerBlocked ? t('sale.buyerBlockedFinalize') : null
+  const blockedReason = finalizeBlockedReason(t, { isDraft, vehicleOnLoan, buyerBlocked })
   return (
     <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (

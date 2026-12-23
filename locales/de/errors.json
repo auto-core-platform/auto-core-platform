@@ -1174,6 +1174,7 @@
     "VEHICLE_PURCHASE_YEAR_INVALID": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
     "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Neu- und Vorführwagen können noch nicht verkauft werden. Verkauft werden nur Gebrauchtfahrzeuge (Differenzbesteuerung).",
+    "VEHICLE_SALE_ON_LOAN": "Der Wagen ist an {{customerName}} verliehen (Rückgabe {{returnDate}}). Erst zurücknehmen, dann verkaufen.",
     "VEHICLE_SALE_PRICE_INVALID": "Verkaufspreis muss eine Zahl sein.",
     "VEHICLE_SALE_PRICE_REQUIRED": "Verkaufspreis fehlt.",
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",

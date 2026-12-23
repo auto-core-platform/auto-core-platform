@@ -1110,6 +1110,7 @@ export class WorkshopCommandResolver {
         site_id: site.id,
         active: true,
         status: 'AVAILABLE',
+        vehicle: { is: { customer_id: null } },
       },
       orderBy: { display_name: 'asc' },
     });

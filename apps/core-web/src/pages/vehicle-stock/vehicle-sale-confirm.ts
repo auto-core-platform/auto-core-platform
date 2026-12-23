@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
-import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import type { VehicleLoanerBooking, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
-import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import { formatCurrency, formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { loanerCustomerName } from './sale-loan'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -16,6 +17,8 @@ export type VehicleSaleConfirmInput = {
   tradeIn: TradeInSummary | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
+  /** Open loaner reservations of the car: the confirmation warns, it does not block. */
+  loanerReservations?: readonly VehicleLoanerBooking[]
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -50,6 +53,14 @@ export function buildVehicleSaleConfirmSummary(
   for (const notice of input.openNotices ?? []) {
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
+  }
+  for (const booking of input.loanerReservations ?? []) {
+    lines.push(
+      t('sale.confirm.loanerReservation', {
+        name: loanerCustomerName(booking),
+        from: formatDateTime(booking.planned_from),
+      }),
+    )
   }
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')

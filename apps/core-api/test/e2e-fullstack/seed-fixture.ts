@@ -452,7 +452,6 @@ async function seedBaseTenantData(
   const loanerFleetVehicle = await tenantPrisma.vehicle.create({
     data: {
       tenant_id: tenant.tenantId,
-      customer_id: commandCustomer.id,
       make: 'Seat',
       model: 'Ibiza',
       year: 2022,

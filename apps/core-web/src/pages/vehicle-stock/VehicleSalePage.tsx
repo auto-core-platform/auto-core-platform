@@ -27,6 +27,7 @@ import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
+import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
@@ -79,10 +80,12 @@ function useVehicleSaleRegistryActions({
   saveStatus,
   confirmSummary,
   buyerBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
   buyerBlocked: boolean
+  vehicleOnLoan: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -114,8 +117,9 @@ function useVehicleSaleRegistryActions({
       invoiceId,
       confirmSummary,
       buyerBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -158,6 +162,7 @@ export default function VehicleSalePage() {
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
+  const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
   const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
@@ -175,6 +180,7 @@ export default function VehicleSalePage() {
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
         openNotices,
+        loanerReservations: selectSaleLoan(vehicle).reservations,
       }),
     [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
   )
@@ -192,6 +198,7 @@ export default function VehicleSalePage() {
     saveStatus: draft.saveStatus,
     confirmSummary,
     buyerBlocked: form.buyerBlock.blocked,
+    vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
   })
@@ -214,6 +221,7 @@ export default function VehicleSalePage() {
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
           buyerBlocked={form.buyerBlock.blocked}
+          vehicleOnLoan={loan.onLoan !== null}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
@@ -221,6 +229,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleUnsupportedNotice vehicle={vehicle} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
+      <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
