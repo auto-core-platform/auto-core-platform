@@ -85,6 +85,13 @@ describe('Settlement VAT rates (e2e)', () => {
       ...body,
     });
 
+  function expectPaidExternally(res: request.Response, amount: string) {
+    expect(res.body.invoiceStatus).toBe('PAID');
+    expect(res.body.payment).toEqual(
+      expect.objectContaining({ status: 'SETTLED_EXTERNAL', amount }),
+    );
+  }
+
   const read = async (invoiceId: string) =>
     (
       await authorized(
@@ -167,16 +174,30 @@ describe('Settlement VAT rates (e2e)', () => {
       expect((await read(invoice.id)).fiscalisationBlocker).toBeNull();
       const res = await pay(invoice.id).expect(201);
 
-      expect(res.body.invoiceStatus).toBe('PAID');
-      expect(res.body.payment).toEqual(
-        expect.objectContaining({ status: 'SETTLED_EXTERNAL', amount: gross }),
-      );
+      expectPaidExternally(res, gross);
     },
   );
 
+  it('WHEN a German company issues a workshop invoice at the 20% fallback rate THEN the external register payment is recorded', async () => {
+    await useEntity('DE', RksvMode.REQUIRED_EXTERNAL_KASSE);
+    await suite.tenantPrisma.legalEntity.updateMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      data: { tax_number: '27/010/12345' },
+    });
+    const invoice = await suite.createInvoice();
+    const lines = await suite.tenantPrisma.invoiceItem.findMany({
+      where: { tenant_id: suite.tenant.tenantId, invoice_id: invoice.id },
+    });
+    expect(lines.map((line) => Number(line.tax_rate))).toEqual([20]);
+
+    const res = await pay(invoice.id).expect(201);
+
+    expectPaidExternally(res, '120.00');
+  });
+
   it('WHEN a rate is not allowed in the entity country THEN the payment is refused and nothing is written', async () => {
     await useEntity('AT', RksvMode.REQUIRED_EXTERNAL_KASSE);
-    const invoice = await createInvoice([20]);
+    const invoice = await createInvoice([13]);
     await useEntity('DE', RksvMode.REQUIRED_EXTERNAL_KASSE);
 
     const res = await pay(invoice.id).expect(422);

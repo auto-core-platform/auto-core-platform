@@ -204,6 +204,7 @@ describe('settlement VAT rates (AUT-4344)', () => {
     ['DE', ['19.00']],
     ['DE', ['7.00']],
     ['DE', ['19.00', '7.00', '0.00']],
+    ['DE', ['20.00']],
     ['AT', ['20.00']],
     ['AT', ['10.00']],
     ['AT', ['13.00']],
@@ -217,7 +218,7 @@ describe('settlement VAT rates (AUT-4344)', () => {
   });
 
   it.each<['AT' | 'DE', string[]]>([
-    ['DE', ['20.00']],
+    ['DE', ['10.00']],
     ['AT', ['19.00']],
     ['AT', ['20.00', '7.00']],
   ])('external register, %s: refuses %j', (country, rates) => {

@@ -20,6 +20,12 @@ import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 /** The only rate ACP's own fiscalisation (fiskaly SIGN AT) signs today. */
 const ACP_VAT_RATE = 20;
 
+/**
+ * Workshop drafts fall back to 20% whatever the entity's country, so issued
+ * invoices of German companies carry it and must stay payable (AUT-4344).
+ */
+const FALLBACK_VAT_RATE = 20;
+
 export type SettlementFiscalEntity = Pick<
   LegalEntity,
   'rksv_mode' | 'country_iso'
@@ -78,7 +84,7 @@ function hasOtherRate(
   return snapshot.items.some((line) => !rates.includes(Number(line.tax_rate)));
 }
 
-/** An external register takes every rate of the entity's country (AUT-4344). */
+/** An external register takes the entity's country rates and the fallback (AUT-4344). */
 function assertSupportedVat(
   snapshot: InvoiceSnapshotV2,
   entity: SettlementFiscalEntity,
@@ -86,7 +92,10 @@ function assertSupportedVat(
   const unsupported =
     entity.rksv_mode === RksvMode.REQUIRED_ACP_RKSV
       ? fiscalisationBlocker(snapshot, entity) !== null
-      : hasOtherRate(snapshot, allowedInvoiceTaxRates(entity.country_iso));
+      : hasOtherRate(snapshot, [
+          ...allowedInvoiceTaxRates(entity.country_iso),
+          FALLBACK_VAT_RATE,
+        ]);
   if (unsupported) {
     throw new UnprocessableEntityException({
       code: SETTLEMENT_ERROR_CODES.VAT_CONTAINER_UNSUPPORTED,
