@@ -248,6 +248,40 @@ describe('part-import.logic', () => {
     });
   });
 
+  it.each([
+    ['5.50', ImportRowAction.SKIP],
+    ['6.00', ImportRowAction.UPDATE],
+  ])(
+    'treats a stored "Stk" as the file\'s "pcs" (cost %s, AUT-3481)',
+    (cost, action) => {
+      const context = emptyPartContext();
+      context.mappingByExternalId.set('P-001', 'item-1');
+      context.itemById.set('item-1', {
+        id: 'item-1',
+        sku: '0451103316',
+        name: 'Ölfilter',
+        unit: 'Stk',
+        cost_price: 5.5,
+        retail_price: 12.9,
+        ean: null,
+        brand_id: 10,
+        revenue_group_id: 20,
+        source_system: 'incadea:pilot',
+        external_article_id: 'P-001',
+        superseded_by_id: null,
+        specs: null,
+      });
+      const [result] = planPartDryRunRows(
+        [makePartRecord({ ean: '', unit: 'Stk', cost_price: cost })],
+        IDENTITY_MAPPING,
+        'incadea:pilot',
+        { update_existing: true },
+        context,
+      );
+      expect(result?.action).toBe(action);
+    },
+  );
+
   it('rejects duplicate SKU in the same file without corrupting valid rows', () => {
     const context = emptyPartContext();
     const results = planPartDryRunRows(
@@ -431,9 +465,15 @@ describe('part-import.logic', () => {
   it.each([
     ['retail_price', '12.345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
     ['cost_price', '12.345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
+    ['retail_price', '12,345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    ['cost_price', '12,345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
     ['retail_price', '10000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
     ['cost_price', '10000000.00', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
-    ['retail_price', '1000000000000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    [
+      'retail_price',
+      '1000000000000000',
+      IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE,
+    ],
   ] as const)(
     'AUT-2495: %s %s is rejected in the row issues, never rounded',
     (field, value, code) => {
@@ -461,4 +501,74 @@ describe('part-import.logic', () => {
       expect(result.row?.retail_price).toBe(Number(value));
     },
   );
+
+  describe('AUT-3488: price warnings', () => {
+    const plan = (
+      overrides: Partial<Record<string, string>>,
+      context: PartMatchContext = emptyPartContext(),
+      options = {},
+    ) =>
+      planPartDryRunRows(
+        [makePartRecord({ ean: '', ...overrides })],
+        IDENTITY_MAPPING,
+        'incadea:pilot',
+        options,
+        context,
+      )[0];
+
+    const storedContext = (cost: number, retail: number): PartMatchContext => {
+      const context = emptyPartContext();
+      context.mappingByExternalId.set('P-001', 'item-1');
+      context.itemById.set('item-1', {
+        id: 'item-1',
+        sku: '0451103316',
+        name: 'Ölfilter',
+        unit: 'pcs',
+        cost_price: cost,
+        retail_price: retail,
+        ean: null,
+        brand_id: 10,
+        revenue_group_id: 20,
+        source_system: 'incadea:pilot',
+        external_article_id: 'P-001',
+        superseded_by_id: null,
+        specs: null,
+      });
+      return context;
+    };
+
+    it.each([
+      ['below cost', '10.00', IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+      ['equal to cost', '12.50', IMPORT_ERROR_CODES.PRICE_NO_MARKUP],
+    ])('warns when a new part is priced %s', (_label, retail, code) => {
+      const result = plan({ cost_price: '12.50', retail_price: retail });
+      expect(result?.warnings.map((warning) => warning.code)).toContain(code);
+    });
+
+    it('flags an update that lowers the sales price below cost', () => {
+      const result = plan(
+        { cost_price: '12.50', retail_price: '10.00' },
+        storedContext(12.5, 20),
+        { update_existing: true },
+      );
+      expect(result?.action).toBe(ImportRowAction.UPDATE);
+      expect(result?.normalized).toMatchObject({ price_check: 'BELOW_COST' });
+    });
+
+    it.each([
+      ['leaves the prices alone', { name: 'Neu', retail_price: '10.00' }, {}],
+      [
+        'keeps the filled prices (fill_empty_only)',
+        { retail_price: '1.00' },
+        { fill_empty_only: true },
+      ],
+    ])('asks nothing for an update that %s', (_label, overrides, extra) => {
+      const result = plan(
+        { cost_price: '12.50', ...overrides },
+        storedContext(12.5, 10),
+        { update_existing: true, ...extra },
+      );
+      expect(result?.normalized?.price_check ?? null).toBeNull();
+    });
+  });
 });

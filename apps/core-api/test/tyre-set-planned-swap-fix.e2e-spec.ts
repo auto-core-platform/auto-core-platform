@@ -5,12 +5,12 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
-  createTenantAwarePrisma,
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
+import { createTyreSetOwner } from './tyre-set-owner-fixture.js';
 
 const MIGRATION_PATH = resolve(
   process.cwd(),
@@ -79,14 +79,7 @@ describe('AUT-4157 tyre set planned swap data migration (e2e)', () => {
     const tenant = await createTestTenant(basePrisma, slug);
     tenants.push(tenant);
     const { tenantId } = tenant;
-    const db = createTenantAwarePrisma(basePrisma, tenantId);
-    const site = await db.site.findFirstOrThrow({
-      where: { tenant_id: tenantId, code: 'MAIN' },
-    });
-    const customer = await db.customer.create({
-      data: { tenant_id: tenantId, first_name: 'Customer', last_name: 'Swap', type: 'PRIVATE' },
-    });
-    return { tenantId, db, siteId: site.id, customerId: customer.id };
+    return { tenantId, ...(await createTyreSetOwner(basePrisma, tenantId, 'Swap')) };
   }
 
   /** Creates the set and returns a reader for its current planned swap date. */

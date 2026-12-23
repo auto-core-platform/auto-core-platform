@@ -32,7 +32,7 @@ async function openConsent(page: Page, viewport: (typeof VIEWPORTS)[number], ema
   await mockNoLegacyDocuments(page)
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
   await page.setViewportSize(viewport)
-  const detail = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Maria', last_name: 'Huber', email }), communication_controller_legal_entity_ids: [LE_ID] }
+  const detail = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Maria', last_name: 'Huber', email }), phone: null, communication_controller_legal_entity_ids: [LE_ID] }
   await route('/api/me/sites', (r) => r.fulfill(json([{ id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: LE_ID, legalEntityName: 'Demo GmbH' }])))
   await route(/\/api\/tyre-sets\/by-customer\/.*/, (r) => r.fulfill(json([])))
   await route(`/api/customers/${CUSTOMER_ID}`, (r) => r.fulfill(json(detail)))
@@ -67,16 +67,16 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 test.describe('Kunde → Einwilligungen ohne E-Mail (AUT-2816)', () => {
   for (const viewport of VIEWPORTS) {
     test.describe(`${viewport.width}px`, () => {
-      test('WHEN the customer has no email THEN grant is disabled with the reason underneath and the link jumps to the email field', async ({ page }, testInfo) => {
+      test('WHEN the customer has no email THEN (without phone too) grant is disabled with the reason underneath and the link jumps to the contact card', async ({ page }, testInfo) => {
         const errors = await openConsent(page, viewport, null, false)
         const grant = page.getByRole('button', { name: 'Marketing-Einwilligung erfassen' })
         await expect(grant).toBeDisabled()
-        await expect(grant).toHaveAccessibleDescription(C.noEmail)
-        await expect(page.getByTestId('disabled-reason')).toHaveText(C.noEmail)
+        await expect(grant).toHaveAccessibleDescription(C.noContact)
+        await expect(page.getByTestId('disabled-reason')).toHaveText(C.noContact)
         await expect(page.getByRole('button', { name: 'Marketing widerrufen' })).toBeEnabled()
         await grant.scrollIntoViewIfNeeded()
         await shot(page, testInfo, `consent-no-email-grant-disabled-de-${viewport.width}`)
-        await page.getByRole('button', { name: C.goToEmail }).click()
+        await page.getByRole('button', { name: C.goToContact }).click()
         await expect(page.locator('#customer-email-field')).toBeInViewport()
         expect(errors.current).toEqual([])
         await shot(page, testInfo, `consent-no-email-email-field-jump-de-${viewport.width}`)

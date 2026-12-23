@@ -7,8 +7,16 @@ import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** The invoice the checkout works on: the order's, or the draft just created before the order refetch links it. */
-export function useCheckoutInvoiceLink(order: { id: string; invoice?: { id: string } | null } | undefined) {
+export function useCheckoutInvoiceLink(
+  order: { id: string; invoice?: { id: string } | null; billing_round?: number } | undefined,
+) {
   const [checkoutInvoiceIdOverride, setCheckoutInvoiceIdOverride] = useState<string | null>(null)
+  // AUT-4049: a new billing round (full credit, supplementary billing) forgets the earlier draft.
+  const [seenRound, setSeenRound] = useState(order?.billing_round)
+  if (seenRound !== order?.billing_round) {
+    setSeenRound(order?.billing_round)
+    setCheckoutInvoiceIdOverride(null)
+  }
   const activeInvoiceId = order?.invoice?.id ?? checkoutInvoiceIdOverride
   const maintenance = useDraftInvoiceMaintenance(activeInvoiceId, order, setCheckoutInvoiceIdOverride)
   return { activeInvoiceId, setCheckoutInvoiceIdOverride, ...maintenance }
