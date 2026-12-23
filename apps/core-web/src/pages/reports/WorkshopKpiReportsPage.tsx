@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -24,7 +24,7 @@ import { ThroughputCard } from './workshop-kpi-throughput-card'
 import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
-import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
+import { KpiCompareRangeNote, useKpiComparison, type KpiCompareMode } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
 import { KpiTargetsProvider, ReportTargetMissingHint } from './workshop-kpi-targets'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -170,12 +170,10 @@ function serializeKpiExport(report: WorkshopKpiReport, metric: KpiMatrixMetric, 
 function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
-  const { siteId, from, to, groupBy: urlGroupBy, update } = useWorkshopKpiUrlState()
+  const { siteId, from, to, groupBy: urlGroupBy, compare, period, metric: matrixMetric, update } = useWorkshopKpiUrlState()
   // Per-employee grouping needs report.workshop_kpi.mechanic.read; without it a mechanic link falls back to months.
   const canGroupByMechanic = can(useAccess(), 'report.workshop_kpi.mechanic.read')
   const groupBy: KpiGroupBy = urlGroupBy === 'mechanic' && !canGroupByMechanic ? 'month' : urlGroupBy
-  const [period, setPeriod] = useState<KpiPeriodMode>('range')
-  const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
   const knownSites = sites.data ?? []
   // A site from the URL that is not accessible (any more) falls back to the active or first site.
   const urlSiteId = knownSites.some((site) => site.id === siteId) ? siteId : ''
@@ -184,7 +182,10 @@ function useKpiFilterState() {
   const setFrom = (value: string) => update('from', value)
   const setTo = (value: string) => update('to', value)
   const setGroupBy = (value: KpiGroupBy) => update('groupBy', value)
-  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+  const setCompare = (value: KpiCompareMode) => update('compare', value)
+  const setPeriod = (value: KpiPeriodMode) => update('period', value)
+  const setMatrixMetric = (value: KpiMatrixMetric) => update('metric', value)
+  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, compare, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setCompare, setPeriod, setMatrixMetric }
 }
 
 /** File name carries the report info (site, range) that is no longer a data row in the CSV. */
@@ -245,10 +246,10 @@ export default function WorkshopKpiReportsPage() {
   }, [])
 
   const state = useKpiFilterState()
-  const { siteId: selectedSiteId, from, to, groupBy, period, matrixMetric } = state
+  const { siteId: selectedSiteId, from, to, groupBy, compare, period, matrixMetric } = state
   const sites = state.sites
   const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period), true, { mechanicDetail: state.canGroupByMechanic })
-  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy }, state.canGroupByMechanic)
+  const { range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy }, compare, state.canGroupByMechanic)
   const missingValue = t('common:placeholders.missing')
   const siteCode = sites.find((site) => site.id === selectedSiteId)?.code ?? ''
   const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
@@ -277,7 +278,7 @@ export default function WorkshopKpiReportsPage() {
         onToChange={state.setTo}
         onGroupByChange={state.setGroupBy}
         onPeriodChange={state.setPeriod}
-        onCompareChange={setCompare}
+        onCompareChange={state.setCompare}
       />
       {report.isError && (
         <DashboardCardError
