@@ -4322,6 +4322,28 @@
         ]
       }
     },
+    "/api/me/site-setup": {
+      "get": {
+        "operationId": "MeSiteController_getSiteSetup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeSiteSetupDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Setup state and contact for a member without a site (AUT-3224)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/active-site": {
       "patch": {
         "description": "Validates tenant, site activity, active TenantMember and active SiteMembership before switching. Emits site:context_updated on user_{firebaseUid}.",
@@ -12235,6 +12257,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/intake-changes": {
+      "get": {
+        "operationId": "WorkshopController_intakeChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderIntakeChangesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "History of callback number, approval limit, odometer and fuel level changes",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/notes/undo": {
       "post": {
         "operationId": "WorkshopController_undoOrderNotes",
@@ -15960,6 +16013,36 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/damages": {
+      "get": {
+        "operationId": "LoanerBookingsController_damages",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingDamagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/cancel": {
       "post": {
         "operationId": "LoanerBookingsController_cancel",
@@ -16323,6 +16406,76 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/reversal": {
+      "get": {
+        "operationId": "VehiclePurchaseController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/reverse": {
+      "post": {
+        "operationId": "VehiclePurchaseController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseVehiclePurchaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -40086,6 +40239,31 @@
           "legalEntityId"
         ]
       },
+      "MeSiteSetupDto": {
+        "type": "object",
+        "properties": {
+          "hasSite": {
+            "type": "boolean",
+            "description": "The tenant has at least one active site."
+          },
+          "hasLegalEntity": {
+            "type": "boolean",
+            "description": "The tenant has at least one active legal entity."
+          },
+          "contacts": {
+            "description": "Names of the tenant owners, else admins (at most two).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hasSite",
+          "hasLegalEntity",
+          "contacts"
+        ]
+      },
       "SetActiveSiteDto": {
         "type": "object",
         "properties": {
@@ -54021,6 +54199,74 @@
           "orderNumber"
         ]
       },
+      "WorkshopOrderIntakeChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "callbackPhone",
+              "approvalLimitCents",
+              "odometer",
+              "fuelLevel"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "WorkshopOrderIntakeChangeEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "actorName",
+          "changes"
+        ]
+      },
+      "WorkshopOrderIntakeChangesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderIntakeChangeEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -54043,6 +54289,29 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (ISO 8601); null clears it."
+          },
+          "callbackPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40,
+            "description": "Callback number for this order; null or blank clears it."
+          },
+          "approvalLimitCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Extra work up to this amount (cents) needs no callback; null clears it."
+          },
+          "odometer": {
+            "type": "number",
+            "description": "Odometer in km; cannot be cleared."
+          },
+          "fuelLevel": {
+            "type": "number",
+            "description": "Fuel level in percent; cannot be cleared."
+          },
+          "confirmLowerOdometer": {
+            "type": "boolean",
+            "description": "Saves an odometer below the last known reading."
           },
           "bayId": {
             "type": "string",
@@ -59164,6 +59433,28 @@
           "data"
         ]
       },
+      "LoanerBookingDamagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "atHandover": {
+            "description": "Damages known when the loan started.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          },
+          "newAtReturn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "atHandover",
+          "newAtReturn"
+        ]
+      },
       "CreateLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -59560,6 +59851,56 @@
             "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
           }
         }
+      },
+      "VehiclePurchaseReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED",
+              "VEHICLE_PURCHASE_REVERSAL_TRADE_IN",
+              "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
+              "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
+              "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "FISCAL_PERIOD_LOCKED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "purchaseId",
+          "status",
+          "eligible",
+          "blockedCode"
+        ]
+      },
+      "ReverseVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the purchase is cancelled."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "CreateVehicleSaleDto": {
         "type": "object",
@@ -60637,6 +60978,16 @@
           "reserved_for_customer_id": {
             "type": "object",
             "nullable": true
+          },
+          "expected_reserved_for_customer_id": {
+            "type": "object",
+            "nullable": true,
+            "description": "Customer of the reservation the client saw; null or omitted = it saw none. A reservation write that no longer matches is refused with 409 VEHICLE_RESERVATION_CHANGED."
+          },
+          "expected_reserved_at": {
+            "type": "object",
+            "nullable": true,
+            "description": "`reserved_at` of the reservation the client saw; detects a newer reservation for the same customer."
           },
           "reserved_until": {
             "type": "object",
@@ -73615,6 +73966,21 @@
           "error"
         ]
       },
+      "ImportWrittenCountsDto": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "type": "number"
+          },
+          "update": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "create",
+          "update"
+        ]
+      },
       "ImportJobProgressDto": {
         "type": "object",
         "properties": {
@@ -73686,6 +74052,20 @@
           },
           "totals": {
             "$ref": "#/components/schemas/ImportJobTotalsDto"
+          },
+          "written": {
+            "nullable": true,
+            "description": "Rows written by an apply that failed; null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportWrittenCountsDto"
+              }
+            ]
+          },
+          "undoable": {
+            "type": "boolean",
+            "description": "Only on a failed job: whether its written rows can be undone."
           },
           "progress": {
             "nullable": true,

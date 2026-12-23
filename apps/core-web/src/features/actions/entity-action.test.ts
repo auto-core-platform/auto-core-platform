@@ -1,5 +1,6 @@
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
+import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
@@ -138,6 +139,7 @@ import {
   createAgentProposalDecisionActions,
   createCompleteCheckInAction,
   createRetryCheckInCreateAction,
+  createConfirmCheckInOdometerAction,
   createRetryCheckInUploadsAction,
   createDashboardWidgetRemoveAction,
   createPurchaseBillFormActions,
@@ -288,6 +290,7 @@ describe('entity action registry helpers', () => {
       createCompleteCheckInAction(passthroughT as TFunction<'workshop'>),
       createRetryCheckInCreateAction(passthroughT as TFunction<'workshop'>),
       createRetryCheckInUploadsAction(passthroughT as TFunction<'workshop'>),
+      createConfirmCheckInOdometerAction(passthroughT as TFunction<'workshop'>),
       ...Object.values(createPurchaseBillFormActions(passthroughT as TFunction<'finance'>)),
       createPurchaseBillRemoveLineAction(passthroughT as TFunction<'finance'>),
       createSalesOrderFinishAction(passthroughT as TFunction<'sales'>),
@@ -384,6 +387,7 @@ describe('entity action registry helpers', () => {
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
       ...createLoanerFeeActions(passthroughT as TFunction<'workshop'>),
+      createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

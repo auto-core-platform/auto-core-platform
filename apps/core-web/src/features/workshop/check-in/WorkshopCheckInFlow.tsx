@@ -303,6 +303,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const createStartedRef = useRef(false)
   const [conflictOpen, setConflictOpen] = useState(false)
   const [nextAttempted, setNextAttempted] = useState(false)
+  const [odometerPending, setOdometerPending] = useState(false)
   const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
   const localDraftRef = useRef<CheckInDraftSnapshot | null>(null)
   const latestDraftRef = useRef<CheckInDraftSnapshot | null>(null)
@@ -643,7 +644,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
-  const { missingFields, nextBlockedByChecklist, reason } = checkInCompletionGate({
+  const { missingFields, nextBlocked, reason } = checkInCompletionGate({
     draft,
     requiredChecksOpen,
     acknowledged,
@@ -651,10 +652,11 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     hasSignature: hasSignatureInkOrMedia(padHasInk, signatureMediaId),
     step,
     readOnly,
+    odometerPending,
   })
 
   const handleNext = () =>
-    attemptNext(nextBlockedByChecklist, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
+    attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
   const handleComplete = async () => {
     const trimmedName = signedByName.trim()
@@ -720,6 +722,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         actions={
           <div className="flex items-center gap-1">
             <CheckInSaveIndicator
+              held={odometerPending}
               status={saveStatus}
               offlineStatus={offline.localSaveStatus}
             />
@@ -756,7 +759,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             variant={step === id ? 'default' : 'outline'}
             className="min-h-11"
             aria-current={step === id ? 'step' : undefined}
-            disabled={nextBlockedByChecklist && id !== 'vehicle'}
+            disabled={nextBlocked && id !== 'vehicle'}
             onClick={() => void goToStep(id)}
           >
             {t(`checkIn.steps.${id}.nav`)}
@@ -770,10 +773,12 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       {step === 'vehicle' && (
         <CheckInVehicleStep
           orderId={orderId}
+          vehicleId={orderQuery.data.vehicle_id}
           draft={draft}
           readOnly={readOnly}
           showChecklistErrors={nextAttempted}
           onPatch={patchDraft}
+          onOdometerPendingChange={setOdometerPending}
           onPatchCondition={patchCondition}
         />
       )}
@@ -874,7 +879,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                 type="button"
                 className="min-h-11 aria-disabled:opacity-50"
                 data-testid="check-in-next"
-                aria-disabled={nextBlockedByChecklist || undefined}
+                aria-disabled={nextBlocked || undefined}
                 aria-describedby={reason ? 'check-in-footer-reason' : undefined}
                 onClick={handleNext}
               >

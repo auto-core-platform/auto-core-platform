@@ -132,6 +132,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.intakeChanges': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.updateOrder': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -666,6 +671,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerBookingsController.getOne': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerBookingsController.damages': op(
     'loaner.booking.read',
     EVERY_ROLE_EXCEPT_TECH,
     'site',
