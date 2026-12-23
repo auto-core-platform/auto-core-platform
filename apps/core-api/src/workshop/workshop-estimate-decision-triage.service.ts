@@ -145,6 +145,9 @@ export class WorkshopEstimateDecisionTriageService {
       const waitingCustomerCount =
         waitingCustomerCountByOrder.get(orderId) ?? 0;
       const reason = triageReasonFromPayload(payload, waitingCustomerCount);
+      if (isApprovalInWork(reason, orderState, waitingCustomerCount)) {
+        continue;
+      }
       items.push({
         kind: 'CUSTOMER_DECISION',
         entity_id: row.id,
@@ -158,6 +161,19 @@ export class WorkshopEstimateDecisionTriageService {
     }
     return items;
   }
+}
+
+/** Approved and already being worked on: nothing is left for the advisor. */
+function isApprovalInWork(
+  reason: string,
+  orderState: WorkshopOrderStatus | undefined,
+  waitingCustomerCount: number,
+): boolean {
+  return (
+    reason === 'CUSTOMER_ESTIMATE_APPROVED' &&
+    orderState === WorkshopOrderStatus.IN_PROGRESS &&
+    waitingCustomerCount === 0
+  );
 }
 
 function readPayload(

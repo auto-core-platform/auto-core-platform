@@ -40,6 +40,22 @@ export class WorkshopOrderStatusScheduleFilterDto {
   scheduledBefore?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  pickupFrom?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  pickupBefore?: string;
+
+  @ApiPropertyOptional({
     description: `Comma-separated KVA states (${WORKSHOP_ORDER_ESTIMATE_STATES.join(', ')}): only orders whose newest estimate version is in one of them.`,
   })
   @IsOptional()

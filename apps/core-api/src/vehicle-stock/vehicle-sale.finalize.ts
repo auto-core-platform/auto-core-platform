@@ -1,5 +1,9 @@
 import type { RevenueGroupRef } from '../finance/default-revenue-groups.helpers.js';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   InvoiceStatus,
   InvoiceTaxMode,
@@ -11,7 +15,11 @@ import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
-import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
+import {
+  costBasisOfCurrentCycle,
+  marginVatGross,
+  taxPurchasePrice,
+} from './vehicle-cost.js';
 import {
   SALE_STATE_CHANGED_MESSAGE,
   assertFinalizableTradeIn,
@@ -21,7 +29,8 @@ import {
   tradeInLineDescription,
 } from './vehicle-trade-in.js';
 
-export const DEFAULT_VAT_RATE = new Prisma.Decimal(20);
+export const PURCHASE_PRICE_MISSING_CODE =
+  'VEHICLE_SALE_PURCHASE_PRICE_MISSING';
 
 export type FinalizeSale = Prisma.VehicleSaleGetPayload<{
   include: { vehicle: true; customer: true };
@@ -78,7 +87,10 @@ export async function findLockedDraftForFinalize(
   return lockedSale;
 }
 
-/** The vehicle's ledger rows; `buildFinalizeFigures` picks those of the current stock cycle. */
+/**
+ * All ledger rows of the vehicle. The cost basis counts the current stock cycle only; the purchase price
+ * of a cycle started by an old take-back is read from the earlier one.
+ */
 export function findFinalizeLedgerEntries(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -141,24 +153,35 @@ export async function assignInvoiceNumber(
   return invoiceNumber;
 }
 
-/** Margin figures for the sale: the cost basis, the margin VAT, the net amount and the snapshot. */
+/** Margin figures for the sale: purchase price, cost basis, margin VAT, net amount and snapshot. */
 export function buildFinalizeFigures(
   sale: FinalizeSale,
   entries: LedgerEntries,
+  taxRate: Prisma.Decimal,
 ) {
+  const purchasePrice = taxPurchasePrice(entries);
+  if (purchasePrice === null) {
+    throw new UnprocessableEntityException({
+      code: PURCHASE_PRICE_MISSING_CODE,
+      message: 'No purchase price is recorded for this vehicle.',
+    });
+  }
   const basis = costBasisOfCurrentCycle(entries);
-  const vat = marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
+  const vat = marginVatGross(sale.sale_price, purchasePrice, taxRate);
   return {
     basis,
+    purchasePrice,
+    taxRate,
     vat,
     net: sale.sale_price.sub(vat),
     description:
       `${sale.vehicle.year} ${sale.vehicle.make} ${sale.vehicle.model} VIN ${sale.vehicle.vin ?? ''}`.trim(),
     margin: {
       cost_basis: basis.toFixed(2),
+      purchase_price: purchasePrice.toFixed(2),
       margin_tax: vat.toFixed(2),
-      tax_rate: DEFAULT_VAT_RATE.toFixed(2),
-      calculation_profile: 'vehicle-margin-v1',
+      tax_rate: taxRate.toFixed(2),
+      calculation_profile: 'vehicle-margin-v2',
     },
   };
 }
@@ -169,7 +192,12 @@ export function buildMarginInvoiceData(input: {
   ownership: { siteId: string; legalEntityId: string };
   invoiceDate: Date;
   dueDate: Date;
-  figures: { net: Prisma.Decimal; vat: Prisma.Decimal; description: string };
+  figures: {
+    net: Prisma.Decimal;
+    vat: Prisma.Decimal;
+    taxRate: Prisma.Decimal;
+    description: string;
+  };
   salePrice: Prisma.Decimal;
   amountDue: Prisma.Decimal;
   tradeIn: VehiclePurchase | null;
@@ -179,7 +207,7 @@ export function buildMarginInvoiceData(input: {
   const invoiceLines = buildMarginSaleInvoiceLines({
     vehicleDescription: input.figures.description,
     salePrice: input.salePrice,
-    taxRate: DEFAULT_VAT_RATE,
+    taxRate: input.figures.taxRate,
     revenueGroup: input.revenueGroup,
     tradeIn: input.tradeIn
       ? {

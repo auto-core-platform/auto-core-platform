@@ -6,6 +6,7 @@ import {
   type CreateVehiclePurchaseInput,
   type PatchVehiclePurchaseInput,
 } from '@/api/vehicle-stock'
+import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 import { getErrorMessage } from '@/lib/error-utils'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
@@ -143,8 +144,13 @@ export function usePurchaseAutosave(options: Options) {
     if (!isDraft || !payload || vinInStockId) return
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedSerialized.current || serialized === failedSerialized.current) return
-    timer.current = window.setTimeout(() => void saveLatest(), AUTO_SAVE_DEBOUNCE_MS)
-    return clearTimer
+    const cancel = scheduleWhenDatesValid(() => void saveLatest(), AUTO_SAVE_DEBOUNCE_MS, (next) => {
+      timer.current = next
+    })
+    return () => {
+      cancel()
+      clearTimer()
+    }
   }, [payload, isDraft, vinInStockId, purchaseId, lastSavedSerialized, saveLatest, clearTimer])
 
   const flush = useCallback(() => {

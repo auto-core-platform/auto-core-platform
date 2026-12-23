@@ -405,6 +405,44 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     await waitFor(() => expect(confirmCalls()).toHaveLength(1))
   })
 
+  it('AUT-2917: equally good top matches preselect nothing, Enter books nothing until one is picked', async () => {
+    const tied = ['RE-2026-0012', 'RE-2026-0021'].map((number, index) => ({
+      ...SUGGESTIONS_TX_1.data[1],
+      invoiceId: `inv-tie-${index}`,
+      invoiceNumber: number,
+      score: 25,
+    }))
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/bank-reconciliation/transactions?') || url === '/api/bank-reconciliation/transactions') {
+        return jsonResponse({ data: [{ ...TX_1, reference_text: 'Danke' }], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') return jsonResponse({ data: tied })
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+    const confirmBodies = () =>
+      mockFetchWithAuth.mock.calls
+        .filter(([url]) => String(url).includes('/confirm'))
+        .map(([, init]) => JSON.parse(String((init as RequestInit).body)))
+    const hint = deFinance.bankReconciliation.tiedSuggestions.replace('{{count}}', '2')
+
+    renderPage()
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAccessibleDescription(hint)
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(confirmBodies()).toHaveLength(0)
+
+    fireEvent.keyDown(document, { key: '2' })
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    expect(confirm).toBeEnabled()
+    fireEvent.keyDown(document, { key: 'Enter' })
+    await waitFor(() => expect(confirmBodies()).toMatchObject([{ invoiceId: 'inv-tie-1' }]))
+  })
+
   it('Anti-criterion: tenant switch session reset clears the transaction list and undo entry', async () => {
     const { queryClient } = renderPage()
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maxVehicleYear, vehicleYearMessage, vehicleYearProblem, yearFromFirstRegistration } from './vehicle-year'
+import { isVehicleYearRequired, optionalVehicleYearMessage, maxVehicleYear, vehicleYearMessage, vehicleYearProblem, yearFromFirstRegistration } from './vehicle-year'
 
 const now = new Date('2026-12-09T10:00:00Z')
 
@@ -31,5 +31,15 @@ describe('vehicleYearMessage', () => {
         expect(vehicleYearMessage('2020', messages, now)).toBe(true)
         expect(vehicleYearMessage('', messages, now)).toBe('required')
         expect(vehicleYearMessage('2099', messages, now)).toBe('range')
+    })
+
+    it('asks for a year only on a vehicle that already has one (AUT-2836)', () => {
+        const messages = { required: 'required', range: 'range' }
+        expect(isVehicleYearRequired(undefined)).toBe(false)
+        expect(isVehicleYearRequired({ year: 0 })).toBe(false)
+        expect(isVehicleYearRequired({ year: 2018 })).toBe(true)
+        expect(optionalVehicleYearMessage('', false, messages)).toBe(true)
+        expect(optionalVehicleYearMessage('', true, messages)).toBe('required')
+        expect(optionalVehicleYearMessage('1800', false, messages)).toBe('range')
     })
 })

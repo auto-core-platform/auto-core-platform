@@ -16,8 +16,10 @@ const RECEIPT: PrivacyReceipt = {
   noticeTextVersion: '2026-12-v1',
   language: 'de',
   suppliedAt: '2026-12-02T10:00:00.000Z',
+  source: 'SIGNATURE',
   deliveryChannel: 'TABLET',
   signatureRequestId: 'req-1',
+  recordedByName: null,
   fields: [
     { purpose: 'NEWSLETTER', channel: 'EMAIL', outcome: 'GRANTED' },
     { purpose: 'SERVICE_REMINDER', channel: 'EMAIL', outcome: 'NOT_APPLIED_NEWER_CHOICE' },
@@ -31,6 +33,7 @@ function state(overrides: Partial<PrivacyControllerState>): PrivacyControllerSta
     controllerName: 'Autohaus Nord GmbH',
     customerType: 'PRIVATE',
     currentVersion: null,
+    paperVersions: [],
     newVersionOpen: false,
     receipts: [],
     requests: [],

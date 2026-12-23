@@ -726,10 +726,10 @@ test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }));
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ customer_id: CUSTOMER_ID, controller_legal_entity_id: 'le-1', controller_legal_entity_name: 'Demo GmbH', revision: 1, processing_status: 'ACTIVE', preferences: [] }) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } }) }),
     );
 
     await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 812 });

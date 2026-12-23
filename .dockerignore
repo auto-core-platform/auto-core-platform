@@ -19,3 +19,4 @@ test_syntax.ts
 .vercel
 .tmp_*.txt
 *.log
+**/.typst
