@@ -1086,11 +1086,11 @@ describe('Workshop check-in (e2e)', () => {
     const created = await request(app.getHttpServer())
       .post(base)
       .set(auth)
-      .send({ id: '51500000-0000-4000-8000-000000003908' })
+      .send({ id: '51500000-0000-4000-8000-a00000003908' })
       .expect(201);
 
-    const keptPhotoId = '51500000-0000-4000-8000-000000003909';
-    const removedPhotoId = '51500000-0000-4000-8000-000000003910';
+    const keptPhotoId = '51500000-0000-4000-8000-a00000003909';
+    const removedPhotoId = '51500000-0000-4000-8000-a00000003910';
     const bytes = await readFile(gpsFixture);
     let revision: number = created.body.revision;
     for (const photoId of [keptPhotoId, removedPhotoId]) {
@@ -1106,14 +1106,14 @@ describe('Workshop check-in (e2e)', () => {
     }
 
     const bumper = {
-      id: '51500000-0000-4000-8000-000000003912',
+      id: '51500000-0000-4000-8000-a00000003912',
       zone_id: 'FRONT_BUMPER',
       type: 'SCRATCH',
       note: 'real damage',
       media_ids: [keptPhotoId, removedPhotoId],
     };
     const invented = {
-      id: '51500000-0000-4000-8000-000000003913',
+      id: '51500000-0000-4000-8000-a00000003913',
       zone_id: 'REAR_BUMPER',
       type: 'DENT',
       note: 'tapped by mistake',
@@ -1187,7 +1187,7 @@ describe('Workshop check-in (e2e)', () => {
       { ...bumper, media_ids: [keptPhotoId] },
     ]);
 
-    const signatureId = '51500000-0000-4000-8000-000000003911';
+    const signatureId = '51500000-0000-4000-8000-a00000003911';
     const signature = await sharp({
       create: {
         width: 120,
