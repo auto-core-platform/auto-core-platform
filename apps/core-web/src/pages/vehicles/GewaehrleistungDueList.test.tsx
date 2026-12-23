@@ -105,6 +105,7 @@ describe('GewaehrleistungDueList', () => {
       presumption_ends_on: null,
       customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
       vehicle: { id: `vehicle-${id}`, plate: `W-${id}`, make: 'Example', model: 'Car', year: 2020 },
+      stand: 'OPEN',
       follow_up: null,
       work_order: null,
     })
@@ -127,6 +128,7 @@ describe('GewaehrleistungDueList', () => {
         baseRow('a'),
         {
           ...baseRow('b'),
+          stand: 'IN_PROGRESS',
           follow_up: {
             id: 'fu-1',
             outcome: 'NO_ANSWER',
@@ -151,12 +153,42 @@ describe('GewaehrleistungDueList', () => {
       expect(link).toHaveAttribute('href', '/workshop/orders/wo-1')
     })
 
+    const entry = (outcome: string, status: string) => ({
+      id: `fu-${outcome}`,
+      outcome,
+      status,
+      note: null,
+      follow_up_on: null,
+      actor_name: null,
+      created_at: '2026-12-08T09:00:00.000Z',
+      is_current: true,
+    })
+
+    it('flags an agreed appointment that is not booked (AUT-3663)', () => {
+      mockRows([{ ...baseRow('a'), stand: 'IN_PROGRESS', follow_up: entry('APPOINTMENT_BOOKED', 'IN_PROGRESS') }])
+      renderList()
+      expect(screen.getByText(deVehicles.followUp.stand.IN_PROGRESS, { selector: 'span' })).toBeInTheDocument()
+      expect(screen.getByText(deVehicles.followUp.appointmentMissing)).toBeInTheDocument()
+    })
+
+    it('names a case closed by its appointment, and a declined one stays finished (AUT-3663)', () => {
+      mockRows([
+        { ...baseRow('a'), stand: 'DONE' },
+        { ...baseRow('b'), stand: 'DONE', follow_up: entry('DECLINED', 'DONE') },
+      ])
+      renderList()
+      expect(screen.getByText(deVehicles.followUp.stand.BOOKED, { selector: 'span' })).toBeInTheDocument()
+      expect(screen.getByText(deVehicles.followUp.stand.DONE, { selector: 'span' })).toBeInTheDocument()
+      expect(screen.queryByText(deVehicles.followUp.appointmentMissing)).not.toBeInTheDocument()
+    })
+
     it('WHEN the note or stand text of a phone card is tapped THEN the vehicle opens (AUT-2770)', () => {
       const width = window.innerWidth
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
       mockRows([
         {
           ...baseRow('a'),
+          stand: 'IN_PROGRESS',
           follow_up: {
             id: 'fu-1',
             outcome: 'NO_ANSWER',

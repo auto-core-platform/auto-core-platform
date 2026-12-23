@@ -1,10 +1,17 @@
 import { ImportRowAction, type Prisma } from '@prisma/client';
+import { priceLossTotals } from './import-totals.util.js';
 import type { ImportJobTotals } from './import.types.js';
+
+/** Dry-run counts that the rows' actions cannot restore. */
+type CarriedTotals = Pick<
+  ImportJobTotals,
+  'flagged_jumps' | 'price_below_cost' | 'price_no_markup'
+>;
 
 function totalsFromActionGroups(
   groups: Array<{ action: ImportRowAction; count: number }>,
   expectedRows: number,
-  flaggedJumps?: number,
+  carried?: CarriedTotals,
 ): ImportJobTotals {
   const totals: ImportJobTotals = {
     rows: expectedRows,
@@ -12,10 +19,8 @@ function totalsFromActionGroups(
     update: 0,
     skip: 0,
     error: 0,
+    ...carried,
   };
-  if (flaggedJumps !== undefined) {
-    totals.flagged_jumps = flaggedJumps;
-  }
   for (const group of groups) {
     if (group.action === ImportRowAction.CREATE) totals.create = group.count;
     else if (group.action === ImportRowAction.UPDATE)
@@ -32,7 +37,7 @@ export async function tallyImportApplyTotalsFromRows(
   tenantId: string,
   jobId: string,
   expectedRows: number,
-  preserveFlaggedJumps?: number,
+  carried?: CarriedTotals,
 ): Promise<ImportJobTotals> {
   const groups = await tx.importJobRow.groupBy({
     by: ['action'],
@@ -45,7 +50,7 @@ export async function tallyImportApplyTotalsFromRows(
       count: group._count._all,
     })),
     expectedRows,
-    preserveFlaggedJumps,
+    carried,
   );
 }
 
@@ -53,7 +58,7 @@ export async function readImportJobExpectedRowCount(
   tx: Prisma.TransactionClient,
   tenantId: string,
   jobId: string,
-): Promise<{ expectedRows: number; flaggedJumps?: number }> {
+): Promise<{ expectedRows: number; carried: CarriedTotals }> {
   const job = await tx.importJob.findFirst({
     where: { tenant_id: tenantId, id: jobId },
     select: { totals_json: true },
@@ -61,6 +66,11 @@ export async function readImportJobExpectedRowCount(
   const stored = (job?.totals_json ?? {}) as ImportJobTotals;
   return {
     expectedRows: stored.rows ?? 0,
-    flaggedJumps: stored.flagged_jumps,
+    carried: {
+      ...(stored.flagged_jumps !== undefined
+        ? { flagged_jumps: stored.flagged_jumps }
+        : {}),
+      ...priceLossTotals(stored),
+    },
   };
 }

@@ -16093,12 +16093,20 @@ export interface components {
             date: string;
             /** @example 9.5 */
             capacityHours: number;
-            /** @example 6.5 */
+            /**
+             * @description Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.
+             * @example 6.5
+             */
             bookedHours: number;
             /** @example 3 */
             freeHours: number;
-            /** @description True when booked hours exceed capacity. */
+            /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
+            /**
+             * @description Labor hours that do not fit; 0 when not overbooked.
+             * @example 0
+             */
+            overloadHours: number;
             orders: components["schemas"]["WorkshopCapacityOrderDto"][];
         };
         WorkshopCapacityBayDto: {
@@ -16115,12 +16123,20 @@ export interface components {
             date: string;
             /** @example 9.5 */
             capacityHours: number;
-            /** @example 6.5 */
+            /**
+             * @description Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.
+             * @example 6.5
+             */
             bookedHours: number;
             /** @example 3 */
             freeHours: number;
-            /** @description True when booked hours exceed capacity. */
+            /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
+            /**
+             * @description Labor hours that do not fit; 0 when not overbooked.
+             * @example 0
+             */
+            overloadHours: number;
             orders: components["schemas"]["WorkshopCapacityOrderDto"][];
             /**
              * @description Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.
@@ -16697,6 +16713,10 @@ export interface components {
             appointmentTypeId?: string;
             reportedIssue?: string;
             notes?: string;
+            /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */
+            expectedReportedIssue?: string;
+            /** @description Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue. */
+            expectedNotes?: string;
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
             /**
@@ -18826,6 +18846,11 @@ export interface components {
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            /**
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
+             * @enum {string}
+             */
+            stand: "OPEN" | "IN_PROGRESS" | "DONE";
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
@@ -19758,6 +19783,16 @@ export interface components {
             rule_id: Record<string, never> | null;
             rule_version: Record<string, never> | null;
         };
+        AgentActionSubjectRefDto: {
+            id: string;
+            /** @description Order number, customer name or vehicle */
+            label: string;
+        };
+        AgentActionSubjectDto: {
+            order?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+            customer?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+            vehicle?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+        };
         AgentActionLogResponseDto: {
             id: string;
             tenantId: string;
@@ -19789,6 +19824,8 @@ export interface components {
             entityId?: Record<string, never> | null;
             reversible: boolean;
             revertedByLogId?: Record<string, never> | null;
+            /** @description Order, customer or vehicle of the row (list endpoint only) */
+            subject?: components["schemas"]["AgentActionSubjectDto"] | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -23040,6 +23077,8 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            price_below_cost?: number;
+            price_no_markup?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             custom_field_counts?: {
@@ -23494,6 +23533,19 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Accept all rows priced below cost or without markup (price list and part imports)
+             * @example true
+             */
+            accept_all_price_losses?: boolean;
+            /**
+             * @description Specific row numbers where a loss price is accepted
+             * @example [
+             *       3,
+             *       4
+             *     ]
+             */
+            accepted_loss_row_numbers?: number[];
             /**
              * @description Customer or vendor import rows to merge into the record that already holds their email
              * @example [
@@ -37530,6 +37582,8 @@ export interface operations {
             query?: {
                 /** @description Filter by action type (case-insensitive substring match on action_type) */
                 actionType?: string;
+                /** @description Comma-separated action types; only these are returned */
+                actionTypes?: string;
                 /** @description Filter by agent identifier (case-insensitive substring match) */
                 agentId?: string;
                 /** @description Opaque cursor for forward pagination */
@@ -37540,6 +37594,8 @@ export interface operations {
                 entityId?: string;
                 /** @description Filter by entity type */
                 entityType?: string;
+                /** @description Comma-separated action types to leave out */
+                excludeActionTypes?: string;
                 /** @description Maximum number of rows to return */
                 limit?: number;
                 /** @description Start of created_at range (ISO-8601) */
@@ -42859,6 +42915,7 @@ export interface operations {
                 hasErrors?: boolean;
                 limit?: number;
                 page?: number;
+                priceCheck?: "BELOW_COST" | "NO_MARKUP";
             };
             header?: never;
             path: {

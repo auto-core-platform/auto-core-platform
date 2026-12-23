@@ -387,13 +387,16 @@ export function IntakeOrderFields({
           onChange={(event) => onNotesChange(event.target.value)}
         />
       </div>
-      <Textarea
-        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={t('orderIntake.internalNote')}
-        placeholder={t('orderIntake.internalNotePlaceholder')}
-        value={internalNote}
-        onChange={(event) => onInternalNoteChange(event.target.value)}
-      />
+      <div className="space-y-1.5">
+        <Label htmlFor="order-intake-internal-note">{t('orderIntake.internalNote')}</Label>
+        <Textarea
+          id="order-intake-internal-note"
+          className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder={t('orderIntake.internalNotePlaceholder')}
+          value={internalNote}
+          onChange={(event) => onInternalNoteChange(event.target.value)}
+        />
+      </div>
     </div>
   )
 }

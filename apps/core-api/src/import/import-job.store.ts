@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { IMPORT_PRICE_CHECKS } from './import-price-check.js';
 import {
   ImportEntityType,
   ImportJobStatus,
@@ -411,15 +412,18 @@ export class ImportJobStore {
     });
   }
 
-  findPriceJumpRows(tenantId: string, jobId: string) {
+  /** Rows the apply request has to confirm: price jumps and loss prices. */
+  findRowsNeedingAcceptance(tenantId: string, jobId: string) {
     return this.prisma.importJobRow.findMany({
       where: {
         tenant_id: tenantId,
         import_job_id: jobId,
-        normalized_json: {
-          path: ['price_jump_flagged'],
-          equals: true,
-        },
+        OR: [
+          { normalized_json: { path: ['price_jump_flagged'], equals: true } },
+          ...IMPORT_PRICE_CHECKS.map((check) => ({
+            normalized_json: { path: ['price_check'], equals: check },
+          })),
+        ],
       },
       orderBy: { row_no: 'asc' },
     });
