@@ -157,12 +157,37 @@ describe('classifyImportApplyError', () => {
     }
   });
 
+  it('keeps one coded 400 to its row and an uncoded 400 fatal (AUT-4305)', () => {
+    const coded = coerceWriteRowToDomainError(
+      new BadRequestException({
+        code: 'STOCK_QUANTITY_NOT_WHOLE',
+        message: 'whole numbers only',
+      }),
+    );
+    expect(classifyImportApplyError(coded)).toBe('row');
+    expect(toRowApplyError(coded).code).toBe('STOCK_QUANTITY_NOT_WHOLE');
+    expect(
+      classifyImportApplyError(
+        coerceWriteRowToDomainError(new BadRequestException('plain text')),
+      ),
+    ).toBe('fatal');
+  });
+
   it('classifies lease loss and fatal errors', () => {
     expect(classifyImportApplyError(new ImportWorkerLeaseLostError())).toBe(
       'lease_lost',
     );
     expect(classifyImportApplyError(applyInProgress())).toBe('fatal');
     expect(classifyImportApplyError(new Error('boom'))).toBe('fatal');
+  });
+
+  it('treats a value outside the column range as a row error with its own code', () => {
+    const outOfRange = new Prisma.PrismaClientKnownRequestError('range', {
+      code: 'P2020',
+      clientVersion: '7.0.0',
+    });
+    expect(classifyImportApplyError(outOfRange)).toBe('row');
+    expect(toRowApplyError(outOfRange).code).toBe('NUMERIC_VALUE_OUT_OF_RANGE');
   });
 
   it('maps domain errors through toRowApplyError', () => {

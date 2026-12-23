@@ -15,6 +15,11 @@
     "open": "Open",
     "retry": "Try again"
   },
+  "discardChanges": {
+    "title": "Discard input?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
   "peek": {
     "openInFull": "Open",
     "moreActions": "More actions"
@@ -120,6 +125,10 @@
       "countUnavailable": "Count unavailable"
     }
   },
+  "siteScope": {
+    "all": "All sites",
+    "mine": "My sites"
+  },
   "dashboard": {
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
@@ -144,9 +153,13 @@
     "nameSearch": "Search “{{term}}”",
     "widgetDuplicateHint": "This widget is already on the dashboard",
     "widgetDuplicateLink": "Open dashboard",
+    "widgetLimitReached": "{{current}} of {{max}} widgets. Remove one first.",
+    "widgetSaving": "Saving widget…",
     "groupByRequired": "Select a Group By field.",
     "sumColumnRequired": "Select a column to sum.",
     "widgetAdded": "Widget added to dashboard.",
+    "widgetAddedToast": "Widget added",
+    "widgetPositionName": "{{name}} (position {{position}})",
     "defaultWidgetName": "{{sourceLabel}} widget",
     "builtInWidgetTitle": {
       "list": "{{sourceLabel}}",
@@ -179,6 +192,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
@@ -504,6 +519,7 @@
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
     "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "nonexistent": "Date does not exist",
     "outOfRange": "The date is outside the allowed range.",
     "previousDay": "Previous day",
     "nextDay": "Next day",
@@ -757,5 +773,9 @@
     "overdueOne": "1 day ago",
     "overdue": "{{count}} days ago",
     "expired": "expired"
+  },
+  "inputErrors": {
+    "amount": "Invalid amount, e.g. 1.200,50",
+    "integer": "Enter a whole number."
   }
 }

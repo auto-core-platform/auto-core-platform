@@ -1,0 +1,279 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { closeFinancePeriod } from './accounting-export-test-utils.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
+
+describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let authToken: string;
+  let entityId: string;
+  let vendorId: string;
+  let buyerId: string;
+  let day: string;
+  let tradeInInvoiceId: string;
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    installFakeInvoiceArchiveStorage(app);
+    basePrisma = app.get(PrismaService);
+    const tenant = await createTestTenant(basePrisma, 'aut4361-export');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    authToken = createTestAuthToken(app.get(AuthService), tenant);
+    await seedSellerAndBuyer();
+    tradeInInvoiceId = await sellWithTradeInAndCredit();
+  });
+
+  afterAll(async () => {
+    if (tenantId) {
+      await basePrisma.$executeRawUnsafe(
+        'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
+        tenantId,
+      );
+      await prisma.documentBrandProfile.deleteMany();
+      await prisma.documentBrandAsset.deleteMany();
+      await prisma.accountingExport.deleteMany();
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  const api = () => request(app.getHttpServer());
+  const bearer = () => `Bearer ${authToken}`;
+  const post = (path: string, body?: object) =>
+    api().post(`/api${path}`).set('Authorization', bearer()).send(body);
+
+  async function seedSellerAndBuyer() {
+    const { entity } = await seedReadySellerAndAccountingProfile(
+      prisma,
+      tenantId,
+      { countryIso: 'DE', taxRate: '19.00', includeVehicleMargin: true },
+    );
+    await prisma.legalEntity.update({
+      where: { id: entity.id },
+      data: { country_iso: 'DE' },
+    });
+    await prisma.legalEntityAccountingProfile.updateMany({
+      where: { legal_entity_id: entity.id },
+      data: {
+        is_enabled: true,
+        chart: 'SKR03',
+        fiscal_year_start_month: 1,
+        serializer_params: {
+          marginScheme: { enabled: true, vatAccount: '1776' },
+        },
+      },
+    });
+    const vendor = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Demo Vehicle Vendor',
+        email: 'vendor-4361@test.invalid',
+        account_number: '70001',
+      },
+    });
+    const buyer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Demo',
+        last_name: 'Buyer',
+        email: 'buyer-4361@test.invalid',
+        type: 'PRIVATE',
+        address_street: 'Musterweg 1',
+        address_zip: '10115',
+        address_city: 'Berlin',
+        address_country: 'DE',
+      },
+    });
+
+    entityId = entity.id;
+    vendorId = vendor.id;
+    buyerId = buyer.id;
+  }
+
+  async function createDraftSale(vin: string) {
+    const purchase = await post('/vehicle-purchases', {
+      seller_type: 'VENDOR',
+      vendor_id: vendorId,
+      vin,
+      make: 'Volkswagen',
+      model: 'Golf',
+      year: 2018,
+      purchase_price: 10000,
+    }).expect(201);
+    const received = await post(
+      `/vehicle-purchases/${purchase.body.id}/receive`,
+    ).expect(201);
+    const sale = await post('/vehicle-sales', {
+      vehicle_id: received.body.vehicle_id,
+      customer_id: buyerId,
+      sale_price: 20000,
+    }).expect(201);
+    return sale.body.id as string;
+  }
+
+  /** Finalizes a sale with trade-in, receives the trade-in car and credits the sale in full. */
+  async function sellWithTradeInAndCredit() {
+    const saleId = await createDraftSale('WVWAUT43610000001');
+    const tradeIn = await api()
+      .put(`/api/vehicle-sales/${saleId}/trade-in`)
+      .set('Authorization', bearer())
+      .send({
+        allowance: 15000,
+        vin: 'TRDNB000000004361',
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+        mileage: 98000,
+      })
+      .expect(200);
+    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
+      201,
+    );
+    // The trade-in car also enters stock through its own purchase.
+    await post(
+      `/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/receive`,
+    ).expect(201);
+
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: finalized.body.invoice.id },
+      select: { id: true, date: true, invoice_number: true },
+    });
+    day = invoice.date.toISOString().slice(0, 10);
+    const credit = await post(`/invoices/${invoice.id}/credit-notes`, {
+      date: day,
+      reason: 'Customer return',
+      mode: 'FULL',
+    }).expect(201);
+    await post(`/credit-notes/${credit.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut4361-${credit.body.id}`,
+    }).expect(201);
+    return invoice.id;
+  }
+
+  async function exportedLines(previewHash: string, profileVersion: number) {
+    const run = await post('/finance/accounting-exports', {
+      legalEntityId: entityId,
+      dateFrom: day,
+      dateTo: day,
+      previewHash,
+      profileVersion,
+      idempotencyKey: `aut4361-run-${previewHash.slice(0, 32)}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    const file = await api()
+      .get(`/api/finance/accounting-exports/${run.body.id}/download`)
+      .set('Authorization', bearer())
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    return (file.body as Buffer)
+      .toString('latin1')
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .map((line) => {
+        const fields = line.split(';');
+        return [fields[0], fields[1], fields[7]].join(' ');
+      })
+      .sort();
+  }
+
+  async function preview() {
+    const response = await post('/finance/accounting-exports/preview', {
+      legalEntityId: entityId,
+      dateFrom: day,
+      dateTo: day,
+    }).expect(200);
+    return response.body;
+  }
+
+  it('names the setting while the trade-in account is missing', async () => {
+    await closeFinancePeriod(basePrisma, tenantId, day);
+
+    const blocked = await preview();
+
+    expect(blocked.canGenerate).toBe(false);
+    expect(blocked.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'TRADE_IN_ACCOUNT_MISSING',
+          documentId: tradeInInvoiceId,
+          message: expect.stringContaining('marginScheme.tradeInAccount'),
+        }),
+      ]),
+    );
+  });
+
+  // DE margin VAT of 20,000 - 10,000 purchase price at 19 % (AUT-3568).
+  const tradeInSaleLines = [
+    '18403,36 "S" 8600',
+    '1596,64 "S" 1776',
+    '15000,00 "H" 3980',
+    '18403,36 "H" 8600',
+    '1596,64 "H" 1776',
+    '15000,00 "S" 3980',
+  ];
+
+  it('books the sale, the trade-in once and the credit note once the account is set', async () => {
+    const profile = await api()
+      .get(`/api/legal-entities/${entityId}/accounting-profile`)
+      .set('Authorization', bearer())
+      .expect(200);
+    await api()
+      .patch(`/api/legal-entities/${entityId}/accounting-profile`)
+      .set('Authorization', bearer())
+      .send({
+        expectedVersion: profile.body.version,
+        serializerParams: { marginScheme: { tradeInAccount: '3980' } },
+      })
+      .expect(200);
+
+    const ready = await preview();
+
+    expect(ready.blockers).toEqual([]);
+    // Margin VAT is the figure frozen on the document. The trade-in account has one
+    // posting per document, although the trade-in also has a received purchase.
+    expect(
+      await exportedLines(ready.previewHash, ready.profileVersion),
+    ).toEqual([...tradeInSaleLines].sort());
+  });
+
+  it('books a sale without trade-in without a trade-in posting', async () => {
+    // Stock moves need an open period; close it again for the export.
+    await seedTenantLockDate(prisma, tenantId, null);
+    const saleId = await createDraftSale('WVWAUT43610000002');
+    await post(`/vehicle-sales/${saleId}/finalize`).expect(201);
+
+    await closeFinancePeriod(basePrisma, tenantId, day);
+
+    const ready = await preview();
+
+    expect(ready.blockers).toEqual([]);
+    expect(
+      await exportedLines(ready.previewHash, ready.profileVersion),
+    ).toEqual(
+      [...tradeInSaleLines, '18403,36 "S" 8600', '1596,64 "S" 1776'].sort(),
+    );
+  });
+});

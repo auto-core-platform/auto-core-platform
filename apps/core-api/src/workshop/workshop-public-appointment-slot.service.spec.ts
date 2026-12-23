@@ -33,7 +33,12 @@ function start(daysAhead: number, minutes = 0): Date {
 }
 
 function build(
-  options: { orders?: unknown[]; holds?: unknown[]; type?: unknown } = {},
+  options: {
+    orders?: unknown[];
+    holds?: unknown[];
+    type?: unknown;
+    employees?: unknown[];
+  } = {},
 ) {
   const prisma = {
     bay: {
@@ -43,6 +48,11 @@ function build(
       ]),
     },
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+    domainEvent: { findMany: jest.fn().mockResolvedValue([]) },
+    employee: {
+      findMany: jest.fn().mockResolvedValue(options.employees ?? []),
+    },
+    leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       findMany: jest.fn().mockResolvedValue(options.orders ?? []),
     },
@@ -91,6 +101,30 @@ describe('WorkshopPublicAppointmentSlotService', () => {
     }
     // Built with prisma and settings only: there is no context to read.
     expect(service.constructor.length).toBe(2);
+  });
+
+  it('AUT-3825: WHEN no mechanic works that day THEN no slot is listed and the window is unavailable, not off grid', async () => {
+    const off = {
+      id: 'mechanic-1',
+      name: 'Off',
+      is_active: true,
+      role: 'MECHANIC',
+      // A schedule without a single working day.
+      workSchedules: [{ effective_from: new Date(0), site_id: null, days: [] }],
+    };
+    const { service } = build({ employees: [off] });
+    const listed = await service.listSlots('tenant-1', 'site-1', {
+      from: start(3).toISOString(),
+      to: new Date(start(3).getTime() + DAY_MS).toISOString(),
+      durationMinutes: 60,
+    });
+    expect(listed.slots).toEqual([]);
+    await expect(
+      service.resolveWindow('tenant-1', 'site-1', {
+        startAt: start(3),
+        durationMinutes: 60,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
   });
 
   it('picks the first bay in sort order and no hold is written', async () => {

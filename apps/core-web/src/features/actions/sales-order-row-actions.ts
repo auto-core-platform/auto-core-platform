@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, FileText, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
@@ -10,9 +11,11 @@ import {
   canInvoiceSalesOrder,
   canUpdateSalesOrder,
   hasSalesOrderPicks,
+  isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
 
 export type SalesOrderRowActionRecord = SalesOrder
 
@@ -23,6 +26,8 @@ export type SalesOrderRowActionContext = {
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
+  /** Opens the cancel dialog; without it the detail page opens it from the link. */
+  onCancel?: (order: SalesOrder) => void
 }
 
 /** Manual steps of the order workflow; INVOICED is reached through the invoice, not here. */
@@ -59,7 +64,12 @@ export function createSalesOrderAdvanceStatusAction(
 
 /** An order without items and without an invoice draft cannot be invoiced (AUT-1630). */
 export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRecord): boolean {
-  return order.status !== 'INVOICED' && order.invoice == null && order.items.length === 0
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.invoice == null && order.items.length === 0
+}
+
+/** Invoiced and cancelled orders take no further step. */
+function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
+  return order.status === 'INVOICED' || order.status === 'CANCELLED'
 }
 
 export function createSalesOrderInvoiceAction(
@@ -73,8 +83,8 @@ export function createSalesOrderInvoiceAction(
     icon: FileText,
     shortcutKey: 'i',
     isAllowed: canInvoiceSalesOrder,
-    isEnabled: (order) => order.status !== 'INVOICED' && !isSalesOrderInvoiceBlockedByNoItems(order),
-    whenUnavailable: (order) => (order.status === 'INVOICED' ? 'hide' : 'disable'),
+    isEnabled: (order) => !isSalesOrderClosed(order) && !isSalesOrderInvoiceBlockedByNoItems(order),
+    whenUnavailable: (order) => (isSalesOrderClosed(order) ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
       description: order.status === 'DRAFT'
@@ -113,6 +123,24 @@ export function createSalesOrderReleasePicksAction(
   }
 }
 
+/** Ends an order without an invoice; the dialog asks for the reason (AUT-3360). */
+export function createSalesOrderCancelAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCancel'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderCancel,
+    kind: 'dialog',
+    label: t('orders.detail.cancel.action'),
+    icon: Ban,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: isSalesOrderCancellable,
+    run: (order, { onCancel, navigate }) => {
+      if (onCancel) onCancel(order)
+      else navigate(buildActionDialogHref(`${APP_ROUTE_PATHS.salesOrders}/${order.id}`, ENTITY_ACTION_IDS.salesOrderCancel))
+    },
+  }
+}
+
 /** Resets the picking of one order line (the record is the line). */
 export function createSalesOrderLineReleasePicksAction(
   t: TFunction<'sales'>,
@@ -143,6 +171,7 @@ export function createSalesOrderRowActions(
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
+    createSalesOrderCancelAction(t),
     {
       id: ENTITY_ACTION_IDS.salesOrderDelete,
       kind: 'run',

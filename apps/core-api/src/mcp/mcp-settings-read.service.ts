@@ -1,3 +1,5 @@
+import { seriesYear } from '../credit-notes/credit-note-series.helpers.js';
+import { DEFAULT_CREDIT_NOTE_PREFIX } from '../finance/legal-entity-finance-settings.helpers.js';
 import {
   BadRequestException,
   Injectable,
@@ -279,6 +281,14 @@ export class McpSettingsReadService {
     const now = new Date();
     const calendarYear = now.getFullYear();
     const estimateYear = calendarYearInVienna(now);
+    // The prefix decides which counter the credit note series uses, so it is read first.
+    const entitySettings =
+      await this.prisma.legalEntityFinanceSettings.findFirst({
+        where: { tenant_id: tenantId, legal_entity_id: entity.id },
+        select: { credit_note_prefix: true },
+      });
+    const creditNotePrefix =
+      entitySettings?.credit_note_prefix ?? DEFAULT_CREDIT_NOTE_PREFIX;
     const [
       profile,
       revenueGroups,
@@ -306,7 +316,11 @@ export class McpSettingsReadService {
         select: { current: true },
       }),
       this.prisma.creditNoteSequence.findFirst({
-        where: { tenant_id: tenantId, year: calendarYear },
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: entity.id,
+          year: seriesYear(creditNotePrefix, calendarYear),
+        },
         select: { current: true },
       }),
       this.prisma.workshopEstimateSequence.findFirst({
@@ -331,6 +345,7 @@ export class McpSettingsReadService {
         estimateYear,
         invoice,
         creditNote,
+        creditNotePrefix,
         workshopEstimate,
         finance,
       }),

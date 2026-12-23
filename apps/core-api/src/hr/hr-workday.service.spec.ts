@@ -137,7 +137,7 @@ describe('HrWorkdayService', () => {
     employeeWorkSchedule: { findMany: jest.fn() },
   };
   const mockSettingsService = {
-    getOrCreateSettings: jest.fn(),
+    readSettings: jest.fn(),
   };
   const mockScheduleService = {};
 
@@ -433,9 +433,9 @@ describe('HrWorkdayService', () => {
   });
 
   describe('loadTenantCalendar', () => {
-    it('loads MAIN site settings and holidays from DB without SiteContextService', async () => {
+    it('loads default site settings and holidays from DB without SiteContextService', async () => {
       const wienHours = createOpeningHours();
-      mockSettingsService.getOrCreateSettings.mockResolvedValue({
+      mockSettingsService.readSettings.mockResolvedValue({
         id: 's1',
         timezone: 'Europe/Vienna',
         openingHours: wienHours,
@@ -550,7 +550,7 @@ describe('HrWorkdayService', () => {
         mockScheduleService as any,
       );
 
-      mockSettingsService.getOrCreateSettings.mockResolvedValue({
+      mockSettingsService.readSettings.mockResolvedValue({
         timezone: 'Europe/Vienna',
         openingHours: wienHours,
       });
@@ -599,7 +599,11 @@ describe('HrWorkdayService', () => {
   });
 
   describe('per-site calendars (AUT-3081)', () => {
-    const makeHoliday = (id: string, siteId: string, isoDate: string): WorkshopHoliday => ({
+    const makeHoliday = (
+      id: string,
+      siteId: string,
+      isoDate: string,
+    ): WorkshopHoliday => ({
       id,
       tenant_id: 't1',
       site_id: siteId,
@@ -613,7 +617,10 @@ describe('HrWorkdayService', () => {
       external_id: null,
     });
 
-    const makeHours = (siteId: string, closedWeekdays: number[]): WorkshopOpeningHour[] =>
+    const makeHours = (
+      siteId: string,
+      closedWeekdays: number[],
+    ): WorkshopOpeningHour[] =>
       createOpeningHours().map((h) => ({
         ...h,
         id: `${siteId}-${h.weekday}`,
@@ -622,8 +629,13 @@ describe('HrWorkdayService', () => {
       }));
 
     it('uses only the employee schedule site holidays and opening hours (ignores other sites)', async () => {
-      const wienSchedule = { ...createEmployeeSchedule()[0], site_id: 'site-wien' };
-      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([wienSchedule]);
+      const wienSchedule = {
+        ...createEmployeeSchedule()[0],
+        site_id: 'site-wien',
+      };
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+        wienSchedule,
+      ]);
       mockPrisma.workshopOpeningHour.findMany.mockResolvedValue(
         makeHours('site-wien', [6, 7]),
       );

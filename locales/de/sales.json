@@ -189,6 +189,12 @@
       "customerNoteAria": "Anmerkung auf der Rechnung (für den Kunden sichtbar)",
       "customerNoteSaved": "Anmerkung gespeichert",
       "customerNoteFailed": "Anmerkung nicht gespeichert",
+      "conflict": {
+        "changed": "Der Entwurf wurde inzwischen geändert",
+        "changedBy": "Der Entwurf wurde inzwischen von {{name}} geändert",
+        "unsaved": "Ihre letzten Änderungen sind nicht gespeichert.",
+        "reload": "Neu laden"
+      },
       "noteConflict": "Konflikt: {{note}}",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
@@ -201,6 +207,7 @@
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
+        "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
       }
@@ -281,6 +288,21 @@
         "complete": "Abschließen",
         "done": "Status aktualisiert"
       },
+      "cancel": {
+        "action": "Stornieren",
+        "title": "Auftrag {{orderNumber}} stornieren",
+        "hintLabel": "Folgen der Stornierung",
+        "effect": "Kommissionierte Teile gehen an ihren Lagerplatz zurück. Die Positionen bleiben lesbar. Eine Stornierung lässt sich nicht zurücknehmen.",
+        "reasonLabel": "Grund",
+        "reasonPlaceholder": "z. B. Kunde braucht die Teile nicht",
+        "reasonRequired": "Grund angeben",
+        "back": "Abbrechen",
+        "submit": "Auftrag stornieren",
+        "done": "Auftrag storniert",
+        "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht storniert werden.",
+        "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
+        "cardTitle": "Stornogrund"
+      },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
@@ -295,6 +317,8 @@
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
+      "retrySave": "Erneut speichern",
+      "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
       "conflict": {
         "title": "Auftrag wurde geändert",
         "titleBy": "Auftrag wurde von {{name}} geändert",
@@ -318,7 +342,12 @@
         "title": "Änderungen nicht gespeichert",
         "message": "Ihre Positionen sind noch nicht gespeichert.",
         "stay": "Hier bleiben",
-        "discard": "Verwerfen und verlassen"
+        "discard": "Verwerfen und verlassen",
+        "line": "Zeile {{line}}, {{reason}}",
+        "quantityMissing": "Menge fehlt",
+        "priceMissing": "Preis fehlt",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Speichern fehlgeschlagen"
       }
     },
     "create": {
@@ -392,6 +421,11 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto"
+    },
+    "block": {
+      "noNewOrder": "Vollsperre: kein neuer Auftrag",
+      "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
+      "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
     }
   },
   "invoiceEditor": {

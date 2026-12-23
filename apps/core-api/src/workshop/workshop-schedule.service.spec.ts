@@ -163,7 +163,6 @@ describe('WorkshopScheduleService', () => {
   });
 
   describe('zone-less input (AUT-2514)', () => {
-
     it('reads a plain date as midnight Vienna', async () => {
       const booked = await service.assertCanBook({
         ...base,
@@ -900,7 +899,7 @@ describe('WorkshopScheduleService', () => {
     });
 
     it('accepts a free bay and locks the bay row', async () => {
-      await expect(run()).resolves.toBeUndefined();
+      await expect(run()).resolves.toEqual({ nextBookedAt: null });
       expect(mockPrisma.bay.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ id: 'bay-1' }),
@@ -965,20 +964,177 @@ describe('WorkshopScheduleService', () => {
       );
     });
 
-    it("checks today's opening hours for an order without a window", async () => {
-      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+    describe('order without a window (AUT-3749)', () => {
+      // NOW is 09:00 in Vienna; the other appointment runs 14:00-16:00.
+      const afternoon = {
+        ...other,
+        scheduled_start_at: new Date('2026-08-21T12:00:00.000Z'),
+        scheduled_end_at: new Date('2026-08-21T14:00:00.000Z'),
+      };
+      const onTheBay = {
+        ...other,
+        status: WorkshopOrderStatus.IN_PROGRESS,
         scheduled_start_at: null,
         scheduled_end_at: null,
-      });
-      mockPrisma.workshopOrder.findMany.mockResolvedValue([
-        {
-          ...other,
-          scheduled_start_at: new Date('2026-08-21T09:00:00.000Z'),
-          scheduled_end_at: new Date('2026-08-21T10:00:00.000Z'),
-        },
-      ]);
+      };
+      const unscheduled = (hours: number | null) =>
+        mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+          tasks:
+            hours === null
+              ? []
+              : [{ line_items: [{ type: 'LABOR', quantity: hours }] }],
+        });
 
-      await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      beforeEach(() => {
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([afternoon]);
+      });
+
+      it('accepts 1 h of planned labor before a 14:00 appointment and reports it', async () => {
+        unscheduled(1);
+
+        await expect(run()).resolves.toEqual({
+          nextBookedAt: afternoon.scheduled_start_at,
+        });
+      });
+
+      it('rejects 6 h of planned labor with the time of the other appointment', async () => {
+        unscheduled(6);
+
+        const error: unknown = await run().catch((e: unknown) => e);
+
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          startAt: '2026-08-21T12:00:00.000Z',
+          endAt: '2026-08-21T14:00:00.000Z',
+        });
+      });
+
+      it('assigns without planned labor time and reports the next appointment', async () => {
+        unscheduled(null);
+
+        await expect(run()).resolves.toEqual({
+          nextBookedAt: afternoon.scheduled_start_at,
+        });
+      });
+
+      it('reports a later online hold as the next booking', async () => {
+        unscheduled(null);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
+        const hold = {
+          id: 'req-1',
+          customer_name: 'Klaus Kombi',
+          bay_id: 'bay-1',
+          scheduled_start_at: new Date('2026-08-21T11:00:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T12:00:00.000Z'),
+        };
+        mockPrisma.workshopBookingRequest.findMany
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([hold]);
+
+        await expect(run()).resolves.toEqual({
+          nextBookedAt: hold.scheduled_start_at,
+        });
+      });
+
+      it('reports no next booking on a free bay', async () => {
+        unscheduled(1);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
+
+        await expect(run()).resolves.toEqual({ nextBookedAt: null });
+      });
+
+      it.each([WorkshopOrderStatus.IN_PROGRESS, WorkshopOrderStatus.INTAKE])(
+        'blocks for a car (%s) already on the bay before its 14:00 slot',
+        async (status) => {
+          unscheduled(null);
+          mockPrisma.workshopOrder.findMany.mockResolvedValue([
+            { ...afternoon, status },
+          ]);
+
+          const error: unknown = await run().catch((e: unknown) => e);
+
+          expect((error as ConflictException).getResponse()).toMatchObject({
+            code: 'WORKSHOP_BAY_OCCUPIED',
+            startAt: NOW.toISOString(),
+            endAt: '2026-08-21T14:00:00.000Z',
+          });
+        },
+      );
+
+      // An order moved to the next day, 14:00-16:00.
+      const tomorrow = {
+        ...afternoon,
+        scheduled_start_at: new Date('2026-08-22T12:00:00.000Z'),
+        scheduled_end_at: new Date('2026-08-22T14:00:00.000Z'),
+      };
+
+      it('leaves the bay free today for an intake planned for tomorrow', async () => {
+        unscheduled(1);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          { ...tomorrow, status: WorkshopOrderStatus.INTAKE },
+        ]);
+
+        await expect(run()).resolves.toEqual({ nextBookedAt: null });
+      });
+
+      it('keeps work in progress blocking although it is planned for tomorrow', async () => {
+        unscheduled(1);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          { ...tomorrow, status: WorkshopOrderStatus.IN_PROGRESS },
+        ]);
+
+        await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      it('keeps an overdue car blocking the bay', async () => {
+        unscheduled(null);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          {
+            ...onTheBay,
+            scheduled_start_at: new Date('2026-08-20T07:00:00.000Z'),
+            scheduled_end_at: new Date('2026-08-20T09:00:00.000Z'),
+          },
+        ]);
+
+        await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      it.each([
+        ['during opening hours', '2026-08-21T07:00:00.000Z'],
+        ['before opening', '2026-08-21T04:00:00.000Z'],
+        ['after closing', '2026-08-21T18:00:00.000Z'],
+      ])('keeps a car standing on the bay blocking it %s', async (_l, now) => {
+        jest.setSystemTime(new Date(now));
+        unscheduled(null);
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([onTheBay]);
+
+        await expect(run()).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      it('counts only open tasks and labor lines, scoped to the tenant', async () => {
+        unscheduled(1);
+
+        await run();
+
+        expect(mockPrisma.workshopOrder.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: TENANT_ID }),
+            select: expect.objectContaining({
+              tasks: {
+                where: { tenant_id: TENANT_ID, status: { not: 'DONE' } },
+                select: {
+                  line_items: {
+                    where: { tenant_id: TENANT_ID, type: 'LABOR' },
+                    select: { type: true, quantity: true },
+                  },
+                },
+              },
+            }),
+          }),
+        );
+      });
     });
 
     it('answers 404 for a bay of another site', async () => {

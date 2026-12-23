@@ -40,6 +40,9 @@ export type SalesOrderPayload = {
   }>
 }
 
+/** A line without a discount: the type the select shows ("%"), so typing a value is enough. */
+export const EMPTY_LINE_DISCOUNT = { line_discount_type: 'PERCENTAGE', line_discount_value: '' } as const
+
 const roundCents = (value: number) => Math.round(value * 100) / 100
 
 /** Line value at list price, before the line discount. */
@@ -139,7 +142,7 @@ export function orderItemsToForm(
     // A stored discount has to reach the form, otherwise the next save would clear it.
     ...(item.line_discount_type && item.line_discount_value != null && String(item.line_discount_value).trim() !== ''
       ? { line_discount_type: item.line_discount_type, line_discount_value: item.line_discount_value }
-      : {}),
+      : EMPTY_LINE_DISCOUNT),
   }))
 }
 

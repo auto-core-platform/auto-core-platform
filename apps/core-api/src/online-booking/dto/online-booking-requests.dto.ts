@@ -32,6 +32,12 @@ export class BookingRequestOpenOrderDto {
 
   @ApiProperty({ nullable: true, type: String })
   scheduledStartAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the requested days are free of the live orders of this plate, so a separate appointment can be booked.',
+  })
+  separateAllowed!: boolean;
 }
 
 export class BookingRequestListItemDto {
@@ -166,6 +172,12 @@ export class BookingRequestHistoryItemDto {
 
   @ApiProperty({ nullable: true, enum: WorkshopBookingRequestReason })
   reason!: WorkshopBookingRequestReason | null;
+
+  @ApiProperty({ description: 'Sperrvermerk: retention leaves the request' })
+  retentionHold!: boolean;
+
+  @ApiProperty({ description: 'Retention removed the personal data' })
+  anonymized!: boolean;
 
   @ApiProperty({
     description: 'Decision time; the hold expiry for a lapsed hold.',

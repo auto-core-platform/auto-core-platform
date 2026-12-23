@@ -86,7 +86,8 @@
         "master": "Stammdaten",
         "schedule": "Arbeitszeit",
         "leave": "Urlaub",
-        "evidence": "Nachweise"
+        "evidence": "Nachweise",
+        "productivity": "Produktiv"
       },
       "unsaved": "Ungespeichert",
       "saveMaster": "Stammdaten speichern",
@@ -98,7 +99,17 @@
       "negativeCancel": "Abbrechen",
       "negativeConfirm": "Trotzdem speichern",
       "keepEditing": "Weiter bearbeiten",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "entitlementFull": "Voller Anspruch {{year}} (Eintritt {{date}})",
+      "serviceFrom": "Dienstzeit für Urlaub ab",
+      "serviceFromSave": "Dienstzeit speichern",
+      "serviceFromSaved": "Dienstzeit gespeichert",
+      "serviceFromFailed": "Dienstzeit nicht gespeichert",
+      "raiseAllowance": "Anspruch auf {{days}} Tage erhöhen",
+      "raiseSaved": "Urlaubsanspruch erhöht",
+      "raiseFailed": "Anspruch nicht erhöht",
+      "raiseHintLabel": "Info zu 25 Dienstjahren",
+      "raiseHint": "Ab 25 Dienstjahren stehen 36 statt 30 Werktage zu (§ 2 UrlG). Vordienstzeiten im Feld „Dienstzeit für Urlaub ab“ eintragen."
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
@@ -181,6 +192,24 @@
       "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
+    },
+    "productivity": {
+      "current": "Heute produktiv: {{percent}} %",
+      "hintLabel": "Hinweis zum Produktivanteil",
+      "shareHint": "Nur der produktive Anteil zählt als verfügbare Werkstattzeit. Vorbelegt: Mechaniker 100 %, Lehrling 50 %, sonst 0 %.",
+      "percent": "Anteil (%)",
+      "effectiveFrom": "Gültig ab",
+      "save": "Anteil speichern",
+      "saved": "Produktivanteil gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "loading": "Lädt …",
+      "loadFailed": "Produktivanteil nicht geladen",
+      "noHistory": "Noch keine Änderung erfasst.",
+      "fromStart": "Von Beginn",
+      "from": "Ab {{date}}",
+      "reasonPercent": "Anteil von 0 bis 100 eingeben",
+      "reasonDate": "Gültig-ab-Datum wählen",
+      "reasonUnchanged": "Noch nichts geändert"
     }
   },
   "clock": {
@@ -263,6 +292,8 @@
         "to": "Gehen",
         "submit": "Nachtragen",
         "success": "Schicht nachgetragen",
+        "nextDay": "+1 Tag ({{date}})",
+        "duration": "Dauer {{duration}} h",
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
@@ -521,7 +552,10 @@
       "days_one": "{{count}} Arbeitstag",
       "days_other": "{{count}} Arbeitstage",
       "hoursMinutes": "{{hours}} h {{minutes}} min",
-      "rest": "Rest {{year}}: {{before}} → {{after}} Tage"
+      "rest": "Rest {{year}}: {{before}} → {{after}} Tage",
+      "accrued": "Erst {{days}} Tage erworben – Buchung möglich",
+      "accruedHintLabel": "Info zum erworbenen Urlaub",
+      "accruedHint": "In den ersten 6 Monaten entsteht der Urlaubsanspruch erst nach und nach."
     },
     "grid": {
       "employee": "Mitarbeiter",

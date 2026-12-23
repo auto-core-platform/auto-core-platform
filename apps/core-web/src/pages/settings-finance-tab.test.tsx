@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerGermanUiForTests } from "@/test/german-ui";
+import deCommon from "../../../../locales/de/common.json";
 import deSettings from "../../../../locales/de/settings.json";
 import {
   LockDateAlertDialog,
@@ -350,6 +351,14 @@ describe("FinanceSettingsTab (AUT-1007 / AUT-1067)", () => {
     );
     const alert = await screen.findByText(/höchste vergebene Nummer \(10\)/);
     expect(alert).toHaveAttribute("id", "next_number-error");
+    // Leaving the field is no edit: the rejected number stays flagged and without preview (AUT-3494).
+    fireEvent.blur(
+      screen.getByLabelText(deSettings.finance.invoicing.nextNumber),
+    );
+    expect(alert).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("invoice-number-preview"),
+    ).not.toBeInTheDocument();
     fireEvent.change(
       screen.getByLabelText(deSettings.finance.invoicing.nextNumber),
       { target: { value: "11" } },
@@ -581,5 +590,33 @@ describe("FinanceSettingsTab per legal entity (AUT-1651)", () => {
       screen.getByLabelText(deSettings.finance.legalEntity.label),
     ).toBeInTheDocument();
     mockSettings.legal_entity_id = "le-1";
+  });
+});
+
+describe("FinanceSettingsTab unreadable next number (AUT-3494)", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  const openTab = (name: string) =>
+    fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+  const nextNumber = () =>
+    screen.getByLabelText(deSettings.finance.invoicing.nextNumber);
+
+  it("survives a sub tab switch, keeps the text and still blocks saving", () => {
+    render(<FinanceTabHarness canEdit={true} />);
+    fireEvent.change(nextNumber(), { target: { value: "1,5" } });
+
+    openTab(deSettings.finance.subTabs.accountingExport);
+    expect(screen.getByTestId("accounting-export-panel")).toBeInTheDocument();
+    openTab(deSettings.finance.subTabs.fiscal);
+
+    expect(nextNumber()).toHaveValue("1,5");
+    fireEvent.click(
+      screen.getByRole("button", { name: deSettings.finance.saveChanges }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      deCommon.inputErrors.integer,
+    );
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 });

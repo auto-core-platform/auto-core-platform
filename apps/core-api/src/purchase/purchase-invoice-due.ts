@@ -5,8 +5,12 @@ import { openAmount } from './purchase-invoice-payment.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
-/** `skonto`: the Skonto deadline falls into the next 7 days (AUT-2587). */
+/**
+ * `skonto`: the Skonto deadline falls into the next 7 days (AUT-2587).
+ * `pay_week`: the union of the three others (AUT-2768).
+ */
 export const PURCHASE_INVOICE_DUE_FILTERS = [
+  'pay_week',
   'overdue',
   'due_soon',
   'skonto',
@@ -23,7 +27,7 @@ export function assertValidPurchaseInvoiceDue(due?: string): void {
     !PURCHASE_INVOICE_DUE_FILTERS.includes(due as never)
   ) {
     throw new BadRequestException(
-      'The due filter value must be overdue, due_soon or skonto.',
+      'The due filter value must be pay_week, overdue, due_soon or skonto.',
     );
   }
 }
@@ -48,6 +52,20 @@ export function purchaseInvoiceDueWhere(
   now: Date,
 ): Prisma.PurchaseInvoiceWhereInput {
   const { today, soonEnd } = dueBounds(now);
+  if (due === 'pay_week') {
+    return {
+      status: PurchaseInvoiceStatus.POSTED,
+      // Under AND, so the search's own OR in the list where does not replace this one.
+      AND: [
+        {
+          OR: [
+            { due_date: { lt: soonEnd } },
+            { skonto_deadline: { gte: today, lt: soonEnd } },
+          ],
+        },
+      ],
+    };
+  }
   if (due === 'skonto') {
     return {
       status: PurchaseInvoiceStatus.POSTED,

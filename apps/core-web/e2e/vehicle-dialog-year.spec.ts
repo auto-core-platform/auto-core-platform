@@ -6,7 +6,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 
-/** AUT-1750: "Fahrzeug anlegen" starts with an empty, marked build year that follows the first registration. */
+/** AUT-1750: "Fahrzeug anlegen" starts with an empty build year that follows the first registration; AUT-2836: optional. */
 const LANGUAGES = [
   ['de', deVehicles, 'Erstzulassung'],
   ['en', enVehicles, 'First registration date'],
@@ -26,33 +26,37 @@ async function openDialog(page: Page, language: 'de' | 'en', addLabel: string) {
 
 for (const [language, copy, registrationLabel] of LANGUAGES) {
   test.describe(`Vehicle dialog build year (${language})`, () => {
-    test('WHEN the dialog opens THEN the year is empty without a hint at 375 and 1280px, and saving without it is refused', async ({ page }, testInfo) => {
+    test('WHEN the dialog opens THEN the year is empty without a hint at 375 and 1280px, and it can be saved without it', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const posts: unknown[] = []
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
-        if (route.request().method() === 'POST') posts.push(route.request().postDataJSON())
-        return route.fallback()
-      })
       const dialog = await openDialog(page, language, copy.list.addVehicle)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: { id: 'veh-1', make: 'Opel', model: 'Corsa', year: 0 } }))
+      // Registered after the list mock, so it answers the create first.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        posts.push(route.request().postDataJSON())
+        return route.fulfill({ status: 201, json: { id: 'veh-1' } })
+      })
       await dialog.getByRole('textbox', { name: copy.dialog.make }).fill('Opel')
       await dialog.getByRole('textbox', { name: copy.dialog.model }).fill('Corsa')
 
       const year = dialog.getByRole('spinbutton', { name: copy.dialog.year })
       await expect(year).toHaveValue('')
       await expect(dialog.getByText(/Erstzulassung, falls|first registration if entered/i)).toHaveCount(0)
-      await expect(year).toHaveAttribute('aria-required', 'true')
+      await expect(year).toHaveAttribute('aria-required', 'false')
       await testInfo.attach(`aut1750-year-empty-hint-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.setViewportSize({ width: 1280, height: 900 })
-      await expect(year).toHaveAttribute('aria-required', 'true')
+      await expect(year).toHaveAttribute('aria-required', 'false')
       await expect(dialog.getByText(/Erstzulassung, falls|first registration if entered/i)).toHaveCount(0)
       await testInfo.attach(`aut2629-year-no-hint-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.setViewportSize({ width: 375, height: 812 })
 
+      // Retried: the dialog may still be sliding in.
+      await expect(async () => expectNoPageScroll(page)).toPass()
       await dialog.getByRole('button', { name: copy.dialog.create }).click()
-      await expect(dialog.getByText(copy.dialog.yearRequired)).toBeVisible()
-      expect(posts).toEqual([])
-      await testInfo.attach(`aut1750-year-required-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
-      await expectNoPageScroll(page)
+      await expect.poll(() => posts.length).toBe(1)
+      expect(posts[0]).not.toHaveProperty('year')
+      await testInfo.attach(`aut2836-year-optional-saved-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

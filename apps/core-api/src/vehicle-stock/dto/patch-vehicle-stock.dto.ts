@@ -35,6 +35,26 @@ export class PatchVehicleStockDto extends VehicleRegulatoryFieldsDto {
 
   @ApiPropertyOptional({
     nullable: true,
+    description:
+      'Customer of the reservation the client saw; null or omitted = it saw none. A reservation write that no longer matches is refused with 409 VEHICLE_RESERVATION_CHANGED.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsUUID()
+  expected_reserved_for_customer_id?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      '`reserved_at` of the reservation the client saw; detects a newer reservation for the same customer.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsISO8601({ strict: true })
+  expected_reserved_at?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
     description: 'Last day the reservation holds (YYYY-MM-DD).',
   })
   @IsOptional()

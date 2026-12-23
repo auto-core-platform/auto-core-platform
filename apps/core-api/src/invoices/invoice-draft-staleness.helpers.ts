@@ -1,4 +1,5 @@
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
 import {
   BadRequestException,
   ConflictException,
@@ -26,6 +27,7 @@ import {
 } from './invoice-split-creation.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
+import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
@@ -42,6 +44,7 @@ type DraftItemRow = {
   quantity: Prisma.Decimal | number | string;
   unit_price: Prisma.Decimal | number | string;
   tax_rate: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
   is_shop_supplies: boolean;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
@@ -69,12 +72,17 @@ function fingerprint(row: {
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
   tax_rate?: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
 }): string {
   return [
     row.description,
     new Prisma.Decimal(row.quantity).toFixed(3),
     new Prisma.Decimal(row.unit_price ?? 0).toFixed(2),
     new Prisma.Decimal(row.tax_rate ?? 0).toFixed(2),
+    // Only a 0 % line carries its reason onto the invoice.
+    new Prisma.Decimal(row.tax_rate ?? 0).isZero()
+      ? (row.tax_reason ?? '')
+      : '',
   ].join('|');
 }
 
@@ -155,6 +163,7 @@ async function loadCurrentLines(
     shopSupplies,
     costBearer: invoice.cost_bearer,
     splitInvoicing,
+    draftId: invoice.id,
   });
 }
 
@@ -265,9 +274,14 @@ export async function executeRegenerateDraftInvoice(
   params: { tenantId: string; invoiceId: string },
 ) {
   const { tenantId, invoiceId } = params;
+  const unlocked = await findDraft(tx, tenantId, invoiceId);
+  const order = await loadLockedOrderForDraft(tx, tenantId, unlocked);
+  // AUT-3317: an issue or a discount change may have committed while waiting; same lock order as issue.
+  await lockInvoiceRowForUpdate(tx, tenantId, invoiceId);
   const draft = await findDraft(tx, tenantId, invoiceId);
-  const order = await loadLockedOrderForDraft(tx, tenantId, draft);
   assertOrderInvoiceable(order, { splitInvoicing: true });
+  // AUT-3871: regenerating takes over the order lines, so declined or unconfirmed extra work stops it too.
+  await assertOrderExtraWorkConfirmed(tx, tenantId, order.id);
   const lines = await loadCurrentLines(tx, tenantId, draft, order);
   if (!lines) {
     throw new ConflictException(
@@ -372,7 +386,7 @@ export async function executeDiscardDraftInvoice(
     },
   });
   if (deleted.count !== 1) {
-    throw new ConflictException('Invoice was already transitioned');
+    throw invoiceNotDraft();
   }
   if (draft.sales_order_id) {
     await tx.salesOrder.updateMany({

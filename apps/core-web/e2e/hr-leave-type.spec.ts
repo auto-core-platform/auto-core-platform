@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, openTeamLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /** AUT-1433: a booking has a type; only Urlaub reduces leave, the calendar shows the type, others see sick leave only as "Abwesend". */
 const bookedCell = (page: Page, state: HrLeaveMockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
@@ -42,7 +42,7 @@ for (const width of [1280, 375]) {
   test(`AUT-1433: WHEN a manager books Krankenstand THEN the request carries the type, no leave balance preview shows and the calendar says Krankenstand (${width}px)`, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const { state, posted } = await setup(page, width, 'SICK')
-    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await openTeamLeave(page, state)
 
     await page.getByRole('button', { name: '+ Urlaub' }).first().click()
     const dialog = page.getByRole('dialog')
@@ -76,7 +76,7 @@ test('AUT-1433: WHEN a role without HR rights opens a sick booking THEN the cale
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
   const errors = trackErrors(page)
   const { state } = await setup(page, 375, 'ABSENT')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await openTeamLeave(page, state)
 
   await showBookedWeek(page, state)
   await bookedCell(page, state).scrollIntoViewIfNeeded()
