@@ -104,6 +104,32 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 
 ---
 
+## Writing a new spec
+
+```ts
+import { expect, test, type Page } from './fixtures/test' // not '@playwright/test'
+```
+
+This is Playwright's `test` with one more rule: when the app sends an `/api/` request that has no mock, the test fails, also when
+its body passed. The message names the request. So the spec fails in your PR and not now and then in the merge queue. One gap:
+a request that starts after a timer, or after a longer chain of requests at the very end of a test, can slip through and be caught
+in a slower run. The burn-in on your PR helps to find it. Contexts from `browser.newContext()` are checked too, unless `beforeAll`
+opens them. The lint below rejects a new spec with the old import. File missing in your branch? Merge main first.
+
+- `No mock for GET /api/x`: before `page.goto()`, call
+  `page.route(AutoCorePage.apiRouteMatcher('/api/x'), (route) => route.fulfill({ json: ... }))` (`pom/AutoCorePage.ts`). It also
+  matches a query; a plain `'**/api/x'` does not. For a GET that the app shell sends on every page, see "API requests without a mock".
+- `No mock for POST /api/auth/scope-context`: `await mockScopeContextHandshake(page)` from `utils/scope-context-handshake.ts`.
+- In a mock that handles only some methods or paths, answer the rest or call `route.fallback()`. `route.continue()` sends it to the server.
+- After the body, the test waits until open requests are answered: a few milliseconds, or 1 s when a mock never answers on purpose.
+- Only for a test about the missing backend: `test.use({ allowUnmockedApi: ['GET /api/x'] })`, exact method and path.
+
+**Migrate an old spec:** change the import in the first line, mock what the message names, and run the burn-in for it (command
+below). It is done when all 10 runs of every test pass and the summary lists no request without a mock. Do it when you change the spec anyway, not for many specs at once: that conflicts with other open PRs.
+`strict-test.spec.ts` tests the base itself.
+
+---
+
 ## Flaky test guards
 
 Two guards find flaky tests before they reach the merge queue, and a daily report ranks the ones that got through. Only
@@ -129,7 +155,7 @@ that arrives. This was the largest cause of flaky tests. The list is right even 
 - A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
   `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
 - An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
-- Not recorded: contexts from `browser.newContext()`, and requests the browser cancels before the answer (navigation, closed page).
+- Not recorded: contexts from `browser.newContext()`, unless the spec uses the strict test base.
 
 Run it in CI for any spec, also for one that was left out:
 `gh workflow run ui-burn-in.yaml --ref <branch> -f specs="e2e/my-feature.spec.ts"` (fails on an unknown name).
@@ -143,6 +169,7 @@ the PR adds a finding. Run it with `npm run e2e-flake:check -- --base main` in t
 |---|---|
 | `e2e-flake/no-one-off-geometry`: `expect((await x.boundingBox())?.height)` | `await expect.poll(async () => Math.round((await x.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)`, or all checks in `expect(async () => { ... }).toPass()` |
 | `e2e-flake/no-one-off-capture`: `expect(posts).toEqual(...)` right after an action, where a route handler or listener fills `posts` | `await expect.poll(() => posts).toEqual(...)`, again after every further action |
+| `e2e-flake/strict-test-import`: `test` from `@playwright/test` in a spec | Import from `./fixtures/test`, see "Writing a new spec" |
 | `playwright/missing-playwright-await`, `prefer-web-first-assertions`, `no-wait-for-timeout`, `no-networkidle` | `await expect(locator)...` for the state you wait for |
 
 Helpers in `e2e/utils` for the usual causes:
