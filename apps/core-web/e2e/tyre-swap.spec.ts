@@ -31,14 +31,15 @@ type Options = {
   sets: Array<{ id: string }>
   /** Detail responses that differ from the vehicle list: only the detail carries `recordedEvaluation`. */
   details?: Record<string, unknown>
-  failCheckIn?: boolean
+  /** `abort` drops the connection, `error` answers 500. */
+  fail?: 'abort' | 'error'
   occupiedBin?: string
   feeCents?: number
 }
 
-async function mockSwapOrder(page: Page, { sets, details = {}, failCheckIn = false, occupiedBin, feeCents }: Options) {
-  const calls: Array<{ path: string; body: Record<string, unknown> }> = []
-  const state = { failCheckIn }
+async function mockSwapOrder(page: Page, { sets, details = {}, fail, occupiedBin, feeCents }: Options) {
+  const calls: Array<{ path: string; key: string | undefined; body: Record<string, unknown> }> = []
+  const state = { fail }
   const vehicle = createMockVehicle({ id: VEHICLE_ID, plate: 'W-SWAP-97' })
   const order = {
     ...createMockWorkshopOrder({ id: ORDER_ID, vehicle, tasks: [], status: 'INTAKE', customer: createMockCustomer({ id: CUSTOMER_ID }) }),
@@ -54,9 +55,12 @@ async function mockSwapOrder(page: Page, { sets, details = {}, failCheckIn = fal
     const method = route.request().method()
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (method === 'POST' && path.startsWith('/api/tyre-sets')) {
-      calls.push({ path, body: route.request().postDataJSON() as Record<string, unknown> })
-      if (state.failCheckIn && path.endsWith('/check-in')) return json({ statusCode: 500, message: 'Internal server error' }, 500)
-      return json(storedWinter, 201)
+      calls.push({
+        path, key: route.request().headers()['idempotency-key'], body: route.request().postDataJSON() as Record<string, unknown>,
+      })
+      if (state.fail === 'abort') return route.abort('connectionfailed')
+      if (state.fail === 'error') return json({ statusCode: 500, message: 'Internal server error' }, 500)
+      return json(storedWinter)
     }
     if (path === `/api/workshop/orders/${ORDER_ID}`) return json(order)
     if (path === `/api/vehicles/${VEHICLE_ID}`) return json(vehicle)
@@ -76,7 +80,7 @@ async function mockSwapOrder(page: Page, { sets, details = {}, failCheckIn = fal
     return json(createMockListResponse([]))
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
-  return { calls, setFailCheckIn: (fail: boolean) => { state.failCheckIn = fail } }
+  return { calls, recover: () => { state.fail = undefined } }
 }
 
 async function openSwap(page: Page) {
@@ -114,12 +118,10 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
     await expect(dialog).not.toBeVisible()
-    expect(state.calls.map((call) => call.path)).toEqual([
-      `/api/tyre-sets/${WINTER_ID}/check-out`,
-      `/api/tyre-sets/${SUMMER_ID}/check-in`,
-    ])
-    expect(state.calls[0].body).toEqual({ workshopOrderId: ORDER_ID, odometer: 88000 })
-    expect(state.calls[1].body).toEqual({ workshopOrderId: ORDER_ID, odometer: 88000, locationId: RACK_ID, binLabel: 'A3' })
+    expect(state.calls.map((call) => call.path)).toEqual(['/api/tyre-sets/swap'])
+    expect(state.calls[0].body).toEqual({
+      workshopOrderId: ORDER_ID, outgoingId: WINTER_ID, incomingId: SUMMER_ID, odometer: 88000, locationId: RACK_ID, binLabel: 'A3',
+    })
     await testInfo.attach('aut-2097-swap-booked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -137,30 +139,56 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await testInfo.attach('aut-2097-swap-new-set-opposite-season-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await submit.click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    expect(state.calls.map((call) => call.path)).toEqual([`/api/tyre-sets/${WINTER_ID}/check-out`, '/api/tyre-sets'])
-    expect(state.calls[1].body).toMatchObject({
-      customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, season: 'SUMMER', locationId: RACK_ID, binLabel: 'A3',
-      workshopOrderId: ORDER_ID, odometer: 88000,
+    expect(state.calls.map((call) => call.path)).toEqual(['/api/tyre-sets/swap'])
+    expect(state.calls[0].body).toMatchObject({
+      outgoingId: WINTER_ID, locationId: RACK_ID, binLabel: 'A3', workshopOrderId: ORDER_ID, odometer: 88000,
+      newSet: { customerId: CUSTOMER_ID, vehicleId: VEHICLE_ID, season: 'SUMMER', tyreCount: 4 },
     })
   })
 
-  test('WHEN the check-in fails THEN the check-out stays booked and a retry only repeats the check-in', async ({ page }, testInfo) => {
-    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], failCheckIn: true })
+  test('WHEN the server rejects the swap THEN the inputs stay and the retry sends the same request with the same key', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter], fail: 'error' })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    await skipMeasurement(dialog)
+    await dialog.getByLabel(swap.bin).fill('C7')
+    await dialog.getByLabel(deInventory.tyreStorage.actionDialog.odometer).fill('90100')
+    await dialog.getByLabel(swap.label).fill('Sommer Kunde')
+    const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
+    await submit.click()
+    await expect(dialog.getByRole('alert').filter({ hasText: swap.unconfirmed })).toBeVisible()
+    await expect(dialog.getByLabel(swap.bin)).toHaveValue('C7')
+    await expect(dialog.getByLabel(deInventory.tyreStorage.actionDialog.odometer)).toHaveValue('90100')
+    await expect(dialog.getByLabel(swap.label)).toHaveValue('Sommer Kunde')
+    await testInfo.attach('aut-4160-swap-unconfirmed-inputs-kept-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    state.recover()
+    await submit.click()
+    await expect(dialog).not.toBeVisible()
+    expect(state.calls).toHaveLength(2)
+    expect(state.calls[1]).toEqual(state.calls[0])
+    expect(state.calls[0].key).toBeTruthy()
+  })
+
+  test('WHEN the connection drops and the dialog is closed THEN no half swap exists and the reloaded order still offers Räderwechsel', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], fail: 'abort' })
     await page.setViewportSize({ width: 1280, height: 900 })
     const dialog = await openSwap(page)
     await skipMeasurement(dialog)
-    const submit = dialog.getByRole('button', { name: swap.submit, exact: true })
-    await submit.click()
-    await expect(dialog.getByText(swap.partial)).toBeVisible()
-    await testInfo.attach('aut-2097-swap-check-in-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    state.setFailCheckIn(false)
-    await submit.click()
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(dialog.getByText(swap.unconfirmed)).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible()
-    expect(state.calls.map((call) => call.path)).toEqual([
-      `/api/tyre-sets/${WINTER_ID}/check-out`,
-      `/api/tyre-sets/${SUMMER_ID}/check-in`,
-      `/api/tyre-sets/${SUMMER_ID}/check-in`,
-    ])
+    await page.reload()
+    const swapButton = page.getByRole('button', { name: swap.open, exact: true })
+    const stored = page.getByRole('link', { name: /Winter 18/ })
+    await expect(stored).toContainText('Eingelagert')
+    await swapButton.scrollIntoViewIfNeeded()
+    // The screenshot must show the outcome: toBeVisible also passes below the fold.
+    await expect(swapButton).toBeInViewport()
+    await expect(stored).toBeInViewport()
+    // The only write was the one swap request: there is no separate check-out that could have gone through alone.
+    expect(state.calls.map((call) => call.path)).toEqual(['/api/tyre-sets/swap'])
+    await testInfo.attach('aut-4160-swap-connection-lost-order-reloaded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN no set is in storage THEN the order offers no Räderwechsel', async ({ page }, testInfo) => {
@@ -263,9 +291,9 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await fillTreads(dialog, ['5', '5', '6', '6'])
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    const wheels = state.calls[1].body.wheels as Array<Record<string, unknown>>
+    const wheels = state.calls[0].body.wheels as Array<Record<string, unknown>>
     expect(wheels.map((wheel) => wheel.size)).toEqual(['215/45 R17', '215/45 R17', '255/40 R17', '255/40 R17'])
-    expect(state.calls[1].body.weightClass).toBe('OVER_3500_KG')
+    expect(state.calls[0].body.weightClass).toBe('OVER_3500_KG')
     expect(errors).toEqual([])
   })
 
@@ -289,7 +317,7 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await testInfo.attach('aut-4167-swap-bin-confirmed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await submit.click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    expect(state.calls[1].body).toMatchObject({ binLabel: 'A3' })
+    expect(state.calls[0].body).toMatchObject({ binLabel: 'A3' })
     expect(errors).toEqual([])
   })
 
@@ -305,7 +333,7 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await testInfo.attach('aut-4167-swap-storage-fee-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    expect(state.calls[1].body).toMatchObject({ billStorageFee: true, workshopOrderId: ORDER_ID })
+    expect(state.calls[0].body).toMatchObject({ billStorageFee: true, workshopOrderId: ORDER_ID })
     expect(errors).toEqual([])
   })
 
@@ -326,7 +354,7 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await testInfo.attach('aut-4167-swap-measurement-size-dot-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    const wheels = state.calls[1].body.wheels as Array<Record<string, unknown>>
+    const wheels = state.calls[0].body.wheels as Array<Record<string, unknown>>
     expect(wheels.map((wheel) => wheel.treadMiddleMm)).toEqual([1.2, 5, 6, 6])
     expect(wheels[0]).toMatchObject({ brand: 'Michelin', size: '225/45 R17', dot: '2323', season: 'SUMMER' })
     expect(errors).toEqual([])
@@ -353,7 +381,7 @@ test.describe('AUT-4167 Räderwechsel mit denselben Prüfungen wie Ein- und Ausl
     await testInfo.attach('aut-4167-swap-unmeasured-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await submit.click()
     await expect(page.getByText(swap.success)).toBeVisible()
-    expect(state.calls[1].body.wheels).toBeUndefined()
+    expect(state.calls[0].body.wheels).toBeUndefined()
     expect(errors).toEqual([])
   })
 })

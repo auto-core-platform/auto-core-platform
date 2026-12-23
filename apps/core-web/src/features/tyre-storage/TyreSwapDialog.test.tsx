@@ -17,8 +17,7 @@ vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [{ id: 'rack-1'
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSetsByVehicle: () => ({ data: { data: vehicleSets.current } }),
   useTyreSet: () => detail.current,
-  useTyreSetAction: () => ({ mutateAsync, isPending: false }),
-  useCreateTyreSet: () => ({ mutateAsync, isPending: false }),
+  useSwapTyreSets: () => ({ mutateAsync, isPending: false, isError: false }),
   useTyreBinOccupancy: () => ({ data: undefined, isFetching: false }),
   useTyreStorageSettings: () => ({ data: undefined }),
 }))
@@ -87,8 +86,8 @@ describe('TyreSwapDialog', () => {
     }
     await waitFor(() => expect(submitButton()).toBeEnabled())
     fireEvent.click(submitButton())
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
-    const { body } = mutateAsync.mock.calls[1][0]
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    const { body } = mutateAsync.mock.calls[0][0]
     expect(body.weightClass).toBe('OVER_3500_KG')
     expect(body.wheels.map((wheel: { size: string }) => wheel.size)).toEqual(['215/45 R17', '215/45 R17', '255/40 R17', '255/40 R17'])
   })

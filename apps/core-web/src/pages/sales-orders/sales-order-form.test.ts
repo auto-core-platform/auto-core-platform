@@ -3,6 +3,7 @@ import {
   calculateOrderDiscount,
   calculateOrderSubtotal,
   calculateOrderTotal,
+  EMPTY_LINE_DISCOUNT,
   getLineErrors,
   hasInvalidLines,
   lineDiscountPayload,
@@ -37,9 +38,17 @@ describe('order lines of a stored order (AUT-1620)', () => {
         { id: 'l2', catalog_item_id: null, description: 'Arbeit', quantity: 1, unit_price: 5 },
       ]),
     ).toEqual([
-      { order_item_id: 'l1', catalog_item_id: 'c1', description: 'Öl', quantity: 2, unit_price: 9.5, tax_rate: 20 },
-      { order_item_id: 'l2', description: 'Arbeit', quantity: 1, unit_price: 5 },
+      { order_item_id: 'l1', catalog_item_id: 'c1', description: 'Öl', quantity: 2, unit_price: 9.5, tax_rate: 20, ...EMPTY_LINE_DISCOUNT },
+      { order_item_id: 'l2', description: 'Arbeit', quantity: 1, unit_price: 5, ...EMPTY_LINE_DISCOUNT },
     ])
+  })
+
+  it('takes a percent value typed into a stored line without a discount (AUT-3353)', () => {
+    const [row] = orderItemsToForm([{ id: 'l1', description: 'Arbeit', quantity: 1, unit_price: 50 }])
+    const typed = { ...row, line_discount_value: '10' }
+    expect(getLineErrors(typed)).toEqual({})
+    expect(lineDiscountPayload(typed)).toEqual({ line_discount_type: 'PERCENTAGE', line_discount_value: 10 })
+    expect(lineDiscountPayload(row)).toEqual({})
   })
 })
 

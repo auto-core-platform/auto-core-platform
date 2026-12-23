@@ -28,7 +28,8 @@ export interface CreateDraftInvoiceInput {
   estimateOverrideReason?: string
 }
 
-export function useCreateDraftInvoice() {
+/** `afterCreate` runs before the order refetch links the new draft, e.g. to store entered discounts on it. */
+export function useCreateDraftInvoice(afterCreate?: (created: CreateDraftInvoiceResponse) => Promise<void>) {
   const queryClient = useQueryClient()
     return useMutation({
     mutationKey: [...invoiceKeys.all, 'create-draft'],
@@ -42,7 +43,9 @@ export function useCreateDraftInvoice() {
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
       }
-      return response.json() as Promise<CreateDraftInvoiceResponse>
+      const created = (await response.json()) as CreateDraftInvoiceResponse
+      await afterCreate?.(created)
+      return created
     },
     onSuccess: (_invoice, input) => {
       const orderId = typeof input === 'string' ? input : input.orderId
@@ -79,6 +82,8 @@ export function useUpdateInvoiceDiscount() {
     },
     onSuccess: (invoice) => {
       queryClient.setQueryData(invoiceKeys.detail(invoice.id), invoice)
+      // The invoice list shows the same total as the draft.
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
     },
   })
 }

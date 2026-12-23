@@ -72,6 +72,7 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const STOCK_SORT_WHITELIST = [
   'make',
@@ -294,15 +295,18 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
     },
   ];
   return {
-    vehicleOrderBy:
+    vehicleOrderBy: withIdTieBreak(
       sortField === 'stock_days'
         ? standingOrderBy
         : ((QueryBuilder.buildOrderBy(sorting, STOCK_SORT_WHITELIST) ?? [
             DEFAULT_ORDER_BY,
           ]) as Prisma.VehicleOrderByWithRelationInput[]),
-    draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
-      DEFAULT_ORDER_BY,
-    ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
+    draftOrderBy: withIdTieBreak(
+      (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
+        DEFAULT_ORDER_BY,
+      ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
   };
 }
 
@@ -748,10 +752,7 @@ export class VehicleStockQueryService {
         ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
-      cost_basis: costBasisOfCurrentCycle(
-        vehicle.ledger_entries,
-        vehicle.stock_received_at,
-      ),
+      cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
     };
   }
 

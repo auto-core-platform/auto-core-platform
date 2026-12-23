@@ -4,6 +4,12 @@ import {
   toMoney,
 } from '../invoices/invoice-snapshot-v2.helpers.js';
 
+/**
+ * Gross surplus over the approved total, in percent, from which the customer has to be told (AUT-3871, legal decision
+ * 2026-12-20). The one place of the default; a tenant may set 0 to 10.
+ */
+export const DEFAULT_OVERRUN_THRESHOLD_PCT = '10';
+
 export type WorkshopEstimateOverrunWarning = {
   total_over_threshold: boolean;
   new_work_lines: boolean;
@@ -16,7 +22,7 @@ export type WorkshopEstimateOverrunWarning = {
 /**
  * Warning for the order, derived on read (nothing is persisted here; the
  * tracking fields and "Kunden informiert" belong to AUT-355). Compares the live
- * order with the approved version: gross total above approved × (1 + threshold),
+ * order with the approved version: gross total at or above approved × (1 + threshold),
  * or work lines that the approved version did not contain. The threshold is a
  * guide value, not statutory (ADR-0025 §1, § 1170a ABGB).
  */
@@ -48,7 +54,9 @@ export function computeWorkshopEstimateOverrun(params: {
     (line) => !approvedLineIds.has(line.source_line_id),
   ).length;
 
-  const totalOverThreshold = currentGross.greaterThan(limit);
+  const totalOverThreshold =
+    currentGross.greaterThan(approvedGross) &&
+    currentGross.greaterThanOrEqualTo(limit);
   if (!totalOverThreshold && newLineCount === 0) {
     return null;
   }

@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "hr.employee.productivity.set",
+      "owningHook": "useSetEmployeeProductivity",
+      "sourceFile": "api/employees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the history (baseline record, role on the date) and today's share; the client cannot predict them."
+    },
+    {
       "operationId": "inventory.item.previewBulkPrice",
       "owningHook": "usePreviewGuardedPriceChanges",
       "sourceFile": "api/inventory-price-operations.ts",
@@ -453,6 +460,12 @@
       "serverConfirmedReason": "Purchase patches change price, tax treatment and cost basis, which the server recalculates and validates against the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.reverse",
+      "owningHook": "useReverseVehiclePurchase",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",
@@ -898,6 +911,13 @@
       "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
     },
     {
+      "operationId": "tyreStorage.swapSets",
+      "owningHook": "useSwapTyreSets",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The swap checks permissions, tenant, site and set status on the server and books check-out and storage in one transaction."
+    },
+    {
       "operationId": "tyreStorage.previewSwapReminders",
       "owningHook": "usePreviewTyreSwapReminders",
       "sourceFile": "api/tyre-storage.ts",
@@ -1295,6 +1315,13 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Acknowledging a manager leave notice persists read state on the server for the authorized manager; the notice disappears only after the server confirms it."
+    },
+    {
+      "operationId": "workshop.estimate.resolveExtraWork",
+      "owningHook": "useResolveWorkshopExtraWork",
+      "sourceFile": "api/workshop-extra-work.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
     }
   ]
 }

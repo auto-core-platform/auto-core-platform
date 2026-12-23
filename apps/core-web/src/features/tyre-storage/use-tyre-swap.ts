@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
-import { useCreateTyreSet, useTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
+import { useSwapTyreSets, useTyreSet, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
@@ -12,9 +12,7 @@ import { tyreOutboundWarning } from './tyre-outbound-warning'
 import { useBinOccupancyGate } from './use-bin-occupancy-gate'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
-  buildCheckInBody,
-  buildCheckOutBody,
-  buildCreateBody,
+  buildSwapBody,
   NEW_SET,
   oppositeSeason,
   swapBlockedReason,
@@ -98,29 +96,17 @@ type BookingInput = {
   onClose: () => void
 }
 
-/** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
+/** One request: both steps or neither. A failed one keeps the inputs for the retry. */
 function useSwapBooking({ order, draft, checks, blockedReason, onClose }: BookingInput) {
   const { t } = useTranslation(['inventory'])
-  const [checkedOut, setCheckedOut] = useState(false)
-  const action = useTyreSetAction()
-  const create = useCreateTyreSet()
+  const swap = useSwapTyreSets()
   const idempotencyKey = useRef(newIdempotencyKey())
-  const pending = action.isPending || create.isPending
   const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
 
   const run = async (measurement?: Measurement) => {
-    if (pending || blockedReason) return
-    if (!checkedOut) {
-      const note = outboundWarningNote(checks.warning, '', t)
-      await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx, note) })
-      setCheckedOut(true)
-    }
-    const extras = { measurement, billFee: checks.billFee }
-    if (draft.incomingId === NEW_SET) {
-      await create.mutateAsync({ body: buildCreateBody(draft, ctx, extras), idempotencyKey: idempotencyKey.current })
-    } else {
-      await action.mutateAsync({ id: draft.incomingId, action: 'check-in', body: buildCheckInBody(draft, ctx, extras) })
-    }
+    if (swap.isPending || blockedReason) return
+    const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee }
+    await swap.mutateAsync({ body: buildSwapBody(draft, ctx, extras), idempotencyKey: idempotencyKey.current })
     writeLastLocationId(draft.locationId)
     toast.success(t('inventory:tyreStorage.swap.success'))
     onClose()
@@ -129,8 +115,8 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
   const failed = (error: unknown) => toast.error(getErrorMessage(error, t('inventory:tyreStorage.swap.failed')))
 
   return {
-    pending,
-    checkedOut,
+    pending: swap.isPending,
+    unconfirmed: swap.isError,
     /** Throws, so the measurement form can mark the refused field. */
     book: async (measurement: Measurement) => {
       try {

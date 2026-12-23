@@ -3,8 +3,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { parseOdometer } from './odometer-input'
 
 type Season = components['schemas']['TyreSeason']
-type ActionBody = components['schemas']['TyreSetLocationActionDto']
-type CreateBody = components['schemas']['CreateTyreSetDto']
+type SwapBody = components['schemas']['TyreSetSwapDto']
 type Measurement = components['schemas']['CreateTyreMeasurementDto']
 
 export const NEW_SET = 'new'
@@ -75,39 +74,30 @@ export function swapBlockedReason(draft: SwapDraft, bin: BlockedBin, check: Outg
 
 type BodyContext = { workshopOrderId: string; customerId: string; vehicleId: string }
 
-function sharedFields(draft: SwapDraft, ctx: BodyContext) {
-  return { workshopOrderId: ctx.workshopOrderId, odometer: parseOdometer(draft.odometer).value }
-}
+/** What the swap records besides the places: the warning note, the measured wheels and the storage fee. */
+export type SwapExtras = { note?: string; measurement?: Measurement; billFee?: boolean }
 
-/** What the incoming set gets besides its place: the measured wheels and the storage fee. */
-export type IncomingExtras = { measurement?: Measurement; billFee?: boolean }
-
-function incomingFields(draft: SwapDraft, { measurement, billFee }: IncomingExtras) {
-  return {
+export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measurement, billFee }: SwapExtras = {}): SwapBody {
+  const shared = {
+    workshopOrderId: ctx.workshopOrderId,
+    outgoingId: draft.outgoingId,
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
+    odometer: parseOdometer(draft.odometer).value,
+    note: note || undefined,
     billStorageFee: billFee || undefined,
     wheels: measurement?.wheels,
     weightClass: measurement?.weightClass,
   }
-}
-
-export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext, note = ''): ActionBody {
-  return { ...sharedFields(draft, ctx), note: note || undefined }
-}
-
-export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext, extras: IncomingExtras = {}): ActionBody {
-  return { ...sharedFields(draft, ctx), ...incomingFields(draft, extras) }
-}
-
-export function buildCreateBody(draft: SwapDraft, ctx: BodyContext, extras: IncomingExtras = {}): CreateBody {
+  if (draft.incomingId !== NEW_SET) return { ...shared, incomingId: draft.incomingId }
   return {
-    ...sharedFields(draft, ctx),
-    ...incomingFields(draft, extras),
-    customerId: ctx.customerId,
-    vehicleId: ctx.vehicleId,
-    label: draft.label.trim(),
-    season: draft.season as Season,
-    tyreCount: 4,
+    ...shared,
+    newSet: {
+      customerId: ctx.customerId,
+      vehicleId: ctx.vehicleId,
+      label: draft.label.trim(),
+      season: draft.season as Season,
+      tyreCount: 4,
+    },
   }
 }

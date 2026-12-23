@@ -938,12 +938,16 @@
             "NO_EMAIL": "Keine E-Mail-Adresse",
             "NO_CONSENT": "Keine Einwilligung",
             "NOT_AVAILABLE": "Nicht mehr eingelagert",
-            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen",
+            "CUSTOMER_BLOCKED": "Kunde gesperrt",
+            "HAS_APPOINTMENT": "Hat schon Termin am {{date}}",
+            "RECENTLY_REMINDED": "Schon erinnert am {{date}}"
           },
           "sampleTitle": "Beispielnachricht",
           "confirm": "Senden ({{count}})",
           "sending": "Wird gesendet…",
           "sendError": "Versand fehlgeschlagen.",
+          "nobody": "Niemand zu benachrichtigen.",
           "done_one": "{{count}} Erinnerung versendet.",
           "done_other": "{{count}} Erinnerungen versendet.",
           "close": "Fertig",
@@ -1241,12 +1245,12 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
-      "partial": "Auslagerung gebucht. Einlagerung steht noch aus.",
       "measure": "Abmontierte Räder messen",
       "unmeasured": "Satz wird als noch nicht gemessen markiert",
       "outgoingRequired": "Satz zum Ausgeben wählen",
       "checkPending": "Satz wird geprüft …",
-      "checkFailed": "Satz konnte nicht geprüft werden"
+      "checkFailed": "Satz konnte nicht geprüft werden",
+      "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },
   "unit": {
