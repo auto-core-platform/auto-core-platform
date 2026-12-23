@@ -295,6 +295,7 @@
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt",
+      "retrySave": "Erneut speichern",
       "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
       "conflict": {
         "title": "Auftrag wurde geändert",
@@ -319,7 +320,12 @@
         "title": "Änderungen nicht gespeichert",
         "message": "Ihre Positionen sind noch nicht gespeichert.",
         "stay": "Hier bleiben",
-        "discard": "Verwerfen und verlassen"
+        "discard": "Verwerfen und verlassen",
+        "line": "Zeile {{line}}, {{reason}}",
+        "quantityMissing": "Menge fehlt",
+        "priceMissing": "Preis fehlt",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Speichern fehlgeschlagen"
       }
     },
     "create": {

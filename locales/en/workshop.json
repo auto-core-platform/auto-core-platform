@@ -223,6 +223,7 @@
     },
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
+    "bayBookedFrom": "{{bay}} is booked from {{time}}",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
@@ -798,7 +799,8 @@
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
         "window": "End must be after the start",
-        "collision": "Bay is taken: choose another time"
+        "collision": "Bay is taken: choose another time",
+        "checking": "Check still running"
       },
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
@@ -828,7 +830,13 @@
       "durationMinutes": "{{minutes}} min",
       "unknownBayTitle": "Bay not available",
       "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
-      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay."
+      "unknownBayDescriptionNoSite": "Not at this site. Choose another bay.",
+      "slotCheck": {
+        "loading": "Checking absences and occupancy …",
+        "error": "Absences and occupancy not checked.",
+        "tooLong": "Period too long: absences and occupancy not checked.",
+        "retry": "Check again"
+      }
     },
     "tyre": {
       "urgent": "Urgent",
@@ -865,6 +873,9 @@
       "phone": "I'll call",
       "notNeeded": "Not needed",
       "later": "Later",
+      "before": "Old: {{slot}}",
+      "after": "New: {{slot}}",
+      "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
         "EMAIL": "Email to the customer is being sent",
@@ -1086,7 +1097,12 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
-      "emptyFiltered": "No orders in this view."
+      "emptyFiltered": "No orders in this view.",
+      "emptyOpenElsewhere_one": "No open orders. {{formatted}} match in all orders.",
+      "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
+      "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
+      "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
+      "showAll": "Show all"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1162,6 +1178,11 @@
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
       "closeClaim": "Close claim",
+      "deleteDraft": "Delete draft",
+      "deleteTitle": "Delete this draft?",
+      "deleteDescription": "The draft is removed for good.",
+      "draftDeleted": "Draft deleted",
+      "deleteFailed": "Draft not deleted",
       "claimType": "Claim type",
       "claimTypeAria": "Claim type",
       "complaint": "Complaint",
@@ -2437,7 +2458,23 @@
       "notANumber": "Enter a number, e.g. 2.5",
       "tooManyDecimals": "Too many decimal places",
       "tooLarge": "Value too high"
-    }
+    },
+    "timeChoice": {
+      "several": "Choose time",
+      "title": {
+        "SEVERAL_TIMES": "Several times – choose one",
+        "ENGINE_CODE_MISSING": "Engine code missing – choose time"
+      },
+      "general": "General time",
+      "fromYear": "from {{year}}",
+      "toYear": "up to {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Time: vehicle",
+      "GENERAL": "Time: general",
+      "CHOSEN": "Time: chosen"
+    },
+    "addNeedsTime": "Choose a time first"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -2557,12 +2594,19 @@
     "waitingToStart": "Waiting for work to start"
   },
   "checkout": {
+    "discountLeave": {
+      "title": "Discount not saved",
+      "body": "Leaving loses the discount.",
+      "stay": "Stay",
+      "discard": "Discard discount"
+    },
     "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
     "toast": {
+      "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",
       "invoiceIssued": "Invoice issued ({{number}})",
@@ -3177,6 +3221,7 @@
     "warrantyApprove": "Record warranty claim approval",
     "warrantyReject": "Record warranty claim rejection",
     "warrantyClose": "Close warranty claim",
+    "warrantyDelete": "Delete warranty claim draft",
     "warrantyUseLinesTotal": "Use the lines total as the claimed amount",
     "warrantyNoLinesSelected": "Select the claimed lines first.",
     "loanerAddVehicle": "New loaner vehicle",

@@ -5,6 +5,7 @@
     "delete": "Löschen",
     "back": "Zurück",
     "backToBills": "Zurück zu Eingangsrechnungen",
+    "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
     "createDraft": "Entwurf anlegen",
@@ -386,6 +387,10 @@
       "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
+    "blocked": {
+      "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+    },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "outstanding": "Offen: {{amount}}",
@@ -875,6 +880,7 @@
       "note": "Notiz",
       "save": "Zahlung speichern",
       "recorded": "Zahlung erfasst",
+      "nextBill": "Nächste Rechnung",
       "recordFailed": "Zahlung konnte nicht erfasst werden",
       "history": "Zahlungsverlauf",
       "cancel": "Stornieren",
@@ -1669,6 +1675,8 @@
       "lines": "Position wählen"
     },
     "ordered": "Bestellung {{orderNumber}} angelegt",
+    "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
+    "ownOrderNotCreated": "Eigene Bestellung nicht angelegt.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",
     "otherSiteFree": "{{site}}: {{quantity}} frei",
     "transfer": "Umlagern",

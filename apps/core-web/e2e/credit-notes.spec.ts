@@ -1513,7 +1513,7 @@ test.describe('Credit notes UI', () => {
     items: finalizedInvoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })),
   });
 
-  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+  async function mockFinalizedCreditNote(page: Page, catalogItemId: string | null) {
     const problems = watchForErrors(page);
     await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
@@ -1531,6 +1531,11 @@ test.describe('Credit notes UI', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: stockInvoice(catalogItemId) }),
     );
+    return problems;
+  }
+
+  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+    const problems = await mockFinalizedCreditNote(page, catalogItemId);
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
     return problems;
@@ -1586,7 +1591,8 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-2293 WHEN the prefilled ledger URL is loaded directly THEN the receive dialog opens with the quantity', async ({ page }, testInfo) => {
-    const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
+    // First page load of the test: leaving another page that still loads would cancel its requests.
+    const problems = await mockFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
     await page.goto('/inventory/f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c/ledger?receive=1&quantity=1');

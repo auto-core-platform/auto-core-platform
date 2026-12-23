@@ -16,6 +16,11 @@ import {
   canonicalLaborMakeKey,
   resolveLaborMakePrefix,
 } from './labor-operation-make.js';
+import {
+  LABOR_FITMENT_OVERLAP_ISSUE,
+  standardTimesOverlap,
+  type StandardTimeQualifier,
+} from './labor-standard-time-overlap.js';
 import { parseGermanNumber } from './number-parse.util.js';
 
 export type NormalizedStandardTimeRow = {
@@ -42,6 +47,8 @@ export type StandardTimeMatchContext = {
   brandIdByMake: Map<string, number>;
   /** Fitments of the tenant by their match key. */
   fitmentByKey: Map<string, StandardTimeFitmentSnapshot>;
+  /** Times per operation id: the stored ones, then those this file adds. */
+  qualifiersByOperation: Map<string, StandardTimeQualifier[]>;
   fitmentIds: Set<string>;
   canonicalMakeByKey: Map<string, string>;
   makePrefixes: Record<string, string> | undefined;
@@ -229,6 +236,29 @@ function planMatched(
   };
 }
 
+/** True when the row gives a time to a new fitment or to one without a time. */
+function addsTime(
+  existing: StandardTimeFitmentSnapshot | undefined,
+  options: ImportJobOptions,
+): boolean {
+  if (!existing) return true;
+  return existing.standard_aw === null && options.update_existing === true;
+}
+
+/** Records the row's time for later rows; false when it overlaps another one. */
+function claimTime(
+  qualifiersByOperation: StandardTimeMatchContext['qualifiersByOperation'],
+  operationId: string,
+  row: NormalizedStandardTimeRow,
+): boolean {
+  const qualifiers = qualifiersByOperation.get(operationId) ?? [];
+  if (qualifiers.some((other) => standardTimesOverlap(row, other))) {
+    return false;
+  }
+  qualifiersByOperation.set(operationId, [...qualifiers, row]);
+  return true;
+}
+
 export function planStandardTimeDryRunRow(
   rowNo: number,
   row: NormalizedStandardTimeRow,
@@ -285,6 +315,12 @@ export function planStandardTimeDryRunRow(
       message: 'external_id is mapped to a fitment with another key',
       field: 'external_id',
     });
+  }
+  if (
+    addsTime(existing, options) &&
+    !claimTime(context.qualifiersByOperation, operationId, row)
+  ) {
+    return rowIssue(rowNo, row, LABOR_FITMENT_OVERLAP_ISSUE);
   }
   if (!existing) {
     return {

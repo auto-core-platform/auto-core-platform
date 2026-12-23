@@ -21,6 +21,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
+  'SHORTAGE_ALREADY_ORDERED',
   'BANK_ALLOCATION_INVALID_AMOUNT',
   'BANK_ALLOCATION_EXCEEDS_BALANCE',
   'BANK_ALLOCATION_EXCEEDS_TRANSFER',
@@ -445,6 +446,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SALES_ORDER_INVOICED_LOCKED',
   'SALES_ORDER_STALE',
   'WARRANTY_CLAIM_CLOSED',
+  'WARRANTY_CLAIM_IN_USE',
+  'WARRANTY_CLAIM_NOT_DELETABLE',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
   'WARRANTY_CLAIM_SUBMISSION_INCOMPLETE',
@@ -1157,6 +1160,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   IMPORT_ERROR_CODES.DUPLICATE_CODE_IN_FILE,
   IMPORT_ERROR_CODES.LABOR_CODE_CONFLICT,
   IMPORT_ERROR_CODES.LABOR_CODE_OTHER_MAKE,
+  IMPORT_ERROR_CODES.LABOR_FITMENT_OVERLAP,
   // Server-backed saved views (AUT-938 / AUT-942).
   'SAVED_VIEW_LIMIT',
   'SAVED_VIEW_CHANGED',
@@ -1285,6 +1289,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_PURGED',
   'IMPORT_LABOR_CODE_CONFLICT',
   'IMPORT_LABOR_CODE_OTHER_MAKE',
+  'IMPORT_LABOR_FITMENT_OVERLAP',
   'IMPORT_LABOR_CODE_REQUIRED',
   'IMPORT_LABOR_DESCRIPTION_REQUIRED',
   'IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED',
@@ -1292,6 +1297,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
+  'IMPORT_QUANTITY_NOT_WHOLE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1432,6 +1438,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  SHORTAGE_ALREADY_ORDERED: ['alreadyOrdered'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
@@ -1474,6 +1481,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4305: the opening stock row with a fraction on a piece-counted item.
+  IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1714,6 +1723,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_PERIOD_LOCKED: ['lockDay'],
   // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
   VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
+  // AUT-2784: part, job and purchase order number of the first line someone else already ordered.
+  SHORTAGE_ALREADY_ORDERED: ['itemNo', 'workshopOrderNumber', 'orderNumber'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
@@ -1859,10 +1870,36 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const ALREADY_ORDERED_KEYS = [
+  'itemNo',
+  'workshopOrderNumber',
+  'purchaseOrderId',
+  'orderNumber',
+] as const;
+
+/** Lines someone else already ordered (AUT-2784): only complete rows with the listed text fields. */
+function sanitizeClientSafeAlreadyOrdered(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value.filter(isRecord).flatMap((row) => {
+    const picked = ALREADY_ORDERED_KEYS.flatMap((key) =>
+      typeof row[key] === 'string' ? [[key, row[key]] as const] : [],
+    );
+    return picked.length === ALREADY_ORDERED_KEYS.length
+      ? [Object.fromEntries(picked)]
+      : [];
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
 > = {
+  alreadyOrdered: sanitizeClientSafeAlreadyOrdered,
   field_issues: sanitizeClientSafeFieldIssues,
   missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,

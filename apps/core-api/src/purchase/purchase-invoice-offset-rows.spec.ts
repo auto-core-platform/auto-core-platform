@@ -87,6 +87,8 @@ describe('fetchPurchaseInvoiceOffsetRows (AUT-2768)', () => {
     expect(total).toBe(2);
     expect(findMany.mock.calls[1][0]).toMatchObject({
       where: { id: { in: ['later'] }, tenant_id: 't1' },
+      // net and VAT of a list row come from the lines (CSV, AUT-2771).
+      include: { lines: expect.anything() },
     });
   });
 

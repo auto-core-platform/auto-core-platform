@@ -5,7 +5,10 @@ import {
   fetchKeysetListPage,
   listCursorSortUnsupportedException,
 } from '../common/list-cursor/index.js';
-import { toListRowWithPaymentSummary } from './purchase-invoice-payment.helpers.js';
+import {
+  PURCHASE_INVOICE_LIST_LINES,
+  toListRowWithPaymentSummary,
+} from './purchase-invoice-payment.helpers.js';
 import { assertValidPurchaseInvoiceDue } from './purchase-invoice-due.js';
 import {
   PURCHASE_INVOICE_CURSOR_ENDPOINT,
@@ -65,6 +68,7 @@ export class PurchaseInvoiceListService {
                 include: {
                   vendor: true,
                   payments: { where: { cancelled_at: null } },
+                  lines: PURCHASE_INVOICE_LIST_LINES,
                 },
                 orderBy,
                 take,
