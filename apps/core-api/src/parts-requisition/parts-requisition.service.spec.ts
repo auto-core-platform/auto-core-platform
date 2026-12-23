@@ -97,9 +97,6 @@ function buildTransactionClient() {
     stockTransferLine: {
       findMany: jest.fn().mockResolvedValue([]),
     },
-    vendorArticle: {
-      findMany: jest.fn().mockResolvedValue([]),
-    },
   };
 }
 
