@@ -967,7 +967,7 @@ describe('InventoryService', () => {
       );
     });
 
-    it('should leave the list unordered when the requested column is derived', async () => {
+    it('should sort by id alone when the requested column is derived', async () => {
       await service.findAll({
         page: 1,
         limit: 10,
@@ -977,7 +977,7 @@ describe('InventoryService', () => {
 
       const [queryArgs] = (prisma.catalogItem.findMany as jest.Mock).mock
         .calls[0];
-      expect(queryArgs.orderBy).toBeUndefined();
+      expect(queryArgs.orderBy).toEqual([{ id: 'asc' }]);
     });
 
     it('should filter by location', async () => {

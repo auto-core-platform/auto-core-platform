@@ -45,6 +45,7 @@ import {
   hasStagedImportJobRows,
   hasUndoableRows,
   resolveImportUndoBaseline,
+  writtenRowsFilter,
 } from './import-undo.helpers.js';
 import { UNDO_BLOCKED_REASONS } from './import-undo.types.js';
 import {
@@ -103,6 +104,8 @@ type UndoRunContext = UndoProgress & {
   leaseToken: string;
   appliedAt: Date;
   appliedRowsCount: number;
+  /** Leaves out rows an aborted apply never wrote. */
+  rowFilter: Prisma.ImportJobRowWhereInput;
   totalRows: number;
   claimSeq: number;
   recoverySeq: number;
@@ -368,6 +371,7 @@ export class ImportUndoService {
         import_job_id: job.id,
         action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
         undone_at: null,
+        ...writtenRowsFilter(job),
       },
     });
   }
@@ -508,6 +512,7 @@ export class ImportUndoService {
       appliedRowsCount: getAppliedRowsCount(
         job.totals_json as ImportJobTotals | null,
       ),
+      rowFilter: writtenRowsFilter(job),
       totalRows: worker.total_rows,
       claimSeq: job.worker_claim_seq,
       recoverySeq: job.worker_recovery_seq,
@@ -617,6 +622,7 @@ export class ImportUndoService {
         action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
         undone_at: null,
         row_no: { gt: Number.parseInt(ctx.cursor, 10) || 0 },
+        ...ctx.rowFilter,
       },
       orderBy: { row_no: 'asc' },
       take: readImportUndoBatchSize(),

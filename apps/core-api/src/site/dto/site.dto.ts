@@ -6,6 +6,10 @@ import {
 import { PhoneNumber } from '../../common/decorators/phone-number.decorator.js';
 import { MoneyAmount } from '../../common/decorators/money-amount.decorator.js';
 import {
+  LOANER_DRIVER_RETENTION_MAX_MONTHS,
+  LOANER_DRIVER_RETENTION_MIN_MONTHS,
+} from '../../loaner-vehicles/loaner-driver-retention.js';
+import {
   IsArray,
   IsBoolean,
   IsEmail,
@@ -148,6 +152,20 @@ export class UpdateLegalEntityDto {
   @IsString()
   @MaxLength(1000)
   paymentTermsText?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: LOANER_DRIVER_RETENTION_MIN_MONTHS,
+    maximum: LOANER_DRIVER_RETENTION_MAX_MONTHS,
+    description:
+      'Months loaner driver data is kept after the return; null = country default (AT 13, DE 12).',
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(LOANER_DRIVER_RETENTION_MIN_MONTHS)
+  @Max(LOANER_DRIVER_RETENTION_MAX_MONTHS)
+  loanerDriverRetentionMonths?: number | null;
 
   @ApiPropertyOptional({
     description: 'Automatic shop supplies surcharge on drafts.',
@@ -515,6 +533,23 @@ export class MeSiteDto {
 
   @ApiPropertyOptional()
   legalEntityName?: string;
+}
+
+/** AUT-3224: why the caller has no site, and whom to ask. */
+export class MeSiteSetupDto {
+  @ApiProperty({ description: 'The tenant has at least one active site.' })
+  hasSite!: boolean;
+
+  @ApiProperty({
+    description: 'The tenant has at least one active legal entity.',
+  })
+  hasLegalEntity!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Names of the tenant owners, else admins (at most two).',
+  })
+  contacts!: string[];
 }
 
 export class ActiveSiteResponseDto {

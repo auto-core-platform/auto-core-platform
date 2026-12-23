@@ -249,3 +249,114 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
     })
   }
 })
+
+test.describe('AUT-4120: take an accidental move back', () => {
+  const ORIGINAL = {
+    bayId: BAY.id,
+    scheduledStartAt: `${MONDAY}T05:30:00.000Z`,
+    scheduledEndAt: `${MONDAY}T07:00:00.000Z`,
+  }
+  const movedToast = (page: Page) =>
+    page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /WO-2026-0011 verschoben:/ })
+
+  /** Drags the card to another bay and time; the mock marks the move and unmarks it on the original start. */
+  async function moveAppointment(page: Page, options: { refuseUndo?: boolean } = {}) {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const bookings = [customerBooking()]
+    const patches: Array<Record<string, unknown>> = []
+    const notices: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        patches.push(body)
+        if (options.refuseUndo && patches.length > 1) {
+          await route.fulfill({
+            status: 409,
+            json: { code: 'WORKSHOP_BAY_OCCUPIED', orderNumber: 'WO-2026-0001', startAt: ORIGINAL.scheduledStartAt, endAt: ORIGINAL.scheduledEndAt },
+          })
+          return
+        }
+        Object.assign(bookings[0]!, body, {
+          customerNotInformed: body.scheduledStartAt !== ORIGINAL.scheduledStartAt,
+        })
+      }
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(NOTICE_PATH), async (route) => {
+      notices.push(route.request().postDataJSON())
+      delete bookings[0]!.customerNotInformed
+      await route.fulfill({ status: 204 })
+    })
+    await openPlanner(page, bookings)
+    const card = page.getByTestId('planner-booking-0011')
+    const originalBox = await card.boundingBox()
+    await dragCard(page, card, page.getByTestId(`planner-slot-${OTHER_BAY.id}__${MONDAY}T08:30:00.000Z`))
+    await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeVisible()
+    return { patches, notices, originalBox }
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN the move is undone in the dialog at ${width}px THEN bay and time are restored and the customer gets nothing`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      const { patches, notices, originalBox } = await moveAppointment(page)
+      await page.setViewportSize({ width, height: 812 })
+      const summary = page.getByTestId('planner-reschedule-notice-move')
+      await expect(summary).toContainText(/Alt: Notice Bay 01, .*07:30–09:00/)
+      await expect(summary).toContainText(/Neu: Notice Bay 02, .*10:30–12:00/)
+      const undo = page.getByRole('button', { name: 'Verschieben rückgängig machen' })
+      expect((await undo.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`aut-4120-dialog-old-new-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await undo.click()
+
+      await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
+      await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
+      expect(patches[1]).toEqual(ORIGINAL)
+      expect(notices).toEqual([])
+      await expect(page.getByTestId('planner-booking-customer-not-informed')).toHaveCount(0)
+      // Back on its old bay lane and time: compare at the width the move was made in.
+      await page.setViewportSize({ width: 1280, height: 812 })
+      await expect(page.getByTestId('planner-booking-0011')).toHaveCount(1)
+      await expect.poll(() => page.getByTestId('planner-booking-0011').boundingBox()).toEqual(originalBox)
+      await page.setViewportSize({ width, height: 812 })
+      await expect(movedToast(page)).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-4120-undone-in-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const [button, name] of [['planner-reschedule-notice-EMAIL', 'email'], ['later', 'later']] as const) {
+    test(`WHEN the dialog is closed with ${name} THEN "Rückgängig" is still reachable after 5 seconds`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      const { patches } = await moveAppointment(page)
+      // Reading the dialog takes longer than the old 4 second toast.
+      await page.waitForTimeout(5_000)
+      if (name === 'later') await page.getByRole('button', { name: 'Später' }).click()
+      else await page.getByTestId(button).click()
+      await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
+
+      await page.waitForTimeout(5_000)
+      const toast = movedToast(page)
+      await expect(toast).toBeVisible()
+      await testInfo.attach(`aut-4120-undo-toast-after-${name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+      await toast.getByRole('button', { name: P.page.undo }).click()
+
+      await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
+      expect(patches[1]).toEqual(ORIGINAL)
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('WHEN the old bay window is taken meanwhile THEN the dialog stays open with the reason', async ({ page }, testInfo) => {
+    const errors = collectErrors(page, ORDER_PATH)
+    const { notices } = await moveAppointment(page, { refuseUndo: true })
+
+    await page.getByTestId('planner-reschedule-notice-undo').click()
+
+    await expect(page.getByTestId('planner-reschedule-notice-error')).toContainText('WO-2026-0001')
+    await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeVisible()
+    expect(notices).toEqual([])
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-4120-undo-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -24,6 +24,7 @@ import {
   LineSku,
   QuantityCell,
   useLineLabels,
+  useReceiptedItemIds,
   type LineViewProps,
 } from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
@@ -33,7 +34,7 @@ import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total"
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
-function LineItemRow({ orderId, item, highlighted, popped, editing, editable, onDelete }: LineViewProps) {
+function LineItemRow({ orderId, item, highlighted, popped, editing, editable, onDelete, hasReceipts }: LineViewProps) {
   const { sku, name, isReceived } = useLineLabels(item);
 
   return (
@@ -74,7 +75,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
           itemId={item.id}
           label={`${sku} ${name}`}
           disabled={isReceived || !editable}
-          isReceived={isReceived}
+          isReceived={isReceived || hasReceipts}
           onDelete={onDelete}
         />
       </TableCell>
@@ -98,6 +99,7 @@ export function LineItemsTable({
   const { t } = useTranslation("finance");
   const deleteItem = useDeletePOItem();
   const isMobile = useIsMobile();
+  const receiptedItemIds = useReceiptedItemIds(po.id);
 
   const handleDeleteItem = (itemId: string) => {
     const deleteAction: EntityActionDefinition<
@@ -149,6 +151,7 @@ export function LineItemsTable({
         editing={editing}
         editable={editable}
         onDelete={handleDeleteItem}
+        receiptedItemIds={receiptedItemIds}
       />
     );
   }
@@ -187,6 +190,7 @@ export function LineItemsTable({
               editing={editing}
               editable={editable}
               onDelete={handleDeleteItem}
+              hasReceipts={receiptedItemIds.has(item.id)}
             />
           ))}
         </TableBody>

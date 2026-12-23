@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
 import { generateAndDownloadInvoicePdf } from './invoices'
 
 vi.mock('./client', () => ({
@@ -76,5 +77,39 @@ describe('generateAndDownloadInvoicePdf', () => {
     await expect(generateAndDownloadInvoicePdf(invoiceId)).rejects.toThrow(
       'Renderer failed',
     )
+  })
+})
+
+describe('generateAndDownloadPdfBlob with readFirst (AUT-3324)', () => {
+  const url = '/api/invoices/inv-3/pdf'
+  const pdf = () => ({ ok: true, blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }) })
+  const failure = (status: number, message: string) => ({ ok: false, status, json: async () => ({ message }) })
+  const methods = () => asMock(fetchWithAuth).mock.calls.map(([, init]) => (init as RequestInit).method ?? 'GET')
+  const run = () => generateAndDownloadPdfBlob({ postUrl: url, getUrl: url, readFirst: true })
+
+  afterEach(() => vi.resetAllMocks())
+
+  it('only reads when the PDF exists', async () => {
+    asMock(fetchWithAuth).mockResolvedValue(pdf())
+
+    expect((await run()).type).toBe('application/pdf')
+    expect(methods()).toEqual(['GET'])
+  })
+
+  it('requests generation once when the PDF is missing', async () => {
+    asMock(fetchWithAuth)
+      .mockResolvedValueOnce(failure(404, 'Invoice PDF is not generated yet'))
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ mode: 'generated' }) })
+      .mockResolvedValue(pdf())
+
+    expect((await run()).type).toBe('application/pdf')
+    expect(methods()).toEqual(['GET', 'POST', 'GET'])
+  })
+
+  it('surfaces any other read error without requesting generation', async () => {
+    asMock(fetchWithAuth).mockResolvedValue(failure(500, 'boom'))
+
+    await expect(run()).rejects.toThrow()
+    expect(methods()).toEqual(['GET'])
   })
 })

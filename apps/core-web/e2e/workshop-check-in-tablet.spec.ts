@@ -168,7 +168,7 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
 
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     await page
-      .getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer })
+      .locator('#check-in-odometer')
       .fill('88100')
 
     await expect(page.getByText(deWorkshop.checkIn.errors.CHECK_IN_CONFLICT)).toBeVisible({
@@ -180,11 +180,11 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
       .getByRole('button', { name: deWorkshop.checkIn.offline.conflict.keepServer })
       .click()
     await expect(
-      page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer }),
-    ).toHaveValue('89000', { timeout: 5_000 })
+      page.locator('#check-in-odometer'),
+    ).toHaveValue('89.000', { timeout: 5_000 })
 
     await page
-      .getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer })
+      .locator('#check-in-odometer')
       .fill('89100')
     await expect(page.getByTestId('check-in-save-indicator')).toContainText(
       deWorkshop.checkIn.save.saved,

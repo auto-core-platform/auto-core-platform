@@ -113,6 +113,9 @@ export async function mockWorkshopOrderDetail(page: Page, options: WorkshopOrder
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/estimates`), (route) =>
     route.fulfill({ status: 200, json: { data: options.estimates ?? [] } }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/cancel-preview`), (route) =>
+    route.fulfill({ status: 200, json: { stagedParts: [], customerNotice: null } }),
+  )
   const cancelCalls: string[] = []
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${id}/cancel`), (route) => {
     cancelCalls.push(route.request().method())
