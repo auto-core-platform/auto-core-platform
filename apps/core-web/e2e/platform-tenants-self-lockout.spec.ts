@@ -148,3 +148,4 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     await expect.poll(() => patchBody).toEqual({ isActive: true });
   });
 });
+// burn-in proof

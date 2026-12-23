@@ -223,7 +223,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await attach(testInfo, `autosign-tablet-dialog-de-${viewport.width}`, await page.screenshot())
         await dialog.getByRole('button', { name: SIGN.tablet.send }).click()
 
-        await expect.poll(() => state.created).toEqual([{ channel: 'TABLET', clientId: TABLET_ID }])
+        expect(state.created).toEqual([{ channel: 'TABLET', clientId: TABLET_ID }])
         await expect(section.getByTestId('signature-status')).toContainText('Zur Unterschrift gesendet')
 
         await section.getByRole('button', { name: SIGN.actions.refresh }).click()

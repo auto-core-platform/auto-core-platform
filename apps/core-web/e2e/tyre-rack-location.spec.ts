@@ -175,3 +175,4 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     expect(flowErrors.failedResponses).toEqual([])
   })
 })
+// burn-in proof

@@ -172,3 +172,4 @@ test("enabling custom fields for the tenant makes the customer file show the Zus
   await customFieldsSection.scrollIntoViewIfNeeded();
   await shot(page, testInfo, "tenant-features-customer-form-custom-fields-de-desktop");
 });
+// burn-in proof
