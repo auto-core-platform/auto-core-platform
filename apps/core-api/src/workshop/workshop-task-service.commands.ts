@@ -1,3 +1,4 @@
+import { assertLineTaxRatesAllowed } from './workshop-line-tax-rate.helpers.js';
 import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
@@ -226,6 +227,7 @@ export async function runWorkshopTaskLineItemReplacement(
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
+  await assertLineTaxRatesAllowed(deps.prisma, tenantId, siteId, dto.items);
   try {
     await deps.prisma.$transaction(async (tx) => {
       await assertOrderLineSumWithinCap(tx, {

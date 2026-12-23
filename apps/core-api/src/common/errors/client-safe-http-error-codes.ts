@@ -337,6 +337,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED',
   'INVOICE_TOTAL_NEGATIVE',
   'INVOICE_DRAFT_STALE',
   'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
@@ -1652,6 +1653,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Description of the 0 % workshop line that has no reason.
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: ['description'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.

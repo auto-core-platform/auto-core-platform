@@ -1195,7 +1195,8 @@ export const PUBLIC_API_ERROR_CODES = [
   "WORKSHOP_TASK_HAS_STAGED_PARTS",
   "WORKSHOP_TASK_LABOR_RUNNING",
   "WORKSHOP_TASK_PARTS_INCOMPLETE",
-  "WORKSHOP_TIMEZONE_INVALID"
+  "WORKSHOP_TIMEZONE_INVALID",
+  "WORKSHOP_ZERO_RATE_REASON_REQUIRED"
 ] as const
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
 export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, readonly string[]>> = {
@@ -1346,4 +1347,5 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   WORKSHOP_PICK_STOCK_MISSING: ["itemNo"],
   WORKSHOP_TASK_LABOR_RUNNING: ["mechanicName"],
   WORKSHOP_TASK_PARTS_INCOMPLETE: ["parts"],
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: ["description"],
 }

@@ -3,6 +3,7 @@ import { deviatingRequester } from '../online-booking/online-booking-requester.j
 import {
   CostBearer,
   InvoiceStatus,
+  LegalEntityCountry,
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
@@ -16,6 +17,10 @@ import {
   type BlockingPartReservationInput,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { mapWorkshopOrderLoanerBookingSummary } from '../loaner-vehicles/loaner.mapper.js';
+import {
+  lineTaxResponseFields,
+  orderTaxRateFields,
+} from './workshop-line-tax-rate.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -70,6 +75,7 @@ export function pickCustomerInvoice(
 }
 
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
+  site?: { legal_entity: { country_iso: LegalEntityCountry } | null } | null;
   online_booking_request?: {
     createdAt: Date;
     message: string | null;
@@ -241,9 +247,10 @@ function pickedQuantityField(line: LineWithReservations) {
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
-  const { loaner_bookings, online_booking_request, ...rest } = order;
+  const { loaner_bookings, online_booking_request, site, ...rest } = order;
   return {
     ...rest,
+    ...orderTaxRateFields(site),
     onlineBookingRequest: online_booking_request
       ? {
           receivedAt: online_booking_request.createdAt,
@@ -284,6 +291,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
+            ...lineTaxResponseFields(line),
             catalogItemId: line.catalog_item_id,
             ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,

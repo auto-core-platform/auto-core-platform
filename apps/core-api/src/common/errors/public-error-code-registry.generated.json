@@ -5760,6 +5760,12 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "description"
+      ]
+    },
     "ZERO_UNIT_PRICE": {
       "public": false,
       "params": []
