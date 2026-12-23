@@ -9,11 +9,14 @@ export function useReturnBooking({
   itemId,
   open,
   quantity,
+  quantityReason,
 }: {
   creditNoteId: string | undefined
   itemId: string
   open: boolean
   quantity: number | null
+  /** Why the typed quantity is invalid on its own; null when it is fine. */
+  quantityReason: string | null
 }) {
   const { t } = useTranslation('inventory')
   const queryClient = useQueryClient()
@@ -33,11 +36,15 @@ export function useReturnBooking({
       ? t('dialogs.receiveStock.returnExceeded', { remaining: formatQuantity(remaining) })
       : null
 
+  const inputReason = quantityReason ?? exceeded
+
   return {
     creditNoteId,
     creditNumber: creditNoteId ? (data?.creditNumber ?? '') : undefined,
-    blocked,
-    exceeded,
+    /** Marks the quantity field. */
+    inputReason,
+    /** Disables the submit button. */
+    submitReason: blocked ?? inputReason,
     refresh: () => queryClient.invalidateQueries({ queryKey: creditNoteKeys.stockReturnsAll() }),
   }
 }

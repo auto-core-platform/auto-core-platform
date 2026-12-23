@@ -264,6 +264,41 @@ function ReceiveBinField({
   )
 }
 
+function ReceiveQuantityField({
+  value,
+  onChange,
+  reason,
+  error,
+}: {
+  value: string
+  onChange: (value: string) => void
+  reason: string | null
+  /** Refusal from the server, shown at the field. */
+  error: string | null
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="receive-quantity" className={REQUIRED_LABEL_CLASS}>
+        {t('dialogs.receiveStock.quantity')}
+      </Label>
+      <Input
+        id="receive-quantity"
+        name="quantity"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        {...quantityInputProps({ text: value, reason, reasonId: 'receive-submit-reason' })}
+        {...(error ? { 'aria-invalid': true, 'aria-describedby': 'receive-quantity-error' } : {})}
+      />
+      {error ? (
+        <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: string | undefined) {
   const { data: locationData } = useLocations({ enabled: open })
   const locations = locationData ?? []
@@ -321,9 +356,8 @@ export function ReceiveInventoryStockDialog({
 
   const quantity = parseQuantityText(form.quantityText)
   const quantityReason = useQuantityReason()(form.quantityText, { unit: form.unit, rule: 'positive' })
-  const customerReturn = useReturnBooking({ creditNoteId, itemId, open, quantity })
-  const inputReason = quantityReason ?? customerReturn.exceeded
-  const submitReason = customerReturn.blocked ?? inputReason
+  const customerReturn = useReturnBooking({ creditNoteId, itemId, open, quantity, quantityReason })
+  const { submitReason } = customerReturn
   const handleSubmit = useReceiveSubmit({
     itemId,
     creditNoteId,
@@ -351,27 +385,15 @@ export function ReceiveInventoryStockDialog({
               locations={form.locations}
               defaultLocations={form.defaultLocations}
             />
-            <div className="grid gap-2">
-              <Label htmlFor="receive-quantity" className={REQUIRED_LABEL_CLASS}>
-                {t('dialogs.receiveStock.quantity')}
-              </Label>
-              <Input
-                id="receive-quantity"
-                name="quantity"
-                value={form.quantityText}
-                onChange={(event) => {
-                  form.setQuantityText(event.target.value)
-                  setQuantityError(null)
-                }}
-                {...quantityInputProps({ text: form.quantityText, reason: inputReason, reasonId: 'receive-submit-reason' })}
-                {...(quantityError ? { 'aria-invalid': true, 'aria-describedby': 'receive-quantity-error' } : {})}
-              />
-              {quantityError ? (
-                <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
-                  {quantityError}
-                </p>
-              ) : null}
-            </div>
+            <ReceiveQuantityField
+              value={form.quantityText}
+              onChange={(value) => {
+                form.setQuantityText(value)
+                setQuantityError(null)
+              }}
+              reason={customerReturn.inputReason}
+              error={quantityError}
+            />
             <ReceiveCostFields
               unitCostText={form.unitCostText}
               onUnitCostChange={form.setUnitCostText}
