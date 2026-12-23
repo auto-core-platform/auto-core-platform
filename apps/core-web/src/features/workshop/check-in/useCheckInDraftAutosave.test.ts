@@ -464,27 +464,4 @@ describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => 
     })
     expect(sentBodies().at(-1)).toMatchObject({ odometer: 88300, expected_revision: 2 })
   })
-
-  it('keeps what is typed after an unsolved conflict and sends it from the old revision', async () => {
-    mutateAsync.mockReset().mockRejectedValue({ code: 'CHECK_IN_CONFLICT', message: 'stale' })
-    // The reload that belongs to the conflict fails, so the record on the page stays the old one.
-    const onRevisionConflict = vi.fn(async () => null)
-    const { result, rerender } = renderHook(
-      ({ record }) => useCheckInDraftAutosave({ orderId: 'order-1', record, readOnly: false, onRevisionConflict }),
-      { initialProps: { record: baseRecord } },
-    )
-    await waitFor(() => expect(result.current.draft?.odometer).toBe(88000))
-    act(() => result.current.patchDraft({ odometer: 88100 }))
-    await waitFor(() => expect(onRevisionConflict).toHaveBeenCalled())
-
-    act(() => result.current.keepDraftUnsent())
-    act(() => result.current.patchDraft({ items_left: 'Kindersitz' }))
-    rerender({ record: { ...baseRecord, revision: 3, odometer: 89000 } })
-    expect(result.current.draft).toMatchObject({ odometer: 88100, items_left: 'Kindersitz' })
-
-    mutateAsync.mockClear()
-    act(() => result.current.sendUnsent())
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
-    expect(mutateAsync.mock.calls[0][0].body.expected_revision).toBe(1)
-  })
 })

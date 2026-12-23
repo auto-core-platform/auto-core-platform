@@ -13,8 +13,6 @@ import {
 type Props = {
   open: boolean
   completedRemotely: boolean
-  /** A choice is being carried out. */
-  resolving: boolean
   onKeepServer: () => void
   onReapplyLocal: () => void
   onDiscardLocal: () => void
@@ -23,7 +21,6 @@ type Props = {
 export function CheckInConflictDialog({
   open,
   completedRemotely,
-  resolving,
   onKeepServer,
   onReapplyLocal,
   onDiscardLocal,
@@ -47,15 +44,15 @@ export function CheckInConflictDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           {completedRemotely ? (
-            <AlertDialogAction className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onDiscardLocal}>
+            <AlertDialogAction className="min-h-11" onClick={onDiscardLocal}>
               {t('checkIn.offline.conflict.discardLocal')}
             </AlertDialogAction>
           ) : (
             <>
-              <AlertDialogCancel className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onKeepServer}>
+              <AlertDialogCancel className="min-h-11" onClick={onKeepServer}>
                 {t('checkIn.offline.conflict.keepServer')}
               </AlertDialogCancel>
-              <AlertDialogAction className="min-h-11" disabled={resolving} aria-busy={resolving} onClick={onReapplyLocal}>
+              <AlertDialogAction className="min-h-11" onClick={onReapplyLocal}>
                 {t('checkIn.offline.conflict.reapplyLocal')}
               </AlertDialogAction>
             </>

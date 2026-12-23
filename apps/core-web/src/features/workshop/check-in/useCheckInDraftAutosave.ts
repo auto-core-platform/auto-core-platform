@@ -109,11 +109,6 @@ function acknowledgeSave(
   }
 }
 
-/** What the server lacks of the shown draft: the revision to send it from, or null when it holds everything. */
-function unsentInput(shown: CheckInDraftSnapshot | null, saved: CheckInDraftSnapshot | null, baseRevision: number) {
-  return shown && saved && !snapshotsEqual(saved, shown) ? { baseRevision } : null
-}
-
 function isOfflineQuotaError(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === 'CHECK_IN_OFFLINE_QUOTA' || isQuotaExceededError(error)
 }
@@ -402,26 +397,15 @@ export function useCheckInDraftAutosave({
       lastSavedRef.current = snapshot
       unsentRef.current = null
       unansweredRef.current = []
-      hydrateFromServerRef.current = false
       setDraft(snapshot)
     },
     [],
   )
 
-  /**
-   * A conflict nobody could solve yet (no answer from the server): a late record must not replace the draft, and an
-   * unsaved one is sent again from its old revision, so the server reports the conflict again.
-   */
-  const keepDraftUnsent = () => {
-    hydrateFromServerRef.current = false
-    unsentRef.current ??= unsentInput(draftRef.current, lastSavedRef.current, revisionRef.current)
-  }
-
   /** A draft stored on the device that the server lacks: keep it unsent and send it (AUT-3901). */
   const restoreLocalDraft = useCallback(
     (snapshot: CheckInDraftSnapshot, baseRevision: number) => {
       unsentRef.current = { baseRevision }
-      hydrateFromServerRef.current = false
       setDraft(snapshot)
       void triggerAutoSave(snapshot, { immediate: true })
     },
@@ -433,7 +417,6 @@ export function useCheckInDraftAutosave({
     setDraft,
     replaceDraft,
     restoreLocalDraft,
-    keepDraftUnsent,
     patchDraft,
     patchCondition,
     saveStatus,
