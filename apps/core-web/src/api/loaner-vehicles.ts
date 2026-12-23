@@ -58,6 +58,8 @@ export const loanerKeys = {
   bookingHistory: (loanerVehicleId: string) =>
     [...loanerKeys.all, 'booking-history', loanerVehicleId] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
+  bookingsAt: (loanerVehicleId: string, at: string) =>
+    [...loanerKeys.all, 'bookings-at', loanerVehicleId, at] as const,
   damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
   damagePhoto: (vehicleId: string, damageId: string) =>
     [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
@@ -259,6 +261,24 @@ export function useLoanerBookingHistory(loanerVehicleId: string | null, { enable
         ...(pageParam ? { cursor: pageParam } : {}),
       }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
+}
+
+/** Loans of a vehicle by real hand-over and return (open loans until now): all of them, or those out at `at`. */
+export function fetchLoanerDrivenBookings(loanerVehicleId: string, at?: string) {
+  return fetchLoanerBookings({
+    loanerVehicleId,
+    status: 'HANDED_OVER,RETURNED',
+    ...(at ? { from: at, to: at } : {}),
+  })
+}
+
+/** Who had the vehicle at that instant (AUT-3984). */
+export function useLoanerBookingsAt(loanerVehicleId: string, at: string | null) {
+  return useQuery<LoanerBookingListResponse>({
+    queryKey: loanerKeys.bookingsAt(loanerVehicleId, at ?? ''),
+    enabled: Boolean(at),
+    queryFn: () => fetchLoanerDrivenBookings(loanerVehicleId, at ?? ''),
   })
 }
 

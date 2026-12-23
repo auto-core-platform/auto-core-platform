@@ -100,6 +100,7 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.workshopBookingRequests]: 'modules.workshopBookingRequests',
   [APP_ROUTE_PATHS.workshopLoanerVehicles]: 'modules.workshopLoanerVehicles',
   [APP_ROUTE_PATHS.workshopLoanerBookingPrint]: 'routeTitles.workshopLoanerBookingPrint',
+  [APP_ROUTE_PATHS.workshopLoanerWhoHad]: 'routeTitles.workshopLoanerWhoHad',
   [APP_ROUTE_PATHS.workshopOrderDetail]: 'modules.workshopOrders',
   [APP_ROUTE_PATHS.workshopOrderCheckIn]: 'modules.workshopOrders',
   [APP_ROUTE_PATHS.workshopOrderWarrantyClaims]: 'routeTitles.workshopOrderWarrantyClaims',
