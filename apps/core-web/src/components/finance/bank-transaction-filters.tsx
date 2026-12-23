@@ -1,10 +1,12 @@
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatIsoDateOnly } from '@/lib/format'
 import { shortIban } from './BankImportStatus'
 import {
   BANK_PERIOD_PRESETS,
@@ -45,6 +47,74 @@ function BankAccountFilter({
   )
 }
 
+/** What the closed "Filter" panel is hiding: period first, then account. */
+function useActiveFilterLabels(period: BankPeriod, account: string, today: Date): string[] {
+  const { t } = useTranslation('finance')
+  const preset = activeBankPreset(period, today)
+  const labels: string[] = []
+  if (preset && preset !== 'all') {
+    labels.push(t(`bankReconciliation.filter.preset.${preset}`))
+  } else {
+    if (period.dateFrom) labels.push(`${t('bankReconciliation.filter.dateFrom')} ${formatIsoDateOnly(period.dateFrom)}`)
+    if (period.dateTo) labels.push(`${t('bankReconciliation.filter.dateTo')} ${formatIsoDateOnly(period.dateTo)}`)
+  }
+  if (account) labels.push(shortIban(account))
+  return labels
+}
+
+/** Phone and tablet: search stays visible, period, dates and account sit behind "Filter". */
+function CollapsedFilters({
+  searchField,
+  activeLabels,
+  forceOpen,
+  reset,
+  children,
+}: {
+  searchField: ReactNode
+  activeLabels: readonly string[]
+  /** Keeps the panel open while it holds an error. */
+  forceOpen: boolean
+  reset: ReactNode
+  children: ReactNode
+}) {
+  const { t } = useTranslation('finance')
+  const [requested, setRequested] = useState(false)
+  const open = requested || forceOpen
+  return (
+    <div className="space-y-3" role="search">
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1">{searchField}</div>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 shrink-0"
+          data-action-exempt="ui-state"
+          aria-expanded={open}
+          aria-controls="bank-filter-panel"
+          onClick={() => setRequested(!open)}
+        >
+          <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden="true" />
+          {t('bankReconciliation.filter.toggle')}
+          {activeLabels.length > 0 ? <span className="ml-1.5 tabular-nums">({activeLabels.length})</span> : null}
+        </Button>
+      </div>
+      <div id="bank-filter-panel" className="space-y-3" hidden={!open}>
+        {children}
+      </div>
+      {reset || activeLabels.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!open && activeLabels.length > 0 ? (
+            <p className="text-sm font-medium" data-testid="bank-active-filters">
+              {activeLabels.join(' · ')}
+            </p>
+          ) : null}
+          {reset}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function BankTransactionFilterBar({
   search,
   onSearchChange,
@@ -57,6 +127,7 @@ export function BankTransactionFilterBar({
   account = '',
   onAccountChange,
   today = new Date(),
+  collapsible = false,
 }: {
   search: string
   onSearchChange: (value: string) => void
@@ -71,27 +142,32 @@ export function BankTransactionFilterBar({
   account?: string
   onAccountChange?: (iban: string) => void
   today?: Date
+  /** Hides period, dates and account behind a "Filter" button. */
+  collapsible?: boolean
 }) {
   const { t } = useTranslation('finance')
   const activePreset = activeBankPreset(period, today)
+  const activeLabels = useActiveFilterLabels(period, account, today)
 
-  return (
-    <div className="space-y-3" role="search">
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={t('bankReconciliation.filter.searchPlaceholder')}
-          aria-label={t('bankReconciliation.filter.searchLabel')}
-          className="pl-9"
-          maxLength={200}
-        />
-      </div>
+  const searchField = (
+    <div className="relative">
+      <Search
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <Input
+        type="search"
+        value={search}
+        onChange={(event) => onSearchChange(event.target.value)}
+        placeholder={t('bankReconciliation.filter.searchPlaceholder')}
+        aria-label={t('bankReconciliation.filter.searchLabel')}
+        className="pl-9"
+        maxLength={200}
+      />
+    </div>
+  )
+  const fields = (
+    <>
       <div className="flex flex-wrap gap-2">
         {BANK_PERIOD_PRESETS.map((preset) => (
           <Button
@@ -100,7 +176,7 @@ export function BankTransactionFilterBar({
             size="sm"
             variant={activePreset === preset ? 'default' : 'outline'}
             aria-pressed={activePreset === preset}
-            className="max-sm:min-h-11"
+            className="max-lg:min-h-11"
             onClick={() => onPeriodChange(bankPeriodForPreset(preset, today))}
           >
             {t(`bankReconciliation.filter.preset.${preset}`)}
@@ -136,11 +212,27 @@ export function BankTransactionFilterBar({
       {accounts.length > 1 && onAccountChange ? (
         <BankAccountFilter accounts={accounts} account={account} onChange={onAccountChange} />
       ) : null}
-      {hasFilters ? (
-        <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={onClear}>
-          {t('bankReconciliation.filter.clear')}
-        </Button>
-      ) : null}
+    </>
+  )
+  const reset = hasFilters ? (
+    <Button type="button" variant="ghost" size="sm" className="max-lg:min-h-11" onClick={onClear}>
+      {t('bankReconciliation.filter.clear')}
+    </Button>
+  ) : null
+
+  if (collapsible) {
+    return (
+      <CollapsedFilters searchField={searchField} activeLabels={activeLabels} forceOpen={periodReversed} reset={reset}>
+        {fields}
+      </CollapsedFilters>
+    )
+  }
+
+  return (
+    <div className="space-y-3" role="search">
+      {searchField}
+      {fields}
+      {reset}
     </div>
   )
 }
