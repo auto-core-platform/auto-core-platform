@@ -4596,6 +4596,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_OUTBOUND_VEHICLE_MISMATCH": {
       "public": true,
       "params": []

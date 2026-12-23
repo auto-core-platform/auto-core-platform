@@ -36,6 +36,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
 import { TyreOutboundWarningNotice, outboundWarningNote } from './TyreOutboundWarningNotice'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
+import { useOtherSetConfirm } from './use-other-set-confirm'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -260,11 +261,13 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
   outboundWarning?: TyreOutboundWarning | null
 }) {
   const { t } = useTranslation(['inventory'])
+  const otherSet = useOtherSetConfirm()
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
     const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
     const body = buildActionBody(action, fields, measurement)
-    await runAction.mutateAsync({ id: tyreSetId, action, body })
+    const booked = await otherSet.runConfirmed((confirmation) => runAction.mutateAsync({ id: tyreSetId, action, body: { ...body, ...confirmation } }))
+    if (!booked) return
     toast.success(t('inventory:tyreStorage.actionDialog.success'))
     onOpenChange(false)
   }
@@ -275,7 +278,7 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
       toast.error(getErrorMessage(error, t('inventory:tyreStorage.actionDialog.failed')))
     }
   }
-  return { save, submit }
+  return { save, submit, confirmDialog: otherSet.dialog }
 }
 
 function useInventoryNamespace() {
@@ -370,7 +373,7 @@ export function TyreSetActionDialog({
 
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
     useActionDialogState(tyreSetId, action, currentLocationId, vehicleId, currentBinLabel)
-  const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
+  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction, outboundWarning })
   const binReason = binBlockedReason(bin, t)
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled, submitBlockedReason: binReason })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
@@ -395,6 +398,7 @@ export function TyreSetActionDialog({
           {tail}
         </form>
       </DialogContent>
+      {confirmDialog}
     </Dialog>
   )
 }

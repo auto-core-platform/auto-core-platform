@@ -31,6 +31,7 @@ type PrepareReader = Pick<
   | 'tyreSet'
   | 'tyreSetEvent'
   | 'tyreSetPreparation'
+  | 'tyreSetOutboundAssignment'
   | 'tyreMeasurement'
 >;
 
@@ -64,6 +65,7 @@ const ORDER_SELECT = {
   id: true,
   order_number: true,
   vehicle_id: true,
+  purpose: true,
   scheduled_start_at: true,
   bay: { select: { name: true } },
   customer: {
@@ -176,6 +178,83 @@ function chooseSets(
   return { sets: stored, source: 'ALL_STORED' };
 }
 
+/** Open outgoing set assignment per order (AUT-2440). */
+async function loadAssignedSetIds(
+  prisma: PrepareReader,
+  scope: Scope,
+  orderIds: string[],
+): Promise<Map<string, string>> {
+  if (orderIds.length === 0) return new Map();
+  const rows = await prisma.tyreSetOutboundAssignment.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      workshop_order_id: { in: orderIds },
+      released_at: null,
+    },
+    select: { workshop_order_id: true, tyre_set_id: true },
+  });
+  return new Map(rows.map((row) => [row.workshop_order_id, row.tyre_set_id]));
+}
+
+/** Orders that already received their assigned set (a check-out booked for them). */
+async function loadServedOrderIds(
+  prisma: PrepareReader,
+  scope: Scope,
+  assigned: Map<string, string>,
+  storedIds: Set<string>,
+): Promise<Set<string>> {
+  const gone = [...assigned].filter(([, setId]) => !storedIds.has(setId));
+  if (gone.length === 0) return new Set();
+  const events = await prisma.tyreSetEvent.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      event_type: 'CHECK_OUT',
+      workshop_order_id: { in: gone.map(([orderId]) => orderId) },
+      tyre_set_id: { in: gone.map(([, setId]) => setId) },
+    },
+    select: { workshop_order_id: true, tyre_set_id: true },
+  });
+  return new Set(
+    events
+      .filter(
+        (event) =>
+          assigned.get(event.workshop_order_id ?? '') === event.tyre_set_id,
+      )
+      .map((event) => event.workshop_order_id as string),
+  );
+}
+
+/**
+ * The assigned set wins and stands alone. Without one, several candidates have to be clarified, as does any
+ * fallback for an assigned set that left storage without going to this order.
+ */
+function setsForOrder(input: {
+  stored: PrepareSet[];
+  linked: Set<string> | undefined;
+  season: 'SUMMER' | 'WINTER';
+  assignedSetId: string | undefined;
+  served: boolean;
+}): {
+  sets: PrepareSet[];
+  source: TyrePrepareSetSource;
+  needsSetChoice: boolean;
+} {
+  const { stored, assignedSetId } = input;
+  const assigned = stored.find((set) => set.id === assignedSetId);
+  if (assigned) {
+    return { sets: [assigned], source: 'ASSIGNED', needsSetChoice: false };
+  }
+  if (input.served) {
+    return { sets: [], source: 'ASSIGNED', needsSetChoice: false };
+  }
+  const chosen = chooseSets(stored, input.linked, input.season);
+  return {
+    ...chosen,
+    needsSetChoice: assignedSetId !== undefined || chosen.sets.length > 1,
+  };
+}
+
 function conditionOf(measurement: TyreMeasurementWithWheels | undefined) {
   const evaluations = (measurement?.wheels ?? []).map(
     (wheel) => wheel.evaluation as unknown as TyreEvaluation,
@@ -214,7 +293,18 @@ export async function loadPrepareRows(
   const vehicleIds = [...new Set(orders.map((order) => order.vehicle_id))];
   const storedByVehicle = await loadStoredSets(prisma, scope, vehicleIds);
   const allSets = [...storedByVehicle.values()].flat();
-  const [linkedByOrder, preparations, latest] = await Promise.all([
+  const assigned = await loadAssignedSetIds(
+    prisma,
+    scope,
+    orders.map((order) => order.id),
+  );
+  const [served, linkedByOrder, preparations, latest] = await Promise.all([
+    loadServedOrderIds(
+      prisma,
+      scope,
+      assigned,
+      new Set(allSets.map((set) => set.id)),
+    ),
     loadLinkedSetIds(
       prisma,
       scope,
@@ -244,18 +334,20 @@ export async function loadPrepareRows(
   const items: TyrePrepareItemDto[] = [];
   for (const order of orders) {
     const stored = storedByVehicle.get(order.vehicle_id) ?? [];
-    const { sets, source } = chooseSets(
+    const { sets, source, needsSetChoice } = setsForOrder({
       stored,
-      linkedByOrder.get(order.id),
+      linked: linkedByOrder.get(order.id),
       season,
-    );
+      assignedSetId: assigned.get(order.id),
+      served: served.has(order.id),
+    });
     for (const set of sets) {
       const mark = prepared.get(`${order.id}:${set.id}`);
       items.push(
         toItem(
           order,
           set,
-          source,
+          { source, needsSetChoice },
           latest.get(set.id),
           mark,
           input.canReadCustomer,
@@ -270,7 +362,7 @@ export async function loadPrepareRows(
 function toItem(
   order: PrepareOrder,
   set: PrepareSet,
-  source: TyrePrepareSetSource,
+  choice: { source: TyrePrepareSetSource; needsSetChoice: boolean },
   measurement: TyreMeasurementWithWheels | undefined,
   mark: { prepared_at: Date } | undefined,
   canReadCustomer: boolean,
@@ -288,7 +380,9 @@ function toItem(
     locationCode: set.location?.code ?? null,
     binLabel: set.bin_label,
     ...conditionOf(measurement),
-    setSource: source,
+    setSource: choice.source,
+    needsSetChoice: choice.needsSetChoice,
+    setAssignable: order.purpose === 'CUSTOMER_REPAIR',
     prepared: mark !== undefined,
     preparedAt: mark ? mark.prepared_at.toISOString() : null,
   };

@@ -904,6 +904,7 @@
   "HR_WORK_SCHEDULE_VERSION_CONFLICT": "Eine Arbeitszeitversion ab {{conflictingEffectiveFrom}} steht im Weg. Wählen Sie ein späteres Datum oder löschen Sie diese Version.",
   "HR_WORK_SCHEDULE_VERSION_STARTED": "Diese Arbeitszeitversion gilt seit {{conflictingEffectiveFrom}} und kann nicht gelöscht oder verschoben werden.",
   "TYRE_OUTBOUND_ORDER_NOT_BOOKED": "Der Auftrag hat keinen offenen Termin. Bitte buchen Sie zuerst einen Termin.",
+  "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": "Für diesen Auftrag ist ein anderer Satz zugeordnet.",
   "TYRE_OUTBOUND_VEHICLE_MISMATCH": "Der Reifensatz gehört zu einem anderen Fahrzeug als der Auftrag. Bitte wählen Sie einen Satz dieses Fahrzeugs.",
   "TYRE_PREPARATION_CHANGED": "Die Bereitstellung wurde inzwischen geändert. Bitte Seite neu laden.",
   "TYRE_PREPARE_NO_WORKING_DAY": "Es wurde kein Arbeitstag gefunden. Bitte prüfen Sie die Öffnungszeiten und Feiertage.",

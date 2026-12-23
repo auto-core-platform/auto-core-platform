@@ -5,6 +5,7 @@ import { useCreateTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet 
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
+import { useOtherSetConfirm } from './use-other-set-confirm'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
   buildCheckInBody,
@@ -66,6 +67,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const [labelEdited, setLabelEdited] = useState(false)
   const [checkedOut, setCheckedOut] = useState(false)
   const action = useTyreSetAction()
+  const otherSet = useOtherSetConfirm()
   const create = useCreateTyreSet()
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
@@ -84,7 +86,9 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
     if (pending || !isSwapValid(draft)) return
     try {
       if (!checkedOut) {
-        await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx) })
+        const handedOut = await otherSet.runConfirmed((confirmation) =>
+          action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: { ...buildCheckOutBody(draft, ctx), ...confirmation } }))
+        if (!handedOut) return
         setCheckedOut(true)
       }
       if (draft.incomingId === NEW_SET) {
@@ -102,6 +106,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
 
   return {
     draft, patch, sets, racks, pending, checkedOut, submit,
+    confirmDialog: otherSet.dialog,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }

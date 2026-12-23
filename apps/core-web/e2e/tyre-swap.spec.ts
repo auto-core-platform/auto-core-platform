@@ -25,9 +25,9 @@ const storedWinter = tyreSet(WINTER_ID, {
 })
 const summerOnVehicle = tyreSet(SUMMER_ID, { label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE' })
 
-type Options = { sets: unknown[]; failCheckIn?: boolean }
+type Options = { sets: unknown[]; failCheckIn?: boolean; otherSetAssigned?: boolean }
 
-async function mockSwapOrder(page: Page, { sets, failCheckIn = false }: Options) {
+async function mockSwapOrder(page: Page, { sets, failCheckIn = false, otherSetAssigned = false }: Options) {
   const calls: Array<{ path: string; body: Record<string, unknown> }> = []
   const state = { failCheckIn }
   const vehicle = createMockVehicle({ id: VEHICLE_ID, plate: 'W-SWAP-97' })
@@ -45,6 +45,9 @@ async function mockSwapOrder(page: Page, { sets, failCheckIn = false }: Options)
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
     if (method === 'POST' && path.startsWith('/api/tyre-sets')) {
       calls.push({ path, body: route.request().postDataJSON() as Record<string, unknown> })
+      if (otherSetAssigned && path.endsWith('/check-out') && !(route.request().postDataJSON() as { confirmOtherSet?: boolean }).confirmOtherSet) {
+        return json({ statusCode: 409, code: 'TYRE_OUTBOUND_OTHER_SET_ASSIGNED' }, 409)
+      }
       if (state.failCheckIn && path.endsWith('/check-in')) return json({ statusCode: 500, message: 'Internal server error' }, 500)
       return json(storedWinter, 201)
     }
@@ -158,5 +161,22 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await expect(dialog).toBeVisible()
     await expect(page).not.toHaveURL(/action=tyreSet\.swap/)
     await testInfo.attach('aut-2097-swap-opened-from-palette-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4162 WHEN another set is assigned to the order THEN the swap asks and books only after yes (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], otherSetAssigned: true })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    const question = page.getByRole('alertdialog', { name: deInventory.tyreStorage.otherSet.title })
+    await expect(question).toContainText(deInventory.tyreStorage.otherSet.description)
+    await testInfo.attach('aut-4162-swap-other-set-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await question.getByRole('button', { name: deInventory.tyreStorage.otherSet.confirm }).click()
+    await expect(page.getByText(swap.success)).toBeVisible()
+    expect(state.calls.map((call) => [call.path, call.body.confirmOtherSet ?? false])).toEqual([
+      [`/api/tyre-sets/${WINTER_ID}/check-out`, false],
+      [`/api/tyre-sets/${WINTER_ID}/check-out`, true],
+      [`/api/tyre-sets/${SUMMER_ID}/check-in`, false],
+    ])
   })
 })
