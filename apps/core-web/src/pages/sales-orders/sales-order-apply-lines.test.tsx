@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { useFieldArray, useForm } from 'react-hook-form'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applySalesOrderLines } from './sales-order-apply-lines'
 import type { SalesOrderForm, SalesOrderItemForm } from './sales-order-form'
 
@@ -48,5 +48,37 @@ describe('applySalesOrderLines (AUT-3355)', () => {
 
     expect(items).toEqual(next)
     expect(after.slice(0, 3)).toEqual(before)
+  })
+})
+
+describe('applySalesOrderLines and the cursor', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.replaceChildren()
+  })
+
+  /** Applies lines while `description` has the cursor and returns the step that runs in the next frame. */
+  function applyWhileInDescription() {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+    const [description, quantity] = [document.createElement('input'), document.createElement('input')]
+    document.body.append(description, quantity)
+    description.focus()
+    apply(current, [line('a', 'Scheibe'), line('b', 'Klotz'), line('n', 'Öl')])
+    return { description, quantity, nextFrame: () => frames.forEach((frame) => frame(0)) }
+  }
+
+  it('stays in the field the user went to before the next frame', () => {
+    const { quantity, nextFrame } = applyWhileInDescription()
+    quantity.focus()
+    nextFrame()
+    expect(document.activeElement).toBe(quantity)
+  })
+
+  it('returns to the field when moving its row dropped the focus', () => {
+    const { description, nextFrame } = applyWhileInDescription()
+    description.blur()
+    nextFrame()
+    expect(document.activeElement).toBe(description)
   })
 })
