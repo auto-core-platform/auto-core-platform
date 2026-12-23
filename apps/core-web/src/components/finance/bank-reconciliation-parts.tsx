@@ -965,9 +965,7 @@ type DetailPaneProps = {
 }
 
 function OpenTransactionPanel({
-  referenceText,
-  isBill,
-  canIgnore,
+  transaction,
   suggestions,
   isLoadingSuggestions,
   isSuggestionsError,
@@ -995,15 +993,15 @@ function OpenTransactionPanel({
   | 'canUndoTransaction'
   | 'isUndoing'
 > & {
-  referenceText: string | null | undefined
-  isBill: boolean
-  canIgnore: boolean
+  transaction: BankTransactionItem
 }) {
+  // A debit settles incoming bills, so its suggestions and search hits link there.
+  const isBill = !transaction.is_credit
   return (
     <>
       <SuggestionsSection
         suggestions={suggestions}
-        referenceText={referenceText}
+        referenceText={transaction.reference_text}
         isLoading={isLoadingSuggestions}
         isError={isSuggestionsError}
         onRetry={onRetrySuggestions}
@@ -1016,7 +1014,7 @@ function OpenTransactionPanel({
       />
       <ManualMatchSection manual={manual} isBill={isBill} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
-        canIgnore={canIgnore}
+        canIgnore={transaction.status === 'UNMATCHED'}
         canConfirm={canConfirm}
         isConfirming={isConfirming}
         isIgnoring={isIgnoring}
@@ -1078,9 +1076,7 @@ export function TransactionDetailPane({
         {isOpen ? (
           <OpenTransactionPanel
             {...pane}
-            referenceText={transaction.reference_text}
-            isBill={!transaction.is_credit}
-            canIgnore={transaction.status === 'UNMATCHED'}
+            transaction={transaction}
           />
         ) : null}
         {pane.canUndoTransaction ? (
