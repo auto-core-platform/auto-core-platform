@@ -34,6 +34,7 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
     $transaction: jest.Mock;
     employee: { findFirst: jest.Mock };
     site: { findFirst: jest.Mock };
+    employeeWorkSchedule: { findFirst: jest.Mock };
     attendanceEvent: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -51,6 +52,7 @@ describe('HrAttendanceShiftService (AUT-2399)', () => {
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
+      employeeWorkSchedule: { findFirst: jest.fn().mockResolvedValue(null) },
       attendanceEvent: {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue(later),
