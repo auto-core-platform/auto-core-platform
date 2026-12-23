@@ -10,7 +10,6 @@ import { useRejectProposal } from './use-reject-proposal'
 import { BatchSkippedNotice, ConfirmWarningDialog, useWarningConfirmation } from './ApprovalsTab.warnings'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
-import { useTriageSeenPalette } from './use-triage-seen'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { RejectProposalDialog } from './RejectProposalDialog'
@@ -36,7 +35,6 @@ export function ApprovalsTab({
   const confirmation = useWarningConfirmation(handleApprove)
   const { rejectingProposal, setRejectingProposal, rejectMutation, handleConfirmReject } = useRejectProposal()
 
-  useTriageSeenPalette(inbox.triageItems, pendingOnly)
   useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal, handleComplete)
 
   const refetch = () => {
