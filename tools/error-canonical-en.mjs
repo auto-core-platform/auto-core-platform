@@ -6,6 +6,7 @@ export const CANONICAL_EN_MESSAGES = {
   FORBIDDEN_PERMISSION: "You do not have permission for this.",
   AGENT_PROPOSAL_ACTION_NOT_PERMITTED: "You cannot approve this action with your role.",
   WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED: "The vehicle can only be handed over on a completed or invoiced order.",
+  WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED: "The handover of an invoiced order cannot be undone.",
   CUSTOMER_NOT_FOUND: "Customer not found.",
   BAY_NOT_FOUND: "Bay not found.",
   PURCHASE_ORDER_ITEM_NOT_FOUND: "Purchase order item not found.",
@@ -285,6 +286,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',

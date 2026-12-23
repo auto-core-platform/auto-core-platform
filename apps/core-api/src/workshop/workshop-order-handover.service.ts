@@ -21,6 +21,9 @@ export const VEHICLE_HANDOVER_AUDIT_SOURCE = 'workshop-order-vehicle-handover';
 export const WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED =
   'WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED';
 
+export const WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED =
+  'WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED';
+
 /** An issued invoice flips the order to INVOICED; the car is usually still in the yard then (AUT-3325). */
 const HANDOVER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.COMPLETED,
@@ -154,7 +157,7 @@ export class WorkshopOrderHandoverService {
 
   /**
    * AUT-3750: takes a handover back (wrong car, or the car returned for rework). Idempotent without a handover.
-   * Allowed in every status: an INVOICED order can record the handover again (AUT-3325).
+   * An INVOICED order keeps it.
    */
   async revert(orderId: string): Promise<void> {
     assertBackOfficeRole(this.tenantContext, 'Reverting the vehicle handover');
@@ -177,21 +180,35 @@ export class WorkshopOrderHandoverService {
       const order = await tx.workshopOrder.findFirst({
         where,
         select: {
+          status: true,
           vehicle_handed_over_at: true,
           vehicle_handed_over_by: true,
         },
       });
       if (!order) throw new NotFoundException('Workshop order not found');
       if (!order.vehicle_handed_over_at) return;
+      const invoiced = new ConflictException({
+        code: WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED,
+        message: 'The handover of an invoiced order cannot be undone.',
+      });
+      if (order.status === WorkshopOrderStatus.INVOICED) throw invoiced;
       const cleared = await tx.workshopOrder.updateMany({
         where: {
           ...where,
+          status: { not: WorkshopOrderStatus.INVOICED },
           vehicle_handed_over_at: order.vehicle_handed_over_at,
         },
         data: { vehicle_handed_over_at: null, vehicle_handed_over_by: null },
       });
-      // Lost a race: a parallel call already cleared it.
-      if (cleared.count === 0) return;
+      if (cleared.count === 0) {
+        // Lost a race: fine if a parallel call already cleared it, refused if the order got invoiced.
+        const current = await tx.workshopOrder.findFirstOrThrow({
+          where,
+          select: { status: true },
+        });
+        if (current.status === WorkshopOrderStatus.INVOICED) throw invoiced;
+        return;
+      }
       await this.audit.recordTenantMutation(
         {
           entityType: 'WorkshopOrder',

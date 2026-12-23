@@ -33,7 +33,7 @@ export class WorkshopOrderHandoverController {
     return this.handover.handOver(id);
   }
 
-  /** Takes the handover back (AUT-3750). Repeated calls succeed. */
+  /** Takes the handover back (AUT-3750). Repeated calls succeed; an INVOICED order answers 409. */
   @Delete('orders/:id/handover')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ operationId: 'WorkshopController_revertVehicleHandover' })

@@ -38,9 +38,9 @@ export function canHandOverVehicle(record: WorkOrderHandoverActionRecord): boole
   return (record.orderStatus === 'COMPLETED' || record.orderStatus === 'INVOICED') && !record.handedOverAt
 }
 
-/** A recorded handover can be taken back in every order status (AUT-3750, AUT-3325). */
+/** A recorded handover can be taken back, except on an invoiced order (AUT-3750). */
 export function canRevertVehicleHandover(record: WorkOrderHandoverActionRecord): boolean {
-  return Boolean(record.handedOverAt)
+  return Boolean(record.handedOverAt) && record.orderStatus !== 'INVOICED'
 }
 
 /** "Fahrzeug übergeben" on the order header, the pickup card of the board and in Cmd+K (AUT-2650). */

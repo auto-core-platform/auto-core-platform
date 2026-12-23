@@ -20,7 +20,7 @@ describe('work order handover action (AUT-2650)', () => {
 
   it('is still offered once the order is invoiced (AUT-3325)', () => {
     expect(ids('SALES', 'INVOICED')).toEqual([ENTITY_ACTION_IDS.workOrderVehicleHandover])
-    expect(ids('SALES', 'INVOICED', '2026-12-14T18:22:00.000Z')).not.toContain(ENTITY_ACTION_IDS.workOrderVehicleHandover)
+    expect(ids('SALES', 'INVOICED', '2026-12-14T18:22:00.000Z')).toEqual([])
   })
 
   it('is not offered to TECH', () => {
@@ -49,11 +49,12 @@ describe('work order handover action (AUT-2650)', () => {
     expect(navigate).toHaveBeenCalledWith(`/workshop/orders/o1?action=${ENTITY_ACTION_IDS.workOrderVehicleHandover}`)
   })
 
-  it('offers the revert once handed over, also during rework and once invoiced, but not to TECH (AUT-3750, AUT-3325)', () => {
+  it('offers the revert once handed over, also during rework, but not on an invoiced order or to TECH (AUT-3750)', () => {
     const at = '2026-12-14T18:22:00.000Z'
-    for (const status of ['COMPLETED', 'IN_PROGRESS', 'INVOICED']) {
+    for (const status of ['COMPLETED', 'IN_PROGRESS']) {
       expect(ids('SALES', status, at)).toEqual([ENTITY_ACTION_IDS.workOrderVehicleHandoverRevert])
     }
+    expect(ids('SALES', 'INVOICED', at)).toEqual([])
     expect(ids('TECH', 'COMPLETED', at)).toEqual([])
   })
 

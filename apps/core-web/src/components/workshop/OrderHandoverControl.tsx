@@ -39,9 +39,9 @@ export function OrderHandoverControl({ order }: { order: WorkshopOrder }) {
   const runContext = useMemo<WorkOrderHandoverActionContext>(
     () => ({
       navigate,
-      page: { handOver: (orderId) => mutate({ orderId, vehicleLabel }), revertHandover },
+      page: { handOver: (orderId) => mutate({ orderId, orderStatus: order.status, vehicleLabel }), revertHandover },
     }),
-    [navigate, mutate, revertHandover, vehicleLabel],
+    [navigate, mutate, order.status, revertHandover, vehicleLabel],
   )
   useRegistryActionParam(actions, record, runContext, access)
 

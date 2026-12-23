@@ -4786,6 +4786,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_FIELD_TOO_LONG": {
       "public": true,
       "params": []
@@ -5257,6 +5261,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
       "params": []
@@ -5371,6 +5379,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
       "public": true,
       "params": []
     },
