@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/sheet'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -330,12 +331,12 @@ export function PlannerCreateSheet({
 
         {/* Last in tab order (after the fields), pinned to the header's top right on desktop. */}
         <PlannerSubmitButton id="planner-submit-reason" wrapperClassName="absolute right-16 top-6 w-56 max-sm:hidden" label={labels.submit}
-          reason={submitReason} pending={submitPending} onClick={handleCreate} />
+          reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
 
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
           <PlannerSubmitButton id="planner-submit-reason-mobile" wrapperClassName="flex flex-col" className="min-h-11" label={labels.submit}
-            reason={submitReason} pending={submitPending} onClick={handleCreate} />
+            reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
         </SheetFooter>
       </SheetContent>
     </Sheet>

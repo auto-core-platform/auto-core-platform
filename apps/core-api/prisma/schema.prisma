@@ -2285,6 +2285,8 @@ model ScannerInstallation {
   /// autoscan InstallationId (guid), asserted by the autoscan Service.
   installation_id  String
   name             String?
+  /// False while an admin has blocked this device: its scans are refused, its log stays.
+  is_active        Boolean                 @default(true)
   created_at       DateTime                @default(now())
   storage_mappings ScannerStorageMapping[]
   request_logs     ScannerRequestLog[]
@@ -2362,6 +2364,8 @@ model ScannerRequestLog {
 
   @@index([tenant_id, created_at])
   @@index([tenant_id, integration_id, created_at])
+  @@index([tenant_id, scanner_installation_id])
+  @@index([tenant_id, user_link_id])
   @@map("scanner_request_logs")
 }
 

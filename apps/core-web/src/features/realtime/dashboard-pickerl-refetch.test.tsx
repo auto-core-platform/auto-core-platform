@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
 }))
 
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null }))
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => mocks.socket) }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: mocks.useAuth }))

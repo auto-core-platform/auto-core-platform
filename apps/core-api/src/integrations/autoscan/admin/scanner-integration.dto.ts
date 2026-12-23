@@ -108,6 +108,12 @@ export class CreateScannerUserLinkDto {
   userId!: string;
 }
 
+export class SetScannerEntryBlockedDto {
+  @ApiProperty({ description: 'True refuses further scans of this entry.' })
+  @IsBoolean()
+  blocked!: boolean;
+}
+
 export class ListScannerRequestsQueryDto {
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
@@ -145,6 +151,10 @@ export class ScannerInstallationResponseDto {
   installationId!: string;
   @ApiProperty({ type: String, nullable: true })
   name!: string | null;
+  @ApiProperty({ description: 'Blocked: its scans are refused.' })
+  blocked!: boolean;
+  @ApiProperty({ description: 'Used in a scan: it can only be blocked.' })
+  used!: boolean;
   @ApiProperty({ type: [ScannerStorageMappingResponseDto] })
   mappings!: ScannerStorageMappingResponseDto[];
 }
@@ -158,6 +168,10 @@ export class ScannerUserLinkResponseDto {
   userId!: string;
   @ApiProperty({ type: String, nullable: true })
   userEmail!: string | null;
+  @ApiProperty({ description: 'Blocked: its scans are refused.' })
+  blocked!: boolean;
+  @ApiProperty({ description: 'Used in a scan: it can only be blocked.' })
+  used!: boolean;
 }
 
 export class ScannerIntegrationResponseDto {
