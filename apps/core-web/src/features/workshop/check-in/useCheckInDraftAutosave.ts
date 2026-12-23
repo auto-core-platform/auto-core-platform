@@ -109,6 +109,11 @@ function acknowledgeSave(
   }
 }
 
+/** What the server lacks of the shown draft: the revision to send it from, or null when it holds everything. */
+function unsentInput(shown: CheckInDraftSnapshot | null, saved: CheckInDraftSnapshot | null, baseRevision: number) {
+  return shown && saved && !snapshotsEqual(saved, shown) ? { baseRevision } : null
+}
+
 function isOfflineQuotaError(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === 'CHECK_IN_OFFLINE_QUOTA' || isQuotaExceededError(error)
 }
@@ -409,10 +414,7 @@ export function useCheckInDraftAutosave({
    */
   const keepDraftUnsent = useCallback(() => {
     hydrateFromServerRef.current = false
-    const shown = draftRef.current
-    if (shown && lastSavedRef.current && !snapshotsEqual(lastSavedRef.current, shown)) {
-      unsentRef.current ??= { baseRevision: revisionRef.current }
-    }
+    unsentRef.current ??= unsentInput(draftRef.current, lastSavedRef.current, revisionRef.current)
   }, [])
 
   /** A draft stored on the device that the server lacks: keep it unsent and send it (AUT-3901). */

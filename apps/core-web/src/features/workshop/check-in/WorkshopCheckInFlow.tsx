@@ -41,6 +41,7 @@ import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInChecklistContext, useCheckInChecklistSync } from './useCheckInChecklistSync'
 import { withChecklistAnswers } from './check-in-checklist'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
+import { useCheckInConflict } from './useCheckInConflict'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import {
@@ -253,14 +254,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   const orderQuery = useWorkshopOrder(orderId)
   const checkInIdRef = useRef<string | null>(null)
   const createStartedRef = useRef(false)
-  const [conflictCompletedRemotely, setConflictCompletedRemotely] = useState(false)
-  const [conflictId, setConflictId] = useState<number | null>(null)
-  const lastConflictIdRef = useRef(0)
-  const openConflict = useCallback((completedRemotely: boolean) => {
-    lastConflictIdRef.current += 1
-    setConflictCompletedRemotely(completedRemotely)
-    setConflictId(lastConflictIdRef.current)
-  }, [])
+  const { conflict, openConflict, closeConflict } = useCheckInConflict()
   const [sendTurn] = useState(createCheckInSendTurn)
   const online = useOnlineStatus()
   const [nextAttempted, setNextAttempted] = useState(false)
@@ -424,11 +418,12 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     toast.error(t('checkIn.media.rejected', { count: 1 }))
   }, [t])
 
+  const serverRevision = checkInQuery.data?.revision ?? 1
   const offline = useCheckInOffline({
     orderId,
     checkIn: checkInQuery.data,
     draft,
-    serverRevision: checkInQuery.data?.revision ?? 1,
+    serverRevision,
     readOnly,
     onApplyLocalDraft,
     onHydrateConflict,
@@ -887,16 +882,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         </footer>
 
         <CheckInConflictDialogHost
-          conflictId={conflictId}
-          completedRemotely={conflictCompletedRemotely}
+          conflict={conflict}
           orderId={orderId}
-          knownRevision={checkInQuery.data?.revision ?? 1}
+          knownRevision={serverRevision}
           localDraftRef={localDraftRef}
           replaceDraft={replaceDraft}
           restoreLocalDraft={restoreLocalDraft}
           keepDraftUnsent={keepDraftUnsent}
           offline={offline}
-          onClose={(id) => setConflictId((current) => (current === id ? null : current))}
+          onClose={closeConflict}
         />
       </div>
     </CheckInChecklistContext>

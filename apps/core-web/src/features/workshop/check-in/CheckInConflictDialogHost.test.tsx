@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
 import { CheckInConflictDialogHost, CONFLICT_LOAD_LIMIT_MS } from './CheckInConflictDialogHost'
+import { useCheckInConflict } from './useCheckInConflict'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }))
@@ -41,12 +42,14 @@ function show() {
     discardLocalDraft: vi.fn(async () => undefined),
   }
   function Host() {
-    const [conflictId, setConflictId] = useState<number | null>(1)
-    newConflict = () => setConflictId(2)
+    const { conflict, openConflict, closeConflict } = useCheckInConflict()
+    useEffect(() => {
+      newConflict = () => openConflict(false)
+      openConflict(false)
+    }, [openConflict])
     return (
       <CheckInConflictDialogHost
-        conflictId={conflictId}
-        completedRemotely={false}
+        conflict={conflict}
         orderId="order-1"
         knownRevision={7}
         localDraftRef={{ current: local }}
@@ -54,7 +57,7 @@ function show() {
         restoreLocalDraft={page.restoreLocalDraft}
         keepDraftUnsent={page.keepDraftUnsent}
         offline={{ discardLocalDraft: page.discardLocalDraft }}
-        onClose={(id) => setConflictId((current) => (current === id ? null : current))}
+        onClose={closeConflict}
       />
     )
   }

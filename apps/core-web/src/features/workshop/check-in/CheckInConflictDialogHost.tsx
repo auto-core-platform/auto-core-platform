@@ -6,15 +6,14 @@ import { fetchWorkshopCheckInRecord, workshopCheckInKeys, type WorkshopCheckIn }
 import { CheckInConflictDialog } from './CheckInConflictDialog'
 import { draftFromCheckIn, type CheckInDraftSnapshot } from './check-in-draft'
 import { describeWorkshopCheckInError } from './check-in-errors'
+import type { useCheckInConflict } from './useCheckInConflict'
 import type { useCheckInOffline } from './useCheckInOffline'
 
 /** Longest wait for the server version while the dialog holds the page. */
 export const CONFLICT_LOAD_LIMIT_MS = 10_000
 
 type Props = {
-  /** The conflict to answer; every new conflict has a new id. */
-  conflictId: number | null
-  completedRemotely: boolean
+  conflict: ReturnType<typeof useCheckInConflict>['conflict']
   orderId: string
   /** The server revision this page knows. */
   knownRevision: number
@@ -49,8 +48,7 @@ function answerWhileOnline<T>(load: () => Promise<T>): Promise<T> {
  * Without an answer it lets the page go, and from then on nothing replaces the draft.
  */
 export function CheckInConflictDialogHost({
-  conflictId,
-  completedRemotely,
+  conflict,
   orderId,
   knownRevision,
   localDraftRef,
@@ -60,6 +58,7 @@ export function CheckInConflictDialogHost({
   offline,
   onClose,
 }: Props) {
+  const conflictId = conflict?.id ?? null
   const queryClient = useQueryClient()
   const [resolvingId, setResolvingId] = useState<number | null>(null)
   const openIdRef = useRef(conflictId)
@@ -113,7 +112,7 @@ export function CheckInConflictDialogHost({
   return (
     <CheckInConflictDialog
       open={conflictId !== null}
-      completedRemotely={completedRemotely}
+      completedRemotely={conflict?.completedRemotely ?? false}
       resolving={conflictId !== null && resolvingId === conflictId}
       onKeepServer={() => void answer(takeServerVersion)}
       onReapplyLocal={() => void answer(reapplyLocal)}
