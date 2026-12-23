@@ -2180,11 +2180,16 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
     await expect(page.getByTestId('credit-note-preview-gross')).toContainText('23,00');
     await testInfo.attach('credit-note-total-percent-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
-    await page.getByRole('radio', { name: createDialog.unitGross }).click();
+    const gross = page.getByRole('radio', { name: createDialog.unitGross });
+    await gross.click();
+    await expect(gross).toBeChecked();
     await expect(total).toHaveValue('23,00');
     await expect(line).toHaveValue('10,00');
     await expect(secondLine).toHaveValue('10,00');
-    await testInfo.attach('credit-note-total-converted-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('credit-note-total-converted-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
     expect(problems).toEqual([]);
   });
 

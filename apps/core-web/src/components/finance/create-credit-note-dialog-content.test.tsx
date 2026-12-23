@@ -457,6 +457,28 @@ describe('CreateCreditNoteDialog total discount and combined lines (AUT-2950)', 
     expect(screen.getByText(texts.discountCleared)).toBeVisible()
   })
 
+  it('WHEN a too-high quantity is typed under a total and cleared THEN the line is back and the sent lines match the preview', async () => {
+    mocks.propose.mockResolvedValue(proposal)
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    await open()
+    fireEvent.change(total(), { target: { value: '22' } })
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+    const quantity = screen.getByRole('textbox', { name: 'Gutschriftenmenge für Bremsbeläge' })
+
+    fireEvent.change(quantity, { target: { value: '5' } })
+    expect(amountOf('Bremsbeläge')).toHaveValue('')
+    fireEvent.change(quantity, { target: { value: '' } })
+
+    await waitFor(() => expect(amountOf('Bremsbeläge')).toHaveValue('12,50'))
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('22,00')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.createDraft }))
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload.lines).toEqual([
+      { originalItemId: 'item-1', netAmount: '12.50' },
+      { originalItemId: 'item-2', netAmount: '6.36' },
+    ])
+  })
+
   it('WHEN a quantity is returned and another line reduced THEN both are sent in one draft', async () => {
     mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
     await open()

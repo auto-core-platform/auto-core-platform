@@ -137,10 +137,12 @@ export function useCreditDiscount(
   const proposal = useProposal(invoiceId, enabled ? state.request : null, quantityLines)
 
   const { data, error } = proposal
+  // A quantity empties its row; without a valid one the proposal stays the same, so write the shares again.
+  const typedQuantities = rows.lines.map((line) => line.quantity).join('|')
   React.useEffect(() => {
     if (!data && !error) return
     setLines((current) => withShares(current, data?.lines ?? [], i18n.language))
-  }, [context, data, enabled, error, i18n.language, setLines])
+  }, [context, data, enabled, error, i18n.language, setLines, typedQuantities])
 
   const errorText = useTotalError(state, error)
   const blockReason = useBlockReason(proposal.pending, errorText)
