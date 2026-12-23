@@ -1,12 +1,18 @@
+import { Suspense } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
-import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { getPunchErrorMessage } from '@/components/hr/punch-error'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
+
+// The sheet is part of the app shell: the request list and its dialog load when it opens, not at startup.
+const PunchSheetAttendanceRequests = lazyWithRetry(() =>
+  import('@/components/hr/MyAttendanceRequests').then((m) => ({ default: m.PunchSheetAttendanceRequests })),
+)
 
 type PhonePunchSheetProps = {
   open: boolean
@@ -45,11 +51,9 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
             </p>
           )}
         </div>
-        {clock ? (
-          <div className="mt-4">
-            <MyAttendanceRequests timezone={clock.timezone} />
-          </div>
-        ) : null}
+        <Suspense fallback={null}>
+          <PunchSheetAttendanceRequests />
+        </Suspense>
       </SheetContent>
     </Sheet>
   )

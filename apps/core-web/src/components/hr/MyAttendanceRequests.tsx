@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useHrMeClock } from '@/api/hr'
 import { useMyAttendanceRequests } from '@/api/hr-attendance-requests'
 import { useAccess } from '@/access/use-access'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -42,4 +43,14 @@ export function MyAttendanceRequests({ timezone }: { timezone: string }) {
       <AttendanceRequestDialog open={open} timezone={timezone} onClose={() => setOpen(false)} />
     </section>
   )
+}
+
+/** Prop-free entry for the lazily loaded phone punch sheet. */
+export function PunchSheetAttendanceRequests() {
+  const { data: clock } = useHrMeClock()
+  return clock ? (
+    <div className='mt-4'>
+      <MyAttendanceRequests timezone={clock.timezone} />
+    </div>
+  ) : null
 }
