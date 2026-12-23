@@ -31,42 +31,41 @@ export function marginVatGross(
 type CycleEntry = {
   entry_type: string;
   amount: Prisma.Decimal;
-  posting_date: Date;
+  createdAt: Date;
   reversal_of_id: string | null;
 };
+
+/** A stock receipt (PURCHASE) or a take-back (reversing SALE row) opens a new stock cycle. */
+function opensStockCycle(entry: CycleEntry): boolean {
+  return (
+    entry.entry_type === 'PURCHASE' ||
+    (entry.entry_type === 'SALE' && entry.reversal_of_id !== null)
+  );
+}
 
 type PurchaseCycleEntry = CycleEntry & { vehicle_sale_id: string | null };
 
 /**
- * Cost basis of the current stock cycle (AUT-2946). A vehicle in stock counts the rows since
- * `stock_received_at`; a sold vehicle has none, so the cycle starts at its latest take-back
- * (reversing SALE row), or at the beginning when it was never taken back.
+ * The rows booked since the latest acquisition, whatever their posting date. A date-only cost of the
+ * receipt day, or a transport of the day before, belongs to that acquisition; rows of an earlier one
+ * were booked before it.
  */
-export function costBasisOfCurrentCycle(
-  entries: CycleEntry[],
-  stockReceivedAt: Date | null,
-): Prisma.Decimal {
-  return costBasis(entriesOfCurrentCycle(entries, stockReceivedAt));
-}
-
 function entriesOfCurrentCycle<Entry extends CycleEntry>(
   entries: Entry[],
-  stockReceivedAt: Date | null,
 ): Entry[] {
-  let since = stockReceivedAt;
-  if (!since) {
-    for (const entry of entries) {
-      if (
-        entry.entry_type === 'SALE' &&
-        entry.reversal_of_id !== null &&
-        (!since || entry.posting_date > since)
-      ) {
-        since = entry.posting_date;
-      }
+  let openedAt: Date | null = null;
+  for (const entry of entries) {
+    if (opensStockCycle(entry) && (!openedAt || entry.createdAt > openedAt)) {
+      openedAt = entry.createdAt;
     }
   }
-  const from = since;
-  return from ? entries.filter((entry) => entry.posting_date >= from) : entries;
+  const from = openedAt;
+  return from ? entries.filter((entry) => entry.createdAt >= from) : entries;
+}
+
+/** Cost basis of the current stock cycle (AUT-2946, AUT-3569). */
+export function costBasisOfCurrentCycle(entries: CycleEntry[]): Prisma.Decimal {
+  return costBasis(entriesOfCurrentCycle(entries));
 }
 
 /**
@@ -75,12 +74,8 @@ function entriesOfCurrentCycle<Entry extends CycleEntry>(
  */
 export function taxPurchasePrice(
   entries: PurchaseCycleEntry[],
-  stockReceivedAt: Date | null,
 ): Prisma.Decimal | null {
-  return purchasePriceWithin(
-    entries,
-    entriesOfCurrentCycle(entries, stockReceivedAt),
-  );
+  return purchasePriceWithin(entries, entriesOfCurrentCycle(entries));
 }
 
 /** Einkaufspreis of the stock cycle that `saleId` closed. */
@@ -95,26 +90,10 @@ export function taxPurchasePriceOfSale(
       entry.vehicle_sale_id === saleId,
   );
   if (!sold) return null;
-  let previous: PurchaseCycleEntry | undefined;
-  for (const entry of entries) {
-    if (
-      entry.entry_type === 'SALE' &&
-      entry.posting_date < sold.posting_date &&
-      (!previous || entry.posting_date > previous.posting_date)
-    ) {
-      previous = entry;
-    }
-  }
-  const cycle = entries.filter(
-    (entry) =>
-      entry.posting_date <= sold.posting_date &&
-      (!previous ||
-        entry.posting_date > previous.posting_date ||
-        // A take-back starts the next cycle with rows posted at the same instant.
-        (previous.reversal_of_id !== null &&
-          entry.posting_date >= previous.posting_date)),
+  const bookedUntilSale = entries.filter(
+    (entry) => entry.createdAt <= sold.createdAt,
   );
-  return purchasePriceWithin(entries, cycle);
+  return purchasePriceWithin(entries, entriesOfCurrentCycle(bookedUntilSale));
 }
 
 function purchasePriceWithin(
@@ -122,7 +101,11 @@ function purchasePriceWithin(
   cycle: PurchaseCycleEntry[],
 ): Prisma.Decimal | null {
   const purchases = cycle.filter((entry) => entry.entry_type === 'PURCHASE');
-  if (purchases.length > 0) return costBasis(purchases);
+  if (purchases.length > 0) {
+    // A cancelled intake (AUT-3576) leaves only its negative counter row: no purchase price.
+    const price = costBasis(purchases);
+    return price.gt(0) ? price : null;
+  }
   // Take-backs booked before AUT-3568 carried purchase and costs back in one ADJUSTMENT row;
   // the purchase price is then the one of the reversed sale's own cycle.
   const carriedBack = cycle.find(

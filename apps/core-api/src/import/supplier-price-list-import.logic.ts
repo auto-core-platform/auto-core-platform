@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { normalizeImportUnit } from './import-german-values.js';
 import { parseGermanNumber } from './number-parse.util.js';
 import {
   findMatchingMarginRule,
@@ -10,6 +11,7 @@ import {
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from '../inventory/dto/inventory-item-text.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { assessImportPrices } from './import-price-check.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -49,6 +51,49 @@ function cellValue(
     return record[column]?.trim() ?? '';
   }
   return record[field]?.trim() ?? '';
+}
+
+/** Excel rewrites long numbers as "4,00612E+12", which is no longer the EAN. */
+const EXCEL_NUMBER_NOTATION = /^\d+([.,]\d+)?E\+?\d+$/i;
+
+function unreadableValueWarnings(
+  ean: string | null,
+  rawRrp: string,
+  rrp: number | null,
+): ImportRowIssue[] {
+  const warnings: ImportRowIssue[] = [];
+  if (ean && EXCEL_NUMBER_NOTATION.test(ean)) {
+    warnings.push({
+      code: IMPORT_ERROR_CODES.EAN_EXCEL_NOTATION,
+      message: 'EAN steht in Zahlenschreibweise von Excel',
+      field: 'ean',
+    });
+  }
+  if (rawRrp.length > 0 && rrp === null) {
+    warnings.push({
+      code: IMPORT_ERROR_CODES.RRP_UNREADABLE,
+      message: 'UVP ist nicht lesbar',
+      field: 'rrp',
+    });
+  }
+  return warnings;
+}
+
+function resolveBrandId(
+  brand: string | null,
+  context: SupplierPriceListMatchContext,
+  matchedBrandId: number | null,
+  warnings: ImportRowIssue[],
+): number | null {
+  if (!brand || !context.brandByName) return matchedBrandId;
+  const entry = context.brandByName.get(brand.trim().toLowerCase());
+  if (entry) return entry.id;
+  warnings.push({
+    code: IMPORT_ERROR_CODES.UNKNOWN_BRAND,
+    message: `Unbekannte Marke '${brand}'`,
+    field: 'brand',
+  });
+  return matchedBrandId;
 }
 
 export function normalizeSupplierPriceListRow(
@@ -114,7 +159,9 @@ export function normalizeSupplierPriceListRow(
   const rrp = rawRrp.length > 0 ? parseGermanNumber(rawRrp) : null;
 
   const rawUnit = cellValue(record, mapping, 'unit');
-  const unit = rawUnit.length > 0 ? rawUnit : 'pcs';
+  const unit = rawUnit.length > 0 ? normalizeImportUnit(rawUnit) : 'pcs';
+
+  warnings.push(...unreadableValueWarnings(ean, rawRrp, rrp));
 
   if (issues.length > 0) {
     return { row: null, issues, warnings };
@@ -253,13 +300,12 @@ export function planSupplierPriceListDryRunRow(
     }
   }
 
-  let brandId: number | null = matchedItem?.brand_id ?? null;
-  if (row.brand && context.brandByName) {
-    const brandEntry = context.brandByName.get(row.brand.trim().toLowerCase());
-    if (brandEntry) {
-      brandId = brandEntry.id;
-    }
-  }
+  const brandId = resolveBrandId(
+    row.brand,
+    context,
+    matchedItem?.brand_id ?? null,
+    rowWarnings,
+  );
 
   const revenueGroupId = matchedItem?.revenue_group_id ?? null;
 
@@ -386,6 +432,15 @@ export function planSupplierPriceListDryRunRow(
     }
   }
 
+  const writesPrices =
+    action === ImportRowAction.CREATE || action === ImportRowAction.UPDATE;
+  const priceAssessment = assessImportPrices(
+    writesPrices ? newCost : null,
+    newRetail,
+    calculatedRetail !== null,
+  );
+  rowWarnings.push(...priceAssessment.warnings);
+
   const normalized = {
     supplier_article_no: row.supplier_article_no,
     ean: row.ean,
@@ -402,6 +457,7 @@ export function planSupplierPriceListDryRunRow(
     retail_change_percent: retailChangePercent,
     price_jump_flagged: priceJumpFlagged,
     match_method: matchMethod,
+    price_check: priceAssessment.check,
   };
 
   return {

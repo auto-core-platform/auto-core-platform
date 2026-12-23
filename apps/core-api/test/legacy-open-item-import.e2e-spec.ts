@@ -1031,6 +1031,57 @@ describe('Legacy open item import (e2e)', () => {
       await get(flagPath(customerIds.C001), tech).expect(403);
     });
 
+    it('counts an overdue open ACP invoice, but no draft, future or paid one', async () => {
+      const sales = await tokenForRole('SALES');
+      const day = 24 * 60 * 60 * 1000;
+      const createInvoice = (status: 'DRAFT' | 'ISSUED', dueInDays: number) =>
+        suite.prisma.invoice.create({
+          data: {
+            tenant_id: suite.tenant.tenantId,
+            customer_id: customerIds.C001,
+            status,
+            date: new Date(),
+            due_date: new Date(Date.now() + dueInDays * day),
+            total_gross: 120,
+            total_net: 100,
+            total_tax: 20,
+          },
+        });
+      const flag = async (bearer = sales) =>
+        (await get(flagPath(customerIds.C001), bearer).expect(200))
+          .body as unknown;
+      const no = { customer_id: customerIds.C001, has_overdue: false };
+
+      await createInvoice('DRAFT', -10);
+      await createInvoice('ISSUED', 10);
+      expect(await flag()).toEqual(no);
+
+      const overdue = await createInvoice('ISSUED', -10);
+      expect(await flag()).toEqual({ ...no, has_overdue: true });
+      expect(await flag(suite.otherToken)).toEqual(no);
+
+      const tenant = { where: { tenant_id: suite.tenant.tenantId } };
+      await suite.prisma.payment.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          site_id: (await suite.prisma.site.findFirstOrThrow(tenant)).id,
+          legal_entity_id: (
+            await suite.prisma.legalEntity.findFirstOrThrow(tenant)
+          ).id,
+          invoice_id: overdue.id,
+          method: 'CASH',
+          status: 'SETTLED',
+          currency: 'EUR',
+          amount: 120,
+          idempotency_key: 'aut2823',
+          request_hash: 'aut2823',
+        },
+      });
+      expect(await flag()).toEqual(no);
+      // The suite cleanup removes invoices and knows no payments.
+      await suite.prisma.payment.deleteMany(tenant);
+    });
+
     it('is false for items that are not overdue or settled, and in another tenant', async () => {
       await importSnapshot([
         ...SNAPSHOT(),

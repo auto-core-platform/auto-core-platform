@@ -148,6 +148,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleNoticeController.createCampaign': op(
+    'vehicle.campaign.create',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleNoticeController.update': op(
     'vehicle.notice.manage',
     BACK_OFFICE,
@@ -379,6 +384,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   'VehiclePurchaseController.receive': op(
     'vehicle_purchase.receive',
     BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehiclePurchaseController.getReversalStatus': op(
+    'vehicle_purchase.reverse',
+    ADMINS,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehiclePurchaseController.reverse': op(
+    'vehicle_purchase.reverse',
+    ADMINS,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),

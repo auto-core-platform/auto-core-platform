@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Input } from '@/components/ui/input'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
+import { VehicleSaleLeaveGuard } from './VehicleSaleLeaveGuard'
+import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
   VehicleSaleTradeInSection,
@@ -26,12 +28,15 @@ import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
+import { BuyerBlockNotice } from './buyer-block'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
+  VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
@@ -78,10 +83,12 @@ function useVehicleSaleRegistryActions({
   saveStatus,
   confirmSummary,
   purchasePriceMissing,
+  buyerBlocked,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing: boolean | undefined
+  buyerBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -96,7 +103,7 @@ function useVehicleSaleRegistryActions({
   onDownload: () => void
   onFinalize: () => void
 }) {
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
@@ -113,8 +120,9 @@ function useVehicleSaleRegistryActions({
       invoiceId,
       confirmSummary,
       purchasePriceMissing,
+      buyerBlocked,
     }),
-    [canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -142,7 +150,7 @@ export default function VehicleSalePage() {
   }, [])
   const { id, existing, vehicleId, vehicle, openNotices, listingPrice, prefillPrice, canUpdateSale, stockVehicleId, canOpenStock } =
     useVehicleSaleRecord()
-  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle)
+  const form = useVehicleSaleForm(existing, vehicleId, prefillPrice, vehicle, canUpdateSale)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
     existing,
@@ -154,6 +162,7 @@ export default function VehicleSalePage() {
     existing,
     facts: form.facts,
     enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
+    onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
@@ -162,6 +171,13 @@ export default function VehicleSalePage() {
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const deposit = saleDeposit({
+    sale: existing,
+    vehicle,
+    buyerId: form.customer?.id,
+    price: form.priceNumber,
+    tradeInAllowance: currentTradeIn?.purchase_price,
+  })
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -172,9 +188,10 @@ export default function VehicleSalePage() {
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
+        deposit,
         openNotices,
       }),
-    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
 
   useVehicleSaleRegistryActions({
@@ -190,6 +207,7 @@ export default function VehicleSalePage() {
     saveStatus: draft.saveStatus,
     confirmSummary,
     purchasePriceMissing: existing?.purchase_price_missing,
+    buyerBlocked: form.buyerBlock.blocked,
     onDownload,
     onFinalize,
   })
@@ -212,6 +230,7 @@ export default function VehicleSalePage() {
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
           purchasePriceMissing={existing?.purchase_price_missing}
+          buyerBlocked={form.buyerBlock.blocked}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
@@ -228,6 +247,7 @@ export default function VehicleSalePage() {
               <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
             </fieldset>
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
+            <BuyerBlockNotice block={form.buyerBlock} />
           </div>
           <label className="block space-y-1 text-sm">
             <span className="text-muted-foreground">{t('seller.label')}</span>
@@ -253,14 +273,15 @@ export default function VehicleSalePage() {
         <div className="space-y-4">
           <label className="space-y-1 text-sm">
             <span className="text-muted-foreground">{t('sale.salePriceGross')}</span>
-            <Input
+            <NumberField
+              kind="amount"
               disabled={locked}
-              type="number"
               value={form.salePrice}
-              onChange={(event) => form.setSalePrice(event.target.value)}
+              onValueChange={form.setSalePrice}
             />
           </label>
           <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
+          <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}
@@ -282,6 +303,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
 } from './custom-fields.constants.js';
+import { optionList } from './custom-field-options.js';
 import {
   validateSingleValue,
   type CustomFieldDefinitionLike,
@@ -54,10 +55,21 @@ function coerceFilterValue(def: CustomFieldDefinitionLike, raw: string) {
   return raw;
 }
 
+/** Records keep removed SELECT options, so the list can still filter by them. */
+function withRetiredOptions(
+  def: CustomFieldDefinitionLike,
+): CustomFieldDefinitionLike {
+  if (def.type !== CustomFieldType.SELECT) return def;
+  return {
+    ...def,
+    options: [...optionList(def.options), ...optionList(def.retired_options)],
+  };
+}
+
 function filterValue(def: CustomFieldDefinitionLike, raw: string) {
   const value = coerceFilterValue(def, raw);
   try {
-    return validateSingleValue(def, value);
+    return validateSingleValue(withRetiredOptions(def), value);
   } catch (error) {
     if (error instanceof UnprocessableEntityException) invalidFilter();
     throw error;

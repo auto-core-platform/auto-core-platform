@@ -28,7 +28,7 @@ const purchase = (saleId: string) => [
     vehicle_id: `vehicle-${saleId}`,
     entry_type: 'PURCHASE',
     amount: dec('10000'),
-    posting_date: new Date(Date.UTC(2026, 0, 1)),
+    createdAt: new Date(Date.UTC(2026, 0, 1)),
     reversal_of_id: null,
     vehicle_sale_id: null,
   },
@@ -37,7 +37,7 @@ const soldRow = (saleId: string) => ({
   vehicle_id: `vehicle-${saleId}`,
   entry_type: 'SALE',
   amount: dec('-1'),
-  posting_date: new Date(Date.UTC(2026, 0, 2)),
+  createdAt: new Date(Date.UTC(2026, 0, 2)),
   reversal_of_id: null,
   vehicle_sale_id: saleId,
 });

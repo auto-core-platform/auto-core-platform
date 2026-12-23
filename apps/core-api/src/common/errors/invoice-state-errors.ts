@@ -27,3 +27,19 @@ export function creditNoteStale(): ConflictException {
     message: 'Credit note version is stale.',
   });
 }
+
+/** AUT-4049: a supplementary billing has no line that is not on an invoice already (409, own code). */
+export function workshopOrderNothingNewToBill(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
+    message: 'Every line of this order is already invoiced.',
+  });
+}
+
+/** AUT-4049: only an invoiced order can be reopened for a supplementary billing (409, own code). */
+export function workshopOrderNotInvoiced(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_NOT_INVOICED',
+    message: 'Only an invoiced workshop order can be billed additionally.',
+  });
+}

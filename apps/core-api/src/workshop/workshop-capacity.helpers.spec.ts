@@ -6,10 +6,13 @@ import {
   buildUnassignedCells,
   holdToCapacitySource,
   openWindowHours,
+  plannedLaborHoursOnDay,
+  splitRowsByMechanic,
   toCapacityOrderRows,
   type CapacityOrderRow,
   type CapacitySourceOrder,
 } from './workshop-capacity.helpers.js';
+import { withBayOccupancy } from './workshop-capacity.occupancy.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 
 const weekdayHours: EffectiveHours = {
@@ -69,6 +72,15 @@ function row(
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
     carriedOverFrom: null,
+    occupiedWindows: [
+      {
+        start: new Date(`${overrides.localDate}T05:30:00.000Z`),
+        end: new Date(
+          Date.parse(`${overrides.localDate}T05:30:00.000Z`) +
+            overrides.plannedLaborHours.toNumber() * 3_600_000,
+        ),
+      },
+    ],
     ...overrides,
   };
 }
@@ -286,6 +298,12 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('4'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            occupiedWindows: [
+              {
+                start: new Date('2026-10-12T09:00:00.000Z'),
+                end: new Date('2026-10-12T13:00:00.000Z'),
+              },
+            ],
           }),
         ],
       });
@@ -851,13 +869,16 @@ describe('workshop-capacity.helpers', () => {
       ).toMatchObject({ localDate: '2026-10-16', carriedOverFrom: null });
     });
 
-    it('counts carried-over hours in the cell load of today', () => {
-      const [carried] = toCapacityOrderRows(
-        source({
-          status: 'IN_PROGRESS',
-          scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
-        }),
+    it('counts a carried-over order as standing on its bay today', () => {
+      const order = source({
+        status: 'IN_PROGRESS',
+        scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
+      });
+      const [carried] = withBayOccupancy(
+        toCapacityOrderRows(order, week),
+        order,
         week,
+        new Date('2026-10-14T10:00:00.000Z'),
       );
       const [bay] = buildCapacityBays({
         bays: [bays[0]],
@@ -866,8 +887,9 @@ describe('workshop-capacity.helpers', () => {
       });
 
       expect(bay.days[0]).toMatchObject({
-        bookedHours: 4,
-        freeHours: 5.5,
+        bookedHours: 9.5,
+        freeHours: 0,
+        isOverbooked: false,
       });
       expect(bay.days[0].orders[0]).toMatchObject({
         orderNumber: 'WO-SRC',
@@ -1034,7 +1056,12 @@ describe('workshop-capacity.helpers', () => {
       const [cell] = buildCapacityBays({
         bays: [bays[0]],
         days: [monday],
-        orders: rows,
+        orders: withBayOccupancy(
+          rows,
+          hold,
+          week,
+          new Date('2026-10-14T10:00:00.000Z'),
+        ),
       })[0].days;
       expect(cell.bookedHours).toBe(2);
       expect(cell.orders[0].occupancyKind).toBe('ONLINE_HOLD');
@@ -1045,5 +1072,92 @@ describe('workshop-capacity.helpers', () => {
       });
       expect(noMechanic[0].orders).toEqual([]);
     });
+  });
+});
+
+describe('AUT-3748 hours by task mechanic', () => {
+  // A Monday; `today` is that day, so nothing is carried over or in the past.
+  const DAY = '2026-10-12';
+  const window = {
+    timezone: 'Europe/Vienna',
+    today: DAY,
+    dates: [DAY],
+    hoursFor: () => ({
+      isClosed: false,
+      openTime: '07:30',
+      closeTime: '17:00',
+    }),
+  };
+  const task = (
+    mechanic_id: string | null,
+    quantity: number,
+    status = 'NOT_STARTED',
+    title = 'Task',
+  ) => ({
+    title,
+    mechanic_id,
+    mechanic: mechanic_id ? { name: mechanic_id } : null,
+    status,
+    line_items: [{ type: 'LABOR', quantity: new Prisma.Decimal(quantity) }],
+  });
+  const order = (tasks: ReturnType<typeof task>[]) => ({
+    id: 'o1',
+    order_number: 'WO-1',
+    status: 'IN_PROGRESS',
+    bay_id: null,
+    mechanic_id: 'lukas',
+    mechanic: { name: 'lukas' },
+    scheduled_start_at: new Date(`${DAY}T06:00:00.000Z`),
+    scheduled_end_at: new Date(`${DAY}T10:00:00.000Z`),
+    vehicle: { plate: null },
+    tasks,
+  });
+  const split = order([
+    task(null, 3, 'NOT_STARTED', 'Brakes'),
+    task(null, 2, 'DONE', 'Oil'),
+    task('florian', 4, 'NOT_STARTED', 'Clutch'),
+  ]);
+
+  it('WHEN the board counts a split order THEN only open tasks count, by task mechanic', () => {
+    expect(plannedLaborHoursOnDay(split, window, DAY)).toEqual({
+      hours: 7,
+      byMechanic: [
+        { mechanicId: null, hours: 3 },
+        { mechanicId: 'florian', hours: 4 },
+      ],
+    });
+  });
+
+  it('WHEN every task is done THEN the board counts nothing, also without positions', () => {
+    const done = order([task(null, 3, 'DONE')]);
+    const noPositions = order([{ ...task(null, 0, 'DONE'), line_items: [] }]);
+    expect(plannedLaborHoursOnDay(done, window, DAY).hours).toBe(0);
+    expect(plannedLaborHoursOnDay(noPositions, window, DAY).hours).toBe(0);
+  });
+
+  it('WHEN the order has no positions THEN the appointment counts for the order mechanic', () => {
+    expect(plannedLaborHoursOnDay(order([]), window, DAY)).toEqual({
+      hours: 4,
+      byMechanic: [{ mechanicId: null, hours: 4 }],
+    });
+  });
+
+  it('WHEN capacity splits a row THEN full hours and own titles go to each task mechanic', () => {
+    const rows = splitRowsByMechanic(toCapacityOrderRows(split, window));
+    expect(
+      rows.map((row) => [
+        row.mechanicId,
+        row.plannedLaborHours.toNumber(),
+        row.taskTitles,
+      ]),
+    ).toEqual([
+      ['lukas', 5, ['Brakes', 'Oil']],
+      ['florian', 4, ['Clutch']],
+    ]);
+  });
+
+  it('WHEN a row has no positions THEN it stays one row of the order mechanic', () => {
+    const rows = splitRowsByMechanic(toCapacityOrderRows(order([]), window));
+    expect(rows.map((row) => row.mechanicId)).toEqual(['lukas']);
   });
 });

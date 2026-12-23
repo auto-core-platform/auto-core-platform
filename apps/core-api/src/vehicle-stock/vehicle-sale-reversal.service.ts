@@ -143,8 +143,7 @@ export class VehicleSaleReversalService {
       data: {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
-        // Deliberate: the take-back is a new stock receipt, so Standzeit restarts and the sale's own
-        // ledger rows (posted before this date) stay out of the next sale's cost window.
+        // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
         // The ADJUSTMENT row below adds the costs on top of the purchase price.
         stock_cost_basis: purchasePrice ?? new Prisma.Decimal(0),
@@ -205,8 +204,8 @@ export class VehicleSaleReversalService {
   }
 
   /**
-   * The new stock cycle starts at the original cost basis: the next sale reads it from the ledger rows
-   * since `stock_received_at`, and the old rows lie before it. The purchase price stays a PURCHASE row of
+   * The new stock cycle starts at the original cost basis: these rows open it, so the next sale does not
+   * count the rows booked before them. The purchase price stays a PURCHASE row of
    * its own, because only it lowers the margin VAT (AUT-3568); the costs follow as an ADJUSTMENT.
    */
   private async carryBackIntoStock(

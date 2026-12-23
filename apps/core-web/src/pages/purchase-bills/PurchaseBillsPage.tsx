@@ -34,6 +34,7 @@ import {
 import { usePurchaseInvoiceSummary } from '@/api/purchase-invoice-summary'
 import { activeSummaryTile, PurchaseBillSummaryBar, type PurchaseBillSummaryKey } from './PurchaseBillSummaryBar'
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
+import { DueCsvValues, TotalCsvValues } from './purchase-bill-csv'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
@@ -124,7 +125,16 @@ export default function PurchaseBillsPage() {
         },
         {
             accessorKey: 'due_date',
-            meta: { mobile: 'additional', label: t('columns.dueDate') },
+            meta: {
+                mobile: 'additional',
+                label: t('columns.dueDate'),
+                csv: {
+                    parts: [
+                        { id: 'due', header: t('columns.dueDate') },
+                        { id: 'daysOverdue', header: t('receivables.columns.daysOverdue') },
+                    ],
+                },
+            },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.dueDate')} />
             ),
@@ -135,13 +145,25 @@ export default function PurchaseBillsPage() {
                     <div className="flex flex-col items-start gap-1">
                         <span>{formatDate(date)}</span>
                         <PurchaseBillDueBadge bill={row.original} />
+                        <DueCsvValues bill={row.original} />
                     </div>
                 )
             },
         },
         {
             accessorKey: 'total_amount',
-            meta: { mobile: 'trailing' },
+            meta: {
+                mobile: 'trailing',
+                csv: {
+                    parts: [
+                        { id: 'net', header: t('columns.netColumn') },
+                        { id: 'tax', header: t('purchaseBills.detail.totals.tax') },
+                        { id: 'total', header: t('columns.totalAmount') },
+                        { id: 'open', header: t('columns.openAmount') },
+                        { id: 'currency', header: t('legacyOpenItems.csv.currency') },
+                    ],
+                },
+            },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.totalAmount')} />
             ),
@@ -150,13 +172,15 @@ export default function PurchaseBillsPage() {
                 return (
                     <div className="text-right font-medium">
                         {formatCurrency(amount)}
+                        <TotalCsvValues bill={row.original} />
                     </div>
                 )
             },
         },
         {
             accessorKey: 'status',
-            meta: { mobile: 'status' },
+            // The CSV holds the status alone; the open amount on screen has its own column.
+            meta: { mobile: 'status', csv: { parts: [{ id: 'status', header: t('columns.status') }] } },
             header: ({ column }) => (
                 <DataTableColumnHeader column={column} title={t('columns.status')} />
             ),
@@ -165,10 +189,12 @@ export default function PurchaseBillsPage() {
                     const paid = parseFloat(row.original.paid_amount) > 0
                     return (
                         <div className="flex flex-col items-start gap-1">
-                            <StatusBadge
-                                status={row.original.status}
-                                label={statusLabel(row.original)}
-                            />
+                            <span data-csv-part="status">
+                                <StatusBadge
+                                    status={row.original.status}
+                                    label={statusLabel(row.original)}
+                                />
+                            </span>
                             {paid && (
                                 <span className="text-xs text-muted-foreground">
                                     {t('purchaseBills.list.openAmount', { amount: formatCurrency(parseFloat(row.original.open_amount)) })}
@@ -177,7 +203,11 @@ export default function PurchaseBillsPage() {
                         </div>
                     )
                 }
-                return <StatusBadge status={row.original.status} />
+                return (
+                    <span data-csv-part="status">
+                        <StatusBadge status={row.original.status} />
+                    </span>
+                )
             },
         },
     ], [t, statusLabel])

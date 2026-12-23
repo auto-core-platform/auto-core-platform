@@ -48,12 +48,25 @@ describe('checkInMissingFields', () => {
 })
 
 describe('checkInFooterReason', () => {
-  const base = { nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: false, missingFields: [] as never[] }
+  const base = { nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: false, missingFields: [] as never[], online: true }
 
   it('explains a blocked Weiter first, a blocked completion on the review step, otherwise nothing', () => {
     expect(checkInFooterReason({ ...base, nextBlockedByChecklist: true, requiredChecksOpen: 2 })).toEqual({ kind: 'next', count: 2 })
     expect(checkInFooterReason({ ...base, reviewing: true, missingFields: ['name'] })).toEqual({ kind: 'complete', fields: ['name'] })
     expect(checkInFooterReason({ ...base, reviewing: true })).toBeNull()
     expect(checkInFooterReason({ ...base, missingFields: ['name'] })).toBeNull()
+  })
+
+  it('names the missing network first on the review step only', () => {
+    expect(checkInFooterReason({ ...base, online: false, reviewing: true, missingFields: ['name'] })).toEqual({ kind: 'offline' })
+    expect(checkInFooterReason({ ...base, online: false })).toBeNull()
+  })
+})
+
+describe('checkInFooterReason with unsaved km (AUT-3903)', () => {
+  it('names the km field while its text is not saved', () => {
+    expect(
+      checkInFooterReason({ nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: false, missingFields: [], odometerPending: true, online: false }),
+    ).toEqual({ kind: 'odometer' })
   })
 })

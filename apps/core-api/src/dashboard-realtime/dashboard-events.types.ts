@@ -45,7 +45,9 @@ export type DashboardEntityType =
   | 'SITE'
   | 'CUSTOMER_NOTE'
   | 'SIGNATURE_REQUEST'
-  | 'ESTIMATE';
+  | 'ESTIMATE'
+  /** "The open workshop capacity may have changed": no model and no id, only the signal (AUT-3829). */
+  | 'WORKSHOP_CAPACITY';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 
@@ -70,11 +72,15 @@ export type DashboardEntityUpdatedPayload = DashboardEntityUpdatedFields & {
 };
 
 export interface AuthClaimsUpdatedPayload {
+  /** AUT-3221: set when the user switched tenant. */
+  activeTenantId?: string;
   reason: 'membership-updated';
   timestamp: string;
 }
 
 export interface SiteContextUpdatedPayload {
+  /** AUT-3221: set when the event comes from a tenant change, not from a site switch. */
+  switchedTenantId?: string;
   siteId: string | null;
   timestamp: string;
 }

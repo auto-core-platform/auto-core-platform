@@ -10,7 +10,7 @@ export type WorkshopBoardLoad = {
   fillPercent: number
 }
 
-/** Today's planned LABOR hours (backend share of today, same day rule as the capacity grid) against the mechanic's target hours today. */
+/** Today's open LABOR hours (backend share of today, same day rule as the capacity grid) against the mechanic's target hours today. */
 export function computeBoardLoad(
   orders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[],
   targetHours: number | null | undefined,
@@ -21,4 +21,18 @@ export function computeBoardLoad(
   const isOverloaded = overloadHours > 0
   const fillPercent = target === null ? 0 : target <= 0 ? (plannedHours > 0 ? 100 : 0) : Math.min(100, (plannedHours / target) * 100)
   return { plannedHours, targetHours: target, overloadHours, isOverloaded, fillPercent }
+}
+
+type LoadOrder = Pick<BoardOrder, 'mechanicId' | 'mechanicHoursOnDay' | 'plannedLaborHoursOnDay'>
+
+/**
+ * The open hours a mechanic owns across all orders of the board: own tasks on any order, plus the
+ * tasks without a mechanic on the mechanic's orders. Feeds `computeBoardLoad` of one column.
+ */
+export function mechanicLoadOrders(orders: LoadOrder[], mechanicId: string): Pick<BoardOrder, 'plannedLaborHoursOnDay'>[] {
+  return orders.flatMap((order) =>
+    (order.mechanicHoursOnDay ?? [{ mechanicId: null, hours: order.plannedLaborHoursOnDay ?? 0 }])
+      .filter((share) => (share.mechanicId ?? order.mechanicId) === mechanicId)
+      .map((share) => ({ plannedLaborHoursOnDay: share.hours })),
+  )
 }

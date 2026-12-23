@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sidebar'
 import { prefetchMainListRoute } from '@/app/route-chunk-prefetch'
 import type { NavAccessContext, NavGroup } from './nav-config'
+import { AgentSupervisionNavBadge } from './AgentSupervisionNavBadge'
 import { BookingRequestsNavBadge } from './BookingRequestsNavBadge'
 import { StockTransferNavBadge } from './StockTransferNavBadge'
 import { useSidebarGroupOpen } from './sidebar-state'
@@ -112,6 +113,7 @@ export function SidebarNavItem({ to, label, badge, active, icon, action, onPrefe
 
 function navItemBadge(itemId: string, activeSiteId: string | null): ReactNode {
   if (itemId === 'stock-transfers' && activeSiteId) return <StockTransferNavBadge activeSiteId={activeSiteId} />
+  if (itemId === 'agent-supervision') return <AgentSupervisionNavBadge />
   if (itemId === 'workshop-booking-requests') return <BookingRequestsNavBadge />
   if (itemId === 'hr') {
     return (

@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
@@ -33,7 +34,7 @@ export function VehicleSaleTitle({
   sale: VehicleSale | undefined
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -104,10 +105,12 @@ export function VehicleSaleActions({
   isDownloading,
   confirmSummary,
   purchasePriceMissing,
+  buyerBlocked,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing?: boolean
+  buyerBlocked: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -119,7 +122,7 @@ export function VehicleSaleActions({
   onFinalize: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const record = useMemo(
@@ -133,22 +136,28 @@ export function VehicleSaleActions({
       isSaving: saveStatus === 'saving',
       confirmSummary,
       purchasePriceMissing,
+      buyerBlocked,
     }),
-    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
-  const reasonId = useId()
-  const reason = purchasePriceMissing ? t('sale.purchasePriceMissing') : null
   const saveStatusLabel = {
     saving: t('sale.saveStatus.saving'),
     saved: t('sale.saveStatus.saved'),
     error: t('sale.saveStatus.error'),
   }
+  const reasonId = useId()
+  // One line under the button: the buyer block comes first, then the missing purchase price.
+  const reason = buyerBlocked
+    ? t('sale.buyerBlockedFinalize')
+    : purchasePriceMissing
+      ? t('sale.purchasePriceMissing')
+      : null
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (
         <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
       )}
@@ -163,8 +172,8 @@ export function VehicleSaleActions({
           className="max-sm:min-h-11"
         />
       </CapabilityGate>
+      {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
       <div className="flex flex-col items-start gap-1 sm:items-end">
-        {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
         <RegistryActionButton
           action={saleActions.finalize}
           record={record}

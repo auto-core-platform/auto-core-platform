@@ -189,6 +189,9 @@ export function useUpdatePurchaseInvoice() {
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {
+            // A save on leave ends with no view of the bill. A form copies the cached bill once, so the old
+            // one must not be shown again; the PATCH answer lacks vendor and payments and cannot replace it.
+            queryClient.removeQueries({ queryKey: purchaseInvoiceKeys.detail(data.id), type: 'inactive' })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },

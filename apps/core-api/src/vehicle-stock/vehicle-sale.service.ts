@@ -25,6 +25,7 @@ import {
   taxPurchasePrice,
 } from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
@@ -185,6 +186,7 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      reservation_deposit: saleReservationDeposit(sale),
       amount_due_preview: netAmountDue(
         sale.sale_price,
         tradeIn?.purchase_price ?? null,
@@ -197,7 +199,7 @@ export class VehicleSaleService {
    * deducts the purchase price only (AUT-3568); without one there is no VAT figure and no invoice.
    */
   private async previewFigures(
-    sale: VehicleSale & { vehicle: { stock_received_at: Date | null } },
+    sale: VehicleSale,
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
   ) {
@@ -209,15 +211,9 @@ export class VehicleSaleService {
         purchase_price_missing: false,
       };
     }
-    const purchasePrice = taxPurchasePrice(
-      entries,
-      sale.vehicle.stock_received_at,
-    );
+    const purchasePrice = taxPurchasePrice(entries);
     return {
-      cost_basis_preview: costBasisOfCurrentCycle(
-        entries,
-        sale.vehicle.stock_received_at,
-      ),
+      cost_basis_preview: costBasisOfCurrentCycle(entries),
       purchase_price_preview: purchasePrice,
       margin_vat_preview:
         purchasePrice === null || !sale.site_id

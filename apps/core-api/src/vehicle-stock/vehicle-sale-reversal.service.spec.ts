@@ -174,7 +174,7 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
     const row = (entry_type: string, amount: string, day: number) => ({
       entry_type,
       amount: dec(amount),
-      posting_date: new Date(Date.UTC(2026, 0, day)),
+      createdAt: new Date(Date.UTC(2026, 0, day)),
       reversal_of_id: null,
       vehicle_sale_id: entry_type === 'SALE' ? 'sale-1' : null,
     });

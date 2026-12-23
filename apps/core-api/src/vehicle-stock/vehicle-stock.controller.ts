@@ -279,7 +279,9 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Body() dto: CreateVehicleCostDto,
   ) {
-    return this.costVisibility.project(this.costs.create(vehicleId, dto));
+    return this.costVisibility.projectCostEntry(
+      this.costs.create(vehicleId, dto),
+    );
   }
 
   @Post(':vehicleId/costs/:entryId/reverse')
@@ -288,6 +290,8 @@ export class VehicleStockController {
     @Param('vehicleId') vehicleId: string,
     @Param('entryId') entryId: string,
   ) {
-    return this.costVisibility.project(this.costs.reverse(vehicleId, entryId));
+    return this.costVisibility.projectCostEntry(
+      this.costs.reverse(vehicleId, entryId),
+    );
   }
 }

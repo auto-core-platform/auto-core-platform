@@ -159,20 +159,14 @@ export function buildFinalizeFigures(
   entries: LedgerEntries,
   taxRate: Prisma.Decimal,
 ) {
-  const purchasePrice = taxPurchasePrice(
-    entries,
-    sale.vehicle.stock_received_at,
-  );
+  const purchasePrice = taxPurchasePrice(entries);
   if (purchasePrice === null) {
     throw new UnprocessableEntityException({
       code: PURCHASE_PRICE_MISSING_CODE,
       message: 'No purchase price is recorded for this vehicle.',
     });
   }
-  const basis = costBasisOfCurrentCycle(
-    entries,
-    sale.vehicle.stock_received_at,
-  );
+  const basis = costBasisOfCurrentCycle(entries);
   const vat = marginVatGross(sale.sale_price, purchasePrice, taxRate);
   return {
     basis,

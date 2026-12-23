@@ -8,12 +8,14 @@ import { TyreSetFormDialog } from './TyreSetFormDialog'
 registerGermanUiForTests()
 
 const mutateAsync = vi.fn().mockResolvedValue({})
+const settingsQuery = vi.fn()
 
 vi.mock('@/api/tyre-storage', () => ({
   useUpdateTyreSet: () => ({ mutateAsync }),
-  useTyreStorageSettings: () => ({
-    data: { summerSwapMonth: 3, summerSwapDay: 1, winterSwapMonth: 10, winterSwapDay: 1 },
-  }),
+  useTyreStorageSettings: (options: unknown) => {
+    settingsQuery(options)
+    return { data: { summerSwapMonth: 3, summerSwapDay: 1, winterSwapMonth: 10, winterSwapDay: 1 } }
+  },
 }))
 
 const existingSet = {
@@ -31,6 +33,14 @@ const existingSet = {
 }
 
 describe('TyreSetFormDialog', () => {
+  it('loads the settings only while it is open', () => {
+    const { rerender } = render(<TyreSetFormDialog open={false} onOpenChange={() => {}} existing={null} />)
+    expect(settingsQuery).toHaveBeenLastCalledWith({ enabled: false })
+
+    rerender(<TyreSetFormDialog open onOpenChange={() => {}} existing={existingSet} />)
+    expect(settingsQuery).toHaveBeenLastCalledWith({ enabled: true })
+  })
+
   it('edits label, season, planned swap date, bin and dimension without a storage location', async () => {
     mutateAsync.mockClear()
     const onOpenChange = vi.fn()
@@ -92,6 +102,23 @@ describe('TyreSetFormDialog', () => {
         id: 'set-1',
         body: { label: 'Winter', season: 'SUMMER', plannedSwapOn: sent },
       })
+    })
+  })
+
+  it.each([
+    ['preselects the known rim type and sends a changed one', 'STEEL' as const, 'Stahlfelge'],
+    ['preselects nothing for an unknown rim type and sends the first choice', null, null],
+  ])('%s', async (_name, stored, preselected) => {
+    mutateAsync.mockClear()
+    render(<TyreSetFormDialog open onOpenChange={() => {}} existing={{ ...existingSet, rimType: stored }} />)
+    const checked = screen.queryAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)
+    expect(checked.map((radio) => radio.closest('label')?.textContent)).toEqual(preselected ? [preselected] : [])
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Alufelge' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', body: { label: 'Winter', season: 'WINTER', rimType: 'ALLOY' } })
     })
   })
 

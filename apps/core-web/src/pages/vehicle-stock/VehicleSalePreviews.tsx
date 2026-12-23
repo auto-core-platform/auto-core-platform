@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency } from '@/lib/utils'
 import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
+import type { SaleDeposit } from './sale-deposit'
 
 /** Cost basis, margin VAT and tax mode the invoice will use. */
 export function VehicleSaleTaxPreview({
@@ -70,6 +71,21 @@ export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefi
           {sale.amount_due_preview != null ? formatCurrency(sale.amount_due_preview) : t('shared.emDash')}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** The reservation deposit and what is left to collect; the invoice itself still shows the full amount. */
+export function VehicleSaleDepositNotice({ deposit }: { deposit: SaleDeposit | null }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!deposit) return null
+  return (
+    <div className="space-y-1 rounded-lg border p-4" data-testid="sale-deposit">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm font-medium">
+        <span>{t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })}</span>
+        {deposit.rest === null ? null : <span>{t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })}</span>}
+      </div>
+      {deposit.rest === null ? null : <p className="text-sm text-destructive">{t('sale.deposit.notOnInvoice')}</p>}
     </div>
   )
 }
