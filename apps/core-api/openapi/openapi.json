@@ -80489,6 +80489,11 @@
           "loaner_plate": {
             "type": "string",
             "nullable": true
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the owning site when it is not the active one; its record opens only after switching."
           }
         },
         "required": [
@@ -80497,7 +80502,8 @@
           "vehicle_plate",
           "order_number",
           "loaner_name",
-          "loaner_plate"
+          "loaner_plate",
+          "other_site_name"
         ]
       },
       "AgentSupervisionTriageItemDto": {

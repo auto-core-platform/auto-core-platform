@@ -75,6 +75,14 @@ export class AgentSupervisionTriageSubjectDto {
 
   @ApiProperty({ type: String, nullable: true })
   loaner_plate!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name of the owning site when it is not the active one; its record opens only after switching.',
+  })
+  other_site_name!: string | null;
 }
 
 export class AgentSupervisionTriageItemDto {

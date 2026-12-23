@@ -24969,6 +24969,8 @@ export interface components {
             order_number: string | null;
             loaner_name: string | null;
             loaner_plate: string | null;
+            /** @description Name of the owning site when it is not the active one; its record opens only after switching. */
+            other_site_name: string | null;
         };
         AgentSupervisionTriageItemDto: {
             /** @enum {string} */

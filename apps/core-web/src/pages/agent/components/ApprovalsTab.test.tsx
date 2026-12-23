@@ -1,7 +1,8 @@
-import { renderHook,
+import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -33,6 +34,7 @@ import { formatDefaultSupervisionChangeLabel } from '../agent-proposal-change-pr
 import { ApprovalsTab } from './ApprovalsTab'
 
 const mutateSeen = vi.hoisted(() => vi.fn())
+const mutateSite = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -48,6 +50,16 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+}))
+
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('SALES') }
+})
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: [{ id: 'site-1' }, { id: 'site-2' }] }),
+  useSetActiveSite: () => ({ mutate: mutateSite, isPending: false }),
 }))
 
 vi.mock('@/api/agent-supervision-triage', () => ({
@@ -512,6 +524,18 @@ describe('ApprovalsTab characterization', () => {
       }
       expect(within(hint).getByRole('link', { name: '+43 660 111 22 33' })).toHaveAttribute('href', 'tel:+436601112233')
       expect(within(hint).getByTestId('triage-open-loaner-1')).toHaveTextContent(deAgent.approvals.openReservation)
+    })
+
+    it('offers the site switch instead of a dead link for a loaner of another site', () => {
+      renderTab({
+        triageItems: [triageItem({ site_id: 'site-2', subject: { ...subject, other_site_name: 'Graz' } })],
+      })
+
+      const hint = screen.getByTestId('triage-card-OVERDUE_LOANER-loaner-1')
+      expect(hint).toHaveTextContent('Graz')
+      expect(within(hint).queryByTestId('triage-open-loaner-1')).not.toBeInTheDocument()
+      fireEvent.click(within(hint).getByTestId('switch-site-btn-loaner-1'))
+      expect(mutateSite).toHaveBeenCalledWith('site-2', expect.anything())
     })
 
     it('marks a hint as seen from the card', () => {

@@ -18,19 +18,29 @@ const ORDER_SELECT = {
   callback_phone: true,
   customer: { select: CUSTOMER_SELECT },
   vehicle: { select: { plate: true } },
+  site_id: true,
+  site: { select: { name: true } },
 } as const;
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
 
+/** The site's name when the record is not in the active site, else null. */
+const otherSiteName = (
+  siteId: string | null,
+  site: { name: string } | null,
+  activeSiteId: string | null,
+) => (siteId === activeSiteId ? null : clean(site?.name));
+
 /**
- * Who and what each hint is about (customer, phone, plate, order, loaner),
- * keyed by `entity_id`. Tenant- and site-scoped; agent proposals name their
+ * Who and what each hint is about (customer, phone, plate, order, loaner, and
+ * the site when it is not the active one), keyed by `entity_id`. Tenant- and site-scoped; agent proposals name their
  * subject on their own card.
  */
 export async function loadTriageSubjects(
   prisma: PrismaService,
   tenantId: string,
   siteIds: readonly string[],
+  activeSiteId: string | null,
   items: readonly SupervisionTriageCandidate[],
 ): Promise<Map<string, AgentSupervisionTriageSubjectDto>> {
   const bookingIds = items
@@ -54,6 +64,8 @@ export async function loadTriageSubjects(
             loaner_vehicle: {
               select: {
                 display_name: true,
+                site_id: true,
+                site: { select: { name: true } },
                 vehicle: { select: { plate: true } },
               },
             },
@@ -83,6 +95,11 @@ export async function loadTriageSubjects(
       order_number: clean(order?.order_number),
       loaner_name: booking.loaner_vehicle.display_name,
       loaner_plate: clean(booking.loaner_vehicle.vehicle.plate),
+      other_site_name: otherSiteName(
+        booking.loaner_vehicle.site_id,
+        booking.loaner_vehicle.site,
+        activeSiteId,
+      ),
     });
   }
   const ordersById = new Map(orders.map((order) => [order.id, order]));
@@ -97,6 +114,7 @@ export async function loadTriageSubjects(
       order_number: clean(order.order_number),
       loaner_name: null,
       loaner_plate: null,
+      other_site_name: otherSiteName(order.site_id, order.site, activeSiteId),
     });
   }
   return result;

@@ -25,6 +25,9 @@ export function TriageSubject({ item }: { item: AgentSupervisionTriageItem }) {
         <Fact label={t('approvals.subject.customer')} value={subject.customer_name ?? none} />
         <Fact label={t('approvals.subject.plate')} value={subject.vehicle_plate ?? none} />
         <Fact label={t('approvals.subject.order')} value={subject.order_number ?? none} />
+        {subject.other_site_name ? (
+          <Fact label={t('approvals.subject.site')} value={subject.other_site_name} />
+        ) : null}
         {loaner ? <Fact label={t('approvals.subject.loaner')} value={loaner} /> : null}
       </dl>
       {subject.customer_phone ? (

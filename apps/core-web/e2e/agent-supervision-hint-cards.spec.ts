@@ -15,6 +15,7 @@ const subject = (over: object = {}) => ({
   order_number: 'WO-2026-0101',
   loaner_name: null,
   loaner_plate: null,
+  other_site_name: null,
   ...over,
 })
 
@@ -46,9 +47,9 @@ const HINTS = [
 ]
 
 /** Triage mock with a server-like "seen" list. */
-async function openHints(page: Page, initial: typeof HINTS, seenStatus = 204) {
+async function openHints(page: Page, initial: typeof HINTS, seenStatus = 204, sites: unknown[] = []) {
   let open = initial
-  await openSupervision(page, [])
+  await openSupervision(page, [], sites)
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
     route.fulfill(json({ data: open, next_cursor: null })),
   )
@@ -112,7 +113,10 @@ test('WHEN marking as seen fails THEN the card stays and an error is shown', asy
   await openHints(page, HINTS.slice(2), 500)
 
   await page.getByTestId('triage-seen-notice-1').click()
-  await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'boom' })
+  // The screenshot is evidence of the message: wait until the fade-in has finished.
+  await expect(toast).toHaveCSS('opacity', '1')
+  await toast.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
   await expect(card(page, 'CUSTOMER_DECISION', 'notice-1')).toBeVisible()
   await testInfo.attach('supervision-hint-seen-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 })
@@ -149,3 +153,25 @@ test('WHEN the overdue return is opened THEN the bookings of exactly that loaner
   await testInfo.attach('supervision-hint-opens-loaner-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+for (const width of [1440, 390]) {
+  test(`WHEN the overdue loaner belongs to another site at ${width}px THEN the card names it and offers the switch`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 })
+    const errors = watchErrors(page)
+    const site = (id: string, name: string, active: boolean) => ({ id, name, code: name, isActive: active })
+    const other = {
+      ...loanerHint('booking-2', 'LOANER_RETURN_OVERDUE'),
+      site_id: 'site-graz',
+      subject: subject({ loaner_name: 'Ersatzwagen Blau', loaner_plate: 'W-ERS2UA', other_site_name: 'Graz' }),
+    }
+    await openHints(page, [other], 204, [site('site-wien', 'Wien', true), site('site-graz', 'Graz', false)])
+
+    const overdue = card(page, 'OVERDUE_LOANER', 'booking-2')
+    await expect(overdue).toContainText('Graz')
+    await expect(overdue.getByTestId('switch-site-btn-booking-2')).toContainText('Graz')
+    await expect(overdue.getByTestId('triage-open-booking-2')).toHaveCount(0)
+    await noOverflow(page)
+    await testInfo.attach(`supervision-hint-other-site-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+}

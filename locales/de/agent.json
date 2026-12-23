@@ -180,7 +180,8 @@
       "plate": "Kennzeichen",
       "order": "Auftrag",
       "loaner": "Ersatzwagen",
-      "none": "–"
+      "none": "–",
+      "site": "Standort"
     },
     "openReservation": "Reservierung öffnen",
     "openReturn": "Rückgabe öffnen",

@@ -180,7 +180,8 @@
       "plate": "Plate",
       "order": "Order",
       "loaner": "Loaner",
-      "none": "–"
+      "none": "–",
+      "site": "Site"
     },
     "openReservation": "Open reservation",
     "openReturn": "Open return",

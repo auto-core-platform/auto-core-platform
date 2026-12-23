@@ -24,7 +24,10 @@ describe('AgentSupervisionTriageService', () => {
     getTenantId: jest.Mock;
     getAuthenticatedUser: jest.Mock;
   };
-  let mockSiteContext: { listAuthorizedSiteIds: jest.Mock };
+  let mockSiteContext: {
+    listAuthorizedSiteIds: jest.Mock;
+    resolveSiteId: jest.Mock;
+  };
   let mockProposalReads: {
     listCustomerWaitingTriageCandidates: jest.Mock;
     listPendingApprovalTriageCandidates: jest.Mock;
@@ -37,6 +40,7 @@ describe('AgentSupervisionTriageService', () => {
     supervisionTriageAck: { findMany: jest.Mock; createMany: jest.Mock };
     loanerBooking: { findMany: jest.Mock };
     workshopOrder: { findMany: jest.Mock };
+    laborEntry: { findMany: jest.Mock };
   };
 
   beforeEach(() => {
@@ -50,6 +54,7 @@ describe('AgentSupervisionTriageService', () => {
     };
     mockSiteContext = {
       listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      resolveSiteId: jest.fn().mockResolvedValue('site-1'),
     };
     mockProposalReads = {
       listCustomerWaitingTriageCandidates: jest.fn().mockResolvedValue([]),
@@ -69,6 +74,7 @@ describe('AgentSupervisionTriageService', () => {
       },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     service = new AgentSupervisionTriageService(
@@ -174,6 +180,8 @@ describe('AgentSupervisionTriageService', () => {
         id: 'booking-1',
         customer: person('Lena', '+43 1'),
         loaner_vehicle: {
+          site_id: 'site-2',
+          site: { name: 'Graz' },
           display_name: 'Ersatzwagen 1',
           vehicle: { plate: 'W-LO 1' },
         },
@@ -184,6 +192,8 @@ describe('AgentSupervisionTriageService', () => {
       {
         id: 'order-2',
         order_number: 'WO-2',
+        site_id: 'site-1',
+        site: { name: 'Wien' },
         callback_phone: '+43 2',
         customer: person('Max', '+43 3'),
         vehicle: { plate: 'W-AB 2' },
@@ -200,6 +210,7 @@ describe('AgentSupervisionTriageService', () => {
         order_number: null,
         loaner_name: 'Ersatzwagen 1',
         loaner_plate: 'W-LO 1',
+        other_site_name: 'Graz',
       },
       {
         customer_name: 'Max Muster',
@@ -208,15 +219,19 @@ describe('AgentSupervisionTriageService', () => {
         order_number: 'WO-2',
         loaner_name: null,
         loaner_plate: null,
+        other_site_name: null,
       },
     ]);
-    for (const query of [
-      mockPrisma.loanerBooking.findMany,
-      mockPrisma.workshopOrder.findMany,
-    ]) {
-      expect(JSON.stringify(query.mock.calls[0])).toContain(tenantId);
-      expect(JSON.stringify(query.mock.calls[0])).toContain('site-1');
-    }
+    expect(mockPrisma.loanerBooking.findMany.mock.calls[0]![0].where).toEqual({
+      tenant_id: tenantId,
+      id: { in: ['booking-1'] },
+      loaner_vehicle: { site_id: { in: ['site-1'] } },
+    });
+    expect(mockPrisma.workshopOrder.findMany.mock.calls[0]![0].where).toEqual({
+      tenant_id: tenantId,
+      id: { in: ['order-2'] },
+      site_id: { in: ['site-1'] },
+    });
   });
 
   it('records a seen mark for a visible hint and hides it until the booking changes', async () => {
@@ -274,4 +289,58 @@ describe('AgentSupervisionTriageService', () => {
       expect(mockPrisma.supervisionTriageAck.createMany).not.toHaveBeenCalled();
     },
   );
+
+  it('shows a waiting task again when it waits for the customer a second time', async () => {
+    const waiting = triageRow({
+      kind: 'CUSTOMER_WAITING',
+      entity_id: 'task-1',
+    });
+    mockProposalReads.listCustomerWaitingTriageCandidates.mockResolvedValue([
+      waiting,
+    ]);
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      { id: 'wait-1', workshop_task_id: 'task-1' },
+    ]);
+    await service.markSeen({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' });
+    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
+      .data[0] as Record<string, string>;
+    mockPrisma.supervisionTriageAck.findMany.mockResolvedValue([stored]);
+    await expect(service.listTriage({ limit: 20 })).resolves.toMatchObject({
+      data: [],
+    });
+
+    // Resumed: not a candidate. Then the mechanic waits for the customer again.
+    mockProposalReads.listCustomerWaitingTriageCandidates.mockResolvedValue([]);
+    await service.listTriage({ limit: 20 });
+    mockProposalReads.listCustomerWaitingTriageCandidates.mockResolvedValue([
+      waiting,
+    ]);
+    mockPrisma.laborEntry.findMany.mockResolvedValue([
+      { id: 'wait-2', workshop_task_id: 'task-1' },
+    ]);
+
+    const again = await service.listTriage({ limit: 20 });
+    expect(again.data.map((item) => item.entity_id)).toEqual(['task-1']);
+  });
+
+  it('shows a seen decision again when its reason changes', async () => {
+    const decision = (reason: string) =>
+      triageRow({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1', reason });
+    mockEstimateDecisions.listCustomerDecisionTriageCandidates.mockResolvedValue(
+      [decision('CUSTOMER_ESTIMATE_APPROVED')],
+    );
+    await service.markSeen({
+      kind: 'CUSTOMER_DECISION',
+      entity_id: 'notice-1',
+    });
+    const stored = mockPrisma.supervisionTriageAck.createMany.mock.calls[0]![0]
+      .data[0] as Record<string, string>;
+    mockPrisma.supervisionTriageAck.findMany.mockResolvedValue([stored]);
+    mockEstimateDecisions.listCustomerDecisionTriageCandidates.mockResolvedValue(
+      [decision('CUSTOMER_ESTIMATE_APPROVED_REVIEW_WAITING_TASKS')],
+    );
+
+    const result = await service.listTriage({ limit: 20 });
+    expect(result.data).toHaveLength(1);
+  });
 });

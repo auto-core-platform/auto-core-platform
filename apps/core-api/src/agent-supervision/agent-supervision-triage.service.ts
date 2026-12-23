@@ -100,6 +100,7 @@ export class AgentSupervisionTriageService {
       this.prisma,
       tenantId,
       siteIds,
+      await this.siteContext.resolveSiteId(),
       page,
     );
 

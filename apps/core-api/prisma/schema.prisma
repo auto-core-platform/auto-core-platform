@@ -5226,7 +5226,7 @@ model SupervisionTriageAck {
   tenant                  Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   kind                    String
   entity_id               String
-  /// Empty except for loaner hints, where a new due date or reason is a new hint.
+  /// The occurrence that was seen (customer wait, decision reason, loaner due date); a new one shows again.
   state_key               String
   acknowledged_by_user_id String
   createdAt               DateTime @default(now())

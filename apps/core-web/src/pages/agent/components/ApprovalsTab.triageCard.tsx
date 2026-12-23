@@ -6,6 +6,7 @@ import type { AgentSupervisionTriageItem } from '@/api/agent-supervision-triage'
 import { formatDateTime } from '@/lib/format'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { triageSeenChildId } from '@/features/actions/agent-supervision-actions'
+import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { TriageSubject } from './ApprovalsTab.triageSubject'
 import { triageAgeText, triageHintLabel, triageOpenLabel } from './triage-hint'
 import { useTriageSeen } from './use-triage-seen'
@@ -52,28 +53,37 @@ export function TriageCard({ item }: { item: AgentSupervisionTriageItem }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <RegistryActionByIdButton
-          definitions={seen.definitions}
-          actionId={triageSeenChildId(item.entity_id)}
-          record={seen.record}
-          runContext={seen.runContext}
-          access={seen.access}
-          variant="ghost"
-          size="sm"
-          label={t('approvals.seen.button')}
-          aria-label={t('approvals.seen.buttonFor', { hint: triageHintLabel(t, item) })}
-          loading={seen.isPending}
-          className="pointer-coarse:min-h-11"
-          data-testid={`triage-seen-${item.entity_id}`}
-        />
-        <Link
-          to={item.record_link}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-foreground hover:bg-muted/50"
-          data-testid={`triage-open-${item.entity_id}`}
-        >
-          {triageOpenLabel(t, item.reason)}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+          <RegistryActionByIdButton
+            definitions={seen.definitions}
+            actionId={triageSeenChildId(item.entity_id)}
+            record={seen.record}
+            runContext={seen.runContext}
+            access={seen.access}
+            variant="ghost"
+            size="sm"
+            label={t('approvals.seen.button')}
+            aria-label={t('approvals.seen.buttonFor', { hint: triageHintLabel(t, item) })}
+            loading={seen.isPending}
+            className="pointer-coarse:min-h-11"
+            data-testid={`triage-seen-${item.entity_id}`}
+          />
+          {item.subject?.other_site_name ? (
+            // The record page only lists the active site: switch first, then open.
+            <SwitchSiteButton
+              siteId={item.site_id}
+              siteName={item.subject.other_site_name}
+              proposalId={item.entity_id}
+            />
+          ) : (
+            <Link
+              to={item.record_link}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-semibold text-foreground hover:bg-muted/50"
+              data-testid={`triage-open-${item.entity_id}`}
+            >
+              {triageOpenLabel(t, item.reason)}
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
     </article>
