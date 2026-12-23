@@ -225,9 +225,12 @@ for (const width of [375, 1280]) {
         const download = page.waitForEvent('download')
         await page.getByRole('button', { name: deCommon.dataTable.exportCsv }).click()
         const csv = readFileSync(await (await download).path(), 'utf8')
-        const [header, first] = csv.replace(/^\uFEFF/, '').split(/\r?\n/)
-        for (const title of [t.columns.skontoDeadline, t.columns.skontoRate, t.columns.skontoAmount]) expect(header).toContain(title)
-        expect(first).toMatch(new RegExp(`${germanDay(0).replace(/\./g, '\\.')}[";]+2\\s%[";]+€\\s60,00`))
+        // Spaces inside formatted values may be non-breaking.
+        const [header, first] = csv.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.replace(/[^\S\r\n]/g, ' ').replace(/"/g, '').split(';'))
+        const valueOf = (title: string) => first[header.indexOf(title)]
+        expect(valueOf(t.columns.skontoDeadline)).toBe(germanDay(0))
+        expect(valueOf(t.columns.skontoRate)).toBe('2 %')
+        expect(valueOf(t.columns.skontoAmount)).toBe('€ 60,00')
       })
     }
   })
