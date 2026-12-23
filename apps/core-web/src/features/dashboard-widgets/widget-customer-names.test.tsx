@@ -84,4 +84,10 @@ describe('customer grouping and its segment filter (AUT-2858)', () => {
     const request = resolveWidgetRequest('/workshop/orders?filter_customer.last_name=Karl+Huber')
     expect(filterWidgetRows(ORDERS, request)).toEqual([ORDERS[1]])
   })
+
+  it('WHEN a widget saved earlier filters by a company contact\'s last name THEN the company order stays', () => {
+    const rows = normalizeWidgetRows('workshop-orders', [{ customer: { ...COMPANY, company_name: 'Muster KFZ GmbH', last_name: 'Huber' } }, { customer: { ...PRIVATE, last_name: 'Maier' } }])
+    const request = resolveWidgetRequest('/workshop/orders?filter_customer.last_name=Huber')
+    expect(filterWidgetRows(rows, request)).toEqual([rows[0]])
+  })
 })
