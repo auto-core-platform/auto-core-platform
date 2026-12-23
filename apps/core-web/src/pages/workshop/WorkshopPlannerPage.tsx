@@ -273,8 +273,6 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         timezone={plannerTimezone}
         openings={openings}
         holidays={holidays}
-        bookings={bookings}
-        employeesAway={employeesAway}
       />
     </div>
   )
