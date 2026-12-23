@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { openContactMore } from './utils/open-contact-more';
 
 /**
  * AUT-2228/AUT-2372: clearing a name of a private customer inline names the reason at the field.
@@ -63,7 +64,8 @@ for (const viewport of VIEWPORTS) {
         if (message.type() === 'error' && !message.text().includes('Failed to load resource')) consoleErrors.push(message.text());
       });
       page.on('pageerror', (error) => pageErrors.push(error.message));
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       await page.getByRole('button', { name: 'Klaus', exact: true }).click();
       const first = page.getByLabel(DE_CUSTOMERS.detail.aria.firstName);
@@ -90,7 +92,8 @@ for (const viewport of VIEWPORTS) {
         status: 400,
         body: { statusCode: 400, code: 'CUSTOMER_NAME_REQUIRED', message: 'first_name and last_name are required', field: 'last_name' },
       }));
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       await page.getByRole('button', { name: 'Kombi', exact: true }).click();
       const last = page.getByLabel(DE_CUSTOMERS.detail.aria.lastName);
@@ -109,7 +112,8 @@ for (const viewport of VIEWPORTS) {
 
     test('a successful save closes the earlier failure toast', async ({ page }, testInfo) => {
       await mockCustomer(page, (attempt) => (attempt === 1 ? { status: 500, body: { statusCode: 500, message: 'boom' } } : null));
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       await page.getByRole('button', { name: 'Kombi', exact: true }).click();
       const last = page.getByLabel(DE_CUSTOMERS.detail.aria.lastName);

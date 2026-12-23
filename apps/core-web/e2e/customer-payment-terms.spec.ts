@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
+import { openContactMore } from './utils/open-contact-more';
 
 async function fillRequiredAddress(page: Page) {
   await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
@@ -91,7 +92,8 @@ for (const viewport of [
           body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
         }),
       );
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       await expect(days).toBeVisible();

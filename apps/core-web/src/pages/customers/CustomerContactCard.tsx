@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatCountryName } from './customer-country'
@@ -24,6 +25,7 @@ import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 import { describeAddressFieldError } from './customer-address-error'
 import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
+import { ContactCardMoreSection, ContactCardMoreToggle } from './CustomerContactCardMore'
 
 const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
 
@@ -56,6 +58,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
+  const [expanded, setExpanded] = useState(false)
+  const moreId = useId()
+  const moreIds = [`${moreId}-identity`, `${moreId}-details`]
   // A private customer's names cannot be cleared (both are required): say so at the field before sending, as the create dialog does.
   const handleSaveCustomerField = (field: CustomerField, value: string) => {
     const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
@@ -92,27 +97,56 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           onRetry={retry}
           onDismiss={dismiss}
         />
-        <LegacyNumbers
-          legacyIds={customer.legacy_ids}
-          sourceLabel={(source) => t('detail.fields.legacyNumberSource', { source })}
-        />
-        {customer.type === 'COMPANY' ? (
-          <div className='space-y-2'>
-            <div>
-              <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.companyName')}</div>
-              <InlineEdit
-                value={customer.company_name}
-                onSave={(nextValue) => handleSaveCustomerField('company_name', nextValue)}
-                describeSaveError={describeFieldError('company_name')}
-                maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
-                placeholder={t('detail.placeholders.companyName')}
-                emptyText={t('detail.empty.companyName')}
-                ariaLabel={t('detail.aria.companyName')}
-              />
+        <ContactCardMoreSection id={moreIds[0]} expanded={expanded}>
+          <LegacyNumbers
+            legacyIds={customer.legacy_ids}
+            sourceLabel={(source) => t('detail.fields.legacyNumberSource', { source })}
+          />
+          {customer.type === 'COMPANY' ? (
+            <div className='space-y-2'>
+              <div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.companyName')}</div>
+                <InlineEdit
+                  value={customer.company_name}
+                  onSave={(nextValue) => handleSaveCustomerField('company_name', nextValue)}
+                  describeSaveError={describeFieldError('company_name')}
+                  maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
+                  placeholder={t('detail.placeholders.companyName')}
+                  emptyText={t('detail.empty.companyName')}
+                  ariaLabel={t('detail.aria.companyName')}
+                />
+              </div>
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
+                <div>
+                  <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactFirstName')}</div>
+                  <InlineEdit
+                    value={customer.first_name}
+                    onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                    describeSaveError={describeFieldError('first_name')}
+                    maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
+                    placeholder={t('detail.placeholders.firstName')}
+                    emptyText={t('detail.empty.firstName')}
+                    ariaLabel={t('detail.aria.contactFirstName')}
+                  />
+                </div>
+                <div>
+                  <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactLastName')}</div>
+                  <InlineEdit
+                    value={customer.last_name}
+                    onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                    describeSaveError={describeFieldError('last_name')}
+                    maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
+                    placeholder={t('detail.placeholders.lastName')}
+                    emptyText={t('detail.empty.lastName')}
+                    ariaLabel={t('detail.aria.contactLastName')}
+                  />
+                </div>
+              </div>
             </div>
+          ) : (
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
               <div>
-                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactFirstName')}</div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.firstName')}</div>
                 <InlineEdit
                   value={customer.first_name}
                   onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
@@ -120,11 +154,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
                   emptyText={t('detail.empty.firstName')}
-                  ariaLabel={t('detail.aria.contactFirstName')}
+                  ariaLabel={t('detail.aria.firstName')}
                 />
               </div>
               <div>
-                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactLastName')}</div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.lastName')}</div>
                 <InlineEdit
                   value={customer.last_name}
                   onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
@@ -132,40 +166,13 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
                   emptyText={t('detail.empty.lastName')}
-                  ariaLabel={t('detail.aria.contactLastName')}
+                  ariaLabel={t('detail.aria.lastName')}
                 />
               </div>
             </div>
-          </div>
-        ) : (
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
-            <div>
-              <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.firstName')}</div>
-              <InlineEdit
-                value={customer.first_name}
-                onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
-                describeSaveError={describeFieldError('first_name')}
-                maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
-                placeholder={t('detail.placeholders.firstName')}
-                emptyText={t('detail.empty.firstName')}
-                ariaLabel={t('detail.aria.firstName')}
-              />
-            </div>
-            <div>
-              <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.lastName')}</div>
-              <InlineEdit
-                value={customer.last_name}
-                onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
-                describeSaveError={describeFieldError('last_name')}
-                maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
-                placeholder={t('detail.placeholders.lastName')}
-                emptyText={t('detail.empty.lastName')}
-                ariaLabel={t('detail.aria.lastName')}
-              />
-            </div>
-          </div>
-        )}
-        <CustomerSalutationSection customer={customer} onSaveText={handleSaveCustomerField} />
+          )}
+          <CustomerSalutationSection customer={customer} onSaveText={handleSaveCustomerField} />
+        </ContactCardMoreSection>
         <div className='flex items-center gap-2'>
           <Mail className='h-4 w-4 text-muted-foreground' />
           {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
@@ -255,44 +262,47 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <CustomerAddressBlockEditor customer={customer} />
           </div>
         </div>
-        <div className='pt-2 border-t'>
-          <span className='text-sm font-medium'>{t('detail.fields.vatId')}:</span>
-          <div className='mt-1'>
-            <InlineEdit
-              value={customer.vat_id}
-              onSave={(nextValue) => handleSaveCustomerField('vat_id', nextValue)}
-              describeSaveError={describeFieldError('vat_id')}
-              maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id}
-              placeholder={t('detail.placeholders.vatId')}
-              emptyText={t('detail.empty.vatId')}
-              ariaLabel={t('detail.aria.vatId')}
-            />
+        <ContactCardMoreSection id={moreIds[1]} expanded={expanded}>
+          <div className='pt-2 border-t'>
+            <span className='text-sm font-medium'>{t('detail.fields.vatId')}:</span>
+            <div className='mt-1'>
+              <InlineEdit
+                value={customer.vat_id}
+                onSave={(nextValue) => handleSaveCustomerField('vat_id', nextValue)}
+                describeSaveError={describeFieldError('vat_id')}
+                maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id}
+                placeholder={t('detail.placeholders.vatId')}
+                emptyText={t('detail.empty.vatId')}
+                ariaLabel={t('detail.aria.vatId')}
+              />
+            </div>
           </div>
-        </div>
-        <LazyNamespaceContentGate namespaces={['inventory']}>
-          <TyreSetsSummary customerId={customer.id} />
-        </LazyNamespaceContentGate>
-        <CustomerBillToField customer={customer} />
-        <CustomFieldsSection
-          entity='CUSTOMER'
-          values={customer.custom_fields}
-          onSaveField={(key, value) =>
-            updateCustomer.mutateAsync({
-              id: customer.id,
-              data: { custom_fields: { [key]: value } },
-            })
-          }
-        />
-        <CustomerBlockEditorSection
-          customerId={customer.id}
-          blockLevel={customer.block_level}
-          blockReason={customer.block_reason}
-        />
-        <CustomerPaymentTermsEditorSection
-          customerId={customer.id}
-          days={customer.payment_terms_days}
-          text={customer.payment_terms_text}
-        />
+          <LazyNamespaceContentGate namespaces={['inventory']}>
+            <TyreSetsSummary customerId={customer.id} />
+          </LazyNamespaceContentGate>
+          <CustomerBillToField customer={customer} />
+          <CustomFieldsSection
+            entity='CUSTOMER'
+            values={customer.custom_fields}
+            onSaveField={(key, value) =>
+              updateCustomer.mutateAsync({
+                id: customer.id,
+                data: { custom_fields: { [key]: value } },
+              })
+            }
+          />
+          <CustomerBlockEditorSection
+            customerId={customer.id}
+            blockLevel={customer.block_level}
+            blockReason={customer.block_reason}
+          />
+          <CustomerPaymentTermsEditorSection
+            customerId={customer.id}
+            days={customer.payment_terms_days}
+            text={customer.payment_terms_text}
+          />
+        </ContactCardMoreSection>
+        <ContactCardMoreToggle controls={moreIds} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
       </CardContent>
     </Card>
   )

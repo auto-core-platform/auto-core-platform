@@ -1,3 +1,4 @@
+import { openContactMore } from './open-contact-more';
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { mockCursorList } from './cursor-list-mock';
@@ -197,6 +198,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady('Jane Smith')(page);
       // The tyre-set summary reads the lazy `inventory` namespace and shows raw keys until it loads.
+      await openContactMore(page);
       await expect(page.getByRole('button', { name: inventoryDe.tyreStorage.summary.addSet })).toBeVisible();
     },
   },

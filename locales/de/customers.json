@@ -132,6 +132,8 @@
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",

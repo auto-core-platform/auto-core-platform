@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { openContactMore } from './utils/open-contact-more';
 
 /**
  * AUT-2828: a refused ZIP or country names its reason at the field too; the address block moves AT to DE in one PATCH.
@@ -229,7 +230,8 @@ for (const viewport of VIEWPORTS) {
         body: { statusCode: 400, code: 'CUSTOMER_VAT_ID_INVALID', message: 'vat_id is not a valid AT VAT identifier format', field: 'vat_id' },
       });
       const problems = watchForErrors(page);
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       await page.getByRole('button', { name: 'ATU12345678', exact: true }).click();
       const input = page.getByLabel(DE_CUSTOMERS.detail.aria.vatId);

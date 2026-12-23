@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
+import { openContactMore } from './utils/open-contact-more';
 
 /**
  * AUT-1168: salutation, title, title suffix and letter greeting on the customer detail page.
@@ -51,7 +52,8 @@ for (const viewport of VIEWPORTS) {
         title_suffix: 'BSc',
         letter_salutation: 'Lieber Max',
       });
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       await expect(page.getByRole('button', { name: 'Dr.', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'BSc', exact: true })).toBeVisible();
@@ -68,7 +70,8 @@ for (const viewport of VIEWPORTS) {
 
     test('edits the title and the salutation and persists them', async ({ page }, testInfo) => {
       await mockCustomer(page);
-      await page.goto(`/customers/${CUSTOMER_ID}`);
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      await openContactMore(page);;
 
       const titlePatch = page.waitForRequest(
         (req) => req.method() === 'PATCH' && req.url().includes(`/api/customers/${CUSTOMER_ID}`),
