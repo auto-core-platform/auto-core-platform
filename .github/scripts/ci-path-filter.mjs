@@ -190,8 +190,10 @@ export function classifyChangedPaths(paths) {
 }
 
 /** Playwright UI smoke shards: every UI test in the full run, golden-path tests plus changed specs on a PR. */
-export const UI_SMOKE_FULL_SHARDS = 6
+export const UI_SMOKE_FULL_SHARDS = 10
 export const UI_SMOKE_PR_MIN_SHARDS = 2
+/** Below the full run, so that pull requests leave runners to the merge queue. */
+export const UI_SMOKE_PR_MAX_SHARDS = 6
 /** Measured test time of the @golden-* and @smoke selection (seconds, see apps/core-web/scripts/e2e-shard-weights.json). */
 export const UI_SMOKE_PR_BASE_SECONDS = 520
 /** Target test time per PR shard: 4 workers make it about 2.5 minutes. */
@@ -213,8 +215,8 @@ function shardList(count) {
 
 /**
  * How the Playwright UI smoke job runs. Pull requests run the @golden-* and @smoke tests plus every UI spec the PR adds
- * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 6 shards).
- * A PR gets 2 shards, and one more per 600 s of changed spec weight, up to the full run's 6.
+ * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 10 shards).
+ * A PR gets 2 shards, and one more per 600 s of changed spec weight, up to 6.
  * Changed specs are a space-separated list relative to apps/core-web (`e2e/foo.spec.ts`); deleted ones are
  * dropped by the runner.
  *
@@ -239,7 +241,7 @@ export function planUiSmoke(eventName, changedPaths, fileWeights = {}) {
     0,
   )
   const shards = Math.min(
-    UI_SMOKE_FULL_SHARDS,
+    UI_SMOKE_PR_MAX_SHARDS,
     Math.max(UI_SMOKE_PR_MIN_SHARDS, Math.ceil((UI_SMOKE_PR_BASE_SECONDS + changedSeconds) / UI_SMOKE_PR_SECONDS_PER_SHARD)),
   )
   return {

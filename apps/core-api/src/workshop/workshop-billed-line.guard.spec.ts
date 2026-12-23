@@ -72,6 +72,7 @@ describe('repricedOrRemovedPartLineIds (AUT-4393)', () => {
     ['with another quantity', [item('p', { qty: 1 })]],
     ['with another net price', [item('p', { unitPrice: 30 })]],
     ['with another gross price', [item('p', { grossUnitPrice: 36 })]],
+    ['with another VAT rate', [item('p', { taxRate: 10 })]],
   ])('names a part line %s', (_label, items) => {
     expect(repricedOrRemovedPartLineIds([part], items)).toEqual(['p']);
   });
