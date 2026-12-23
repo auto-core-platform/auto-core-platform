@@ -2847,6 +2847,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dashboard-revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Net revenue month to date and same period of the previous month */
+        get: operations["DashboardRevenueController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/preview": {
         parameters: {
             query?: never;
@@ -14899,6 +14916,20 @@ export interface components {
              * @example 161.40
              */
             customerCredit?: string;
+        };
+        DashboardRevenuePeriodDto: {
+            from: string;
+            to: string;
+            total: string;
+            labor: string;
+            parts: string;
+            vehicles: string;
+            other: string;
+        };
+        DashboardRevenueResponseDto: {
+            siteCount: number;
+            current: components["schemas"]["DashboardRevenuePeriodDto"];
+            previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -31366,6 +31397,25 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    DashboardRevenueController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRevenueResponseDto"];
                 };
             };
         };

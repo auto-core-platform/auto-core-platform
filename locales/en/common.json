@@ -126,6 +126,30 @@
     }
   },
   "dashboard": {
+    "revenue": {
+      "title": "Revenue this month (net)",
+      "hintLabel": "About this revenue",
+      "hint": "Issued invoices of all your sites, credit notes deducted. Compared with the same days of the previous month.",
+      "previous": "Last month {{value}}",
+      "labor": "Labor",
+      "parts": "Parts",
+      "vehicles": "Vehicles",
+      "other": "Other",
+      "period": "{{from}}–{{to}} · Last month {{previousFrom}}–{{previousTo}}",
+      "empty": "No revenue yet"
+    },
+    "receivables": {
+      "title": "Receivables",
+      "open": "Open",
+      "overdue": "Overdue",
+      "empty": "No open invoices",
+      "nonEur_one": "{{count}} foreign currency invoice left out",
+      "nonEur_other": "{{count}} foreign currency invoices left out"
+    },
+    "sites": {
+      "title": "Workshop by site",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Your overview built from lists with filters.",
     "addToDashboard": "Add to dashboard",

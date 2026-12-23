@@ -11,6 +11,8 @@ import { DunningSettingsService } from './dunning/dunning-settings.service.js';
 import { DunningProposalController } from './dunning/proposal/dunning-proposal.controller.js';
 import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
+import { DashboardRevenueController } from './dashboard-revenue/dashboard-revenue.controller.js';
+import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.service.js';
 
 @Global()
 @Module({
@@ -20,6 +22,7 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
     DunningSettingsController,
     DunningProposalController,
     ReceivablesController,
+    DashboardRevenueController,
   ],
   providers: [
     FinanceService,
@@ -28,6 +31,7 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
     DunningProposalService,
     DunningEnabledGuard,
     ReceivablesService,
+    DashboardRevenueService,
   ],
   exports: [FinanceService, AccountingExportModule],
 })

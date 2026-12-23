@@ -126,6 +126,30 @@
     }
   },
   "dashboard": {
+    "revenue": {
+      "title": "Umsatz diesen Monat (netto)",
+      "hintLabel": "Hinweis zum Umsatz",
+      "hint": "Ausgestellte Rechnungen aller Ihrer Standorte, Gutschriften abgezogen. Vergleich mit den gleichen Tagen des Vormonats.",
+      "previous": "Vormonat {{value}}",
+      "labor": "Arbeit",
+      "parts": "Teile",
+      "vehicles": "Fahrzeuge",
+      "other": "Sonstiges",
+      "period": "{{from}}–{{to}} · Vormonat {{previousFrom}}–{{previousTo}}",
+      "empty": "Noch kein Umsatz"
+    },
+    "receivables": {
+      "title": "Forderungen",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "empty": "Keine offenen Rechnungen",
+      "nonEur_one": "{{count}} Rechnung in Fremdwährung fehlt",
+      "nonEur_other": "{{count}} Rechnungen in Fremdwährung fehlen"
+    },
+    "sites": {
+      "title": "Werkstatt je Standort",
+      "period": "{{from}}–{{to}}"
+    },
     "title": "Dashboard",
     "description": "Ihre Übersicht aus Listen mit Filtern.",
     "addToDashboard": "Zum Dashboard hinzufügen",
