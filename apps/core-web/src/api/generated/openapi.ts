@@ -15207,7 +15207,7 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
-            /** @description Name (else e-mail) of the creator in this tenant. */
+            /** @description Display name of the creator in this tenant, never the e-mail. */
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;
@@ -15236,7 +15236,7 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
-            /** @description Name (else e-mail) of the creator in this tenant. */
+            /** @description Display name of the creator in this tenant, never the e-mail. */
             createdByName: string | null;
             /** @example ACP-RZL-AT-EUR-1 */
             profileCode: string | null;

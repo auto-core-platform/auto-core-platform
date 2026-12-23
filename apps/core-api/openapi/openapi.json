@@ -48655,7 +48655,7 @@
           "createdByName": {
             "type": "string",
             "nullable": true,
-            "description": "Name (else e-mail) of the creator in this tenant."
+            "description": "Display name of the creator in this tenant, never the e-mail."
           },
           "profileCode": {
             "type": "string",
@@ -48764,7 +48764,7 @@
           "createdByName": {
             "type": "string",
             "nullable": true,
-            "description": "Name (else e-mail) of the creator in this tenant."
+            "description": "Display name of the creator in this tenant, never the e-mail."
           },
           "profileCode": {
             "type": "string",

@@ -33,7 +33,7 @@ Out of scope: purchases/AP, incoming payments, refunds, cash/card registers, par
 2. Choose one legal entity and `dateFrom`/`dateTo`. Preview resolves authorized sites and returns counts, totals by document kind/rate/account, profile version and all blocking documents visible to the caller. It does not advance fiscal lock or mutate documents.
 3. If period is not closed, explain that Finance must close it through the existing separately confirmed lock-date flow. Export never advances the lock automatically.
 4. Generate after a valid preview. The server repeats authorization/preflight and rejects stale preview/profile hashes. Persist exact CSV bytes, profile, manifest and checksum in one immutable run. Then offer Download.
-5. Run history shows entity, period, user, document count, created time and checksum. Redownload uses the same bytes. Overlapping/repeated runs are labeled clearly; the UI states that importing both can duplicate bookings.
+5. Run history shows file name, period, document count, left-out count, created time and the creator's display name (never an e-mail or id), and searches by file name. The run detail adds profile, documents, signed gross sum, run ID and checksum. Redownload uses the same bytes. Overlapping/repeated runs are labeled clearly; the UI states that importing both can duplicate bookings.
 
 ## Database Impact
 

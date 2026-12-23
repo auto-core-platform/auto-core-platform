@@ -14,34 +14,42 @@ function manifestEntry(id: string, kind: string) {
 }
 
 describe('loadCreatorNames (AUT-2893)', () => {
-  it('returns name, else e-mail, only for members of the tenant', async () => {
+  const member = (
+    id: string,
+    firstName: string | null,
+    lastName: string | null,
+    employeeName?: string,
+  ) => ({
+    user: {
+      id,
+      firebaseUid: `uid-${id}`,
+      email: `${id}@example.com`,
+      firstName,
+      lastName,
+      employees: employeeName
+        ? [{ tenant_id: 'tenant-1', name: employeeName }]
+        : [],
+    },
+  });
+
+  it('prefers the employee name, then first and last name, and never an address', async () => {
     const findMany = finder([
-      {
-        user_id: 'u1',
-        user: { firstName: 'Ada', lastName: 'Admin', email: 'a@example.com' },
-      },
-      {
-        user_id: 'u2',
-        user: { firstName: null, lastName: null, email: 'b@example.com' },
-      },
+      member('u1', 'Ada', 'Admin', 'Ada Werkstatt'),
+      member('u2', 'Berta', 'Buch'),
+      member('u3', null, null),
     ]);
 
     const names = await loadCreatorNames(
       { tenantMember: { findMany } } as never,
       'tenant-1',
-      ['u1', 'u1', 'u2', 'gone', null].map((id) => ({
-        created_by_user_id: id,
-      })),
+      ['u1', 'u2', 'u3', null].map((id) => ({ created_by_user_id: id })),
     );
 
-    expect([...names]).toEqual([
-      ['u1', 'Ada Admin'],
-      ['u2', 'b@example.com'],
-    ]);
-    expect(findMany.mock.calls[0]?.[0].where).toEqual({
-      tenant_id: 'tenant-1',
-      user_id: { in: ['u1', 'u2', 'gone'] },
-    });
+    expect(names.get('u1')).toBe('Ada Werkstatt');
+    expect(names.get('u2')).toBe('Berta Buch');
+    expect(names.has('u3')).toBe(false);
+    expect([...names.values()].join()).not.toContain('@');
+    expect(findMany.mock.calls[0]?.[0].where.tenant_id).toBe('tenant-1');
   });
 
   it('does not query when no run has a creator', async () => {

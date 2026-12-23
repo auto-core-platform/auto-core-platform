@@ -1,31 +1,28 @@
-import { userDisplayName } from '../../bank-reconciliation/bank-user-display-name.js';
+import {
+  actorLabel,
+  resolveAuditActors,
+} from '../../audit/audit-actor.resolver.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { readSnapshotDocumentFacts } from './accounting-export-document-facts.js';
 import type { AccountingExportManifestDocument } from './accounting-export.types.js';
 
 /**
- * Name (else e-mail) of each run's creator, looked up through this tenant's
- * memberships only, so roles without the member list still see a person (AUT-2893).
+ * Display name of each run's creator as history views show it (AUT-2558):
+ * members of this tenant only, never the e-mail address (AUT-2893).
  */
 export async function loadCreatorNames(
   prisma: PrismaService,
   tenantId: string,
   runs: readonly { created_by_user_id: string | null }[],
 ): Promise<Map<string, string>> {
-  const userIds = [
-    ...new Set(runs.flatMap((run) => run.created_by_user_id ?? [])),
-  ];
-  if (userIds.length === 0) return new Map();
-  const members = await prisma.tenantMember.findMany({
-    where: { tenant_id: tenantId, user_id: { in: userIds } },
-    select: {
-      user_id: true,
-      user: { select: { firstName: true, lastName: true, email: true } },
-    },
-  });
-  return new Map(
-    members.map((member) => [member.user_id, userDisplayName(member.user)!]),
-  );
+  const userIds = runs.map((run) => run.created_by_user_id);
+  const actors = await resolveAuditActors(prisma, tenantId, userIds);
+  const names = new Map<string, string>();
+  for (const [userId, actor] of actors) {
+    const name = actorLabel(actor);
+    if (name) names.set(userId, name);
+  }
+  return names;
 }
 
 type Amounts = Map<string, string | null>;

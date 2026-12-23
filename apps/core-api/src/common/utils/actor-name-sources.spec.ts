@@ -2,6 +2,7 @@ import {
   actorLabel,
   resolveAuditActors,
 } from '../../audit/audit-actor.resolver.js';
+import { loadCreatorNames } from '../../finance/accounting-export/accounting-export-run-view.js';
 import { buildStockTransferHistory } from '../../stock-transfer/stock-transfer-history.mapper.js';
 import { listReceiptDocuments } from '../../purchase/purchase-receipt-document.helpers.js';
 import { resolveActorLabel } from './actor-label.js';
@@ -49,6 +50,17 @@ const SOURCES: Record<string, (user: StoredUser) => Promise<unknown>> = {
     };
     const actors = await resolveAuditActors(prisma as never, TENANT, ['uid-1']);
     return actorLabel(actors.get('uid-1'));
+  },
+  'accounting export history (Exportlauf-Verlauf)': async (user) => {
+    const prisma = {
+      tenantMember: {
+        findMany: () => Promise.resolve([{ user: storedUser(user) }]),
+      },
+    };
+    const names = await loadCreatorNames(prisma as never, TENANT, [
+      { created_by_user_id: 'u1' },
+    ]);
+    return names.get('u1');
   },
   'goods receipts (Wareneingang)': async (user) => {
     const prisma = {

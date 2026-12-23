@@ -296,7 +296,8 @@ export class AccountingExportSummaryDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Name (else e-mail) of the creator in this tenant.',
+    description:
+      'Display name of the creator in this tenant, never the e-mail.',
   })
   createdByName!: string | null;
 

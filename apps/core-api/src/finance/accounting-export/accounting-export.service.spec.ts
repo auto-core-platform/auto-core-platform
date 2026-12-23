@@ -323,8 +323,12 @@ describe('AccountingExportService.list (characterisation)', () => {
   beforeEach(() => {
     prisma.tenantMember.findMany.mockResolvedValue([
       {
-        user_id: 'user-1',
-        user: { firstName: 'Ada', lastName: 'Admin', email: 'a@example.com' },
+        user: {
+          id: 'user-1',
+          firstName: 'Ada',
+          lastName: 'Admin',
+          email: 'a@example.com',
+        },
       },
     ]);
     prisma.accountingExport.findMany.mockResolvedValue(runs);

@@ -1099,13 +1099,10 @@ describe('Accounting export (e2e)', () => {
       idempotencyKey: `aut2893-${randomUUID()}`,
       acknowledgeOverlap: true,
     }).expect(201);
-    const creator = await prisma.user.findUniqueOrThrow({
+    await prisma.user.update({
       where: { id: userId },
-      select: { firstName: true, lastName: true, email: true },
+      data: { firstName: 'Ada', lastName: 'Admin' },
     });
-    const creatorName =
-      [creator.firstName, creator.lastName].filter(Boolean).join(' ') ||
-      creator.email;
     const token = await seedAccountingMemberToken();
     const get = (path: string, bearer = token) =>
       request(app.getHttpServer())
@@ -1119,7 +1116,7 @@ describe('Accounting export (e2e)', () => {
       expect.objectContaining({
         id: generated.body.id,
         filename: generated.body.filename,
-        createdByName: creatorName,
+        createdByName: 'Ada Admin',
         profileCode: 'ACP-DATEV-DE-EUR-1',
       }),
     ]);
@@ -1130,7 +1127,7 @@ describe('Accounting export (e2e)', () => {
       select: { total_gross: true },
     });
     const gross = stored.total_gross.toFixed(2);
-    expect(detail.body.createdByName).toBe(creatorName);
+    expect(detail.body.createdByName).toBe('Ada Admin');
     expect(detail.body.documents).toEqual([
       expect.objectContaining({ id: invoice.id, grossTotal: gross }),
     ]);
