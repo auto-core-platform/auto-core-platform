@@ -5,7 +5,10 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
+import { privacyDeclarationKeys } from '@/api/customer-privacy-declarations'
 import { customerKeys, useUpdateCustomer } from '@/api/customers'
+import { estimateSignatureKeys } from '@/api/estimate-signature'
+import { workshopKeys } from '@/api/workshop'
 import { usePatchVehicleStock, vehicleStockKeys } from '@/api/vehicle-stock'
 import { useUpdateVehicle, vehicleKeys } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -230,6 +233,27 @@ describe('server-confirmed edits never patch the cache', () => {
       email: 'old@example.test',
       contact_email_ok: true,
     })
+  })
+
+  it.each([
+    { name: 'e-mail confirmation', data: { contact_email_ok: true } },
+    { name: 'e-mail address', data: { email: 'new@example.test' } },
+  ])('marks every view of the confirmation stale after a customer $name save (AUT-2834)', async ({ data }) => {
+    const client = seed(editCases[0]!)
+    const views = [
+      privacyDeclarationKeys.options('rec-1', 'le-1'),
+      workshopKeys.detail('wo-1'),
+      workshopKeys.search('muster'),
+      estimateSignatureKeys.options('v-1'),
+    ]
+    views.forEach((key) => client.setQueryData(key, {}))
+    const { result } = renderHook(() => useUpdateCustomer(), { wrapper: withClient(client) })
+
+    act(() => void result.current.mutateAsync({ id: 'rec-1', data }))
+    await settle()
+    await respond('/api/customers/rec-1', 200)
+
+    expect(views.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(views.map(() => true))
   })
 
   it.each([
