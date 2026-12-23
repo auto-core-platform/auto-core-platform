@@ -112,8 +112,6 @@ async function open(page: Page, language: 'de' | 'en', width: number) {
 
 const gross = (page: Page) => page.getByTestId('checkout-gross')
 const row = (page: Page) => page.getByTestId('checkout-shop-supplies')
-const shot = async (page: Page, name: string, testInfo: import('@playwright/test').TestInfo) =>
-  testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
 for (const c of [
   { lang: 'de' as const, width: 1280, label: 'Kleinmaterial 3 %' },
@@ -126,7 +124,7 @@ for (const c of [
 
     // Order: the footer of the closed checkout already includes the surcharge.
     await expect(gross(page)).toContainText(/257[,.]40/)
-    await shot(page, `aut-4048-order-footer-${c.lang}-${c.width}`, testInfo)
+    await testInfo.attach(`aut-4048-order-footer-${c.lang}-${c.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     // Checkout before the draft: own row, part of the totals.
     await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
@@ -135,7 +133,7 @@ for (const c of [
     await expect(gross(page)).toContainText(/257[,.]40/)
     await row(page).scrollIntoViewIfNeeded()
     expect(await pageOverflow(page)).toBe(0)
-    await shot(page, `aut-4048-checkout-before-draft-${c.lang}-${c.width}`, testInfo)
+    await testInfo.attach(`aut-4048-checkout-before-draft-${c.lang}-${c.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     // Draft: same row and totals, now from the draft.
     await page.getByRole('button', { name: copy.checkoutSummary.createDraft, exact: true }).click()
@@ -143,19 +141,19 @@ for (const c of [
     await expect(issue).toBeVisible()
     await expect(row(page)).toContainText(c.label)
     await expect(gross(page)).toContainText(/257[,.]40/)
-    await shot(page, `aut-4048-checkout-draft-${c.lang}-${c.width}`, testInfo)
+    await testInfo.attach(`aut-4048-checkout-draft-${c.lang}-${c.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     // Dialog.
     await issue.click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByTestId('issue-confirm-summary')).toContainText(/257[,.]40/)
-    await shot(page, `aut-4048-issue-dialog-${c.lang}-${c.width}`, testInfo)
+    await testInfo.attach(`aut-4048-issue-dialog-${c.lang}-${c.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     // Invoice: the issued amounts stay.
     await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(gross(page)).toContainText(/257[,.]40/)
-    await shot(page, `aut-4048-invoiced-${c.lang}-${c.width}`, testInfo)
+    await testInfo.attach(`aut-4048-invoiced-${c.lang}-${c.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     expect(errors()).toEqual([])
   })
 }
@@ -168,7 +166,7 @@ test('AUT-4048 DE 375px: without a surcharge there is no row and the totals stay
   await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
   await expect(gross(page)).toContainText('250,20')
   await expect(row(page)).toHaveCount(0)
-  await shot(page, 'aut-4048-no-surcharge-de-375', testInfo)
+  await testInfo.attach('aut-4048-no-surcharge-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   expect(errors()).toEqual([])
 })
 
@@ -179,7 +177,7 @@ test('AUT-4048 DE 375px: a failed preview is said next to the totals and can be 
 
   const error = page.getByTestId('checkout-shop-supplies-error')
   await expect(error).toContainText(deWorkshop.checkoutSummary.shopSuppliesError, { timeout: 20_000 })
-  await shot(page, 'aut-4048-preview-error-de-375', testInfo)
+  await testInfo.attach('aut-4048-preview-error-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
   answer = 'surcharge'
   await error.getByRole('button', { name: deWorkshop.checkoutSummary.shopSuppliesRetry }).click()
