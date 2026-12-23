@@ -238,9 +238,7 @@ function invoiceGroupedAmounts(invoice: RevenueInvoiceRow): GroupedAmounts[] {
   if (invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
     const primaryGroup =
       sortedItems(invoice.items)[0]?.revenue_group_id ?? null;
-    return [
-      { groupId: primaryGroup, amounts: marginDocumentAmounts(invoice) },
-    ];
+    return [{ groupId: primaryGroup, amounts: marginDocumentAmounts(invoice) }];
   }
   const billedByLineId = standardInvoiceBilledLines(invoice);
   return sortedItems(invoice.items).map((item) => ({
@@ -298,7 +296,11 @@ function applyDocument(
     addToMap(buckets.byGroup, line.groupId, line.amounts);
   }
   addToMap(buckets.bySource, source, amounts);
-  addToMap(buckets.byBearer, origin.cost_bearer ?? CostBearer.CUSTOMER, amounts);
+  addToMap(
+    buckets.byBearer,
+    origin.cost_bearer ?? CostBearer.CUSTOMER,
+    amounts,
+  );
   return { ...document, source, ...amounts };
 }
 

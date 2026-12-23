@@ -40,9 +40,11 @@ describe('Revenue report API (e2e, AUT-4415)', () => {
     const fixture = await bankFixture(prisma, tenant.tenantId);
     siteId = fixture.site.id;
     otherSiteId = (
-      await createTenantAwarePrisma(base, other.tenantId).site.findFirstOrThrow({
-        where: { tenant_id: other.tenantId },
-      })
+      await createTenantAwarePrisma(base, other.tenantId).site.findFirstOrThrow(
+        {
+          where: { tenant_id: other.tenantId },
+        },
+      )
     ).id;
 
     const invoice = async (number: string, gross: number, data = {}) => {
@@ -121,15 +123,17 @@ describe('Revenue report API (e2e, AUT-4415)', () => {
     admin = `Bearer ${createTestAuthToken(auth, tenant)}`;
     const memberBearer = async (role: 'ACCOUNTING' | 'SALES') => {
       await createMemberBearer(base, auth, tenant, role);
+      // createMemberBearer authenticates as the fixture admin (`sub`); re-sign for the member itself.
+      const uid = `e2e-${role.toLowerCase()}-${tenant.tenantId}`;
       const user = await base.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenant.tenantId}` },
+        where: { firebaseUid: uid },
       });
       await prisma.siteMembership.create({
         data: { tenant_id: tenant.tenantId, site_id: siteId, user_id: user.id },
       });
       return `Bearer ${createTestAuthToken(auth, tenant, {
-        sub: user.firebaseUid,
-        email: user.email,
+        sub: uid,
+        email: `${role.toLowerCase()}-${tenant.tenantId}@example.com`,
         role,
       })}`;
     };
@@ -152,9 +156,11 @@ describe('Revenue report API (e2e, AUT-4415)', () => {
       gross: '12168.00',
     });
     expect(body.credited.gross).toBe('-12.00');
-    expect(
-      body.by_source.map((row: { gross: string }) => row.gross),
-    ).toEqual(['120.00', '12000.00', '48.00']);
+    expect(body.by_source.map((row: { gross: string }) => row.gross)).toEqual([
+      '120.00',
+      '12000.00',
+      '48.00',
+    ]);
     expect(body.documents).toHaveLength(4);
     expect(body.documents).toContainEqual(
       expect.objectContaining({
