@@ -129,6 +129,14 @@ try {
   killListenersOnPort(Number(apiPort))
   killListenersOnPort(Number(webPort))
 
+  // Installs the Typst toolchain alongside the build: the job has a time limit. The seed's Jest
+  // global setup takes the same lock, so it waits for this run and repairs it if it failed.
+  spawn(
+    process.execPath,
+    ['--input-type=module', '-e', "import setup from './test/typst-global-setup.mjs'; await setup()"],
+    { cwd: apiRoot, stdio: 'inherit' },
+  )
+
   run('npm', ['run', 'build', '--workspace=core-api'], repoRoot)
 
   run('npm', ['exec', '--', 'prisma', 'migrate', 'deploy'], apiRoot, {
