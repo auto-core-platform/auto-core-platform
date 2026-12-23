@@ -26,6 +26,7 @@ const LAST_IMPORT = {
   duplicate_count: 1,
   skipped_zero_count: 0,
   rejected_future_count: 0,
+  skipped_pending_count: 1,
   warnings: [],
   total_entries: 5,
   booking_from: '2026-12-01',
@@ -93,6 +94,7 @@ describe('BankImportStatus (AUT-1326)', () => {
     const items = await within(dialog).findAllByTestId('bank-import-history-item')
     expect(items[0]).toHaveTextContent('01.12.2026 – 05.12.2026')
     expect(items[0]).toHaveTextContent('4 neu, 1 Duplikate')
+    expect(items[0]).toHaveTextContent('1 Vormerkung nicht übernommen')
     expect(mockFetchWithAuth).toHaveBeenCalledWith(
       expect.stringContaining(`receiving_iban=${IBAN}`),
       expect.anything(),

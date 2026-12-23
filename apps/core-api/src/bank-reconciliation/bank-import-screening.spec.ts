@@ -1,6 +1,7 @@
 import {
   latestAcceptedBookingDate,
   screenBankEntries,
+  statementBookingPeriod,
   toImportWarnings,
 } from './bank-import-screening.js';
 import type { ParsedCamt053Entry } from './camt053.parser.js';
@@ -76,6 +77,33 @@ describe('screenBankEntries (AUT-2544)', () => {
   it('uses the Vienna day around UTC midnight', () => {
     const lateUtc = new Date('2026-12-14T23:30:00.000Z');
     expect(latestAcceptedBookingDate(lateUtc)).toBe('2026-12-16');
+  });
+});
+
+describe('statementBookingPeriod (AUT-2927)', () => {
+  const statement = (periodTo: string | null, ...dates: string[]) => ({
+    statementId: null,
+    receivingIban: 'AT611904300234573201',
+    periodFrom: null,
+    periodTo,
+    entries: dates.map((bookingDate) => entry({ bookingDate })),
+    pendingCount: 0,
+  });
+  const days = (period: ReturnType<typeof statementBookingPeriod>) =>
+    period && [period.from, period.to].map((d) => d.toISOString().slice(0, 10));
+
+  it('ends at the last taken-over day, not at a rejected future booking', () => {
+    const period = statementBookingPeriod(
+      [statement('2026-12-23', '2026-12-10', '2026-12-14', '2026-12-23')],
+      NOW,
+    );
+    expect(days(period)).toEqual(['2026-12-10', '2026-12-14']);
+  });
+
+  it('is empty when every booking is in the future', () => {
+    expect(
+      statementBookingPeriod([statement(null, '2026-12-23')], NOW),
+    ).toBeNull();
   });
 });
 

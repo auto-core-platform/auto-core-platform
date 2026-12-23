@@ -11,6 +11,7 @@ export interface BankImportResult {
   skippedZeroCount: number
   rejectedFutureCount: number
   balanceDifference?: string | null
+  skippedPendingCount: number
   deduplicated: boolean
 }
 
@@ -39,14 +40,18 @@ function skippedParts(t: TFunction<'finance'>, result: BankImportResult): string
   if (result.rejectedFutureCount > 0) {
     skipped.push(t('bankReconciliation.uploadFutureRejected', { count: result.rejectedFutureCount }))
   }
+  if (result.skippedPendingCount > 0) {
+    skipped.push(t('bankReconciliation.uploadPendingSkipped', { count: result.skippedPendingCount }))
+  }
   return skipped
 }
 
 function importSummary(t: TFunction<'finance'>, result: BankImportResult): BankImportToast {
-  if (result.deduplicated) {
-    return { kind: 'info', message: t('bankReconciliation.uploadAlreadyImported') }
-  }
   const skipped = skippedParts(t, result)
+  if (result.deduplicated) {
+    const hint = t('bankReconciliation.uploadAlreadyImported')
+    return { kind: 'info', message: skipped.length > 0 ? `${hint} ${skipped.join(', ')}.` : hint }
+  }
   if (result.importedCount === 0) {
     const message =
       skipped.length > 0 ? `${skipped.join(', ')}.` : t('bankReconciliation.uploadNothingNew')

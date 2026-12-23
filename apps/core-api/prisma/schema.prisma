@@ -901,6 +901,8 @@ model BankStatementImport {
   skipped_zero_count    Int             @default(0)
   rejected_future_count Int             @default(0)
   warnings              Json            @default("[]")
+  /// AUT-2927 pending entries (PDNG) of the file, never imported.
+  skipped_pending_count Int             @default(0)
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date

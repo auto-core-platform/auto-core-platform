@@ -132,6 +132,11 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
                     })}
                   </p>
                 ) : null}
+                {item.skipped_pending_count > 0 ? (
+                  <p className="text-muted-foreground">
+                    {t('bankReconciliation.imports.pending', { count: item.skipped_pending_count })}
+                  </p>
+                ) : null}
                 {item.warnings.map((warning) => (
                   <p key={`${warning.entry}-${warning.bankRef}`} className="text-xs text-warning">
                     {t('bankReconciliation.imports.warningFuture', {
