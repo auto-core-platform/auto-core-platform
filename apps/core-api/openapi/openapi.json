@@ -4322,6 +4322,28 @@
         ]
       }
     },
+    "/api/me/site-setup": {
+      "get": {
+        "operationId": "MeSiteController_getSiteSetup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeSiteSetupDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Setup state and contact for a member without a site (AUT-3224)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/me/active-site": {
       "patch": {
         "description": "Validates tenant, site activity, active TenantMember and active SiteMembership before switching. Emits site:context_updated on user_{firebaseUid}.",
@@ -40087,6 +40109,31 @@
           "code",
           "name",
           "legalEntityId"
+        ]
+      },
+      "MeSiteSetupDto": {
+        "type": "object",
+        "properties": {
+          "hasSite": {
+            "type": "boolean",
+            "description": "The tenant has at least one active site."
+          },
+          "hasLegalEntity": {
+            "type": "boolean",
+            "description": "The tenant has at least one active legal entity."
+          },
+          "contacts": {
+            "description": "Names of the tenant owners, else admins (at most two).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "hasSite",
+          "hasLegalEntity",
+          "contacts"
         ]
       },
       "SetActiveSiteDto": {
