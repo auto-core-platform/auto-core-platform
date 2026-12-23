@@ -2718,7 +2718,7 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
-      "snapshotReplacementHint": "Applying replaces the current items.",
+      "snapshotReplacementHint": "Many items drop out or the source system changes. Applying replaces the current items.",
       "snapshotReplacementAccept": "I confirm the replacement",
       "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",

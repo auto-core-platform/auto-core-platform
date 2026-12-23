@@ -5,6 +5,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { planTechnicalRetry } from './import-technical-retry.js';
 import type { OpenItemSnapshotComparison } from './import.types.js';
 import { loadCurrentSnapshotDays } from './legacy-open-item-import.dry-run.js';
 import type {
@@ -144,7 +145,8 @@ async function loadCurrentItems(
 
 /**
  * Compares the job's planned rows with the current snapshot of the legal entity the file belongs to.
- * Null when the job plans no item.
+ * Null when the job plans no item. Rows that failed technically count as part of the file: a
+ * re-apply retries them, but restores their action only after this check.
  */
 export async function loadOpenItemComparison(
   prisma: PrismaService,
@@ -155,13 +157,23 @@ export async function loadOpenItemComparison(
     where: {
       tenant_id: tenantId,
       import_job_id: job.id,
-      action: ImportRowAction.CREATE,
+      action: { in: [ImportRowAction.CREATE, ImportRowAction.ERROR] },
     },
-    select: { normalized_json: true },
+    select: {
+      row_no: true,
+      action: true,
+      entity_id: true,
+      errors_json: true,
+      normalized_json: true,
+    },
   });
-  const items = rows.map(
-    (row) => row.normalized_json as unknown as NormalizedOpenItemRow,
-  );
+  const failed = rows.filter((row) => row.action === ImportRowAction.ERROR);
+  const retried = new Set(planTechnicalRetry(failed).rowNos);
+  const items = rows
+    .filter(
+      (row) => row.action !== ImportRowAction.ERROR || retried.has(row.row_no),
+    )
+    .map((row) => row.normalized_json as unknown as NormalizedOpenItemRow);
   const legalEntityId = items[0]?.legal_entity_id;
   if (!legalEntityId) {
     return null;

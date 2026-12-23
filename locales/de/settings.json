@@ -2718,7 +2718,7 @@
       "olderSnapshotHint": "Die Datei ist älter als der aktuelle Stand. Das Anwenden ersetzt ihn.",
       "olderSnapshotAccept": "Ich bestätige das Ersetzen des neueren Stands",
       "olderSnapshotReason": "Bitte das Ersetzen bestätigen",
-      "snapshotReplacementHint": "Das Anwenden ersetzt den aktuellen Bestand.",
+      "snapshotReplacementHint": "Viele Posten fallen weg oder das Quellsystem wechselt. Das Anwenden ersetzt den Bestand.",
       "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
       "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",

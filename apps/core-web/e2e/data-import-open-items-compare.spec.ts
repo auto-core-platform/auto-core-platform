@@ -191,8 +191,10 @@ test.describe('AUT-2969 open items replacement', () => {
         ...ONE_ROW,
         current_sources: ['quelle-a'],
         incoming_count: 40,
-        removed: 30,
-        large_drop: false,
+        removed: 63,
+        added: 40,
+        changed: 0,
+        large_drop: true,
         source_changed: true,
       },
     })

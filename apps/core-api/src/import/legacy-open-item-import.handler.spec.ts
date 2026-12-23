@@ -1,4 +1,5 @@
 import { ImportRowAction, Prisma } from '@prisma/client';
+import { ImportWorkerOrchestration } from './import-worker-orchestration.js';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 
 function build(
@@ -19,7 +20,8 @@ function build(
   const prisma = {
     importJobRow: {
       findFirst: rowFind,
-      findMany: jest.fn(({ where }: { where: { action: ImportRowAction } }) =>
+      // The error-row check asks for one action, the comparison for a set of them.
+      findMany: jest.fn(({ where }: { where: { action: unknown } }) =>
         Promise.resolve(
           where.action === ImportRowAction.ERROR
             ? errorRows
@@ -226,6 +228,54 @@ describe('LegacyOpenItemImportHandler snapshot replacement', () => {
     ).rejects.toMatchObject({
       response: { code: 'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION' },
     });
+  });
+
+  it('counts a technically failed row as part of the file', async () => {
+    const half = ['A', 'B'].map((id) => currentDocument(id));
+    const failed = {
+      ...incomingRow('A'),
+      ...technicalError(1),
+      action: ImportRowAction.ERROR,
+    };
+    const { handler } = build(NEWER_FILE, [], [technicalError(1)], {
+      rows: [failed],
+      documents: half,
+    });
+    // Without the failed row both current items would drop out.
+    await expect(
+      handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} }),
+    ).resolves.toEqual({ vendor: null });
+  });
+
+  it('compares once for a multi-batch apply, not again in the worker batches', async () => {
+    const { handler, prisma } = build(NEWER_FILE, [], [], {
+      rows,
+      documents: [currentDocument('A')],
+    });
+    await handler.prepareApply({ tenantId: 't1', job, effectiveOptions: {} });
+    const jobStore = {
+      findJob: jest.fn().mockResolvedValue({
+        ...job,
+        entity_type: 'LEGACY_OPEN_ITEM',
+        options_json: { worker: { phase: 'apply', lease_token: 'lease' } },
+        totals_json: { ...totals },
+      }),
+      findApplyRowsAfterApplySeq: jest.fn().mockResolvedValue([]),
+      maxApplySeq: jest.fn().mockResolvedValue(120),
+      countApplyRows: jest.fn().mockResolvedValue(120),
+    };
+    const orchestration = new ImportWorkerOrchestration({
+      jobStore,
+      handlers: { LEGACY_OPEN_ITEM: handler },
+    } as never);
+    // Rows dropped since the check would refuse the job if a batch compared again.
+    prisma.legacyDocument.findMany.mockResolvedValue(dropping);
+    for (let batch = 0; batch < 3; batch += 1) {
+      await expect(
+        orchestration.loadBackgroundApplyContext('t1', 'job-1'),
+      ).resolves.not.toBeNull();
+    }
+    expect(prisma.legacyDocument.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('stores the comparison in the dry-run totals', async () => {

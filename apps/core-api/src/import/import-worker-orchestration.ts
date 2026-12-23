@@ -682,6 +682,7 @@ export class ImportWorkerOrchestration {
       rows,
       applyOptions: effectiveOptions,
       effectiveOptions,
+      inWorker: true,
     });
     const jobForApply = {
       ...job,

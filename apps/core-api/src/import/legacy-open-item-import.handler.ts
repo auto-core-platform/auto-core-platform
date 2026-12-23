@@ -86,19 +86,23 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     return withComparison;
   }
 
-  /** Refuses error rows, then every replacement the apply request has not confirmed. */
+  /**
+   * Refuses error rows, then every replacement the apply request has not confirmed. The comparison
+   * with the current items reads both sides whole, so it runs once before the lock, not per batch.
+   */
   async prepareApply(input?: {
     tenantId: string;
     job: ImportApplyJob;
     effectiveOptions: ImportJobOptions;
+    inWorker?: boolean;
   }): Promise<ImportApplyPreparation> {
     if (input) {
-      const { tenantId, job, effectiveOptions } = input;
+      const { tenantId, job, effectiveOptions, inWorker } = input;
       await this.assertNoErrorRows(tenantId, job.id);
       if (effectiveOptions.accept_older_snapshot !== true) {
         await this.assertNotOlderThanCurrent(tenantId, job.id);
       }
-      if (effectiveOptions.accept_snapshot_replacement !== true) {
+      if (!inWorker && effectiveOptions.accept_snapshot_replacement !== true) {
         await this.assertReplacementConfirmed(tenantId, job);
       }
     }
