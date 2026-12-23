@@ -155,7 +155,7 @@ export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric:
       }),
       value(line.sums),
     ]),
-    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, sold: 0 })), value(matrix.grand)],
+    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, productive: 0, sold: 0 })), value(matrix.grand)],
   ])
 }
 

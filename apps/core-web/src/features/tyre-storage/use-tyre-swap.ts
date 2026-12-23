@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
-import { useCreateTyreSet, useTyreSetAction, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
+import { useSwapTyreSets, useTyreSetsByVehicle, type TyreSet } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatOdometer } from './odometer-input'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
-  buildCheckInBody,
-  buildCheckOutBody,
-  buildCreateBody,
+  buildSwapBody,
   isSwapValid,
   NEW_SET,
   oppositeSeason,
@@ -64,9 +62,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const racks = (useLocations().data ?? []).filter((loc) => loc.type === 'customer_storage')
   const [draft, setDraft] = useState(() => initialDraft(order))
   const [labelEdited, setLabelEdited] = useState(false)
-  const [checkedOut, setCheckedOut] = useState(false)
-  const action = useTyreSetAction()
-  const create = useCreateTyreSet()
+  const swap = useSwapTyreSets()
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
   usePrefill(sets, draft, patch)
@@ -77,21 +73,13 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   }, [labelEdited, suggested, draft.label])
 
   const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
-  const pending = action.isPending || create.isPending
+  const pending = swap.isPending
 
-  /** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
+  /** One request: both steps or neither. A failed one keeps the inputs for the retry. */
   const submit = async () => {
     if (pending || !isSwapValid(draft)) return
     try {
-      if (!checkedOut) {
-        await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx) })
-        setCheckedOut(true)
-      }
-      if (draft.incomingId === NEW_SET) {
-        await create.mutateAsync({ body: buildCreateBody(draft, ctx), idempotencyKey: idempotencyKey.current })
-      } else {
-        await action.mutateAsync({ id: draft.incomingId, action: 'check-in', body: buildCheckInBody(draft, ctx) })
-      }
+      await swap.mutateAsync({ body: buildSwapBody(draft, ctx), idempotencyKey: idempotencyKey.current })
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.swap.success'))
       onClose()
@@ -101,7 +89,7 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   }
 
   return {
-    draft, patch, sets, racks, pending, checkedOut, submit,
+    draft, patch, sets, racks, pending, unconfirmed: swap.isError, submit,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }
