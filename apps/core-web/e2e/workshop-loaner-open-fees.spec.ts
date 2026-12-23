@@ -46,6 +46,7 @@ type Options = {
   fees?: Array<{ booking: unknown; amountCents: number; costBearer: string }>
   feesStatus?: number
   bookings?: unknown[]
+  orders?: unknown[]
 }
 
 async function openLoanerPage(page: Page, options: Options = {}) {
@@ -61,7 +62,7 @@ async function openLoanerPage(page: Page, options: Options = {}) {
   await get('/api/workshop/loaner-vehicles/loaner-1/damages', { data: [] })
   await get('/api/workshop/loaner-bookings/overdue', { data: [] })
   await get('/api/workshop/loaner-bookings/not-picked-up', { data: [] })
-  await get('/api/workshop/orders', createMockListResponse([order]))
+  await get('/api/workshop/orders', createMockListResponse(options.orders ?? [order]))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-fees'), (route) =>
     route.fulfill(options.feesStatus ? json({ message: 'x' }, options.feesStatus) : json({ data: state.fees })),
   )
@@ -195,6 +196,7 @@ test.describe('Loaner cost that is on no order (AUT-3985)', () => {
     const ownInvoice = dialog.getByLabel('Eigene Rechnung anlegen')
     await ownInvoice.check()
     await ownInvoice.scrollIntoViewIfNeeded()
+    await expect(dialog.getByText('Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.')).toHaveCount(0)
     await shot(page, testInfo, 'loaner-return-no-order-options-de-375')
 
     await dialog.getByRole('button', { name: 'Rückgabe speichern' }).click()
@@ -202,6 +204,33 @@ test.describe('Loaner cost that is on no order (AUT-3985)', () => {
     expect(state.sent.map((entry) => entry.url)).toEqual(['return', 'invoice'])
     expect(errors).toEqual([])
     await shot(page, testInfo, 'loaner-return-own-invoice-de-375')
+  })
+
+  test('WHEN a completed order is chosen at the return THEN the cost goes there', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 800 })
+    const completed = createMockWorkshopOrder({ id: 'order-2', order_number: 'WO-7002', status: 'COMPLETED' })
+    const state = await openLoanerPage(page, { bookings: [handedOver], orders: [completed] })
+    const orderRequest = page.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/api/workshop/orders'))
+
+    await page.getByRole('button', { name: 'Rückgabe', exact: true }).first().click()
+    const dialog = page.getByRole('dialog')
+    const query = new URL((await orderRequest).url()).searchParams
+    expect(query.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED')
+    await dialog.getByLabel('Kilometerstand').fill('15100')
+    await dialog.getByRole('radio', { name: '¼' }).click()
+    const noOrderHint = dialog.getByText('Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.')
+    await expect(noOrderHint).toBeVisible()
+    await dialog.getByLabel('Auftrag verknüpfen').click()
+    await page.getByRole('option', { name: 'WO-7002' }).click()
+    await expect(noOrderHint).toHaveCount(0)
+    await dialog.getByLabel('Auftrag verknüpfen').scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'loaner-return-completed-order-chosen-de-375')
+
+    await dialog.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expectToast(page, 'Rückgabe protokolliert')
+    expect(state.sent).toEqual([{ url: 'return', body: expect.objectContaining({ workshopOrderId: 'order-2' }) }])
+    expect(errors).toEqual([])
   })
 
   test('WHEN a car is out THEN an order can be linked afterwards', async ({ page }, testInfo) => {

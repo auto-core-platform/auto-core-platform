@@ -34,6 +34,7 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
           preview={preview}
           fuelIn={form.fuel}
           form={form.costForm}
+          billing={form.billing}
           amountError={form.serverAmountError ?? undefined}
           onChange={form.setCostForm}
         />

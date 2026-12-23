@@ -6,15 +6,19 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
+  canInvoiceSeparately,
   loanerCostNeedsReason,
   type LoanerCostBearer,
   type LoanerReturnCostForm,
 } from './loaner-return-cost'
+import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 
 type Props = {
   preview: LoanerReturnCostPreview
   fuelIn: string
   form: LoanerReturnCostForm
+  /** An order or an own invoice chosen below sends the cost there instead. */
+  billing: LoanerReturnBilling
   /** Ready-made server rejection of the amount, shown at the field. */
   amountError?: string
   onChange: (form: LoanerReturnCostForm) => void
@@ -56,7 +60,16 @@ function BearerField({
   )
 }
 
-export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, onChange }: Props) {
+/** Says so when the cost would stay open: no billable order and nothing chosen instead. */
+function CostDestinationHint({ preview, form, billing }: Pick<Props, 'preview' | 'form' | 'billing'>) {
+  const { t } = useTranslation('workshop')
+  if (billing.orderId || (billing.ownInvoice && canInvoiceSeparately(form, billing.orderId))) return null
+  if (!preview.workshopOrderId) return <p className='text-xs text-muted-foreground'>{t('loaner.cost.noOrder')}</p>
+  if (!preview.orderInvoiced) return null
+  return <p className='text-xs text-destructive'>{t('loaner.cost.orderInvoiced')}</p>
+}
+
+export function LoanerReturnCostSection({ preview, fuelIn, form, billing, amountError, onChange }: Props) {
   const { t } = useTranslation('workshop')
   const fuelInValue = Number(fuelIn)
   const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
@@ -129,11 +142,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, amountError, on
           />
         </div>
       ) : null}
-      {!preview.workshopOrderId ? (
-        <p className='text-xs text-muted-foreground'>{t('loaner.cost.noOrder')}</p>
-      ) : preview.orderInvoiced ? (
-        <p className='text-xs text-destructive'>{t('loaner.cost.orderInvoiced')}</p>
-      ) : null}
+      <CostDestinationHint preview={preview} form={form} billing={billing} />
     </section>
   )
 }
