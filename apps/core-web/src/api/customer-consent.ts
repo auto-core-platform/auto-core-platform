@@ -51,6 +51,8 @@ export const consentKeys = {
     ['customer-consent', 'history', customerId] as const,
   history: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
+  texts: (customerId: string, controllerLegalEntityId?: string | null) =>
+    ['customer-consent', 'texts', customerId, controllerLegalEntityId ?? null] as const,
 }
 
 function buildConsentUrl(
@@ -111,7 +113,7 @@ function useInvalidateConsent(customerId: string) {
 /** Wording and version of the published privacy declaration template; read when the grant dialog opens (AUT-2832). */
 export function useCustomerConsentTexts(customerId: string, controllerLegalEntityId: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: [...consentKeys.all, 'texts', customerId, controllerLegalEntityId ?? null],
+    queryKey: consentKeys.texts(customerId, controllerLegalEntityId),
     queryFn: () =>
       fetchJsonWithAuth<ConsentTexts>(
         `/api/customers/${customerId}/consent-texts${
