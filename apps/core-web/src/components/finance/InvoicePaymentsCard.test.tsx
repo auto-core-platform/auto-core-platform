@@ -23,7 +23,7 @@ vi.mock('@/api/useCreditMovements', () => ({
   useCreditOffsetCandidates: () => ({ data: [], isLoading: false, isError: false }),
 }))
 vi.mock('@/api/useTransferPayments', () => ({
-  useRecordTransferPayment: () => ({ mutate: recordMutate, isPending: false }),
+  useRecordTransferPayment: () => ({ mutateAsync: recordMutate, isPending: false }),
   useReverseTransferPayment: () => ({ mutate: reverseMutate, isPending: false }),
   useReverseExternalSettlement: () => ({ mutate: reverseExternalMutate, isPending: false }),
 }))
@@ -105,10 +105,7 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
 
     fireEvent.click(submit)
-    expect(recordMutate).toHaveBeenCalledWith(
-      { bookingDate: todayInputValue(), amount: '60.00', reference: 'Überweisung' },
-      expect.anything(),
-    )
+    expect(recordMutate).toHaveBeenCalledWith({ bookingDate: todayInputValue(), amount: '60.00', reference: 'Überweisung' })
   })
 
   it('blocks an amount above the open rest', () => {

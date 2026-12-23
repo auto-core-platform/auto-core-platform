@@ -409,7 +409,9 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       await expect(dialog.getByTestId('disabled-reason')).toHaveText('Referenz eintragen')
       await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
-      await dialog.getByRole('button', { name: 'Erfassen' }).click()
+      // AUT-4218: a double click sends one request (`posts` is counted below) and the dialog closes.
+      await dialog.getByRole('button', { name: 'Erfassen' }).dblclick()
+      await expect(dialog).toBeHidden()
 
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toHaveCount(1)
