@@ -115,6 +115,37 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('orders equally good matches by due date, then invoice number (AUT-2917)', async () => {
+    const amount = 3486.72;
+    const due = async (number: string, daysEarlier: number, id: string) => {
+      const invoice = await fixture.invoice(number, amount, id);
+      await prisma.invoice.update({
+        where: { ...fixture.ownership, id: invoice.id },
+        data: {
+          due_date: new Date(fixture.date.getTime() - daysEarlier * 86_400_000),
+        },
+      });
+      return invoice.id;
+    };
+    // The ids run against the expected order, so sorting by id would fail.
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()]
+      .sort()
+      .reverse();
+    const oldest = await due('RE-TIE-0030', 20, first);
+    const lowerNumber = await due('RE-TIE-0012', 10, second);
+    const higherNumber = await due('RE-TIE-0021', 10, third);
+    const transfer = await fixture.transfer('Danke', amount);
+
+    const response = await listSuggestions(transfer.id).expect(200);
+
+    expect(candidateIds(response.body)).toEqual([
+      oldest,
+      lowerNumber,
+      higherNumber,
+    ]);
+    expect(response.body.data[0]).not.toHaveProperty('dueDate');
+  });
+
   it('uses the transfer remainder for exact matches and confirm audit evidence', async () => {
     const first = await fixture.invoice('RE-REMAINDER-FIRST', 41);
     const exact = await fixture.invoice('RE-REMAINDER-EXACT', 79);
