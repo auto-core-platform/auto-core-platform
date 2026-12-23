@@ -319,6 +319,9 @@
     "review": {
       "title": "Automatisch beendete Schichten ({{count}})",
       "open": "Prüfen",
+      "confirm": "Stimmt so",
+      "confirmed": "Schicht bestätigt",
+      "confirmFailed": "Bestätigen fehlgeschlagen",
       "none": "Keine automatisch beendeten Schichten zu prüfen."
     },
     "team": {

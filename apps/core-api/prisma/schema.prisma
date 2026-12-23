@@ -5359,6 +5359,10 @@ model AttendanceEvent {
   corrections       AttendanceEvent[] @relation("AttendanceCorrection")
   voids_original    Boolean           @default(false)
 
+  // AUT-3012: the office confirmed a flagged shift as right; the punch itself (type, time, source, note) stays unchanged.
+  review_confirmed_at         DateTime?
+  review_confirmed_by_user_id String?
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, occurred_at])
