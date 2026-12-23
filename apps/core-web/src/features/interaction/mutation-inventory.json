@@ -350,6 +350,12 @@
       "serverConfirmedReason": "Consent events are an append-only legal record with server-assigned sequence and revision; the effective status is computed by the server."
     },
     {
+      "operationId": "customer.consent.record-grants",
+      "owningHook": "useRecordConsentGrants",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
+    },
+    {
       "operationId": "vehicle.party.add",
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",

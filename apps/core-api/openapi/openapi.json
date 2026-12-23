@@ -4540,6 +4540,84 @@
         ]
       }
     },
+    "/api/customers/{id}/consent-texts": {
+      "get": {
+        "operationId": "CustomerConsentController_getConsentTexts",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentTextsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/customers/{id}/consent-grants": {
+      "post": {
+        "operationId": "CustomerConsentController_recordGrants",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordConsentGrantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordConsentGrantsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
     "/api/public/consent-unsubscribe/{token}": {
       "post": {
         "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
@@ -41138,6 +41216,142 @@
           "occurred_at",
           "source",
           "revision"
+        ]
+      },
+      "ConsentTextDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "ConsentTextsResponseDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null when no privacy declaration is published."
+          },
+          "textVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentTextDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "textVersion",
+          "texts"
+        ]
+      },
+      "ConsentGrantPairDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "channel"
+        ]
+      },
+      "RecordConsentGrantsDto": {
+        "type": "object",
+        "properties": {
+          "controller_legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "number"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "template_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentGrantPairDto"
+            }
+          }
+        },
+        "required": [
+          "expected_revision",
+          "idempotency_key",
+          "template_version_id",
+          "grants"
+        ]
+      },
+      "RecordConsentGrantsResponseDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "recorded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "revision",
+          "recorded"
         ]
       },
       "PushPlatform": {
