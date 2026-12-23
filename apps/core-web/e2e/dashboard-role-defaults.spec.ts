@@ -248,7 +248,7 @@ async function attachWholeGrid(page: Page, testInfo: TestInfo, name: string) {
   await page.setViewportSize({ width, height: Math.ceil(gridHeight) + 320 })
   await grid.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   for (const card of [grid.locator('> *').first(), grid.locator('> *').last()]) await expect(card).toBeInViewport({ ratio: 1 })
-  await attach(page, testInfo, name)
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
 test.describe('AUT-1260: role default widgets on the dashboard', () => {
