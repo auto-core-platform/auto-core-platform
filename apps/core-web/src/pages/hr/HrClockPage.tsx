@@ -34,6 +34,8 @@ import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
+import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
+import { PendingAttendanceRequests } from '@/components/hr/PendingAttendanceRequests'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
@@ -471,6 +473,7 @@ function ManagerAttendanceView({ dayNotice, ...props }: ManagerAttendanceViewPro
   const dayView = dayNotice ?? (hasDayView ? <ManagerAttendanceSection {...props} /> : null)
   return (
     <div className='space-y-4'>
+      <PendingAttendanceRequests timezone={props.timezone} />
       <AttendanceViewSwitch view={view} onChange={setView} t={props.t} />
       {view === 'month' ? (
         <MonthAttendanceSection today={props.today} timezone={props.timezone} employeeNames={activeStaff} onOpenDay={openDay} />
@@ -815,7 +818,12 @@ function ClockPageContent({
 
   return (
     <>
-      {hasOwnClock && !isManager ? <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !isManager ? (
+        <>
+          <TodayTimelineSection events={todayEvents} summary={todaySummary} timezone={timezone} t={t} />
+          <MyAttendanceRequests timezone={timezone} />
+        </>
+      ) : null}
 
       {isManager ? (
         <ManagerAttendanceView

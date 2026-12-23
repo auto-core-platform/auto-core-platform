@@ -11,6 +11,10 @@ import type { Connect, Plugin } from 'vite'
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // AUT-3022: correction requests load with the time clock (punch sheet, queue head, /hr/clock).
+  '/api/hr/attendance-requests': [],
+  '/api/hr/me/attendance': [],
+  '/api/hr/me/attendance-requests': [],
   '/api/me/sites': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],

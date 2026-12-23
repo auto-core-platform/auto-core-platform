@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
 import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { getPunchErrorMessage } from '@/components/hr/punch-error'
@@ -22,7 +23,7 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" aria-describedby={undefined}>
+      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto" aria-describedby={undefined}>
         {/* Centered on a phone: as much room on the left as the close button takes on the right. */}
         <SheetHeader className="max-sm:pl-10">
           <SheetTitle>{t('phoneNav.punchTitle')}</SheetTitle>
@@ -44,6 +45,11 @@ export function PhonePunchSheet({ open, onOpenChange }: PhonePunchSheetProps) {
             </p>
           )}
         </div>
+        {clock ? (
+          <div className="mt-4">
+            <MyAttendanceRequests timezone={clock.timezone} />
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   )

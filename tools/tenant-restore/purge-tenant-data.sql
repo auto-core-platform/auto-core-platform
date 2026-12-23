@@ -110,6 +110,7 @@ VALUES
   ('vehicle_make_aliases'),
   ('vendor_bank_confirmations'),
   ('voice_note_rate_limits'),
+  ('attendance_correction_requests'),
   ('bank_transactions'),
   ('bays'),
   ('cost_bearer_payers'),
@@ -291,6 +292,9 @@ VALUES
   ('agent_action_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('agent_policy_rules', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('agent_proposals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'attendance_events', 'tenant_id,event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('attendance_correction_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'attendance_events', 'tenant_id,corrects_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('attendance_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1457,6 +1461,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bays"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_transactions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."attendance_correction_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_note_rate_limits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

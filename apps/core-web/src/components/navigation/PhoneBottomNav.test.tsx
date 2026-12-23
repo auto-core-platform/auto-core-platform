@@ -10,6 +10,14 @@ import { MechanicPhoneNav } from './MechanicPhoneNav'
 registerGermanUiForTests()
 
 const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' | 'ADMIN' | 'DEMO' | 'ACCOUNTING' | null }))
+vi.mock('@/api/hr-attendance-requests', () => ({
+  useMyAttendanceRequests: () => ({ data: [] }),
+  usePendingAttendanceRequests: () => ({ data: [] }),
+  useMyAttendanceEntries: () => ({ data: [] }),
+  useCreateAttendanceRequest: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideAttendanceRequest: () => ({ mutateAsync: vi.fn() }),
+}))
+
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(accessMock.role) }

@@ -121,6 +121,20 @@
       "serverConfirmedReason": "Approval is version-checked and commits stock at the source. Availability and the resulting status are decided by the server."
     },
     {
+      "operationId": "attendance-request.create",
+      "owningHook": "useCreateAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides whether the entry is the own one and whether a request for it is already open, so the request is shown only after it is accepted."
+    },
+    {
+      "operationId": "attendance-request.decide",
+      "owningHook": "useDecideAttendanceRequest",
+      "sourceFile": "api/hr-attendance-requests.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving books working time after a sequence check on the server, which may refuse it. Nothing is shown as booked before that."
+    },
+    {
       "operationId": "stock-transfer.reject",
       "owningHook": "useRejectStockTransfer",
       "sourceFile": "api/stock-transfers.ts",

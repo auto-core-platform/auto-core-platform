@@ -29,6 +29,7 @@ describe('EmployeeLifecycleService', () => {
     laborEntry: {
       count: jest.fn(),
     },
+    attendanceCorrectionRequest: { count: jest.fn().mockResolvedValue(0) },
     attendanceEvent: {
       count: jest.fn(),
       findFirst: jest.fn(),

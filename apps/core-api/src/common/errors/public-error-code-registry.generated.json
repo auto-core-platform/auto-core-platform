@@ -150,6 +150,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_REQUEST_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_REQUEST_PENDING": {
+      "public": true,
+      "params": []
+    },
     "ATTENDANCE_SEQUENCE_INVALID": {
       "public": true,
       "params": [

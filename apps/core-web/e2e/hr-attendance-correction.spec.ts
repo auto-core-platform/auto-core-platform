@@ -555,3 +555,49 @@ for (const viewport of [
     }
   })
 }
+
+/** AUT-3022: the admin books a mechanic's request from the review list (the request itself: mechanic-queue.spec.ts). */
+test.describe('Correction requests at 375px (AUT-3022)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  const yesterday = () => isoOffset(-1)
+  const forgottenBreak = () => ({
+    id: '22222222-2222-4222-8222-222222222222',
+    employeeId: EMPLOYEE_ID,
+    employeeName: 'Max Muster',
+    eventId: null,
+    type: 'PAUSE',
+    previousOccurredAt: null,
+    occurredAt: atVienna(yesterday(), '12:00'),
+    endsAt: atVienna(yesterday(), '12:30'),
+    reason: 'Pause vergessen',
+    status: 'PENDING',
+    decisionNote: null,
+    createdAt: atVienna(yesterday(), '16:00'),
+  })
+
+  test('WHEN the admin takes over an open request THEN it is booked with one click and leaves the review list', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const pending = [forgottenBreak()]
+    let approved = false
+    await mockHr(page, [])
+    await page.route(/\/api\/hr\/attendance-requests$/, (route) => route.fulfill(json(pending)))
+    await page.route(/\/api\/hr\/attendance-requests\/[^/]+\/approve$/, (route) => {
+      approved = true
+      return route.fulfill(json({ ...pending.pop(), status: 'APPROVED' }))
+    })
+    await openClock(page)
+
+    const review = page.getByTestId('attendance-request-review')
+    await expect(review).toContainText('Max Muster')
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'attendance-request-review-de-375')
+    await review.getByRole('button', { name: 'Übernehmen' }).click()
+
+    await expect(page.getByText('Korrektur übernommen')).toBeVisible()
+    await expect(review).toHaveCount(0)
+    expect(approved).toBe(true)
+    await attach(page, testInfo, 'attendance-request-approved-de-375')
+    expect(problems).toEqual([])
+  })
+})
