@@ -22,7 +22,7 @@ function bills(): MockReadinessDocument[] {
 }
 
 /** Five bills of two suppliers; a successful PUT frees every bill of that supplier, like the API. */
-async function open(page: Page, { saveStatus = 200, documents = bills() } = {}) {
+async function open(page: Page, { saveStatus = 200, saveError = {}, documents = bills() } = {}) {
   const saved: Array<{ url: string; body: unknown }> = [];
   const summary = {
     get reasons() {
@@ -36,7 +36,7 @@ async function open(page: Page, { saveStatus = 200, documents = bills() } = {}) 
     if (request.method() !== 'PUT') return route.fulfill({ status: 404, body: '' });
     saved.push({ url: request.url(), body: request.postDataJSON() });
     if (saveStatus !== 200) {
-      return route.fulfill({ status: saveStatus, contentType: 'application/json', body: JSON.stringify({ statusCode: saveStatus, message: 'x' }) });
+      return route.fulfill({ status: saveStatus, contentType: 'application/json', body: JSON.stringify({ statusCode: saveStatus, message: 'x', ...saveError }) });
     }
     const vendorId = request.url().split('/').pop();
     for (const doc of documents) if (doc.vendorId === vendorId) doc.status = 'EXPORTABLE';
@@ -83,15 +83,30 @@ test.describe('Creditor account from the readiness page (AUT-2890)', () => {
     await testInfo.attach('creditor-account-invalid-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN saving fails THEN the dialog stays with the error and the bills stay blocked', async ({ page }, testInfo) => {
-    await open(page, { saveStatus: 500 });
+  async function saveRefused(page: Page, refusal: { saveStatus: number; saveError?: object }) {
+    await open(page, refusal);
     await actions(page).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Kreditorennr. *').fill('70001');
     await dialog.getByRole('button', { name: 'Speichern' }).click();
-    await expect(dialog.getByRole('alert')).toBeVisible();
-    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  test('WHEN saving fails THEN the dialog stays with the error and the bills stay blocked', async ({ page }, testInfo) => {
+    const dialog = await saveRefused(page, { saveStatus: 500 });
+    await expect(dialog.getByRole('alert')).toHaveText('Speichern fehlgeschlagen.');
     await testInfo.attach('creditor-account-save-error-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+    await expect(counter(page, 5)).toBeVisible();
+  });
+
+  test('WHEN another supplier has the number THEN the dialog names that supplier', async ({ page }, testInfo) => {
+    const dialog = await saveRefused(page, {
+      saveStatus: 409,
+      saveError: { code: 'VENDOR_ACCOUNT_NUMBER_TAKEN', existingVendorId: 'ven-other', existingVendorName: 'Lager West' },
+    });
+    await expect(dialog.getByRole('alert')).toHaveText('Diese Kontonummer gehört zu Lager West.');
+    await testInfo.attach('creditor-account-number-taken-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
     await page.keyboard.press('Escape');
     await expect(counter(page, 5)).toBeVisible();
   });

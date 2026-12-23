@@ -15,7 +15,8 @@ import { Label } from '@/components/ui/label'
 import { createSetCreditorAccountAction, type CreditorAccountVendor } from '@/features/actions/accounting-export-readiness-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
-import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { parseAccountNumberTaken } from '@/pages/vendors/vendor-duplicate'
 import { BlockerActionLink } from './accounting-export-readiness-actions'
 
 /** Same rule as the API's export check (`ACCOUNT_NUMBER_PATTERN`). */
@@ -110,7 +111,10 @@ export function CreditorAccountDialog({
     try {
       await updateVendor.mutateAsync({ id: vendor.id, data: { account_number: accountNumber } })
     } catch (saveError: unknown) {
-      setError(getPermissionAwareErrorMessage(saveError, t('accountingExportReadiness.creditorAccount.failed')))
+      const fallback = t('accountingExportReadiness.creditorAccount.failed')
+      // A taken number names the other supplier: retrying it would never work.
+      const explain = parseAccountNumberTaken(saveError) ? getErrorMessage : getPermissionAwareErrorMessage
+      setError(explain(saveError, fallback))
       return
     }
     toast.success(t('accountingExportReadiness.creditorAccount.saved'))
