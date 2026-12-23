@@ -43,7 +43,7 @@ You only see sites where you have an active site membership. Date boundaries use
     When available or clocked hours are zero, utilisation and productivity stay empty. Unvalued stock is not guessed; the report lists unvalued items separately.
   </Accordion>
   <Accordion title="CSV format">
-    Each file uses semicolon separators and dot decimals. **Labor performance (CSV)** holds the labor rows and the total. **Stock (CSV)** holds turnover and slow movers.
+    Each file uses semicolon separators and decimal commas, without thousands separators or units, negative values included (e.g. `-500,00`). Excel with Austrian or German regional settings reads them as numbers. The English interface produces the same format, only the column headers are English. Texts that start like a formula get a leading apostrophe. **Labor performance (CSV)** holds the labor rows and the total. **Stock (CSV)** holds turnover and slow movers.
   </Accordion>
   <Accordion title="Through today, without inactive mechanics">
     The heading is **KPIs up to today**. **Available** counts only through today. Inactive mechanics are marked **inactive** and are left out of availability. Credit notes reduce revenue and billed hours in these figures. The row **No mechanic** links orders without an assignment.
