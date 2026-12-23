@@ -3914,6 +3914,21 @@
       "EMAIL": "E-Mail"
     },
     "amount": "Betrag (brutto, €)",
+    "issued": {
+      "title": "Bereits entnommen",
+      "hintLabel": "Hinweis zu entnommenen Teilen",
+      "hint": "Kulanz oder Intern: Das Teil bleibt ausgebucht, die Werkstatt trägt die Kosten. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
+      "undo": "Entnahme zurücknehmen",
+      "undoAria": "Entnahme zurücknehmen: {{part}}",
+      "bearer": "Kosten trägt",
+      "reason": "Grund",
+      "splitOff": "Kulanz/Intern: getrennte Abrechnung ist aus",
+      "undoFirst": "Erst die Entnahme zurücknehmen",
+      "reasonMissing": "Grund eingeben",
+      "loading": "Entnommene Teile werden geprüft",
+      "loadFailed": "Entnommene Teile nicht geladen",
+      "retry": "Erneut laden"
+    },
     "fieldsMissing": "Name, Datum, Uhrzeit und Betrag ausfüllen",
     "cancel": "Abbrechen",
     "confirm": "Übernehmen",

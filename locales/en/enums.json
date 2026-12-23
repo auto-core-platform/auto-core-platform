@@ -762,7 +762,10 @@
       "agreed_at": "Agreed at",
       "channel": "Channel",
       "amount_gross": "Agreed amount",
-      "removed_lines": "Removed positions"
+      "removed_lines": "Removed positions",
+      "moved_lines": "Moved lines",
+      "moved_to_cost_bearer": "Now paid by",
+      "move_reason": "Reason for moving"
     },
     "workshoptask": {
       "mechanic_id": "Mechanic",
@@ -818,6 +821,10 @@
     "DIRECTION": "Debit/credit"
   },
   "auditValueByField": {
+    "moved_to_cost_bearer": {
+      "GOODWILL": "Goodwill",
+      "INTERNAL": "Internal"
+    },
     "extra_work_answer": {
       "LIMIT_TO_APPROVED": "Limited to the approved amount",
       "CUSTOMER_AGREED": "Customer agreed"

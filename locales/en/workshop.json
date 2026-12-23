@@ -3914,6 +3914,21 @@
       "EMAIL": "Email"
     },
     "amount": "Amount (gross, €)",
+    "issued": {
+      "title": "Already issued",
+      "hintLabel": "About issued parts",
+      "hint": "Goodwill or internal: the part stays booked out and the workshop carries the cost. Otherwise undo the issue and return the part to stock.",
+      "undo": "Undo issue",
+      "undoAria": "Undo issue: {{part}}",
+      "bearer": "Cost goes to",
+      "reason": "Reason",
+      "splitOff": "Goodwill/internal: split invoicing is off",
+      "undoFirst": "Undo the issue first",
+      "reasonMissing": "Enter a reason",
+      "loading": "Checking issued parts",
+      "loadFailed": "Issued parts not loaded",
+      "retry": "Reload"
+    },
     "fieldsMissing": "Fill in name, date, time and amount",
     "cancel": "Cancel",
     "confirm": "Apply",

@@ -87,12 +87,12 @@ export type AuditValueContext = { entityType: string; field: string; timezone: s
 /** AUT-3871: the answer to extra work is the proof of consent, so it reads as text and not as stored data. */
 function formatExtraWorkValue(t: AuditT, value: unknown, { entityType, field, timezone }: AuditValueContext): string | null {
   if (entityType !== 'WorkshopOrder') return null
-  if (field === 'extra_work_answer' || field === 'channel') {
+  if (field === 'extra_work_answer' || field === 'channel' || field === 'moved_to_cost_bearer') {
     return t(`auditValueByField.${field}.${String(value)}`, { defaultValue: String(value) })
   }
   if (field === 'agreed_at') return formatAuditTimestamp(String(value), timezone)
   if (field === 'amount_gross' || field === 'total_gross') return formatCurrency(Number(value))
-  if (field === 'removed_lines' && Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—'
+  if ((field === 'removed_lines' || field === 'moved_lines') && Array.isArray(value)) return value.length > 0 ? value.join(', ') : '—'
   return null
 }
 

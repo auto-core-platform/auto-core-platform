@@ -18,6 +18,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type {
   ResolveWorkshopExtraWorkDto,
+  WorkshopExtraWorkIssuedDto,
   WorkshopExtraWorkResolutionDto,
 } from './dto/resolve-workshop-extra-work.dto.js';
 import {
@@ -30,6 +31,12 @@ import {
   assertWithinApproved,
   limitOrderToApproved,
 } from './workshop-extra-work-limit.js';
+import {
+  findIssuedBlockers,
+  moveIssuedExtraLines,
+} from './workshop-extra-work-issued.js';
+import { assertSplitInvoicingAllowedFor } from './workshop-cost-bearer.helpers.js';
+import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import {
   resolveActorUserId,
@@ -47,6 +54,7 @@ function changeOf(
   before: ExtraWorkState,
   after: ExtraWorkState,
   removed: string[],
+  moved: string[],
 ) {
   const set = (value: string | undefined) => ({
     before: null,
@@ -63,6 +71,13 @@ function changeOf(
           amount_gross: set(dto.amount_gross),
         }
       : { removed_lines: { before: removed, after: [] } }),
+    ...(moved.length > 0
+      ? {
+          moved_lines: { before: null, after: moved },
+          moved_to_cost_bearer: set(dto.issued_lines_bearer),
+          move_reason: set(dto.reason),
+        }
+      : {}),
   };
 }
 
@@ -82,6 +97,25 @@ export class WorkshopExtraWorkResolutionService {
     private readonly partsReservations: PartsRequisitionService,
     @Inject(AtpService) private readonly atp: AtpService,
   ) {}
+
+  /** AUT-4400: what the dialog must ask about before the order can be limited. */
+  async findIssued(orderId: string): Promise<WorkshopExtraWorkIssuedDto> {
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    return this.prisma.$transaction(async (tx) => ({
+      split_invoicing_enabled: await isSplitInvoicingEnabled(
+        tx,
+        scope.tenantId,
+      ),
+      issued_lines: await findIssuedBlockers(
+        { tx, tenantId: scope.tenantId, siteId: scope.siteId },
+        await this.loadOpenState(tx, scope, orderId),
+      ),
+    }));
+  }
 
   async resolve(
     orderId: string,
@@ -122,7 +156,20 @@ export class WorkshopExtraWorkResolutionService {
     const before = await this.loadOpenState(tx, scope, orderId);
     let after = before;
     let removed: string[] = [];
+    let moved: string[] = [];
     if (dto.mode === 'LIMIT_TO_APPROVED') {
+      let toLimit = before;
+      if (dto.issued_lines_bearer) {
+        await assertSplitInvoicingAllowedFor(tx, scope.tenantId, [
+          dto.issued_lines_bearer,
+        ]);
+        moved = await moveIssuedExtraLines(
+          { tx, tenantId: scope.tenantId, siteId: scope.siteId },
+          before,
+          dto.issued_lines_bearer,
+        );
+        toLimit = await this.loadOpenState(tx, scope, orderId);
+      }
       removed = await limitOrderToApproved(
         {
           tx,
@@ -136,14 +183,14 @@ export class WorkshopExtraWorkResolutionService {
               client,
             ),
         },
-        before,
+        toLimit,
       );
       after = await this.loadOpenState(tx, scope, orderId);
       assertWithinApproved(after);
     } else {
       await this.recordConsent(tx, scope.tenantId, before, dto, actor.userId);
     }
-    const diff = changeOf(dto, before, after, removed);
+    const diff = changeOf(dto, before, after, removed, moved);
     await tx.auditLog.create({
       data: {
         tenant_id: scope.tenantId,
@@ -165,6 +212,13 @@ export class WorkshopExtraWorkResolutionService {
           declined_version: after.declined?.version ?? null,
           line_fingerprint: after.lineFingerprint,
           removed_lines: removed,
+          ...(moved.length > 0
+            ? {
+                moved_lines: moved,
+                moved_to_cost_bearer: dto.issued_lines_bearer,
+                move_reason: dto.reason,
+              }
+            : {}),
           ...(dto.mode === 'CUSTOMER_AGREED'
             ? {
                 agreed_by_name: dto.agreed_by_name,
