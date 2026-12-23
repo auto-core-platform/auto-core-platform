@@ -21,6 +21,7 @@ import { useApproveProposal } from './use-approve-proposal'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
+import { ApprovalsHistoryCount, ApprovalsHistoryLoadMore } from './ApprovalsTab.historyPaging'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { loadSettledProposalMessage } from '../settled-proposal'
 import { useReasonLocalizer } from '../proposal-reason'
@@ -81,9 +82,12 @@ export function ApprovalsTab({
   const {
     data: proposalsData,
     isLoading: proposalsLoading,
-    isError: proposalsError,
+    isError: proposalsFailed,
     refetch: refetchProposals,
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
+  // A failed "load more" keeps the loaded history; the button below offers the retry.
+  const proposalsError =
+    proposalsFailed && !(!pendingOnly && allProposalsQuery.isFetchNextPageError)
 
   const { approveMutation, handleApprove } = useApproveProposal()
   const rejectMutation = useRejectAgentProposal()
@@ -271,6 +275,8 @@ export function ApprovalsTab({
 
       <BatchSelectionBar batch={batch} />
 
+      {!pendingOnly && !isError && <ApprovalsHistoryCount query={allProposalsQuery} />}
+
       {/* Proposal Cards */}
       {!isLoading && !isError && displayRows.length > 0 && (
         <div
@@ -291,6 +297,8 @@ export function ApprovalsTab({
         </div>
       )}
 
+
+      {!pendingOnly && !isError && <ApprovalsHistoryLoadMore query={allProposalsQuery} />}
 
       {/* Reject reason dialog */}
       <RejectProposalDialog

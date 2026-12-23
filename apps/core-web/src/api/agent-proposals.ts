@@ -1,8 +1,8 @@
 import { i18n } from '@/lib/i18n'
 import {
+  useInfiniteQuery,
   useMutation,
   useQueries,
-  useQuery,
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
@@ -26,6 +26,7 @@ export interface AgentProposalFilters {
   q?: string
   created_from?: string
   created_to?: string
+  cursor?: string
 }
 
 export interface RejectAgentProposalParams {
@@ -72,6 +73,7 @@ export async function fetchAgentProposalsList(
   if (filters.q) params.append('q', filters.q)
   if (filters.created_from) params.append('created_from', filters.created_from)
   if (filters.created_to) params.append('created_to', filters.created_to)
+  if (filters.cursor) params.append('cursor', filters.cursor)
   if (filters.ids?.length) {
     for (const id of filters.ids) {
       params.append('ids', id)
@@ -89,15 +91,31 @@ export async function fetchAgentProposalsList(
   return response.json()
 }
 
+/** Newest-first proposal history; `fetchNextPage` appends older pages. */
 export function useAgentProposals(
   filters: AgentProposalFilters = {},
   enabled = true,
 ) {
-  return useQuery<AgentProposalListResponse>({
+  const query = useInfiniteQuery({
     queryKey: agentProposalKeys.list(filters),
     enabled,
-    queryFn: () => fetchAgentProposalsList(filters),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      fetchAgentProposalsList(pageParam ? { ...filters, cursor: pageParam } : filters),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   })
+
+  const pages = query.data?.pages
+  const data = useMemo(
+    () =>
+      pages && {
+        data: pages.flatMap((page) => page.data),
+        total: pages[0]?.total ?? null,
+      },
+    [pages],
+  )
+
+  return { ...query, data }
 }
 
 export function useAgentProposalsByIds(
@@ -124,7 +142,7 @@ export function useAgentProposalsByIds(
     })),
   })
 
-  const data = useMemo((): AgentProposalListResponse => {
+  const data = useMemo((): Pick<AgentProposalListResponse, 'data'> => {
     const merged = results.flatMap((result) => result.data?.data ?? [])
     return { data: merged }
   }, [results])

@@ -153,6 +153,8 @@ describe('agent-proposals api hooks', () => {
     it('fetches proposals without filters', async () => {
       const mockResponse: AgentProposalListResponse = {
         data: [mockProposal],
+        total: 1,
+        next_cursor: null,
       }
 
       vi.mocked(fetchWithAuth).mockResolvedValue(
@@ -169,12 +171,15 @@ describe('agent-proposals api hooks', () => {
       })
 
       expect(fetchWithAuth).toHaveBeenCalledWith('/api/agent-proposals')
-      expect(result.current.data).toEqual(mockResponse)
+      expect(result.current.data).toEqual({ data: [mockProposal], total: 1 })
+      expect(result.current.hasNextPage).toBe(false)
     })
 
     it('fetches proposals with status and limit query params', async () => {
       const mockResponse: AgentProposalListResponse = {
         data: [mockProposal],
+        total: 1,
+        next_cursor: null,
       }
 
       vi.mocked(fetchWithAuth).mockResolvedValue(
@@ -196,7 +201,26 @@ describe('agent-proposals api hooks', () => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
         '/api/agent-proposals?status=PENDING&limit=20',
       )
-      expect(result.current.data).toEqual(mockResponse)
+      expect(result.current.data).toEqual({ data: [mockProposal], total: 1 })
+      expect(result.current.hasNextPage).toBe(false)
+    })
+
+    it('AUT-2800: appends the older page and keeps the total of the first', async () => {
+      const older = { ...mockProposal, id: 'prop-2' }
+      vi.mocked(fetchWithAuth)
+        .mockResolvedValueOnce(createJsonResponse({ data: [mockProposal], total: 2, next_cursor: 'c1' }))
+        .mockResolvedValueOnce(createJsonResponse({ data: [older], total: null, next_cursor: null }))
+      const { result } = renderHook(() => useAgentProposals({ limit: 1 }), {
+        wrapper: createWrapper(createQueryClient()),
+      })
+      await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+
+      await result.current.fetchNextPage()
+
+      await waitFor(() => expect(result.current.data?.data).toEqual([mockProposal, older]))
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/agent-proposals?limit=1&cursor=c1')
+      expect(result.current.data?.total).toBe(2)
+      expect(result.current.hasNextPage).toBe(false)
     })
 
     it('handles query error', async () => {

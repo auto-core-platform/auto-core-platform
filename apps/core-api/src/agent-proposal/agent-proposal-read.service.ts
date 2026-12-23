@@ -36,6 +36,11 @@ import {
   buildOrderSearchWhere,
   buildProposalFilterWhere,
 } from './agent-proposal-list-filter.js';
+import {
+  afterProposalCursor,
+  PROPOSAL_PAGE_ORDER,
+  toProposalPage,
+} from './agent-proposal-page.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
@@ -91,6 +96,7 @@ function collectOrderIds(
 
 const SCOPED_FETCH_FACTOR = 4;
 const SCOPED_MAX_ROUNDS = 25;
+const SCOPED_COUNT_BATCH = 500;
 
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
@@ -140,13 +146,16 @@ export class AgentProposalReadService {
       tenant_id: tenantId,
       ...buildProposalFilterWhere(query, matchedOrderIds),
     };
-    const proposals = scoped
-      ? await this.listInScope(tenantId, where, limit)
-      : await this.prisma.agentProposal.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          take: limit,
-        });
+    const { page: proposals, next_cursor } = await this.readPage(
+      tenantId,
+      afterProposalCursor(where, query.cursor),
+      limit,
+      scoped,
+    );
+    // Only the first page counts: later pages belong to the same total.
+    const total = query.cursor
+      ? null
+      : await this.countMatches(tenantId, where, scoped);
 
     const workshopOrderSummaries = await this.loadWorkshopOrderSummaries(
       tenantId,
@@ -173,34 +182,81 @@ export class AgentProposalReadService {
         ),
         approval_blocked_code: approvalBlockedCode(role, proposal.action_type),
       })),
+      total,
+      next_cursor,
     };
+  }
+
+  private async readPage(
+    tenantId: string,
+    where: Prisma.AgentProposalWhereInput,
+    limit: number,
+    scoped: boolean,
+  ): Promise<ReturnType<typeof toProposalPage>> {
+    if (scoped) {
+      // One row more than the page tells whether older rows exist.
+      const { visible, resumeAfter } = await this.scanInScope(
+        tenantId,
+        where,
+        Math.max(limit * SCOPED_FETCH_FACTOR, 100),
+        limit + 1,
+      );
+      return toProposalPage(visible, limit, resumeAfter);
+    }
+    const rows = await this.prisma.agentProposal.findMany({
+      where,
+      orderBy: PROPOSAL_PAGE_ORDER,
+      take: limit + 1,
+    });
+    return toProposalPage(rows, limit);
+  }
+
+  /** All matches the caller may see; `null` when the bounded scan cannot tell. */
+  private async countMatches(
+    tenantId: string,
+    where: Prisma.AgentProposalWhereInput,
+    scoped: boolean,
+  ): Promise<number | null> {
+    if (!scoped) {
+      return this.prisma.agentProposal.count({ where });
+    }
+    const { visible, resumeAfter } = await this.scanInScope(
+      tenantId,
+      where,
+      SCOPED_COUNT_BATCH,
+      Number.POSITIVE_INFINITY,
+    );
+    return resumeAfter ? null : visible.length;
   }
 
   /**
    * Newest-first proposals a site-scoped supervisor may see. Reads batches
-   * (keyset by position) until `limit` rows are in scope, so rows of foreign
-   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS.
+   * (keyset by position) until `wanted` rows are in scope, so rows of foreign
+   * sites never hide older in-scope ones. Bounded by SCOPED_MAX_ROUNDS;
+   * `resumeAfter` is set when the bound stopped the scan early.
    */
-  private async listInScope(
+  private async scanInScope(
     tenantId: string,
     where: Prisma.AgentProposalWhereInput,
-    limit: number,
-  ): Promise<AgentProposal[]> {
-    const batchSize = Math.max(limit * SCOPED_FETCH_FACTOR, 100);
+    batchSize: number,
+    wanted: number,
+  ): Promise<{ visible: AgentProposal[]; resumeAfter: AgentProposal | null }> {
     const visible: AgentProposal[] = [];
-    let cursorId: string | undefined;
+    let last: AgentProposal | undefined;
     for (let round = 0; round < SCOPED_MAX_ROUNDS; round += 1) {
       const batch = await this.prisma.agentProposal.findMany({
         where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: PROPOSAL_PAGE_ORDER,
         take: batchSize,
-        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+        ...(last ? { cursor: { id: last.id }, skip: 1 } : {}),
       });
       visible.push(...(await this.filterToScope(tenantId, batch)));
-      if (visible.length >= limit || batch.length < batchSize) break;
-      cursorId = batch[batch.length - 1]?.id;
+      if (visible.length >= wanted || batch.length < batchSize) {
+        return { visible, resumeAfter: null };
+      }
+      last = batch[batch.length - 1];
     }
-    return visible.slice(0, limit);
+    return { visible, resumeAfter: last ?? null };
   }
 
   /** Keeps what a site-scoped supervisor (SALES) may see: own sites and own submissions. */

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AgentProposalStatus, WorkshopTaskStatus } from '@prisma/client';
 import {
   createAgentProposalSpecHarness,
@@ -80,7 +80,58 @@ describe('AgentProposalReadService', () => {
       data: { status: AgentProposalStatus.EXPIRED },
     });
     expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { tenant_id: tenantId }, take: 10 }),
+      expect.objectContaining({ where: { tenant_id: tenantId }, take: 11 }),
+    );
+  });
+
+  it('returns the total and a cursor that continues after the last row', async () => {
+    const createdAt = new Date('2026-01-02T00:00:00.000Z');
+    const rows = ['p-3', 'p-2', 'p-1'].map((id) =>
+      createMockProposal({ id, createdAt }),
+    );
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue(rows);
+    h.mockPrisma.agentProposal.count.mockResolvedValue(147);
+
+    const first = await h.reads.listProposals({ limit: 2 });
+
+    expect(first.data.map((p) => p.id)).toEqual(['p-3', 'p-2']);
+    expect(first.total).toBe(147);
+    expect(h.mockPrisma.agentProposal.count).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId },
+    });
+
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([rows[2]]);
+    h.mockPrisma.agentProposal.count.mockClear();
+    const second = await h.reads.listProposals({
+      limit: 2,
+      status: AgentProposalStatus.REJECTED,
+      cursor: first.next_cursor!,
+    });
+
+    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: tenantId,
+        status: AgentProposalStatus.REJECTED,
+        AND: [
+          {
+            OR: [
+              { createdAt: { lt: createdAt } },
+              { createdAt, id: { lt: 'p-2' } },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
+    expect(second.next_cursor).toBeNull();
+    expect(second.total).toBeNull();
+    expect(h.mockPrisma.agentProposal.count).not.toHaveBeenCalled();
+  });
+
+  it('rejects a cursor it did not issue', async () => {
+    await expect(h.reads.listProposals({ cursor: 'nonsense' })).rejects.toThrow(
+      BadRequestException,
     );
   });
 
@@ -392,7 +443,7 @@ describe('AgentProposalReadService', () => {
         where: expect.objectContaining({
           id: { in: ['p-target', 'p-missing'] },
         }),
-        take: 2,
+        take: 3,
       }),
     );
   });

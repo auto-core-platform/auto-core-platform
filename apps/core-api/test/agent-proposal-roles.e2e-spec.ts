@@ -161,6 +161,36 @@ describe('Agent proposals per role (e2e)', () => {
     expect(listed).not.toContain(ids.foreign);
   });
 
+  it.each([
+    ['ADMIN'],
+    ['SALES'],
+  ] as const)('%s pages through every visible proposal with the total on the first page', async (role) => {
+    // Same timestamp for all rows: only the id tie-break keeps the pages apart.
+    await prisma.agentProposal.updateMany({
+      where: { tenant_id: tenant.tenantId, id: { in: [ids.own, ids.foreign, ids.submitted] } },
+      data: { createdAt: new Date() },
+    });
+    const listed: string[] = [];
+    const totals: Array<number | null> = [];
+    let cursor: string | null = null;
+    do {
+      const res: request.Response = await request(app.getHttpServer())
+        .get('/api/agent-proposals')
+        .query({ limit: 1, ...(cursor ? { cursor } : {}) })
+        .set('Authorization', bearer[role]);
+      expect(res.status).toBe(200);
+      listed.push(...res.body.data.map((p: { id: string }) => p.id));
+      totals.push(res.body.total);
+      cursor = res.body.next_cursor;
+    } while (cursor && listed.length <= Object.keys(ids).length);
+
+    const all = await listIds(role);
+    expect(new Set(listed)).toEqual(new Set(all.ids));
+    expect(listed).toHaveLength(all.ids.length);
+    expect(totals[0]).toBe(all.ids.length);
+    expect(totals.slice(1).every((value) => value === null)).toBe(true);
+  });
+
   it('SALES gets 404 on a foreign proposal for approve and reject', async () => {
     for (const action of ['approve', 'reject']) {
       const res = await request(app.getHttpServer())
