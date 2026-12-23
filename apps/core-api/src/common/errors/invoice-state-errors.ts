@@ -20,10 +20,35 @@ export function invoiceNotDraft(): ConflictException {
   });
 }
 
+/** AUT-3323: the invoice draft was saved by someone else since the caller loaded it (409, own code). */
+export function invoiceDraftStale(changedBy: string | null): ConflictException {
+  return new ConflictException({
+    code: 'INVOICE_DRAFT_VERSION_STALE',
+    message: 'The invoice draft was changed in the meantime. Reload it.',
+    ...(changedBy ? { params: { changedBy } } : {}),
+  });
+}
+
 /** AUT-2546: the credit note was changed by someone else since it was loaded (409, own code). */
 export function creditNoteStale(): ConflictException {
   return new ConflictException({
     code: 'CREDIT_NOTE_STALE',
     message: 'Credit note version is stale.',
+  });
+}
+
+/** AUT-4049: a supplementary billing has no line that is not on an invoice already (409, own code). */
+export function workshopOrderNothingNewToBill(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
+    message: 'Every line of this order is already invoiced.',
+  });
+}
+
+/** AUT-4049: only an invoiced order can be reopened for a supplementary billing (409, own code). */
+export function workshopOrderNotInvoiced(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_NOT_INVOICED',
+    message: 'Only an invoiced workshop order can be billed additionally.',
   });
 }

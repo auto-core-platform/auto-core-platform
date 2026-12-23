@@ -23,6 +23,7 @@ type Options = {
   draftRef: MutableRefObject<CheckInDraftSnapshot | null>
   seenValuesRef: MutableRefObject<CheckInVehicleValues>
   inFlightRef: MutableRefObject<CheckInDraftSnapshot | null>
+  unansweredRef: MutableRefObject<Array<{ snapshot: CheckInDraftSnapshot }>>
   /** The server changed a value the user changed too; the draft keeps its old revision. */
   onValuesConflict: () => void
   /** The server changed values and the draft has unsaved edits that must be saved on top of them. */
@@ -42,6 +43,7 @@ export function useCheckInDraftHydration({
   draftRef,
   seenValuesRef,
   inFlightRef,
+  unansweredRef,
   onValuesConflict,
   onValuesMerged,
 }: Options) {
@@ -61,6 +63,7 @@ export function useCheckInDraftHydration({
         seen,
         draft,
         inFlight: inFlightRef.current,
+        unanswered: unansweredRef.current.map((own) => own.snapshot),
       })
       if (conflict && !readOnly) {
         onValuesConflict()
@@ -76,7 +79,7 @@ export function useCheckInDraftHydration({
       setDraft(merged)
       onValuesMerged(merged)
     },
-    [readOnly, draftRef, seenValuesRef, inFlightRef, revisionRef, lastSavedRef, setDraft, onValuesConflict, onValuesMerged],
+    [readOnly, draftRef, seenValuesRef, inFlightRef, unansweredRef, revisionRef, lastSavedRef, setDraft, onValuesConflict, onValuesMerged],
   )
 
   useEffect(() => {

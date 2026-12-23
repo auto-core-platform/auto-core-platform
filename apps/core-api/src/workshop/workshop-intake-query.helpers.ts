@@ -31,6 +31,7 @@ import {
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
 } from './workshop-order-estimate-state.js';
+import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
@@ -193,6 +194,8 @@ export interface FindAllWorkshopOrdersParams {
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
   waitingTasks?: string;
+  /** AUT-2849: `true` keeps finished orders whose car was not handed over (same rule as the board). */
+  readyForPickup?: string;
   /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
   matchExactNumber?: string;
 }
@@ -358,6 +361,7 @@ export function buildWorkshopOrderListWhere(
     | 'scheduledBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'readyForPickup'
     | 'matchExactNumber'
   >,
 ): Prisma.WorkshopOrderWhereInput {
@@ -381,6 +385,8 @@ export function buildWorkshopOrderListWhere(
       : {}),
     ...buildScheduledStartFilter(params),
     ...estimateFilter,
+    // `AND`: the pickup rule and the search each bring their own `OR`.
+    ...(params.readyForPickup === 'true' ? { AND: [boardPickupWhere()] } : {}),
     ...(params.waitingTasks === 'true'
       ? {
           tasks: {

@@ -15,6 +15,20 @@ export function proposalTitle(t: TFunction<'agent'>, proposal: AgentProposal): s
     : resolveActionLabel(t, proposal.action_type)
 }
 
+const newRecordName = (proposal: AgentProposal): string => {
+  const fields = (proposal.payload_json as { fields?: Record<string, unknown> } | null)?.fields ?? {}
+  return [fields.company_name, fields.first_name, fields.last_name, fields.make, fields.model, fields.plate]
+    .filter((value) => typeof value === 'string' && value)
+    .join(' ')
+}
+
+/** Title plus the record it concerns: "Fahrzeug aktualisieren · VW Golf · W-1". */
+export function proposalRecordName(t: TFunction<'agent'>, proposal: AgentProposal): string {
+  const context = proposal.subject_context
+  const record = context?.vehicle?.label ?? context?.customer?.label ?? newRecordName(proposal)
+  return [proposalTitle(t, proposal), record].filter(Boolean).join(' · ')
+}
+
 /** Second line of a Strg+K entry: order, customer and plate. */
 export function proposalPaletteContext(proposal: AgentProposal): string {
   const summary = proposal.workshop_order_summary

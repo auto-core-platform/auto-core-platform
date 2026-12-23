@@ -1,4 +1,5 @@
 import type { PurchaseInvoice } from '@/api/types'
+import { formatPercent } from '@/lib/format'
 import { getPurchaseBillDueState } from './purchase-bill-due'
 
 /** Purchase bills have no currency of their own; every amount is booked in euros. */
@@ -32,6 +33,18 @@ export function DueCsvValues({ bill }: { bill: PurchaseInvoice }) {
     <>
       <DateCsvValue part='due' value={bill.due_date} />
       <CsvValue part='daysOverdue' value={String(state?.kind === 'overdue' ? state.days : 0)} />
+    </>
+  )
+}
+
+/** Skonto deadline, rate and the server's amount at stake; empty where the bill has none. */
+export function SkontoCsvValues({ bill }: { bill: PurchaseInvoice }) {
+  const rate = bill.skonto_deadline && bill.skonto_percent ? formatPercent(Number(bill.skonto_percent), { maximumFractionDigits: 2 }) : ''
+  return (
+    <>
+      <DateCsvValue part='deadline' value={bill.skonto_deadline} />
+      <CsvValue part='rate' value={rate} />
+      <CsvValue part='amount' value={csvAmount(bill.skonto_amount)} />
     </>
   )
 }

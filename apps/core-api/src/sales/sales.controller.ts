@@ -38,6 +38,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 const INVOICE_STATUS_QUERY = {
@@ -69,9 +70,9 @@ export class SalesController {
   })
   updateDraft(
     @Param('id') id: string,
-    @Body() createInvoiceDto: CreateInvoiceDto,
+    @Body() updateInvoiceDto: UpdateInvoiceDraftDto,
   ) {
-    return this.salesService.updateDraft(id, createInvoiceDto);
+    return this.salesService.updateDraft(id, updateInvoiceDto);
   }
 
   @Put('invoices/:id/finalize')

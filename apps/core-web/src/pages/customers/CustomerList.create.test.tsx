@@ -9,6 +9,7 @@ import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/Dashboard
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
+import deCommon from '../../../../../locales/de/common.json'
 import CustomerList from './CustomerList'
 
 // Only the network boundary is faked. The real list, create dialog, create mutation and customers query run together.
@@ -165,6 +166,7 @@ describe('CustomerList create waits for the server (AUT-2469)', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.cancel }))
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.discardChanges.confirm }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(await screen.findByRole('button', { name: deCustomers.list.addCustomer }))
 
