@@ -24,6 +24,7 @@ import {
   ImportDashboardWidgetsResponseDto,
   OfferDashboardWidgetDefaultsDto,
   OfferDashboardWidgetDefaultsResponseDto,
+  ReplaceDashboardWidgetsDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
 } from './dto/dashboard-widgets.dto.js';
@@ -57,6 +58,13 @@ export class DashboardWidgetsController {
     @Body() dto: OfferDashboardWidgetDefaultsDto,
   ): Promise<OfferDashboardWidgetDefaultsResponseDto> {
     return this.widgetsService.offerDefaults(dto);
+  }
+
+  @Post('replace')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  replace(@Body() dto: ReplaceDashboardWidgetsDto): Promise<void> {
+    return this.widgetsService.replace(dto);
   }
 
   @Post()

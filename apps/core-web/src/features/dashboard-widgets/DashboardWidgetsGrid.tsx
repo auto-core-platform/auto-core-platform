@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -278,9 +279,8 @@ function HiddenWidgetsNote({ count }: { count: number }) {
   )
 }
 
-function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
+function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
   const { t } = useTranslation('common')
-  const { t: tw } = useTranslation('workshop')
   return (
     <Card>
       <CardContent className="pt-6">
@@ -289,9 +289,6 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
             <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
           </div>
-          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
-            {tw('dashboard.addWidget')}
-          </Button>
         </div>
         <HiddenWidgetsNote count={hiddenCount} />
       </CardContent>
@@ -336,19 +333,22 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   // The default widget titles live in the lazy workshop bundle.
   if (bundleStatus !== 'ready') return null
 
+  const toolbar = <DashboardWidgetsToolbar access={access} onAdd={() => setPickerOpen(true)} />
   const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
 
   if (visibleWidgets.length === 0) {
     return (
-      <>
-        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+      <div className="space-y-3">
+        {toolbar}
+        <EmptyWidgetsCard hiddenCount={hiddenCount} />
         {picker}
-      </>
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="space-y-3">
+    {toolbar}
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
       {visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
@@ -379,6 +379,6 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
     </div>
     <HiddenWidgetsNote count={hiddenCount} />
     {picker}
-    </>
+    </div>
   )
 }

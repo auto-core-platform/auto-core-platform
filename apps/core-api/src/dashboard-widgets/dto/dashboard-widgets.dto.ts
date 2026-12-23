@@ -131,6 +131,20 @@ export class ImportDashboardWidgetsDto {
   widgets!: ImportDashboardWidgetItemDto[];
 }
 
+export class ReplaceDashboardWidgetsDto {
+  @ApiProperty({
+    type: [CreateDashboardWidgetDto],
+    maxItems: DASHBOARD_WIDGET_LIMIT,
+    description:
+      "The caller's complete list afterwards, in display order; an empty list removes every widget.",
+  })
+  @IsArray()
+  @ArrayMaxSize(DASHBOARD_WIDGET_LIMIT)
+  @ValidateNested({ each: true })
+  @Type(() => CreateDashboardWidgetDto)
+  widgets!: CreateDashboardWidgetDto[];
+}
+
 export class OfferDashboardWidgetDefaultsDto {
   @ApiProperty({
     type: [ImportDashboardWidgetItemDto],

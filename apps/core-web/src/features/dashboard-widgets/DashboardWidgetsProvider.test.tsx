@@ -44,4 +44,17 @@ describe('DashboardWidgetsProvider persistence', () => {
     await waitFor(() => expect(result.current.widgets).toEqual([]))
     expect(window.localStorage.getItem(KEY)).toBe('[]')
   })
+
+  it('WHEN the list is replaced without a tenant THEN the new list is stored on this device (AUT-2854)', async () => {
+    const { result } = renderHook(() => useDashboardWidgets(), { wrapper })
+    act(() => result.current.addWidget(input))
+    await waitFor(() => expect(result.current.widgets).toHaveLength(1))
+
+    await act(async () => {
+      await expect(result.current.replaceWidgets([], false, 'failed')).resolves.toBe(true)
+    })
+
+    await waitFor(() => expect(result.current.widgets).toEqual([]))
+    expect(window.localStorage.getItem(KEY)).toBe('[]')
+  })
 })
