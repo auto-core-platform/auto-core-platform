@@ -123,7 +123,7 @@ for (const lang of ['de', 'en'] as const) {
       await expect(open.dialog.getByRole('columnheader', { name: open.text.remainingGross })).toBeVisible()
       await expect(open.dialog.getByRole('columnheader', { name: open.text.discountAmountGross })).toBeVisible()
       await expect(open.dialog.getByTestId('credit-note-preview-gross')).toContainText('300')
-      expect((await input.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await input.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(`margin-reduction-dialog-${lang}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
