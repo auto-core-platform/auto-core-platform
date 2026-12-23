@@ -15,7 +15,7 @@ registerGermanUiForTests()
 vi.mock('@/api/purchase-invoice-list')
 vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
   VendorCombobox: ({ onChange }: { onChange: (vendorId: string) => void }) => (
-    <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')} />
+    <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')}>vendor</button>
   ),
 }))
 
