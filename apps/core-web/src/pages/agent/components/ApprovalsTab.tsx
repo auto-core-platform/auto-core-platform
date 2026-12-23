@@ -18,6 +18,7 @@ import {
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { useApproveProposal } from './use-approve-proposal'
+import { BatchSkippedNotice, ConfirmWarningDialog, useWarningConfirmation } from './ApprovalsTab.warnings'
 import { useProposalDecisionPalette } from '../use-proposal-decision-actions'
 import { useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
@@ -86,6 +87,7 @@ export function ApprovalsTab({
   } = pendingOnly ? pendingProposalsQuery : allProposalsQuery
 
   const { approveMutation, handleApprove } = useApproveProposal()
+  const confirmation = useWarningConfirmation(handleApprove)
   const rejectMutation = useRejectAgentProposal()
   const localize = useReasonLocalizer()
 
@@ -93,7 +95,7 @@ export function ApprovalsTab({
     () => proposalsData?.data ?? [],
     [proposalsData?.data],
   )
-  useProposalDecisionPalette(proposals, handleApprove, setRejectingProposal)
+  useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal)
   const proposalById = useMemo(
     () => new Map(proposals.map((proposal) => [proposal.id, proposal])),
     [proposals],
@@ -270,6 +272,7 @@ export function ApprovalsTab({
       )}
 
       <BatchSelectionBar batch={batch} />
+      <BatchSkippedNotice skipped={batch.skipped} />
 
       {/* Proposal Cards */}
       {!isLoading && !isError && displayRows.length > 0 && (
@@ -284,13 +287,15 @@ export function ApprovalsTab({
             expandedId={expandedId}
             approve={approveMutation}
             onExpandedChange={setExpandedId}
-            onApprove={handleApprove}
+            onApprove={confirmation.requestApprove}
             onReject={setRejectingProposal}
             onSelectTraceId={onSelectTraceId}
           />
         </div>
       )}
 
+
+      <ConfirmWarningDialog {...confirmation.dialog} />
 
       {/* Reject reason dialog */}
       <RejectProposalDialog

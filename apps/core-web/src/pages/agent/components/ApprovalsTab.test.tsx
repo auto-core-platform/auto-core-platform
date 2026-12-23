@@ -1465,3 +1465,83 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
     expect(screen.getByTestId('reject-btn-line-a')).toBeEnabled()
   })
 })
+
+describe('ApprovalsTab proposals with a warning (AUT-2806)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mutateApprove.mockResolvedValue({})
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  const lowerMileage = () =>
+    proposal({
+      id: 'warned',
+      action_type: 'vehicle.update',
+      payload_json: { changes: { mileage_km: 55 } },
+      preview_json: {
+        preview: {
+          diff: [{ field: 'mileage_km', before: '35120', after: '55', warning: 'Mileage decreased compared to current recorded value' }],
+          warnings: ['Mileage decreased compared to current recorded value'],
+        },
+      },
+    })
+
+  it('shows the warning box above the buttons and formats the mileage', () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    const box = screen.getByTestId('proposal-warnings-warned')
+    expect(box).toHaveTextContent('35.120 km → 55 km: Kilometerstand ist niedriger')
+    expect(box.compareDocumentPosition(screen.getByTestId('approve-btn-warned')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('subject-change-mileage_km-warned')).toHaveTextContent('35.120 km → 55 km')
+    expect(screen.getByTestId('approve-btn-warned')).toHaveTextContent('Trotzdem übernehmen')
+  })
+
+  it('asks before approving and approves only after the confirmation', async () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    fireEvent.click(screen.getByTestId('approve-btn-warned'))
+    expect(screen.getByTestId('confirm-warning-dialog')).toHaveTextContent('35.120 km → 55 km')
+    expect(mutateApprove).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Abbrechen'))
+    expect(screen.queryByTestId('confirm-warning-dialog')).not.toBeInTheDocument()
+    expect(mutateApprove).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('approve-btn-warned'))
+    fireEvent.click(screen.getByTestId('confirm-warning-btn'))
+    await waitFor(() => expect(mutateApprove).toHaveBeenCalledWith('warned'))
+  })
+
+  it('approves a proposal without a warning directly', async () => {
+    renderTab({ proposals: [proposal({ id: 'clean' })] })
+
+    expect(screen.queryByTestId('proposal-warnings-clean')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('approve-btn-clean'))
+    expect(screen.queryByTestId('confirm-warning-dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(mutateApprove).toHaveBeenCalledWith('clean'))
+  })
+
+  it('skips the warned proposal in a bulk approval and names it', async () => {
+    mutateBatch.mockResolvedValue([{ id: 'clean', status: 'applied' }])
+    renderTab({ proposals: [lowerMileage(), proposal({ id: 'clean' })] })
+
+    fireEvent.click(screen.getByTestId('select-warned'))
+    fireEvent.click(screen.getByTestId('select-clean'))
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['clean']))
+    expect(screen.getByTestId('batch-skipped-notice')).toHaveTextContent('Fahrzeug')
+    expect(screen.queryByTestId('batch-selection-bar')).not.toBeInTheDocument()
+  })
+
+  it('sends no request when only warned proposals are selected', () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    fireEvent.click(screen.getByTestId('select-warned'))
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+
+    expect(mutateBatch).not.toHaveBeenCalled()
+    expect(screen.getByTestId('batch-skipped-notice')).toHaveTextContent('Mit Warnung übersprungen')
+  })
+})
