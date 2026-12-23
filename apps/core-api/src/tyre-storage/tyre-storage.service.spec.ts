@@ -959,6 +959,7 @@ describe('TyreStorageService', () => {
       mockPrisma.workshopTask = {
         findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
         create: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
       mockPrisma.workshopTaskLineItem = { create: jest.fn() };
     });
@@ -987,6 +988,14 @@ describe('TyreStorageService', () => {
         mockPrisma.workshopTaskLineItem.create.mock.calls[0][0].data.unit_price.toString(),
       ).toBe('45');
       expect(result.storageFeePeriod).toBe('2026-W');
+      expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'task-1',
+          tenant_id: tenantId,
+          workshop_order: { site_id: expect.any(String) },
+        },
+        data: { line_items_version: { increment: 1 } },
+      });
     });
 
     it('adds no line when the fee is not requested', async () => {
@@ -1031,9 +1040,9 @@ describe('TyreStorageService', () => {
       };
       await service.checkIn(setId, body);
       await service.checkOut(setId, {});
-      await expect(service.checkIn(setId, body)).rejects.toThrow(
-        'already billed',
-      );
+      await expect(service.checkIn(setId, body)).rejects.toMatchObject({
+        response: { code: 'TYRE_FEE_ALREADY_BILLED' },
+      });
       expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
     });
 
