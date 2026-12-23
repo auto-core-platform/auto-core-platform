@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { mockPurchaseOrder, openPurchaseOrder } from "./utils/purchase-order-mocks";

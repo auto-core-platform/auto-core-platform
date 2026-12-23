@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { kpiEmptyTurnover, kpiRow, openMockedKpiReport } from './helpers/workshop-kpi-mock'
 
 /** AUT-1977: core KPI tiles above the table, mechanic cards on narrow screens, load error shown in the tiles. */

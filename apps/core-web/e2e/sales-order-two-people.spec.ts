@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Browser, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'

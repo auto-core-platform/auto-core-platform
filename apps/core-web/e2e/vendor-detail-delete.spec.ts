@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_FINANCE } from './helpers/de-finance'
 import { collectFlowErrors } from './helpers/flow-errors'
