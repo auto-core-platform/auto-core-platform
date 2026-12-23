@@ -14,12 +14,17 @@ import { DataTableSuggestionContext, DataTableSuggestions } from './data-table-s
 export type { DataTablePendingRowMeta } from './data-table-loading'
 export { isDataTablePendingRow } from './data-table-loading'
 
-export type DataTableEmptyState = { message: string; action?: ReactNode }
+export type DataTableEmptyState = {
+  message: string
+  action?: ReactNode
+  /** Show this even while a search or filter is active, instead of the "no matches" message and reset button. */
+  whenFiltered?: boolean
+}
 
 interface DataTableEmptyRowProps {
   colSpan: number
   fallbackMessage: string
-  /** Shown only while no search or filter is active; a filtered-empty table says there are no results. */
+  /** Without `whenFiltered` shown only while no search or filter is active; a filtered-empty table says there are no results. */
   emptyState?: DataTableEmptyState
   columnFilters: ColumnFiltersState
   globalFilter?: string
@@ -37,7 +42,7 @@ function searchTermOf(searchColumn: string | undefined, columnFilters: ColumnFil
 export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, columnFilters, globalFilter, onApplySearch, onReset }: DataTableEmptyRowProps) {
   const { t } = useTranslation('common')
   const isFiltered = columnFilters.length > 0 || Boolean(globalFilter)
-  const shown = isFiltered ? undefined : emptyState
+  const shown = isFiltered && !emptyState?.whenFiltered ? undefined : emptyState
   const suggestions = useContext(DataTableSuggestionContext)
   const term = searchTermOf(suggestions?.searchColumn, columnFilters, globalFilter)
   const shownTerm = term.trim()
@@ -56,7 +61,7 @@ export function DataTableEmptyRow({ colSpan, fallbackMessage, emptyState, column
             <EmptyTitle className="break-words">{message}</EmptyTitle>
           </EmptyHeader>
           {shown?.action ? <EmptyContent>{shown.action}</EmptyContent> : null}
-          {isFiltered && isDefaultMessage && onReset ? (
+          {isFiltered && !shown && isDefaultMessage && onReset ? (
             <EmptyContent>
               <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onReset}>
                 {t('dataTable.resetFilters')}

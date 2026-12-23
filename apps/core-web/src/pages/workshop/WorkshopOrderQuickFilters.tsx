@@ -9,8 +9,12 @@ import {
   WORKSHOP_ORDER_QUICK_FILTERS,
   type WorkshopOrderQuickFilter,
 } from '@/api/workshop-order-filters'
+import type { CappedListCount } from '@/api/cursor-list'
 import { StatusQuickFilterToggle } from '@/components/data-table/data-table-status-quick-filters'
+import type { DataTableEmptyState } from '@/components/data-table/data-table-states'
+import { Button } from '@/components/ui/button'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { formatNumber } from '@/lib/format'
 
 function quickFilterLabel(t: TFunction<'workshop'>, key: WorkshopOrderQuickFilter): string {
   switch (key) {
@@ -55,6 +59,25 @@ export function WorkshopOrderQuickFilters({
 
 type SetColumnFilters = (updater: (previous: ColumnFiltersState) => ColumnFiltersState) => void
 
+/** AUT-4021: an empty view names the matches of "all" and shows them with one click; the search term stays. */
+function elsewhereEmptyState(
+  t: TFunction<'workshop'>,
+  active: WorkshopOrderQuickFilter | undefined,
+  { count, isCapped }: CappedListCount,
+  showAll: () => void,
+): DataTableEmptyState {
+  const values = { count, formatted: isCapped ? `${formatNumber(count)}+` : formatNumber(count) }
+  return {
+    message: active === 'open' ? t('orders.list.emptyOpenElsewhere', values) : t('orders.list.emptyViewElsewhere', values),
+    action: (
+      <Button type='button' variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={showAll}>
+        {t('orders.list.showAll')}
+      </Button>
+    ),
+    whenFiltered: true,
+  }
+}
+
 /** The active quick filter of the URL, how to change it, and the empty state that matches the view. */
 export function useWorkshopOrderQuickFilter(
   queryParams: DataTableQueryParams,
@@ -68,11 +91,11 @@ export function useWorkshopOrderQuickFilter(
       return key === DEFAULT_WORKSHOP_ORDER_QUICK_FILTER ? others : [...others, { id: 'status', value: key }]
     })
   /** No empty state while the list failed: the table shows its error instead. */
-  const emptyState = (isError: boolean, createAction: ReactNode) =>
-    isError
-      ? undefined
-      : active === 'all'
-      ? { message: t('orders.list.empty'), action: createAction }
-      : { message: t('orders.list.emptyFiltered') }
+  const emptyState = (isError: boolean, createAction: ReactNode, allViewCount?: CappedListCount) => {
+    if (isError) return undefined
+    if (active === 'all') return { message: t('orders.list.empty'), action: createAction }
+    if (allViewCount?.count) return elsewhereEmptyState(t, active, allViewCount, () => select('all'))
+    return { message: t('orders.list.emptyFiltered') }
+  }
   return { active, select, emptyState }
 }

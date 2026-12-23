@@ -187,6 +187,8 @@ export interface FindAllWorkshopOrdersParams {
   estimateStates?: string;
   /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
   waitingTasks?: string;
+  /** AUT-4021: `true` lets an exact order number in `search` pass the status, schedule, KVA and waiting filters. */
+  matchExactNumber?: string;
 }
 
 const WAITING_TASK_STATUSES: WorkshopTaskStatus[] = [
@@ -350,6 +352,7 @@ export function buildWorkshopOrderListWhere(
     | 'scheduledBefore'
     | 'estimateStates'
     | 'waitingTasks'
+    | 'matchExactNumber'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
@@ -359,11 +362,14 @@ export function buildWorkshopOrderListWhere(
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = requested.length > 0 ? requested : LIVE_ORDER_STATUSES;
-  return {
-    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
-    site_id: siteId,
+  const owner = {
     ...(params.customerId ? { customer_id: params.customerId } : {}),
     ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
+  };
+  const filtered: Prisma.WorkshopOrderWhereInput = {
+    ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
+    site_id: siteId,
+    ...owner,
     ...(hasLiveFilter || requested.length > 0
       ? { status: { in: statuses } }
       : {}),
@@ -379,6 +385,19 @@ export function buildWorkshopOrderListWhere(
           },
         }
       : {}),
+  };
+  const exactNumber =
+    params.matchExactNumber === 'true' ? params.search?.trim() : undefined;
+  if (!exactNumber) return filtered;
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    ...owner,
+    OR: [
+      filtered,
+      // `in` rather than `equals`: an insensitive `equals` reads `%` and `_` as wildcards.
+      { order_number: { in: [exactNumber], mode: 'insensitive' } },
+    ],
   };
 }
 

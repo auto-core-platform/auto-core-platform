@@ -1,8 +1,11 @@
 import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList } from './cursor-list'
-import { resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
+import { useScopeContextDigest, useScopeContextReady } from '@/auth/use-scope-context-digest'
+import { useCursorList, type CappedListCount } from './cursor-list'
+import { fetchCursorListCount } from './cursor-list-fetch'
+import { allViewWorkshopOrderQuery, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -30,8 +33,10 @@ function isWorkshopOrderCursorSort(sortField?: string): boolean {
 
 /** Search and customer filter exactly as the offset request sends them; `page` / `pageSize` never reach the cursor API. */
 function workshopOrderListFilters(queryParams: DataTableQueryParams) {
+  const search = resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)
   return {
-    search: resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS),
+    search,
+    matchExactNumber: search ? 'true' : undefined,
     customerId: queryParams.filters.find((filter) => filter.field === 'customer_id')?.value,
     statuses: queryParams.filters.find((filter) => filter.field === 'statuses')?.value,
     estimateStates: queryParams.filters.find((filter) => filter.field === 'estimate_state')?.value,
@@ -39,6 +44,13 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
     waitingTasks: queryParams.filters.find((filter) => filter.field === 'waiting_tasks')?.value,
   }
+}
+
+/** AUT-4021: the offset request reads its parameters from the filters, so a search adds the exact-number match there. */
+function withExactNumberMatch(queryParams: DataTableQueryParams): DataTableQueryParams {
+  const { matchExactNumber } = workshopOrderListFilters(queryParams)
+  if (!matchExactNumber) return queryParams
+  return { ...queryParams, filters: [...queryParams.filters, { field: 'match_exact_number', value: matchExactNumber }] }
 }
 
 function workshopOrderEpisodeKey(queryParams: DataTableQueryParams) {
@@ -65,6 +77,29 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
 }
 
 /**
+ * AUT-4021: how many orders the "all" view holds for the current search; asked only while `enabled` (an empty
+ * narrowed view). Undefined while loading or when the request fails: the list then keeps its plain empty state.
+ */
+export function useWorkshopOrderAllViewCount(rawQueryParams: DataTableQueryParams, enabled: boolean) {
+  const filters = workshopOrderListFilters(allViewWorkshopOrderQuery(rawQueryParams))
+  const digest = useScopeContextDigest()
+  const ready = useScopeContextReady()
+  const search = new URLSearchParams(
+    Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  ).toString()
+  const { data } = useQuery({
+    // Own suffix under the capped counts: a create resets it with them (AUT-2497).
+    queryKey: [...workshopKeys.orderCappedCounts(), 'all-view', search, digest],
+    enabled: enabled && ready,
+    queryFn: ({ signal }) =>
+      fetchCursorListCount<CappedListCount>(`/api/workshop/orders/capped-count?${search}`, signal, {
+        expectedScopeDigest: digest,
+      }),
+  })
+  return enabled ? data : undefined
+}
+
+/**
  * Rows and `<DataTable>` props of the workshop order list: no sort or the opened-at sort scrolls without pages
  * (blocks of 50, cap 2,000 rows, "1.000+" only when the count is capped); every other sort, and the unsupported-sort
  * latch, keeps offset pages. Only the query of the active mode runs. `orders` stays undefined until the offset list
@@ -72,7 +107,7 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
  */
 export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) {
   const queryParams = useMemo(
-    () => resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(rawQueryParams)),
+    () => withExactNumberMatch(resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(rawQueryParams))),
     [rawQueryParams],
   )
   const sortEligible = isWorkshopOrderCursorSort(queryParams.sortField)
