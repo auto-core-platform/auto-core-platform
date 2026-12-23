@@ -31939,6 +31939,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "dueDate" | "daysOverdue" | "outstanding";
@@ -31975,6 +31977,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
             };
@@ -32008,6 +32012,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
             };
             header?: never;
@@ -32040,6 +32046,8 @@ export interface operations {
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
                 overdueOnly?: boolean;
+                /** @description Invoice number, customer name or exact outstanding amount. */
+                search?: string;
                 siteId?: string;
             };
             header?: never;

@@ -8703,6 +8703,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -8862,6 +8873,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -8988,6 +9010,17 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": false,
             "in": "query",
@@ -9099,6 +9132,17 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Invoice number, customer name or exact outstanding amount.",
+            "schema": {
+              "maxLength": 200,
+              "example": "1.889,28",
+              "type": "string"
             }
           },
           {
