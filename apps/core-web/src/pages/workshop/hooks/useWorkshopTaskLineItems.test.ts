@@ -104,6 +104,18 @@ describe('useWorkshopTaskLineItems', () => {
       expect(buildApiLineItemsPayload(ui as TaskLineItemInput[])).toEqual([])
     })
 
+    it('buildApiLineItemsPayload sends the VAT rate and reason of a line (AUT-4368)', () => {
+      const line = { id: 'id-1', type: 'FEE' as const, itemNo: 'G', description: 'g', qty: 1, unitPrice: 1 }
+      const [zero, plain, unknown] = buildApiLineItemsPayload([
+        { ...line, taxRate: 0, taxReason: 'Fee' },
+        { ...line, id: 'id-2', taxRate: 20 },
+        { ...line, id: 'id-3' },
+      ])
+      expect(zero).toMatchObject({ taxRate: 0, taxReason: 'Fee' })
+      expect(plain).toMatchObject({ taxRate: 20, taxReason: null })
+      expect(unknown).not.toHaveProperty('taxRate')
+    })
+
     it('buildApiLineItemsPayload never sends cancelled lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },

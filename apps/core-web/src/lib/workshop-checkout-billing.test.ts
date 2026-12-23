@@ -49,6 +49,14 @@ describe('workshop-checkout-billing', () => {
     })
   })
 
+  describe('resolveCheckoutLineTaxRate (AUT-4368)', () => {
+    it('prefers the invoice line, then the order line, then the default', () => {
+      expect(resolveCheckoutLineTaxRate({ tax_rate: 10 } as InvoiceItem, 20)).toBe(10)
+      expect(resolveCheckoutLineTaxRate(undefined, 0)).toBe(0)
+      expect(resolveCheckoutLineTaxRate(undefined)).toBe(WORKSHOP_CHECKOUT_DEFAULT_VAT_RATE)
+    })
+  })
+
   describe('buildBillableCheckoutLineRows', () => {
     it('omits cancelled part lines', () => {
       const tasks = [

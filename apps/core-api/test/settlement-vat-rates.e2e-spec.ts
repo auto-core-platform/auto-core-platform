@@ -178,13 +178,12 @@ describe('Settlement VAT rates (e2e)', () => {
     },
   );
 
-  it('WHEN a German company issues a workshop invoice at the 20% fallback rate THEN the external register payment is recorded', async () => {
-    await useEntity('DE', RksvMode.REQUIRED_EXTERNAL_KASSE);
-    await suite.tenantPrisma.legalEntity.updateMany({
-      where: { tenant_id: suite.tenant.tenantId },
-      data: { tax_number: '27/010/12345' },
-    });
+  it('WHEN a German company is paid for a workshop invoice issued at the 20% fallback rate THEN the external register payment is recorded', async () => {
+    // AUT-4368: new workshop lines of a German company start at 19%, so the 20% invoice that
+    // older lines produced is issued under the Austrian rates and paid as a German company.
+    await useEntity('AT', RksvMode.REQUIRED_EXTERNAL_KASSE);
     const invoice = await suite.createInvoice();
+    await useEntity('DE', RksvMode.REQUIRED_EXTERNAL_KASSE);
     const lines = await suite.tenantPrisma.invoiceItem.findMany({
       where: { tenant_id: suite.tenant.tenantId, invoice_id: invoice.id },
     });

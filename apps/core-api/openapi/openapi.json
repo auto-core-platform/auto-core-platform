@@ -55627,6 +55627,15 @@
             "type": "number",
             "nullable": true
           },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate of the line in percent (AUT-4368)."
+          },
+          "taxReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason for 0 % VAT, printed on the invoice."
+          },
           "catalogItemId": {
             "type": "string",
             "nullable": true
@@ -56276,6 +56285,13 @@
                 "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
               }
             ]
+          },
+          "allowedTaxRates": {
+            "description": "VAT rates a line of this order may carry, by the country of its site (order detail).",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -57591,6 +57607,16 @@
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled)."
+          },
+          "taxReason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Reason for 0 % VAT, printed on the invoice."
           },
           "laborOperationId": {
             "type": "string",

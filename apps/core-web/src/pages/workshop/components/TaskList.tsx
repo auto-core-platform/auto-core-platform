@@ -18,6 +18,7 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import { LineTaxRatesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
@@ -144,7 +145,9 @@ export function TaskList({
         onSavePriority={onSavePriority}
       />
       {estimate}
-      <RepairTasksCard {...sections} actions={actions} />
+      <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
+        <RepairTasksCard {...sections} actions={actions} />
+      </LineTaxRatesContext.Provider>
       {afterTasks}
     </>
   )
@@ -619,6 +622,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    taxRate: item.taxRate,
+    taxReason: item.taxReason,
     partExecutionStatus: item.partExecutionStatus ?? null,
     blocksCompletion: item.blocksCompletion === true,
   }))
