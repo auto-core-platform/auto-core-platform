@@ -3398,7 +3398,7 @@
     "empty": "No matching package",
     "added": "Package added",
     "addFailed": "Package could not be added",
-    "more": "Narrow further packages with the search"
+    "loadMore": "Load more"
   },
   "bookingRequests": {
     "title": "Booking requests",

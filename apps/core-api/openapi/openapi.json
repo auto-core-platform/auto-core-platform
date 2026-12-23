@@ -21256,10 +21256,19 @@
         "operationId": "LaborPackageController_applicable",
         "parameters": [
           {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of fitting packages to skip (next page).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Matches code or name.",
+            "description": "Every word matches code or name; an exact code comes first.",
             "schema": {
               "type": "string"
             }
@@ -65863,7 +65872,7 @@
           },
           "hasMore": {
             "type": "boolean",
-            "description": "More matches exist; narrow with search."
+            "description": "More fitting packages exist; load them with offset."
           }
         },
         "required": [
