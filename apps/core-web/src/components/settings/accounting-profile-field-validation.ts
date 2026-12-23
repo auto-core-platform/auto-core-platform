@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ParseKeys, TFunction } from 'i18next'
+import type { AccountingMappingRule } from '@/api/site-admin'
 import { getApiErrorBody, getBadRequestFields } from '@/api/api-error'
 import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { getErrorStatus } from '@/lib/error-utils'
@@ -23,12 +24,17 @@ type ProfileTextFields = {
   stockAdjustmentAccount: string
 }
 
-type ProfileValues = ProfileTextFields & { datevPurchaseTax: DatevPurchaseTaxFormValues }
+type ProfileValues = ProfileTextFields & {
+  profileCode: string
+  datevPurchaseTax: DatevPurchaseTaxFormValues
+  mappingRules: AccountingMappingRule[]
+}
 
 /** Error text per input id. */
 export type ProfileFieldErrors = Partial<Record<string, string>>
 
-type Rule = 'digits4' | 'digits9' | 'accountLength' | 'month'
+type PatternRule = 'digits4' | 'digits9' | 'accountLength' | 'month'
+type Rule = PatternRule | 'chart'
 
 type FieldSpec = {
   id: string
@@ -36,6 +42,8 @@ type FieldSpec = {
   path: string
   labelKey: ParseKeys<'settings'>
   rule?: Rule
+  /** Whether the form renders the input; a hidden field shows no error. Absent: always shown. */
+  shown?: (form: ProfileValues, countryIso: string) => boolean
   read: (form: ProfileValues) => string
   /** `form` with this field set back to what `saved` holds. */
   restore: <T extends ProfileValues>(form: T, saved: T) => T
@@ -43,7 +51,7 @@ type FieldSpec = {
 
 function textField(
   key: keyof ProfileTextFields,
-  spec: Pick<FieldSpec, 'id' | 'path' | 'labelKey' | 'rule'>,
+  spec: Pick<FieldSpec, 'id' | 'path' | 'labelKey' | 'rule' | 'shown'>,
 ): FieldSpec {
   return {
     ...spec,
@@ -54,7 +62,7 @@ function textField(
 
 function datevField(
   key: keyof DatevPurchaseTaxFormValues,
-  spec: Pick<FieldSpec, 'id' | 'path' | 'labelKey' | 'rule'>,
+  spec: Pick<FieldSpec, 'id' | 'path' | 'labelKey' | 'rule' | 'shown'>,
 ): FieldSpec {
   return {
     ...spec,
@@ -66,25 +74,60 @@ function datevField(
   }
 }
 
+const DATEV_PROFILE = 'ACP-DATEV-DE-EUR-1'
+const RZL_PROFILE = 'ACP-RZL-AT-EUR-1'
+const BMD_PROFILE = 'ACP-BMD-AT-EUR-1'
+
+/** Mirrors `allowedChartsForProfileCode` of the API; the first entry is the default. */
+const CHARTS_BY_PROFILE: Readonly<Record<string, readonly string[]>> = {
+  [DATEV_PROFILE]: ['SKR03', 'SKR04'],
+  [RZL_PROFILE]: ['UGB', 'EA'],
+  [BMD_PROFILE]: ['UGB', 'EA'],
+}
+
+function isChartAllowed(profileCode: string, chart: string): boolean {
+  const value = chart.trim()
+  return value === '' || (CHARTS_BY_PROFILE[profileCode]?.includes(value) ?? true)
+}
+
+/** `chart`, or the default of `profileCode` when the API would refuse `chart` for it. */
+export function chartForProfile(profileCode: string, chart: string): string {
+  return isChartAllowed(profileCode, chart) ? chart : (CHARTS_BY_PROFILE[profileCode]?.[0] ?? chart)
+}
+
+const showsRzl: FieldSpec['shown'] = (form, countryIso) => form.profileCode === RZL_PROFILE && countryIso === 'AT'
+const showsDatev: FieldSpec['shown'] = (form, countryIso) => form.profileCode === DATEV_PROFILE && countryIso === 'DE'
+const showsPurchaseAccount: FieldSpec['shown'] = (form, countryIso) =>
+  showsRzl(form, countryIso) || showsDatev(form, countryIso)
+const showsStockAccounts: FieldSpec['shown'] = (form) => form.profileCode in CHARTS_BY_PROFILE
+
 const FIELDS: readonly FieldSpec[] = [
   textField('advisorNumber', { id: 'profile-advisor-number', path: 'advisorNumber', labelKey: 'legalEntities.profile.fields.advisorNumber' }),
   textField('clientNumber', { id: 'profile-client-number', path: 'clientNumber', labelKey: 'legalEntities.profile.fields.clientNumber' }),
   textField('accountLength', { id: 'profile-account-length', path: 'accountLength', labelKey: 'legalEntities.profile.fields.accountLength', rule: 'accountLength' }),
   textField('defaultDebtorAccount', { id: 'profile-debtor-account', path: 'defaultDebtorAccount', labelKey: 'legalEntities.profile.fields.defaultDebtorAccount' }),
   textField('fiscalYearStartMonth', { id: 'profile-fiscal-year-start', path: 'fiscalYearStartMonth', labelKey: 'legalEntities.profile.fields.fiscalYearStartMonth', rule: 'month' }),
-  textField('chart', { id: 'profile-chart', path: 'chart', labelKey: 'legalEntities.profile.fields.chart' }),
-  textField('rzlFirmNumber', { id: 'profile-rzl-firm-number', path: 'serializerParams.rzl.firmNumber', labelKey: 'legalEntities.profile.rzl.firmNumber' }),
-  textField('rzlSteuercodeVat20', { id: 'profile-rzl-steuercode-20', path: 'serializerParams.rzl.steuercodes.vat20', labelKey: 'legalEntities.profile.rzl.steuercode20', rule: 'digits4' }),
-  textField('rzlSteuercodeVat13', { id: 'profile-rzl-steuercode-13', path: 'serializerParams.rzl.steuercodes.vat13', labelKey: 'legalEntities.profile.rzl.steuercode13', rule: 'digits4' }),
-  textField('rzlSteuercodeVat10', { id: 'profile-rzl-steuercode-10', path: 'serializerParams.rzl.steuercodes.vat10', labelKey: 'legalEntities.profile.rzl.steuercode10', rule: 'digits4' }),
-  textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9' }),
-  textField('stockAdjustmentStockAccount', { id: 'profile-stock-adjustment-stock-account', path: 'serializerParams.stockAdjustmentStockAccount', labelKey: 'legalEntities.profile.stockAccounts.stockLabel', rule: 'digits9' }),
-  textField('stockAdjustmentAccount', { id: 'profile-stock-adjustment-account', path: 'serializerParams.stockAdjustmentAccount', labelKey: 'legalEntities.profile.stockAccounts.counterLabel', rule: 'digits9' }),
-  datevField('intraCommunity19', { id: 'profile-datev-ig-19', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity19', labelKey: 'legalEntities.profile.datev.keys.intraCommunity19', rule: 'digits4' }),
-  datevField('intraCommunity7', { id: 'profile-datev-ig-7', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity7', labelKey: 'legalEntities.profile.datev.keys.intraCommunity7', rule: 'digits4' }),
-  datevField('reverseCharge19', { id: 'profile-datev-rc-19', path: 'serializerParams.datev.purchaseTaxKeys.reverseCharge19', labelKey: 'legalEntities.profile.datev.keys.reverseCharge19', rule: 'digits4' }),
-  datevField('reverseCharge7', { id: 'profile-datev-rc-7', path: 'serializerParams.datev.purchaseTaxKeys.reverseCharge7', labelKey: 'legalEntities.profile.datev.keys.reverseCharge7', rule: 'digits4' }),
-  datevField('thirdCountryExpenseAccount', { id: 'profile-datev-third-country-account', path: 'serializerParams.datev.thirdCountryExpenseAccount', labelKey: 'legalEntities.profile.datev.thirdCountryExpenseAccount.label', rule: 'digits9' }),
+  {
+    id: 'profile-chart',
+    path: 'chart',
+    labelKey: 'legalEntities.profile.fields.chart',
+    rule: 'chart',
+    read: (form) => form.chart,
+    // The saved chart may belong to the system that was selected before.
+    restore: (form, saved) => ({ ...form, chart: chartForProfile(form.profileCode, saved.chart) }),
+  },
+  textField('rzlFirmNumber', { id: 'profile-rzl-firm-number', path: 'serializerParams.rzl.firmNumber', labelKey: 'legalEntities.profile.rzl.firmNumber', shown: showsRzl }),
+  textField('rzlSteuercodeVat20', { id: 'profile-rzl-steuercode-20', path: 'serializerParams.rzl.steuercodes.vat20', labelKey: 'legalEntities.profile.rzl.steuercode20', rule: 'digits4', shown: showsRzl }),
+  textField('rzlSteuercodeVat13', { id: 'profile-rzl-steuercode-13', path: 'serializerParams.rzl.steuercodes.vat13', labelKey: 'legalEntities.profile.rzl.steuercode13', rule: 'digits4', shown: showsRzl }),
+  textField('rzlSteuercodeVat10', { id: 'profile-rzl-steuercode-10', path: 'serializerParams.rzl.steuercodes.vat10', labelKey: 'legalEntities.profile.rzl.steuercode10', rule: 'digits4', shown: showsRzl }),
+  textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9', shown: showsPurchaseAccount }),
+  textField('stockAdjustmentStockAccount', { id: 'profile-stock-adjustment-stock-account', path: 'serializerParams.stockAdjustmentStockAccount', labelKey: 'legalEntities.profile.stockAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('stockAdjustmentAccount', { id: 'profile-stock-adjustment-account', path: 'serializerParams.stockAdjustmentAccount', labelKey: 'legalEntities.profile.stockAccounts.counterLabel', rule: 'digits9', shown: showsStockAccounts }),
+  datevField('intraCommunity19', { id: 'profile-datev-ig-19', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity19', labelKey: 'legalEntities.profile.datev.keys.intraCommunity19', rule: 'digits4', shown: showsDatev }),
+  datevField('intraCommunity7', { id: 'profile-datev-ig-7', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity7', labelKey: 'legalEntities.profile.datev.keys.intraCommunity7', rule: 'digits4', shown: showsDatev }),
+  datevField('reverseCharge19', { id: 'profile-datev-rc-19', path: 'serializerParams.datev.purchaseTaxKeys.reverseCharge19', labelKey: 'legalEntities.profile.datev.keys.reverseCharge19', rule: 'digits4', shown: showsDatev }),
+  datevField('reverseCharge7', { id: 'profile-datev-rc-7', path: 'serializerParams.datev.purchaseTaxKeys.reverseCharge7', labelKey: 'legalEntities.profile.datev.keys.reverseCharge7', rule: 'digits4', shown: showsDatev }),
+  datevField('thirdCountryExpenseAccount', { id: 'profile-datev-third-country-account', path: 'serializerParams.datev.thirdCountryExpenseAccount', labelKey: 'legalEntities.profile.datev.thirdCountryExpenseAccount.label', rule: 'digits9', shown: showsDatev }),
 ]
 
 /** Fields without an input of their own, or repeated per row: named in messages only. */
@@ -95,7 +138,7 @@ const OTHER_LABELS: Readonly<Record<string, FieldSpec['labelKey']>> = {
 }
 
 /** Mirrors the class-validator rules of `UpdateAccountingProfileDto`; a blank value is always allowed. */
-const RULE_PATTERNS: Readonly<Record<Rule, RegExp>> = {
+const RULE_PATTERNS: Readonly<Record<PatternRule, RegExp>> = {
   digits4: /^\d{1,4}$/,
   digits9: /^\d{1,9}$/,
   accountLength: /^[1-8]$/,
@@ -103,16 +146,52 @@ const RULE_PATTERNS: Readonly<Record<Rule, RegExp>> = {
 }
 
 function isValid(spec: FieldSpec, form: ProfileValues): boolean {
+  if (spec.rule === 'chart') return isChartAllowed(form.profileCode, form.chart)
   const value = spec.read(form).trim()
   return !spec.rule || value === '' || RULE_PATTERNS[spec.rule].test(value)
 }
 
-/** What may be sent: every invalid field keeps its saved value, the other fields still save. */
-export function keepSavedInvalidFields<T extends ProfileValues>(form: T, saved: T): T {
-  return FIELDS.filter((spec) => !isValid(spec, form)).reduce((next, spec) => spec.restore(next, saved), form)
+/** Input ids of one mapping row, shared by the table and the phone cards. */
+export function mappingInputIds(row: { key: string; taxMode: string; taxRate: string }) {
+  const rowKey = `${row.key}:${row.taxMode}:${row.taxRate}`
+  return { revenue: `mapping-rev-${rowKey}`, buKey: `mapping-bu-${rowKey}` }
 }
 
-function ruleMessage(rule: Rule, t: TFunction<'settings'>): string {
+/** What `parseMappingRules` of the API refuses; it skips a row without an account. */
+function mappingRuleIssues(rule: AccountingMappingRule) {
+  const account = rule.revenueAccount.trim()
+  return {
+    revenue: account !== '' && !RULE_PATTERNS.digits9.test(account),
+    buKey: account !== '' && rule.taxTreatment === 'manual_bu' && !rule.buKey?.trim(),
+  }
+}
+
+function isValidRule(rule: AccountingMappingRule): boolean {
+  const issues = mappingRuleIssues(rule)
+  return !issues.revenue && !issues.buKey
+}
+
+/** An invalid row is sent as saved, or not at all when it was never saved. */
+function keepSavedMappingRules(rules: AccountingMappingRule[], saved: AccountingMappingRule[]) {
+  return rules.flatMap((rule) =>
+    isValidRule(rule)
+      ? [rule]
+      : saved.filter(
+          (stored) =>
+            stored.sourceCategoryKey === rule.sourceCategoryKey &&
+            stored.taxMode === rule.taxMode &&
+            stored.taxRate === rule.taxRate,
+        ),
+  )
+}
+
+/** What may be sent: every invalid field keeps its saved value, the other fields still save. */
+export function keepSavedInvalidFields<T extends ProfileValues>(form: T, saved: T): T {
+  const next = FIELDS.filter((spec) => !isValid(spec, form)).reduce((result, spec) => spec.restore(result, saved), form)
+  return { ...next, mappingRules: keepSavedMappingRules(form.mappingRules, saved.mappingRules) }
+}
+
+function ruleMessage(rule: Rule, profileCode: string, t: TFunction<'settings'>): string {
   switch (rule) {
     case 'digits4':
       return t('legalEntities.profile.fieldErrors.digits', { max: 4 })
@@ -122,17 +201,39 @@ function ruleMessage(rule: Rule, t: TFunction<'settings'>): string {
       return t('legalEntities.profile.fieldErrors.range', { min: 1, max: 8 })
     case 'month':
       return t('legalEntities.profile.fieldErrors.range', { min: 1, max: 12 })
+    case 'chart':
+      return t('legalEntities.profile.fieldErrors.chart', { options: CHARTS_BY_PROFILE[profileCode]?.join(', ') })
   }
+}
+
+/** Errors of the shown inputs that keep their value from being sent. */
+function ruleErrorsOf(form: ProfileValues, countryIso: string, t: TFunction<'settings'>): ProfileFieldErrors {
+  const errors: ProfileFieldErrors = {}
+  for (const spec of FIELDS) {
+    const shown = spec.shown?.(form, countryIso) ?? true
+    if (shown && spec.rule && !isValid(spec, form)) errors[spec.id] = ruleMessage(spec.rule, form.profileCode, t)
+  }
+  return { ...errors, ...mappingErrorsOf(form, t) }
+}
+
+function mappingErrorsOf(form: ProfileValues, t: TFunction<'settings'>): ProfileFieldErrors {
+  const errors: ProfileFieldErrors = {}
+  for (const rule of form.mappingRules) {
+    const ids = mappingInputIds({ key: rule.sourceCategoryKey, taxMode: rule.taxMode, taxRate: rule.taxRate })
+    const issues = mappingRuleIssues(rule)
+    if (issues.revenue) errors[ids.revenue] = ruleMessage('digits9', form.profileCode, t)
+    if (issues.buKey) errors[ids.buKey] = t('legalEntities.profile.fieldErrors.buKey')
+  }
+  return errors
 }
 
 /** Values the server refused, by input id; the error stays while the field still holds that value. */
 type Rejected = Readonly<Record<string, string>>
 
-function fieldErrorsOf(form: ProfileValues, rejected: Rejected, t: TFunction<'settings'>): ProfileFieldErrors {
+function rejectedErrorsOf(form: ProfileValues, rejected: Rejected, t: TFunction<'settings'>): ProfileFieldErrors {
   const errors: ProfileFieldErrors = {}
   for (const spec of FIELDS) {
-    if (spec.rule && !isValid(spec, form)) errors[spec.id] = ruleMessage(spec.rule, t)
-    else if (rejected[spec.id] === spec.read(form)) errors[spec.id] = t('legalEntities.profile.fieldErrors.rejected')
+    if (rejected[spec.id] === spec.read(form)) errors[spec.id] = t('legalEntities.profile.fieldErrors.rejected')
   }
   return errors
 }
@@ -152,7 +253,7 @@ function withVisibleFieldNames(error: unknown, paths: string[], t: TFunction<'se
   })
 }
 
-export function useProfileFieldValidation(form: ProfileValues | null) {
+export function useProfileFieldValidation(form: ProfileValues | null, countryIso: string) {
   const { t } = useTranslation('settings')
   const [rejected, setRejected] = React.useState<Rejected>({})
 
@@ -171,8 +272,12 @@ export function useProfileFieldValidation(form: ProfileValues | null) {
     [t],
   )
 
-  const fieldErrors = form ? fieldErrorsOf(form, rejected, t) : {}
-  return { fieldErrors, toFieldError }
+  const clearRejected = React.useCallback(() => setRejected({}), [])
+
+  const ruleErrors = form ? ruleErrorsOf(form, countryIso, t) : {}
+  const fieldErrors = { ...(form ? rejectedErrorsOf(form, rejected, t) : {}), ...ruleErrors }
+  const hasInvalidInput = Object.keys(ruleErrors).length > 0
+  return { fieldErrors, hasInvalidInput, toFieldError, clearRejected }
 }
 
 /** The indicator must not claim "saved" while a shown value is not the stored one. */

@@ -274,8 +274,18 @@ export function useDebouncedAutoSave<TSnapshot>({
     setSaveStatus('invalid')
   }, [clearPendingSave])
 
+  /**
+   * Part of the input is not saveable while the rest still saves: warn on leave like `markInvalid`, but keep the
+   * waiting save. Every `triggerAutoSave` resets it, so call it again after each change.
+   */
+  const setUnsaveableInput = useCallback((unsaveable: boolean) => {
+    trackRef.current.invalid = unsaveable
+    if (unsaveable) trackRef.current.returnPath = currentPath()
+  }, [])
+
   return {
     saveStatus,
+    setUnsaveableInput,
     triggerAutoSave,
     holdSave,
     coverUnsaved,

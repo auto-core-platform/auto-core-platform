@@ -2134,6 +2134,8 @@
         "digits": "Nur Ziffern, höchstens {{max}}.",
         "range": "Ganze Zahl von {{min}} bis {{max}}.",
         "rejected": "Nicht gespeichert: Wert prüfen.",
+        "chart": "Erlaubt: {{options}}.",
+        "buKey": "BU-Schlüssel fehlt.",
         "otherField": "weitere Einstellung"
       },
       "purchaseExpenseAccount": {
@@ -2427,6 +2429,7 @@
     "generateReason": {
       "period": "Zeitraum korrigieren.",
       "previewFirst": "Zuerst die Vorschau erstellen.",
+      "profileInvalid": "Ungültige Eingabe im Buchhaltungsprofil prüfen.",
       "profileSaving": "Profil wird noch gespeichert.",
       "blocked": "Vorschau enthält Blocker."
     },

@@ -12,17 +12,20 @@ export function exportPeriodIssue(dateFrom: string, dateTo: string, now: Date = 
   return null
 }
 
-export type GenerateBlockReason = 'period' | 'previewFirst' | 'profileSaving' | 'blocked'
+export type GenerateBlockReason = 'period' | 'previewFirst' | 'profileSaving' | 'profileInvalid' | 'blocked'
 
-/** First reason the "Create" button is disabled (period before preview before profile save before blockers), or null. */
+/** First reason the "Create" button is disabled (period before preview before invalid profile input before profile save before blockers), or null. */
 export function generateBlockReason(input: {
   periodIssue: ExportPeriodIssue | null
   hasPreview: boolean
   canGenerate: boolean
   profileSaveBlocking: boolean
+  /** The profile shows a value that is not the stored one. */
+  profileInvalid?: boolean
 }): GenerateBlockReason | null {
   if (input.periodIssue) return 'period'
   if (!input.hasPreview) return 'previewFirst'
+  if (input.profileInvalid) return 'profileInvalid'
   if (input.profileSaveBlocking) return 'profileSaving'
   return input.canGenerate ? null : 'blocked'
 }

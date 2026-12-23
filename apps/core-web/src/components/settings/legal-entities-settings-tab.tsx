@@ -86,7 +86,9 @@ import { LegalEntitySectionNav } from './LegalEntitySectionNav'
 import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
 import {
+  chartForProfile,
   keepSavedInvalidFields,
+  mappingInputIds,
   profileSaveIndicatorStatus,
   useProfileFieldValidation,
   type ProfileFieldErrors,
@@ -766,7 +768,10 @@ export function LegalEntityAccountingProfileForm({
   const updateMutationRef = React.useRef(updateMutation)
   const versionRef = React.useRef(1)
   const previousEntityIdRef = React.useRef(entity.id)
-  const { fieldErrors, toFieldError } = useProfileFieldValidation(form)
+  const { fieldErrors, hasInvalidInput, toFieldError, clearRejected } = useProfileFieldValidation(
+    form,
+    entity.country_iso,
+  )
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
@@ -813,21 +818,28 @@ export function LegalEntityAccountingProfileForm({
         return
       }
 
+      clearRejected()
       lastSavedRef.current = serialized
       versionRef.current = updated.version
       setVersion(updated.version)
     },
-    [entity.id, toFieldError],
+    [clearRejected, entity.id, toFieldError],
   )
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, setUnsaveableInput } = useDebouncedAutoSave({
     save: saveProfile,
     shouldSave: () => true,
   })
 
+  // After every change: the change itself resets the mark.
   React.useEffect(() => {
-    onSaveStatusChange?.(saveStatus)
-  }, [onSaveStatusChange, saveStatus])
+    setUnsaveableInput(hasInvalidInput)
+  }, [form, hasInvalidInput, setUnsaveableInput])
+
+  const shownStatus = profileSaveIndicatorStatus(saveStatus, fieldErrors)
+  React.useEffect(() => {
+    onSaveStatusChange?.(shownStatus)
+  }, [onSaveStatusChange, shownStatus])
 
   const updateForm = (updater: (current: ProfileFormState) => ProfileFormState) => {
     setForm((current) => {
@@ -872,7 +884,7 @@ export function LegalEntityAccountingProfileForm({
         <div>
           <h2 className="font-medium">{t('legalEntities.profile.title')}</h2>
         </div>
-        <DocumentSaveIndicator status={profileSaveIndicatorStatus(saveStatus, fieldErrors)} />
+        <DocumentSaveIndicator status={shownStatus} />
       </div>
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
@@ -971,6 +983,7 @@ export function LegalEntityAccountingProfileForm({
             updateForm((current) => ({
               ...current,
               profileCode,
+              chart: chartForProfile(profileCode, current.chart),
               formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
               isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
             }))
@@ -1168,6 +1181,7 @@ export function LegalEntityAccountingProfileForm({
           )}
           optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
+          errors={fieldErrors}
           onUpdateMappingField={updateMappingField}
         />
       </div>
@@ -1178,13 +1192,13 @@ export function LegalEntityAccountingProfileForm({
 }
 
 function RevenueAccountField({
-  id,
   category,
   rule,
   optional = false,
+  errors,
   onUpdateMappingField,
 }: {
-  id?: string
+  errors: ProfileFieldErrors
   category: SourceCategoryDefinition
   /** Optional extra-rate rows may stay empty: no missing styling or text. */
   optional?: boolean
@@ -1201,10 +1215,11 @@ function RevenueAccountField({
 
   return (
     <div className="grid gap-1">
-      <Input
-        id={id}
+      <ProfileInput
+        errors={errors}
+        id={mappingInputIds(category).revenue}
         value={value}
-        maxLength={16}
+        maxLength={9}
         aria-label={t('legalEntities.profile.mappings.revenueAccount')}
         aria-invalid={isMissing}
         className={cn('min-h-11', isMissing && 'border-destructive italic')}
@@ -1229,8 +1244,10 @@ function AccountingMappingRuleCard({
   category,
   rule,
   optional,
+  errors,
   onUpdateMappingField,
 }: {
+  errors: ProfileFieldErrors
   category: SourceCategoryDefinition
   rule: AccountingMappingRule | undefined
   optional: boolean
@@ -1241,6 +1258,7 @@ function AccountingMappingRuleCard({
 }) {
   const { t } = useTranslation('settings')
   const rowKey = `${category.key}:${category.taxMode}:${category.taxRate}`
+  const inputIds = mappingInputIds(category)
   const treatment = rule?.taxTreatment ?? 'automatic'
 
   return (
@@ -1255,9 +1273,9 @@ function AccountingMappingRuleCard({
       </div>
       <div className="grid gap-3">
         <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
+          <Label htmlFor={inputIds.revenue}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
           <RevenueAccountField
-            id={`mapping-rev-${rowKey}`}
+            errors={errors}
             category={category}
             rule={rule}
             optional={optional}
@@ -1285,9 +1303,10 @@ function AccountingMappingRuleCard({
           </Select>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-bu-${rowKey}`}>{t('legalEntities.profile.mappings.buKey')}</Label>
-          <Input
-            id={`mapping-bu-${rowKey}`}
+          <Label htmlFor={inputIds.buKey}>{t('legalEntities.profile.mappings.buKey')}</Label>
+          <ProfileInput
+            errors={errors}
+            id={inputIds.buKey}
             value={rule?.buKey ?? ''}
             maxLength={8}
             disabled={treatment !== 'manual_bu'}
@@ -1305,8 +1324,10 @@ function AccountingMappingRulesList({
   categories,
   optionalCategories,
   mappingRules,
+  errors,
   onUpdateMappingField,
 }: {
+  errors: ProfileFieldErrors
   categories: SourceCategoryDefinition[]
   optionalCategories: SourceCategoryDefinition[]
   mappingRules: AccountingMappingRule[]
@@ -1329,6 +1350,7 @@ function AccountingMappingRulesList({
             category={category}
             rule={findMappingRule(mappingRules, category)}
             optional={isOptional(category)}
+            errors={errors}
             onUpdateMappingField={onUpdateMappingField}
           />
         ))}
@@ -1363,6 +1385,7 @@ function AccountingMappingRulesList({
                   category={category}
                   rule={rule}
                   optional={isOptional(category)}
+                  errors={errors}
                   onUpdateMappingField={onUpdateMappingField}
                 />
               </TableCell>
@@ -1386,7 +1409,10 @@ function AccountingMappingRulesList({
                 </Select>
               </TableCell>
               <TableCell>
-                <Input
+                <ProfileInput
+                  errors={errors}
+                  id={mappingInputIds(category).buKey}
+                  aria-label={t('legalEntities.profile.mappings.buKey')}
                   value={rule?.buKey ?? ''}
                   maxLength={8}
                   disabled={(rule?.taxTreatment ?? 'automatic') !== 'manual_bu'}

@@ -28,6 +28,7 @@ describe('generateBlockReason', () => {
     expect(generateBlockReason({ ...base, periodIssue: 'reversed', hasPreview: false })).toBe('period')
     expect(generateBlockReason({ ...base, hasPreview: false })).toBe('previewFirst')
     expect(generateBlockReason({ ...base, profileSaveBlocking: true, canGenerate: false })).toBe('profileSaving')
+    expect(generateBlockReason({ ...base, profileInvalid: true, canGenerate: false })).toBe('profileInvalid')
     expect(generateBlockReason({ ...base, canGenerate: false })).toBe('blocked')
   })
 

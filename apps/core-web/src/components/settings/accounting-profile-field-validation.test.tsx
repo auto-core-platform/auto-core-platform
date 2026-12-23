@@ -1,15 +1,18 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
+import type { AccountingMappingRule, AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
 import { getSaveErrorMessage } from '@/lib/save-error-message'
 
 import { LegalEntityAccountingProfileForm } from './LegalEntitiesSettingsTab'
 import {
+  chartForProfile,
   keepSavedInvalidFields,
   profileSaveIndicatorStatus,
   useProfileFieldValidation,
 } from './accounting-profile-field-validation'
+import deCommon from '../../../../../locales/de/common.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import enSettings from '../../../../../locales/en/settings.json'
 
@@ -18,6 +21,8 @@ const accountLabel = profileTexts.purchaseExpenseAccount.label
 const digits9 = profileTexts.fieldErrors.digits.replace('{{max}}', '9')
 
 const updateMutateAsync = vi.fn()
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 let profileFixture: AccountingProfileRecord
 
 vi.mock('@/api/site-admin', async (importOriginal) => {
@@ -37,8 +42,29 @@ const entity = {
   is_active: true,
 } as unknown as LegalEntityRecord
 
+const laborCategory = {
+  key: 'labor',
+  label: 'Labor',
+  taxMode: 'STANDARD' as const,
+  taxRate: '20.00',
+  suggestedRevenueAccount: null,
+}
+
+const rule = (overrides: Partial<AccountingMappingRule> = {}): AccountingMappingRule => ({
+  sourceCategoryKey: 'labor',
+  sourceCategoryLabel: 'Labor',
+  taxMode: 'STANDARD',
+  taxRate: '20.00',
+  revenueAccount: '4000',
+  taxTreatment: 'automatic',
+  buKey: null,
+  ...overrides,
+})
+
 function values(overrides: Record<string, unknown> = {}) {
   return {
+    profileCode: 'ACP-RZL-AT-EUR-1',
+    mappingRules: [] as AccountingMappingRule[],
     advisorNumber: '',
     clientNumber: '',
     accountLength: '4',
@@ -92,6 +118,7 @@ beforeEach(() => {
     mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
   } as unknown as AccountingProfileRecord
   updateMutateAsync.mockReset()
+  vi.mocked(toast.error).mockReset()
   updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
   vi.useFakeTimers()
 })
@@ -122,12 +149,12 @@ describe('AUT-2896: accounting profile field validation', () => {
     render(<LegalEntityAccountingProfileForm entity={entity} />)
 
     type(accountLabel, 'abc')
-    type(profileTexts.fields.chart, 'EKR')
+    type(profileTexts.fields.chart, 'EA')
     await passDebounce()
 
     expect(updateMutateAsync).toHaveBeenCalledTimes(1)
     expect(updateMutateAsync.mock.calls[0][0]).toMatchObject({
-      chart: 'EKR',
+      chart: 'EA',
       serializerParams: { purchaseExpenseAccount: '5000' },
     })
   })
@@ -156,7 +183,7 @@ describe('AUT-2896: accounting profile field validation', () => {
   })
 
   it('names refused fields by their visible labels, never by API paths', () => {
-    const { result } = renderHook(() => useProfileFieldValidation(values()))
+    const { result } = renderHook(() => useProfileFieldValidation(values(), 'AT'))
     const paths = ['accountLength', 'mappingRules.0.revenueAccount', 'serializerParams.roundingAccount']
     let reported: unknown
     act(() => {
@@ -171,7 +198,7 @@ describe('AUT-2896: accounting profile field validation', () => {
   })
 
   it('leaves an error that names no field unchanged', () => {
-    const { result } = renderHook(() => useProfileFieldValidation(values()))
+    const { result } = renderHook(() => useProfileFieldValidation(values(), 'AT'))
     const error = new TypeError('Failed to fetch')
 
     expect(result.current.toFieldError(error, values())).toBe(error)
@@ -200,6 +227,106 @@ describe('AUT-2896: accounting profile field validation', () => {
     expect(profileSaveIndicatorStatus('saved', { field: 'x' })).toBe('invalid')
     expect(profileSaveIndicatorStatus('saving', { field: 'x' })).toBe('saving')
     expect(profileSaveIndicatorStatus('saved', {})).toBe('saved')
+  })
+
+  it.each([
+    ['EKR', 'UGB, EA'],
+    ['SKR03', 'UGB, EA'],
+  ])('explains the chart %s at the field and sends nothing', async (chart, options) => {
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    type(profileTexts.fields.chart, chart)
+    await passDebounce()
+
+    const input = screen.getByLabelText(profileTexts.fields.chart)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription(profileTexts.fieldErrors.chart.replace('{{options}}', options))
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it.each(['abc', '1234567890'])('explains the revenue account %s at its row and saves the other fields', async (value) => {
+    profileFixture = { ...profileFixture, required_source_categories: [laborCategory], mapping_rules: [rule()] }
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    type(profileTexts.mappings.revenueAccount, value)
+    type(profileTexts.fields.chart, 'EA')
+    await passDebounce()
+
+    const input = screen.getByLabelText(profileTexts.mappings.revenueAccount)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription(digits9)
+    expect(updateMutateAsync.mock.calls[0][0]).toMatchObject({
+      chart: 'EA',
+      mappingRules: [{ revenueAccount: '4000' }],
+    })
+  })
+
+  it.each([
+    ['a non-digit account', { revenueAccount: 'abc' }],
+    ['a ten digit account', { revenueAccount: '1234567890' }],
+    ['a manual row without BU key', { taxTreatment: 'manual_bu' as const, buKey: '' }],
+  ])('sends %s as saved, or not at all when never saved', (_name, overrides) => {
+    const bad = values({ mappingRules: [rule(overrides)] })
+
+    expect(keepSavedInvalidFields(bad, values({ mappingRules: [rule()] })).mappingRules).toEqual([rule()])
+    expect(keepSavedInvalidFields(bad, values()).mappingRules).toEqual([])
+  })
+
+  it.each([
+    ['ACP-DATEV-DE-EUR-1', 'UGB', 'SKR03'],
+    ['ACP-RZL-AT-EUR-1', 'EKR', 'UGB'],
+    ['ACP-BMD-AT-EUR-1', 'SKR04', 'UGB'],
+  ])('never sends a chart %s refuses (%s)', (profileCode, chart, fallback) => {
+    const sent = keepSavedInvalidFields(values({ profileCode, chart }), values({ chart }))
+
+    expect(sent.chart).toBe(fallback)
+  })
+
+  it('switching the system replaces a chart the new system refuses', () => {
+    expect(chartForProfile('ACP-DATEV-DE-EUR-1', 'UGB')).toBe('SKR03')
+    expect(chartForProfile('ACP-RZL-AT-EUR-1', 'EA')).toBe('EA')
+    expect(chartForProfile('ACP-RZL-AT-EUR-1', '')).toBe('')
+  })
+
+  it('shows no error for a field the selected system hides', () => {
+    const hidden = values({ profileCode: 'ACP-BMD-AT-EUR-1', rzlSteuercodeVat20: 'xx' })
+    const { result } = renderHook(() => useProfileFieldValidation(hidden, 'AT'))
+
+    expect(result.current.fieldErrors).toEqual({})
+  })
+
+  it('reports the profile as invalid while a shown value is not stored', async () => {
+    const onSaveStatusChange = vi.fn()
+    render(<LegalEntityAccountingProfileForm entity={entity} onSaveStatusChange={onSaveStatusChange} />)
+
+    type(accountLabel, '12a')
+    await passDebounce()
+
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('invalid')
+  })
+
+  it.each([0, 1000])('warns when the form is left with an invalid account after %i ms', async (wait) => {
+    const { unmount } = render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    type(accountLabel, '12a')
+    await act(() => vi.advanceTimersByTimeAsync(wait))
+    const tabClose = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(tabClose)
+    unmount()
+
+    expect(tabClose.defaultPrevented).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(deCommon.documentSave.leaveInvalid, expect.anything())
+  })
+
+  it('leaves silently once the value is valid again', async () => {
+    const { unmount } = render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    type(accountLabel, '12a')
+    type(accountLabel, '1200')
+    await passDebounce()
+    unmount()
+
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('has every field error text in EN', () => {

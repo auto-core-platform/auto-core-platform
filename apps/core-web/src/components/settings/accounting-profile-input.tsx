@@ -16,7 +16,7 @@ export function ProfileInput({
       <Input
         {...props}
         id={id}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error ? true : props['aria-invalid']}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(className, error && 'border-destructive')}
       />

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -61,11 +63,11 @@ async function openProfile(page: Page, settingsTab: string, options: { reject?: 
 }
 
 const LANGUAGES = [
-  { lang: 'de', texts: deSettings, tab: DE_SETTINGS.tabs.finance },
-  { lang: 'en', texts: enSettings, tab: enSettings.tabs.finance },
+  { lang: 'de', texts: deSettings, common: deCommon, tab: DE_SETTINGS.tabs.finance },
+  { lang: 'en', texts: enSettings, common: enCommon, tab: enSettings.tabs.finance },
 ] as const
 
-for (const { lang, texts, tab } of LANGUAGES) {
+for (const { lang, texts, common, tab } of LANGUAGES) {
   for (const width of [1280, 375]) {
     test(`AUT-2896 ${lang} ${width}px: WHEN letters are typed into the expense account THEN the field explains it and nothing is sent`, async ({
       page,
@@ -90,6 +92,13 @@ for (const { lang, texts, tab } of LANGUAGES) {
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await input.evaluate((element) => element.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`profile-account-invalid-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      const indicator = page.getByText(common.documentSave.invalid)
+      await indicator.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`profile-save-indicator-invalid-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
@@ -121,5 +130,40 @@ for (const width of [1280, 375]) {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+}
+
+for (const width of [1280, 375]) {
+  test(`AUT-2896 de ${width}px: WHEN chart and revenue account are invalid THEN each field explains it and nothing is sent`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const patches = await openProfile(page, DE_SETTINGS.tabs.finance)
+    const profileTexts = deSettings.legalEntities.profile
+    const fields = [
+      {
+        input: page.getByLabel(profileTexts.fields.chart, { exact: true }),
+        value: 'EKR',
+        message: profileTexts.fieldErrors.chart.replace('{{options}}', 'UGB, EA'),
+        name: 'profile-chart-invalid',
+      },
+      {
+        input: page.getByRole('textbox', { name: profileTexts.mappings.revenueAccount }).first(),
+        value: 'abc',
+        message: profileTexts.fieldErrors.digits.replace('{{max}}', '9'),
+        name: 'profile-revenue-account-invalid',
+      },
+    ]
+
+    for (const { input, value, message, name } of fields) {
+      await input.fill(value)
+      await expect(input).toHaveAttribute('aria-invalid', 'true')
+      await expect(input).toHaveAccessibleDescription(message)
+      await input.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`${name}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    }
+    // Longer than the autosave debounce: a request would have left by now.
+    await page.waitForTimeout(1500)
+    expect(patches).toEqual([])
   })
 }

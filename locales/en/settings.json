@@ -2134,6 +2134,8 @@
         "digits": "Digits only, at most {{max}}.",
         "range": "Whole number from {{min}} to {{max}}.",
         "rejected": "Not saved: check the value.",
+        "chart": "Allowed: {{options}}.",
+        "buKey": "BU key is missing.",
         "otherField": "another setting"
       },
       "purchaseExpenseAccount": {
@@ -2427,6 +2429,7 @@
     "generateReason": {
       "period": "Fix the period first.",
       "previewFirst": "Create the preview first.",
+      "profileInvalid": "Check the invalid value in the accounting profile.",
       "profileSaving": "Profile is still saving.",
       "blocked": "Preview has blockers."
     },
