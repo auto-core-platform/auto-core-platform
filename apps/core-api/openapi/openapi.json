@@ -49472,7 +49472,9 @@
         "properties": {
           "invoiceId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for NO_SITE_ACCESS: nothing but the number is disclosed."
           },
           "invoiceNumber": {
             "type": "string"
@@ -49485,7 +49487,8 @@
               "CANCELLED",
               "OTHER_ENTITY",
               "FOREIGN_CURRENCY",
-              "PAYMENT_PENDING"
+              "PAYMENT_PENDING",
+              "NO_SITE_ACCESS"
             ]
           },
           "creditNoteNumbers": {
