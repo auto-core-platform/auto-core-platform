@@ -15647,6 +15647,8 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            /** @description Days past due; 0 when not overdue */
+            days_overdue: number;
             next_due_date: string | null;
             instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
             overdue_instalment_count: number;
@@ -15664,6 +15666,16 @@ export interface components {
             overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
+        LegacyOpenItemAgeGroupDto: {
+            /** @enum {string} */
+            bucket: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+            count: number;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
+        };
+        LegacyOpenItemAgingDto: {
+            buckets: components["schemas"]["LegacyOpenItemAgeGroupDto"][];
+        };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
             page: number;
@@ -15673,6 +15685,7 @@ export interface components {
             customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+            aging: components["schemas"]["LegacyOpenItemAgingDto"];
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
@@ -32345,7 +32358,10 @@ export interface operations {
     LegacyOpenItemController_list: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
@@ -32354,6 +32370,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: never;
             path?: never;
@@ -32374,13 +32392,18 @@ export interface operations {
     LegacyOpenItemController_exportCsv: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: {
                 /** @description Export language (de or en); defaults to the user preference */
