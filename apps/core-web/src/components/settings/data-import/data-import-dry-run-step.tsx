@@ -17,7 +17,10 @@ import {
 } from './data-import-dry-run-step-panels'
 import { ImportBackgroundProgressAlert } from './import-background-progress-alert'
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { DataImportLossAcceptance, type PriceLossAcceptance } from './data-import-loss-acceptance'
+import { priceLossCount } from './import-price-loss'
 import {
+  hasPriceFilters,
   isDryRunExpired,
   isJobRowsPurged,
   isOpenItemSnapshotBlocked,
@@ -40,6 +43,7 @@ export type DataImportDryRunStepProps = {
     onToggleAcceptAll: () => void
     onToggleRow: (rowNo: number, accepted: boolean) => void
   }
+  priceLosses: PriceLossAcceptance
   sameCustomer?: Pick<SameCustomerChoice, 'rowNumbers' | 'onChange'>
   errorThreshold: number
   onErrorThresholdChange: (value: number) => void
@@ -144,7 +148,10 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         priceJumps={props.priceJumps}
       />
 
+      <DataImportLossAcceptance {...props.priceLosses} count={priceLossCount(job)} />
+
       <DataImportDryRunToolbar
+        priceFilters={hasPriceFilters(props.entityType)}
         errorThreshold={props.errorThreshold}
         onErrorThresholdChange={props.onErrorThresholdChange}
         rowFilter={props.rowFilter}
@@ -171,6 +178,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         acceptAllPriceJumps={props.priceJumps.acceptAll}
         acceptedRowNumbers={props.priceJumps.acceptedRowNumbers}
         onToggleRowAcceptance={props.priceJumps.onToggleRow}
+        priceLosses={props.priceLosses}
         markCreated={marksCreatedRows(job.status, props.entityType)}
         sameCustomer={sameCustomerChoice(job, props.sameCustomer)}
       />

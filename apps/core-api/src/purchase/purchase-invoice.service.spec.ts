@@ -878,7 +878,7 @@ describe('PurchaseInvoiceService', () => {
 
     it('should paginate and sort correctly', async () => {
       mockPrisma.purchaseInvoice.findMany.mockResolvedValue([
-        { id: 'inv-1', total_amount: '10.00', payments: [] },
+        { id: 'inv-1', total_amount: '10.00', payments: [], lines: [] },
       ]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 

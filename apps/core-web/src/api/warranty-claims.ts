@@ -46,6 +46,7 @@ export async function fetchWarrantyClaim(orderId: string, claimId: string): Prom
 export function createWarrantyClaim(
   orderId: string,
   payload: CreateWarrantyClaimPayload,
+  idempotencyKey?: string,
 ): Promise<WarrantyClaim> {
   return withTimeout(
     WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
@@ -53,7 +54,11 @@ export function createWarrantyClaim(
     async (signal) => {
       const response = await fetchWithAuth(claimsUrl(orderId), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // The API creates one claim per key, however often the request arrives.
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
         body: JSON.stringify(payload),
         signal,
       })
@@ -165,8 +170,15 @@ export function useWarrantyClaim(orderId: string, claimId: string | null) {
 export function useCreateWarrantyClaim() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ orderId, payload }: { orderId: string; payload: CreateWarrantyClaimPayload }) =>
-      createWarrantyClaim(orderId, payload),
+    mutationFn: ({
+      orderId,
+      payload,
+      idempotencyKey,
+    }: {
+      orderId: string
+      payload: CreateWarrantyClaimPayload
+      idempotencyKey?: string
+    }) => createWarrantyClaim(orderId, payload, idempotencyKey),
     onSuccess: (claim, { orderId }) => {
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), claim)
       // The new draft joins the cached lists it belongs to at once, so the caller can select it without waiting
@@ -213,6 +225,44 @@ export function useUpdateWarrantyClaim() {
     },
     // A save that failed may still have been applied, and a timeout does not say whether it was. The
     // claim is read again instead of trusting the cache.
+    onError: (_error, { orderId, claimId }) => {
+      void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
+      void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
+    },
+  })
+}
+
+export function deleteWarrantyClaim(orderId: string, claimId: string): Promise<void> {
+  return withTimeout(
+    WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
+    'The deletion timed out. Reload the claim list to check.',
+    async (signal) => {
+      const response = await fetchWithAuth(`${claimsUrl(orderId)}/${claimId}`, { method: 'DELETE', signal })
+      if (!response.ok) throw await readErrorMessage(response, 'Failed to delete warranty claim')
+    },
+  )
+}
+
+export function useDeleteWarrantyClaim() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['warranty-claim', 'delete'],
+    mutationFn: ({ orderId, claimId }: { orderId: string; claimId: string }) =>
+      deleteWarrantyClaim(orderId, claimId),
+    onSuccess: (_result, { orderId, claimId }) => {
+      // The draft leaves the cached lists at once, so the page moves on without waiting for a list read.
+      queryClient.setQueriesData<WarrantyClaimListResponse>(
+        { queryKey: warrantyClaimKeys.lists(orderId) },
+        (old) => {
+          if (!old?.data.some((item) => item.id === claimId)) return old
+          const data = old.data.filter((item) => item.id !== claimId)
+          return { data, meta: { total: data.length } }
+        },
+      )
+      queryClient.removeQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
+      void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
+    },
+    // A refused or lost delete: read again what the server holds.
     onError: (_error, { orderId, claimId }) => {
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })

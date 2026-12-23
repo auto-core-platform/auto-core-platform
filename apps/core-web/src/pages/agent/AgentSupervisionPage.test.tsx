@@ -63,6 +63,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/api/agent-supervision-triage', () => ({
@@ -482,7 +483,7 @@ describe('AgentSupervisionPage', () => {
     expect(screen.getByText(deAgent.approvals.payloadJson + ':')).toBeInTheDocument()
   })
 
-  it('CRITICAL SAFETY GUARD: suppresses Approve button for HUMAN_ONLY proposals and displays "Do this manually"', () => {
+  it('CRITICAL SAFETY GUARD: suppresses Approve button for HUMAN_ONLY proposals and offers "Mark as done"', () => {
     renderSupervisionPage()
 
     // For prop-1 (PROPOSE): Approve and Reject buttons exist
@@ -492,7 +493,7 @@ describe('AgentSupervisionPage', () => {
     // For prop-2 (HUMAN_ONLY): Approve button MUST NOT EXIST, but Reject button MUST EXIST
     expect(screen.queryByTestId('approve-btn-prop-2')).not.toBeInTheDocument()
     expect(screen.getByTestId('reject-btn-prop-2')).toBeInTheDocument()
-    expect(screen.getByText(deAgent.approvals.doManually)).toBeInTheDocument()
+    expect(screen.getByTestId('complete-btn-prop-2')).toBeInTheDocument()
     expect(
       screen.getByText(
         /Diese Aktion ist als „Nur manuell“ eingestuft und kan/i,

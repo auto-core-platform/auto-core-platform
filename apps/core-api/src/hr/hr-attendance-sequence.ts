@@ -1,6 +1,10 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { AttendanceEventType, Prisma } from '@prisma/client';
 import type { AttendanceState } from './dto/hr-clock.dto.js';
+import {
+  findSettingsSite,
+  type SettingsSiteClient,
+} from '../site/settings-site.js';
 
 export const ATTENDANCE_SEQUENCE_INVALID = 'ATTENDANCE_SEQUENCE_INVALID';
 export const ATTENDANCE_NOTE_REQUIRED = 'ATTENDANCE_NOTE_REQUIRED';
@@ -273,13 +277,11 @@ export function findCancelPartner<
 }
 
 export async function loadAttendanceTimezone(
-  client: { site: Pick<Prisma.SiteDelegate, 'findFirst'> },
+  client: SettingsSiteClient,
   tenantId: string,
+  employeeId?: string,
 ): Promise<string> {
-  const site = await client.site.findFirst({
-    where: { tenant_id: tenantId, code: 'MAIN', is_active: true },
-    select: { timezone: true },
-  });
+  const site = await findSettingsSite(client, tenantId, { employeeId });
   return site?.timezone || 'Europe/Vienna';
 }
 

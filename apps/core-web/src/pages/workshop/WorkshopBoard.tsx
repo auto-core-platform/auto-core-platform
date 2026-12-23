@@ -16,7 +16,9 @@ import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
+import { mechanicLoadOrders } from './workshop-board-load'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
+import { WorkshopBoardNoMatchLinks } from './WorkshopBoardNoMatchLinks'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
@@ -126,7 +128,11 @@ export default function WorkshopBoard() {
     [orders, columns, viewMode, t],
   )
 
-  const { matchingIds, matchCount } = useWorkshopBoardMatches(orders, urlState)
+  const { matchingIds, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
+    orders,
+    completedOrders,
+    urlState,
+  )
 
   const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
 
@@ -160,6 +166,8 @@ export default function WorkshopBoard() {
             partsWaiting={urlState.partsWaiting}
             overdue={urlState.overdue}
             matchCount={matchCount}
+            readyCount={readyCount}
+            noMatchHelp={<WorkshopBoardNoMatchLinks urlState={urlState} boardDay={boardDay} />}
             onQueryChange={urlState.setQuery}
             onPartsWaitingChange={urlState.setPartsWaiting}
             onOverdueChange={urlState.setOverdue}
@@ -201,9 +209,10 @@ export default function WorkshopBoard() {
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
                   targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                  loadOrders={mechanicLoadOrders(orders, col.id)}
                 />
               ))}
-              <WorkshopBoardCompletedSection orders={completedOrders} />
+              <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
             </HorizontalScrollArea>
 
             <DragOverlay dropAnimation={null}>

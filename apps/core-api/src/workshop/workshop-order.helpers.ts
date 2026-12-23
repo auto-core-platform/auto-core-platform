@@ -39,6 +39,7 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
 export const ORDER_INVOICE_SUMMARY_SELECT = {
   id: true,
   invoice_number: true,
+  draft_number: true,
   status: true,
   cost_bearer: true,
 } as const;
@@ -46,6 +47,7 @@ export const ORDER_INVOICE_SUMMARY_SELECT = {
 export type WorkshopOrderInvoiceSummary = {
   id: string;
   invoice_number: string | null;
+  draft_number?: string;
   status?: InvoiceStatus;
   cost_bearer?: CostBearer;
 };
@@ -290,6 +292,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:
