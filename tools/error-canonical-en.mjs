@@ -624,6 +624,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The package version was not found. Import the package versions first.",
   IMPORT_UNKNOWN_LABOR_OPERATION:
     "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_QUANTITY_NOT_WHOLE:
+    'Row {{row}}, SKU {{sku}}: quantity {{quantity}} is not a whole number, unit {{unit}} is counted in pieces.',
   IMPORT_UNKNOWN_PART:
     "The part was not found. Check the external part ID or import the part first.",
   LABOR_PACKAGE_CODE_TAKEN:
@@ -1005,6 +1007,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_FEE_ORDER_REQUIRED: "A workshop order is required to bill the storage fee.",
   TYRE_FEE_NOT_CONFIGURED: "No storage fee is configured.",
   TYRE_FEE_ORDER_NOT_OPEN: "The fee can only be added to an open workshop order.",
+  TYRE_FEE_ALREADY_BILLED: "The storage fee for this season has already been billed.",
   TYRE_EVENT_TYPE_UNSUPPORTED: "This event type is not supported.",
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",

@@ -6,10 +6,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
 import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-schedule-field-error'
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
-import {
-  type PlannerBooking,
-  useWorkshopResources,
-} from '@/api/workshop'
+import { useWorkshopResources } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
 import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
@@ -18,6 +15,8 @@ import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmit
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
+import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
   isTimeLockedOrder,
   useScheduleError,
@@ -48,7 +47,6 @@ import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/pl
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
-type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export type PlannerCreatePrefill = {
   bayId?: string
@@ -74,8 +72,6 @@ type PlannerCreateSheetProps = {
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
-  bookings: PlannerBooking[]
-  employeesAway: PlannerEmployeeAway[]
 }
 
 export function PlannerCreateSheet({
@@ -87,8 +83,6 @@ export function PlannerCreateSheet({
   timezone,
   openings,
   holidays,
-  bookings,
-  employeesAway,
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -154,9 +148,10 @@ export function PlannerCreateSheet({
     setScheduleError,
   )
 
+  const slotDays = usePlannerSlotDayData(startAt, endAt, timezone)
   const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
-    bookings,
-    employeesAway,
+    bookings: slotDays.bookings,
+    employeesAway: slotDays.employeesAway,
     openings,
     holidays,
     timezone,
@@ -175,6 +170,7 @@ export function PlannerCreateSheet({
     startAt,
     endAt,
     bayCollision,
+    checking: slotDays.status === 'loading',
   })
   const submitPending = createOrder.isPending || isScheduling
 
@@ -290,6 +286,8 @@ export function PlannerCreateSheet({
               <AlertDescription>{t('planner.createSheet.outsideHoursDescription')}</AlertDescription>
             </Alert>
           )}
+
+          <PlannerSlotCheckNote status={slotDays.status} onRetry={slotDays.retry} />
 
           <MechanicAwayAlert
             employeeAway={selectedMechanicAway}
