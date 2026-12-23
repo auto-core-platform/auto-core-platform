@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useLocations, type StorageLocation } from '@/api/locations'
@@ -52,13 +52,33 @@ function buildCancelPayload(
   orderId: string,
   stagedParts: CancelWorkshopOrderPreviewItem[],
   selectedLocations: Record<string, string>,
+  notice: { customerMessage?: string } | null,
 ): CancelWorkshopOrderInput {
-  if (stagedParts.length === 0) return orderId
+  const customer = notice ? { notifyCustomer: true, ...notice } : {}
+  if (stagedParts.length === 0) return notice ? { id: orderId, ...customer } : orderId
   const returnLocations = stagedParts.flatMap((part) => {
     const locationId = selectedLocations[part.reservationId]
     return locationId ? [{ reservationId: part.reservationId, locationId }] : []
   })
-  return { id: orderId, returnLocations }
+  return { id: orderId, returnLocations, ...customer }
+}
+
+/** Preselected offer to email the customer; the advisor unticks it, for example when the customer called in. */
+function useCancelCustomerNotice(email: string | undefined) {
+  const [checked, setChecked] = useState(true)
+  const [message, setMessage] = useState('')
+  const trimmed = message.trim()
+
+  return {
+    notice: email
+      ? { email, checked, message, onCheckedChange: setChecked, onMessageChange: setMessage }
+      : null,
+    request: email && checked ? (trimmed ? { customerMessage: trimmed } : {}) : null,
+    reset: () => {
+      setChecked(true)
+      setMessage('')
+    },
+  }
 }
 
 /** Confirm-then-cancel state of the order page (AUT-2499, AUT-3124). A refusal of the server is shown as its message. */
@@ -67,10 +87,13 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
   const [open, setOpen] = useState(false)
   const [selectedLocations, setSelectedLocations] = useState<Record<string, string>>({})
   const { mutateAsync, isPending } = useCancelWorkshopOrder()
+  // A double click arrives before the button re-renders as disabled.
+  const submitting = useRef(false)
 
-  const previewEnabled = open && hasStagedParts
-  const previewQuery = useWorkshopOrderCancelPreview(orderId, previewEnabled)
-  const locationsQuery = useLocations({ enabled: previewEnabled })
+  const previewQuery = useWorkshopOrderCancelPreview(orderId, open)
+  const locationsEnabled = open && hasStagedParts
+  const locationsQuery = useLocations({ enabled: locationsEnabled })
+  const customerNotice = useCancelCustomerNotice(previewQuery.data?.customerNotice?.email)
 
   const stagedParts = previewQuery.data?.stagedParts ?? EMPTY_STAGED_PARTS
   const bins = useMemo(() => getActiveBins(locationsQuery.data), [locationsQuery.data])
@@ -78,6 +101,7 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
 
   const request = () => {
     setSelectedLocations({})
+    customerNotice.reset()
     setOpen(true)
   }
 
@@ -91,14 +115,20 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
   }
 
   const confirm = async () => {
+    if (submitting.current) return
+    submitting.current = true
     try {
-      const payload = buildCancelPayload(orderId, stagedParts, resolvedSelectedLocations)
+      const payload = buildCancelPayload(orderId, stagedParts, resolvedSelectedLocations, customerNotice.request)
       await mutateAsync(payload)
-      toast.success(t('statusMenu.toast.cancelled'))
+      toast.success(t(customerNotice.request ? 'statusMenu.toast.cancelledNotified' : 'statusMenu.toast.cancelled'))
       setOpen(false)
       setSelectedLocations({})
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('statusMenu.toast.failed')))
+      // The appointment may have passed meanwhile: reload so the offer matches what the server accepts.
+      void previewQuery.refetch()
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -113,7 +143,8 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
     bins,
     selectedLocations: resolvedSelectedLocations,
     setReturnLocation,
-    isLoadingPreview: previewEnabled && (previewQuery.isLoading || locationsQuery.isLoading),
-    previewError: previewEnabled && previewQuery.isError,
+    customerNotice: customerNotice.notice,
+    isLoadingPreview: open && (previewQuery.isLoading || (locationsEnabled && locationsQuery.isLoading)),
+    previewError: open && previewQuery.isError && !previewQuery.data,
   }
 }
