@@ -1,10 +1,13 @@
+import { accessForRole } from '@/access/test-access'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { DASHBOARD_WIDGET_SOURCE_CUSTOMERS } from '@/features/dashboard-widgets/sources'
 import { AddToDashboardButton } from './AddToDashboardButton'
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 const TRIGGER_NAME = 'Zum Dashboard hinzufügen'
 const DUPLICATE_HINT = 'Dieses Widget ist schon auf dem Dashboard'
@@ -22,12 +25,37 @@ function renderAddButton(entry = '/customers?search=klaus') {
   )
 }
 
+function RewriteUrl() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => void navigate('/customers?search=klaus&sortField=name')}>rewrite</button>
+}
+
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
 })
 
 describe('AddToDashboardButton', () => {
+  it('keeps the dialog inputs when the list rewrites its URL while the dialog is open', () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/customers?search=klaus']}>
+          <DashboardWidgetsProvider userKey="test-user">
+            <AddToDashboardButton source={DASHBOARD_WIDGET_SOURCE_CUSTOMERS} />
+            <RewriteUrl />
+          </DashboardWidgetsProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: TRIGGER_NAME }))
+    const name = within(screen.getByRole('dialog')).getByRole('textbox')
+    fireEvent.change(name, { target: { value: 'Meine Kunden' } })
+
+    fireEvent.click(screen.getByText('rewrite'))
+
+    expect(name).toHaveValue('Meine Kunden')
+  })
+
   it('names the trigger "Add to dashboard" and no longer "Add to Dashboard"', () => {
     renderAddButton()
 

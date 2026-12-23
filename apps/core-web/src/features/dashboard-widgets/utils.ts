@@ -1,3 +1,5 @@
+import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
+import { estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { formatIsoMonth } from '@/lib/format'
 import { formatPickerlStatusLabel, formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n/enum-labels'
@@ -29,6 +31,7 @@ export function formatFieldValue(value: unknown, source: DashboardWidgetTableSou
   const format: DashboardWidgetEnumFormat | undefined = source.fields.find((field) => field.key === fieldKey)?.enumFormat
   if (!text || !format) return text
   if (format === 'status') return formatStatusLabel(text)
+  if (format === 'estimateStatus') return estimateVersionStatusLabel(text as WorkshopEstimateStatus)
   if (format === 'isoMonth') return formatIsoMonth(text)
   if (format === 'pickerlStatus') return formatPickerlStatusLabel(text)
   return translateEnumWithGenericFallback('customerType', text)

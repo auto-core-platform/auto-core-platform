@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { useWorkshopEstimateListState } from '@/api/workshop-estimate-list'
 import { useAccess } from '@/access/use-access'
+import { DASHBOARD_WIDGET_SOURCE_ESTIMATES } from '@/features/dashboard-widgets/sources'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -107,6 +108,7 @@ function EstimateListBody({
     <DataTable
       columns={columns}
       data={list.rows}
+      dashboardSource={DASHBOARD_WIDGET_SOURCE_ESTIMATES}
       {...(list.infinite ? list.tableProps : { isLoading: list.isLoading })}
       enableCsvExport={false}
       searchPlaceholder={searchPlaceholder}

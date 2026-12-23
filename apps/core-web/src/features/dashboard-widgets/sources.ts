@@ -1,10 +1,15 @@
+import { CREDIT_NOTE_STATUS_FILTERS } from '@/api/credit-note-status-filter'
 import { PURCHASE_INVOICE_STATUS_FILTERS } from '@/api/purchase-invoice-filters'
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
+import { ESTIMATE_STATUS_CHIPS } from '@/features/workshop/workshop-estimate-list-filters'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 /** Purchase order list status chips a segment can open exactly: the open chip also holds partially received orders. */
 const PURCHASE_ORDER_SEGMENT_STATUSES: readonly string[] = ['DRAFT', 'COMPLETED', 'CANCELLED']
 
 const isPurchaseOrderSegmentStatus = (value: string) => PURCHASE_ORDER_SEGMENT_STATUSES.includes(value)
+const isCreditNoteSegmentStatus = (value: string) => (CREDIT_NOTE_STATUS_FILTERS as readonly string[]).includes(value)
+const isEstimateSegmentStatus = (value: string) => (ESTIMATE_STATUS_CHIPS as readonly string[]).includes(value)
 const isPurchaseBillSegmentStatus = (value: string) => (PURCHASE_INVOICE_STATUS_FILTERS as readonly string[]).includes(value)
 
 function rowId(row: unknown): string | null {
@@ -23,6 +28,7 @@ function detailRoute(basePath: string, suffix = ''): (row: unknown) => string | 
 const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   {
     sourceKey: 'workshop-orders',
+    permission: 'workshop.order.read',
     detailHref: detailRoute('/workshop/orders'),
     labelKey: 'dashboard.sources.workshop-orders',
     listPreviewFields: ['order_number', 'customer.last_name', 'status'],
@@ -35,6 +41,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'purchase-bills',
+    permission: 'purchase.invoice.read',
     detailHref: detailRoute('/purchase-bills'),
     labelKey: 'dashboard.sources.purchase-bills',
     listPreviewFields: ['vendor_invoice_number', 'vendor.name', 'status'],
@@ -47,6 +54,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'invoices',
+    permission: 'invoice.read',
     detailHref: detailRoute('/sales/invoices'),
     labelKey: 'dashboard.sources.invoices',
     listPreviewFields: ['invoice_number', 'customer.last_name', 'status'],
@@ -60,6 +68,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'purchase-orders',
+    permission: 'purchase.order.read',
     detailHref: detailRoute('/purchase-orders'),
     labelKey: 'dashboard.sources.purchase-orders',
     listPreviewFields: ['order_number', 'vendor.name', 'status'],
@@ -72,6 +81,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'sales-orders',
+    permission: 'sales.order.read',
     detailHref: detailRoute('/sales-orders'),
     labelKey: 'dashboard.sources.sales-orders',
     listPreviewFields: ['order_number', 'customer.last_name', 'status'],
@@ -84,6 +94,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'inventory',
+    permission: 'catalog.read',
     detailHref: detailRoute('/inventory', '/ledger'),
     labelKey: 'dashboard.sources.inventory',
     listPreviewFields: ['sku', 'name', 'status'],
@@ -97,6 +108,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'customers',
+    permission: 'customer.read',
     detailHref: detailRoute('/customers'),
     labelKey: 'dashboard.sources.customers',
     listPreviewFields: ['last_name', 'email', 'address_city'],
@@ -109,6 +121,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'vendors',
+    permission: 'vendor.read',
     detailHref: detailRoute('/vendors'),
     labelKey: 'dashboard.sources.vendors',
     listPreviewFields: ['name', 'email', 'account_number'],
@@ -120,6 +133,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'vehicles',
+    permission: 'vehicle.read',
     detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.vehicles',
     listPreviewFields: ['make', 'model', 'plate'],
@@ -132,6 +146,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'pickerl-due',
+    permission: 'vehicle.pickerl.read',
     detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.pickerl-due',
     listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'pickerl_due.due_month'],
@@ -145,6 +160,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'gewaehrleistung-due',
+    permission: 'vehicle_stock.gewaehrleistung.read',
     detailHref: (row) => {
       const vehicleId = (row as { vehicle_id?: unknown } | null)?.vehicle_id
       return typeof vehicleId === 'string' ? `/vehicles/${encodeURIComponent(vehicleId)}` : null
@@ -155,6 +171,56 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'vehicle.plate', labelKey: 'dashboard.fields.plate', type: 'categorical', listFilter: false },
       { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical', listFilter: false },
       { key: 'gewaehrleistung_ends_on', labelKey: 'dashboard.fields.warrantyEnds', type: 'categorical', listFilter: false },
+    ],
+  },
+  {
+    sourceKey: 'credit-notes',
+    permission: 'credit_note.read',
+    detailHref: detailRoute('/finance/credit-notes'),
+    labelKey: 'dashboard.sources.credit-notes',
+    listPreviewFields: ['creditNumber', 'customerName', 'status'],
+    fields: [
+      { key: 'creditNumber', labelKey: 'dashboard.fields.creditNoteNumber', type: 'categorical', listFilter: false },
+      { key: 'customerName', labelKey: 'dashboard.fields.customer', type: 'categorical', listFilter: false },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status', listFilter: isCreditNoteSegmentStatus },
+      { key: 'totalGross', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
+    ],
+  },
+  {
+    sourceKey: 'estimates',
+    permission: 'workshop.estimate.read',
+    detailHref: (row) => {
+      const estimate = row as { order_id?: unknown; version?: unknown } | null
+      if (typeof estimate?.order_id !== 'string') return null
+      return `${APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', encodeURIComponent(estimate.order_id))}#estimate-version-${Number(estimate.version)}`
+    },
+    labelKey: 'dashboard.sources.estimates',
+    listPreviewFields: ['estimate_number', 'customer_name', 'status'],
+    fields: [
+      { key: 'estimate_number', labelKey: 'dashboard.fields.estimateNumber', type: 'categorical', listFilter: false },
+      { key: 'customer_name', labelKey: 'dashboard.fields.customer', type: 'categorical', listFilter: false },
+      {
+        key: 'status',
+        labelKey: 'dashboard.fields.status',
+        type: 'categorical',
+        enumFormat: 'estimateStatus',
+        listParam: 'status',
+        listFilter: isEstimateSegmentStatus,
+      },
+      { key: 'total_gross', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
+    ],
+  },
+  {
+    sourceKey: 'stock-transfers',
+    permission: 'stock.transfer.read',
+    detailHref: detailRoute('/stock-transfers'),
+    labelKey: 'dashboard.sources.stock-transfers',
+    listPreviewFields: ['transferNumber', 'fromSiteName', 'toSiteName', 'status'],
+    fields: [
+      { key: 'transferNumber', labelKey: 'dashboard.fields.transferNumber', type: 'categorical', listFilter: false },
+      { key: 'fromSiteName', labelKey: 'dashboard.fields.fromSite', type: 'categorical', listFilter: false },
+      { key: 'toSiteName', labelKey: 'dashboard.fields.toSite', type: 'categorical', listFilter: false },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
     ],
   },
 ]
@@ -185,4 +251,9 @@ export const DASHBOARD_WIDGET_SOURCE_INVENTORY = getDashboardWidgetSource('inven
 export const DASHBOARD_WIDGET_SOURCE_CUSTOMERS = getDashboardWidgetSource('customers')
 export const DASHBOARD_WIDGET_SOURCE_VENDORS = getDashboardWidgetSource('vendors')
 export const DASHBOARD_WIDGET_SOURCE_VEHICLES = getDashboardWidgetSource('vehicles')
-
+export const DASHBOARD_WIDGET_SOURCE_INVOICES = getDashboardWidgetSource('invoices')
+export const DASHBOARD_WIDGET_SOURCE_PICKERL_DUE = getDashboardWidgetSource('pickerl-due')
+export const DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE = getDashboardWidgetSource('gewaehrleistung-due')
+export const DASHBOARD_WIDGET_SOURCE_CREDIT_NOTES = getDashboardWidgetSource('credit-notes')
+export const DASHBOARD_WIDGET_SOURCE_ESTIMATES = getDashboardWidgetSource('estimates')
+export const DASHBOARD_WIDGET_SOURCE_STOCK_TRANSFERS = getDashboardWidgetSource('stock-transfers')

@@ -7,6 +7,7 @@ import * as dueListApi from '@/api/gewaehrleistung-due-list'
 import { deVehicles } from '@/test/de-vehicles'
 import { accessForRole } from '@/access/test-access'
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/api/gewaehrleistung-due-list')
 const mySites = vi.hoisted(() => ({
   data: [

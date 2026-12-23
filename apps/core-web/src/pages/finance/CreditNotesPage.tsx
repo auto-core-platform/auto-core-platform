@@ -29,6 +29,7 @@ import { creditNoteDisplayTitle } from './credit-note-title'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { DASHBOARD_WIDGET_SOURCE_CREDIT_NOTES } from '@/features/dashboard-widgets/sources'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -244,6 +245,7 @@ export default function CreditNotesPage() {
       <DataTable
         columns={columns}
         data={list.notes}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_CREDIT_NOTES}
         {...list.tableProps}
         toolbarFilters={
           <DataTableStatusQuickFilter

@@ -49,20 +49,26 @@ type DashboardWidgetsGridProps = {
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 
+/** Some lists filter by the viewer's active site ("to do" transfers). */
+function useActiveSiteId(): string | null {
+  return useAuthSession().data?.activeSiteId ?? null
+}
+
 /** Widgets on the same source and API URL share one request; their own filters are applied to the shared rows. */
 function useWidgetRows(widget: DashboardWidget) {
   // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
   const siteDay = useSiteDay()
   const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
+  const activeSiteId = useActiveSiteId()
   const select = useCallback(
     (result: WidgetRowsResult): WidgetData => ({
-      rows: filterWidgetRows(result.rows, request),
+      rows: filterWidgetRows(result.rows, request, { activeSiteId }),
       fetchedCount: result.rows.length,
       total: result.total,
       hasClientFilters: request?.hasClientOnlyFilters ?? false,
       unsupportedFilters: request?.unsupportedFilters ?? [],
     }),
-    [request],
+    [activeSiteId, request],
   )
 
   const scoped = request?.scoped ?? false

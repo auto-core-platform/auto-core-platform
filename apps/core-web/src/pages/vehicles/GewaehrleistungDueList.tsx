@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE } from '@/features/dashboard-widgets/sources'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -9,13 +10,13 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useAccess } from '@/access/use-access'
 import { canAll } from '@/access/access'
-import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
 import {
   dueEmptyKey,
   DueScopeLine,
   useDueSiteScope,
+  useDueStandParam,
   FollowUpRowDialog,
   SiteFilter,
   useDueWindowParam,
@@ -34,7 +35,7 @@ export default function GewaehrleistungDueList() {
   }, [])
   const navigate = useNavigate()
   const [windowDays, setWindowDays] = useDueWindowParam()
-  const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
+  const [stand, setStand] = useDueStandParam()
   const scope = useDueSiteScope()
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])
@@ -61,6 +62,7 @@ export default function GewaehrleistungDueList() {
       <DataTable
         columns={columns}
         data={pageRows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
         emptyStateMessage={t(dueEmptyKey(windowDays))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}

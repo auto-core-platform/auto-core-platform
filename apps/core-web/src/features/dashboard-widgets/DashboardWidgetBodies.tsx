@@ -159,7 +159,8 @@ function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
               const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
               // A segment the list cannot filter by stays inert: it must not open the unfiltered list.
               if (!canDrillDown(source, widget.groupByField, raw)) return
-              navigate(segmentHref(widget.href, widget.groupByField, raw))
+              const listParam = source.fields.find((field) => field.key === widget.groupByField)?.listParam
+              navigate(segmentHref(widget.href, widget.groupByField, raw, listParam))
             }}
           >
             {donutData.map((entry, index) => (

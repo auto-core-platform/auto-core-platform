@@ -13,6 +13,7 @@ import deInventory from '../../../../../locales/de/inventory.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import StockTransferList from './StockTransferList'
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/api/inventory', async () => {
   const actual = await vi.importActual<typeof import('@/api/inventory')>('@/api/inventory')

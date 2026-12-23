@@ -20,6 +20,7 @@ const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
 const blockCalls = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(authState.role),
 }))

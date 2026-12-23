@@ -29,6 +29,15 @@ function filterValueLabel(
   return formatFieldValue(value, source, field)
 }
 
+/** Labels of filters a list keeps under its own URL parameter (`status=SENT,APPROVED`). */
+function ownParamLabels(source: DashboardWidgetTableSource, searchParams: URLSearchParams): string[] {
+  return source.fields.flatMap((field) => {
+    const value = field.listParam ? searchParams.get(field.listParam) : null
+    if (!value) return []
+    return [value.split(',').map((entry) => formatFieldValue(entry, source, field.key)).join(', ')]
+  })
+}
+
 const MAX_TERM_LENGTH = 30
 
 function truncateTerm(term: string | undefined): string | undefined {
@@ -42,11 +51,13 @@ export function describeWidgetFilters(
   t: TFunction<'common'>,
 ): string[] {
   if (!href) return []
-  const { filters, search } = parseDataTableQueryParams(new URL(href, 'http://localhost').searchParams)
+  const { searchParams } = new URL(href, 'http://localhost')
+  const { filters, search } = parseDataTableQueryParams(searchParams)
   const parts = filters
     .filter((filter) => filter.value.trim())
     .map((filter) => filterValueLabel(source, filter.field, filter.value.trim(), t))
     .filter((label): label is string => Boolean(label))
+  parts.push(...ownParamLabels(source, searchParams))
   const term = truncateTerm(search?.trim())
   if (term) parts.push(t('dashboard.nameSearch', { term }))
   return parts
