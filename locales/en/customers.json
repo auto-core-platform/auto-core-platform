@@ -533,5 +533,50 @@
       "version": "Edition {{version}}",
       "showText": "Show text shown"
     }
+  },
+  "merge": {
+    "action": "Merge",
+    "title": "Merge with another customer",
+    "keywords": "duplicate merge combine",
+    "info": "This record becomes part of the target and cannot be restored. Issued documents stay unchanged. A withdrawal keeps applying.",
+    "infoAria": "About merging",
+    "target": "Target customer *",
+    "targetNone": "Choose target customer",
+    "targetSearch": "Search customers…",
+    "targetLoading": "Searching…",
+    "targetEmpty": "No matches",
+    "targetClear": "Remove target customer",
+    "loading": "Loading preview…",
+    "thisRecord": "This record",
+    "targetRecord": "Target",
+    "after": "After",
+    "records": "Records",
+    "empty": "–",
+    "confirm": "Merge permanently",
+    "cancel": "Cancel",
+    "merged": "Customers merged",
+    "reasonTarget": "Choose a target customer",
+    "reasonPreview": "Loading preview",
+    "reasonBlocked": "These records cannot be merged",
+    "groups": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "address": "Address",
+      "vatId": "VAT ID",
+      "paymentTerms": "Payment terms",
+      "language": "Language"
+    },
+    "counts": {
+      "vehicles": "Vehicles",
+      "workshopOrders": "Workshop orders",
+      "salesOrders": "Sales orders",
+      "invoices": "Invoices",
+      "legacyDocuments": "Legacy documents",
+      "tyreSets": "Tyre sets",
+      "notes": "Notes"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
   }
 }

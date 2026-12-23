@@ -189,6 +189,12 @@
       "customerNoteAria": "Anmerkung auf der Rechnung (für den Kunden sichtbar)",
       "customerNoteSaved": "Anmerkung gespeichert",
       "customerNoteFailed": "Anmerkung nicht gespeichert",
+      "conflict": {
+        "changed": "Der Entwurf wurde inzwischen geändert",
+        "changedBy": "Der Entwurf wurde inzwischen von {{name}} geändert",
+        "unsaved": "Ihre letzten Änderungen sind nicht gespeichert.",
+        "reload": "Neu laden"
+      },
       "noteConflict": "Konflikt: {{note}}",
       "incompleteDraft": "Der Rechnungsentwurf ist unvollständig. Bitte ergänzen Sie Kunde und Positionen, bevor Sie die Rechnung ausstellen.",
       "finalizedSuccess": "Rechnung ausgestellt, Rechnungsnummer vergeben.",
