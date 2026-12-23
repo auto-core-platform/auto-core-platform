@@ -409,4 +409,97 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
   it('AUT-4047: the summary of an unknown order is 404', async () => {
     await costBearers(randomUUID()).expect(404);
   });
+
+  /** Invoices one goodwill labor line and issues the customer and the payer invoice. */
+  async function issueGoodwillSplit(
+    qty: number,
+    unitPrice: number,
+    customerSharePct: number,
+  ) {
+    await setFlag(true);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'GOODWILL', payer_customer_id: importerId })
+      .expect(200);
+    const orderId = await completedOrder([{ unitPrice }]);
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+      include: { line_items: true },
+    });
+    await prisma.workshopTaskLineItem.update({
+      where: { id: task.line_items[0].id },
+      data: {
+        quantity: qty,
+        cost_bearer: 'GOODWILL',
+        customer_share_pct: customerSharePct,
+      },
+    });
+    const draft = await createDraft(orderId).expect(201);
+    expect(draft.body.invoices).toHaveLength(2);
+    const ids = (draft.body.invoices as Array<{ id: string }>).map((i) => i.id);
+    for (const id of ids) {
+      await asAdmin(api().patch(`/api/invoices/${id}/issue`)).expect(200);
+    }
+    return prisma.invoice.findFirstOrThrow({ where: { id: ids[0] } });
+  }
+
+  /** KPI totals of the days around `around`, so that a run at midnight stays inside. */
+  async function kpiTotals(around: Date) {
+    const day = (offset: number) =>
+      new Date(around.getTime() + offset * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const site = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const res = await asAdmin(api().get('/api/reports/workshop-kpis'))
+      .query({
+        siteId: site.id,
+        from: day(-1),
+        to: day(1),
+        groupBy: 'mechanic',
+      })
+      .expect(200);
+    return {
+      hours: Number(res.body.totals.sold_hours),
+      labor: Number(res.body.totals.labor_net_revenue),
+    };
+  }
+
+  it.each([
+    { qty: 2, unitPrice: 100, share: 50 },
+    { qty: 3, unitPrice: 99.99, share: 33 },
+  ])(
+    'AUT-3940: $qty h x $unitPrice with $share % customer share count $qty sold hours at the shop rate',
+    async ({ qty, unitPrice, share }) => {
+      const before = await kpiTotals(new Date());
+
+      const invoice = await issueGoodwillSplit(qty, unitPrice, share);
+      const after = await kpiTotals(invoice.date);
+
+      expect(after.hours - before.hours).toBeCloseTo(qty, 2);
+      expect(after.labor - before.labor).toBeCloseTo(qty * unitPrice, 2);
+    },
+  );
+
+  it('AUT-3940: a full credit on one of the two invoices keeps the order hours', async () => {
+    const before = await kpiTotals(new Date());
+    const invoice = await issueGoodwillSplit(2, 100, 50);
+    const draft = await asAdmin(
+      api().post(`/api/invoices/${invoice.id}/credit-notes`),
+    )
+      .send({
+        date: invoice.date.toISOString().slice(0, 10),
+        reason: 'Goodwill',
+        mode: 'FULL',
+      })
+      .expect(201);
+    await asAdmin(api().post(`/api/credit-notes/${draft.body.id}/finalize`))
+      .send({ expectedVersion: 1, idempotencyKey: randomUUID() })
+      .expect(201);
+
+    const after = await kpiTotals(invoice.date);
+
+    expect(after.hours - before.hours).toBeCloseTo(2, 2);
+    expect(after.labor - before.labor).toBeCloseTo(100, 2);
+  });
 });

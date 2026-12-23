@@ -12,6 +12,7 @@ import { clampMcpPage, clampMcpPageSize } from './mcp-output.util.js';
 import { McpWorkshopOrderReadService } from './mcp-workshop-order-read.service.js';
 import type { listWorkshopOrdersInputSchema } from './mcp-tool-schemas.js';
 import type { z } from 'zod';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const CUSTOMER_KEYS = Object.keys(customerSearchRow.shape);
 
@@ -122,7 +123,10 @@ export class McpRecordReadService {
       {
         skip,
         take: pageSize,
-        orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
+        orderBy: withIdTieBreak([
+          { company_name: 'asc' },
+          { last_name: 'asc' },
+        ]),
       },
       input.search,
     );

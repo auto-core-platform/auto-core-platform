@@ -1,4 +1,6 @@
-import { renderHook, act } from '@testing-library/react'
+import { renderHook as renderBareHook, act, type RenderHookOptions } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createElement, type ReactNode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useWorkshopCheckout } from './useWorkshopCheckout'
 import { buildInvoiceLineDiscountUpdates } from './useWorkshopCheckout.logic'
@@ -12,6 +14,15 @@ import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 registerGermanUiForTests()
+
+const queryClient = new QueryClient()
+function renderHook<Result, Props>(callback: (props: Props) => Result, options?: RenderHookOptions<Props>) {
+  return renderBareHook(callback, {
+    ...options,
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children),
+  })
+}
 
 const checkoutToast = deWorkshop.checkout.toast
 

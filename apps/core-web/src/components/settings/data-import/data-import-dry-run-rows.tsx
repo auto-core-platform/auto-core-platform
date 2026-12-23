@@ -27,6 +27,7 @@ type DataImportDryRunRowProps = {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   onToggleRowAcceptance: (rowNo: number, accepted: boolean) => void
+  markCreated: boolean
   sameCustomer?: SameCustomerChoice
 }
 
@@ -37,7 +38,8 @@ type DryRunIssue = {
 
 function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue): string {
   const message = getErrorMessage({ data: issue })
-  if (!issue.field) return message
+  // The quantity text names its column itself, and opening stock has no wizard field labels.
+  if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
 
   const fieldLabel = issue.field.startsWith('custom_fields.')
     ? issue.field.slice('custom_fields.'.length)
@@ -65,6 +67,19 @@ function makeScopedLaborCode(entityType: ImportEntityTypeUi, row: ImportJobRow):
   return normalized && typeof normalized.make === 'string' && typeof normalized.code === 'string'
     ? normalized.code
     : null
+}
+
+/** After an aborted import: whether this planned new record was written. */
+function DryRunCreatedState(props: { row: ImportJobRow; show: boolean }) {
+  const { t } = useTranslation('settings')
+  if (!props.show || props.row.action !== 'CREATE') return null
+  return (
+    <div data-testid={`import-row-state-${props.row.row_no}`} className="text-xs text-muted-foreground">
+      {props.row.entity_id
+        ? t('dataImport.dryRun.rowState.created')
+        : t('dataImport.dryRun.rowState.notCreated')}
+    </div>
+  )
 }
 
 function DryRunPlannedCode(props: { rowNo: number; code: string | null }) {
@@ -112,6 +127,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             </Badge>
           ) : null}
         </div>
+        <DryRunCreatedState row={row} show={props.markCreated} />
       </TableCell>
       <TableCell className="font-mono text-xs">
         {typeof row.external_id === 'string'
@@ -148,6 +164,7 @@ export type DataImportDryRunRowsProps = {
   acceptAllPriceJumps: boolean
   acceptedRowNumbers: number[]
   onToggleRowAcceptance: (rowNo: number, accepted: boolean) => void
+  markCreated?: boolean
   sameCustomer?: SameCustomerChoice
 }
 
@@ -179,6 +196,7 @@ export function DataImportDryRunRows(props: DataImportDryRunRowsProps) {
                 acceptAllPriceJumps={props.acceptAllPriceJumps}
                 acceptedRowNumbers={props.acceptedRowNumbers}
                 onToggleRowAcceptance={props.onToggleRowAcceptance}
+                markCreated={props.markCreated === true}
                 sameCustomer={props.sameCustomer}
               />
             ))}

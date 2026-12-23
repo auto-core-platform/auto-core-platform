@@ -114,7 +114,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Number,
     required: false,
     description:
-      'Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty.',
+      'Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty.',
   })
   pickedQty?: number;
 
@@ -122,7 +122,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Number,
     required: false,
     description:
-      'Quantity currently staged in the job tote (order detail only).',
+      'Quantity currently staged in the job tote (order detail and pick list).',
   })
   stagedQty?: number;
 
@@ -130,7 +130,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Number,
     required: false,
     description:
-      'Quantity already consumed/issued from the job tote (order detail only).',
+      'Quantity already consumed/issued from the job tote (order detail and pick list).',
   })
   consumedQty?: number;
 
@@ -139,7 +139,7 @@ export class WorkshopTaskLineItemResponseDto {
     required: false,
     nullable: true,
     description:
-      'Storage bin to return staged parts to: origin bin, else default bin (order detail only).',
+      'Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list).',
   })
   returnLocationId?: string | null;
 
@@ -147,7 +147,8 @@ export class WorkshopTaskLineItemResponseDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Display label of the return storage bin (order detail only).',
+    description:
+      'Display label of the return storage bin (order detail and pick list).',
   })
   returnLocationLabel?: string | null;
 
@@ -155,7 +156,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Number,
     required: false,
     description:
-      'Quantity still on order for this line, only when above zero (order detail only).',
+      'Quantity still on order for this line, only when above zero (order detail and pick list).',
   })
   onOrderQty?: number;
 
@@ -164,7 +165,7 @@ export class WorkshopTaskLineItemResponseDto {
     required: false,
     nullable: true,
     description:
-      'EAN of the linked catalog item (order detail only); used to match scanner input.',
+      'EAN of the linked catalog item (order detail and pick list); used to match scanner input.',
   })
   ean?: string | null;
 
@@ -181,7 +182,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: String,
     required: false,
     description:
-      'Unit of the catalog item (order detail only); decides whether fractional quantities can be picked.',
+      'Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked.',
   })
   unit?: string;
 
@@ -196,7 +197,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Boolean,
     required: false,
     description:
-      'Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate.',
+      'Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate.',
   })
   blocksCompletion?: boolean;
 

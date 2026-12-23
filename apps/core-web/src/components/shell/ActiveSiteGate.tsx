@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router-dom'
 import { subscribeActiveSiteRequired } from '@/api/active-site-required'
 import type { MeSite } from '@/api/sites'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,22 @@ type ActiveSiteGateState = {
   sitesFailed: boolean
   onPickSite: (siteId: string) => void
   onRetrySites: () => void
+}
+
+const NoSiteEntry = React.lazy(() =>
+  import('@/features/site-setup/NoSiteEntry').then((m) => ({ default: m.NoSiteEntry })),
+)
+
+/** The pages that create the first site: a user without any site keeps them whatever the API answers. */
+const SETUP_PATH = /^\/settings(\/(legal-entities|sites)(\/.*)?|\/)?$/
+/** Further administration that works without a site, until the API asks for one. */
+const SITE_FREE_PATH = /^\/(settings|platform|hr)(\/|$)/
+/** Sections and pages under those prefixes whose own requests need a site. */
+const SITE_BOUND_PATH = /^\/(settings\/(audit-logs|bays|hours|locations|online-booking)|hr\/leave)(\/|$)/
+
+function keepsPageWithoutSite(pathname: string, siteRequired: boolean): boolean {
+  if (SETUP_PATH.test(pathname)) return true
+  return !siteRequired && SITE_FREE_PATH.test(pathname) && !SITE_BOUND_PATH.test(pathname)
 }
 
 const ActiveSiteGateContext = React.createContext<ActiveSiteGateState | null>(null)
@@ -31,15 +48,15 @@ function useActiveSiteRequired(activeSiteId: string | null): boolean {
   return flagged !== null && flagged.siteId === activeSiteId
 }
 
-type GateView = 'page' | 'loading' | 'failed' | 'picker'
+type GateView = 'page' | 'loading' | 'failed' | 'picker' | 'noSite'
 
-function resolveGateView(gate: ActiveSiteGateState, siteRequired: boolean): GateView {
+function resolveGateView(gate: ActiveSiteGateState, siteRequired: boolean, pathname: string): GateView {
   if (gate.activeSiteId && !siteRequired) return 'page'
   if (gate.sitesLoading) return 'loading'
   if (gate.sitesFailed) return 'failed'
-  // Users without any site keep the pages that need none, until the API asks for a site.
-  if (!siteRequired && gate.sites.length === 0) return 'page'
-  return 'picker'
+  if (gate.sites.length > 0) return 'picker'
+  // AUT-3224: without any site, a page that needs one is never mounted, so it sends no request that must fail.
+  return keepsPageWithoutSite(pathname, siteRequired) ? 'page' : 'noSite'
 }
 
 /**
@@ -51,11 +68,19 @@ function resolveGateView(gate: ActiveSiteGateState, siteRequired: boolean): Gate
 export function ActiveSiteOutlet({ children, siteOptional }: { children: React.ReactNode; siteOptional?: boolean }) {
   const gate = React.useContext(ActiveSiteGateContext)
   const siteRequired = useActiveSiteRequired(gate?.activeSiteId ?? null)
+  const { pathname } = useLocation()
   if (!gate || siteOptional) return children
 
-  const view = resolveGateView(gate, siteRequired)
+  const view = resolveGateView(gate, siteRequired, pathname)
   if (view === 'page') return children
   if (view === 'loading') return <PageLoader />
+  if (view === 'noSite') {
+    return (
+      <React.Suspense fallback={<PageLoader />}>
+        <NoSiteEntry />
+      </React.Suspense>
+    )
+  }
   return <ActiveSitePicker sites={gate.sites} failed={view === 'failed'} gate={gate} />
 }
 
@@ -83,12 +108,7 @@ function ActiveSitePicker({
           </Button>
         </div>
       ) : null}
-      {!failed && sites.length === 0 ? (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {t('nav:siteSwitcher.noSiteAvailable')}
-        </p>
-      ) : null}
-      {!failed && sites.length > 0 ? (
+      {!failed ? (
         <ul className="max-h-[70vh] space-y-2 overflow-y-auto">
           {sites.map((site) => (
             <li key={site.id}>

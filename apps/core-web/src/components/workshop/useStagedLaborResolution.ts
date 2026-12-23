@@ -5,6 +5,7 @@ import {
   type LaborResolveContext,
   type ResolvableLaborDraft,
 } from "./labor-resolution";
+import { formatLineNumberText } from "./line-number-input";
 
 type ResolvableDraft = ResolvableLaborDraft & {
   laborOperationId?: string;
@@ -49,7 +50,9 @@ function useStagedLaborResolution<T extends ResolvableDraft>(
     });
     if (!resolved || stagedIdRef.current !== operation.id) return;
     setQty((qty) =>
-      qty === String(operation.standardHours) ? String(resolved.standardHours) : qty,
+      qty === formatLineNumberText(operation.standardHours)
+        ? formatLineNumberText(resolved.standardHours)
+        : qty,
     );
   };
 }
