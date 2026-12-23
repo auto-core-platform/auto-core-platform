@@ -4580,6 +4580,10 @@
       "public": true,
       "params": []
     },
+    "TRADE_IN_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "TRANSCRIPT_EMPTY": {
       "public": true,
       "params": []

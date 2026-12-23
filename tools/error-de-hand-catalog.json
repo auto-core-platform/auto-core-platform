@@ -1263,6 +1263,7 @@
   "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
   "PURCHASE_EXPORT_TAX_KEY_MISSING": "Der Steuerschlüssel für IG oder § 13b fehlt. Im DATEV-Profil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für 19 % oder 7 % ausfüllen.",
   "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
+  "TRADE_IN_ACCOUNT_MISSING": "Das Inzahlungnahme-Konto (marginScheme.tradeInAccount) fehlt im Exportprofil.",
   "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",
   "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
   "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
