@@ -1265,6 +1265,7 @@
   "TYRE_FEE_ORDER_REQUIRED": "Für die Einlagerungsgebühr wird ein Werkstattauftrag benötigt.",
   "TYRE_FEE_NOT_CONFIGURED": "Es ist keine Einlagerungsgebühr hinterlegt.",
   "TYRE_FEE_ORDER_NOT_OPEN": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
+  "TYRE_FEE_ALREADY_BILLED": "Die Einlagerungsgebühr für diese Saison wurde bereits berechnet.",
   "TYRE_EVENT_TYPE_UNSUPPORTED": "Dieser Vorgang wird nicht unterstützt.",
   "PLANNER_RANGE_INVALID": "Der gewählte Zeitraum ist ungültig.",
   "PLANNER_RANGE_TOO_LARGE": "Der gewählte Zeitraum ist zu lang (max. 8 Tage).",

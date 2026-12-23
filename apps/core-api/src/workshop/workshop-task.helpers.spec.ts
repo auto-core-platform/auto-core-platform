@@ -1530,16 +1530,24 @@ describe('workshop-task.helpers', () => {
       expect(status).toBe(WorkshopPartLineExecutionStatus.CONSUMED);
     });
 
-    it('returns STAGED when staged > 0 and consumed < requested qty', () => {
-      const status = computePartItemExecutionStatus(2, [
-        {
-          workshop_task_line_item_id: 'line-1',
-          quantity_consumed: 0,
-          quantity_staged: 1,
-        },
-      ]);
-      expect(status).toBe(WorkshopPartLineExecutionStatus.STAGED);
-    });
+    it.each([
+      [2, 0, 2, WorkshopPartLineExecutionStatus.STAGED],
+      [2, 1, 1, WorkshopPartLineExecutionStatus.STAGED],
+      [3, 0, 2, WorkshopPartLineExecutionStatus.PENDING_PICK],
+      [3, 1, 1, WorkshopPartLineExecutionStatus.PENDING_PICK],
+    ])(
+      'qty %d with %d consumed and %d staged is %s',
+      (qty, consumed, staged, expected) => {
+        const status = computePartItemExecutionStatus(qty, [
+          {
+            workshop_task_line_item_id: 'line-1',
+            quantity_consumed: consumed,
+            quantity_staged: staged,
+          },
+        ]);
+        expect(status).toBe(expected);
+      },
+    );
 
     it('returns PENDING_PICK when no quantity is staged or consumed', () => {
       const status = computePartItemExecutionStatus(2, [

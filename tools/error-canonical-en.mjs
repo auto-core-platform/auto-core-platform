@@ -1005,6 +1005,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_FEE_ORDER_REQUIRED: "A workshop order is required to bill the storage fee.",
   TYRE_FEE_NOT_CONFIGURED: "No storage fee is configured.",
   TYRE_FEE_ORDER_NOT_OPEN: "The fee can only be added to an open workshop order.",
+  TYRE_FEE_ALREADY_BILLED: "The storage fee for this season has already been billed.",
   TYRE_EVENT_TYPE_UNSUPPORTED: "This event type is not supported.",
   PLANNER_RANGE_INVALID: "The selected time range is invalid.",
   PLANNER_RANGE_TOO_LARGE: "The selected time range is too long (max. 8 days).",

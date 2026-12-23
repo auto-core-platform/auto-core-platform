@@ -703,10 +703,13 @@ export function computePartItemExecutionStatus(
   if (consumed.gte(new Prisma.Decimal(requestedQty))) {
     return WorkshopPartLineExecutionStatus.CONSUMED;
   }
-  const hasStaged = lineReservations.some((reservation) =>
-    new Prisma.Decimal(reservation.quantity_staged).gt(0),
+  const staged = lineReservations.reduce(
+    (sum, reservation) =>
+      sum.add(new Prisma.Decimal(reservation.quantity_staged)),
+    new Prisma.Decimal(0),
   );
-  if (hasStaged) {
+  // A raised quantity leaves a rest to pick, so the line is open again (AUT-4076).
+  if (staged.gt(0) && consumed.add(staged).gte(requestedQty)) {
     return WorkshopPartLineExecutionStatus.STAGED;
   }
   return WorkshopPartLineExecutionStatus.PENDING_PICK;
