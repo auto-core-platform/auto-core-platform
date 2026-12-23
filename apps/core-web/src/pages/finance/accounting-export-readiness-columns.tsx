@@ -13,6 +13,22 @@ import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readine
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
+/** Reads the access itself: as a column dependency it would rebuild the cells on every render and close "Was tun?". */
+function BackfillButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  return (
+    <RegistryActionButton
+      className="my-1 min-h-11"
+      size="sm"
+      action={createAccountingAllocationBackfillAction(t)}
+      record={{}}
+      runContext={{ openBackfill: onClick }}
+      access={access}
+    />
+  )
+}
+
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
 export function useReadinessColumns(
   legalEntityId: string,
@@ -21,7 +37,6 @@ export function useReadinessColumns(
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
   const whatToDo = useWhatToDoTexts()
-  const access = useAccess()
 
   return useMemo(
     () => [
@@ -87,13 +102,8 @@ export function useReadinessColumns(
                         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
                       }}
                     >
-                      <RegistryActionButton
-                        className="my-1 min-h-11"
-                        size="sm"
-                        action={createAccountingAllocationBackfillAction(t)}
-                        record={{}}
-                        runContext={{ openBackfill: () => onBackfill({ id: row.original.id, number: row.original.number }) }}
-                        access={access}
+                      <BackfillButton
+                        onClick={() => onBackfill({ id: row.original.id, number: row.original.number })}
                       />
                     </div>
                   ) : null}
@@ -159,6 +169,6 @@ export function useReadinessColumns(
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
-    [t, missing, whatToDo, legalEntityId, access, onBackfill],
+    [t, missing, whatToDo, legalEntityId, onBackfill],
   )
 }

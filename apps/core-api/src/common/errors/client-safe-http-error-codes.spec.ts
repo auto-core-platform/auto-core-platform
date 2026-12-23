@@ -213,6 +213,8 @@ describe('client-safe HTTP error codes', () => {
   it('lists every accounting-export HTTP exception code', () => {
     const codes = accountingExportHttpExceptionCodes();
     expect(codes).toEqual([
+      'ACCOUNTING_ALLOCATION_NOT_MISSING',
+      'ACCOUNTING_DEBTOR_ACCOUNT_MISSING',
       'EXPORT_BLOCKED',
       'EXPORT_EMPTY_PERIOD',
       'EXPORT_IDEMPOTENCY_CONFLICT',
