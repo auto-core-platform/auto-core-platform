@@ -86,7 +86,8 @@
         "master": "Details",
         "schedule": "Work schedule",
         "leave": "Leave",
-        "evidence": "Evidence"
+        "evidence": "Evidence",
+        "productivity": "Productive"
       },
       "unsaved": "Unsaved",
       "saveMaster": "Save details",
@@ -181,6 +182,24 @@
       "inactive": "An inactive employee “{{name}}” already exists.",
       "open": "Open",
       "reactivate": "Reactivate"
+    },
+    "productivity": {
+      "current": "Productive today: {{percent}} %",
+      "hintLabel": "About the productive share",
+      "shareHint": "Only the productive share counts as available workshop time. Preset: mechanic 100 %, apprentice 50 %, others 0 %.",
+      "percent": "Share (%)",
+      "effectiveFrom": "Valid from",
+      "save": "Save share",
+      "saved": "Productive share saved",
+      "saveFailed": "Saving failed",
+      "loading": "Loading …",
+      "loadFailed": "Productive share not loaded",
+      "noHistory": "No change recorded yet.",
+      "fromStart": "From the start",
+      "from": "From {{date}}",
+      "reasonPercent": "Enter a share from 0 to 100",
+      "reasonDate": "Choose a valid-from date",
+      "reasonUnchanged": "Nothing changed yet"
     }
   },
   "clock": {

@@ -214,6 +214,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'VehicleMakeAlias',
   'EmployeeLeaveBalance',
   'EmployeeWorkSchedule',
+  'EmployeeProductivity',
   'PartsReservation',
   'PartsRequisition',
   'PartsRequisitionLine',
