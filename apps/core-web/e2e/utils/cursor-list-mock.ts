@@ -116,6 +116,14 @@ export async function mockCursorList<TRow>(
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 
+  // A row under the mouse loads its detail in advance. A context route: a detail mock of the spec still wins.
+  await page.context().route((url) => url.pathname.startsWith(`${path}/`), async (route) => {
+    const id = new URL(route.request().url()).pathname.slice(path.length + 1);
+    const row = route.request().method() === 'GET' ? (rows as Array<{ id?: string }>).find((candidate) => candidate.id === id) : undefined;
+    if (row) await route.fulfill({ json: row });
+    else await route.fallback();
+  });
+
   await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
     const url = new URL(route.request().url());
     requests.list.push(url);

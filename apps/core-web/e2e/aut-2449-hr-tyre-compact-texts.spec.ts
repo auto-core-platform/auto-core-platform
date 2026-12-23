@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { mockEmployeeSideEndpoints, mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-2449: Kompakte Texte leftovers on HR employees and the tyre-set detail.
@@ -65,7 +66,7 @@ for (const width of [375, 1280]) {
     test('WHEN an employee drawer opens THEN there is no "Nächste Schritte" box and the account hint appears once', async ({ page }, testInfo) => {
       await openEmployees(page)
       const row = page.getByRole('row', { name: /Markus Huber/ })
-      if (await row.count()) await row.first().click({ position: { x: 4, y: 4 } })
+      if (await isTableRow(page, 'Markus Huber')) await row.first().click({ position: { x: 4, y: 4 } })
       else await page.getByRole('listitem').filter({ hasText: 'Markus Huber' }).getByRole('button').first().click({ position: { x: 4, y: 4 } })
       const sheet = page.getByTestId('employee-detail-sheet')
       await expect(sheet).toBeVisible()

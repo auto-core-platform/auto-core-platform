@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson } from './helpers/quick-register'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-1397: Mitarbeiter context menu — "Deaktivieren" (with undo) for active employees,
@@ -65,7 +66,7 @@ async function mockEmployees(
 // Phone list: the row actions dropdown, whose items are menuitems.
 async function openRowMenu(page: Page, name: string) {
   const row = page.getByRole('row').filter({ hasText: name })
-  if (await row.count()) {
+  if (await isTableRow(page, name)) {
     await row.getByRole('cell').last().click({ button: 'right' })
     return
   }

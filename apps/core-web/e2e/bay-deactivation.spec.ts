@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay, createMockListResponse } from './utils/mock-factories'
+import { isTableRow } from './utils/list-row'
 
 const FLOW_API_PREFIXES = ['/api/bays', '/api/workshop']
 
@@ -60,7 +61,7 @@ async function mockBaySettings(page: Page, impact: { openOrders: number } | 'fai
 async function openDeactivate(page: Page) {
   await new AutoCorePage(page, DE_SETTINGS.tabs.bays).navigate('/settings/bays')
   const row = page.getByRole('row').filter({ hasText: 'Bühne 1' })
-  if (await row.count()) {
+  if (await isTableRow(page, 'Bühne 1')) {
     await row.getByRole('cell').last().click({ button: 'right' })
   } else {
     // Phone list: the row actions dropdown.
