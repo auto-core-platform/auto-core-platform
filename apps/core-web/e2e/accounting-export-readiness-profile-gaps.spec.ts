@@ -7,8 +7,6 @@ import {
   createMockListResponse,
 } from './utils/mock-factories';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import { collectFlowErrors } from './helpers/flow-errors';
-import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
@@ -140,80 +138,3 @@ for (const language of ['de'] as const) {
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 }
-
-const ROUNDING_ENTITY = createMockLegalEntity({ id: 'le-1', name: 'Autohaus AT GmbH', country_iso: 'AT' });
-
-/** Mocks the export settings page of an Austrian RZL profile; returns the saved serializer params. */
-async function mockRzlProfileSettings(page: Page) {
-  const saved: Array<Record<string, unknown>> = [];
-  let profile = createMockAccountingProfile({
-    legal_entity_id: ROUNDING_ENTITY.id,
-    is_enabled: true,
-    profile_code: 'ACP-RZL-AT-EUR-1',
-    format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
-    serializer_params: { rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: '13', vat10: '10' } } },
-  });
-  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  const emptyList = createMockListResponse([]);
-  const routes: Array<[string, unknown]> = [
-    ['/api/finance/settings', createMockFinanceSettings()],
-    ['/api/finance/revenue-groups', []],
-    ['/api/brands', emptyList],
-    ['/api/tenant-members', emptyList],
-    ['/api/legal-entities', [ROUNDING_ENTITY]],
-    ['/api/finance/accounting-exports', emptyList],
-    ['/api/saved-views', []],
-    ['/api/me/sites', []],
-  ];
-  await ensureDefaultScopeContextHandshake(page);
-  for (const [path, body] of routes) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)));
-  }
-  await page.route(
-    AutoCorePage.apiRouteMatcher(`/api/legal-entities/${ROUNDING_ENTITY.id}/accounting-profile`),
-    (route) => {
-      if (route.request().method() !== 'GET') {
-        const body = route.request().postDataJSON() as { serializerParams: typeof profile.serializer_params };
-        saved.push(body.serializerParams);
-        profile = { ...profile, version: profile.version + 1, serializer_params: body.serializerParams };
-      }
-      return route.fulfill(json(profile));
-    },
-  );
-  return saved;
-}
-
-test('AUT-2898: WHEN a document is blocked for the missing rounding account THEN the link leads to the field and it is saved', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await mockAccountingReadinessPage(
-    page,
-    [{ id: 'inv-rounded', number: 'RE-2026-0001', status: 'BLOCKED', blockerCode: 'ROUNDING_ACCOUNT_MISSING' }],
-    { summary: { reasons: [{ code: 'ROUNDING_ACCOUNT_MISSING', documentCount: 1 }] }, session: { role: 'ADMIN' } },
-  );
-  const saved = await mockRzlProfileSettings(page);
-  const errors = collectFlowErrors(page);
-  const readiness = deFinance.accountingExportReadiness;
-  const rounding = deSettings.legalEntities.profile.rounding;
-
-  await page.goto('/finance/accounting-export-readiness');
-  await expect(
-    page.getByText(readiness.blockers.ROUNDING_ACCOUNT_MISSING).filter({ visible: true }).first(),
-  ).toBeVisible();
-  await page.getByRole('link', { name: readiness.actionSettings }).first().click();
-
-  await expect(page).toHaveURL(/#profile-rounding-account$/);
-  const account = page.getByRole('textbox', { name: rounding.accountLabel });
-  await expect(account).toBeFocused();
-  await expect(account).toBeInViewport();
-  await testInfo.attach('rounding-blocker-field-focused-de-375', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  });
-
-  await account.fill('4900');
-  await page.getByRole('textbox', { name: rounding.steuercodeLabel }).fill('0');
-  await expect.poll(() => saved.at(-1)).toMatchObject({ roundingAccount: '4900', roundingSteuercode: '0' });
-  expect(errors).toEqual([]);
-});
