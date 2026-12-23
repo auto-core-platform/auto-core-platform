@@ -1571,6 +1571,7 @@
     "loadFailed": "Could not load open items.",
     "exportFailed": "Export failed.",
     "forbidden": "No access to open items.",
+    "snapshotLoaded": "New status of {{date}} loaded",
     "columns": {
       "customer": "Customer",
       "docType": "Type",

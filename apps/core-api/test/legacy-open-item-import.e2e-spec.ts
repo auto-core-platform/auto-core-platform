@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
+import { io, type Socket } from 'socket.io-client';
+import {
+  DASHBOARD_ENTITY_UPDATED_EVENT,
+  type DashboardEntityUpdatedPayload,
+} from '../src/dashboard-realtime/dashboard-events.types.js';
 import { publishOpenItemSnapshot } from '../src/import/legacy-open-item-import.apply.js';
 import {
   parseMigrationManifestJson,
@@ -11,7 +16,10 @@ import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
+import { createE2eTenant } from './helpers/e2e-suite.js';
 import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
 } from './tenant-test-utils.js';
@@ -97,6 +105,28 @@ const SNAPSHOT = () => [
     remaining_amount: '30.00',
   }),
 ];
+
+/** A dashboard socket that collects the snapshot events it gets. */
+async function listen(baseUrl: string, token: string) {
+  const socket: Socket = io(`${baseUrl}/dashboard-realtime`, {
+    path: '/api/socket.io',
+    transports: ['websocket'],
+    reconnection: false,
+    auth: { token: token.replace(/^Bearer /, '') },
+  });
+  const events: DashboardEntityUpdatedPayload[] = [];
+  socket.on(
+    DASHBOARD_ENTITY_UPDATED_EVENT,
+    (payload: DashboardEntityUpdatedPayload) => {
+      if (payload.type === 'LEGACY_OPEN_ITEM_SNAPSHOT') events.push(payload);
+    },
+  );
+  await new Promise<void>((resolve, reject) => {
+    socket.once('connect', () => resolve());
+    socket.once('connect_error', reject);
+  });
+  return { socket, events };
+}
 
 describe('Legacy open item import (e2e)', () => {
   const suite = setupImportE2eSuite('aut630-open');
@@ -1272,5 +1302,54 @@ describe('Legacy open item import (e2e)', () => {
         as_of: null,
       });
     });
+  });
+
+  it('signals one publish with one event, only to members of the tenant who may read the open items (AUT-2985)', async () => {
+    await suite.app.listen(0);
+    const baseUrl = (await suite.app.getUrl()).replace('[::1]', '127.0.0.1');
+    const other = await createE2eTenant(
+      suite.app,
+      suite.prisma,
+      'aut2985-other',
+    );
+    const bearer = (role: 'ACCOUNTING' | 'SALES' | 'TECH') =>
+      createMemberBearer(
+        suite.prisma,
+        suite.app.get(AuthService),
+        { ...suite.tenant, firebaseUid: '', email: '', role },
+        role,
+      );
+    const clients = {
+      admin: await listen(baseUrl, suite.token),
+      accounting: await listen(baseUrl, await bearer('ACCOUNTING')),
+      sales: await listen(baseUrl, await bearer('SALES')),
+      tech: await listen(baseUrl, await bearer('TECH')),
+      stranger: await listen(baseUrl, other.authToken),
+    };
+    try {
+      await importSnapshot(SNAPSHOT());
+      // The events are sent after the apply; give a second or a wrong recipient the time to show up.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+      const run = await suite.prisma.migrationRun.findFirstOrThrow({
+        where: { tenant_id: suite.tenant.tenantId },
+        select: { id: true },
+      });
+      const expected = {
+        type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+        action: 'UPDATED',
+        entityId: run.id,
+        asOf: day(-1),
+        timestamp: expect.any(String) as string,
+      };
+      expect(clients.admin.events).toEqual([expected]);
+      expect(clients.accounting.events).toEqual([expected]);
+      expect(clients.sales.events).toEqual([]);
+      expect(clients.tech.events).toEqual([]);
+      expect(clients.stranger.events).toEqual([]);
+    } finally {
+      for (const client of Object.values(clients)) client.socket.disconnect();
+      await cleanupTestTenantGraph(suite.prisma, other.tenantId);
+    }
   });
 });
