@@ -17,6 +17,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService as SiteAccessService } from '../site/site-context.service.js';
+import { gewaehrleistungEntryStatus } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-due-stand.js';
 import {
   addIsoDays,
   viennaIsoDay,
@@ -201,6 +202,15 @@ export class FollowUpService {
         if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
           throw new NotFoundException('Follow-up subject not found.');
         }
+        const status =
+          subject.column === 'vehicle_sale_id'
+            ? await gewaehrleistungEntryStatus(
+                tx,
+                { tenantId, siteIds, saleId: subject.id },
+                input.outcome,
+                now,
+              )
+            : followUpStatusForOutcome(input.outcome);
         await tx.followUpEntry.updateMany({
           where: {
             tenant_id: tenantId,
@@ -216,7 +226,7 @@ export class FollowUpService {
             subject_type: subject.type,
             [subject.column]: subject.id,
             outcome: input.outcome,
-            status: followUpStatusForOutcome(input.outcome),
+            status,
             note,
             follow_up_on: input.follow_up_on
               ? new Date(`${input.follow_up_on}T00:00:00.000Z`)

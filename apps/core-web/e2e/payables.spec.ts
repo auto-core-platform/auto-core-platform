@@ -32,16 +32,29 @@ const SKONTO = {
   total_amount: '200.00', paid_amount: '0.00', open_amount: '200.00',
 }
 const ROWS = [OVERDUE, SKONTO]
+const due = (id: string, dueIn: number, skontoIn: number | null) => ({
+  ...createMockPurchaseBill({ id: `pay-${id}`, vendor_invoice_number: `ER-${id.toUpperCase()}`, vendor, vendor_id: vendor.id, status: 'POSTED', due_date: viennaDay(dueIn), skonto_deadline: skontoIn === null ? null : viennaDay(skontoIn) }),
+  total_amount: '100.00', paid_amount: '0.00', open_amount: '100.00',
+})
+// In the order of the next pay date, as the server sends "pay this week"; `later` is in no filter.
+const WEEK_ROWS = [OVERDUE, due('soon', 1, null), SKONTO, due('both', 6, 4), due('later', 30, null)]
 
-/** Narrows rows like the server does: posted only, `due=overdue` by due date, `due=skonto` by Skonto deadline. */
+/** Narrows rows like the server does: posted only, by due date and Skonto deadline. */
 function serverFilter(rows: typeof ROWS, params: URLSearchParams) {
-  const due = params.get('due')
+  const filter = params.get('due')
   const today = viennaDay(0)
+  const soon = viennaDay(7)
   return rows.filter((row) => {
     if (params.get('status') !== 'POSTED') return false
-    if (due === 'overdue') return String(row.due_date).slice(0, 10) < today
-    if (due === 'skonto') return row.skonto_deadline != null && String(row.skonto_deadline).slice(0, 10) >= today && String(row.skonto_deadline).slice(0, 10) <= viennaDay(7)
-    return true
+    const dueDay = String(row.due_date).slice(0, 10)
+    const skontoDay = row.skonto_deadline == null ? '' : String(row.skonto_deadline).slice(0, 10)
+    const matches = {
+      overdue: dueDay < today,
+      due_soon: dueDay >= today && dueDay <= soon,
+      skonto: skontoDay >= today && skontoDay <= soon,
+    }
+    if (filter === 'pay_week') return Object.values(matches).some(Boolean)
+    return filter ? matches[filter as keyof typeof matches] : true
   })
 }
 
@@ -111,6 +124,61 @@ for (const width of [375, 1280]) {
       await expect(rows).toHaveCount(1)
       await expect(rows).toContainText('ER-SKONTO')
       await attach(testInfo, `payables-skonto-filter-de-${width}`, page)
+    })
+
+    test('"pay this week" shows the union of the three filters once each, with reason, and survives reload and back', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPage(page, WEEK_ROWS)
+      // The bill opened for the "back" step.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/pay-soon'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...WEEK_ROWS[1], payments: [] }) }),
+      )
+      await new AutoCorePage(page, t.title).navigate('/finance/payables')
+      const rows = rowLocator(page, width)
+      const numbers = async () => (await rows.allInnerTexts()).map((text) => /ER-[A-Z]+/.exec(text)![0])
+
+      const union = new Set<string>()
+      for (const [filter, count] of [['overdue', 1], ['due_soon', 2], ['skonto', 2]] as const) {
+        await page.getByTestId(`payables-filter-${filter}`).click()
+        await expect(page).toHaveURL(new RegExp(`filter_due=${filter}`))
+        await expect(rows).toHaveCount(count)
+        for (const number of await numbers()) union.add(number)
+      }
+
+      await page.getByTestId('payables-filter-pay_week').click()
+      await expect(page).toHaveURL(/filter_due=pay_week/)
+      await expect(rows).toHaveCount(4)
+      expect(await numbers()).toEqual(['ER-OVERDUE', 'ER-SOON', 'ER-SKONTO', 'ER-BOTH'])
+      expect(new Set(await numbers())).toEqual(union)
+      const reasons = page.getByTestId('payable-reason')
+      const date = (offset: number) => viennaDay(offset).split('-').reverse().join('.')
+      await expect(reasons).toHaveText([
+        t.reason.overdue,
+        t.reason.due.replace('{{date}}', date(1)),
+        t.reason.skonto.replace('{{date}}', date(3)),
+        t.reason.skonto.replace('{{date}}', date(4)),
+      ])
+      if (width < 768) await expectNoPageScroll(page)
+      await attach(testInfo, `payables-pay-week-de-${width}`, page)
+
+      await page.reload()
+      await expect(page.getByTestId('payables-filter-pay_week')).toHaveAttribute('aria-pressed', 'true')
+      await expect(rows).toHaveCount(4)
+      await rows.filter({ hasText: 'ER-SOON' }).getByText('ER-SOON').click()
+      await expect(page).toHaveURL(/\/purchase-bills\/pay-soon$/)
+      await page.goBack()
+      await expect(page).toHaveURL(/filter_due=pay_week/)
+      await expect(page.getByTestId('payables-filter-pay_week')).toHaveAttribute('aria-pressed', 'true')
+      await expect(rows).toHaveCount(4)
+      expect(errors).toEqual([])
+      await attach(testInfo, `payables-pay-week-after-back-de-${width}`, page)
+    })
+
+    test('"pay this week" with nothing to pay shows the empty state', async ({ page }, testInfo) => {
+      await mockPage(page, [due('later', 30, null)])
+      await new AutoCorePage(page, t.title).navigate('/finance/payables?filter_due=pay_week')
+      await expect(page.getByText(t.empty)).toBeVisible()
+      await attach(testInfo, `payables-pay-week-empty-de-${width}`, page)
     })
 
     test('no open bills shows the empty state', async ({ page }, testInfo) => {

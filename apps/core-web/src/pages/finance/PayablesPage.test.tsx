@@ -15,7 +15,11 @@ import PayablesPage from './PayablesPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/purchase-invoice-list')
-vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({ VendorCombobox: () => <div data-testid='vendor-filter' /> }))
+vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
+  VendorCombobox: ({ onChange }: { onChange: (vendorId: string) => void }) => (
+    <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')}>vendor</button>
+  ),
+}))
 
 const listState = vi.mocked(purchaseListApi.usePurchaseInvoiceListState)
 const vendor = { id: 'vendor-1', name: 'Teile GmbH' }
@@ -53,10 +57,10 @@ function skontoCell(overrides: Partial<PurchaseInvoice>) {
   return screen.getByTestId('payable-skonto')
 }
 
-function mockList(bills: PurchaseInvoice[]) {
+function mockList(bills: PurchaseInvoice[], pageCount = 1) {
   listState.mockReturnValue({
     bills,
-    tableProps: { pageCount: 1, isLoading: false },
+    tableProps: { pageCount, isLoading: false, hasUsableData: true },
   } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
 }
 
@@ -203,8 +207,28 @@ describe('PayablesPage (AUT-2587)', () => {
     expect(exportAllRows).toHaveBeenCalledWith(2000)
   })
 
+  it('WHEN "pay this week" is tapped THEN the URL carries it, sorted by date again', async () => {
+    mockList([bill()])
+    renderPage('/finance/payables?sortField=vendor_invoice_number&sortDirection=desc')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.payables.filter.payWeek }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=pay_week'))
+    expect(screen.getByTestId('location')).toHaveTextContent('sortField=due_date&sortDirection=asc')
+  })
+
+  it('WHEN "pay this week" is active THEN each row states its reason', () => {
+    mockList([bill({ due_date: '2001-01-31' })])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payable-reason')).toHaveTextContent(deFinance.payables.reason.overdue)
+  })
+
+  it('WHEN another due filter is active THEN there is no reason column', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    expect(screen.queryByTestId('payable-reason')).not.toBeInTheDocument()
+  })
+
   it('WHEN a row of page 2 is clicked THEN the bill carries filter, search, page and list order (AUT-2769)', () => {
-    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })])
+    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })], 2)
     renderPage('/finance/payables?filter_due=skonto&search=ER&page=2')
     fireEvent.click(screen.getByText('ER-100'))
     const { listOrigin } = JSON.parse(screen.getByTestId('location-state').textContent!)
@@ -213,5 +237,26 @@ describe('PayablesPage (AUT-2587)', () => {
       filter_due: 'skonto', search: 'ER', page: '2',
     })
     expect(listOrigin.ids).toEqual(['bill-1', 'bill-2'])
+  })
+
+  it('WHEN page 2 no longer exists (its only bill was paid) THEN the last page is requested', async () => {
+    mockList([bill()], 1)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
+  })
+
+  it.each([
+    ['the due filter', () => fireEvent.click(screen.getByTestId('payables-filter-overdue'))],
+    ['the vendor', () => fireEvent.click(screen.getByTestId('vendor-filter'))],
+    ['the search', () => fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ER' } })],
+  ])('WHEN %s changes on page 2 THEN page 1 is requested', async (_name, change) => {
+    mockList([bill()], 2)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    expect(listState.mock.lastCall![0].page).toBe(2)
+    change()
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('page='))
   })
 })

@@ -384,6 +384,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
         'presumption_ends_on',
         'sale_number',
         'site',
+        'stand',
         'vehicle',
         'vehicle_id',
         'work_order',

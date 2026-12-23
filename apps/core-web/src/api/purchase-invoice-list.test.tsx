@@ -181,3 +181,14 @@ describe('purchase invoice list state (AUT-960)', () => {
     await expect(result.current.exportAllRows!(2)).resolves.toEqual({ rows: [{ id: 'pi-1' }, { id: 'pi-2' }], capped: true })
   })
 })
+
+describe('pay this week (AUT-2768)', () => {
+  const payWeek = { field: 'due', value: 'pay_week' }
+
+  it('uses offset pages for the date order and keeps the cursor for other column sorts', () => {
+    expect(isPurchaseInvoiceCursorEligible(query({ filters: [payWeek] }))).toBe(false)
+    expect(isPurchaseInvoiceCursorEligible(query({ filters: [payWeek], sortField: 'due_date' }))).toBe(false)
+    expect(isPurchaseInvoiceCursorEligible(query({ filters: [payWeek], sortField: 'invoice_date' }))).toBe(true)
+    expect(isPurchaseInvoiceCursorEligible(query({ filters: [{ field: 'due', value: 'overdue' }], sortField: 'due_date' }))).toBe(true)
+  })
+})

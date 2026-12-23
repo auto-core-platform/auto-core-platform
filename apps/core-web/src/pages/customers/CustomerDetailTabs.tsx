@@ -24,6 +24,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { useLegacyOpenItemCustomerSummary } from '@/api/useLegacyOpenItems'
+import { canReadCustomerConsent } from '@/features/actions/action-role-predicates'
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 import { EmptyValue, ValueOrDash } from '@/components/ui/empty-value'
 import { MobileOrderCard } from '@/pages/vehicles/VehicleOrderTabs'
@@ -382,6 +383,14 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
 
 const VALID_TABS = new Set(['activity', 'orders', 'invoices', 'vehicles', 'consent', 'history'])
 
+/** A `?tab=` that is unknown or not offered to this member falls back to the activity tab. */
+function resolveActiveTab(rawTab: string | null, shown: { consent: boolean; history: boolean }) {
+  if (!rawTab || !VALID_TABS.has(rawTab)) return 'activity'
+  if (rawTab === 'consent' && !shown.consent) return 'activity'
+  if (rawTab === 'history' && !shown.history) return 'activity'
+  return rawTab
+}
+
 export function CustomerDetailTabs({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const [searchParams, setSearchParams] = useSearchParams()
@@ -393,7 +402,8 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
   // An empty prior-system history is no tab; while loading or failed it stays, so it never flickers away.
   const showHistory =
     hasLegacyOpenItems || !legacyDocs.isSuccess || legacyDocs.data?.pages.some((page) => (page.data?.length ?? 0) > 0)
-  const activeTab = rawTab && VALID_TABS.has(rawTab) && (showHistory || rawTab !== 'history') ? rawTab : 'activity'
+  const showConsent = canReadCustomerConsent(access)
+  const activeTab = resolveActiveTab(rawTab, { consent: showConsent, history: Boolean(showHistory) })
 
   const handleTabChange = (nextTab: string) => {
     const next = new URLSearchParams(searchParams)
@@ -412,7 +422,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <TabsTrigger value='orders'>{t('detail.tabs.activeOrders')}</TabsTrigger>
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
         <TabsTrigger value='vehicles'>{t('detail.tabs.vehicles')}</TabsTrigger>
-        <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>
+        {showConsent && <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>}
         {showHistory && <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>}
       </TabsList>
 

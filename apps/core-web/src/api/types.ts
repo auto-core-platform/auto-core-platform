@@ -190,3 +190,7 @@ export interface VendorArticle {
   createdAt?: string
   updatedAt?: string
 }
+
+export type OrderCostBearerSummary = OpenApiSchemas['OrderCostBearerSummaryDto']
+export type OrderCostBearerGroup = OpenApiSchemas['OrderCostBearerGroupDto']
+export type WorkshopInvoiceSummary = OpenApiSchemas['WorkshopInvoiceSummaryDto']

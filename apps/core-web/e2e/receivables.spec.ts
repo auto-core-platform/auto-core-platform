@@ -437,6 +437,69 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(badge).toBeVisible()
     await attach(page, testInfo, 'receivables-customer-badge-de-390')
   })
+
+  async function mockCustomer(page: Page, role: string, options: Parameters<typeof mockReceivables>[1] = {}) {
+    await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+    const requests = await mockReceivables(page, options)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_A, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    return requests
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2825 the customer badge opens that customer's open items and back returns at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const errors = collectFlowErrors(page)
+      const requests = await mockCustomer(page, 'ACCOUNTING')
+      await page.goto(`/customers/${CUSTOMER_A}`)
+      const badge = page.getByRole('link', { name: /Offen € 950,50.*Offene Posten anzeigen/ })
+      await expect(badge).toBeVisible()
+      expect((await badge.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+      expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+      await badge.focus()
+      await expect(badge).toBeFocused()
+      await attach(page, testInfo, `aut-2825-badge-focused-de-${width}`)
+
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/finance/receivables\\?customerId=${CUSTOMER_A}$`))
+      await expect(page.getByText('RE-1001').first()).toBeVisible()
+      await expect(page.getByText('RE-1002').first()).toBeVisible()
+      await expect(page.getByText('RE-1003')).toHaveCount(0)
+      await expect(page.getByText('RE-1004')).toHaveCount(0)
+      await expect(page.getByTestId('receivables-total-outstanding')).toContainText('950,50')
+      expect(requests.list.at(-1)?.searchParams.get('customerId')).toBe(CUSTOMER_A)
+      await attach(page, testInfo, `aut-2825-open-items-of-customer-de-${width}`)
+
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_A}$`))
+      await expect(badge).toBeVisible()
+      await attach(page, testInfo, `aut-2825-back-in-customer-de-${width}`)
+      // The customer page also reads history endpoints that are not part of this flow and stay unmocked.
+      const unmocked = /legacy-documents|legacy-open-items|\/activity|Failed to load resource/
+      expect(errors.filter((entry) => !unmocked.test(entry)), 'console errors and failed API responses').toEqual([])
+    })
+  }
+
+  test('AUT-2825 a role without open-item access gets no badge link', async ({ page }, testInfo) => {
+    const requests = await mockCustomer(page, 'SALES')
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Jane Smith' })).toBeVisible()
+    await expect(page.getByTestId('receivables-badge')).toHaveCount(0)
+    await expect(page.locator('a[href^="/finance/receivables"]')).toHaveCount(0)
+    expect(requests.summary).toHaveLength(0)
+    await attach(page, testInfo, 'aut-2825-no-permission-de-1280')
+  })
+
+  test('AUT-2825 a customer without open items gets no badge link', async ({ page }, testInfo) => {
+    const requests = await mockCustomer(page, 'ACCOUNTING', { rows: [] })
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Jane Smith' })).toBeVisible()
+    await expect.poll(() => requests.summary.length).toBeGreaterThan(0)
+    await expect(page.getByTestId('receivables-badge')).toHaveCount(0)
+    await attach(page, testInfo, 'aut-2825-no-open-items-de-1280')
+  })
 })
 
 test.describe('Receivables are current after a booking (AUT-4203)', () => {

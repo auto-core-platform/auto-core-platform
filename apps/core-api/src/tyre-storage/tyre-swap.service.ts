@@ -59,7 +59,7 @@ export class TyreSwapService {
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
-      { workshopOrderId, odometer },
+      { workshopOrderId, odometer, confirmOtherSet: dto.confirmOtherSet },
     );
     const storeRemoved = await this.planRemovedSet(
       dto,
@@ -218,7 +218,9 @@ function swapIdempotency(
   rawKey: string | undefined,
 ): TyreSetCreateIdempotency | null {
   const key = normalizeIdempotencyKey(rawKey);
+  // The confirmation is no part of what is booked: a repeat of a confirmed swap starts without it.
+  const request = { ...dto, confirmOtherSet: undefined };
   return key && userId
-    ? { key, hash: hashTyreSetCreateRequest(dto, userId, siteId) }
+    ? { key, hash: hashTyreSetCreateRequest(request, userId, siteId) }
     : null;
 }

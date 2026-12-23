@@ -507,6 +507,170 @@ describe('Tyre outbound assignment (e2e)', () => {
     ).rejects.toThrow();
   });
 
+  describe('Reifen vorbereiten and hand-out (AUT-4162)', () => {
+    async function carWithTwoWinterSets() {
+      sequence += 1;
+      const vehicle = (
+        await tenantPrisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: customerId,
+            make: 'VW',
+            model: 'Golf',
+            year: 2020,
+            plate: `W-PREP-${sequence}`,
+            inventory_role: 'CUSTOMER',
+          },
+        })
+      ).id;
+      return {
+        order: await createOrder({ vehicle }),
+        old: await createSet('Winter alt', { vehicle }),
+        fresh: await createSet('Winter neu', { vehicle }),
+        summer: await createSet('Sommer', { vehicle, season: 'SUMMER' }),
+      };
+    }
+
+    async function prepareRowsOf(order: string) {
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets/prepare')
+        .query({ date: DAY })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return (
+        res.body.items as Array<{
+          workshopOrderId: string;
+          tyreSetId: string;
+          needsSetChoice: boolean;
+        }>
+      )
+        .filter((item) => item.workshopOrderId === order)
+        .map((item) => [item.tyreSetId, item.needsSetChoice]);
+    }
+
+    const checkOut = (setId: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/tyre-sets/${setId}/check-out`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+
+    const openAssignments = (order: string) =>
+      tenantPrisma.tyreSetOutboundAssignment.count({
+        where: {
+          tenant_id: tenantId,
+          workshop_order_id: order,
+          released_at: null,
+        },
+      });
+
+    beforeAll(async () => {
+      // The winter swap day is the 1st of the appointment month and the summer one the next, so the
+      // season of DAY is winter whenever the suite runs.
+      const month = Number(DAY.slice(5, 7));
+      const season = {
+        tyre_prepare_list_enabled: true,
+        winter_swap_month: month,
+        winter_swap_day: 1,
+        summer_swap_month: (month % 12) + 1,
+        summer_swap_day: 1,
+      };
+      await tenantPrisma.tyreStorageSettings.upsert({
+        where: { tenant_id: tenantId },
+        create: { tenant_id: tenantId, ...season },
+        update: season,
+      });
+    });
+
+    it('marks several fitting sets without assignment and lists only the assigned one', async () => {
+      const car = await carWithTwoWinterSets();
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([
+        [car.old, true],
+        [car.fresh, true],
+      ]);
+
+      await assign(car.order, car.fresh).expect(200);
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([
+        [car.fresh, false],
+      ]);
+
+      await assign(car.order, car.summer).expect(200);
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([
+        [car.summer, false],
+      ]);
+
+      await checkOut(car.summer, { workshopOrderId: car.order }).expect(200);
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([]);
+    });
+
+    it('asks before handing out another set and releases the assignment on yes', async () => {
+      const car = await carWithTwoWinterSets();
+      await assign(car.order, car.fresh).expect(200);
+
+      const refused = await checkOut(car.old, {
+        workshopOrderId: car.order,
+      }).expect(409);
+      expect(refused.body.code).toBe('TYRE_OUTBOUND_OTHER_SET_ASSIGNED');
+      expect(
+        (
+          await tenantPrisma.tyreSet.findFirstOrThrow({
+            where: { id: car.old, tenant_id: tenantId },
+          })
+        ).status,
+      ).toBe('IN_STORAGE');
+      await expect(openAssignments(car.order)).resolves.toBe(1);
+
+      await checkOut(car.old, {
+        workshopOrderId: car.order,
+        confirmOtherSet: true,
+      }).expect(200);
+      await expect(openAssignments(car.order)).resolves.toBe(0);
+      await expect(prepareRowsOf(car.order)).resolves.toEqual([]);
+    });
+
+    it('asks before a wheel swap hands out another set and books nothing until yes', async () => {
+      const car = await carWithTwoWinterSets();
+      await assign(car.order, car.fresh).expect(200);
+      const { vehicle_id: vehicle } =
+        await tenantPrisma.tyreSet.findFirstOrThrow({
+          where: { id: car.old, tenant_id: tenantId },
+        });
+      const key = `swap-${car.order}`;
+      const swap = (extra: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .post('/api/tyre-sets/swap')
+          .set('Authorization', `Bearer ${token}`)
+          .set('Idempotency-Key', key)
+          .send({
+            workshopOrderId: car.order,
+            outgoingId: car.old,
+            locationId: rackId,
+            newSet: {
+              customerId,
+              vehicleId: vehicle,
+              label: 'Abgenommen',
+              season: 'SUMMER',
+            },
+            ...extra,
+          });
+
+      const refused = await swap({}).expect(409);
+      expect(refused.body.code).toBe('TYRE_OUTBOUND_OTHER_SET_ASSIGNED');
+      await expect(openAssignments(car.order)).resolves.toBe(1);
+      await expect(
+        tenantPrisma.tyreSet.count({
+          where: { tenant_id: tenantId, label: 'Abgenommen' },
+        }),
+      ).resolves.toBe(0);
+
+      const booked = await swap({ confirmOtherSet: true });
+      expect(booked.status).toBeLessThan(300);
+      await expect(openAssignments(car.order)).resolves.toBe(0);
+      // A repeat after a lost answer starts unconfirmed again and returns the booked set.
+      const repeated = await swap({});
+      expect(repeated.body.id).toBe(booked.body.id);
+    });
+  });
+
   it('is limited to workshop desk roles', async () => {
     const order = await createOrder();
     const set = await createSet('Role set');

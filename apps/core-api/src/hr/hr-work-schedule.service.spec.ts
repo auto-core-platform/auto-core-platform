@@ -86,7 +86,7 @@ describe('HrWorkScheduleService', () => {
       $transaction: jest.fn(),
     };
     const settingsService = {
-      getOrCreateSettings: jest.fn(),
+      readSettings: jest.fn(),
     };
     const identityService = {
       assertOwnerAdmin: jest.fn(),
@@ -107,7 +107,7 @@ describe('HrWorkScheduleService', () => {
       tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
       siteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1']);
       prisma.site.findFirst.mockResolvedValue({ id: 'site-1' });
-      settingsService.getOrCreateSettings.mockResolvedValue({
+      settingsService.readSettings.mockResolvedValue({
         timezone: 'Europe/Vienna',
       });
       service = new HrWorkScheduleService(

@@ -1572,12 +1572,19 @@
       "openAmount": "Open",
       "skontoDeadline": "Discount deadline",
       "skontoRate": "Discount rate",
-      "skontoAmount": "Discount amount"
+      "skontoAmount": "Discount amount",
+      "reason": "Reason"
     },
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
-      "skonto": "Discount expiring"
+      "skonto": "Discount expiring",
+      "payWeek": "Pay this week"
+    },
+    "reason": {
+      "overdue": "Overdue",
+      "due": "Due {{date}}",
+      "skonto": "Discount until {{date}}"
     }
   },
   "receivables": {
@@ -1676,6 +1683,15 @@
       "cost": "Enter unit cost",
       "lines": "Select a line"
     },
+    "groupBy": "Grouping",
+    "byVendor": "By vendor",
+    "byMake": "By make",
+    "noVendorGroup": "No vendor",
+    "draftLabel": "Order",
+    "draftNew": "New order",
+    "draftAppend": "Add to {{orderNumber}}",
+    "appendDraft": "Add to draft",
+    "appended": "Purchase order {{orderNumber}} updated",
     "ordered": "Purchase order {{orderNumber}} created",
     "alreadyOrdered": "{{item}} for {{order}} is already ordered",
     "ownOrderNotCreated": "Your order was not created.",

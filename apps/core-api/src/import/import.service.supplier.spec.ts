@@ -331,7 +331,14 @@ describe('ImportService supplier price list (characterization)', () => {
 
       expect(lastCreatedJob().rows.create[0]).toMatchObject({
         action: ImportRowAction.CREATE,
-        warnings_json: Prisma.JsonNull,
+        warnings_json: [
+          {
+            code: IMPORT_ERROR_CODES.PRICE_NO_MARKUP,
+            message:
+              'Verkaufspreis entspricht dem Einkaufspreis (ohne Aufschlag)',
+            field: 'retail_price',
+          },
+        ],
       });
     });
 
@@ -414,6 +421,12 @@ describe('ImportService supplier price list (characterization)', () => {
               'Keine UVP vorhanden und kein Aufschlag definiert; Verkaufspreis wird auf den Einkaufspreis gesetzt',
             field: 'rrp',
           },
+          {
+            code: IMPORT_ERROR_CODES.PRICE_NO_MARKUP,
+            message:
+              'Verkaufspreis entspricht dem Einkaufspreis (ohne Aufschlag)',
+            field: 'retail_price',
+          },
         ],
       });
     });
@@ -445,6 +458,11 @@ describe('ImportService supplier price list (characterization)', () => {
             message: 'Preissprung überschreitet Schwellenwert von 20%',
             field: 'cost_price',
           },
+          {
+            code: IMPORT_ERROR_CODES.PRICE_BELOW_COST,
+            message: 'Verkaufspreis liegt unter dem Einkaufspreis',
+            field: 'retail_price',
+          },
         ],
       });
 
@@ -452,7 +470,11 @@ describe('ImportService supplier price list (characterization)', () => {
       await dryRun(csv, { price_jump_threshold_percent: 200 });
       expect(lastCreatedJob().rows.create[0]).toMatchObject({
         normalized_json: expect.objectContaining({ price_jump_flagged: false }),
-        warnings_json: Prisma.JsonNull,
+        warnings_json: [
+          expect.objectContaining({
+            code: IMPORT_ERROR_CODES.PRICE_BELOW_COST,
+          }),
+        ],
       });
     });
 
@@ -549,6 +571,8 @@ describe('ImportService supplier price list (characterization)', () => {
         skip: 0,
         error: 0,
         flagged_jumps: 1,
+        price_below_cost: 1,
+        price_no_markup: 1,
       });
     });
   });

@@ -80,3 +80,74 @@ export function blockingShortages(vendors: Vendor[], shortages: PartsShortage[])
   const unserved = branded.filter((shortage) => !vendors.some((vendor) => carriesBrand(vendor, shortage.catalogItemBrandId ?? -1)))
   return unserved.length > 0 ? unserved : branded
 }
+
+export type VendorShortageGroup = {
+  /** Null: no vendor can be proposed for these lines. */
+  vendorId: string | null
+  shortages: PartsShortage[]
+}
+
+const fits = (vendor: Vendor, shortage: PartsShortage) => shortage.catalogItemBrandId == null || carriesBrand(vendor, shortage.catalogItemBrandId)
+
+type Proposals = { byLine: Map<string, string>; lineCounts: Map<string, number> }
+
+const assignedCount = (proposals: Proposals, vendor: Vendor) => proposals.lineCounts.get(vendor.id) ?? 0
+
+function assign(proposals: Proposals, shortages: PartsShortage[], vendor: Vendor) {
+  for (const shortage of shortages) proposals.byLine.set(shortage.workshopTaskLineItemId, vendor.id)
+  proposals.lineCounts.set(vendor.id, assignedCount(proposals, vendor) + shortages.length)
+}
+
+/** The server's first candidate that is offered here and carries the article brand. */
+function knownVendor(shortage: PartsShortage, vendors: Vendor[]): Vendor | undefined {
+  return (shortage.suggestedVendorIds ?? []).map((id) => vendors.find((vendor) => vendor.id === id && fits(vendor, shortage))).find(Boolean)
+}
+
+/** Greedy: the vendor that carries most of the remaining branded lines takes them, until no vendor fits any. */
+function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+  let remaining = lines
+  while (remaining.length > 0) {
+    const covered = (vendor: Vendor) => remaining.filter((shortage) => fits(vendor, shortage)).length
+    const best = [...vendors].sort((a, b) => covered(b) - covered(a) || assignedCount(proposals, b) - assignedCount(proposals, a))[0]
+    if (!best || covered(best) === 0) return
+    assign(proposals, remaining.filter((shortage) => fits(best, shortage)), best)
+    remaining = remaining.filter((shortage) => !fits(best, shortage))
+  }
+}
+
+/** A part without a brand joins the vendor with most lines; it is never given to one of several vendors at random. */
+function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: Vendor[]) {
+  const main = [...vendors].sort((a, b) => assignedCount(proposals, b) - assignedCount(proposals, a))[0]
+  if (!main) return
+  if (assignedCount(proposals, main) > 0 || vendors.length === 1) assign(proposals, lines, main)
+}
+
+/**
+ * One vendor per orderable line (AUT-2781), so that as few orders as possible arise: the server's candidates first
+ * (last ordered from, article listing), then the article brand.
+ */
+export function suggestVendors(shortages: PartsShortage[], vendors: Vendor[]): Map<string, string> {
+  const active = vendors.filter((vendor) => vendor.is_active !== false).sort((a, b) => a.name.localeCompare(b.name))
+  const proposals: Proposals = { byLine: new Map(), lineCounts: new Map() }
+  const open: PartsShortage[] = []
+  for (const shortage of shortages.filter(isOrderable)) {
+    const known = knownVendor(shortage, active)
+    if (known) assign(proposals, [shortage], known)
+    else open.push(shortage)
+  }
+  assignByBrand(proposals, open.filter((shortage) => shortage.catalogItemBrandId != null), active)
+  assignUnbranded(proposals, open.filter((shortage) => shortage.catalogItemBrandId == null), active)
+  return proposals.byLine
+}
+
+/** One group per vendor in first-seen order; lines without a vendor come last. */
+export function groupShortagesByVendor(shortages: PartsShortage[], vendorOf: (shortage: PartsShortage) => string | null): VendorShortageGroup[] {
+  const groups = new Map<string | null, PartsShortage[]>()
+  for (const shortage of shortages) {
+    const vendorId = vendorOf(shortage)
+    groups.set(vendorId, [...(groups.get(vendorId) ?? []), shortage])
+  }
+  return [...groups]
+    .sort(([a], [b]) => Number(a === null) - Number(b === null))
+    .map(([vendorId, lines]) => ({ vendorId, shortages: lines }))
+}

@@ -25,8 +25,13 @@ const OFFSET_SORT_FIELDS = new Map([
 
 const NO_BILLS: PurchaseInvoice[] = []
 
-/** Cursor mode is only the default order or a scalar column sort; any other sort keeps offset pages. */
+/**
+ * Cursor mode is only the default order or a scalar column sort; any other sort keeps offset pages, and so does
+ * the date order of "pay this week" (next pay date, AUT-2768).
+ */
 export function isPurchaseInvoiceCursorEligible(query: DataTableQueryParams): boolean {
+  const byDate = query.sortField === undefined || query.sortField === 'due_date'
+  if (byDate && purchaseInvoiceDueFilter(query) === 'pay_week') return false
   return query.sortField === undefined || CURSOR_SORT_FIELDS.has(query.sortField)
 }
 

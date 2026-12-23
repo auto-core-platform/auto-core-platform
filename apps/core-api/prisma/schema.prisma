@@ -1249,6 +1249,8 @@ model Site {
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
   is_active                      Boolean                               @default(true)
+  /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
+  is_default                     Boolean                               @default(false)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -3500,6 +3502,8 @@ model VehicleSale {
   seller_employee_id                   String?
   seller_employee                      Employee?             @relation("VehicleSaleSeller", fields: [tenant_id, seller_employee_id], references: [tenant_id, id], onDelete: Restrict)
   sale_price                           Decimal               @db.Decimal(12, 2)
+  /// AUT-3575: deposit of the vehicle's reservation, frozen at finalize (the reservation itself is cleared).
+  reservation_deposit_snapshot         Decimal?              @db.Decimal(12, 2)
   cost_basis_snapshot                  Decimal?              @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
