@@ -31,6 +31,8 @@ export function useSaveOnLeave(form: UseFormReturn<SalesOrderForm>, orderId: str
   })
   useEffect(() => {
     if (!orderId) return
+    // A new order (other id) starts clean.
+    discardedRef.current = false
     return () => {
       if (discardedRef.current) return
       const values = form.getValues()
