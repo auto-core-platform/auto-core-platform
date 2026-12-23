@@ -71,7 +71,8 @@ function ReceiveValueSummary({
   averageCost: number | null
   valueSource: string | undefined
   enteredCost: number | undefined
-  quantity: number
+  /** Null while the typed quantity cannot be parsed. */
+  quantity: number | null
 }) {
   const { t } = useTranslation('inventory')
   const used = enteredCost ?? averageCost
@@ -88,7 +89,7 @@ function ReceiveValueSummary({
         </span>
         <span className="font-medium tabular-nums">{used !== null ? formatCurrency(used) : '–'}</span>
       </div>
-      {used !== null && quantity > 0 ? (
+      {used !== null && quantity !== null && quantity > 0 ? (
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-muted-foreground">{t('dialogs.receiveStock.valueTotal')}</span>
           <span className="font-semibold tabular-nums">{formatCurrency(used * quantity)}</span>
@@ -352,7 +353,8 @@ export function ReceiveInventoryStockDialog({
     if (!open) setQuantityError(null)
   }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
-  const retail = useReceiveRetailAdjust(itemId, open, typeof parsedUnitCost === 'number' ? parsedUnitCost : null)
+  const enteredCost = typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined
+  const retail = useReceiveRetailAdjust(itemId, open, enteredCost ?? null)
 
   const quantity = parseQuantityText(form.quantityText)
   const quantityReason = useQuantityReason()(form.quantityText, { unit: form.unit, rule: 'positive' })
@@ -407,8 +409,8 @@ export function ReceiveInventoryStockDialog({
               <ReceiveValueSummary
                 averageCost={averageCost}
                 valueSource={valuation?.valueSource}
-                enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
-                quantity={quantity ?? 0}
+                enteredCost={enteredCost}
+                quantity={quantity}
               />
             ) : null}
             <div className="flex items-center gap-1 text-sm">
