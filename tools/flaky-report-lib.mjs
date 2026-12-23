@@ -1,0 +1,229 @@
+/**
+ * Flaky UI test report: reads Playwright's list output from the CI job logs, decides per run which tests were flaky, and
+ * renders the ranking. No I/O here, see flaky-report.mjs.
+ *
+ * Flaky means: failed and then passed on the same commit, on Playwright's own retry, on the rerun in run-ui-smoke.sh, or in a
+ * re-run of the job. A test that failed every time belongs to the change under test and is not ranked.
+ */
+import { stripVTControlCharacters } from 'node:util'
+
+export const ISSUE_MARKER = '<!-- flaky-ui-test-report -->'
+export const ISSUE_LABEL = 'flaky-tests'
+export const ISSUE_TITLE = 'Flaky UI tests (updated daily)'
+const DAY_MS = 24 * 60 * 60 * 1000
+const MAX_ROWS = 40
+const MAX_BODY = 60_000
+const TITLE_LENGTH = 200
+const ERROR_LENGTH = 240
+/** With fewer runs in the period before, a share says too little for a trend. */
+const MIN_RUNS_FOR_TREND = 20
+
+const TIMESTAMP = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /
+const RUN_START = /^Running \d+ tests? using \d+ workers?/
+const COUNT = /^ {2}(\d+) (passed|failed|flaky|skipped|interrupted|did not run|errors?)\b/
+const LISTED_TEST = /^ {4}\[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
+const FAILURE_HEADER = /^ {2}\d+\) \[([\w-]+)\] › (\S+?):\d+:\d+ › (.+)$/
+
+/** Without the line number: it moves with every change of the spec. */
+const testKey = ([, project, file, title]) => JSON.stringify([project, file, title.replace(/ ─+$/, '').trim()])
+
+const newAttempt = () => ({ failed: [], flaky: [], errors: {}, finished: false, incomplete: false })
+
+/** Reads one line inside of a failure block: the first message, then the source line that Playwright marks with `>`. */
+function readErrorLine(errors, key, line) {
+  const text = line.trim()
+  if (!text) return
+  if (!errors[key]) {
+    errors[key] = text.slice(0, ERROR_LENGTH)
+    return
+  }
+  const source = /^> *\d+ \| *(.+)$/.exec(text)?.[1]
+  if (source && !errors[key].includes(' ⟵ ')) errors[key] = `${errors[key].slice(0, ERROR_LENGTH / 2)} ⟵ ${source}`.slice(0, ERROR_LENGTH)
+}
+
+/** The Playwright runs in one job log, in order: the first attempt and, after a failure, the rerun by run-ui-smoke.sh. */
+export function parseJobLog(log) {
+  const attempts = []
+  let list = null
+  let failure = null
+  for (const raw of log.split(/\r?\n/)) {
+    const line = stripVTControlCharacters(raw.replace(TIMESTAMP, ''))
+    if (RUN_START.test(line)) {
+      attempts.push(newAttempt())
+      list = failure = null
+      continue
+    }
+    const attempt = attempts.at(-1)
+    if (!attempt) continue
+    const header = FAILURE_HEADER.exec(line)
+    const count = COUNT.exec(line)
+    if (header) {
+      failure = testKey(header)
+    } else if (count) {
+      failure = null
+      list = ['failed', 'flaky'].includes(count[2]) ? attempt[count[2]] : null
+      attempt.finished = true
+      if (['interrupted', 'did not run'].includes(count[2])) attempt.incomplete = true
+    } else if (failure) {
+      readErrorLine(attempt.errors, failure, line)
+    } else if (list) {
+      const listed = LISTED_TEST.exec(line)
+      if (listed) list.push(testKey(listed))
+      else list = null
+    }
+  }
+  return attempts.filter((attempt) => attempt.finished)
+}
+
+/**
+ * Outcome per test for one shard, from all its Playwright runs on this commit: 'flaky' or 'failed' (never passed).
+ * Every rerun covers at least the tests that failed before it, so a test that a complete rerun does not list passed there.
+ */
+export function judgeShard(attempts) {
+  const outcomes = {}
+  attempts.forEach((attempt, index) => {
+    const later = attempts.slice(index + 1)
+    for (const key of attempt.flaky) outcomes[key] = { outcome: 'flaky', error: attempt.errors[key] ?? '' }
+    for (const key of attempt.failed) {
+      if (outcomes[key]?.outcome === 'flaky') continue
+      const passed = later.some((rerun) => !rerun.incomplete && !rerun.failed.includes(key))
+      outcomes[key] = { outcome: passed ? 'flaky' : 'failed', error: outcomes[key]?.error || (attempt.errors[key] ?? '') }
+    }
+  })
+  return outcomes
+}
+
+/** `shards`: shard number -> logs of that job, oldest first. Null when no shard finished a Playwright run. */
+export function judgeRun(shards) {
+  const tests = []
+  let finishedShards = 0
+  for (const [shard, logs] of Object.entries(shards)) {
+    const attempts = logs.flatMap(parseJobLog)
+    if (attempts.length > 0) finishedShards += 1
+    for (const [key, { outcome, error }] of Object.entries(judgeShard(attempts))) tests.push({ key, outcome, error, shard })
+  }
+  return finishedShards > 0 ? { shards: finishedShards, tests } : null
+}
+
+const share = (count, total) => (total === 0 ? 0 : count / total)
+const percent = (value) => `${value > 0 && value < 0.01 ? '<1' : Math.round(value * 100)} %`
+const day = (iso) => iso.slice(0, 10)
+
+/** `to` is not part of the period. */
+function runsBetween(runs, from, to) {
+  return runs.filter((run) => Date.parse(run.at) >= from && Date.parse(run.at) < to)
+}
+
+/**
+ * `runs`: `{ id, at, kind, shards, tests }`. Runs without test data (`tests: null`) are not counted as evaluated.
+ * Compares the last `days` days with the same number of days before.
+ */
+export function rankFlakyTests(runs, { now, days }) {
+  const evaluated = runs.filter((run) => run.tests).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const from = now - days * DAY_MS
+  const current = runsBetween(evaluated, from, Infinity)
+  const previous = runsBetween(evaluated, from - days * DAY_MS, from)
+  const tests = new Map()
+  for (const run of evaluated) {
+    for (const { key, outcome, error, shard } of run.tests) {
+      const entry = tests.get(key) ?? { key, flaky: [], failed: [] }
+      tests.set(key, entry)
+      entry[outcome].push({ run, error, shard })
+    }
+  }
+  const inPeriod = (hits, period) => hits.filter(({ run }) => period.includes(run))
+  const ranking = [...tests.values()]
+    .map((entry) => ({
+      key: entry.key,
+      hits: inPeriod(entry.flaky, current),
+      before: inPeriod(entry.flaky, previous).length,
+      failedForGood: inPeriod(entry.failed, current).length,
+      firstSeen: entry.flaky.at(-1)?.run.at,
+      lastSeen: entry.flaky[0]?.run.at,
+    }))
+    .filter((entry) => entry.hits.length > 0)
+    .sort((a, b) => b.hits.length - a.hits.length || Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || (a.key < b.key ? -1 : 1))
+  return {
+    ranking,
+    current: current.length,
+    previous: previous.length,
+    runsWithFlake: current.filter((run) => run.tests.some((test) => test.outcome === 'flaky')).length,
+  }
+}
+
+/**
+ * Test titles and error texts come from pull requests. Inline code keeps Markdown, HTML, issue references and mentions inert;
+ * backticks would end it, a pipe would end the table cell, and a zero-width space after `@` covers any other consumer.
+ */
+export function inlineCode(text, maxLength) {
+  const clean = stripVTControlCharacters(text)
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ')
+    .trim()
+  const characters = [...clean]
+  const short = characters.length > maxLength ? `${characters.slice(0, maxLength - 1).join('')}…` : clean
+  // A backslash directly before the pipe would escape our escape.
+  return `\`${short.replaceAll('`', "'").replaceAll('\\', '⧵').replaceAll('|', '\\|').replaceAll('@', '@\u200B') || '(no text)'}\``
+}
+
+function trend(entry, { current, previous }) {
+  if (previous < MIN_RUNS_FOR_TREND) return 'n/a'
+  if (entry.before === 0) return 'new'
+  const [now, before] = [share(entry.hits.length, current), share(entry.before, previous)]
+  const arrow = now > before * 1.25 ? '↑' : now < before * 0.8 ? '↓' : '→'
+  return `${arrow} from ${percent(before)}`
+}
+
+function row(entry, report, repoUrl) {
+  const [project, file, title] = JSON.parse(entry.key)
+  const examples = entry.hits
+    .slice(0, 3)
+    .map(({ run, shard }) => `[${day(run.at).slice(5)} #${Number(shard)}](${repoUrl}/actions/runs/${Number(run.id)})`)
+  const failed = entry.failedForGood > 0 ? ` (+${entry.failedForGood} failed for good)` : ''
+  const error = entry.hits.find((hit) => hit.error)?.error ?? ''
+  const cells = [
+    `${inlineCode(file.replace(/^e2e\//, ''), 100)} ${inlineCode(title, TITLE_LENGTH)}${project === 'chromium' ? '' : ` ${inlineCode(project, 30)}`}`,
+    `${entry.hits.length}/${report.current} (${percent(share(entry.hits.length, report.current))})${failed}`,
+    trend(entry, report),
+    `${day(entry.firstSeen)} / ${day(entry.lastSeen)}`,
+    inlineCode(error, ERROR_LENGTH),
+    examples.join(', '),
+  ]
+  return `| ${cells.join(' | ')} |`
+}
+
+/** The issue body and job summary. Drops rows from the end when it gets too long for an issue. */
+export function toReport(report, { now, days, historyDays, missing = 0, repoUrl }) {
+  const { ranking, current, runsWithFlake } = report
+  const head = [
+    ISSUE_MARKER,
+    '_Written by `.github/workflows/flaky-report.yaml`. Every run replaces this text, so put notes in a comment._',
+    `**${ranking.length} flaky tests** in the last ${days} days. ${runsWithFlake} of ${current} evaluated runs (merge queue and full UI runs) had at least one. ` +
+      `As of ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
+    'Flaky: failed, then passed on a retry on the same commit. Tests that failed every time are only shown as "failed for good". ' +
+      `Trend: share of runs compared with the ${days} days before (${report.previous} runs). First seen: within the last ${historyDays} days. Example links: date and shard.`,
+    missing > 0 && `${missing} runs of the last ${days * 2} days are not evaluated yet: the number of log downloads per run is limited.`,
+  ].filter(Boolean)
+  if (ranking.length === 0) return `${[...head, 'Nothing is flaky at the moment.'].join('\n\n')}\n`
+
+  const foot = 'How to fix: `apps/core-web/e2e/README.md`, section "Flaky test guards".'
+  const rows = ranking.slice(0, MAX_ROWS).map((entry) => row(entry, report, repoUrl))
+  const render = () => {
+    const hidden = ranking.slice(rows.length)
+    const once = hidden.filter((entry) => entry.hits.length === 1).length
+    const rest = hidden.length > 0 && `${hidden.length} more flaky tests are not listed, ${once} of them flaked in one run only.`
+    const table = ['| Test | Runs affected | Trend | First / last seen | First error | Examples |', '|---|---|---|---|---|---|', ...rows].join('\n')
+    return `${[...head, table, rest, foot].filter(Boolean).join('\n\n')}\n`
+  }
+  while (render().length > MAX_BODY) rows.pop()
+  return render()
+}
+
+/** What to do with the one rolling issue. Only an issue this workflow wrote itself counts, whoever else copies the marker. */
+export function planIssue(issues, report) {
+  const existing = issues
+    .filter((issue) => !issue.pull_request && issue.user?.login === 'github-actions[bot]' && issue.body?.startsWith(ISSUE_MARKER))
+    .sort((a, b) => a.number - b.number)[0]
+  const state = report.ranking.length > 0 ? 'open' : 'closed'
+  if (existing) return existing.state === 'closed' && state === 'closed' ? { action: 'none' } : { action: 'update', number: existing.number, state }
+  return { action: state === 'open' ? 'create' : 'none' }
+}

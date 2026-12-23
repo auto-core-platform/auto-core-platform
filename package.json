@@ -31,6 +31,7 @@
     "e2e-dates:baseline": "node tools/check-e2e-date-literals.mjs --update-baseline",
     "e2e-flake:check": "node tools/check-e2e-flake.mjs",
     "e2e-flake:check:test": "node --test tools/e2e-flake.test.mjs",
+    "flaky-report:test": "node --test tools/flaky-report.test.mjs",
     "e2e-flake:baseline": "node tools/check-e2e-flake.mjs --update-baseline",
     "gate-override:verify:test": "node --test .github/scripts/verify-gate-override.test.mjs",
     "aggregate-gates:test": "node --test .github/scripts/aggregate-gates.test.mjs",

@@ -1,0 +1,56 @@
+name: Flaky UI Test Report
+
+# Ranks the UI tests that failed and then passed on the same commit in the merge queue and full UI runs of the last days. CI
+# retries hide them otherwise. Result: job summary and one issue (label flaky-tests) that is rewritten in place.
+# Never on pull requests: it says nothing about a single change.
+on:
+  schedule:
+    # After the nightly full UI run (02:17).
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  # One at a time, so that there is never a second issue.
+  group: flaky-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    # The suffix keeps the orchestrator from reading a failure as red CI, should someone start it on a pull request branch.
+    name: Flaky UI Test Report (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore the results of earlier runs
+        # Without them the script downloads the logs again, the newest runs first.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .flaky-report/state.json
+          key: flaky-report-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: flaky-report-v1-
+
+      - name: Rank flaky tests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Only main writes the issue; a manual run on another branch fills only the job summary.
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && '--publish' || '' }}
+        run: |
+          mkdir -p .flaky-report
+          node tools/flaky-report.mjs --state .flaky-report/state.json $PUBLISH
