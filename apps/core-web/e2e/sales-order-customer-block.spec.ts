@@ -70,6 +70,11 @@ const done = (page: Page) => page.getByRole('button', { name: deSales.orders.cre
 /** Longer than the autosave debounce: a save that were due would have been sent by now. */
 const AUTOSAVE_SETTLED_MS = 2000
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 test.describe('Sales order for a blocked customer (AUT-3361)', () => {
   test.use({ viewport: PHONE })
 
