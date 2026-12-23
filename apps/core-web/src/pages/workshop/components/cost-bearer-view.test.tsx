@@ -51,16 +51,21 @@ describe('cost bearer view (AUT-4047)', () => {
     expect(customerTotals({ ...summary, groups: [group('WARRANTY', 200)] }, { net: 0, tax: 0 }).gross).toBe(0)
   })
 
-  it('counts only the customer share of an unsaved discount', () => {
-    const lineItem = { id: 'l1', qty: 1, unitPrice: 100, type: 'LABOR', costBearer: 'GOODWILL', customerSharePct: 50 }
+  // A € 300 goodwill line, half paid by the customer: saving puts the discount on their € 150.
+  it.each([
+    ['PERCENTAGE', '10', { net: -15, tax: -3 }],
+    ['FLAT_AMOUNT', '10', { net: -10, tax: -2 }],
+    ['FLAT_AMOUNT', '200', { net: -150, tax: -30 }],
+  ] as const)('applies an unsaved %s discount of %s to the customer part', (type, value, expected) => {
+    const lineItem = { id: 'l1', qty: 1, unitPrice: 300, type: 'LABOR', costBearer: 'GOODWILL', customerSharePct: 50 }
     const pending = pendingCustomerDiscount({
       rows: [{ rowKey: 't1:l1', taskId: 't1', lineItem: lineItem as never }],
       tasks: [{ id: 't1' }],
-      overrides: { 't1:l1': { type: 'PERCENTAGE', value: '10' } },
+      overrides: { 't1:l1': { type, value } },
       seed: {},
       invoice: null,
     })
-    expect(pending).toEqual({ net: -5, tax: -1 })
+    expect(pending).toEqual(expected)
   })
 
   it('reads the amounts again after a status change of an invoice', () => {
@@ -92,7 +97,7 @@ describe('CostBearerTotals', () => {
     expect(screen.getByRole('status')).toHaveTextContent(deWorkshop.costBearers.loading)
     rerender(<CostBearerTotals view={{ status: 'error', retry }} invoices={[]} />)
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.costBearers.retry }))
-    expect(retry).toHaveBeenCalled()
+    expect(retry).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -110,5 +115,26 @@ describe('next step with open drafts (AUT-4047)', () => {
 
   it('keeps the billing step while the customer draft is open', () => {
     expect(step([invoice('CUSTOMER', 'DRAFT'), invoice('WARRANTY', 'DRAFT')])?.kind).toBe('READY_FOR_BILLING')
+  })
+})
+
+describe('next step while the customer is not billed (AUT-4047)', () => {
+  const drafts = [
+    { id: 'w', cost_bearer: 'WARRANTY' as const, status: 'DRAFT' },
+    { id: 'g', cost_bearer: 'GOODWILL' as const, status: 'DRAFT' },
+  ]
+  const kind = (lineItems: object[]) =>
+    deriveNextStep({
+      order: { status: 'COMPLETED', tasks: [{ status: 'DONE', lineItems }], invoices: drafts },
+      checkInOpen: false,
+    })?.kind
+
+  it.each([
+    ['a customer line', [{ costBearer: 'CUSTOMER' }, { costBearer: 'WARRANTY' }], 'READY_FOR_BILLING'],
+    ['a customer share of goodwill', [{ costBearer: 'GOODWILL', customerSharePct: 50 }], 'READY_FOR_BILLING'],
+    ['nothing for the customer', [{ costBearer: 'WARRANTY' }, { costBearer: 'GOODWILL' }], 'OPEN_DRAFTS'],
+    ['only a cancelled customer part', [{ partExecutionStatus: 'CANCELLED' }, { costBearer: 'WARRANTY' }], 'OPEN_DRAFTS'],
+  ])('with %s', (_case, lineItems, expected) => {
+    expect(kind(lineItems)).toBe(expected)
   })
 })

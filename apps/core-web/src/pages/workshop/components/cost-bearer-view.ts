@@ -1,5 +1,7 @@
 import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopOrder } from '@/api/types'
-import { roundMoney } from '@/lib/money'
+import { customerShare } from '@/features/workshop/customer-share'
+import { parseDiscountValue } from '@/lib/discount'
+import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { createCheckoutLineSummary, type DiscountState } from '../hooks/useWorkshopCalculations'
 import type { CheckoutFixedTotals } from './checkout-vat'
 
@@ -37,12 +39,6 @@ export function isSplitSummary(summary: OrderCostBearerSummary): boolean {
   )
 }
 
-function customerShare(task: BearerTask, line: BearerLine): number {
-  const bearer = bearerOf(task, line)
-  if (bearer === 'GOODWILL') return (line.customerSharePct ?? 0) / 100
-  return bearer === 'CUSTOMER' ? 1 : 0
-}
-
 /** Discounts typed in the billing table but not yet saved, as far as they change what the customer pays. */
 export function pendingCustomerDiscount(params: {
   rows: Array<{ rowKey: string; taskId: string; lineItem: NonNullable<NonNullable<WorkshopOrder['tasks']>[number]['lineItems']>[number] }>
@@ -57,11 +53,24 @@ export function pendingCustomerDiscount(params: {
   for (const row of rows) {
     const task = tasks.find((candidate) => candidate.id === row.taskId)
     if (!task || !overrides[row.rowKey]) continue
-    const share = customerShare(task, row.lineItem)
     const live = createCheckoutLineSummary(row, overrides, seed, invoice)
     const saved = createCheckoutLineSummary(row, {}, seed, invoice)
-    net += (live.lineNet - saved.lineNet) * share
-    tax += (live.taxAmount - saved.taxAmount) * share
+    // Saving puts the discount on the customer's part of the line: a percentage as is, a EUR amount unscaled.
+    const part = roundMoney(saved.baseAmount * customerShare(task, row.lineItem))
+    const netOf = ({ discount }: typeof saved) =>
+      roundMoney(
+        lineNetBeforeGlobalDiscount({
+          id: row.rowKey,
+          quantity: 1,
+          unitPrice: part,
+          taxRate: saved.lineTaxRate,
+          discountType: discount.type,
+          discountValue: parseDiscountValue(discount.value),
+        }),
+      )
+    const [liveNet, savedNet] = [netOf(live), netOf(saved)]
+    net += liveNet - savedNet
+    tax += roundMoney((liveNet * saved.lineTaxRate) / 100) - roundMoney((savedNet * saved.lineTaxRate) / 100)
   }
   return { net: roundMoney(net), tax: roundMoney(tax) }
 }

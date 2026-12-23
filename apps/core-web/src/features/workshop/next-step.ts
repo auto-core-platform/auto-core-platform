@@ -1,4 +1,5 @@
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
+import { customerShare, type BillingBearer, type ShareLine } from './customer-share'
 import { overApprovedAmount } from './estimate-over-approval'
 
 /** What the work order waits for next. Language-free: the component maps the kind to a text and an action. */
@@ -16,13 +17,14 @@ export type NextStep =
 
 export interface NextStepTask {
   status: string
-  lineItems?: ReadonlyArray<{ type?: string | null; partExecutionStatus?: string | null }> | null
+  cost_bearer?: BillingBearer | null
+  lineItems?: ReadonlyArray<ShareLine & { type?: string | null; partExecutionStatus?: string | null }> | null
 }
 
 export interface NextStepInvoice {
   id: string
   status?: string
-  cost_bearer?: 'CUSTOMER' | 'WARRANTY' | 'GOODWILL' | 'INTERNAL'
+  cost_bearer?: BillingBearer
   invoice_number?: string | null
   draft_number?: string
 }
@@ -67,11 +69,22 @@ function tasksStep(status: string, tasks: ReadonlyArray<NextStepTask>): NextStep
   return status === 'SCHEDULED' ? { kind: 'WAITING_FOR_ARRIVAL' } : { kind: 'WAITING_TO_START' }
 }
 
+/** Whether any billable line leaves the customer something to pay. */
+function hasCustomerShare(tasks: ReadonlyArray<NextStepTask>): boolean {
+  return tasks.some((task) =>
+    (task.lineItems ?? []).some((line) => line.partExecutionStatus !== 'CANCELLED' && customerShare(task, line) > 0),
+  )
+}
+
 /** The customer is billed (or pays nothing), but drafts for other cost bearers are still open (AUT-4047). */
 function openDrafts(order: NextStepInput['order']): NextStep | null {
-  const drafts = (order.invoices ?? []).filter((invoice) => invoice.status === 'DRAFT')
+  const invoices = order.invoices ?? []
+  const drafts = invoices.filter((invoice) => invoice.status === 'DRAFT')
   if (order.status !== 'COMPLETED' || drafts.length === 0) return null
-  if (drafts.some((draft) => (draft.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')) return null
+  const ofCustomer = invoices.filter((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') === 'CUSTOMER')
+  if (ofCustomer.some((invoice) => invoice.status === 'DRAFT')) return null
+  // Without the customer's invoice (e.g. its draft was discarded) billing comes first: the others cannot be issued.
+  if (ofCustomer.length === 0 && hasCustomerShare(order.tasks ?? [])) return null
   return { kind: 'OPEN_DRAFTS', drafts }
 }
 
