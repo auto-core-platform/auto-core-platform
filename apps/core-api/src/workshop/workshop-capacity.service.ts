@@ -16,9 +16,11 @@ import {
   buildCapacityBays,
   buildCapacityDays,
   buildCapacityTotals,
+  buildOpenFromThisWeek,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
+  needsEarlierStarts,
   splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
@@ -145,9 +147,11 @@ export class WorkshopCapacityService {
         where: {
           tenant_id: tenantId,
           site_id: siteId,
-          ...capacityOrderFilter({ from, to }, dates.includes(today), [
-            ...completionDays.keys(),
-          ]),
+          ...capacityOrderFilter(
+            { from, to },
+            needsEarlierStarts(dates, today),
+            [...completionDays.keys()],
+          ),
         },
         select: {
           id: true,
@@ -217,6 +221,12 @@ export class WorkshopCapacityService {
     ].flatMap((order) =>
       withBayOccupancy(toCapacityOrderRows(order, week), order, week, now),
     );
+    const { countedRows, openFromThisWeek } = buildOpenFromThisWeek(
+      orders,
+      week,
+    );
+    // AUT-3826: still-open cars load the day totals only, no bay or mechanic cell.
+    const totalRows = [...orderRows, ...countedRows];
     // Orders on a deactivated bay keep their own (inactive) row: never lost.
     const knownBayIds = new Set(bays.map((bay) => bay.id));
     const retiredBayIds = [
@@ -271,10 +281,11 @@ export class WorkshopCapacityService {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows, bays.length, staffing),
+      openFromThisWeek,
+      days: buildCapacityDays(dayInputs, totalRows, bays.length, staffing),
       totals: buildCapacityTotals(
         dayInputs,
-        orderRows,
+        totalRows,
         bays.length,
         today,
         staffing,
