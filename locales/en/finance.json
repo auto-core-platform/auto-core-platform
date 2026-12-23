@@ -1668,6 +1668,8 @@
       "lines": "Select a line"
     },
     "ordered": "Purchase order {{orderNumber}} created",
+    "alreadyOrdered": "{{item}} for {{order}} is already ordered",
+    "ownOrderNotCreated": "Your order was not created.",
     "orderFailed": "Purchase order could not be created.",
     "otherSiteFree": "{{site}}: {{quantity}} free",
     "transfer": "Transfer",

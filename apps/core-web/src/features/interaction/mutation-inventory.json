@@ -1322,6 +1322,13 @@
       "sourceFile": "api/workshop-extra-work.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-claim.delete",
+      "owningHook": "useDeleteWarrantyClaim",
+      "sourceFile": "api/warranty-claims.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a draft is irreversible and the server alone decides whether it was never submitted and is unused; the list drops it only after the server confirms."
     }
   ]
 }

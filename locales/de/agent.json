@@ -187,7 +187,7 @@
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
-    "description": "Sind Sie sicher, dass Sie diese vorgeschlagene Aktion ablehnen möchten? Der Agent wird diese Nutzlast nicht ausführen.",
+    "description": "Der Agent führt diesen Vorschlag nicht aus.",
     "reasonLabel": "Begründung (optional)",
     "reasonPlaceholder": "z.B. Preis zu niedrig, Kunde bereits informiert, manuelle Prüfung erforderlich...",
     "cancel": "Abbrechen",
