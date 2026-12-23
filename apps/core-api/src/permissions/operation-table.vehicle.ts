@@ -387,6 +387,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'VehiclePurchaseController.confirmTaxBasis': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehiclePurchaseController.receive': op(
     'vehicle_purchase.receive',
     BACK_OFFICE,
@@ -429,6 +435,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'VehicleSaleController.updateDraft': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.setMarginWaiver': op(
     'vehicle_sale.update',
     BACK_OFFICE,
     'site',

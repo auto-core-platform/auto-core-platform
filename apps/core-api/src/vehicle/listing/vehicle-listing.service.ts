@@ -1,3 +1,4 @@
+import { DEALER_INVENTORY_ROLES } from '../../site/site.constants.js';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +7,6 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  VehicleInventoryRole,
   VehicleListingExportState,
   VehicleListingPlatform,
   VehicleListingVatDisplay,
@@ -593,7 +593,7 @@ export class VehicleListingService {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
         location: { site_id: siteId },
       },
       select: {

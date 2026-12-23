@@ -12,7 +12,8 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { createVehicleSaleActions, isVehicleSaleUnsupportedRole, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
+import { saleTaxScheme } from './sale-tax'
+import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -69,14 +70,12 @@ export function VehicleSaleTitle({
         <h1 className="text-2xl font-semibold tracking-tight">{t('sale.title')}</h1>
         <p className="text-muted-foreground">
           {vehicle
-            ? isVehicleSaleUnsupportedRole(vehicle)
-              ? t('sale.vehicleSummaryPlain', { year: vehicle.year, make: vehicle.make, model: vehicle.model })
-              : t('sale.vehicleSummary', {
-                  year: vehicle.year,
-                  make: vehicle.make,
-                  model: vehicle.model,
-                  taxMode: t('sale.subtitleMargin'),
-                })
+            ? t('sale.vehicleSummary', {
+                year: vehicle.year,
+                make: vehicle.make,
+                model: vehicle.model,
+                taxMode: t(`tax.${saleTaxScheme(sale, vehicle)}`),
+              })
             : t('sale.subtitleFallback')}
         </p>
         {vehicle?.vin ? <p className="text-sm text-muted-foreground">{t('sale.vinLine', { vin: vehicle.vin })}</p> : null}
@@ -96,11 +95,17 @@ export function VehicleSaleTitle({
   )
 }
 
-/** The one line under the disabled invoice button: the buyer block comes before the missing purchase price. */
-function finalizeBlockReason(t: TFunction<'vehicleStock'>, buyerBlocked: boolean, purchasePriceMissing?: boolean) {
+/** The one line under the disabled invoice button: buyer block, then missing purchase price, then tax type. */
+function finalizeBlockReason(
+  t: TFunction<'vehicleStock'>,
+  buyerBlocked: boolean,
+  purchasePriceMissing: boolean | undefined,
+  taxBlock: 'unconfirmed' | 'tradeIn' | null,
+) {
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
-  return null
+  if (taxBlock === 'unconfirmed') return t('sale.blockedTaxUnconfirmed')
+  return taxBlock === 'tradeIn' ? t('sale.blockedTradeIn') : null
 }
 
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
@@ -114,11 +119,13 @@ export function VehicleSaleActions({
   confirmSummary,
   purchasePriceMissing,
   buyerBlocked,
+  taxBlock,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing?: boolean
   buyerBlocked: boolean
+  taxBlock: 'unconfirmed' | 'tradeIn' | null
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -145,8 +152,9 @@ export function VehicleSaleActions({
       confirmSummary,
       purchasePriceMissing,
       buyerBlocked,
+      taxBlocked: taxBlock !== null,
     }),
-    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [buyerBlocked, taxBlock, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
@@ -158,7 +166,7 @@ export function VehicleSaleActions({
     error: t('sale.saveStatus.error'),
   }
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing)
+  const reason = finalizeBlockReason(t, buyerBlocked, purchasePriceMissing, taxBlock)
   return (
     <div className="flex flex-wrap items-start gap-3">
       {saveStatus === 'idle' ? null : (

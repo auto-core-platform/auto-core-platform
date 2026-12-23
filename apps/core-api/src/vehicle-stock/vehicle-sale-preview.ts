@@ -1,0 +1,100 @@
+import {
+  InvoiceTaxMode,
+  Prisma,
+  VehicleSaleStatus,
+  VehicleTaxScheme,
+  type Invoice,
+  type Vehicle,
+  type VehicleSale,
+} from '@prisma/client';
+import {
+  costBasisOfCurrentCycle,
+  marginVatGross,
+  taxPurchasePrice,
+} from './vehicle-cost.js';
+import {
+  deductibleInputVat,
+  vatInGross,
+  vehicleTaxScheme,
+} from './vehicle-tax.js';
+import {
+  isStandardSale,
+  isTaxUnconfirmed,
+  type SalePurchaseTax,
+} from './vehicle-sale-tax.js';
+
+export type PreviewSale = VehicleSale & {
+  vehicle: Pick<Vehicle, 'inventory_role' | 'tax_scheme'>;
+  invoice: Pick<Invoice, 'tax_mode' | 'total_net' | 'total_tax'> | null;
+};
+
+type LedgerEntries = Parameters<typeof taxPurchasePrice>[0];
+
+const scheme = (standard: boolean) =>
+  standard ? VehicleTaxScheme.STANDARD : VehicleTaxScheme.MARGIN;
+
+/** A sale past DRAFT froze its figures and its invoice (AUT-2946). */
+function frozenPreview(sale: PreviewSale, costBasis: Prisma.Decimal) {
+  const standard = sale.invoice?.tax_mode === InvoiceTaxMode.STANDARD;
+  return {
+    cost_basis_preview: costBasis,
+    purchase_price_preview: sale.purchase_price_snapshot,
+    margin_vat_preview: sale.margin_vat_snapshot,
+    purchase_price_missing: false,
+    tax_scheme_preview: scheme(standard),
+    vehicle_tax_scheme: vehicleTaxScheme(sale.vehicle),
+    tax_unconfirmed_purchase_id: null,
+    net_price_preview: standard ? sale.invoice!.total_net : null,
+    vat_preview: standard ? sale.invoice!.total_tax : null,
+    gross_profit_preview: sale.invoice
+      ? sale.invoice.total_net.sub(costBasis)
+      : null,
+  };
+}
+
+/**
+ * Figures of the sale page. A draft reads the current stock cycle: margin stock deducts the purchase price
+ * from the VAT base (AUT-3568), a standard-VAT sale shows net, VAT and gross (AUT-3579). Profit is net
+ * sale minus net cost. Without a purchase price there is no VAT on the margin and no invoice.
+ */
+export function buildSalePreview(input: {
+  sale: PreviewSale;
+  entries: LedgerEntries;
+  purchase: SalePurchaseTax | null;
+  vatRate: Prisma.Decimal | null;
+}) {
+  const { sale, entries, purchase, vatRate } = input;
+  if (sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot) {
+    return frozenPreview(sale, sale.cost_basis_snapshot);
+  }
+  const purchasePrice = taxPurchasePrice(entries);
+  const standard = isStandardSale(sale.vehicle, sale.margin_waived);
+  const inputVat = vatRate
+    ? deductibleInputVat(purchasePrice, purchase?.facts.tax_basis, vatRate)
+    : new Prisma.Decimal(0);
+  const costBasis = costBasisOfCurrentCycle(entries).sub(inputVat);
+  const marginVat =
+    !standard && purchasePrice !== null && vatRate
+      ? marginVatGross(sale.sale_price, purchasePrice, vatRate)
+      : null;
+  const vat = standard && vatRate ? vatInGross(sale.sale_price, vatRate) : null;
+  const dueVat = standard ? vat : marginVat;
+  return {
+    cost_basis_preview: costBasis,
+    purchase_price_preview: purchasePrice,
+    margin_vat_preview: marginVat,
+    purchase_price_missing:
+      sale.status === VehicleSaleStatus.DRAFT && purchasePrice === null,
+    tax_scheme_preview: scheme(standard),
+    vehicle_tax_scheme: vehicleTaxScheme(sale.vehicle),
+    tax_unconfirmed_purchase_id: isTaxUnconfirmed(purchase)
+      ? purchase!.purchaseId
+      : null,
+    net_price_preview: vat ? sale.sale_price.sub(vat) : null,
+    vat_preview: vat,
+    gross_profit_preview:
+      purchasePrice !== null && dueVat
+        ? sale.sale_price.sub(dueVat).sub(costBasis)
+        : null,
+  };
+}

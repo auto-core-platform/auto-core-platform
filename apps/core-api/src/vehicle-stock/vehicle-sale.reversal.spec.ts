@@ -76,10 +76,21 @@ describe('findReversalBlock (AUT-2946)', () => {
     ).toBe(VEHICLE_SALE_REVERSAL_BLOCKED.tradeIn);
   });
 
-  it('blocks a sale without margin-scheme snapshot or cost basis', () => {
+  it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
+    'AUT-3579: a sold %s car can be taken back',
+    (inventory_role_snapshot) => {
+      expect(
+        findReversalBlock(eligibleFacts({ inventory_role_snapshot })),
+      ).toBeNull();
+    },
+  );
+
+  it('blocks a sale without a dealer-stock snapshot or cost basis', () => {
     expect(
       findReversalBlock(
-        eligibleFacts({ inventory_role_snapshot: VehicleInventoryRole.NEW }),
+        eligibleFacts({
+          inventory_role_snapshot: VehicleInventoryRole.CUSTOMER,
+        }),
       ),
     ).toBe(VEHICLE_SALE_REVERSAL_BLOCKED.notMarginStock);
     expect(

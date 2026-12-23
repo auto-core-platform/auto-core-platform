@@ -14,6 +14,10 @@ const HANDLERS = {
   findAll: { method: 'GET', path: '/api/vehicle-purchases' },
   findOne: { method: 'GET', path: '/api/vehicle-purchases/p1' },
   updateDraft: { method: 'PATCH', path: '/api/vehicle-purchases/p1' },
+  confirmTaxBasis: {
+    method: 'POST',
+    path: '/api/vehicle-purchases/p1/tax-basis',
+  },
   receive: { method: 'POST', path: '/api/vehicle-purchases/p1/receive' },
   cancel: { method: 'POST', path: '/api/vehicle-purchases/p1/cancel' },
   remove: { method: 'DELETE', path: '/api/vehicle-purchases/p1' },

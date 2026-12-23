@@ -120,6 +120,8 @@ describe('buildLotStockPayload for a known vehicle (AUT-3577)', () => {
     engine_code: null,
     purchase_price: 1 as any,
     received_at: null,
+    inventory_role: 'USED' as const,
+    tax_basis: null,
   };
 
   it('leaves stored values alone where the purchase is empty', () => {

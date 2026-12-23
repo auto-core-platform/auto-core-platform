@@ -11,6 +11,7 @@ import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type Vehic
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { MarginSellerTotals } from './MarginSellerTotals'
+import { MarginTaxSchemeTotals } from './MarginTaxSchemeTotals'
 import { creditRowLabel, marginRowPath } from './margin-credit-row'
 import { exportVatCorrectionsCsv } from './vat-corrections-csv'
 import { SellerSelect } from './SellerSelect'
@@ -588,6 +589,7 @@ function MarginResults({ t, emptyState, headers, formatMoney, emDash, siteCell, 
     <>
       <MarginTotalsCard totals={totals} formatMoney={formatMoney} />
       <MarginSellerTotals sellers={totals?.by_seller} formatMoney={formatMoney} />
+      <MarginTaxSchemeTotals schemes={totals?.by_tax_scheme} formatMoney={formatMoney} />
       <GuardedReportTable
         query={marginReport}
         emptyState={emptyState}

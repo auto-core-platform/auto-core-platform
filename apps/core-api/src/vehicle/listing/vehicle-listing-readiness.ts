@@ -1,3 +1,4 @@
+import { DEALER_INVENTORY_ROLES } from '../../site/site.constants.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   VehicleInventoryRole,
@@ -71,11 +72,15 @@ export function listListingVehicleActivationReadinessIssues(
 ): ListingReadinessFieldIssue[] {
   const issues: ListingReadinessFieldIssue[] = [];
 
-  if (vehicle.inventory_role !== VehicleInventoryRole.USED) {
+  if (
+    !(DEALER_INVENTORY_ROLES as readonly (string | null)[]).includes(
+      vehicle.inventory_role,
+    )
+  ) {
     issues.push({
       field: 'vehicle.inventory_role',
       code: 'LISTING_VEHICLE_NOT_USED',
-      message: 'Vehicle must be dealer USED stock to activate a listing offer.',
+      message: 'Vehicle must be dealer stock to activate a listing offer.',
     });
   }
   if (vehicle.stock_status !== VehicleStockStatus.IN_STOCK) {

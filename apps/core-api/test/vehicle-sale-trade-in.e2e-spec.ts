@@ -11,9 +11,7 @@ import {
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
-import {
-  installFakeInvoiceArchiveStorage,
-} from './invoice-branding-archive-test-utils.js';
+import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 
 const TRADE_IN_VIN = 'TRDNB000000000001';
 
@@ -118,6 +116,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin,
         make: 'Volkswagen',
         model: 'Golf',
@@ -225,7 +224,8 @@ describe('Vehicle sale trade-in (e2e)', () => {
       where: { entity_type: 'VehicleSale', entity_id: saleId },
     });
     const nettingAudit = audits.find(
-      (row) => (row.after as { invoice_id?: string } | null)?.invoice_id === invoiceId,
+      (row) =>
+        (row.after as { invoice_id?: string } | null)?.invoice_id === invoiceId,
     );
     expect(nettingAudit).toBeDefined();
     expect(nettingAudit?.after).toMatchObject({
@@ -233,7 +233,13 @@ describe('Vehicle sale trade-in (e2e)', () => {
       amount_due: '5000.00',
       invoice_number: finalized.body.invoice.invoice_number,
     });
-    expect(audits.some((row) => (row.after as { trade_in_purchase_id?: string } | null)?.trade_in_purchase_id === set.body.trade_in_purchase.id)).toBe(true);
+    expect(
+      audits.some(
+        (row) =>
+          (row.after as { trade_in_purchase_id?: string } | null)
+            ?.trade_in_purchase_id === set.body.trade_in_purchase.id,
+      ),
+    ).toBe(true);
   });
 
   it('rejects a zero, negative, over-price or malformed trade-in', async () => {
@@ -246,7 +252,9 @@ describe('Vehicle sale trade-in (e2e)', () => {
     await putTradeIn(saleId, { vin: 'SHORT' }).expect(400);
     await putTradeIn(saleId, { vin: 'TRDNB00000000000I' }).expect(400);
 
-    const overPrice = await putTradeIn(saleId, { allowance: 25000 }).expect(422);
+    const overPrice = await putTradeIn(saleId, { allowance: 25000 }).expect(
+      422,
+    );
     expect(overPrice.body.code).toBe('TRADE_IN_ALLOWANCE_INVALID');
 
     const sameCar = await putTradeIn(saleId, {
@@ -289,7 +297,8 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .expect(200);
     expect(
       stock.body.data.some(
-        (row: { draft_purchase_id?: string }) => row.draft_purchase_id === tradeInId,
+        (row: { draft_purchase_id?: string }) =>
+          row.draft_purchase_id === tradeInId,
       ),
     ).toBe(false);
   });
@@ -363,7 +372,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(Number(tradeInLine.snapshot.gross)).toBe(-15000);
   });
 
-  it('hides another tenant\'s sale from the trade-in endpoints', async () => {
+  it("hides another tenant's sale from the trade-in endpoints", async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0007'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);
 

@@ -11,6 +11,8 @@ const migrationSql = readFileSync(
 
 describe('vehicle stock cycle state migration', () => {
   it('leaves historical days-to-sell unknown when no acquisition date is available', () => {
-    expect(migrationSql).toMatch(/CASE\s+WHEN\s+sale_acquisition\.stock_received_date\s+IS\s+NULL\s+THEN\s+NULL\s+ELSE\s+GREATEST\(0,/i);
+    expect(migrationSql).toMatch(
+      /CASE\s+WHEN\s+sale_acquisition\.stock_received_date\s+IS\s+NULL\s+THEN\s+NULL\s+ELSE\s+GREATEST\(0,/i,
+    );
   });
 });

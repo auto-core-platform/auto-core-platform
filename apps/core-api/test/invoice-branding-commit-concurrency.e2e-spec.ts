@@ -152,58 +152,54 @@ describe('invoice branding commitment lock order (e2e)', () => {
     }
   });
 
-  it(
-    'commits sales, workshop, and vehicle-sale invoices concurrently without a lock cycle',
-    async () => {
-      const sourceInvoices = await createCommitmentSources();
-      const api = request(app.getHttpServer());
-      const [salesResponse, workshopResponse, vehicleSaleResponse] =
-        await Promise.all([
-          api
-            .put(`/api/sales/invoices/${sourceInvoices.salesInvoiceId}/finalize`)
-            .set('Authorization', `Bearer ${authToken}`)
-            .expect(200),
-          api
-            .patch(`/api/invoices/${sourceInvoices.workshopInvoiceId}/issue`)
-            .set('Authorization', `Bearer ${authToken}`)
-            .expect(200),
-          api
-            .post(`/api/vehicle-sales/${sourceInvoices.vehicleSaleId}/finalize`)
-            .set('Authorization', `Bearer ${authToken}`)
-            .expect(201),
-        ]);
-
-      const invoices = [
-        salesResponse.body,
-        workshopResponse.body,
-        vehicleSaleResponse.body.invoice,
-      ];
-      expect(invoices.map(({ status }) => status)).toEqual([
-        'FINALIZED',
-        'ISSUED',
-        'FINALIZED',
+  it('commits sales, workshop, and vehicle-sale invoices concurrently without a lock cycle', async () => {
+    const sourceInvoices = await createCommitmentSources();
+    const api = request(app.getHttpServer());
+    const [salesResponse, workshopResponse, vehicleSaleResponse] =
+      await Promise.all([
+        api
+          .put(`/api/sales/invoices/${sourceInvoices.salesInvoiceId}/finalize`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200),
+        api
+          .patch(`/api/invoices/${sourceInvoices.workshopInvoiceId}/issue`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200),
+        api
+          .post(`/api/vehicle-sales/${sourceInvoices.vehicleSaleId}/finalize`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(201),
       ]);
-      expect(
-        new Set(invoices.map(({ invoice_number }) => invoice_number)).size,
-      ).toBe(3);
 
-      const committedInvoices = await prisma.invoice.findMany({
-        where: { id: { in: invoices.map(({ id }) => id) } },
-        select: { snapshot: true },
+    const invoices = [
+      salesResponse.body,
+      workshopResponse.body,
+      vehicleSaleResponse.body.invoice,
+    ];
+    expect(invoices.map(({ status }) => status)).toEqual([
+      'FINALIZED',
+      'ISSUED',
+      'FINALIZED',
+    ]);
+    expect(
+      new Set(invoices.map(({ invoice_number }) => invoice_number)).size,
+    ).toBe(3);
+
+    const committedInvoices = await prisma.invoice.findMany({
+      where: { id: { in: invoices.map(({ id }) => id) } },
+      select: { snapshot: true },
+    });
+    expect(committedInvoices).toHaveLength(3);
+    for (const { snapshot } of committedInvoices) {
+      expect(snapshot).toMatchObject({
+        template_version: 'invoice-brand-v1',
+        branding: {
+          profile_id: expect.any(String),
+          logo: { asset_id: expect.any(String) },
+        },
       });
-      expect(committedInvoices).toHaveLength(3);
-      for (const { snapshot } of committedInvoices) {
-        expect(snapshot).toMatchObject({
-          template_version: 'invoice-brand-v1',
-          branding: {
-            profile_id: expect.any(String),
-            logo: { asset_id: expect.any(String) },
-          },
-        });
-      }
-    },
-    30_000,
-  );
+    }
+  }, 30_000);
 
   async function createCommitmentSources() {
     const api = request(app.getHttpServer());
@@ -299,6 +295,7 @@ describe('invoice branding commitment lock order (e2e)', () => {
         model: 'Concurrent stock vehicle',
         year: 2018,
         purchase_price: 10_000,
+        tax_basis: 'DEALER_MARGIN',
       })
       .expect(201);
     const receivedPurchase = await api

@@ -121,6 +121,8 @@ export async function createVehicleStockSuite(options?: {
         model: 'Golf',
         year: 2018,
         purchase_price: opts.price ?? 10000,
+        // AUT-3579: a purchase from a business needs its tax type before receipt.
+        tax_basis: opts.sellerType === 'VENDOR' ? 'DEALER_MARGIN' : undefined,
         ...opts.extra,
       })
       .expect(201);

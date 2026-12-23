@@ -21,15 +21,17 @@ import type { Customer } from '@/api/types'
 import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { createVehicleSaleActions, isVehicleSaleUnsupportedRole } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
-import { VehicleSaleReservedHint, VehicleSaleUnsupportedNotice } from './reserved-customer'
+import { VehicleSaleReservedHint } from './reserved-customer'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { saleTaxBlock, saleTaxScheme } from './sale-tax'
+import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
@@ -85,11 +87,13 @@ function useVehicleSaleRegistryActions({
   confirmSummary,
   purchasePriceMissing,
   buyerBlocked,
+  taxBlocked,
   onDownload,
   onFinalize,
 }: {
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
+  taxBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
   t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
@@ -122,8 +126,9 @@ function useVehicleSaleRegistryActions({
       confirmSummary,
       purchasePriceMissing,
       buyerBlocked,
+      taxBlocked,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, taxBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -162,7 +167,7 @@ export default function VehicleSalePage() {
     routeSaleId: id,
     existing,
     facts: form.facts,
-    enabled: !locked && !isVehicleSaleUnsupportedRole(vehicle) && form.hasRequiredFacts && form.garantie.valid,
+    enabled: !locked && form.hasRequiredFacts && form.garantie.valid,
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
@@ -179,6 +184,8 @@ export default function VehicleSalePage() {
     price: form.priceNumber,
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
+  const taxScheme = saleTaxScheme(existing, vehicle)
+  const taxBlock = saleTaxBlock(existing, taxScheme, Boolean(currentTradeIn ?? tradeInPurchase))
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -191,8 +198,9 @@ export default function VehicleSalePage() {
         tradeIn: currentTradeIn,
         deposit,
         openNotices,
+        taxScheme,
       }),
-    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
+    [t, taxScheme, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
 
   useVehicleSaleRegistryActions({
@@ -209,6 +217,7 @@ export default function VehicleSalePage() {
     confirmSummary,
     purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
+    taxBlocked: taxBlock !== null,
     onDownload,
     onFinalize,
   })
@@ -232,12 +241,13 @@ export default function VehicleSalePage() {
           confirmSummary={confirmSummary}
           purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
+          taxBlock={taxBlock}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
       </div>
 
-      <VehicleSaleUnsupportedNotice vehicle={vehicle} />
+      <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -281,7 +291,7 @@ export default function VehicleSalePage() {
               onValueChange={form.setSalePrice}
             />
           </label>
-          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
+          <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={taxScheme === 'standard' ? undefined : vehicle} />
           <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}

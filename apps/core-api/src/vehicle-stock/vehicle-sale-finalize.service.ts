@@ -43,7 +43,7 @@ import {
   assignInvoiceNumber,
   buildFinalizeFigures,
   buildFinalizeResponse,
-  buildMarginInvoiceData,
+  buildVehicleSaleInvoiceData,
   findFinalizeLedgerEntries,
   findLockedDraftForFinalize,
   findSaleForFinalize,
@@ -51,6 +51,12 @@ import {
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import {
+  assertNoTradeInOnStandardSale,
+  assertTaxConfirmed,
+  isStandardSale,
+  loadSalePurchaseTax,
+} from './vehicle-sale-tax.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 
@@ -201,10 +207,20 @@ export class VehicleSaleFinalizeService {
       sale,
       persistedSiteId,
     );
+    const purchase = await loadSalePurchaseTax(
+      tx,
+      tenantId,
+      sale.vehicle_id,
+      persistedSiteId,
+    );
+    assertTaxConfirmed(purchase);
+    const standard = isStandardSale(sale.vehicle, sale.margin_waived);
+    assertNoTradeInOnStandardSale(standard, sale.trade_in_purchase_id);
     const figures = buildFinalizeFigures(
       sale,
       entries,
       await loadSiteVatRate(tx, tenantId, commitmentContext.ownership.siteId),
+      { standard, basis: purchase?.facts.tax_basis ?? null },
     );
 
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
@@ -255,7 +271,7 @@ export class VehicleSaleFinalizeService {
       tradeIn?.purchase_price ?? null,
     );
     const invoice = await tx.invoice.create({
-      data: buildMarginInvoiceData({
+      data: buildVehicleSaleInvoiceData({
         tenantId,
         posted,
         ownership: commitmentContext.ownership,
@@ -324,7 +340,8 @@ export class VehicleSaleFinalizeService {
         cost_basis_snapshot: figures.basis,
         purchase_price_snapshot: figures.purchasePrice,
         inventory_role_snapshot: sale.vehicle.inventory_role,
-        margin_vat_snapshot: figures.vat,
+        margin_vat_snapshot: figures.standard ? null : figures.vat,
+        input_vat_snapshot: figures.inputVat,
         days_to_sell_snapshot: daysInStock(
           sale.vehicle.stock_received_at,
           invoiceDate,
@@ -401,7 +418,7 @@ export class VehicleSaleFinalizeService {
         id: posted.vehicle_id,
         tenant_id: tenantId,
         site_id: guard.persistedSiteId,
-        inventory_role: VehicleInventoryRole.USED,
+        inventory_role: guard.read.inventory_role,
         stock_status: { in: SELLABLE_STATUSES },
         first_registration_date: guard.read.first_registration_date,
         // A reservation changed since it was snapshot must not be cleared unrecorded.

@@ -5175,6 +5175,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_SELLER_INVOICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -5193,6 +5197,18 @@
         "// JSON list of { id",
         "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
       ]
+    },
+    "VEHICLE_PURCHASE_TAX_ALREADY_SET": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_TAX_BASIS_MISSING": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_PURCHASE_VIN_INVALID": {
       "public": true,
@@ -5220,6 +5236,10 @@
       ]
     },
     "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
       "public": true,
       "params": []
     },
@@ -5264,6 +5284,16 @@
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
+      "public": true,
+      "params": [
+        "purchaseId"
+      ]
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,

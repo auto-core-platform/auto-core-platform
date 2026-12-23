@@ -173,6 +173,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Pickerl dialog shows these at the date / month field.
   'INSPECTION_RECORD_INSPECTED_ON_IN_FUTURE',
   'INSPECTION_RECORD_PLAKETTE_BEFORE_INSPECTION',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISSING',
+  'VEHICLE_PURCHASE_TAX_BASIS_MISMATCH',
+  'VEHICLE_PURCHASE_SELLER_INVOICE_MISSING',
+  'VEHICLE_PURCHASE_TAX_ALREADY_SET',
+  'VEHICLE_SALE_TAX_BASIS_UNCONFIRMED',
+  'VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED',
+  'VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE',
   'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
@@ -1657,6 +1664,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'openOrders',
   ],
   // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_SALE_TAX_BASIS_UNCONFIRMED: ['purchaseId'],
   VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [

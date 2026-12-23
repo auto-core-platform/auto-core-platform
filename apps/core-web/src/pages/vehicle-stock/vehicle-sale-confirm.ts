@@ -6,6 +6,7 @@ import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import type { SaleDeposit } from './sale-deposit'
+import type { SaleTaxScheme } from './sale-tax'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -19,6 +20,7 @@ export type VehicleSaleConfirmInput = {
   deposit?: SaleDeposit | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
+  taxScheme: SaleTaxScheme
 }
 
 function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
@@ -46,7 +48,7 @@ export function buildVehicleSaleConfirmSummary(
     `${t('sale.buyer')}: ${buyer}`,
     `${t('sale.salePriceGross')}: ${Number.isNaN(input.price) ? none : formatCurrency(input.price)}`,
     ...depositLines(t, input.deposit),
-    `${t('sale.preview.taxMode')}: ${t('sale.subtitleMargin')}`,
+    `${t('sale.preview.taxMode')}: ${t(`tax.${input.taxScheme}`)}`,
     `${t('sale.confirm.tradeIn')}: ${
       tradeIn
         ? `${tradeIn.make} ${tradeIn.model}, ${formatCurrency(tradeIn.purchase_price)}`

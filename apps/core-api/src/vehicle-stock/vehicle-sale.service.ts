@@ -10,7 +10,6 @@ import {
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   type VehiclePurchase,
-  type VehicleSale,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -19,11 +18,6 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
-import {
-  costBasisOfCurrentCycle,
-  marginVatGross,
-  taxPurchasePrice,
-} from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
@@ -37,6 +31,9 @@ import {
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
+import { taxPurchasePrice } from './vehicle-cost.js';
+import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
 
 /**
  * Creates and reads vehicle sales and decides whether a vehicle can be sold at all.
@@ -194,38 +191,31 @@ export class VehicleSaleService {
     };
   }
 
-  /**
-   * A sale past DRAFT froze its figures; a draft reads the current stock cycle (AUT-2946). The margin VAT
-   * deducts the purchase price only (AUT-3568); without one there is no VAT figure and no invoice.
-   */
+  /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
   private async previewFigures(
-    sale: VehicleSale,
+    sale: PreviewSale,
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
   ) {
-    if (sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot) {
-      return {
-        cost_basis_preview: sale.cost_basis_snapshot,
-        purchase_price_preview: sale.purchase_price_snapshot,
-        margin_vat_preview: sale.margin_vat_snapshot,
-        purchase_price_missing: false,
-      };
-    }
-    const purchasePrice = taxPurchasePrice(entries);
-    return {
-      cost_basis_preview: costBasisOfCurrentCycle(entries),
-      purchase_price_preview: purchasePrice,
-      margin_vat_preview:
-        purchasePrice === null || !sale.site_id
-          ? null
-          : marginVatGross(
-              sale.sale_price,
-              purchasePrice,
-              await loadSiteVatRate(this.prisma, tenantId, sale.site_id),
-            ),
-      purchase_price_missing:
-        sale.status === VehicleSaleStatus.DRAFT && purchasePrice === null,
-    };
+    const draft = sale.status === VehicleSaleStatus.DRAFT;
+    const purchase =
+      sale.site_id && draft
+        ? await loadSalePurchaseTax(
+            this.prisma,
+            tenantId,
+            sale.vehicle_id,
+            sale.site_id,
+          )
+        : null;
+    // The rate is only needed where a VAT figure can be shown.
+    const vatRate =
+      sale.site_id &&
+      draft &&
+      (isStandardSale(sale.vehicle, sale.margin_waived) ||
+        taxPurchasePrice(entries) !== null)
+        ? await loadSiteVatRate(this.prisma, tenantId, sale.site_id)
+        : null;
+    return buildSalePreview({ sale, entries, purchase, vatRate });
   }
 
   async hasOpenStockPrep(
