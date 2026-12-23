@@ -2260,7 +2260,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       await waitFor(() => {
         expect(screen.getAllByText(formattedCurrencyPattern(155)).length).toBeGreaterThan(0);
       });
-      expect(screen.getAllByText(formattedCurrencyPattern(13.15)).length).toBeGreaterThan(0);
+      // AUT-4368: VAT is listed per rate.
+      expect(screen.getAllByText(formattedCurrencyPattern(3.15)).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(formattedCurrencyPattern(10)).length).toBeGreaterThan(0);
       expect(screen.getAllByText(formattedCurrencyPattern(168.15)).length).toBeGreaterThan(0);
     });
   });

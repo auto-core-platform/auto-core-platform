@@ -122,13 +122,14 @@ export function KpiFilters({
       <div className="grid gap-1 text-sm">
         <label htmlFor="workshop-report-compare">{t('workshopKpi.compare.label')}</label>
         <Select value={compare} onValueChange={(value) => onCompareChange(value as KpiCompareMode)}>
-          <SelectTrigger id="workshop-report-compare" className="w-44">
+          <SelectTrigger id="workshop-report-compare" className="w-80 max-w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="previous">{t('workshopKpi.compare.previous')}</SelectItem>
-            <SelectItem value="year">{t('workshopKpi.compare.year')}</SelectItem>
-            <SelectItem value="off">{t('workshopKpi.compare.off')}</SelectItem>
+            <SelectItem value="previous" className="max-sm:min-h-11">{t('workshopKpi.compare.previous')}</SelectItem>
+            <SelectItem value="month" className="max-sm:min-h-11">{t('workshopKpi.compare.month')}</SelectItem>
+            <SelectItem value="year" className="max-sm:min-h-11">{t('workshopKpi.compare.year')}</SelectItem>
+            <SelectItem value="off" className="max-sm:min-h-11">{t('workshopKpi.compare.off')}</SelectItem>
           </SelectContent>
         </Select>
       </div>

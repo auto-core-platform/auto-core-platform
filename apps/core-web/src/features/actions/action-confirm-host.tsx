@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -20,6 +20,8 @@ export type EntityActionConfirmRequest = {
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
+  /** Shown under the description; following a link in it closes the dialog. */
+  details?: ReactNode
   /** Free-text field shown in the dialog (optional); its trimmed, non-empty value is passed to `onConfirm`. */
   reason?: { label: string; placeholder?: string; maxLength: number; required?: boolean }
   onConfirm: (reason?: string) => void
@@ -83,6 +85,15 @@ export function EntityActionConfirmHost() {
             <AlertDialogTitle>{pending.title}</AlertDialogTitle>
             <AlertDialogDescription className="whitespace-pre-line">{pending.description}</AlertDialogDescription>
           </AlertDialogHeader>
+          {pending.details ? (
+            <div
+              onClickCapture={(event) => {
+                if ((event.target as Element).closest('a')) setActiveConfirmRequest(null)
+              }}
+            >
+              {pending.details}
+            </div>
+          ) : null}
           {pending.reason ? (
             <div className="space-y-2">
               <label htmlFor="entity-action-confirm-reason" className="text-sm font-medium leading-none">

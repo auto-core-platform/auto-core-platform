@@ -5,6 +5,7 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatDate } from '@/lib/format'
 import { formatInvoiceNumber } from '@/lib/format/display'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
@@ -39,6 +40,26 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
             {t(openInvoiceLabelKey(invoice))}
           </Link>
         </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Why and when a cancelled order ended. */
+export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  if (order.status !== 'CANCELLED') return null
+
+  return (
+    <Card data-testid="sales-order-cancelled-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.cancel.cardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        <p className="whitespace-pre-wrap break-words">{order.cancel_reason}</p>
+        {order.cancelled_at && (
+          <p className="text-sm text-muted-foreground">{formatDate(order.cancelled_at)}</p>
+        )}
       </CardContent>
     </Card>
   )

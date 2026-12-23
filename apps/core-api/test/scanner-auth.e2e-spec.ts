@@ -377,13 +377,15 @@ describe('Scanner auth guard (e2e, AUT-1183)', () => {
         operation: 'TransferArticle',
         UserId,
       }).expect(201);
-      expect(write.body.StatusCode).toBe('A30902');
+      // A deactivated link is a blocked one and says so (AUT-3507).
+      const code = UserId === inactiveLink ? 'A30908' : 'A30902';
+      expect(write.body.StatusCode).toBe(code);
       const read = await call(closed, {
         ...base,
         operation: 'GetArticles',
         UserId,
       }).expect(201);
-      expect(read.body.StatusCode).toBe('A30902');
+      expect(read.body.StatusCode).toBe(code);
     }
 
     const open = await seedIntegration(tenantA, {

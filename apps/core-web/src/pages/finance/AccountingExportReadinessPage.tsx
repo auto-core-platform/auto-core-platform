@@ -11,6 +11,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
@@ -141,6 +142,7 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         }}
       />
       <ReadinessNotices response={response} />
+      <AccountingExportDraftNotice legalEntityId={state.legalEntityId} {...state.period} className="mb-6" />
 
       <DataTable
         columns={columns}

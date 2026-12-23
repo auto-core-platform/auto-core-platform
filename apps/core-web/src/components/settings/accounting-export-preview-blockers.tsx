@@ -17,6 +17,7 @@ function getBlockerSettingsTab(code: string): string | null {
     case 'ACCOUNTING_MAPPING_INCOMPLETE':
     case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
     case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
+    case 'TRADE_IN_ACCOUNT_MISSING':
     case 'EXPORT_PROFILE_NOT_READY':
     case 'EXPORT_PROFILE_DISABLED':
       return 'legal-entities'

@@ -44,6 +44,7 @@ function record(overrides: Partial<PrivacyControllerState> = {}, options: Signat
       controllerName: 'Autohaus Nord GmbH',
       customerType: 'PRIVATE',
       currentVersion: { templateVersionId: 'v1', versionNumber: 1, noticeTextVersion: '2026-12-v1' },
+      paperVersions: [],
       newVersionOpen: false,
       receipts: [],
       requests: [],
@@ -107,6 +108,8 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
           noticeTextVersion: '2026-12-v1',
           language: 'de',
           suppliedAt: '2026-12-02T10:00:00.000Z',
+          source: 'SIGNATURE',
+          recordedByName: null,
           deliveryChannel: 'TABLET',
           signatureRequestId: 'req-9',
           fields: [],
@@ -119,6 +122,45 @@ describe('customer privacy declaration actions (AUT-2736)', () => {
     find(ids.customerPrivacySignedPdf).run(signed, { page: { openSignedPdf: (id) => opened.push(id) }, navigate: () => {} })
     expect(opened).toEqual(['req-9'])
     expect(find(ids.customerPrivacySignedPdf).isEnabled(record())).toBe(false)
+  })
+
+  it('WHEN autosign is paused THEN recording a paper signature and printing stay available (AUT-2833)', () => {
+    const paused = record({ paperVersions: [{ templateVersionId: 'v1', noticeTextVersion: '2026-12-v1', consents: [] }] }, { ...READY, connection: 'PAUSED' })
+
+    expect(find(ids.customerPrivacyPaper).isEnabled(paused)).toBe(true)
+    expect(find(ids.customerPrivacyPrintTemplate).isEnabled(paused)).toBe(true)
+    expect(find(ids.customerPrivacyPaper).isEnabled(record({ currentVersion: null }))).toBe(false)
+  })
+
+  it('WHEN a role may not record consents THEN "Papierunterschrift erfassen" is not offered', () => {
+    expect(find(ids.customerPrivacyPaper).isAllowed(accessForRole('SALES'))).toBe(true)
+    expect(find(ids.customerPrivacyPaper).isAllowed(accessForRole('TECH'))).toBe(false)
+  })
+
+  it('WHEN a receipt is on paper THEN "Nachweis Papier" opens its scan', () => {
+    const paper = record({
+      receipts: [
+        {
+          id: 'rec-paper',
+          templateVersionId: 'v1',
+          versionNumber: 1,
+          noticeTextVersion: '2026-12-v1',
+          language: 'de',
+          suppliedAt: '2026-12-02T12:00:00.000Z',
+          source: 'PAPER',
+          recordedByName: 'Sabine Berger',
+          deliveryChannel: null,
+          signatureRequestId: null,
+          fields: [],
+        },
+      ],
+    })
+    const opened: string[] = []
+
+    find(ids.customerPrivacyPaperProof).run(paper, { page: { openPaperProof: (id) => opened.push(id) }, navigate: () => {} })
+
+    expect(opened).toEqual(['rec-paper'])
+    expect(find(ids.customerPrivacyPaperProof).isEnabled(record())).toBe(false)
   })
 
   it('WHEN a card is not on screen THEN an action opens the consent tab of the customer', () => {
