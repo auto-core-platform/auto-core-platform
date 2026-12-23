@@ -25,6 +25,8 @@ const ENUM_CASES = [
   { sourceKey: 'pickerl-due', field: 'status', raw: 'OVERDUE', label: 'Abgelaufen' },
   { sourceKey: 'pickerl-due', field: 'pickerl_due.due_month', raw: '2026-08', label: '08/2026' },
   { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
+  { sourceKey: 'workshop-pick-list', field: 'status', raw: 'INTAKE', label: 'Annahme' },
+  { sourceKey: 'stock-transfers', field: 'status', raw: 'SHIPPED', label: 'Versendet' },
 ] as const
 
 /** API rows nest some fields (`pickerl_due.due_month`); build the row the way the API sends it. */

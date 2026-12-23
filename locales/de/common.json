@@ -209,7 +209,10 @@
       "vendors": "Lieferanten",
       "vehicles": "Fahrzeuge",
       "gewaehrleistung-due": "Gewährleistung endet",
-      "pickerl-due": "Pickerl fällig"
+      "pickerl-due": "Pickerl fällig",
+      "parts-shortages": "Fehlteile",
+      "stock-transfers": "Umlagerungen",
+      "workshop-pick-list": "Kommissionierung"
     },
     "fields": {
       "warrantyEnds": "Frist endet",
@@ -240,7 +243,9 @@
       "plate": "Kennzeichen",
       "year": "Baujahr",
       "vehicle": "Fahrzeug",
-      "dueMonth": "Fälligkeitsmonat"
+      "dueMonth": "Fälligkeitsmonat",
+      "fromSite": "Von",
+      "transferNumber": "Umlagerung Nr."
     },
     "removeWidgetAction": "Dashboard-Widget entfernen"
   },

@@ -53,7 +53,8 @@ const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
 function useWidgetRows(widget: DashboardWidget) {
   // "today" / "overdue" links resolve against the site day: a new day builds a new request (and query key) by itself.
   const siteDay = useSiteDay()
-  const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay), [widget.href, siteDay])
+  const activeSiteId = useAuthSession().data?.activeSiteId ?? null
+  const request = useMemo(() => resolveWidgetRequest(widget.href, siteDay, activeSiteId), [widget.href, siteDay, activeSiteId])
   const select = useCallback(
     (result: WidgetRowsResult): WidgetData => ({
       rows: filterWidgetRows(result.rows, request),
@@ -302,9 +303,9 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
-  const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults } = useDashboardWidgets()
+  const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults, employeeRole } = useDashboardWidgets()
   const access = useAccess()
-  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults })
+  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget, defaultsOffered, offerDefaults, employeeRole })
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))

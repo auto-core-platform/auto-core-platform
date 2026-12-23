@@ -45,6 +45,9 @@ const LIST_READERS: Record<string, Record<string, Reader>> = {
       buildPickerlDueQueryParams({}, query.filters.map((filter) => ({ id: filter.field, value: filter.value }))).status,
   },
   'gewaehrleistung-due': {},
+  'parts-shortages': {},
+  'workshop-pick-list': {},
+  'stock-transfers': {},
 }
 
 /** Values a segment of a field can carry; the status of purchase lists is only drillable for the values it shows. */

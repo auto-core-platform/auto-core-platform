@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { can, toAccess } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { DASHBOARD_SOURCE_CHOICES, DASHBOARD_WIDGET_TEMPLATES, defaultWidgetsForAccess } from './default-widget-templates'
-import { resolveWidgetRequest } from './data-source-registry'
+import { filterWidgetRows, resolveWidgetRequest } from './data-source-registry'
 
 const keys = (access: Parameters<typeof defaultWidgetsForAccess>[0]) => defaultWidgetsForAccess(access).map((widget) => widget.templateKey)
 
@@ -100,5 +100,50 @@ describe('workshop default widget requests', () => {
   it('WHEN the ready widget loads THEN it asks for completed orders', () => {
     const ready = workshopTemplates.find((template) => template.templateKey === 'workshopReady')
     expect(new URL(resolveWidgetRequest(ready?.href ?? '')?.apiUrl ?? '', 'http://localhost').searchParams.get('statuses')).toBe('COMPLETED')
+  })
+})
+
+describe('parts clerk templates (AUT-2861)', () => {
+  const PARTS_KEYS = ['partsShortages', 'purchaseOrdersOverdue', 'pickingToday', 'stockTransfersOpen']
+  const keysFor = (role: Parameters<typeof accessForRole>[0], employeeRole?: Parameters<typeof defaultWidgetsForAccess>[1]) =>
+    defaultWidgetsForAccess(accessForRole(role), employeeRole).map((widget) => widget.templateKey)
+
+  it('WHEN a SALES member has the function parts clerk THEN only the parts widgets are put in, in order', () => {
+    expect(keysFor('SALES', 'PARTS_CLERK')).toEqual(PARTS_KEYS)
+  })
+
+  it('WHEN the function is service advisor or unknown THEN no parts widget is put in', () => {
+    for (const employeeRole of ['SERVICE_ADVISOR', undefined] as const) {
+      const keys = keysFor('SALES', employeeRole)
+      expect(keys).toContain('workshopToday')
+      expect(keys.filter((key) => PARTS_KEYS.includes(key ?? ''))).toEqual([])
+    }
+  })
+
+  it('WHEN a parts clerk may read none of the parts sources THEN the general templates apply (role matrix)', () => {
+    expect(keysFor('ACCOUNTING', 'PARTS_CLERK')).toEqual(keysFor('ACCOUNTING'))
+    expect(keysFor('TECH', 'PARTS_CLERK')).toEqual([])
+  })
+
+  it('WHEN the parts widgets load THEN each asks the endpoint of its target list', () => {
+    const urls = defaultWidgetsForAccess(accessForRole('SALES'), 'PARTS_CLERK').map((widget) => resolveWidgetRequest(widget.href)?.apiUrl)
+    expect(urls[0]).toBe('/api/parts-requisitions/shortages')
+    expect(new URL(urls[1] ?? '', 'http://localhost').searchParams.get('status')).toBe('OVERDUE')
+    expect(urls[2]).toBe('/api/workshop/pick-list?page=1&pageSize=100')
+    expect(urls[3]).toBe('/api/stock-transfers')
+  })
+
+  it('WHEN the transfer widget counts THEN it keeps the open transfers with a step for the active site, as the list does', () => {
+    const row = (id: string, status: string, fromSiteId: string, toSiteId: string) => ({ id, status, fromSiteId, toSiteId })
+    const rows = [
+      row('approved-from-here', 'APPROVED', 'site-1', 'site-2'),
+      row('shipped-to-here', 'SHIPPED', 'site-2', 'site-1'),
+      row('shipped-away', 'SHIPPED', 'site-1', 'site-2'),
+      row('done', 'COMPLETED', 'site-2', 'site-1'),
+      row('other-sites', 'APPROVED', 'site-2', 'site-3'),
+    ]
+    const request = resolveWidgetRequest('/stock-transfers?filter_todo=1', '2026-12-20', 'site-1')
+    expect(filterWidgetRows(rows, request)).toEqual([rows[0], rows[1]])
+    expect(request?.unsupportedFilters).toEqual([])
   })
 })

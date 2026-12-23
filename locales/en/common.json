@@ -209,7 +209,10 @@
       "vendors": "Vendors",
       "vehicles": "Vehicles",
       "gewaehrleistung-due": "Warranty ending",
-      "pickerl-due": "Pickerl due"
+      "pickerl-due": "Pickerl due",
+      "parts-shortages": "Missing parts",
+      "stock-transfers": "Stock transfers",
+      "workshop-pick-list": "Picking"
     },
     "fields": {
       "warrantyEnds": "Ends on",
@@ -240,7 +243,9 @@
       "plate": "Plate",
       "year": "Year",
       "vehicle": "Vehicle",
-      "dueMonth": "Due month"
+      "dueMonth": "Due month",
+      "fromSite": "From",
+      "transferNumber": "Transfer no."
     },
     "removeWidgetAction": "Remove dashboard widget"
   },

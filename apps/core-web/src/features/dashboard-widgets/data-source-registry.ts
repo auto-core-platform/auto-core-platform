@@ -1,4 +1,6 @@
 import { viennaToday } from '@/lib/remaining-days'
+import type { StockTransfer } from '@/api/stock-transfers'
+import { filterAndSortTransfers } from '@/pages/stock-transfers/stock-transfer-list-filters'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
@@ -41,6 +43,8 @@ type WidgetSourceDefinition = {
    * this capped-count path, which takes the same `status` and `search` as the list request.
    */
   cappedCountPath?: string
+  /** A list filtered in the browser: the widget narrows the rows with the list's own filter instead. */
+  narrowRows?: (rows: unknown[], queryParams: DataTableQueryParams, activeSiteId: string | null) => unknown[]
 }
 
 /**
@@ -131,6 +135,24 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       setStatusAndSearch(params, queryParams)
       return `/api/sales/invoices?${params.toString()}`
     },
+  },
+  {
+    key: 'parts-shortages',
+    // Listed before `purchase-orders`: the first matching prefix wins.
+    pathPrefix: '/purchase-orders/shortages',
+    buildApiUrl: () => '/api/parts-requisitions/shortages',
+  },
+  {
+    key: 'workshop-pick-list',
+    pathPrefix: '/workshop/pick-list',
+    buildApiUrl: () => `/api/workshop/pick-list?page=1&pageSize=${MAX_LIST_PAGE_SIZE}`,
+  },
+  {
+    key: 'stock-transfers',
+    pathPrefix: '/stock-transfers',
+    serverFilterFields: ['status', 'todo'],
+    buildApiUrl: () => '/api/stock-transfers',
+    narrowRows: (rows, queryParams, activeSiteId) => filterAndSortTransfers(rows as StockTransfer[], queryParams, activeSiteId),
   },
   {
     key: 'purchase-orders',
@@ -291,11 +313,13 @@ export type WidgetRequest = {
   unsupportedFilters: string[]
   /** The source is read under the scope context (ADR-0038): fetch only once it is ready, keyed by its digest. */
   scoped: boolean
+  /** Set for a source with its own list filter; replaces the generic client filters. */
+  narrowRows?: (rows: unknown[]) => unknown[]
 }
 
 /** The API request behind a widget href, or null when no widget source serves the href. */
 /** `today` is the site day (`YYYY-MM-DD`) that "today" / "tomorrow" in the href resolve against. */
-export function resolveWidgetRequest(href: string, today: string = viennaToday()): WidgetRequest | null {
+export function resolveWidgetRequest(href: string, today: string = viennaToday(), activeSiteId: string | null = null): WidgetRequest | null {
   const url = new URL(href, 'http://localhost')
   const source = resolveWidgetSourceByPath(url.pathname)
   if (!source) return null
@@ -320,6 +344,7 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     ),
   ]
 
+  const narrow = source.narrowRows
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
     apiUrl: source.buildApiUrl(queryForDashboard, url.searchParams, today),
@@ -328,6 +353,7 @@ export function resolveWidgetRequest(href: string, today: string = viennaToday()
     queryParams: { ...queryParams, filters: clientFilters, search: hasClientOnlySearch ? queryParams.search : undefined },
     hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
     unsupportedFilters,
+    narrowRows: narrow && ((rows) => narrow(rows, queryParams, activeSiteId)),
   }
 }
 
@@ -358,5 +384,6 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
 }
 
 export function filterWidgetRows(rows: unknown[], request: WidgetRequest | null): unknown[] {
-  return request ? applyClientFiltersAndSort(rows, request.queryParams) : rows
+  if (!request) return rows
+  return request.narrowRows?.(rows) ?? applyClientFiltersAndSort(rows, request.queryParams)
 }

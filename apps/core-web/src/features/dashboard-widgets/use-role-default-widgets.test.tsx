@@ -28,6 +28,17 @@ describe('useRoleDefaultWidgets', () => {
     expect(addWidget).not.toHaveBeenCalled()
   })
 
+  it('WHEN the member is a parts clerk THEN the parts template is offered (AUT-2861)', () => {
+    const { offerDefaults } = setup({ employeeRole: 'PARTS_CLERK' })
+    expect(offerDefaults.mock.calls[0][0].map((template: { templateKey: string }) => template.templateKey)).toEqual(['partsShortages', 'purchaseOrdersOverdue', 'pickingToday', 'stockTransfersOpen'])
+  })
+
+  it('WHEN a parts clerk already has an edited dashboard THEN it stays unchanged (AUT-2861)', () => {
+    const { offerDefaults, addWidget } = setup({ employeeRole: 'PARTS_CLERK', widgets: [widget] })
+    expect(offerDefaults).toHaveBeenCalledWith([])
+    expect(addWidget).not.toHaveBeenCalled()
+  })
+
   it('WHEN the server recorded the offer (emptied on purpose, new device) THEN nothing is offered', () => {
     const { offerDefaults, addWidget } = setup({ defaultsOffered: true })
     expect(offerDefaults).not.toHaveBeenCalled()

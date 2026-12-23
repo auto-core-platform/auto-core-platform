@@ -1,4 +1,5 @@
 import { can, type Access, type PermissionId } from '@/access/access'
+import type { components } from '@/api/generated/openapi'
 import type { DashboardWidget, DashboardWidgetTemplateKey } from '@/features/dashboard-widgets/types'
 
 export type DashboardWidgetTemplate = Pick<
@@ -13,7 +14,11 @@ export type DashboardWidgetTemplate = Pick<
    * get it. Set for the workshop day widgets (who work orders) and the finance widgets (who follow receivables).
    */
   rolePermission?: PermissionId
+  /** Set for templates of one employee function; such a member gets these instead of the general ones. */
+  employeeRole?: EmployeeRole
 }
+
+export type EmployeeRole = components['schemas']['EmployeeResponseDto']['role']
 
 const OPEN_ORDER_STATUSES = 'SCHEDULED,INTAKE,IN_PROGRESS'
 
@@ -86,13 +91,57 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     displayType: 'metric',
     metricCalculation: 'count',
   },
+  {
+    templateKey: 'partsShortages',
+    employeeRole: 'PARTS_CLERK',
+    permission: 'parts.requisition.purchase',
+    sourceKey: 'parts-shortages',
+    href: '/purchase-orders/shortages',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'purchaseOrdersOverdue',
+    employeeRole: 'PARTS_CLERK',
+    permission: 'purchase.order.read',
+    sourceKey: 'purchase-orders',
+    href: '/purchase-orders?filter_status=OVERDUE',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'pickingToday',
+    employeeRole: 'PARTS_CLERK',
+    permission: 'workshop.order.read',
+    rolePermission: 'workshop.parts.pick',
+    sourceKey: 'workshop-pick-list',
+    href: '/workshop/pick-list',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
+  {
+    templateKey: 'stockTransfersOpen',
+    employeeRole: 'PARTS_CLERK',
+    permission: 'stock.transfer.read',
+    sourceKey: 'stock-transfers',
+    href: '/stock-transfers?filter_todo=1',
+    displayType: 'metric',
+    metricCalculation: 'count',
+  },
 ]
 
-/** The widgets put in on a member's first visit: the templates their permissions allow. */
-export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, 'id' | 'createdAt'>[] {
-  return DASHBOARD_WIDGET_TEMPLATES.filter(
+/** The allowed templates of the member's function, else the general ones. */
+function templatesFor(access: Access, employeeRole: EmployeeRole | undefined): DashboardWidgetTemplate[] {
+  const allowed = DASHBOARD_WIDGET_TEMPLATES.filter(
     (template) => can(access, template.permission) && (!template.rolePermission || can(access, template.rolePermission)),
-  ).map((template) => ({
+  )
+  const own = allowed.filter((template) => template.employeeRole !== undefined && template.employeeRole === employeeRole)
+  return own.length > 0 ? own : allowed.filter((template) => template.employeeRole === undefined)
+}
+
+/** The widgets put in on a member's first visit: the templates their function and permissions allow. */
+export function defaultWidgetsForAccess(access: Access, employeeRole?: EmployeeRole): Omit<DashboardWidget, 'id' | 'createdAt'>[] {
+  return templatesFor(access, employeeRole).map((template) => ({
     templateKey: template.templateKey,
     sourceKey: template.sourceKey,
     href: template.href,

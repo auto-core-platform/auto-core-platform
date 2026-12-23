@@ -55,7 +55,7 @@ const entityInvalidationMap: Record<
   EntityInvalidationTarget
 > = {
   PURCHASE_ORDER: {
-    dashboardSourceKeys: ["purchase-orders"],
+    dashboardSourceKeys: ["purchase-orders", "parts-shortages"],
     domainQueryKeys: [purchaseOrderKeys.all],
   },
   PURCHASE_INVOICE: {
@@ -63,7 +63,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [purchaseInvoiceKeys.all],
   },
   WORKSHOP_ORDER: {
-    dashboardSourceKeys: ["workshop-orders"],
+    dashboardSourceKeys: ["workshop-orders", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_TASK: {
@@ -71,7 +71,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_TASK_LINE_ITEM: {
-    dashboardSourceKeys: ["workshop-task-line-items"],
+    dashboardSourceKeys: ["workshop-task-line-items", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   WORKSHOP_MEDIA: {
@@ -87,7 +87,7 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [salesOrderKeys.all],
   },
   STOCK_TRANSFER: {
-    dashboardSourceKeys: ["stock-transfers"],
+    dashboardSourceKeys: ["stock-transfers", "parts-shortages"],
     domainQueryKeys: [stockTransferKeys.all, inventoryKeys.all],
   },
   CATALOG_ITEM: {
@@ -136,11 +136,11 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [hrKeys.all],
   },
   PARTS_RESERVATION: {
-    dashboardSourceKeys: ["workshop-task-line-items"],
+    dashboardSourceKeys: ["workshop-task-line-items", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   PARTS_REQUISITION: {
-    dashboardSourceKeys: ["workshop-orders"],
+    dashboardSourceKeys: ["workshop-orders", "parts-shortages", "workshop-pick-list"],
     domainQueryKeys: workshopAndMechanicQueueKeys,
   },
   INVOICE: {

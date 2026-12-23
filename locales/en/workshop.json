@@ -3579,7 +3579,11 @@
       "invoicesOverdue": "Overdue invoices",
       "invoicesOpen": "Open invoices",
       "purchaseBillsOpen": "Open vendor bills",
-      "gewaehrleistungDue": "Warranty ending soon"
+      "gewaehrleistungDue": "Warranty ending soon",
+      "partsShortages": "Missing parts",
+      "purchaseOrdersOverdue": "Overdue purchase orders",
+      "pickingToday": "To pick today",
+      "stockTransfersOpen": "Open transfers"
     }
   },
   "estimateQuote": {
