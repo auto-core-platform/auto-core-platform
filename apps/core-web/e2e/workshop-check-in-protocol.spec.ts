@@ -84,7 +84,10 @@ test.describe('AUT-3907: check-in protocol for the customer', () => {
       await testInfo.attach(`check-in-protocol-ready-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await card.getByRole('button', { name: de.print }).click()
-      await expect(page.locator('#print-pdf-frame')).toHaveAttribute('src', /^blob:/)
+      const frame = page.locator('#print-pdf-frame')
+      await expect(frame).toHaveAttribute('src', /^blob:/)
+      // Headless Chromium has no PDF viewer and may report the print frame's own blob as a failed request.
+      const printFrameFailure = `requestfailed: ${await frame.getAttribute('src')}`
       expect(calls).toEqual(['pdf'])
 
       await card.getByRole('button', { name: de.email }).click()
@@ -96,7 +99,7 @@ test.describe('AUT-3907: check-in protocol for the customer', () => {
       await expect(page.locator('[data-sonner-toast]', { hasText: de.sent.replace('{{email}}', EMAIL) })).toBeVisible()
       expect(calls).toEqual(['pdf', 'email'])
       await testInfo.attach(`check-in-protocol-sent-de-${viewport.name}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
-      expect(errors).toEqual([])
+      expect(errors.filter((error) => error !== printFrameFailure)).toEqual([])
     })
   }
 
