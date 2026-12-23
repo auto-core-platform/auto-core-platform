@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer } from './utils/mock-factories'
-import { json, mockConsentPage, shot } from './utils/consent-page-mock'
+import { json, mockConsentPage } from './utils/consent-page-mock'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { pageOverflow } from './utils/phone-layout'
@@ -101,6 +101,13 @@ async function open(page: Page, state: State, options: { width?: number; role?: 
 
 const card = (page: Page) => page.getByTestId('advertising-block-card')
 
+/** Local on purpose: the PR screenshot check only sees attach calls made in this file. */
+async function evidence(page: Page, locator: ReturnType<Page['locator']>, testInfo: TestInfo, name: string) {
+  await locator.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await expect(locator).toBeInViewport()
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 async function expectFits(page: Page) {
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 }
@@ -115,7 +122,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
       await expectFits(page)
       const remove = card(page).getByRole('button', { name: B.mail_stop.remove })
       expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await shot(page, card(page), testInfo, `advertising-block-imported-de-${width}`)
+      await evidence(page, card(page), testInfo, `advertising-block-imported-de-${width}`)
     })
   }
 
@@ -131,7 +138,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     await open(page, state)
     const retry = page.getByRole('main').getByRole('alert').first()
     await expect(retry).toBeVisible()
-    await shot(page, retry, testInfo, 'advertising-block-error-de-375')
+    await evidence(page, retry, testInfo, 'advertising-block-error-de-375')
     state.failLoad = false
     await retry.getByRole('button').click()
     await expect(card(page)).toBeVisible()
@@ -148,7 +155,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     await expect(card(page)).toContainText('Sam Staff')
     await expect(page.getByRole('button', { name: B.set })).toHaveCount(0)
     expect(state.writes.map((write) => write.path)).toEqual(['set'])
-    await shot(page, card(page), testInfo, 'advertising-block-set-de-375')
+    await evidence(page, card(page), testInfo, 'advertising-block-set-de-375')
   })
 
   test('WHEN staff remove the block THEN a reason is required first', async ({ page }, testInfo) => {
@@ -164,7 +171,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     await confirm.click()
     await expect(page.getByTestId('advertising-removed-mail_stop')).toContainText('Sam Staff')
     expect(state.writes).toEqual([{ path: 'remove', body: { reason: 'Kunde möchte wieder Angebote' } }])
-    await shot(page, card(page), testInfo, 'advertising-block-removed-de-375')
+    await evidence(page, card(page), testInfo, 'advertising-block-removed-de-375')
   })
 
   test('WHEN a new consent is recorded for a blocked customer THEN ACP says the block still applies and never removes it', async ({ page }, testInfo) => {
@@ -182,7 +189,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(card(page)).toContainText(B.newConsent)
     expect(state.writes).toEqual([])
-    await shot(page, card(page), testInfo, 'advertising-block-kept-after-consent-de-375')
+    await evidence(page, card(page), testInfo, 'advertising-block-kept-after-consent-de-375')
 
     await card(page).getByRole('button', { name: B.mail_stop.remove }).click()
     await page.getByRole('dialog').getByRole('button', { name: B.mail_stop.remove }).click()
@@ -197,7 +204,7 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     await expect(objection).toContainText(B.adminOnly)
     await expect(objection.getByRole('button')).toHaveCount(0)
     await expect(page.getByTestId('advertising-block-mail_stop').getByRole('button')).toHaveCount(1)
-    await shot(page, objection, testInfo, 'privacy-objection-sales-de-375')
+    await evidence(page, objection, testInfo, 'privacy-objection-sales-de-375')
   })
 
   test('WHEN an owner lifts a privacy objection THEN a new consent and a reason are both required', async ({ page }, testInfo) => {
@@ -221,13 +228,13 @@ test.describe('Customer advertising block (AUT-4333)', () => {
     expect(state.writes).toEqual([
       { path: 'lift', body: { reason: 'Neue Einwilligung unterschrieben', consent_event_id: 'consent-new' } },
     ])
-    await shot(page, card(page), testInfo, 'privacy-objection-lifted-de-375')
+    await evidence(page, card(page), testInfo, 'privacy-objection-lifted-de-375')
   })
 
   test('WHEN the UI is English THEN the block is shown in English', async ({ page }, testInfo) => {
     await open(page, newState({ mailStop: imported() }), { lang: 'en' })
     await expect(card(page)).toContainText(enCustomers.advertisingBlock.blockedTitle)
-    await shot(page, card(page), testInfo, 'advertising-block-imported-en-375')
+    await evidence(page, card(page), testInfo, 'advertising-block-imported-en-375')
   })
 
   test('WHEN the list filter is on THEN only blocked customers are requested', async ({ page }, testInfo) => {
