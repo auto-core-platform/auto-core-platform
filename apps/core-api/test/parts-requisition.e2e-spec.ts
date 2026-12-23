@@ -860,10 +860,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       const second = await addSecondMakeLine(fixture);
       await postOrder(fixture, { lineIds: [fixture.lineId] });
 
-      const shortages = await request(app.getHttpServer())
-        .get('/api/parts-requisitions/shortages')
-        .set('Authorization', `Bearer ${fixture.authToken}`)
-        .expect(200);
+      const shortages = await getShortages(fixture);
 
       expect(shortages.body.data).toEqual([
         expect.objectContaining({
@@ -1643,6 +1640,13 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
           quantity: selection.quantity,
         })),
       });
+  }
+
+  function getShortages(reservationFixture: ReservationFixture) {
+    return request(app.getHttpServer())
+      .get('/api/parts-requisitions/shortages')
+      .set('Authorization', `Bearer ${reservationFixture.authToken}`)
+      .expect(200);
   }
 
   function postOrder(

@@ -89,44 +89,53 @@ function ShortageCards({ view, shortages, vendors, vendorsLoaded, vendorsLoading
   ))
 }
 
+/** Loading, failed and empty queue first; otherwise the view toggle and its cards. */
+function ShortageQueueContent({ shortages, onTransfer }: { shortages: ReturnType<typeof usePartsShortages>; onTransfer: StartShortageTransfer }) {
+  const { t } = useTranslation('finance')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view: ShortageView = searchParams.get('view') === 'make' ? 'make' : 'vendor'
+  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
+  const lines = shortages.data ?? []
+
+  if (shortages.isLoading) {
+    return (
+      <div role="status" aria-busy="true" className="space-y-3">
+        <span className="sr-only">{t('shared.loading')}</span>
+        <Skeleton className="h-32 w-full" />
+      </div>
+    )
+  }
+  if (shortages.error || lines.length === 0) {
+    return (
+      <Empty>
+        <EmptyDescription>{t(shortages.error ? 'shortages.loadFailed' : 'shortages.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
+    <>
+      <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
+      <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} />
+    </>
+  )
+}
+
 /** Open part requests of workshop orders, ordered per vendor (AUT-2781) or vehicle make (AUT-1575). */
 export default function PartsShortageQueue() {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
-  const [searchParams, setSearchParams] = useSearchParams()
-  const view: ShortageView = searchParams.get('view') === 'make' ? 'make' : 'vendor'
   const shortages = usePartsShortages()
-  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
-  const lines = shortages.data ?? []
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
-  useShortageReservePalette(lines, startTransfer)
+  useShortageReservePalette(shortages.data ?? [], startTransfer)
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('shortages.title')}
       />
-      {shortages.isLoading ? (
-        <div role="status" aria-busy="true" className="space-y-3">
-          <span className="sr-only">{t('shared.loading')}</span>
-          <Skeleton className="h-32 w-full" />
-        </div>
-      ) : shortages.error ? (
-        <Empty>
-          <EmptyDescription>{t('shortages.loadFailed')}</EmptyDescription>
-        </Empty>
-      ) : lines.length === 0 ? (
-        <Empty>
-          <EmptyDescription>{t('shortages.empty')}</EmptyDescription>
-        </Empty>
-      ) : (
-        <>
-          <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
-          <ShortageCards view={view} shortages={lines} vendors={vendors.data?.data ?? []} vendorsLoaded={vendors.isSuccess} vendorsLoading={vendors.isLoading} onTransfer={startTransfer} />
-        </>
-      )}
+      <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} />
       {target ? <ShortageTransferDialog target={target} onClose={closeTransfer} /> : null}
     </div>
   )
