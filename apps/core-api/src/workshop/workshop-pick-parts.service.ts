@@ -211,6 +211,29 @@ async function incrementTaskVersions(
   }
 }
 
+/** The order may be picked now (day window for planned ones) and into this tote. */
+async function assertPickableInTote(
+  db: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  order: {
+    status: WorkshopOrderStatus;
+    scheduled_start_at: Date | null;
+    staging_location_id: string | null;
+  },
+  destinationLocationId: string,
+): Promise<void> {
+  if (!(await isOrderPickableNow(db, tenantId, siteId, order))) {
+    throw pickOrderNotEligibleError(order.status);
+  }
+  if (
+    order.staging_location_id &&
+    order.staging_location_id !== destinationLocationId
+  ) {
+    throw pickToteMismatchError();
+  }
+}
+
 @Injectable()
 export class WorkshopPickPartsService {
   constructor(
@@ -491,15 +514,13 @@ export class WorkshopPickPartsService {
     if (order.site_id !== siteId) {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
-    if (!(await isOrderPickableNow(db, tenantId, siteId, order))) {
-      throw pickOrderNotEligibleError(order.status);
-    }
-    if (
-      order.staging_location_id &&
-      order.staging_location_id !== destinationLocationId
-    ) {
-      throw pickToteMismatchError();
-    }
+    await assertPickableInTote(
+      db,
+      tenantId,
+      siteId,
+      order,
+      destinationLocationId,
+    );
 
     const destinationLocation = await db.storageLocation.findFirst({
       where: {
