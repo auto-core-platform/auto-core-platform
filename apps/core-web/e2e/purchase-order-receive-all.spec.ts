@@ -147,3 +147,43 @@ for (const { width, height } of VIEWPORTS) {
     });
   });
 }
+
+test.describe("AUT-3289: one booking per dialog (de-375)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("WHEN confirm is double-clicked, the answer is lost and the retry is offline THEN a hint shows and the same key is sent again", async ({ page, context }, testInfo) => {
+    const dialog = await openDialog(page, []);
+    const keys: string[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      // The first answer gets lost on the way back.
+      if (keys.length === 1) return route.abort("connectionreset");
+      await route.fulfill({ status: 201, contentType: "application/json", body: "{}" });
+    });
+    await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).first().fill("1");
+    const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+
+    await confirm.dblclick();
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.receiveFailed)).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    expect(keys).toHaveLength(1);
+
+    // The failure toast slides over the dialog; let it leave before checking the layout.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
+
+    await context.setOffline(true);
+    await confirm.click();
+    const hint = dialog.getByTestId("disabled-reason");
+    await expect(hint).toHaveText(D.offlineQueued);
+    await hint.scrollIntoViewIfNeeded();
+    await expect(hint).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+    await testInfo.attach("po-receive-offline-queued-de-375", { body: await page.screenshot(), contentType: "image/png" });
+
+    await context.setOffline(false);
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+});

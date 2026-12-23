@@ -666,6 +666,7 @@
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
+        "offlineQueued": "No connection, will send once the network is back",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",

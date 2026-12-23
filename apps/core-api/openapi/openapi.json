@@ -1849,6 +1849,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once; a repeat returns the order.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {

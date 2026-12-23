@@ -4,7 +4,6 @@ import type { TFunction } from "i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
-  useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
@@ -69,6 +68,7 @@ import {
   useMergeFeedback,
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
+import { useReceiveSubmit } from "./useReceiveSubmit";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
@@ -388,7 +388,6 @@ function ReceiveGoodsDialog({
   const [decisions, setDecisions] = useState<
     Record<string, OverDeliveryDecision>
   >({});
-  const receiveGoods = useReceiveGoods();
   const navigate = useNavigate();
   const { locations, warehouses, needsWarehouse, warehouseId, setWarehouseId } =
     useReceiveWarehouse(open);
@@ -396,6 +395,10 @@ function ReceiveGoodsDialog({
   const targetWarehouse =
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
+  const receipt = useReceiveSubmit(
+    open,
+    JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
+  );
 
   const handleQuantityChange = (itemId: string, text: string) => {
     setReceiveTexts((prev) => ({ ...prev, [itemId]: text }));
@@ -405,13 +408,21 @@ function ReceiveGoodsDialog({
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
-  const blockedReason = receiveBlockedReason(t, {
-    needsWarehouse,
-    warehouseId,
-    invalid: hasInvalidQuantity(receiveQuantities),
-    hasQuantity,
-    undecided,
-  });
+  // A repeat of a lost request is not checked again: the refreshed order may already include it.
+  const blockedReason = receipt.retryRequest
+    ? null
+    : receiveBlockedReason(t, {
+        needsWarehouse,
+        warehouseId,
+        invalid: hasInvalidQuantity(receiveQuantities),
+        hasQuantity,
+        undecided,
+      });
+  const reasonLine =
+    blockedReason ??
+    (receipt.isWaitingForNetwork
+      ? t("purchaseOrders.detail.receiveDialog.offlineQueued")
+      : null);
   const hasExcess = po.items.some(
     (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
   );
@@ -434,8 +445,8 @@ function ReceiveGoodsDialog({
 
     if (blockedReason) return;
 
-    receiveGoods.mutate(
-      {
+    receipt.submit(
+      receipt.retryRequest ?? {
         orderId: po.id,
         items: itemsToReceive,
         ...receiveDocument.payload,
@@ -510,7 +521,9 @@ function ReceiveGoodsDialog({
           />
         </div>
 
-        {hasExcess && <OverDeliveryHint undecided={undecided} />}
+        {hasExcess && !receipt.retryRequest && (
+          <OverDeliveryHint undecided={undecided} />
+        )}
 
         <MissingCostNotice items={po.items} context="receive" />
 
@@ -529,19 +542,19 @@ function ReceiveGoodsDialog({
           </Button>
           <div className="grid gap-1 sm:justify-items-end">
             <SubmitButtonPending
-              pending={receiveGoods.isPending}
+              pending={receipt.isPending}
               label={t("actions.confirmReceipt")}
               onClick={guardDateSave(handleSubmit)}
               disabled={locations.isLoading || blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",
-                blockedReason,
+                reasonLine,
               )}
               className="min-h-11"
             />
             <DisabledReason
               id="receive-confirm-reason"
-              reason={blockedReason}
+              reason={reasonLine}
             />
           </div>
         </DialogFooter>
