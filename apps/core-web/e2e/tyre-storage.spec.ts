@@ -1045,8 +1045,52 @@ test.describe('Reifenlager', () => {
     })
   }
 
+  // AUT-4165: the printed PDF has one 105 x 148 mm page per wheel, without the offset of the app shell.
+  for (const device of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'tablet', width: 768, height: 1024 },
+  ]) {
+    test(`WHEN a four-wheel set with long names and QR is printed on ${device.name} THEN the PDF has four A6 pages and the label starts top left`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-qr-scan-enabled', 'true'))
+      for (const path of ['/api/saved-views', '/api/tyre-sets/tyre-set-1/tyre-measurements/media']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      await page.setViewportSize({ width: device.width, height: device.height })
+      const tag = await openTyreSetForPrint(page, {
+        ...mockTyreSet,
+        customerName: 'Autohaus Obermayr-Hinterleitner und Söhne Fuhrparkverwaltung Gesellschaft mbH & Co KG',
+        label: 'Winterräder Alufelge 18 Zoll Doppelspeiche schwarz glänzend mit Reifendrucksensoren Zweitwagen',
+        latestMeasurement: measurement,
+      })
+      await page.emulateMedia({ media: 'print' })
+      await expect(tag).toBeVisible()
+      await expect(tag.getByTestId('tyre-label-code')).toHaveCount(4)
+
+      const labels = tag.locator('.tyre-set-print-label')
+      const first = await labels.first().boundingBox()
+      expect([first!.x, first!.y]).toEqual([0, 0])
+      // Nothing is cut off: every label holds its content down to the code below the QR.
+      expect(await labels.evaluateAll((all) => all.map((label) => label.scrollHeight - label.clientHeight))).toEqual([0, 0, 0, 0])
+
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+      expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(4)
+      const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+      expect(boxes.length).toBeGreaterThan(0)
+      for (const [, width, height] of boxes) {
+        expect(Math.abs(Number(width) - 298)).toBeLessThanOrEqual(1)
+        expect(Math.abs(Number(height) - 420)).toBeLessThanOrEqual(1)
+      }
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-4165-print-a6-${device.name}-de-${device.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   // AUT-1121 scenario 4: print media shows only the A6 label; @page removes the browser margins.
-  test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets A6 without margins', async ({ page }, testInfo) => {
+  test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets 105 x 148 mm without margins', async ({ page }, testInfo) => {
     const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
     await expect(tag).toBeHidden()
 
@@ -1087,7 +1131,7 @@ test.describe('Reifenlager', () => {
       return { pageRuleCss, declared: declared ?? null }
     })
     expect(printRules.pageRuleCss).toContain('margin: 0px')
-    expect(printRules.declared).toContain('size: A6')
+    expect(printRules.declared).toContain('size: 105mm 148mm')
     await testInfo.attach('aut-1121-print-tag-print-media-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
