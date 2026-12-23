@@ -4,6 +4,7 @@ import { CustomerType, WorkshopLineItemType } from '@prisma/client';
 import {
   inspectPdf,
   installTypst,
+  textRuns,
   logoPng,
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
@@ -50,6 +51,9 @@ const line = (index: number, description: string) => ({
   gross: '1481.47',
 });
 
+/** Above the footer: the unbranded bottom margin of 22 mm. */
+const BOTTOM_MARGIN_PT = (22 / 25.4) * 72;
+
 describe('WorkshopEstimatePdfRenderer', () => {
   let renderer: WorkshopEstimatePdfRenderer;
 
@@ -69,6 +73,22 @@ describe('WorkshopEstimatePdfRenderer', () => {
         logoPng: logo,
       }),
     );
+
+  it('continues one item description that is longer than a page', async () => {
+    const description = `${'Sehr ausführliche Beschreibung der Arbeit. '.repeat(250)}ENDEDERPOSITION`;
+
+    const runs = await textRuns(
+      await renderer.render({
+        tenantId: TENANT,
+        snapshot: buildEstimateSnapshot({ lines: [line(1, description)] }),
+      }),
+    );
+
+    const last = runs.find((run) => run.text.includes('ENDEDERPOSITION'));
+    expect(last?.page).toBeGreaterThan(1);
+    expect(last?.y).toBeGreaterThan(BOTTOM_MARGIN_PT);
+    expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
+  });
 
   it('prints the frozen version with parties, gross lines, totals, tax table and legal text', async () => {
     const snapshot = buildEstimateSnapshot();

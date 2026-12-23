@@ -28,10 +28,6 @@ import {
 } from './workshop-pdf.content.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 
-/** Small task cards are kept on one page; bigger ones may break. */
-const KEEP_MAX_LINES = 12;
-const KEEP_MAX_NOTE_CHARS = 800;
-
 export type WorkshopDocumentOptions = {
   tenantId: string;
   documentLocale: DisplayLanguage;
@@ -129,10 +125,8 @@ function taskBlock(
       ...table,
     ],
   };
-  const fitsOnePage =
-    lines.length <= KEEP_MAX_LINES &&
-    (task.mechanic_notes?.length ?? 0) <= KEEP_MAX_NOTE_CHARS;
-  return fitsOnePage ? { type: 'keep', blocks: [card] } : card;
+  // The template keeps the card on one page when it fits there.
+  return { type: 'keep', blocks: [card] };
 }
 
 function taskBlocks(

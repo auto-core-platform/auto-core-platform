@@ -36,6 +36,11 @@
   else { lines(value) }
 }
 
+// The text area between the margins of brand.typ. Content that cannot fit on one page must be
+// breakable: an unbreakable block or row that is taller runs off the page and is lost.
+#let body-width = 210mm - 2 * 16mm
+#let body-height = 297mm - if d.branding.letterhead { 34mm + 28mm } else { 16mm + 22mm }
+
 #let render(b) = {
   let kind = b.type
   if kind == "title" {
@@ -69,17 +74,30 @@
       ..b.columns.map(column => column.map(render).join()),
     )
   } else if kind == "table" {
-    table(
+    // A short row moves to the next page as a whole; a tall one has to break. Only long cells are
+    // measured, at the narrowest width a table gets (inside a box).
+    let fixed = b.columns.map(c => if c.width_mm == none { 0mm } else { c.width_mm * 1mm }).sum()
+    let flexible = b.columns.filter(c => c.width_mm == none).len()
+    let tall(row) = b.columns.enumerate().any(((i, c)) => {
+      let value = row.cells.at(i, default: "")
+      if value.len() <= 200 and value.split("\n").len() <= 4 { return false }
+      let width = if c.width_mm == none { (body-width - 6mm - fixed) / flexible } else { c.width_mm * 1mm }
+      measure(width: width - 4mm, styled(value, row.at("style", default: "normal"))).height > body-height * 0.4
+    })
+    context table(
       columns: b.columns.map(c => if c.width_mm == none { 1fr } else { c.width_mm * 1mm }),
       align: b.columns.map(c => to-align(c.align) + top),
       stroke: (x: none, y: 0.4pt + rgb("#e5e7eb")),
       inset: (x: 2mm, y: 2mm),
       fill: (_, y) => if y == 0 { table-fill },
       table.header(..b.columns.map(c => text(size: 8pt, weight: "bold", fill: label-color, c.label))),
-      ..b.rows.map(row => b.columns.enumerate().map(((i, c)) => table.cell(breakable: false, {
-        if c.at("kind", default: "text") == "checkbox" { checkbox(false) }
-        else { styled(row.cells.at(i, default: ""), row.at("style", default: "normal")) }
-      }))).flatten(),
+      ..b.rows.map(row => {
+        let breakable = tall(row)
+        b.columns.enumerate().map(((i, c)) => table.cell(breakable: breakable, {
+          if c.at("kind", default: "text") == "checkbox" { checkbox(false) }
+          else { styled(row.cells.at(i, default: ""), row.at("style", default: "normal")) }
+        }))
+      }).flatten(),
     )
   } else if kind == "totals" {
     align(right, block(breakable: false, width: 90mm, grid(
@@ -99,7 +117,12 @@
     block(width: 100%, inset: 3mm, radius: 1.5mm, fill: rgb("#f9fafb"), stroke: 0.5pt + rgb("#e5e7eb"),
       b.blocks.map(render).join())
   } else if kind == "keep" {
-    block(width: 100%, breakable: false, b.blocks.map(render).join())
+    // Kept on one page only when it fits on one.
+    let content = b.blocks.map(render).join()
+    context {
+      let height = measure(width: body-width, block(width: 100%, content)).height
+      block(width: 100%, breakable: height > body-height - 2mm, content)
+    }
   } else if kind == "barcode" {
     let unit = b.width_mm * 1mm / b.modules
     let height = 13mm

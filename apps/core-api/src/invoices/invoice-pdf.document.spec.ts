@@ -4,6 +4,7 @@ import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language
 import {
   inspectPdf,
   installTypst,
+  textRuns,
   logoPng,
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
@@ -149,6 +150,9 @@ const blocksOf = (snapshot: InvoiceSnapshot) =>
   JSON.stringify(
     buildInvoiceDocument(snapshot, { tenantId: TENANT }).snapshot.blocks,
   ).replace(/\u00a0/g, ' ');
+
+/** Above the footer: the unbranded bottom margin of 22 mm. */
+const BOTTOM_MARGIN_PT = (22 / 25.4) * 72;
 
 describe('buildInvoiceDocument', () => {
   it('keeps the historical English wording of a schema 1 snapshot', () => {
@@ -340,6 +344,20 @@ describe('InvoicePdfRenderer with Typst', () => {
     const all = pages.map((page) => page.text).join(' ');
     expect(all).toContain('Position 70');
     expect(all).toContain('ENDE-DER-NOTIZ');
+  });
+
+  it('continues one item description that is longer than a page', async () => {
+    const description = `${'Sehr ausführliche Beschreibung der Arbeit. '.repeat(250)}ENDEDERPOSITION`;
+    const snapshot = localized('de', {
+      items: [{ ...legacy().items[0], description }],
+    });
+
+    const runs = await textRuns(await renderer.render(TENANT, snapshot, {}));
+
+    const last = runs.find((run) => run.text.includes('ENDEDERPOSITION'));
+    expect(last?.page).toBeGreaterThan(1);
+    expect(last?.y).toBeGreaterThan(BOTTOM_MARGIN_PT);
+    expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
   });
 
   it('paints the letterhead of a branded invoice with its transparent logo', async () => {

@@ -187,3 +187,23 @@ export async function rasterizeFirstPage(pdf: Buffer): Promise<Buffer> {
     await task.destroy();
   }
 }
+
+/** Every text run with its page and baseline height in points; below 0 it is off the page. */
+export async function textRuns(pdf: Buffer) {
+  const task = getDocument({ data: Uint8Array.from(pdf), verbosity: 0 });
+  const document = await task.promise;
+  try {
+    const runs: { page: number; text: string; y: number }[] = [];
+    for (let number = 1; number <= document.numPages; number += 1) {
+      const content = await (await document.getPage(number)).getTextContent();
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const y = item.transform[5] as number;
+        runs.push({ page: number, text: item.str, y });
+      }
+    }
+    return runs;
+  } finally {
+    await task.destroy();
+  }
+}

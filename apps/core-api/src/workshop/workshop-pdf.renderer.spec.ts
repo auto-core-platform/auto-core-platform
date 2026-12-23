@@ -1,4 +1,5 @@
 import { createCanvas } from '@napi-rs/canvas';
+import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
@@ -6,6 +7,7 @@ import { code128Bars } from '../common/pdf/code128.js';
 import {
   inspectPdf,
   installTypst,
+  textRuns,
   logoPng,
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
@@ -112,6 +114,9 @@ async function scanBarcodeRuns(pdf: Buffer): Promise<number[]> {
     await task.destroy();
   }
 }
+
+/** Above the footer: the unbranded bottom margin of 22 mm. */
+const BOTTOM_MARGIN_PT = (22 / 25.4) * 72;
 
 describe('WorkshopPdfRenderer', () => {
   let renderer: WorkshopPdfRenderer;
@@ -224,6 +229,55 @@ describe('WorkshopPdfRenderer', () => {
     expect(pages[1]?.text).toContain('Art.-Nr.');
     expect(pages[1]?.text).toContain(`Seite 2 von ${pages.length}`);
     expect(pages.map((page) => page.text).join(' ')).toContain('P-79');
+  });
+
+  it.each([
+    [
+      '12 long lines',
+      {
+        mechanic_notes: null,
+        line_items: Array.from({ length: 12 }, (_, index) => ({
+          type: 'LABOR',
+          item_no: `L-${index}`,
+          description: `${'Ausführliche Beschreibung der Arbeit. '.repeat(9)}ZEILE${index}`,
+          quantity: new Prisma.Decimal('1'),
+        })),
+      },
+      'ZEILE11',
+    ],
+    [
+      'a note of 70 short lines',
+      {
+        mechanic_notes: Array.from({ length: 70 }, (_, i) => `VL ${i}`).join(
+          '\n',
+        ),
+        line_items: [
+          {
+            type: 'PART',
+            item_no: 'PAD-01',
+            description: 'TEILNACHDERNOTIZ',
+            quantity: new Prisma.Decimal('1'),
+          },
+        ],
+      },
+      'TEILNACHDERNOTIZ',
+    ],
+  ])('keeps a job card with %s on the page', async (_name, task, marker) => {
+    const order = buildWorkshopPdfFixtureOrder();
+    const [first] = order.tasks ?? [];
+    order.tasks = [{ ...first, ...task } as NonNullable<typeof first>];
+
+    const runs = await textRuns(
+      await renderer.render(order, {
+        tenantId: TENANT,
+        documentLocale: 'de',
+        renderMode: 'localized',
+      }),
+    );
+
+    const last = runs.find((run) => run.text.includes(marker));
+    expect(last?.y).toBeGreaterThan(BOTTOM_MARGIN_PT);
+    expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
   });
 
   it('prints a barcode that scans as the contract number', async () => {
