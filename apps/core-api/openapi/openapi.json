@@ -42488,6 +42488,12 @@
             "type": "boolean",
             "description": "True when the order belongs to the caller's active site."
           },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Planned start; null while the order has no appointment."
+          },
           "pickerl_task_id": {
             "type": "string",
             "nullable": true
@@ -42502,7 +42508,8 @@
           "order_number",
           "site_id",
           "site_name",
-          "is_active_site"
+          "is_active_site",
+          "scheduled_start_at"
         ]
       },
       "PickerlDueStatus": {
