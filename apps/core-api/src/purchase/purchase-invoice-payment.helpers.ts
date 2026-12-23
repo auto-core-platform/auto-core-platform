@@ -63,16 +63,50 @@ export function withPaymentSummary<
   };
 }
 
-/** List row: summary fields instead of the payment rows. */
+/** Relation a list query loads so each row can carry its net and VAT. */
+export const PURCHASE_INVOICE_LIST_LINES = {
+  select: { quantity: true, unit_price: true },
+} as const;
+
+type LineNetInput = {
+  quantity: Prisma.Decimal.Value;
+  unit_price: Prisma.Decimal.Value;
+};
+
+/** Net = sum of the per line rounded quantity x price (as stored into `line_total`); VAT is the rest of the total. */
+export function netAndTaxAmounts(
+  total: Prisma.Decimal.Value,
+  lines: readonly LineNetInput[],
+): { net_amount: string; tax_amount: string } {
+  const net = lines.reduce(
+    (sum, line) =>
+      sum.plus(
+        new Decimal(line.quantity)
+          .mul(line.unit_price)
+          .toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+      ),
+    new Decimal(0),
+  );
+  return {
+    net_amount: net.toFixed(2),
+    tax_amount: new Decimal(total).minus(net).toFixed(2),
+  };
+}
+
+/** List row: summary fields instead of the payment and line rows. */
 export function toListRowWithPaymentSummary<
   T extends {
     total_amount: Prisma.Decimal.Value;
     status?: string;
     payments: readonly PaymentAmounts[];
+    lines: readonly LineNetInput[];
   },
 >(row: T) {
-  const { payments, ...rest } = row;
-  return withPaymentSummary(omitDocumentStorage(rest), payments);
+  const { payments, lines, ...rest } = row;
+  return {
+    ...withPaymentSummary(omitDocumentStorage(rest), payments),
+    ...netAndTaxAmounts(rest.total_amount, lines),
+  };
 }
 
 /** Calendar day (UTC) as a Date for a `@db.Date` column. */
