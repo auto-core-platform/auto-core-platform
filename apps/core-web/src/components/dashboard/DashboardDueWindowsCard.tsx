@@ -8,11 +8,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 export const DUE_CARD_WINDOWS = [30, 60, 90] as const
 
 /** One card with the 30/60/90-day numbers side by side (AUT-2851). */
-export function DashboardDueWindowsCard({ title, children }: { title: string; children: ReactNode }) {
+export function DashboardDueWindowsCard({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        {note}
       </CardHeader>
       <CardContent className="grid grid-cols-3 gap-2">{children}</CardContent>
     </Card>

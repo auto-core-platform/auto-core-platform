@@ -404,6 +404,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'ScannerIntegrationController.setInstallationBlocked': op(
+    'api_key.revoke',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.setUserLinkBlocked': op(
+    'api_key.revoke',
+    ADMINS,
+    'tenant',
+  ),
   'ScannerIntegrationController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'TenantLocaleController.getCurrent': op(
     'tenant.locale.read',
@@ -637,6 +647,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'AgentSupervisionController.markTriageSeen': op(
+    'agent.supervision.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'AgentSupervisionController.getSummary': op(
     'agent.supervision.read',
     BACK_OFFICE,
@@ -732,6 +747,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'OnlineBookingRequestsController.setRetentionHold': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRetentionController.status': op(
+    'online_booking.settings.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OnlineBookingRetentionController.approve': op(
+    'online_booking.settings.manage',
+    ADMINS,
+    'tenant',
   ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),

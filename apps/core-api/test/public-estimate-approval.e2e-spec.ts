@@ -431,7 +431,24 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         entity_id: notices[0].id,
       }),
     );
-    void orderId;
+
+    // AUT-2796: marking the hint as seen hides it over HTTP.
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'INTAKE' },
+    });
+    await api()
+      .post('/api/agent-supervision/triage/seen')
+      .set(adminAuth())
+      .send({ kind: 'CUSTOMER_DECISION', entity_id: notices[0].id })
+      .expect(204);
+    const triageAfterSeen = await api()
+      .get('/api/agent-supervision/triage')
+      .set(adminAuth())
+      .expect(200);
+    expect(triageAfterSeen.body.data).not.toContainEqual(
+      expect.objectContaining({ entity_id: notices[0].id }),
+    );
   });
 
   it('declines without confirmations and records the decision', async () => {

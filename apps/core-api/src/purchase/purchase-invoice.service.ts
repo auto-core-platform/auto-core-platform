@@ -14,6 +14,7 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
+import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 import {
   assertValidPurchaseInvoiceDue,
   summarizePurchaseInvoices,
@@ -759,10 +760,11 @@ export class PurchaseInvoiceService {
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
-    const orderBy = purchaseInvoiceOffsetOrderBy(
-      sortBy,
-      order === 'desc' ? 'desc' : 'asc',
-    );
+    const direction = order === 'desc' ? 'desc' : 'asc';
+    const orderBy =
+      sortBy === SKONTO_DEADLINE_SORT
+        ? null
+        : purchaseInvoiceOffsetOrderBy(sortBy, direction);
     const skip = (page - 1) * pageSize;
 
     const where = buildPurchaseInvoiceListWhere(tenantId, {
@@ -771,14 +773,13 @@ export class PurchaseInvoiceService {
       search,
       due,
     });
-
     const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
       tenantId,
       where,
       orderBy,
       due,
       sortBy,
-      order,
+      order: direction,
       skip,
       take: pageSize,
     });

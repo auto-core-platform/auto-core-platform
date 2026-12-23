@@ -93,6 +93,7 @@ function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
     {
       navigate: c.navigate,
       exportCsv: open(ENTITY_ACTION_IDS.vehicleStockReportsExportCsv),
+      exportVatCorrections: open(ENTITY_ACTION_IDS.vehicleStockReportsVatCorrections),
       changeTab: (tab) => openDialog(c, tab === 'age' ? ENTITY_ACTION_IDS.vehicleStockReportsShowAge : ENTITY_ACTION_IDS.vehicleStockReportsShowMargin),
       setBucket: (bucket) => openDialog(c, vehicleStockReportsBucketActionId(bucket)),
       resetFilters: open(ENTITY_ACTION_IDS.vehicleStockReportsResetFilters),
