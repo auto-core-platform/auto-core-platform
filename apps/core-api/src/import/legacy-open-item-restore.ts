@@ -59,7 +59,7 @@ async function summarize(
   });
   return {
     run_id: run.id,
-    as_of: String(manifestOf(run).open_items_as_of),
+    as_of: manifestOf(run).open_items_as_of as string,
     count: total._count._all,
     remaining_amount: (
       total._sum.remaining_amount ?? new Prisma.Decimal(0)

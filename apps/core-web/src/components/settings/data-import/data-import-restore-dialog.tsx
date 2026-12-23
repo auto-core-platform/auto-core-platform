@@ -11,12 +11,12 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DisabledReason } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateShort, formatNumber } from '@/lib/format'
@@ -52,7 +52,10 @@ function RestoreBody({ preview }: { preview: OpenItemRestorePreview }) {
   const { t } = useTranslation('settings')
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium">{preview.legal_entity_name}</p>
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-medium">{preview.legal_entity_name}</h3>
+        <InfoHint label={t('dataImport.restore.hintLabel')}>{t('dataImport.restore.keepsRows')}</InfoHint>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <SnapshotCard title={t('dataImport.restore.current')} snapshot={preview.current} testId="restore-current" />
         {preview.previous ? (
@@ -87,10 +90,9 @@ export function DataImportRestoreDialog({ jobId, onClose }: { jobId: string | nu
 
   return (
     <Dialog open={Boolean(jobId)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent fullScreenOnPhone className="max-h-[85vh] max-w-lg overflow-y-auto p-4 sm:p-6">
+      <DialogContent aria-describedby={undefined} fullScreenOnPhone className="max-h-[85vh] max-w-lg overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>{t('dataImport.restore.title')}</DialogTitle>
-          <DialogDescription>{t('dataImport.restore.description')}</DialogDescription>
         </DialogHeader>
 
         {preview.isError ? (

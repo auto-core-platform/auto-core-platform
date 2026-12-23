@@ -2133,6 +2133,7 @@ for (const locale of ['de', 'en'] as const) {
     await expect(dialog.getByTestId('restore-previous')).toContainText(/88[.,]00/)
     expect((await submit.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     expect(confirmed).toBeUndefined()
+    await expect(dialog.getByRole('button', { name: restore.hintLabel })).toBeVisible()
     await attach('open-item-restore-confirm')
 
     await submit.click()

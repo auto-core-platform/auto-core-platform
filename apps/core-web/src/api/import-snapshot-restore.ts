@@ -30,6 +30,7 @@ export function useOpenItemRestorePreview(jobId: string | null) {
 export function useRestoreOpenItemSnapshot() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...importKeys.all, 'restore-previous'],
     mutationFn: async ({ jobId, previousRunId }: { jobId: string; previousRunId: string }) => {
       const response = await fetchWithAuth(restoreUrl(jobId), {
         method: 'POST',

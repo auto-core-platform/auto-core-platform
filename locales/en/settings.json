@@ -2451,7 +2451,8 @@
   "dataImport": {
     "restore": {
       "title": "Restore previous snapshot",
-      "description": "No rows are deleted.",
+      "hintLabel": "About restoring",
+      "keepsRows": "No rows are deleted.",
       "current": "Current (will be replaced)",
       "previous": "Previous (becomes current)",
       "asOf": "As of",

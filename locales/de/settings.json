@@ -2451,7 +2451,8 @@
   "dataImport": {
     "restore": {
       "title": "Vorherigen Stand wiederherstellen",
-      "description": "Es werden keine Zeilen gelöscht.",
+      "hintLabel": "Hinweis zum Wiederherstellen",
+      "keepsRows": "Es werden keine Zeilen gelöscht.",
       "current": "Aktuell (wird ersetzt)",
       "previous": "Vorher (wird aktuell)",
       "asOf": "Stichtag",
