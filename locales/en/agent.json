@@ -75,7 +75,18 @@
     "approving": "Approving...",
     "reject": "Reject",
     "rejecting": "Rejecting...",
-    "doManually": "Do this manually",
+    "complete": "Mark as done",
+    "completeProposalAction": "Mark proposal as done",
+    "completeSuccess": "Marked as done",
+    "completeError": "Could not mark as done",
+    "completedBy": "Done manually by {{name}} on {{date}}",
+    "manualTarget": {
+      "invoice": "Open invoice",
+      "order": "Open order",
+      "salesOrder": "Open sales order",
+      "vehicle": "Open vehicle",
+      "customer": "Open customer"
+    },
     "humanOnlyNotice": "This action is classified as “Human Only” and cannot be executed automatically. Please perform this action manually in the system.",
     "emptyState": "No proposals waiting",
     "emptyStateDesc": "New agent proposals will appear here when submitted for approval.",
@@ -112,7 +123,9 @@
       "approvedBy": "Already approved by {{name}}",
       "reasonSuffix": " – Reason: {{reason}}",
       "expired": "Expired on {{date}}",
-      "failed": "Execution failed"
+      "failed": "Execution failed",
+      "completed": "Already done manually",
+      "completedBy": "Already done manually by {{name}}"
     },
     "targetUnknown": "Record",
     "actionType": "Action type",
@@ -187,7 +200,7 @@
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
-    "description": "Are you sure you want to reject this proposed action? The agent will not execute this payload.",
+    "description": "The agent will not run this proposal.",
     "reasonLabel": "Reason (optional)",
     "reasonPlaceholder": "e.g. Price too low, customer already notified, manual inspection needed...",
     "cancel": "Cancel",

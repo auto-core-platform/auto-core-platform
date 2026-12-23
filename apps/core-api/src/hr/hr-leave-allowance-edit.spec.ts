@@ -227,7 +227,7 @@ describe('leave allowance edit', () => {
       it('prorates only the difference in the hire year', async () => {
         const { balances, convertToHalfDays, edit } = setup({
           booked: 2550,
-          hiredOn: '2026-07-01T00:00:00.000Z',
+          hiredOn: '2026-07-02T00:00:00.000Z',
         });
         await convertToHalfDays();
         // Entitled 6000, 2550 booked: 3450 open become 1624.

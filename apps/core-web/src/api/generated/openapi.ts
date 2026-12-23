@@ -5698,7 +5698,7 @@ export interface paths {
         get: operations["WarrantyClaimController_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["WarrantyClaimController_delete"];
         options?: never;
         head?: never;
         patch: operations["WarrantyClaimController_update"];
@@ -6155,6 +6155,26 @@ export interface paths {
          * @description Transitions proposal to REJECTED with reason and logs the rejection in agent action audit logs.
          */
         post: operations["AgentProposalController_rejectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-proposals/{id}/complete-manually": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a manual-only agent proposal as done
+         * @description Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.
+         */
+        post: operations["AgentProposalController_completeProposalManually"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15797,6 +15817,12 @@ export interface components {
             leaveId: string;
             dayPart?: components["schemas"]["LeaveDayPart"];
         };
+        PlannerMechanicShareDto: {
+            mechanicId: string | null;
+            mechanicName: string | null;
+            /** @description Fraction of the order's LABOR hours, 0 to 1. */
+            share: number;
+        };
         PlannerCustomerDto: {
             id: string;
             displayName: string;
@@ -15841,6 +15867,8 @@ export interface components {
             bayId: string;
             mechanicId?: string | null;
             mechanicName?: string | null;
+            /** @description Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else. */
+            mechanicShares?: components["schemas"]["PlannerMechanicShareDto"][];
             scheduledStartAt: string;
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
@@ -16463,6 +16491,12 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardMechanicHoursDto: {
+            /** @description Null: the order's mechanic. */
+            mechanicId: string | null;
+            /** @example 2.5 */
+            hours: number;
+        };
         BoardLineItemDto: {
             id: string;
             /** @enum {string} */
@@ -16522,10 +16556,12 @@ export interface components {
              */
             plannedLaborHours?: number;
             /**
-             * @description Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
+             * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5
              */
             plannedLaborHoursOnDay?: number;
+            /** @description plannedLaborHoursOnDay split by the mechanic of each task. */
+            mechanicHoursOnDay?: components["schemas"]["BoardMechanicHoursDto"][];
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;
@@ -21199,12 +21235,26 @@ export interface components {
             motherLanguageCode?: string | null;
             /** Format: date */
             hiredOn?: string | null;
+            /**
+             * Format: date
+             * @description Service time for leave from; null means the hire date applies.
+             */
+            leaveServiceFrom?: string | null;
+            /** @enum {string} */
+            leaveCountry: "AT" | "DE";
+            /**
+             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12).
+             * @example 12
+             */
+            leaveEntitlementMonths: number;
+            /** @description AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically. */
+            leaveRaiseMinutes: number | null;
             annualLeaveMinutes: number;
             carryoverMinutes: number;
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
             /**
-             * @description Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.
+             * @description Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.
              * @example 3850
              */
             entitledLeaveMinutes: number;
@@ -21292,6 +21342,8 @@ export interface components {
             motherLanguageCode?: string | null;
             /** Format: date */
             hiredOn?: string | null;
+            /** Format: date */
+            leaveServiceFrom?: string | null;
             annualLeaveMinutes?: number;
             /** @description Only with isActive=false: also deactivate the linked tenant member login. */
             lockLogin?: boolean;
@@ -21647,6 +21699,11 @@ export interface components {
             remainingAfterMinutes: number;
             /** @example true */
             bookable: boolean;
+            /**
+             * @description Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).
+             * @example null
+             */
+            accruedMinutes: number | null;
         };
         LeavePreviewResponseDto: {
             /**
@@ -36432,7 +36489,9 @@ export interface operations {
     WarrantyClaimController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path: {
                 orderId: string;
             };
@@ -36473,6 +36532,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WarrantyClaimResponseDto"];
                 };
+            };
+        };
+    };
+    WarrantyClaimController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37247,6 +37326,27 @@ export interface operations {
                 "application/json": components["schemas"]["RejectAgentProposalDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProposalResponseDto"];
+                };
+            };
+        };
+    };
+    AgentProposalController_completeProposalManually: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

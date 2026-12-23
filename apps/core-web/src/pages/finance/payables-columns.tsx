@@ -6,6 +6,7 @@ import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DateCsvValue, DueCsvValues, OpenCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 
@@ -17,7 +18,10 @@ function DateCell({ value }: { value: string | null | undefined }) {
 
 function VendorCell({ bill }: { bill: PurchaseInvoice }) {
   const { t } = useTranslation('common')
+  const isPhone = useIsMobile()
   if (!bill.vendor) return <span>{t('placeholders.missing')}</span>
+  // On a phone the name sits right above the bill number: as a link it caught taps meant for the bill (AUT-2770).
+  if (isPhone) return <span>{bill.vendor.name}</span>
   return (
     <Link
       to={`/vendors/${bill.vendor.id}`}

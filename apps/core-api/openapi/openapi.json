@@ -18373,6 +18373,14 @@
         "operationId": "WarrantyClaimController_create",
         "parameters": [
           {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "orderId",
             "required": true,
             "in": "path",
@@ -18485,6 +18493,35 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WarrantyClaimController_delete",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -19639,6 +19676,38 @@
           }
         },
         "summary": "Reject an agent proposal",
+        "tags": [
+          "Agent Proposals"
+        ]
+      }
+    },
+    "/api/agent-proposals/{id}/complete-manually": {
+      "post": {
+        "description": "Closes a pending HUMAN_ONLY proposal with the current user and time and writes an agent action log entry. Nothing is executed.",
+        "operationId": "AgentProposalController_completeProposalManually",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a manual-only agent proposal as done",
         "tags": [
           "Agent Proposals"
         ]
@@ -50736,6 +50805,28 @@
           "leaveId"
         ]
       },
+      "PlannerMechanicShareDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "share": {
+            "type": "number",
+            "description": "Fraction of the order's LABOR hours, 0 to 1."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "mechanicName",
+          "share"
+        ]
+      },
       "PlannerCustomerDto": {
         "type": "object",
         "properties": {
@@ -50898,6 +50989,13 @@
           "mechanicName": {
             "type": "string",
             "nullable": true
+          },
+          "mechanicShares": {
+            "description": "Hours split by task mechanic (else the order mechanic); only when a task belongs to someone else.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicShareDto"
+            }
           },
           "scheduledStartAt": {
             "type": "string"
@@ -52987,6 +53085,24 @@
           "year"
         ]
       },
+      "BoardMechanicHoursDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the order's mechanic."
+          },
+          "hours": {
+            "type": "number",
+            "example": 2.5
+          }
+        },
+        "required": [
+          "mechanicId",
+          "hours"
+        ]
+      },
       "BoardLineItemDto": {
         "type": "object",
         "properties": {
@@ -53187,7 +53303,14 @@
           "plannedLaborHoursOnDay": {
             "type": "number",
             "example": 1.5,
-            "description": "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+            "description": "Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
+          },
+          "mechanicHoursOnDay": {
+            "description": "plannedLaborHoursOnDay split by the mechanic of each task.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardMechanicHoursDto"
+            }
           },
           "tasks": {
             "type": "array",
@@ -69163,6 +69286,29 @@
             "format": "date",
             "nullable": true
           },
+          "leaveServiceFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Service time for leave from; null means the hire date applies."
+          },
+          "leaveCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "leaveEntitlementMonths": {
+            "type": "number",
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "example": 12
+          },
+          "leaveRaiseMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
+          },
           "annualLeaveMinutes": {
             "type": "number"
           },
@@ -69177,7 +69323,7 @@
           },
           "entitledLeaveMinutes": {
             "type": "number",
-            "description": "Entitled allowance minutes of the leave balance year: pro rata by full months in the hire year, 0 before the hire year.",
+            "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
@@ -69212,6 +69358,9 @@
           "role",
           "isActive",
           "sortOrder",
+          "leaveCountry",
+          "leaveEntitlementMonths",
+          "leaveRaiseMinutes",
           "annualLeaveMinutes",
           "carryoverMinutes",
           "leaveBalanceYear",
@@ -69410,6 +69559,11 @@
             "example": "pl-PL"
           },
           "hiredOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "leaveServiceFrom": {
             "type": "string",
             "format": "date",
             "nullable": true
@@ -70367,6 +70521,12 @@
           "bookable": {
             "type": "boolean",
             "example": true
+          },
+          "accruedMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).",
+            "example": null
           }
         },
         "required": [
@@ -70375,7 +70535,8 @@
           "minutesCharged",
           "remainingBeforeMinutes",
           "remainingAfterMinutes",
-          "bookable"
+          "bookable",
+          "accruedMinutes"
         ]
       },
       "LeavePreviewResponseDto": {

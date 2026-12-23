@@ -493,6 +493,7 @@ export class EmployeeService {
   ): void {
     const includesHrFields =
       dto.hiredOn !== undefined ||
+      ('leaveServiceFrom' in dto && dto.leaveServiceFrom !== undefined) ||
       dto.annualLeaveMinutes !== undefined ||
       ('annualLeaveDays' in dto && dto.annualLeaveDays !== undefined);
     if (!includesHrFields) {
