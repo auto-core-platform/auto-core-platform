@@ -2016,6 +2016,7 @@
     "emptyAction": "Ersatzfahrzeug anlegen",
     "empty": "Noch keine Ersatzfahrzeuge vorhanden.",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
+    "resetSearch": "Suche zurücksetzen",
     "rowAria": "Ersatzfahrzeug {{name}}",
     "handOverBlockedPreparation": "Aufbereitung läuft. Übergabe nach „Wieder verfügbar“.",
     "returnNotice": {
