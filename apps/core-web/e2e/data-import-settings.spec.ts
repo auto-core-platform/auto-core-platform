@@ -514,6 +514,10 @@ test('AUT-3481: the source step lists the allowed German values per data type an
 const OPEN_ITEM_HEADER =
   'Posten-Nr;Beleg-Nr;Kunden-Nr;Gesellschaft;Standort-Code;Belegart;Belegnummer;Belegdatum;Fälligkeit;Währung;Ursprungsbetrag;Restbetrag;Stichtag;Raten (JSON);Aufbewahrungssperre'
 
+async function attachShot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
 const OPEN_ITEM_KEYS = [
   'external_id', 'document_external_id', 'customer_external_id', 'legal_entity_code', 'site_code', 'doc_type', 'doc_no',
   'doc_date', 'due_date', 'currency', 'original_amount', 'remaining_amount', 'balance_as_of', 'instalments', 'legal_hold',
@@ -523,8 +527,6 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
   await page.setViewportSize({ width: 375, height: 812 })
   const flowErrors = trackFlowErrors(page)
   const { source, upload, mapping, dryRun, confirm, result } = DE_SETTINGS.dataImport
-  const attach = async (name: string) =>
-    testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
   await installSettingsShellMocks(page)
 
   const runImport = async (error: number, amount: string) => {
@@ -574,7 +576,7 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
       deEnums.importEntityType.LEGACY_OPEN_ITEM,
     )
     await expect(page.getByRole('button', { name: source.downloadTemplate })).toBeVisible()
-    if (!error) await attach('open-item-import-source-de-375')
+    if (!error) await attachShot(page, testInfo, 'open-item-import-source-de-375')
     await page.getByRole('button', { name: source.continue }).first().click()
     await page.setInputFiles('#import-file', {
       name: 'offene-posten.csv',
@@ -583,7 +585,7 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
     })
     await page.getByRole('button', { name: upload.continue }).click()
     await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeEnabled()
-    if (!error) await attach('open-item-import-mapping-de-375')
+    if (!error) await attachShot(page, testInfo, 'open-item-import-mapping-de-375')
     await page.getByRole('button', { name: mapping.runDryRun }).click()
     await expect(page.getByRole('heading', { name: dryRun.title })).toBeVisible()
     return mocks
@@ -594,18 +596,18 @@ test('AUT-2967: an admin imports a German open-item file through the wizard; an 
   const rowError = page.getByRole('cell', { name: /Restbetrag/ })
   await rowError.scrollIntoViewIfNeeded()
   await expect(rowError).toBeVisible()
-  await attach('open-item-import-ambiguous-amount-de-375')
+  await attachShot(page, testInfo, 'open-item-import-ambiguous-amount-de-375')
 
   const { getApplyCount, getUploadBody } = await runImport(0, '1.234,56')
   expect(getUploadBody()?.toString('utf8')).toContain('"remaining_amount":"Restbetrag"')
-  await attach('open-item-import-dry-run-de-375')
+  await attachShot(page, testInfo, 'open-item-import-dry-run-de-375')
   await page.getByRole('button', { name: dryRun.applyImport }).click()
   await page.getByRole('button', { name: confirm.confirm }).click()
   await expect(page.getByRole('heading', { name: result.title })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
   expect(getApplyCount()).toBe(1)
   await page.getByText(/Status: APPLIED/).scrollIntoViewIfNeeded()
-  await attach('open-item-import-applied-de-375')
+  await attachShot(page, testInfo, 'open-item-import-applied-de-375')
   expect(flowErrors.consoleErrors).toEqual([])
 })
 
