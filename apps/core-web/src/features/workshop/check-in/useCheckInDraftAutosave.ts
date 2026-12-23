@@ -352,13 +352,14 @@ export function useCheckInDraftAutosave({
 
   const sendUnsent = useResendUnsentDraft({ draft, unsentRef, triggerAutoSave, hasPendingSave })
 
-  const patchDraft = useCallback(
-    (patch: Partial<CheckInDraftSnapshot>) => {
+  /** Shows an edit, keeps it on the device and sends it after the pause. */
+  const editDraft = useCallback(
+    (edit: (current: CheckInDraftSnapshot) => CheckInDraftSnapshot) => {
       setDraft((current) => {
         if (!current) {
           return current
         }
-        const next = { ...current, ...patch }
+        const next = edit(current)
         void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
         triggerAutoSave(next)
         return next
@@ -367,22 +368,15 @@ export function useCheckInDraftAutosave({
     [triggerAutoSave],
   )
 
+  const patchDraft = useCallback(
+    (patch: Partial<CheckInDraftSnapshot>) => editDraft((current) => ({ ...current, ...patch })),
+    [editDraft],
+  )
+
   const patchCondition = useCallback(
-    (patch: Partial<CheckInDraftSnapshot['condition']>) => {
-      setDraft((current) => {
-        if (!current) {
-          return current
-        }
-        const next = {
-          ...current,
-          condition: { ...current.condition, ...patch },
-        }
-        void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
-        triggerAutoSave(next)
-        return next
-      })
-    },
-    [triggerAutoSave],
+    (patch: Partial<CheckInDraftSnapshot['condition']>) =>
+      editDraft((current) => ({ ...current, condition: { ...current.condition, ...patch } })),
+    [editDraft],
   )
 
   const flushBeforeNavigate = useCallback(async () => {
