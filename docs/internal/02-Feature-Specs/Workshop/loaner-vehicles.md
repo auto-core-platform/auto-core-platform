@@ -32,9 +32,17 @@ RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; rea
 - Workshop order chip with link
 - Print protocol page (`/workshop/loaner-bookings/:id/print`) — no new PDF engine
 
+## Loaner cost that is on no order (AUT-3985)
+
+- The return stores the amount on the booking (`fee_*` columns, migration `20261223120000_aut3985_loaner_open_fees`). It goes onto the workshop order when one is linked and still billable.
+- Otherwise it is listed under "Noch zu verrechnen" until it is invoiced or waived with a reason: `GET /api/workshop/loaner-fees`, `POST .../:id/invoice` (counter-sale order plus invoice draft, once per booking), `POST .../:id/waive`.
+- Invoicing and waiving need `sales.order.invoice`; goodwill and manufacturer cost can only be waived.
+- A removed order line, a cancelled order or a discarded draft reopens the cost. Returns recorded before this change are not listed.
+- While the car is out, the workshop order can be linked or changed (same customer only).
+
 ## Out of scope
 
-Rental invoicing, insurance telematics, customer self-service booking.
+Rental contracts and recurring rental billing, insurance telematics, customer self-service booking.
 
 ## Testing
 
