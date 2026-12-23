@@ -18,6 +18,7 @@ import { FinanceService } from '../../finance/finance.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesPickService } from './sales-pick.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 
 type FoundSalesOrder = Awaited<ReturnType<SalesOrderService['findOne']>>;
 
@@ -173,6 +174,8 @@ describe('SalesOrderService', () => {
     getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-user-1' }),
   };
 
+  const mockAudit = { recordTenantMutation: jest.fn() };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -180,6 +183,7 @@ describe('SalesOrderService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: FinanceService, useValue: mockFinance },
         { provide: SalesPickService, useValue: mockSalesPicks },
+        { provide: AuditService, useValue: mockAudit },
         {
           provide: TenantContextService,
           useValue: mockTenantContext,
@@ -1470,6 +1474,107 @@ describe('SalesOrderService', () => {
           expectedSiteId: 'site-other',
         }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('customer block (AUT-3361)', () => {
+    const blocked = (block_level: 'ALL' | 'INVOICING') => ({
+      id: 'cust-2',
+      block_level,
+      block_reason: 'Zahlungsverzug',
+    });
+
+    beforeEach(() => {
+      transactionContext.$queryRaw.mockResolvedValue([
+        { id: 'site-1', is_active: true },
+      ]);
+      transactionContext.financeSettings.update.mockResolvedValue({
+        sales_order_prefix: 'SO-',
+        next_sales_order_number: 1002,
+      });
+      transactionContext.salesOrder.create.mockResolvedValue({
+        id: 'so-new',
+        items: [],
+      });
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'user-1',
+        role: 'ADVISOR',
+      });
+    });
+
+    const create = (extra: object = {}) =>
+      service.create({ customer_id: 'cust-2', items: [], ...extra });
+
+    it('rejects a new order for a fully blocked customer with CUSTOMER_BLOCKED_ORDERS', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(create()).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+      });
+      expect(transactionContext.salesOrder.create).not.toHaveBeenCalled();
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cust-2', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('creates the order for a customer blocked for invoicing only', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('INVOICING'));
+
+      await expect(create()).resolves.toMatchObject({ id: 'so-new' });
+      expect(mockAudit.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it('refuses an override by anyone but an OWNER', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(
+        create({ overrideCustomerBlock: true, blockOverrideReason: 'Kulanz' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN' },
+      });
+    });
+
+    it('lets an OWNER override with a reason and audits it in the order transaction', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-1',
+        role: 'OWNER',
+      });
+
+      await create({
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Kulanz',
+      });
+
+      expect(mockAudit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'SalesOrder',
+          entityId: 'so-new',
+          action: 'CREATE',
+          actorUserId: 'owner-1',
+          after: expect.objectContaining({ override_reason: 'Kulanz' }),
+        }),
+        transactionContext,
+      );
+    });
+
+    it('rejects moving an order to a fully blocked customer', async () => {
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(foundSalesOrder({ customer_id: 'cust-1' }));
+      mockPrisma.customer.findFirst.mockResolvedValue(blocked('ALL'));
+
+      await expect(
+        service.update('so-1', { customer_id: 'cust-2' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });
