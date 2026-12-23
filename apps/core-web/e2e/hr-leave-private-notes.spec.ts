@@ -9,6 +9,7 @@ import {
   mockBookablePreview,
   mockEmptyPlanner,
   mockHrLeave,
+  openTeamLeave,
   OTHER_ID,
   trackErrors,
   type HrLeaveMockState,
@@ -66,7 +67,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     const state = await setupTeamWithForeignAndOwn(page)
     const errors = trackErrors(page)
 
-    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await openTeamLeave(page, state)
     await expect(page.getByText('Florian Brandl').first()).toBeVisible()
 
     const colleague = foreignCell(page, state)

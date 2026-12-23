@@ -71,7 +71,7 @@ On purchase, if the VIN already exists (former customer car), **reuse** the row 
 
 Entry types: `PURCHASE`, `WORKSHOP_COST`, `ADJUSTMENT`, `SALE`.
 
-**Cost basis** (named, testable function): sum of `PURCHASE` + `WORKSHOP_COST` + `ADJUSTMENT` until sale. Margin VAT uses this basis. Whether workshop costs legally reduce the UStG §24 assessment base must be confirmed with an accountant; the function is the single place to change the rule.
+**Cost basis** (named, testable function): sum of `PURCHASE` + `WORKSHOP_COST` + `ADJUSTMENT` until sale. It is used for gross profit and reports only. Margin VAT uses the **purchase price for tax** (`PURCHASE` rows only): workshop and external costs never reduce it (amendment 2026-12-20, AUT-3568).
 
 Fiscal lock date (ADR-0003) applies to ledger posting dates. Direct mutation of a cached cost field without a ledger row is forbidden.
 
@@ -91,7 +91,7 @@ Fiscal lock date (ADR-0003) applies to ledger posting dates. Direct mutation of 
 
 `Invoice.tax_mode`: `STANDARD` (default, existing invoices) | `MARGIN_SCHEME`.
 
-A uses `MARGIN_SCHEME`: VAT = `(sale_price - cost_basis) * tax_rate / (100 + tax_rate)` when margin > 0, else 0 (gross-margin method). PDF must state Differenzbesteuerung. C will use `STANDARD` on the same invoice path.
+A uses `MARGIN_SCHEME`: VAT = `(sale_price - purchase_price) * tax_rate / (100 + tax_rate)` when margin > 0, else 0 (gross-margin method, per vehicle, no netting across vehicles). PDF must state Differenzbesteuerung. C will use `STANDARD` on the same invoice path.
 
 ### 5. Workshop prep on stock
 
@@ -167,7 +167,7 @@ Add `LocationType.vehicle_lot` on `StorageLocation`. Stock vehicles optionally r
 - Purchase from vendor and from private customer both create one `USED` vehicle and one `PURCHASE` ledger row.
 - Duplicate VIN on purchase reuses the existing vehicle.
 - `STOCK_PREP` completion does not create an `Invoice`; it posts `WORKSHOP_COST`.
-- Sale finalize computes margin VAT from the cost-basis function, writes `SALE`, sets `inventory_role = CUSTOMER` and `customer_id = buyer`.
+- Sale finalize computes margin VAT from the purchase price, writes `SALE`, sets `inventory_role = CUSTOMER` and `customer_id = buyer`.
 - Parts `InventoryStock` is never written for a vehicle VIN.
 
 ## Pragmatic Enforcer Analysis
@@ -208,6 +208,16 @@ Earlier sections refer to margin-scheme VAT using **“UStG §24”** in an Aust
 - **Austria (AT):** margin scheme remains **§ 24 UStG 1994**.
 
 The original ADR sentences above are retained as historical context; product PDF/API wording follows the country-specific lines in `vehicle-stock-trading.md` and `margin-scheme-legal-notes.ts`.
+
+---
+
+## Amendment (2026-12-20, AUT-3568): margin VAT on the purchase price
+
+- **Tax decision:** costs never reduce the margin VAT, in AT (§ 24 Abs 4 and 6 UStG 1994) and DE (§ 25a Abs 3 dUStG). Own research, not reviewed by a tax advisor.
+- **Rate:** from the country of the selling legal entity: AT 20 %, DE 19 %.
+- **Two values:** `VehicleSale.purchase_price_snapshot` (tax) and `cost_basis_snapshot` (gross profit). A take-back books them back as a `PURCHASE` row and an `ADJUSTMENT` row. Older combined take-back rows resolve the purchase price from the reversed sale's cycle.
+- **No purchase price recorded:** finalize is refused (`VEHICLE_SALE_PURCHASE_PRICE_MISSING`); never calculated with 0.
+- **Profile:** `vehicle-margin-v2`. Documents under `vehicle-margin-v1` are never changed. `GET /api/vehicle-stock/reports/margin-vat-corrections` lists the affected sales (CSV in the reports page); the business reports the correction to the tax office.
 
 ---
 

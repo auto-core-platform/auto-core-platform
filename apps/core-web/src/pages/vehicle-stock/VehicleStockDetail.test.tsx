@@ -15,6 +15,10 @@ vi.mock('@/api/vehicle-stock')
 // The photo panel loads on its own; its failed request would add a second alert to the page.
 vi.mock('@/features/vehicle-stock/photos/VehiclePhotoPanel', () => ({ VehiclePhotoPanel: () => null }))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
   useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),

@@ -95,6 +95,8 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       await mockJson(page, path, [])
     }
     await mockJson(page, '/api/workshop/resources', [])
+    // Strg+K also asks the server for "Plakette", shortly after the last key.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => route.fulfill({ contentType: 'application/x-ndjson', body: '' }))
     await openVehicle(page)
 
     const section = page.getByTestId('pickerl-section')
@@ -105,8 +107,11 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await testInfo.attach('pickerl-vehicle-detail-record-action-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.keyboard.press('ControlOrMeta+k')
+    const searched = page.waitForResponse(/\/api\/search\/stream/)
     await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('Plakette')
     await expect(page.getByRole('option', { name: /Neue Plakette eintragen/ })).toBeVisible()
+    // Closing the palette would cancel a search that still runs.
+    await (await searched).finished()
     await testInfo.attach('pickerl-vehicle-detail-cmdk-record-de', { body: await page.screenshot(), contentType: 'image/png' })
     await page.keyboard.press('Escape')
 

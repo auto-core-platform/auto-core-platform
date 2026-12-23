@@ -156,4 +156,33 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-2897: WHEN amounts are exported THEN gross is a plain decimal Excel (de) can sum and text stays formula-safe', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockAccountingExportReadiness(page, {
+      documents: [
+        { id: 'doc-1', number: 'RE-2026-0001', grossTotal: '2734.08', partyName: '=SUMME(A1)' },
+        { id: 'doc-2', number: 'GS-2026-0002', grossTotal: '-763.20', partyName: '-Teile GmbH' },
+        { id: 'doc-3', number: 'RE-2026-0003', grossTotal: null },
+      ],
+    });
+    await new AutoCorePage(page, deFinance.accountingExportReadiness.title).navigate('/finance/accounting-export-readiness');
+    await expect(page.getByText('GS-2026-0002')).toBeVisible();
+
+    const [header, ...lines] = (await downloadCsvLines(page)).map((line) => line.split(';'));
+
+    const gross = header!.indexOf(deFinance.accountingExportReadiness.grossColumn);
+    const currency = header!.indexOf(deFinance.legacyOpenItems.csv.currency);
+    const party = header!.indexOf(deFinance.accountingExportReadiness.partyColumn);
+    expect(Math.min(gross, currency, party)).toBeGreaterThanOrEqual(0);
+    expect(lines.map((cells) => cells[gross])).toEqual(['2734,08', '-763,20', '']);
+    for (const cells of lines.slice(0, 2)) expect(cells[gross]).toMatch(/^-?\d+,\d{2}$/);
+    expect(lines.map((cells) => cells[currency])).toEqual(['EUR', 'EUR', '']);
+    expect(lines.slice(0, 2).map((cells) => cells[party])).toEqual(["'=SUMME(A1)", "'-Teile GmbH"]);
+    expect(errors).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-csv-amounts-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

@@ -33,6 +33,8 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
     : { data: { effectiveCapabilities: mocks.capabilities }, isPending: false }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+// AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
+vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
 vi.mock('@/api/cursor-list', () => ({ fetchCursorPageWithCount: mocks.fetchCursorPageWithCount }))
 vi.mock('@/auth/use-scope-context-digest', () => ({
   useScopeContextReady: () => mocks.scope.ready,
@@ -612,7 +614,7 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget appends, so the defaults go in in template order.
-    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    expect(added).toEqual(['workshopToday', 'workshopReady', 'workshopPickupToday', 'workshopEstimatePending', 'workshopWaiting', 'workshopOverdue'])
     expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 
