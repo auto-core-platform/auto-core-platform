@@ -200,10 +200,12 @@ test.describe("Bank reconciliation write-off (AUT-2915)", () => {
     await expect(
       choice(page).getByRole("radio", { name: copy.writeOff.skonto }),
     ).toBeChecked();
-    const box = await choice(page)
-      .locator("label", { hasText: copy.writeOff.skonto })
-      .boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    const label = choice(page).locator("label", {
+      hasText: copy.writeOff.skonto,
+    });
+    await expect
+      .poll(async () => Math.round((await label.boundingBox())?.height ?? 0))
+      .toBeGreaterThanOrEqual(44);
     await choice(page).scrollIntoViewIfNeeded();
     await testInfo.attach("bank-write-off-skonto-chosen-de-375", {
       body: await page.screenshot(),

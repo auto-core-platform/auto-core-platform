@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
@@ -949,6 +949,26 @@ type DetailPaneProps = {
   isUndoing: boolean
 }
 
+/** What the user adds to a suggestion: a manual invoice choice and what happens to a small rest. */
+function MatchInputs({
+  writeOff,
+  isConfirming,
+  isIgnoring,
+  ...manualProps
+}: Omit<ComponentProps<typeof ManualMatchSection>, 'disabled'> & {
+  writeOff: BankWriteOffChoice
+  isConfirming: boolean
+  isIgnoring: boolean
+}) {
+  const disabled = isConfirming || isIgnoring
+  return (
+    <>
+      <ManualMatchSection {...manualProps} disabled={disabled} />
+      <BankWriteOffChoiceSection writeOff={writeOff} disabled={disabled} />
+    </>
+  )
+}
+
 function OpenTransactionPanel({
   referenceText,
   canIgnore,
@@ -997,8 +1017,7 @@ function OpenTransactionPanel({
         availableAmount={availableAmount}
         onToggle={onToggleSuggestion}
       />
-      <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
-      <BankWriteOffChoiceSection writeOff={writeOff} disabled={isConfirming || isIgnoring} />
+      <MatchInputs manual={manual} writeOff={writeOff} isConfirming={isConfirming} isIgnoring={isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
         canIgnore={canIgnore}
         canConfirm={canConfirm}

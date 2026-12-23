@@ -1247,7 +1247,7 @@
       "skonto": "Write off as cash discount",
       "smallAmount": "Write off as small amount",
       "hintLabel": "About write-offs",
-      "hint": "A write-off reduces the price: VAT drops in the month of payment and no document goes to the customer. Person, date and reason appear in the invoice payment history."
+      "choiceHint": "A write-off reduces the price: VAT drops in the month of payment and no document goes to the customer. Person, date and reason appear in the invoice payment history."
     },
     "title": "Bank reconciliation",
     "uploadStatement": "Upload statement",

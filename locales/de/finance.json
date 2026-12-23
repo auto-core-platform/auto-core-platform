@@ -1247,7 +1247,7 @@
       "skonto": "Als Skonto ausbuchen",
       "smallAmount": "Als Kleinbetrag ausbuchen",
       "hintLabel": "Info zum Ausbuchen",
-      "hint": "Ausbuchen mindert den Preis: Die Umsatzsteuer sinkt im Zahlungsmonat, es geht kein Beleg an den Kunden. Person, Datum und Grund stehen im Zahlungsverlauf der Rechnung."
+      "choiceHint": "Ausbuchen mindert den Preis: Die Umsatzsteuer sinkt im Zahlungsmonat, es geht kein Beleg an den Kunden. Person, Datum und Grund stehen im Zahlungsverlauf der Rechnung."
     },
     "title": "Bankabgleich",
     "uploadStatement": "Kontoauszug hochladen",

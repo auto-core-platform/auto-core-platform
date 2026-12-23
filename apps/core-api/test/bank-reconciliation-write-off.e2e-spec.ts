@@ -13,19 +13,12 @@ import { teardownTestApp } from './test-lifecycle.js';
 const UNIT_PRICE = 1068.8;
 const PAID = 2513.82;
 
-async function startBankSuite(label: string, countryIso?: 'DE') {
-  const suite = await setupAccountingInvoiceSuite(label, countryIso);
-  const bank = await bankFixture(suite.tenantPrisma, suite.tenant.tenantId);
-  await bank.enable(true);
-  return { suite, bank };
-}
+type BankSuite = {
+  suite: AccountingInvoiceSuite;
+  bank: Awaited<ReturnType<typeof bankFixture>>;
+};
 
-function caseApi(
-  context: () => {
-    suite: AccountingInvoiceSuite;
-    bank: Awaited<ReturnType<typeof bankFixture>>;
-  },
-) {
+function caseApi(context: () => BankSuite) {
   const api = (method: 'get' | 'post' | 'patch', url: string, token?: string) =>
     request(context().suite.app.getHttpServer())
       [method](`/api${url}`)
@@ -68,27 +61,30 @@ function caseApi(
   return { api, openCase, confirm, undo, settlement, invoiceRow };
 }
 
+/** One app with bank reconciliation switched on per describe; `context` is filled before the tests run. */
+function useBankSuite(label: string, countryIso?: 'DE') {
+  const context = {} as BankSuite;
+  beforeAll(async () => {
+    context.suite = await setupAccountingInvoiceSuite(label, countryIso);
+    const { tenantPrisma, tenant } = context.suite;
+    context.bank = await bankFixture(tenantPrisma, tenant.tenantId);
+    await context.bank.enable(true);
+  });
+  afterAll(async () =>
+    teardownTestApp(context.suite.app, context.suite.prisma),
+  );
+  return { context, ...caseApi(() => context) };
+}
+
 describe('Bank reconciliation write-off (AUT-2915, e2e)', () => {
-  let suite: AccountingInvoiceSuite;
-  let bank: Awaited<ReturnType<typeof bankFixture>>;
+  const { context, api, openCase, confirm, undo, settlement, invoiceRow } =
+    useBankSuite('bank-write-off');
   let tech: string;
 
   beforeAll(async () => {
-    ({ suite, bank } = await startBankSuite('bank-write-off'));
-    tech = await createRoleBearer(
-      suite.app,
-      suite.prisma,
-      suite.tenant,
-      suite.siteId,
-      'TECH',
-    );
+    const { app, prisma, tenant, siteId } = context.suite;
+    tech = await createRoleBearer(app, prisma, tenant, siteId, 'TECH');
   });
-
-  afterAll(async () => teardownTestApp(suite.app, suite.prisma));
-
-  const { api, openCase, confirm, undo, settlement, invoiceRow } = caseApi(
-    () => ({ suite, bank }),
-  );
 
   const openItems = async (): Promise<string> =>
     JSON.stringify(
@@ -207,26 +203,20 @@ describe('Bank reconciliation write-off (AUT-2915, e2e)', () => {
 });
 
 describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)', () => {
-  let suite: AccountingInvoiceSuite;
-  let bank: Awaited<ReturnType<typeof bankFixture>>;
+  const { context, api, openCase, confirm, undo, settlement, invoiceRow } =
+    useBankSuite('bank-write-off-de', 'DE');
 
   beforeAll(async () => {
-    ({ suite, bank } = await startBankSuite('bank-write-off-de', 'DE'));
-    await suite.tenantPrisma.legalEntityAccountingProfile.updateMany({
-      where: { tenant_id: suite.tenant.tenantId },
+    const { tenantPrisma, tenant } = context.suite;
+    await tenantPrisma.legalEntityAccountingProfile.updateMany({
+      where: { tenant_id: tenant.tenantId },
       data: { is_enabled: true },
     });
   });
 
-  afterAll(async () => teardownTestApp(suite.app, suite.prisma));
-
-  const { api, openCase, confirm, undo, settlement, invoiceRow } = caseApi(
-    () => ({ suite, bank }),
-  );
-
   async function exportCsv(day: string): Promise<string> {
     const range = {
-      legalEntityId: bank.ownership.legal_entity_id,
+      legalEntityId: context.bank.ownership.legal_entity_id,
       dateFrom: day,
       dateTo: day,
     };
@@ -268,10 +258,10 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
       writeOff: 'SKONTO',
     }).expect(200);
 
-    const bookedOn = bank.date.toISOString().slice(0, 10);
+    const bookedOn = context.bank.date.toISOString().slice(0, 10);
     await seedTenantLockDate(
-      suite.tenantPrisma,
-      suite.tenant.tenantId,
+      context.suite.tenantPrisma,
+      context.suite.tenant.tenantId,
       new Date(`${viennaToday()}T00:00:00.000Z`),
     );
     const first = await exportCsv(bookedOn);
@@ -281,7 +271,11 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
     // Undone before the first export: nothing to book and nothing to take back.
     expect(rowsWith(first, `Skonto ${skipped.number}`)).toEqual([]);
 
-    await seedTenantLockDate(suite.tenantPrisma, suite.tenant.tenantId, null);
+    await seedTenantLockDate(
+      context.suite.tenantPrisma,
+      context.suite.tenant.tenantId,
+      null,
+    );
     await undo(exported.transfer.id).expect(200);
     expect((await invoiceRow(exported.invoice.id)).status).toBe('ISSUED');
     const history = await settlement(exported.invoice.id);
@@ -289,14 +283,18 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
     expect(history.bankPayments[0].writeOff.reversed).toBe(true);
 
     await seedTenantLockDate(
-      suite.tenantPrisma,
-      suite.tenant.tenantId,
+      context.suite.tenantPrisma,
+      context.suite.tenant.tenantId,
       new Date(`${viennaToday()}T00:00:00.000Z`),
     );
     const second = await exportCsv(viennaToday());
     const reversal = rowsWith(second, `Storno Skonto ${exported.number}`);
     expect(reversal).toHaveLength(1);
     expect(reversal[0]).toMatch(/^51,30;"S";/);
-    await seedTenantLockDate(suite.tenantPrisma, suite.tenant.tenantId, null);
+    await seedTenantLockDate(
+      context.suite.tenantPrisma,
+      context.suite.tenant.tenantId,
+      null,
+    );
   });
 });

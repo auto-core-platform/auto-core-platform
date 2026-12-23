@@ -52,7 +52,7 @@ export function BankWriteOffChoiceSection({ writeOff, disabled }: { writeOff: Ba
         <h2 id="bank-write-off-heading" className="text-sm font-semibold text-foreground">
           {heading}
         </h2>
-        <InfoHint label={t('bankReconciliation.writeOff.hintLabel')}>{t('bankReconciliation.writeOff.hint')}</InfoHint>
+        <InfoHint label={t('bankReconciliation.writeOff.hintLabel')}>{t('bankReconciliation.writeOff.choiceHint')}</InfoHint>
       </div>
       <div role="radiogroup" aria-labelledby="bank-write-off-heading" className="flex flex-wrap gap-x-6">
         {[null, ...offer.reasons].map((value) => (
