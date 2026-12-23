@@ -1226,6 +1226,9 @@ test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
     );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    );
     await page.goto(`/customers/${CUSTOMER_ID}`);
 
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.detail.startService, exact: true })).toBeVisible();
