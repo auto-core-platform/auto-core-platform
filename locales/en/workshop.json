@@ -567,7 +567,8 @@
       "clockInStart": {
         "title": "Not clocked in",
         "message": "Clock in now and start the task.",
-        "confirm": "Clock in and start"
+        "confirm": "Clock in and start",
+        "onLeave": "Leave is booked. Please contact the office."
       },
       "complete": {
         "title": "Complete task?",

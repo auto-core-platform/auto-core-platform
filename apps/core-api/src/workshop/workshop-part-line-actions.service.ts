@@ -18,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
 import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
 import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
+import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
@@ -138,6 +139,7 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
+      if (line) await assertPartLinesNotBilled(tx, tenantId, [line.id]);
       assertOpenPartLine(line, lineItemId);
       const undone = await undoIssuedLineQuantity(tx, {
         tenantId,
@@ -209,6 +211,7 @@ export class WorkshopPartLineActionsService {
           },
         },
       });
+      if (line) await assertPartLinesNotBilled(tx, tenantId, [line.id]);
       assertOpenPartLine(line, lineItemId);
       const order = line.workshop_task.workshop_order;
 
