@@ -19,8 +19,8 @@ const SEARCH_RESULT = {
 }
 
 const COPY = {
-  de: { search: 'FIN, Kennzeichen, Kunde', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', appointment: 'Termin ab (optional)', appointmentTime: 'Termin ab: Uhrzeit', later: 'Später am Tablet' },
-  en: { search: 'VIN, plate, customer', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', appointment: 'Appointment from (optional)', appointmentTime: 'Appointment from: time', later: 'Later on tablet' },
+  de: { search: 'FIN, Kennzeichen, Kunde', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', appointment: 'Termin ab (optional)', appointmentTime: 'Termin ab: Uhrzeit', later: 'Später am Tablet', create: 'Auftrag anlegen' },
+  en: { search: 'VIN, plate, customer', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', appointment: 'Appointment from (optional)', appointmentTime: 'Appointment from: time', later: 'Later on tablet', create: 'Create Order' },
 } as const
 
 test.describe('AUT-2407: Annahme setzt optional einen Termin', () => {
@@ -67,10 +67,12 @@ test.describe('AUT-2407: Annahme setzt optional einen Termin', () => {
         await expect(field).toHaveValue('10.06.2099')
         await expect(time).toHaveValue('09:00')
         await testInfo.attach(`aut-2407-appointment-field-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-        await dialog.getByRole('button', { name: copy.later, exact: true }).click()
+        // AUT-2836: a future appointment is a planned order; there is no check-in to defer.
+        await expect(dialog.getByRole('button', { name: copy.later, exact: true })).toHaveCount(0)
+        await dialog.getByRole('button', { name: copy.create, exact: true }).click()
         await expect.poll(() => body).not.toBeNull()
         // 09:00 Vienna summer time = 07:00Z; no pickup promised, so the default 60 minutes apply.
-        expect(body).toMatchObject({ scheduledStartAt: '2099-06-10T07:00:00.000Z', scheduledEndAt: '2099-06-10T08:00:00.000Z' })
+        expect(body).toMatchObject({ status: 'SCHEDULED', scheduledStartAt: '2099-06-10T07:00:00.000Z', scheduledEndAt: '2099-06-10T08:00:00.000Z' })
         expect(errors).toEqual([])
       })
     }

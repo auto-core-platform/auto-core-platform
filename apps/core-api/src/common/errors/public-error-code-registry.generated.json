@@ -5235,6 +5235,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
       "public": true,
       "params": [

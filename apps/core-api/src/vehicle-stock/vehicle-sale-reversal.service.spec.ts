@@ -38,6 +38,7 @@ const buildSale = (overrides: Record<string, unknown> = {}) => ({
   cost_basis_snapshot: dec('15000.00'),
   inventory_role_snapshot: VehicleInventoryRole.USED,
   trade_in_purchase_id: null,
+  purchase_price_snapshot: dec('12000.00'),
   vehicle: {
     inventory_role: VehicleInventoryRole.CUSTOMER,
     stock_status: null,
@@ -66,7 +67,10 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     ...tx,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
-  const ledger = { append: jest.fn<AnyFn>().mockResolvedValue({}) };
+  const ledger = {
+    append: jest.fn<AnyFn>().mockResolvedValue({}),
+    listForVehicle: jest.fn<AnyFn>().mockResolvedValue([]),
+  };
   const audit = {
     recordTenantMutation: jest.fn<AnyFn>().mockResolvedValue(undefined),
   };
@@ -127,7 +131,7 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       data: {
         inventory_role: VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
-        stock_cost_basis: dec('0'),
+        stock_cost_basis: dec('12000.00'),
       },
     });
     expect(setOwnerInTx).toHaveBeenCalledWith(
@@ -145,14 +149,48 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       }),
       tx,
     );
+    // Purchase price and costs go back as separate rows: only the first lowers the margin VAT.
+    expect(ledger.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: VehicleLedgerEntryType.PURCHASE,
+        amount: dec('12000.00'),
+      }),
+      tx,
+    );
     expect(ledger.append).toHaveBeenCalledWith(
       expect.objectContaining({
         entryType: VehicleLedgerEntryType.ADJUSTMENT,
-        amount: dec('15000.00'),
+        amount: dec('3000'),
       }),
       tx,
     );
     expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the purchase price of a sale invoiced before the snapshot from its ledger cycle', async () => {
+    const { service, tx, ledger } = setup(
+      buildSale({ purchase_price_snapshot: null }),
+    );
+    const row = (entry_type: string, amount: string, day: number) => ({
+      entry_type,
+      amount: dec(amount),
+      createdAt: new Date(Date.UTC(2026, 0, day)),
+      reversal_of_id: null,
+      vehicle_sale_id: entry_type === 'SALE' ? 'sale-1' : null,
+    });
+    ledger.listForVehicle.mockResolvedValue([
+      row('PURCHASE', '12000', 1),
+      row('WORKSHOP_COST', '3000', 2),
+      row('SALE', '-19900', 3),
+    ]);
+    await service.reverse('sale-1');
+    expect(ledger.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: VehicleLedgerEntryType.PURCHASE,
+        amount: dec('12000'),
+      }),
+      tx,
+    );
   });
 
   it.each([

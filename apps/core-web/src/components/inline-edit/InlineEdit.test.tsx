@@ -19,6 +19,28 @@ describe('InlineEdit', () => {
     expect(screen.queryByText('Click to edit')).not.toBeInTheDocument()
   })
 
+  it('puts the caret behind the value when editing starts', async () => {
+    render(<InlineEdit value='12.5' ariaLabel='Length' onSave={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '12.5' }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Length' })
+
+    await waitFor(() => expect(input).toHaveFocus())
+    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
+  })
+
+  it('keeps a selection made before the caret is placed, so typing replaces the value', async () => {
+    render(<InlineEdit value='12.5' ariaLabel='Length' onSave={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '12.5' }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Length' })
+    input.focus()
+    input.select()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4])
+  })
+
   it('links the validation error to the input it describes', async () => {
     const onSave = vi.fn()
     render(

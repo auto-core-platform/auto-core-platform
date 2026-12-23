@@ -4,6 +4,7 @@
  * `pdf-worker-image-golden.json` matches the baseline captured from `origin/main` (`mcr.microsoft.com/playwright:v1.65.1-noble`).
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PlaywrightBrowserService } from '../dist/common/services/playwright-browser.service.js';
 import { InvoicePdfRenderer } from '../dist/invoices/invoice-pdf.renderer.js';
+import { TypstRenderer } from '../dist/pdf-typst/typst-renderer.js';
 import { WorkshopPdfRenderer } from '../dist/workshop/workshop-pdf.renderer.js';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -210,17 +212,63 @@ async function extractPdfGoldenSummary(pdfBuffer) {
   }
 }
 
+/** The pinned Typst toolchain renders inside this image, and its sandbox has no network. */
+async function smokeTypst() {
+  const pdf = await new TypstRenderer().render({
+    tenantId: 'smoke',
+    snapshot: {
+      schema_version: 1,
+      tenant_id: 'smoke',
+      locale: 'de',
+      title: 'Rechnung',
+      document_number: 'RE-2026-0042',
+      issued_on: '2026-04-07',
+      recipient: ['Ada Lovelace'],
+      items: [],
+      notes: '#read("/etc/passwd")',
+      branding: {
+        preset_id: 'standard-v1',
+        font_id: 'acp-sans-v1',
+        tokens: {
+          primary_color: '#1E3A5F',
+          secondary_color: '#475569',
+          header_band: 'primary',
+          footer_band: 'none',
+          header_text: 'AutoCore Demo GmbH',
+          footer_text: '',
+        },
+        logo: null,
+      },
+    },
+  });
+  const { pages } = await extractPdfGoldenSummary(pdf);
+  assert.ok(pages[0].text.includes('#read("/etc/passwd")'));
+  assert.ok(pages[0].text.includes('Seite 1 von 1'));
+
+  const network = spawnSync(
+    `${process.env.TYPST_HOME}/typst-sandbox`,
+    ['/bin/bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/9'],
+    { encoding: 'utf8' },
+  );
+  assert.match(network.stderr, /Operation not permitted/);
+  console.log(`pdf-worker-image-smoke: typst ok (${pdf.length} bytes)`);
+}
+
 const updateGolden = process.argv.includes('--update-golden');
 const logoPng = readFileSync(logoPath);
 const browserService = new PlaywrightBrowserService();
 
 try {
+  await smokeTypst();
   const invoiceRenderer = new InvoicePdfRenderer(browserService);
   const workshopRenderer = new WorkshopPdfRenderer(browserService);
 
-  const invoicePdf = await invoiceRenderer.render(buildInvoiceFixture(logoPng), {
-    logoPng,
-  });
+  const invoicePdf = await invoiceRenderer.render(
+    buildInvoiceFixture(logoPng),
+    {
+      logoPng,
+    },
+  );
   const workshopPdf = await workshopRenderer.render(
     buildWorkshopOrderFixture(),
     { documentLocale: 'de', renderMode: 'legacy' },
