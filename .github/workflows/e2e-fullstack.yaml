@@ -23,7 +23,8 @@ jobs:
   e2e-fullstack:
     name: Full-stack Playwright (${{ github.event_name == 'pull_request' && 'PR gate' || 'nightly / manual' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # AUT-4396: a healthy run takes up to 10 minutes; keep at least 30 % room above that.
+    timeout-minutes: 15
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host
