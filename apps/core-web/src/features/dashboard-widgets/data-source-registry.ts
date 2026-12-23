@@ -5,10 +5,10 @@ import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import {
-  activeWorkshopOrderQuickFilter,
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
+  WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
 } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
@@ -57,7 +57,8 @@ function withWidgetQuickFilter(queryParams: DataTableQueryParams): DataTableQuer
 function explicitWorkshopOrderHref(href: string): string {
   const url = new URL(href, 'http://localhost')
   const filters = parseDataTableQueryParams(url.searchParams).filters
-  if (activeWorkshopOrderQuickFilter(filters) !== 'open' || filters.some((filter) => filter.field === 'status')) return href
+  const saysSo = filters.some((filter) => filter.field === 'status' || WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+  if (saysSo) return href
   url.searchParams.set('filter_status', 'open')
   return `${url.pathname}${url.search}`
 }

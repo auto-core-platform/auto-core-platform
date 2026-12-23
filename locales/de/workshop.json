@@ -1107,7 +1107,19 @@
       "emptyOpenElsewhere_other": "Keine offenen Aufträge. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
-      "showAll": "Alle anzeigen"
+      "showAll": "Alle anzeigen",
+      "filterMarks": {
+        "remove": "{{label}} – Filter entfernen",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Geplant ab: {{value}}",
+        "scheduledBefore": "Geplant vor: {{value}}",
+        "today": "heute",
+        "tomorrow": "morgen",
+        "estimate": "KVA: {{value}}",
+        "customer": "Ein Kunde",
+        "vehicle": "Ein Fahrzeug",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechaniker",
