@@ -69,7 +69,7 @@ CREATE TRIGGER "workshop_task_line_items_tax_rate"
   ON "workshop_task_line_items"
   FOR EACH ROW EXECUTE FUNCTION "workshop_line_apply_tax_rate"();
 
--- Open orders get their rates; lines of invoiced orders keep NULL (billed at the standard rate).
+-- Open orders get their rates from the prefill rule.
 UPDATE "workshop_task_line_items" li
 SET "tax_rate" = "workshop_line_default_tax_rate"(
   li."tenant_id", li."workshop_task_id", li."type"::TEXT, li."catalog_item_id")
@@ -79,3 +79,18 @@ WHERE NOT EXISTS (
   JOIN "invoices" i ON i."workshop_order_id" = t."workshop_order_id" AND i."tenant_id" = t."tenant_id"
   WHERE t."id" = li."workshop_task_id" AND t."tenant_id" = li."tenant_id"
 );
+
+-- Lines of invoiced orders keep the rate they were billed at, so a rebill after a credit note can
+-- be corrected. Without a linked invoice line they get the standard rate of the country.
+UPDATE "workshop_task_line_items" li
+SET "tax_rate" = COALESCE(
+  (
+    SELECT ii."tax_rate" FROM "invoice_items" ii
+    JOIN "invoices" i ON i."id" = ii."invoice_id" AND i."tenant_id" = ii."tenant_id"
+    WHERE ii."workshop_task_line_item_id" = li."id" AND ii."tenant_id" = li."tenant_id"
+    ORDER BY i."createdAt" DESC, ii."id"
+    LIMIT 1
+  ),
+  "workshop_line_default_tax_rate"(li."tenant_id", li."workshop_task_id", 'FREE', NULL)
+)
+WHERE li."tax_rate" IS NULL;
