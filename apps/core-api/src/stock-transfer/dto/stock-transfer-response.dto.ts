@@ -45,6 +45,14 @@ export class StockTransferLineResponseDto {
   @ApiProperty({ type: String, nullable: true, example: 'Oil Filter' })
   name!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'pcs',
+    description: 'Unit of the part; decides whole pieces vs. decimals.',
+  })
+  unit!: string | null;
+
   @ApiProperty({ example: '5.000' })
   requestedQty!: string;
 

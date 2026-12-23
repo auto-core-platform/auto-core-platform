@@ -1,6 +1,7 @@
 import { useMemo, useState, type ComponentProps } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -16,7 +17,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { DisabledReason } from '@/components/ui/disabled-reason'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -54,8 +55,8 @@ interface ReasonDialogProps {
   dismissLabel: string
   confirmLabel: string
   onConfirm: () => void
-  /** AUT-1683: confirm stays off until a non-blank reason is typed. */
-  required?: boolean
+  /** AUT-1683: set when a reason is mandatory; confirm stays off, showing this line, until one is typed. */
+  requiredReason?: string
   /** One-tap reasons that fill the field; the text stays editable. */
   quickReasons?: string[]
   quickLabel?: string
@@ -73,10 +74,12 @@ function ReasonDialog({
   dismissLabel,
   confirmLabel,
   onConfirm,
-  required = false,
+  requiredReason,
   quickReasons = [],
   quickLabel,
 }: ReasonDialogProps) {
+  const required = requiredReason !== undefined
+  const blocked = required && reason.trim() === '' ? requiredReason : null
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -114,7 +117,16 @@ function ReasonDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{dismissLabel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={required && reason.trim() === ''}>{confirmLabel}</AlertDialogAction>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <AlertDialogAction
+              onClick={onConfirm}
+              disabled={blocked !== null}
+              aria-describedby={disabledReasonDescribedBy(`${inputId}-blocked`, blocked)}
+            >
+              {confirmLabel}
+            </AlertDialogAction>
+            <DisabledReason id={`${inputId}-blocked`} reason={blocked} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -126,13 +138,15 @@ type ShipButtonProps = Pick<
   'action' | 'record' | 'runContext' | 'access'
 > & {
   pending: boolean
+  /** Why shipping is off when no bin split is at fault. */
+  blockedReason: string | null
   transfer: StockTransfer
   showShipControls: boolean
   splitByLine: Record<string, SplitRow[]>
 }
 
-/** The ship button together with the line that says why a bin split blocks it (AUT-3547). */
-function ShipButton({ pending, transfer, showShipControls, splitByLine, ...button }: ShipButtonProps) {
+/** The ship button together with the line that says why it is off: a bin split (AUT-3547) or a missing bin. */
+function ShipButton({ pending, blockedReason, transfer, showShipControls, splitByLine, ...button }: ShipButtonProps) {
   const { t } = useTranslation(['inventory'])
   const splitProblem = showShipControls ? findSplitProblem(transfer, splitByLine) : null
   const reason = splitProblem
@@ -140,17 +154,17 @@ function ShipButton({ pending, transfer, showShipControls, splitByLine, ...butto
         assigned: formatNumber(splitProblem.assigned),
         requested: formatNumber(splitProblem.requested),
       })
-    : null
+    : blockedReason
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-end gap-1 empty:hidden">
       <RegistryActionButton
         {...button}
         variant="default"
         showIcon={false}
         className="max-lg:min-h-11"
         aria-busy={pending}
-        aria-describedby={reason ? 'ship-disabled-reason' : undefined}
+        aria-describedby={disabledReasonDescribedBy('ship-disabled-reason', reason)}
         loading={pending}
       />
       <DisabledReason id="ship-disabled-reason" reason={reason} />
@@ -280,7 +294,7 @@ function RequestReasonDialogs({
           title={t('inventory:stockTransfers.detail.rejectDialog.title')}
           description={t('inventory:stockTransfers.detail.rejectDialog.description')}
           reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reason')}
-          required
+          requiredReason={t('inventory:stockTransfers.detail.rejectDialog.reasonRequired')}
           quickLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonQuickLabel')}
           quickReasons={[
             t('inventory:stockTransfers.detail.rejectDialog.quickReasons.outOfStock'),
@@ -315,6 +329,19 @@ function RequestReasonDialogs({
   )
 }
 
+/** Why the ship button is grey: nothing was approved, or a position still lacks its source bin. */
+function shipBlockedReason(
+  transfer: StockTransfer,
+  access: TransferAccess,
+  shipReady: boolean,
+  t: TFunction<['inventory', 'common']>,
+) {
+  if (!access.canShip || shipReady) return null
+  return transfer.lines.some((line) => Number(line.approvedQty) > 0)
+    ? t('inventory:stockTransfers.detail.shipBlockedBin')
+    : t('inventory:stockTransfers.detail.shipBlockedNothingApproved')
+}
+
 function TransferActionButtons({
   transfer,
   access,
@@ -331,6 +358,7 @@ function TransferActionButtons({
   const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine: inputs.approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
   const [acceptOpen, setAcceptOpen] = useState(false)
+  const shipBlocked = shipBlockedReason(transfer, access, shipReady, t)
 
   const actions = useMemo(() => createStockTransferDetailActions(t), [t])
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction, acceptReturnAction] =
@@ -437,6 +465,7 @@ function TransferActionButtons({
         runContext={runContext}
         access={actionAccess}
         pending={fulfilmentActions.shipPending}
+        blockedReason={shipBlocked}
         transfer={transfer}
         showShipControls={access.showShipControls}
         splitByLine={inputs.splitByLine}

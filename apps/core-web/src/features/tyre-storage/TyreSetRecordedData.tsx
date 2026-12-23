@@ -59,7 +59,7 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const evaluated = Object.values(evaluations)
   const rows: { key: string; label: string; value: React.ReactNode }[] = [
     { key: 'count', label: t(`${prefix}.count`), value: String(tyreSet.tyreCount) },
-    { key: 'rim', label: t(`${prefix}.rim`), value: t(`inventory:tyreStorage.detail.rimType.${tyreSet.rimType}`) },
+    { key: 'rim', label: t(`${prefix}.rim`), value: t(`inventory:tyreStorage.detail.rimType.${tyreSet.rimType ?? 'UNKNOWN'}`) },
     { key: 'brand', label: t(`${prefix}.brandModel`), value: brandModel || emDash },
     { key: 'dimension', label: t(`${prefix}.dimension`), value: tyreSet.dimension || emDash },
     {

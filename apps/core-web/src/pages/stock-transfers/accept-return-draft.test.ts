@@ -28,9 +28,15 @@ describe('accept return draft (AUT-3543)', () => {
     ['every line is left out', { a: { skipped: true }, b: { skipped: true } }, bins, 'none'],
     ['the quantity exceeds what is on the way', { a: { qty: '3' } }, bins, 'qty'],
     ['the quantity is empty', { a: { qty: '' } }, bins, 'qty'],
+    ['the quantity is unreadable', { a: { qty: '1x' } }, bins, 'qty'],
     ['the old bin is no longer active', {}, new Set<string>(), 'bin'],
   ])('WHEN %s THEN confirming is blocked', (_case, drafts, activeBins, problem) => {
     expect(acceptProblem(buildAcceptRows(transfer(), drafts, activeBins))).toBe(problem)
+  })
+
+  it('WHEN the quantity is typed in German writing THEN the number is sent (AUT-3541)', () => {
+    const rows = buildAcceptRows(transfer(), { a: { qty: '1,5' } }, bins)
+    expect(toAcceptLines(rows)[0]).toMatchObject({ acceptQty: 1.5 })
   })
 
   it('WHEN the goods were damaged THEN they are blocked without a bin', () => {

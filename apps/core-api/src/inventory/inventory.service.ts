@@ -47,6 +47,7 @@ import { loadOnOrder, withOnOrder } from './inventory-on-order.js';
 import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 function buildCatalogItemInclude(
   tenantId: string,
@@ -500,7 +501,7 @@ export class InventoryService {
             ...(params.where ?? {}),
             tenant_id: tenantId,
           },
-          orderBy: params.orderBy,
+          orderBy: withIdTieBreak(params.orderBy),
           skip: params.skip,
           take: params.take,
           include: buildCatalogItemInclude(tenantId, siteId),
@@ -525,7 +526,9 @@ export class InventoryService {
           siteId,
           Boolean(params.notVendorId),
         ),
-        orderBy: buildInventoryOrderBy(params.sortField, params.sortDirection),
+        orderBy: withIdTieBreak(
+          buildInventoryOrderBy(params.sortField, params.sortDirection),
+        ),
         skip,
         take: pageSize,
       }),

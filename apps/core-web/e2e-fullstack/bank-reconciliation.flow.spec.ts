@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { seedBankReconciliationScenario } from './bank-reconciliation.flow.support.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
-import { gotoWithReadySession } from './harness.ts'
+import { dropShownTenantAfterFakedSwitch, gotoWithReadySession } from './harness.ts'
 
 const TENANT_B = {
   id: 'e2e-bank-tenant-b',
@@ -186,6 +186,8 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
         json: { data: [], meta: { nextCursor: null, hasNextPage: false } },
       })
     })
+
+    await dropShownTenantAfterFakedSwitch(page, () => switched)
 
     const session = await gotoWithReadySession(page, '/finance/bank-reconciliation')
     await expect(page.getByText(scenario.invoiceNumber).first()).toBeVisible()

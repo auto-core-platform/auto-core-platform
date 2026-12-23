@@ -21,7 +21,7 @@ export function useVehicleFieldSaves(vehicleId: string) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
 
-  const savePatch = async (data: Partial<VehicleRegulatoryValues> | Record<string, string | number>) => {
+  const savePatch = async (data: Partial<VehicleRegulatoryValues> | { pickerl_annual: boolean } | Record<string, string | number>) => {
     try {
       await updateVehicle.mutateAsync({ id: vehicleId, data })
       toast.success(t('detail.updated'))

@@ -1,5 +1,3 @@
-import { parseDecimalInput } from '@/lib/decimal-input'
-import { parseEuroInput } from '@/lib/euro-input'
 import { exceedsLineItemLimit } from './task-line-item-limits'
 
 export type LineNumberKind = 'qty' | 'price' | 'hours'
@@ -16,32 +14,41 @@ const EMPTY_ERROR: Record<LineNumberKind, LineNumberError | null> = {
   hours: null,
 }
 
-function decimalPlaces(text: string): number {
-  const fraction = text.trim().split(/[.,]/)[1] ?? ''
-  return fraction.length
+/** "1.200" is twelve hundred in every field of a line; a thousands group never starts with 0. */
+const GROUPED = /^[1-9]\d{0,2}([.\s])\d{3}(\1\d{3})*(,\d*)?$/
+const PLAIN = /^(\d+([.,]\d*)?|[.,]\d+)$/
+/** A dot before three digits that is no thousands group ("1234.500") could mean either, so it is refused. */
+const UNCLEAR_DOT = /^0*[1-9]\d*\.\d{3}$/
+const NEGATIVE_ERROR: Record<LineNumberKind, LineNumberError> = {
+  qty: 'qtyPositive',
+  price: 'priceNegative',
+  hours: 'hoursNegative',
 }
 
-/** Price in German or English style ("1.200" = 1200, "1.234,50"); at most 2 decimals, never corrected silently. */
-function validatePrice(raw: string): LineNumberResult {
-  const text = raw.trim()
-  if (text.startsWith('-')) return { ok: false, error: 'priceNegative' }
-  const parsed = parseEuroInput(text)
-  if (parsed !== null) return exceedsLineItemLimit('price', parsed) ? { ok: false, error: 'tooLarge' } : { ok: true, value: parsed }
-  return { ok: false, error: /[.,]\d{3,}$/.test(text) ? 'tooManyDecimals' : 'notANumber' }
+/** The typed number in dot notation ("1.200,5" gives "1200.5"), or null when unreadable or unclear. */
+function normalizeNumber(text: string): string | null {
+  if (GROUPED.test(text)) return text.replace(/[.\s]/g, '').replace(',', '.')
+  return PLAIN.test(text) && !UNCLEAR_DOT.test(text) ? text.replace(',', '.') : null
 }
 
-/** Validates a typed quantity, price or hours value (comma or dot). Never corrects the value silently. */
+/** Field text of a quantity or hours value: decimal comma, no thousands dot. */
+export function formatLineNumberText(value: number): string {
+  return String(value).replace('.', ',')
+}
+
+/** Validates a typed quantity, price or hours value (German or English style). Never corrects the value silently. */
 export function validateLineNumber(kind: LineNumberKind, raw: string): LineNumberResult {
-  if (raw.trim() === '') {
+  const text = raw.trim()
+  if (text === '') {
     const emptyError = EMPTY_ERROR[kind]
     return emptyError ? { ok: false, error: emptyError } : { ok: true, value: null }
   }
-  if (kind === 'price') return validatePrice(raw)
-  const parsed = parseDecimalInput(raw)
-  if (parsed === null) return { ok: false, error: 'notANumber' }
-  if (kind === 'qty' && parsed <= 0) return { ok: false, error: 'qtyPositive' }
-  if (kind === 'hours' && parsed < 0) return { ok: false, error: 'hoursNegative' }
-  if (decimalPlaces(raw) > MAX_DECIMALS[kind]) return { ok: false, error: 'tooManyDecimals' }
+  if (text.startsWith('-')) return { ok: false, error: NEGATIVE_ERROR[kind] }
+  const normalized = normalizeNumber(text.replace(/^\+/, ''))
+  if (normalized === null) return { ok: false, error: 'notANumber' }
+  const parsed = Number(normalized)
+  if (kind === 'qty' && parsed === 0) return { ok: false, error: 'qtyPositive' }
+  if ((normalized.split('.')[1] ?? '').length > MAX_DECIMALS[kind]) return { ok: false, error: 'tooManyDecimals' }
   // Above the column size the API answers 400; the field keeps the typed value and says why (AUT-2495).
   if (exceedsLineItemLimit(kind, parsed)) return { ok: false, error: 'tooLarge' }
   return { ok: true, value: parsed }

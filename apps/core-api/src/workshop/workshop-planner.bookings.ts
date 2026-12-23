@@ -7,6 +7,11 @@ import type {
   PlannerVehicleDto,
 } from './dto/workshop-planner.dto.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
+import {
+  laborByMechanic,
+  laborHoursOf,
+  type MechanicTask,
+} from './workshop-mechanic-hours.js';
 import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 import type { TimeWindow } from './workshop-planner.window.js';
 
@@ -36,6 +41,8 @@ export type PlannerBookableOrder = {
   scheduled_end_at: Date | null;
   /** AUT-2078: set while the customer is not told that the appointment moved. */
   reschedule_notice_from_start_at?: Date | null;
+  /** LABOR positions by task; loaded for the grid only. */
+  tasks?: MechanicTask[];
 };
 
 type PlannerVehicleRow = NonNullable<PlannerBookableOrder['vehicle']>;
@@ -145,6 +152,7 @@ function toPlannerBooking(
     bayId: order.bay_id,
     mechanicId: order.mechanic_id,
     mechanicName: order.mechanic?.name ?? null,
+    ...mechanicSharesOf(order),
     scheduledStartAt: span.start.toISOString(),
     scheduledEndAt: span.end.toISOString(),
     customer: toPlannerCustomer(order.customer),
@@ -157,6 +165,28 @@ function toPlannerBooking(
     ...(order.reported_issue?.trim()
       ? { reportedIssue: order.reported_issue.trim() }
       : {}),
+  };
+}
+
+/** Same assignment as board and capacity; absent when everything is the order mechanic's. */
+function mechanicSharesOf(
+  order: PlannerBookableOrder,
+): Pick<PlannerBookingDto, 'mechanicShares'> {
+  const tasks = order.tasks ?? [];
+  const byMechanic = laborByMechanic(tasks, {
+    mechanicId: order.mechanic_id,
+    mechanicName: order.mechanic?.name ?? null,
+  });
+  if (byMechanic.every((entry) => entry.mechanicId === order.mechanic_id)) {
+    return {};
+  }
+  const total = laborHoursOf(tasks);
+  return {
+    mechanicShares: byMechanic.map((entry) => ({
+      mechanicId: entry.mechanicId,
+      mechanicName: entry.mechanicName,
+      share: entry.hours.div(total).toNumber(),
+    })),
   };
 }
 

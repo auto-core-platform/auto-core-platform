@@ -5,6 +5,7 @@
     "delete": "Löschen",
     "back": "Zurück",
     "backToBills": "Zurück zu Eingangsrechnungen",
+    "backToPayables": "Zurück zu Verbindlichkeiten",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
     "createDraft": "Entwurf anlegen",
@@ -386,6 +387,10 @@
       "reversalReason": "Grund: {{reason}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
+    "blocked": {
+      "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+    },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
     "outstanding": "Offen: {{amount}}",
@@ -511,6 +516,7 @@
       "allVendors": "Alle Lieferanten",
       "brandFilter": "Marke filtern",
       "brandAll": "Alle Marken",
+      "selectedVendor": "Lieferant: {{name}}",
       "noVendors": "Keine Lieferanten angelegt.",
       "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
@@ -601,6 +607,7 @@
         "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
+        "quantityNotSaved": "Menge nicht gespeichert. Bitte Position prüfen.",
         "updateItemFailed": "Position konnte nicht aktualisiert werden",
         "itemAdded": "Position zur Bestellung hinzugefügt",
         "addItemFailed": "Position konnte nicht hinzugefügt werden",
@@ -873,6 +880,7 @@
       "note": "Notiz",
       "save": "Zahlung speichern",
       "recorded": "Zahlung erfasst",
+      "nextBill": "Nächste Rechnung",
       "recordFailed": "Zahlung konnte nicht erfasst werden",
       "history": "Zahlungsverlauf",
       "cancel": "Stornieren",
@@ -1150,6 +1158,16 @@
         },
         "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
         "unknownActor": "unbekannt"
+      },
+      "conflict": {
+        "title": "Inzwischen geändert von {{actor}}",
+        "unknownActor": "jemand anderem",
+        "current": "{{field}} jetzt: {{value}}",
+        "empty": "leer",
+        "resaveHint": "Erneut speichern übernimmt Ihre Eingabe.",
+        "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
+        "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
+        "noChanges": "Keine Änderungen"
       }
     },
     "dialog": {
@@ -1545,12 +1563,19 @@
       "billNumber": "Rechnungsnr.",
       "dueDate": "Fällig",
       "openAmount": "Offen",
-      "skontoDeadline": "Skonto-Frist"
+      "skontoDeadline": "Skonto-Frist",
+      "reason": "Grund"
     },
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
-      "skonto": "Skonto läuft ab"
+      "skonto": "Skonto läuft ab",
+      "payWeek": "Diese Woche zahlen"
+    },
+    "reason": {
+      "overdue": "Überfällig",
+      "due": "Fällig {{date}}",
+      "skonto": "Skonto bis {{date}}"
     }
   },
   "receivables": {
@@ -1649,7 +1674,18 @@
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"
     },
+    "groupBy": "Gruppierung",
+    "byVendor": "Nach Lieferant",
+    "byMake": "Nach Marke",
+    "noVendorGroup": "Ohne Lieferant",
+    "draftLabel": "Bestellung",
+    "draftNew": "Neue Bestellung",
+    "draftAppend": "{{orderNumber}} ergänzen",
+    "appendDraft": "Entwurf ergänzen",
+    "appended": "Bestellung {{orderNumber}} ergänzt",
     "ordered": "Bestellung {{orderNumber}} angelegt",
+    "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
+    "ownOrderNotCreated": "Eigene Bestellung nicht angelegt.",
     "orderFailed": "Bestellung konnte nicht angelegt werden.",
     "otherSiteFree": "{{site}}: {{quantity}} frei",
     "transfer": "Umlagern",

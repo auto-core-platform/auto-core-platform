@@ -11,6 +11,9 @@ import {
 } from '@/api/workshop'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
+import { bayBookedHint } from './workshop-board-bay-hint'
 import { boardAbsentAssignedMessage, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
@@ -19,6 +22,7 @@ import {
   type BoardHandoverMode,
   findStartedTaskTitles,
   isScheduledBayRemoval,
+  withExpectedBoardState,
 } from './workshop-board-handover'
 
 /** Order id → id of the column it is moving to. The move is server-confirmed, so these stay where they are until the server answers. */
@@ -43,10 +47,14 @@ interface PendingHandover {
 }
 
 /** A rejected move names its reason when the server sent a domain code (order closed, mechanic inactive, ...); a 403 gets the permission copy. */
-export function getBoardAssignErrorMessage(error: unknown, fallback: string, orderNumber: string | undefined) {
+function getBoardAssignErrorMessage(t: TFunction<'workshop'>, error: unknown, orderNumber: string | undefined) {
+  const fallback = t('board.assignError')
   const code = getErrorCode(error)
   // Bay conflicts name the order or request that holds the bay (from the error body), not the order being moved (AUT-2511).
-  if (code?.startsWith('WORKSHOP_BAY_')) return getErrorMessage(error, fallback)
+  // An occupied bay also says when (AUT-3749).
+  if (code?.startsWith('WORKSHOP_BAY_')) {
+    return bayOccupiedMessage(error, t, DEFAULT_TIME_ZONE) ?? getErrorMessage(error, fallback)
+  }
   const hasDomainCode = code !== undefined && !code.startsWith('HTTP_')
   if (getErrorStatus(error) !== 403 && !hasDomainCode) return fallback
   if (hasDomainCode && !orderNumber) return fallback
@@ -138,12 +146,15 @@ export function useWorkshopBoardAssignment(
       if (payload.mechanicId !== undefined) {
         const id = previous.mechanicId ?? null
         const target = id ? { kind: 'mechanic' as const, id, label: mechanicNameById.get(id) ?? '' } : null
-        executeRef.current(previous.id, target, { orderId: previous.id, mechanicId: id }, id ? undefined : 'mechanic', false)
+        // Undo expects what the move wrote: a later change by someone else stays (AUT-3747).
+        const undo = { orderId: previous.id, mechanicId: id, expectedMechanicId: payload.mechanicId }
+        executeRef.current(previous.id, target, undo, id ? undefined : 'mechanic', false)
         return
       }
       const id = previous.bayId ?? null
       const target = id ? { kind: 'bay' as const, id, label: '' } : null
-      executeRef.current(previous.id, target, { orderId: previous.id, bayId: id }, id ? undefined : 'bay', false)
+      const undo = { orderId: previous.id, bayId: id, expectedBayId: payload.bayId }
+      executeRef.current(previous.id, target, undo, id ? undefined : 'bay', false)
     },
     [mechanicNameById],
   )
@@ -166,7 +177,7 @@ export function useWorkshopBoardAssignment(
         new Map(previous).set(orderId, target?.id ?? WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID),
       )
       mutateAsync(payload)
-        .then(() => {
+        .then((updated) => {
           const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence)
           if (absentMessage) {
             toast.warning(absentMessage)
@@ -180,7 +191,8 @@ export function useWorkshopBoardAssignment(
             toast.success(successMessage)
             return
           }
-          toastSuccessWithUndo(movedMessage, t('board.undoMove'), () => undoMove(previous, payload))
+          const undo = () => undoMove(previous, payload)
+          toastSuccessWithUndo(movedMessage, t('board.undoMove'), undo, undefined, undefined, bayBookedHint(t, target, updated))
         })
         .catch((error: unknown) => {
           // The server knows about open labor time the board data does not show: ask now.
@@ -195,7 +207,7 @@ export function useWorkshopBoardAssignment(
             return
           }
           const orderNumber = orders.find((candidate) => candidate.id === orderId)?.orderNumber
-          toast.error(getBoardAssignErrorMessage(error, t('board.assignError'), orderNumber))
+          toast.error(getBoardAssignErrorMessage(t, error, orderNumber))
         })
         .finally(() => {
           inFlight.current.delete(orderId)
@@ -214,8 +226,8 @@ export function useWorkshopBoardAssignment(
 
   const assign = React.useCallback(
     (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {
-      const payload = buildBoardAssignPayload(orderId, target, viewMode, clearKind)
       const order = orders.find((candidate) => candidate.id === orderId)
+      const payload = withExpectedBoardState(buildBoardAssignPayload(orderId, target, viewMode, clearKind), order)
       if (isScheduledBayRemoval(order, payload) && !inFlight.current.has(orderId)) {
         setPendingBayRemoval({
           orderId,

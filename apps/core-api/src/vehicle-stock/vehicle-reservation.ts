@@ -1,4 +1,10 @@
-import { AuditLogAction, Prisma, VehicleStockStatus } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
 import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 
@@ -43,6 +49,30 @@ export function customerDisplayName(
   );
 }
 
+/**
+ * The deposit paid on a sale: a draft reads the vehicle's reservation for this buyer (a reservation for someone else
+ * blocks the sale), a finalized sale what was frozen then.
+ */
+export function saleReservationDeposit(sale: {
+  status: VehicleSaleStatus;
+  customer_id: string;
+  reservation_deposit_snapshot: Prisma.Decimal | null;
+  vehicle: {
+    reserved_for_customer_id: string | null;
+    reservation_deposit: Prisma.Decimal | null;
+  };
+}): Prisma.Decimal | null {
+  const reserved =
+    sale.vehicle.reserved_for_customer_id === sale.customer_id
+      ? sale.vehicle.reservation_deposit
+      : null;
+  const amount =
+    sale.status === VehicleSaleStatus.DRAFT
+      ? reserved
+      : sale.reservation_deposit_snapshot;
+  return amount && Number(amount) > 0 ? amount : null;
+}
+
 export function reservationSnapshot(row: ReservationRow): ReservationSnapshot {
   return {
     customer_id: row.reserved_for_customer_id ?? null,
@@ -84,6 +114,78 @@ export type ReservationDetails = {
   reservation_note?: string | null;
   reservation_deposit?: number | null;
 };
+
+export const VEHICLE_RESERVATION_CHANGED = 'VEHICLE_RESERVATION_CHANGED';
+
+/** The reservation a client saw when it decided to write. */
+export type ExpectedReservation = {
+  expected_reserved_for_customer_id?: string | null;
+  expected_reserved_at?: string | null;
+};
+
+/** Where-clause part that lets a reservation write through only while the client's view still holds. */
+export function expectedReservationWhere(
+  expected: ExpectedReservation,
+): Prisma.VehicleWhereInput {
+  const { expected_reserved_at: reservedAt } = expected;
+  return {
+    reserved_for_customer_id:
+      expected.expected_reserved_for_customer_id ?? null,
+    ...(reservedAt === undefined
+      ? {}
+      : { reserved_at: reservedAt ? new Date(reservedAt) : null }),
+  };
+}
+
+type CurrentReservation = {
+  reserved_for_customer_id: string | null;
+  reserved_at: Date | null;
+  reserved_for_customer: Parameters<typeof customerDisplayName>[0];
+  reserved_by: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+  } | null;
+};
+
+export function reservationMatches(
+  current: CurrentReservation,
+  expected: ExpectedReservation,
+): boolean {
+  const { expected_reserved_at: reservedAt } = expected;
+  if (
+    current.reserved_for_customer_id !==
+    (expected.expected_reserved_for_customer_id ?? null)
+  ) {
+    return false;
+  }
+  if (reservedAt === undefined) return true;
+  return (
+    (current.reserved_at?.getTime() ?? null) ===
+    (reservedAt ? new Date(reservedAt).getTime() : null)
+  );
+}
+
+/** 409 body naming the reservation that is there now: its customer and who made it. */
+export function reservationChangedError(current: CurrentReservation) {
+  const by = current.reserved_by;
+  const customerName = customerDisplayName(current.reserved_for_customer);
+  const reservedByName = by
+    ? [by.firstName, by.lastName].filter(Boolean).join(' ') || by.email
+    : null;
+  return new ConflictException({
+    code: VEHICLE_RESERVATION_CHANGED,
+    message: 'The reservation changed in the meantime',
+    ...(current.reserved_for_customer_id
+      ? { customerId: current.reserved_for_customer_id }
+      : {}),
+    ...(customerName ? { customerName } : {}),
+    ...(reservedByName ? { reservedByName } : {}),
+    ...(current.reserved_at
+      ? { reservedAt: current.reserved_at.toISOString() }
+      : {}),
+  });
+}
 
 /** Columns of a new reservation (details default to empty) or all cleared on release. */
 export function reservationColumns(
@@ -184,6 +286,8 @@ export function mapReservationHistory(
       customer_name: nameOf(after.customer_id ?? before.customer_id),
       previous_customer_name: nameOf(before.customer_id),
       reserved_until: after.reserved_until ?? null,
+      deposit: after.deposit ?? null,
+      previous_deposit: before.deposit ?? null,
       note: null,
     };
   });

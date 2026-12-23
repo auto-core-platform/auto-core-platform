@@ -2847,7 +2847,7 @@ test.describe('Stock Transfer return acceptance (AUT-3543)', () => {
     await acceptButton(page).click()
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('checkbox', { name: detailCopy.acceptDialog.arrived.replace('{{part}}', 'BRAKE-02') }).uncheck()
-    await expect(dialog.getByTestId('accept-return-line').nth(1).getByRole('spinbutton')).toHaveCount(0)
+    await expect(dialog.getByTestId('accept-return-line').nth(1).getByRole('textbox')).toHaveCount(0)
     await testInfo.attach('stock-transfer-accept-return-partial-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: detailCopy.acceptDialog.confirm }).click()
 

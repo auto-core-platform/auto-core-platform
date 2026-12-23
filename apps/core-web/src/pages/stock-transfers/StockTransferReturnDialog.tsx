@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -51,6 +52,7 @@ export function StockTransferReturnDialog({
   // A transfer that was already returned once keeps its reason: further returns must use the same one.
   const lockedReason = transfer.returnReason ?? null
   const reason = lockedReason ?? picked
+  const blocked = reason ? null : t('inventory:stockTransfers.detail.returnDialog.reasonRequired')
   const labelFor = (id: string) => {
     const line = transfer.lines.find((candidate) => candidate.id === id)
     return line?.sku ?? line?.name ?? id
@@ -126,9 +128,17 @@ export function StockTransferReturnDialog({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction disabled={!reason} onClick={() => reason && onConfirm(reason, notes)}>
-            {t('inventory:stockTransfers.detail.returnDialog.confirm')}
-          </AlertDialogAction>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <AlertDialogAction
+              className="max-sm:min-h-11"
+              disabled={!reason}
+              aria-describedby={disabledReasonDescribedBy('return-confirm-reason', blocked)}
+              onClick={() => reason && onConfirm(reason, notes)}
+            >
+              {t('inventory:stockTransfers.detail.returnDialog.confirm')}
+            </AlertDialogAction>
+            <DisabledReason id="return-confirm-reason" reason={blocked} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

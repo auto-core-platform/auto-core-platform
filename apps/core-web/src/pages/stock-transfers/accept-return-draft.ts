@@ -1,4 +1,7 @@
 import type { AcceptReturnStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
+import { formatQuantityInput } from '@/lib/format'
+import { parseGermanQuantity } from '@/lib/german-quantity'
+import { bookingQtyIssue } from './stock-transfer-detail-logic'
 import { returningQty } from './stock-transfer-progress'
 
 export type ReturnDisposition = AcceptReturnStockTransferPayload['lines'][number]['disposition']
@@ -21,9 +24,9 @@ export type AcceptRow = {
   problem: 'qty' | 'bin' | null
 }
 
-function qtyProblem(qty: string, max: number) {
-  const value = Number(qty)
-  return value > 0 && value <= max ? null : ('qty' as const)
+function qtyProblem(qty: string, max: number, unit: string | null | undefined) {
+  const value = parseGermanQuantity(qty)
+  return value > 0 && value <= max && bookingQtyIssue(qty, unit) === null ? null : ('qty' as const)
 }
 
 /** The old source bin is offered only while it is still an active bin of the site. */
@@ -42,12 +45,12 @@ export function buildAcceptRows(
     .filter((line) => returningQty(line) > 0)
     .map((line) => {
       const draft = drafts[line.id] ?? {}
-      const qty = draft.qty ?? String(returningQty(line))
+      const qty = draft.qty ?? formatQuantityInput(returningQty(line))
       const disposition = damaged ? 'BLOCKED' : (draft.disposition ?? 'RESTOCK')
       const locationId = draft.locationId ?? defaultBin(line, binIds)
       const binMissing = disposition === 'RESTOCK' && !locationId
       const skipped = draft.skipped ?? false
-      const problem = skipped ? null : (qtyProblem(qty, returningQty(line)) ?? (binMissing ? 'bin' : null))
+      const problem = skipped ? null : (qtyProblem(qty, returningQty(line), line.unit) ?? (binMissing ? 'bin' : null))
       return { line, qty, disposition, locationId, skipped, problem }
     })
 }
@@ -61,7 +64,7 @@ export function acceptProblem(rows: AcceptRow[]): 'qty' | 'bin' | 'none' | null 
 export function toAcceptLines(rows: AcceptRow[]): AcceptReturnStockTransferPayload['lines'] {
   return rows.filter((row) => !row.skipped).map(({ line, qty, disposition, locationId }) => ({
     id: line.id,
-    acceptQty: Number(qty),
+    acceptQty: parseGermanQuantity(qty),
     disposition,
     ...(disposition === 'RESTOCK' ? { locationId } : {}),
   }))

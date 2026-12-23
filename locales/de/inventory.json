@@ -224,8 +224,7 @@
     "siteQuantity": "{{site}}: {{count}} Stk.",
     "request": "Umlagerung anfordern",
     "requestAria": "Umlagerung aus {{site}} anfordern",
-    "failed": "Bestand anderer Standorte nicht ladbar",
-    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+    "failed": "Bestand anderer Standorte nicht ladbar"
   },
   "moveStock": {
     "action": "Umlagern",
@@ -710,6 +709,8 @@
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
       "receiveQtyRequired": "Menge fehlt",
+      "shipBlockedBin": "Quell-Lagerplatz wählen",
+      "shipBlockedNothingApproved": "Keine Menge freigegeben",
       "destinationBinRequired": "Lagerplatz wählen",
       "destinationFixed": "Ziel festgelegt",
       "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
@@ -727,6 +728,7 @@
       "switchSiteAction": "Zu {{site}} wechseln",
       "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
+        "reasonRequired": "Grund eingeben",
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reason": "Grund",
@@ -738,6 +740,7 @@
         }
       },
       "returnDialog": {
+        "reasonRequired": "Grund wählen",
         "title": "Nicht empfangene Ware zurückbuchen?",
         "effect": "Die Ware bleibt unterwegs, bis das Quelllager sie annimmt.",
         "hintLabel": "Hinweis zur Rückbuchung",
@@ -771,6 +774,7 @@
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "qtyInvalid": "Menge prüfen",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen",
         "returnAccepted": "Rückware angenommen"
       },
@@ -964,12 +968,16 @@
             "NO_EMAIL": "Keine E-Mail-Adresse",
             "NO_CONSENT": "Keine Einwilligung",
             "NOT_AVAILABLE": "Nicht mehr eingelagert",
-            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen",
+            "CUSTOMER_BLOCKED": "Kunde gesperrt",
+            "HAS_APPOINTMENT": "Hat schon Termin am {{date}}",
+            "RECENTLY_REMINDED": "Schon erinnert am {{date}}"
           },
           "sampleTitle": "Beispielnachricht",
           "confirm": "Senden ({{count}})",
           "sending": "Wird gesendet…",
           "sendError": "Versand fehlgeschlagen.",
+          "nobody": "Niemand zu benachrichtigen.",
           "done_one": "{{count}} Erinnerung versendet.",
           "done_other": "{{count}} Erinnerungen versendet.",
           "close": "Fertig",
@@ -1007,10 +1015,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Austausch empfohlen"
       },
+      "rim": "Felge: {{value}}",
       "rimType": {
-        "NONE": "Ohne Felge",
-        "STEEL": "Stahl",
-        "ALLOY": "Alu"
+        "NONE": "Nur Reifen",
+        "STEEL": "Stahlfelge",
+        "ALLOY": "Alufelge",
+        "UNKNOWN": "nicht angegeben"
       }
     },
     "printTag": {
@@ -1114,7 +1124,9 @@
       "conflict": "Geändert. Liste aktualisiert.",
       "failed": "Speichern fehlgeschlagen.",
       "dotWarning": "DOT prüfen",
-      "multipleSets": "Mehrere Sätze",
+      "clarifySet": "Satz klären",
+      "chooseSet": "Diesen Satz wählen",
+      "setAssigned": "Satz zugeordnet",
       "widgetTitle": "Reifen vorbereiten",
       "openOfTotal": "{{open}} / {{total}} offen",
       "urgentCount": "{{count}} dringend",
@@ -1240,6 +1252,11 @@
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
+    "otherSet": {
+      "title": "Anderen Satz ausgeben?",
+      "body": "Für diesen Auftrag ist ein anderer Satz zugeordnet. Die Zuordnung wird entfernt.",
+      "confirm": "Trotzdem ausgeben"
+    },
     "outbound": {
       "title": "Auszulagernder Satz",
       "hintLabel": "Hinweis zum auszulagernden Satz",
@@ -1267,7 +1284,7 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
-      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
+      "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     }
   },
   "unit": {
@@ -1314,6 +1331,7 @@
     "negative": "Menge nicht negativ",
     "zero": "Menge darf nicht 0 sein",
     "notWhole": "Nur ganze Stück",
+    "aboveRequested": "Höchstens {{max}}",
     "tooManyDecimals": "Höchstens 3 Nachkommastellen"
   }
 }

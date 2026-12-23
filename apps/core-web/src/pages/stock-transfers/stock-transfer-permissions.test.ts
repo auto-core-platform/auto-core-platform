@@ -49,6 +49,7 @@ const baseTransfer: StockTransfer = {
       catalogItemId: 'item-1',
       sku: null,
       name: null,
+      unit: 'pcs',
       requestedQty: '2.000',
       approvedQty: '2.000',
       shippedQty: '2.000',

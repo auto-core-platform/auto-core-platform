@@ -21,6 +21,8 @@ export interface UsePdfDownloadConfig {
   getUrl: string | (() => string)
   filename: string | (() => string)
   checkGenerationFailed?: () => Promise<string | null>
+  /** See `GenerateAndDownloadPdfBlobOptions.readFirst`. */
+  readFirst?: boolean
   timeoutMs?: number
   intervalMs?: number
   backoffMultiplier?: number
@@ -34,6 +36,10 @@ export interface UsePdfDownloadResult {
   download: (overrideConfig?: Partial<UsePdfDownloadConfig>) => Promise<boolean>
   isLoading: boolean
   isDownloading: boolean
+}
+
+function resolveReadFirst(...configs: Array<Partial<UsePdfDownloadConfig> | undefined>) {
+  return configs.find((config) => config?.readFirst !== undefined)?.readFirst
 }
 
 export function usePdfDownload(config?: Partial<UsePdfDownloadConfig>): UsePdfDownloadResult {
@@ -103,6 +109,7 @@ export function usePdfDownload(config?: Partial<UsePdfDownloadConfig>): UsePdfDo
         const blob = await generateAndDownloadPdfBlob({
           postUrl: resolvedPostUrl,
           getUrl: resolvedGetUrl,
+          readFirst: resolveReadFirst(overrideConfig, baseConfig),
           signal: abortController.signal,
           intervalMs,
           maxIntervalMs,

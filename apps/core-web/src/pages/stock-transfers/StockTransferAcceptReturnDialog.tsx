@@ -71,9 +71,8 @@ function AcceptRowFields({ row, damaged, bins, skippable, onChange }: AcceptRowF
           <Input
             id={`accept-qty-${line.id}`}
             className="h-11"
-            type="number"
-            min="0.001"
-            step="0.001"
+            type="text"
+            inputMode="decimal"
             required
             aria-required
             aria-invalid={row.problem === 'qty' || undefined}
