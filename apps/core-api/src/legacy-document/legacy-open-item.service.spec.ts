@@ -1,8 +1,10 @@
 import { Prisma } from '@prisma/client';
+import { nameWhere } from '../customer/customer-search-where.js';
 import {
-  LegacyOpenItemService,
+  findSimilarCustomerIds,
   legacyOpenItemSearchWhere,
-} from './legacy-open-item.service.js';
+} from './legacy-open-item-search-where.js';
+import { LegacyOpenItemService } from './legacy-open-item.service.js';
 
 describe('legacyOpenItemSearchWhere', () => {
   it('adds no condition for an empty or blank search', () => {
@@ -26,24 +28,95 @@ describe('legacyOpenItemSearchWhere', () => {
     expect(JSON.stringify(where)).toContain('"tenant_id":"t1"');
   });
 
-  it('matches the document number as prefix or every term in the tenant customer names', () => {
-    expect(legacyOpenItemSearchWhere('t1', 'Franz Hub')).toEqual({
+  it('matches the document number as prefix or the name like the customer list', () => {
+    expect(legacyOpenItemSearchWhere('t1', ' Franz   Hub ')).toEqual({
       OR: [
         { doc_no: { startsWith: 'Franz Hub', mode: 'insensitive' } },
-        {
-          customer: {
-            tenant_id: 't1',
-            AND: ['Franz', 'Hub'].map((term) => ({
-              OR: [
-                { company_name: { contains: term, mode: 'insensitive' } },
-                { first_name: { contains: term, mode: 'insensitive' } },
-                { last_name: { contains: term, mode: 'insensitive' } },
-              ],
-            })),
-          },
-        },
+        { customer: { tenant_id: 't1', ...nameWhere('Franz Hub') } },
       ],
     });
+  });
+
+  it.each([
+    ['100', '100'],
+    ['100,00', '100'],
+    ['€ 1.234,56', '1234.56'],
+    ['-12,00', '-12'],
+  ])('also searches %s as remaining or original amount', (term, value) => {
+    const amount = new Prisma.Decimal(value);
+    expect(legacyOpenItemSearchWhere('t1', term).OR).toEqual(
+      expect.arrayContaining([
+        { remaining_amount: amount },
+        { gross_total: amount },
+      ]),
+    );
+  });
+
+  it.each(['RE-100', 'Pölzl', '12345678901'])(
+    'does not read %s as an amount',
+    (term) => {
+      expect(JSON.stringify(legacyOpenItemSearchWhere('t1', term))).not.toMatch(
+        /remaining_amount|gross_total/,
+      );
+    },
+  );
+});
+
+describe('findSimilarCustomerIds', () => {
+  const customer = {
+    id: 'c1',
+    first_name: '',
+    last_name: '',
+    company_name: 'Taxi Pölzl KG',
+  };
+
+  function build(exact: { id: string } | null) {
+    const findFirst = jest.fn(() => Promise.resolve(exact));
+    const findMany = jest.fn(() => Promise.resolve([customer]));
+    const prisma = {
+      legacyDocument: { findFirst },
+      customer: { findMany },
+    } as never;
+    return { prisma, findFirst, findMany };
+  }
+
+  it('finds the customer behind a typo, scoped to the tenant', async () => {
+    const { prisma, findMany } = build(null);
+    await expect(
+      findSimilarCustomerIds(prisma, 't1', 'Pölzll'),
+    ).resolves.toEqual(['c1']);
+    for (const [args] of findMany.mock.calls as unknown as [
+      { where: { tenant_id: string } },
+    ][]) {
+      expect(args.where.tenant_id).toBe('t1');
+    }
+  });
+
+  it('looks for no similar names when something matches as typed', async () => {
+    const { prisma, findMany } = build({ id: 'oi-1' });
+    await expect(
+      findSimilarCustomerIds(prisma, 't1', 'Pölzl'),
+    ).resolves.toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['RE-2026-0012', '100,00'])(
+    'never searches the number %s fuzzily',
+    async (term) => {
+      const { prisma, findMany } = build(null);
+      await expect(findSimilarCustomerIds(prisma, 't1', term)).resolves.toEqual(
+        [],
+      );
+      expect(findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks nothing without a search', async () => {
+    const { prisma, findFirst } = build(null);
+    await expect(findSimilarCustomerIds(prisma, 't1', '  ')).resolves.toEqual(
+      [],
+    );
+    expect(findFirst).not.toHaveBeenCalled();
   });
 });
 
@@ -117,9 +190,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     total_gross: new Prisma.Decimal(100),
     credit_notes: [],
     payments:
-      paid > 0
-        ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }]
-        : [],
+      paid > 0 ? [{ status: 'SETTLED', amount: new Prisma.Decimal(paid) }] : [],
   });
 
   function build(legacyCount: number, invoices: unknown[] = []) {
