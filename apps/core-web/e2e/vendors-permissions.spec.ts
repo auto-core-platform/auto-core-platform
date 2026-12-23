@@ -19,6 +19,7 @@ async function mockAccountingFlow(page: Page) {
   const rows = [vendor]
   await mockVendorDetailApi(page, rows, { deleteMode: 'refuse' })
   let brandRequests = 0
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => {
     brandRequests += 1
     return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
