@@ -5,8 +5,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import type { ProfileFieldErrors } from './accounting-profile-field-validation'
+import { ProfileInput } from './accounting-profile-input'
 
 export const DEFAULT_DATEV_PURCHASE_TAX_KEYS = {
   intraCommunity19: '19',
@@ -188,11 +189,13 @@ export function DatevPurchaseTaxSettings({
   legalEntityId,
   purchaseExpenseAccount,
   values,
+  errors = {},
   onChange,
 }: {
   legalEntityId: string
   purchaseExpenseAccount: string
   values: DatevPurchaseTaxFormValues
+  errors?: ProfileFieldErrors
   onChange: (patch: Partial<DatevPurchaseTaxFormValues>) => void
 }) {
   const { t } = useTranslation('settings')
@@ -286,7 +289,8 @@ export function DatevPurchaseTaxSettings({
                   </Badge>
                 ) : null}
               </div>
-              <Input
+              <ProfileInput
+                errors={errors}
                 id={id}
                 inputMode="numeric"
                 pattern="[0-9]{1,4}"
@@ -314,7 +318,8 @@ export function DatevPurchaseTaxSettings({
             {t('legalEntities.profile.datev.thirdCountryExpenseAccount.info')}
           </InfoHint>
         </div>
-        <Input
+        <ProfileInput
+          errors={errors}
           id="profile-datev-third-country-account"
           inputMode="numeric"
           pattern="[0-9]{1,9}"
