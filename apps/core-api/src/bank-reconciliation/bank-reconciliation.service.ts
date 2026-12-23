@@ -10,6 +10,7 @@ import {
   bankStatementInvalidEntry,
   bankStatementUnknownAccount,
   bankStatementUnsupportedFormat,
+  bankStatementUnsupportedEncoding,
 } from './bank-matching.errors.js';
 import {
   type BankStatementImport,
@@ -60,6 +61,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { Camt053EncodingError } from './camt053.encoding.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -436,6 +438,9 @@ export class BankReconciliationService {
           : 'camt.053 import rejected',
       );
       if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
+      if (error instanceof Camt053EncodingError) {
+        throw bankStatementUnsupportedEncoding();
+      }
       if (error instanceof Camt053ContentError) {
         throw error.entry === null || error.field === null
           ? bankStatementAccountMissing()

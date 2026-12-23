@@ -15,6 +15,11 @@ const CASES = [
     file: "foreign-account.xml",
     shot: "upload-unknown-account",
   },
+  {
+    code: "BANK_STATEMENT_UNSUPPORTED_ENCODING",
+    file: "koi8-statement.xml",
+    shot: "upload-unsupported-encoding",
+  },
 ] as const;
 
 /** Console/page errors and failing responses from the bank API other than the expected 400 on the import endpoint. */
