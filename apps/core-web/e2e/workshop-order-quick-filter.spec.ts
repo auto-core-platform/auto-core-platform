@@ -115,6 +115,21 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     expect(errors).toEqual([])
   })
 
+  test('"ready for pickup" asks the API rule, without a status list (AUT-2849)', async ({ page }) => {
+    const requests: URL[] = []
+    await mockOrderList(page, requests)
+    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
+
+    await page.getByRole('button', { name: QUICK.pickup }).click()
+    await expect(page).toHaveURL(/filter_status=pickup/)
+    await expect.poll(() => requests.at(-1)?.searchParams.get('readyForPickup')).toBe('true')
+    expect(lastStatuses(requests)).toBeNull()
+
+    await page.getByRole('button', { name: QUICK.ready }).click()
+    await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED')
+    expect(requests.at(-1)?.searchParams.get('readyForPickup')).toBeNull()
+  })
+
   test('"done, not invoiced" asks only for completed orders; "all" drops the restriction', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const requests: URL[] = []
