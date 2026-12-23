@@ -252,6 +252,7 @@ describe('useCheckInDraftAutosave', () => {
       true,
       true,
       1,
+      expect.objectContaining({ own: [] }),
     )
 
     // Someone else saved meanwhile: the send keeps the old base, so the server can refuse it.
@@ -285,7 +286,7 @@ describe('useCheckInDraftAutosave', () => {
     })
 
     act(() => {
-      result.current.restoreLocalDraft({ ...result.current.draft!, odometer: 88200 }, 1)
+      result.current.restoreLocalDraft({ draft: { ...result.current.draft!, odometer: 88200 } }, 1)
     })
     let revision: number | undefined = 0
     await act(async () => {
@@ -545,12 +546,67 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     expect(onRevisionConflict).not.toHaveBeenCalled()
   })
 
+  it('stores nothing to send when a value is typed and put back before the autosave runs', async () => {
+    const stored: Array<[string, boolean]> = []
+    const persistDraftLocally = async (draft: { items_left: string }, dirty: boolean) => {
+      stored.push([draft.items_left, dirty])
+    }
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({ orderId: 'order-1', record: baseRecord, readOnly: false, persistDraftLocally }),
+    )
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    act(() => result.current.patchDraft({ items_left: 'Koffer' }))
+    act(() => result.current.patchDraft({ items_left: '' }))
+
+    expect(stored).toEqual([['Koffer', true], ['', false]])
+  })
+
+  it('sends a value put back while the save of the other one is still running', async () => {
+    const { result } = await openDraft()
+    let answer = () => {}
+    mutateAsync.mockImplementationOnce(({ body }) => new Promise((resolve) => {
+      answer = () => resolve({ ...baseRecord, ...body, revision: 2 })
+    }))
+    act(() => result.current.patchDraft({ items_left: 'Koffer' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    act(() => result.current.patchDraft({ items_left: '' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)))
+    await act(async () => answer())
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(lastBody()).toMatchObject({ items_left: '', expected_revision: 2 })
+  })
+
+  it('gives no revision to complete with after a save that brought in a change the user has not seen', async () => {
+    const { result, flush } = await openDraft()
+    const theirs = { ...baseRecord, revision: 3, items_left: 'Kindersitz' }
+    mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+    vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce(theirs)
+    act(() => result.current.patchDraft({ odometer: 88100 }))
+
+    expect(await flush()).toBeUndefined()
+    expect(result.current.draft).toMatchObject({ odometer: 88100, items_left: 'Kindersitz' })
+    expect(await flush()).toBe(4)
+  })
+
+  it('follows a revision that moves again between the reload and the second send', async () => {
+    const { result, flush, onRevisionConflict } = await openDraft()
+    for (const revision of [2, 3]) {
+      mutateAsync.mockRejectedValueOnce(http(409, 'CHECK_IN_CONFLICT'))
+      vi.mocked(fetchWorkshopCheckInRecord).mockResolvedValueOnce({ ...baseRecord, revision })
+    }
+    act(() => result.current.patchDraft({ odometer: 88100 }))
+
+    expect(await flush()).toBe(4)
+    expect(onRevisionConflict).not.toHaveBeenCalled()
+  })
+
   it('refuses a stored draft that is older than the record on the page', async () => {
     const { result, rerender } = await openDraft()
     rerender({ record: { ...baseRecord, revision: 2, items_left: 'Kindersitz' } })
     let restored = true
     act(() => {
-      restored = result.current.restoreLocalDraft({ ...result.current.draft!, items_left: '' }, 1)
+      restored = result.current.restoreLocalDraft({ draft: { ...result.current.draft!, items_left: '' } }, 1)
     })
 
     expect(restored).toBe(false)
@@ -612,7 +668,7 @@ describe('useCheckInDraftAutosave: the revision belongs to the record the draft 
     try {
       const { result } = await openDraft()
       mutateAsync.mockRejectedValue(http(400))
-      await act(async () => void result.current.restoreLocalDraft({ ...result.current.draft!, items_left: 'zu lang' }, 1))
+      await act(async () => void result.current.restoreLocalDraft({ draft: { ...result.current.draft!, items_left: 'zu lang' } }, 1))
       await act(() => vi.advanceTimersByTimeAsync(35_000))
       expect(mutateAsync).toHaveBeenCalledTimes(1)
       expect(toast.error).toHaveBeenCalledTimes(1)

@@ -1,4 +1,4 @@
-import { draftFromCheckIn, reconcileDraft, type CheckInDraftSnapshot } from './check-in-draft'
+import { draftFromCheckIn, reconcileDraft, snapshotsEqual, type CheckInDraftSnapshot } from './check-in-draft'
 import type { UnansweredDraft } from './check-in-send'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 
@@ -30,6 +30,26 @@ export type CheckInDraftSync = {
   merges: number
   /** The next record replaces the draft. */
   hydrateFromServer: boolean
+}
+
+/** What a draft was typed on top of: tells a colleague's change from a field the user never touched. */
+export type DraftBasis = {
+  /** The record, as sent and as stored. */
+  base: CheckInDraftSnapshot[]
+  /** Own saves whose result is not known. */
+  own: CheckInDraftSnapshot[]
+}
+
+/** A draft that is not on the page; a device copy written before the basis was stored has none. */
+export type LocalCheckInDraft = { draft: CheckInDraftSnapshot; basis?: DraftBasis }
+
+export function draftBasis(sync: CheckInDraftSync): DraftBasis {
+  // A send from an older revision than the base has long been decided.
+  const own = [sync.inFlight, ...sync.unanswered.current]
+    .filter((sent) => sent !== null)
+    .filter((sent) => sent.revision >= sync.revision)
+    .map((sent) => sent.snapshot)
+  return { base: [sync.saved, sync.stored].filter((content) => content !== null), own }
 }
 
 export function createDraftSync(): CheckInDraftSync {
@@ -72,13 +92,7 @@ export function takeRecord(sync: CheckInDraftSync, content: CheckInDraftSnapshot
  * changed a field, nothing moves: the draft stays on its old revision, so the server refuses it.
  */
 export function rebaseDraft(sync: CheckInDraftSync, draft: CheckInDraftSnapshot, server: CheckInDraftSnapshot, revision: number) {
-  const base = [sync.saved, sync.stored].filter((content) => content !== null)
-  // A send from an older revision than the base has long been decided.
-  const own = [sync.inFlight, ...sync.unanswered.current]
-    .filter((sent) => sent !== null)
-    .filter((sent) => sent.revision >= sync.revision)
-    .map((sent) => sent.snapshot)
-  const result = reconcileDraft({ server, base, own, draft })
+  const result = reconcileDraft({ server, ...draftBasis(sync), draft })
   if (result.conflict) return result
   sync.revision = revision
   sync.stored = server
@@ -86,4 +100,37 @@ export function rebaseDraft(sync: CheckInDraftSync, draft: CheckInDraftSnapshot,
   if (result.serverChanged) sync.saved = server
   if (result.taken) sync.merges += 1
   return result
+}
+
+/**
+ * The server refused a save because of `fresh`. Returns the open draft on top of that record, or null when the user
+ * has to decide: both sides changed a field, or the check-in is completed.
+ */
+export function rebaseAfterRefusal(sync: CheckInDraftSync, draft: CheckInDraftSnapshot, fresh: WorkshopCheckIn) {
+  if (fresh.status === 'COMPLETED') return null
+  // The page has a newer record already.
+  if (fresh.revision < sync.revision) return draft
+  const { merged, conflict } = rebaseDraft(sync, draft, draftFromCheckIn(fresh), fresh.revision)
+  if (conflict) return null
+  if (sync.unsent) sync.unsent = holdsDraft(sync, merged) ? null : { baseRevision: fresh.revision }
+  return merged
+}
+
+/** The server record this page knows has exactly this content. */
+export function holdsDraft(sync: CheckInDraftSync, draft: CheckInDraftSnapshot): boolean {
+  return sync.saved !== null && snapshotsEqual(sync.saved, draft)
+}
+
+/** Puts a draft from elsewhere on top of the record of this page; null when it is not known what it was typed on. */
+export function mergeLocalDraft(sync: CheckInDraftSync, { draft, basis }: LocalCheckInDraft) {
+  return basis && sync.stored ? reconcileDraft({ server: sync.stored, ...basis, draft }) : null
+}
+
+/** A restored draft brings the record it was typed on, which may be newer than the one on the page. */
+export function adoptBasis(sync: CheckInDraftSync, basis: DraftBasis | undefined, revision: number) {
+  if (!basis?.base.length) return
+  sync.revision = revision
+  sync.saved = basis.base[0]
+  sync.stored = basis.base[basis.base.length - 1]
+  sync.unanswered.current = basis.own.map((snapshot) => ({ snapshot, revision }))
 }
