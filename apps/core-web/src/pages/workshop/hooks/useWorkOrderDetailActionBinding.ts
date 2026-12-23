@@ -44,6 +44,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   openPackagePicker: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
+  requestSupplementaryBilling: () => void
 }
 
 /**
@@ -59,6 +60,7 @@ export function useWorkOrderDetailActionBinding({
   openPackagePicker,
   requestDeleteTask,
   requestCancel,
+  requestSupplementaryBilling,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -131,6 +133,7 @@ export function useWorkOrderDetailActionBinding({
         },
         reopenTask: handleReopenTask,
         requestCancel,
+        requestSupplementaryBilling,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
         openPackagePicker,
@@ -151,6 +154,7 @@ export function useWorkOrderDetailActionBinding({
       openPackagePicker,
       requestDeleteTask,
       requestCancel,
+      requestSupplementaryBilling,
       runAddNoticeTask,
       setIsCheckoutOpen,
     ],

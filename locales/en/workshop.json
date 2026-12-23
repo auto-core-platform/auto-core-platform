@@ -2535,12 +2535,27 @@
     "waitingForArrival": "Waiting for the vehicle",
     "waitingToStart": "Waiting for work to start"
   },
+  "billingNotice": {
+    "label": "Invoices of this order",
+    "invoice": "Invoice {{number}}",
+    "credited": "Invoice {{number}} credited",
+    "creditNote": "Credit note {{number}}",
+    "creditNotePending": "Credit note",
+    "onlyNew": "Only new lines are invoiced.",
+    "supplementary": "Bill extras",
+    "supplementaryTitle": "Bill extras on this order?",
+    "supplementaryDescription": "The order goes back to Completed. The new invoice holds only new lines.",
+    "supplementaryConfirm": "Bill extras",
+    "supplementaryCancel": "Cancel",
+    "supplementaryFailed": "Could not reopen the order"
+  },
   "checkout": {
     "overApproval": "Over approval: {{amount}} gross",
     "title": "Checkout",
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
+    "rebill": "Invoice again",
     "toast": {
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
       "draftInvoiceFailed": "Failed to create draft invoice",

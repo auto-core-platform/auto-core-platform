@@ -76,6 +76,11 @@ export function getDraftBlockReason(params: {
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
 }
 
+function primaryActionKey(openInvoice: boolean, rebill: boolean) {
+  if (openInvoice) return 'checkout.openInvoice'
+  return rebill ? 'checkout.rebill' : 'checkout.primaryAction'
+}
+
 export function getCheckoutCapabilities(params: {
   orderStatus?: string
   activeInvoiceId: string | null
@@ -83,6 +88,8 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
+  /** AUT-4049: an invoice of this order was credited in full and no new one exists yet. */
+  isCredited?: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -95,9 +102,10 @@ export function getCheckoutCapabilities(params: {
     !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
-  const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
-    ? i18n.t('checkout.openInvoice', { ns: 'workshop' })
-    : i18n.t('checkout.primaryAction', { ns: 'workshop' })
+  const primaryCheckoutActionLabel = i18n.t(
+    primaryActionKey(isInvoicedWithLinkedInvoice, !!params.isCredited && !params.activeInvoiceId && params.orderStatus === 'COMPLETED'),
+    { ns: 'workshop' },
+  )
 
   return {
     canCreateDraftInCheckout,

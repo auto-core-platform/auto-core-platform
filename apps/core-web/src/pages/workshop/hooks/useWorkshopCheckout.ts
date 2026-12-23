@@ -52,6 +52,7 @@ export function useWorkshopCheckout({
     taskLineItemOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     fetchedInvoice: fetchedInvoice ?? null,
+    billedLineItemIds: order?.billedLineItemIds,
     isCheckoutView: isCheckoutOpen,
   })
 
@@ -71,7 +72,8 @@ export function useWorkshopCheckout({
   } = calculations
 
   const isLocked = order?.status === 'INVOICED'
-  const hasLinkedInvoice = !!activeInvoiceId
+  // Any invoice of the order, credited or not: the server then keeps its tasks (no delete).
+  const hasLinkedInvoice = !!activeInvoiceId || !!order?.invoices?.length
   const invoiceStatus = fetchedInvoice?.status ?? null
 
   const {
@@ -86,6 +88,7 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
+    isCredited: order?.invoices?.some((invoice) => !!invoice.fully_credited_at),
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })

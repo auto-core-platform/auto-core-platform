@@ -2535,12 +2535,27 @@
     "waitingForArrival": "Wartet auf das Fahrzeug",
     "waitingToStart": "Wartet auf Arbeitsbeginn"
   },
+  "billingNotice": {
+    "label": "Rechnungen zum Auftrag",
+    "invoice": "Rechnung {{number}}",
+    "credited": "Rechnung {{number}} gutgeschrieben",
+    "creditNote": "Gutschrift {{number}}",
+    "creditNotePending": "Gutschrift",
+    "onlyNew": "Verrechnet werden nur neue Positionen.",
+    "supplementary": "Nachberechnen",
+    "supplementaryTitle": "Auftrag nachberechnen?",
+    "supplementaryDescription": "Der Auftrag geht zurück auf „Abgeschlossen“. Die neue Rechnung enthält nur neue Positionen.",
+    "supplementaryConfirm": "Nachberechnen",
+    "supplementaryCancel": "Abbrechen",
+    "supplementaryFailed": "Nachberechnen nicht möglich"
+  },
   "checkout": {
     "overApproval": "Über Freigabe: {{amount}} brutto",
     "title": "Abrechnung",
     "close": "Abrechnung schließen",
     "openInvoice": "Rechnung öffnen",
     "primaryAction": "Abrechnung",
+    "rebill": "Neu abrechnen",
     "toast": {
       "draftInvoiceCreated": "Rechnungsentwurf erstellt ({{number}})",
       "draftInvoiceFailed": "Rechnungsentwurf konnte nicht erstellt werden",

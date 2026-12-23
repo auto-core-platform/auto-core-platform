@@ -26,6 +26,8 @@ import { DocumentPageLayout } from "@/components/document/DocumentPageLayout";
 import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
+import { OrderBillingNotice } from "./components/OrderBillingNotice";
+import { useSupplementaryBilling } from "./hooks/useSupplementaryBilling";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
@@ -139,6 +141,8 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     pickerl,
   });
 
+  const supplementary = useSupplementaryBilling(order.id);
+
   const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
     order,
     access,
@@ -150,6 +154,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
+    requestSupplementaryBilling: supplementary.request,
   });
 
   return (
@@ -168,6 +173,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />
               <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
