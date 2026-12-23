@@ -194,6 +194,17 @@ describe('import apply_seq fill (e2e)', () => {
     return { jobId: job.id, lockForApply };
   }
 
+  /**
+   * Stops a stalled fill on the server. A jest timeout would leave the UPDATE running and
+   * holding its locks, so the test (and its retry) could not fail cleanly.
+   */
+  const cancelSequenceFill = () =>
+    prisma.$executeRawUnsafe(
+      `SELECT pg_cancel_backend(pid) FROM pg_stat_activity
+       WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE $1`,
+      '%SET apply_seq = %',
+    );
+
   it.each(['row_no', 'updates_first'] as const)(
     'starts apply (%s) within seconds on a fresh 100,000-row job without statistics',
     async (orderKey) => {
@@ -204,9 +215,11 @@ describe('import apply_seq fill (e2e)', () => {
       await prisma.$executeRawUnsafe(
         'ALTER TABLE import_job_rows SET (autovacuum_enabled = false)',
       );
+      let largeJobId: string | undefined;
       try {
         await prisma.$executeRawUnsafe('ANALYZE import_job_rows');
         const { jobId, lockForApply } = await createSeqJob([], rowCount);
+        largeJobId = jobId;
         // Even row numbers: apply_seq must be contiguous even when row_no is not.
         await prisma.$executeRawUnsafe(
           `INSERT INTO import_job_rows (tenant_id, import_job_id, row_no, action)
@@ -218,9 +231,12 @@ describe('import apply_seq fill (e2e)', () => {
           rowCount,
         );
 
-        const started = performance.now();
-        await lockForApply(orderKey);
-        expect(performance.now() - started).toBeLessThan(20_000);
+        const watchdog = setTimeout(() => void cancelSequenceFill(), 20_000);
+        try {
+          await lockForApply(orderKey);
+        } finally {
+          clearTimeout(watchdog);
+        }
 
         const rows = await tenantPrisma.importJobRow.findMany({
           where: { import_job_id: jobId },
@@ -244,10 +260,13 @@ describe('import apply_seq fill (e2e)', () => {
               row.row_no === expected[index].row_no,
           ),
         ).toBe(true);
-        await tenantPrisma.importJobRow.deleteMany({
-          where: { import_job_id: jobId },
-        });
       } finally {
+        // Also on failure: leftover rows change the statistics and a retry would pass.
+        if (largeJobId) {
+          await tenantPrisma.importJobRow.deleteMany({
+            where: { import_job_id: largeJobId },
+          });
+        }
         await prisma.$executeRawUnsafe(
           'ALTER TABLE import_job_rows RESET (autovacuum_enabled)',
         );
