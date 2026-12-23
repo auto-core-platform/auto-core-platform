@@ -764,14 +764,17 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             where: { tenant_id: tenantId, id: line.taskId },
           })
         ).line_items_version;
-      const inPickList = async () => {
+      const pickListRow = async () => {
         const res = await api()
           .get('/api/workshop/pick-list?pageSize=100')
           .set('Authorization', `Bearer ${adminToken}`)
           .expect(200);
-        return (res.body.data as { id: string }[]).some(
-          (order) => order.id === line.orderId,
-        );
+        return (
+          res.body.data as {
+            id: string;
+            tasks: { lineItems: { id: string }[] }[];
+          }[]
+        ).find((order) => order.id === line.orderId);
       };
       /** Line status, reservation sums and stock per location, read from the DB. */
       const snapshot = async () => {
@@ -813,7 +816,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [3, 0],
         tote: [2, 0],
       });
-      expect(await inPickList()).toBe(false);
+      expect(await pickListRow()).toBeUndefined();
 
       await editQuantity(line, await currentVersion(), 3);
       expect(await snapshot()).toEqual({
@@ -824,7 +827,11 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [3, 1],
         tote: [2, 0],
       });
-      expect(await inPickList()).toBe(true);
+      expect(
+        (await pickListRow())?.tasks.flatMap((task) => task.lineItems),
+      ).toEqual([
+        expect.objectContaining({ id: line.lineId, qty: 3, pickedQty: 2 }),
+      ]);
       expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
         reserved: '1',
         shortage: '0',
@@ -837,7 +844,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [2, 0],
         tote: [3, 0],
       });
-      expect(await inPickList()).toBe(false);
+      expect(await pickListRow()).toBeUndefined();
 
       await post(`${linePath}/issue`).expect(200);
       expect(await snapshot()).toEqual({
