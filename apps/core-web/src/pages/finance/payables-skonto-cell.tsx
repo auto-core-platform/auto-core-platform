@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
@@ -9,9 +10,8 @@ import { skontoUrgency, type SkontoUrgency } from './skonto-urgency'
 function UrgencyNote({ urgency }: { urgency: SkontoUrgency }) {
   const { t } = useTranslation('finance')
   if (urgency === 'running') return null
-  if (urgency === 'today') return <span>{t('payables.skonto.today')}</span>
-  if (urgency === 'tomorrow') return <span>{t('payables.skonto.tomorrow')}</span>
-  return <span>{t('payables.skonto.expired')}</span>
+  if (urgency === 'expired') return <span>{t('payables.skonto.expired')}</span>
+  return <StatusBadge status='DUE_SOON' label={urgency === 'today' ? t('payables.skonto.today') : t('payables.skonto.tomorrow')} />
 }
 
 /**
@@ -33,7 +33,7 @@ export function PayablesSkontoCell({ bill }: { bill: PurchaseInvoice }) {
       data-urgency={urgency}
       className={cn(
         'flex flex-wrap items-baseline gap-x-1',
-        soon && 'w-fit rounded-md border border-warning/40 bg-warning/15 px-2 py-1 font-semibold',
+        soon && 'font-semibold',
         urgency === 'expired' && 'text-muted-foreground',
       )}
     >
@@ -50,7 +50,7 @@ export function PayablesSkontoCell({ bill }: { bill: PurchaseInvoice }) {
           <span data-csv-part='amount'>{formatCurrency(bill.skonto_amount)}</span>
         </>
       ) : null}
-      {urgency !== 'running' || partPaid ? <span aria-hidden='true'>·</span> : null}
+      {urgency === 'expired' || partPaid ? <span aria-hidden='true'>·</span> : null}
       <UrgencyNote urgency={urgency} />
       {partPaid ? <span>{t('payables.skonto.partPaid')}</span> : null}
     </div>
