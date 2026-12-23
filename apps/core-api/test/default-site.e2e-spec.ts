@@ -193,6 +193,54 @@ describe('Default site (e2e, AUT-4345)', () => {
     ]);
   });
 
+  it('two first sites created in parallel: exactly one is marked', async () => {
+    const tenant = await newTenant('aut4345-parallel');
+    await dropFoundation(tenant.tenantId);
+    // Two companies, so the per-company row lock does not serialize them.
+    const entities = await Promise.all(
+      ['Nord GmbH', 'Sued GmbH'].map((name) =>
+        system.legalEntity.create({
+          data: { tenant_id: tenant.tenantId, name, country_iso: 'DE' },
+        }),
+      ),
+    );
+
+    await Promise.all(
+      entities.map((entity, index) =>
+        request(app.getHttpServer())
+          .post('/api/sites')
+          .set('Authorization', bearer(tenant))
+          .send({ legalEntityId: entity.id, code: `S${index}`, name: 'Site' })
+          .expect(201),
+      ),
+    );
+
+    await expect(
+      system.site.count({
+        where: { tenant_id: tenant.tenantId, is_default: true },
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('a further site leaves an unmarked older one as the default', async () => {
+    const tenant = await newTenant('aut4345-unmarked');
+    const own = await system.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/sites')
+      .set('Authorization', bearer(tenant))
+      .send({ legalEntityId: own.id, code: 'NEW', name: 'New' })
+      .expect(201);
+
+    await expect(
+      system.site.count({
+        where: { tenant_id: tenant.tenantId, is_default: true },
+      }),
+    ).resolves.toBe(0);
+  });
+
   describe('companies created by mistake', () => {
     /** The pre-fix damage: a second, Austrian company with the site MAIN. */
     async function damagedTenant(prefix: string) {
