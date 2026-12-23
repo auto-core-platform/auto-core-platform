@@ -200,6 +200,7 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     await rim.scrollIntoViewIfNeeded()
     await testInfo.attach('aut-4164-swap-known-rim-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
+    await skipMeasurement(dialog)
     await rim.getByText(deInventory.tyreStorage.detail.rimType.STEEL).click()
     await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
     await expect(dialog.getByText(swap.unconfirmed)).toBeVisible()
