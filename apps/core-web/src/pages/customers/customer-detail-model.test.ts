@@ -106,3 +106,18 @@ describe('buildCustomerVehicleRows (AUT-1756)', () => {
     expect(rows.map((row) => row.id)).toEqual(['so-1', 'wo-7'])
   })
 })
+
+describe('getActiveOrders with a cancelled sales order (AUT-3360)', () => {
+  it('leaves it out', () => {
+    const createdAt = '2026-11-30T09:00:00.000Z'
+    const rows = getActiveOrders({
+      id: 'customer-1',
+      sales_orders: [
+        { id: 'so-open', order_number: 'SO-1', status: 'CONFIRMED', createdAt },
+        { id: 'so-gone', order_number: 'SO-2', status: 'CANCELLED', createdAt },
+      ],
+    } as unknown as CustomerDetailResponse)
+
+    expect(rows.map((row) => row.id)).toEqual(['so-open'])
+  })
+})

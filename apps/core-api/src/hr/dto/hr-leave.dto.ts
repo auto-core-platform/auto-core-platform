@@ -232,6 +232,15 @@ export class LeavePreviewPartDto {
 
   @ApiProperty({ example: true })
   bookable!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).',
+    example: null,
+  })
+  accruedMinutes!: number | null;
 }
 
 export class LeavePreviewResponseDto {

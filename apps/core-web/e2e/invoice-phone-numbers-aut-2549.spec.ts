@@ -116,8 +116,9 @@ test('WHEN the invoice list opens at 375px THEN each invoice number stays on one
   const number = page.getByText(INVOICE_NUMBER, { exact: true })
   await expect(number).toBeVisible()
   await expect(page.getByText('RE-2026-0077', { exact: true })).toBeVisible()
-  expect(await isOneLine(number)).toBe(true)
-  expect(await isOneLine(page.getByText('RE-2026-0077', { exact: true }))).toBe(true)
+  // Polled: the list rebuilds its cells while locale bundles still load, and a removed node has no line box at all.
+  await expect.poll(() => isOneLine(number)).toBe(true)
+  await expect.poll(() => isOneLine(page.getByText('RE-2026-0077', { exact: true }))).toBe(true)
   await expectNoPageScroll(page)
   await testInfo.attach('invoice-list-numbers-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

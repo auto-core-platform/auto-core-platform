@@ -31,6 +31,7 @@ import {
   type StockPrepForm,
   type StockPrepScope,
 } from './stock-prep'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type StockPrepDialogProps = {
   vehicle: { id: string; mileage?: number | null }
@@ -163,7 +164,7 @@ export function StockPrepDialog({ vehicle, open, onOpenChange }: StockPrepDialog
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>
             {tCommon('actions.cancel')}
           </Button>
-          <Button className="max-sm:min-h-11" disabled={!valid || pending} onClick={() => void handleSubmit()}>
+          <Button className="max-sm:min-h-11" disabled={!valid || pending} onClick={guardDateSave(handleSubmit)}>
             {t('stockPrepDialog.submit')}
           </Button>
         </DialogFooter>

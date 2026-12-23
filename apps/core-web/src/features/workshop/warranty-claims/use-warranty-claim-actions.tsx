@@ -162,6 +162,16 @@ export function WarrantyClaimStatusActions({
           label={t('warranty.editor.recordRejection')}
         />
       )}
+      {claim.status === 'DRAFT' && (
+        <RegistryActionByIdButton
+          {...buttonProps}
+          actionId={idFor(ENTITY_ACTION_IDS.warrantyClaimDelete)}
+          variant='ghost'
+          className='text-destructive max-md:min-h-11'
+          disabled={isBusy}
+          label={t('warranty.editor.deleteDraft')}
+        />
+      )}
       {statusChanges.includes('CLOSED') && (
         <RegistryActionByIdButton
           {...buttonProps}

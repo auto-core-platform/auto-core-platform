@@ -39,6 +39,11 @@ export function resolveUserId(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
+/** The user under "Decided by"; a proposal that is only submitted has nobody there yet. */
+export function resolveDeciderId(log: { status: string; onBehalfOfUserId?: unknown }): string | null {
+  return log.status === 'PROPOSED' ? null : resolveUserId(log.onBehalfOfUserId)
+}
+
 /**
  * The name under "Decided by": the person's name, then their email, then a
  * fallback label. A raw user id is never returned here; it lives under details.

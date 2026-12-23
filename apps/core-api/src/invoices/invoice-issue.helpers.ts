@@ -1,4 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
   BadRequestException,
@@ -167,6 +168,8 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  // AUT-3871: a version declined after the draft was made leaves the lines unchanged, so issuing asks as well.
+  await assertOrderExtraWorkConfirmed(tx, tenantId, lockedOrder.id);
   await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
   if (invoice.customer) {

@@ -1,4 +1,4 @@
-import { endOfMonth, format, subDays, subMonths } from 'date-fns'
+import { addDays, endOfMonth, format, parseISO, subDays, subMonths } from 'date-fns'
 
 const ISO = 'yyyy-MM-dd'
 const DISPLAY = 'dd.MM.yyyy'
@@ -22,4 +22,10 @@ export function formatLockDate(iso: string): string {
 /** True when the entered lock date is today or later. */
 export function isLockDateNotPast(lockDate: string, now: Date = new Date()): boolean {
   return lockDate !== '' && lockDate > latestLockDate(now)
+}
+
+/** The days a new lock date locks in addition: after the stored one (all earlier days without one). */
+export function newlyLockedRange(storedLockDate: string, newLockDate: string) {
+  const dateFrom = storedLockDate ? format(addDays(parseISO(storedLockDate), 1), ISO) : null
+  return { dateFrom, dateTo: newLockDate }
 }

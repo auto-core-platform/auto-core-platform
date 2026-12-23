@@ -88,6 +88,34 @@ describe('workshop billed lines', () => {
     },
   );
 
+  it('allows new lines in the next billing round, the billed ones stay locked (AUT-4049)', async () => {
+    const { tx } = fakeTx([
+      {
+        ...invoice('CUSTOMER', 'l-1'),
+        billing_round: 0,
+        workshop_order: { billing_round: 1 },
+      },
+    ]);
+    await expect(
+      assertNewLineNotBilled(tx, 't-1', 'task-1'),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
+    ).rejects.toMatchObject(code('WORKSHOP_LINE_ITEM_BILLED'));
+  });
+
+  it('locks nothing for a fully credited invoice (AUT-4049)', async () => {
+    const { tx } = fakeTx([
+      { ...invoice('CUSTOMER', 'l-1'), fully_credited_at: new Date() },
+    ]);
+    await expect(
+      assertNewLineNotBilled(tx, 't-1', 'task-1'),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertLineNotBilled(tx, 't-1', 'task-1', 'l-1'),
+    ).resolves.toBeUndefined();
+  });
+
   describe('assertNoLineMissingOnIssuedInvoices', () => {
     const goodwill = {
       id: 'g-1',

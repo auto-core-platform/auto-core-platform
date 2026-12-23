@@ -16,6 +16,16 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'EmployeeProductivityController.get': op(
+    'employee.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'EmployeeProductivityController.set': op(
+    'employee.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
   'EmployeeController.update': op('employee.update', BACK_OFFICE, 'tenant'),
   'EmployeeController.remove': op('employee.delete', BACK_OFFICE, 'tenant', [

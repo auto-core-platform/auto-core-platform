@@ -5,7 +5,7 @@ function legacyRoles(handler: string): readonly string[] {
   return entry.kind === 'protected' ? entry.legacy : [];
 }
 
-describe('purchase invoice role matrix (AUT-1521)', () => {
+describe('purchase invoice role matrix (AUT-1521, AUT-3257)', () => {
   it.each([
     'findAll',
     'cappedCount',
@@ -14,25 +14,34 @@ describe('purchase invoice role matrix (AUT-1521)', () => {
     'taxPolicy',
     'findOne',
     'downloadDocument',
-    'post',
-    'cancel',
-    'pay',
-    'cancelPayment',
-    'assignLegalEntity',
-  ])('admits ACCOUNTING on %s', (handler) => {
-    expect(legacyRoles(handler)).toContain('ACCOUNTING');
-  });
-
-  it.each([
     'create',
     'update',
     'uploadDocument',
     'copyAsDraft',
     'remove',
     'removeLine',
-  ])('keeps ACCOUNTING out of %s', (handler) => {
-    expect(legacyRoles(handler)).not.toContain('ACCOUNTING');
+    'post',
+    'cancel',
+    'pay',
+    'cancelPayment',
+    'assignLegalEntity',
+  ])('admits ACCOUNTING on %s (AUT-3257)', (handler) => {
+    expect(legacyRoles(handler)).toContain('ACCOUNTING');
   });
+
+  it.each(['pay', 'cancelPayment'])(
+    'keeps SALES out of %s (AUT-3257)',
+    (handler) => {
+      expect(legacyRoles(handler)).toEqual(['OWNER', 'ADMIN', 'ACCOUNTING']);
+    },
+  );
+
+  it.each(['create', 'update', 'uploadDocument', 'copyAsDraft', 'post'])(
+    'keeps SALES in %s',
+    (handler) => {
+      expect(legacyRoles(handler)).toContain('SALES');
+    },
+  );
 
   it.each(['post', 'pay', 'assignLegalEntity'])('keeps DEMO out of %s', (handler) => {
     expect(legacyRoles(handler)).not.toContain('DEMO');

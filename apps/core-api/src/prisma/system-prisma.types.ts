@@ -80,7 +80,10 @@ export type SystemPrismaTransactionClient = Pick<
   };
   tenantRole: PrismaClient['tenantRole'];
   tenantMemberRoleAssignment: PrismaClient['tenantMemberRoleAssignment'];
-  /** Only for `acquireTenantAuthorizationLock` (AUT-867); no other raw SQL goes through the system client. */
+  /**
+   * Only for `acquireTenantAuthorizationLock` (AUT-867) and `lockEmployeeAttendance` (AUT-3003); no other raw
+   * SQL goes through the system client.
+   */
   $executeRaw: PrismaClient['$executeRaw'];
 };
 

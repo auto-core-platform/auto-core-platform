@@ -1,4 +1,8 @@
-import { CostBearer, WorkshopLineItemType } from '@prisma/client';
+import {
+  CostBearer,
+  LaborStandardTimeSource,
+  WorkshopLineItemType,
+} from '@prisma/client';
 import {
   IsArray,
   IsEnum,
@@ -9,6 +13,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -82,6 +87,28 @@ export class ReplaceWorkshopTaskLineItemDto {
   @MaxLineItemPrice()
   grossUnitPrice?: number | null;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled).',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  taxRate?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 300,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  taxReason?: string | null;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -103,6 +130,24 @@ export class ReplaceWorkshopTaskLineItemDto {
   @MaxLineItemHours()
   @Type(() => Number)
   standardAw?: number;
+
+  @ApiPropertyOptional({
+    enum: LaborStandardTimeSource,
+    description:
+      'Where the time of a new LABOR line comes from; kept unchanged on existing lines.',
+  })
+  @IsOptional()
+  @IsEnum(LaborStandardTimeSource)
+  standardTimeSource?: LaborStandardTimeSource;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'With source CHOSEN: the chosen fitment; omit for the general time.',
+  })
+  @IsOptional()
+  @IsUUID()
+  standardTimeFitmentId?: string;
 
   @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()

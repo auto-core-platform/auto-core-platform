@@ -192,7 +192,7 @@ describe('labor AW parity (AUT-1917)', () => {
     expect(catalogData.quantity.toString()).toBe(hours);
     const hourlyRate = Number(catalogData.unit_price);
     expect(internal.hourlyRate).toBe(hourlyRate);
-    expect(internal.standardHours * internal.hourlyRate).toBeCloseTo(
+    expect(Number(internal.standardHours) * internal.hourlyRate).toBeCloseTo(
       Number(catalogData.quantity) * hourlyRate,
       6,
     );
@@ -287,7 +287,7 @@ describe('labor AW parity (AUT-1917)', () => {
     const line = plan?.lines[0];
     expect(Number(line?.quantity)).toBe(internal.standardHours);
     expect(line?.netCents).toBe(
-      Math.round(internal.standardHours * internal.hourlyRate * 100),
+      Math.round(Number(internal.standardHours) * internal.hourlyRate * 100),
     );
   };
 

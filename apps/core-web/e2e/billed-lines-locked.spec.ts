@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { WorkshopPOM } from './pom/WorkshopPOM'
 import { completedOrderWithLoaner, flowErrors, json } from './utils/stale-draft-world'

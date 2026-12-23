@@ -87,9 +87,11 @@ export function planStorageFee(params: {
   }
   const period = storageFeePeriod(settings, asOf);
   if (billedPeriod === period) {
-    throw new ConflictException(
-      'The storage fee of this tyre set is already billed for this season.',
-    );
+    throw new ConflictException({
+      code: 'TYRE_FEE_ALREADY_BILLED',
+      message:
+        'The storage fee of this tyre set is already billed for this season.',
+    });
   }
   return {
     orderId,
@@ -135,6 +137,16 @@ export async function applyStorageFee(
       },
       select: { id: true },
     }));
+  // The fee is a line change: an editor still holding the old version must get the conflict, not drop the line.
+  await tx.workshopTask.updateMany({
+    where: {
+      id: task.id,
+      tenant_id: tenantId,
+      workshop_order: { site_id: siteId },
+    },
+    data: { line_items_version: { increment: 1 } },
+  });
+  // After the update above, which locks the task row.
   await assertNewLineNotBilled(tx, tenantId, task.id);
   await tx.workshopTaskLineItem.create({
     data: {

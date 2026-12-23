@@ -3,6 +3,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { vehicleStockKeys } from './vehicle-stock'
+import { vehicleStockPhotoKeys } from './vehicle-stock-photo-keys'
 
 export type VehicleListingDto = components['schemas']['VehicleListingDto']
 export type PatchVehicleListingDto = components['schemas']['PatchVehicleListingDto']
@@ -18,6 +19,10 @@ export const vehicleListingKeys = {
   detail: (vehicleId: string) => [...vehicleListingKeys.all, vehicleId] as const,
   validation: (vehicleId: string) =>
     [...vehicleListingKeys.all, vehicleId, 'validation'] as const,
+}
+
+function listedPhotoKey(listing: VehicleListingDto | null | undefined): string {
+  return (listing?.photos ?? []).map((photo) => photo.media_id).join()
 }
 
 async function parseError(response: Response, fallback: string) {
@@ -98,6 +103,12 @@ export function usePatchVehicleListing(vehicleId: string) {
       return response.json() as Promise<VehicleListingDto>
     },
     onSuccess: (data) => {
+      const previous = queryClient.getQueryData<VehicleListingDto>(vehicleListingKeys.detail(vehicleId))
+      // The first listing photo is the cover: a new order changes gallery and stock list.
+      if (listedPhotoKey(previous) !== listedPhotoKey(data)) {
+        void queryClient.invalidateQueries({ queryKey: vehicleStockPhotoKeys.list(vehicleId) })
+        void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+      }
       queryClient.setQueryData(vehicleListingKeys.detail(vehicleId), data)
       void queryClient.invalidateQueries({ queryKey: vehicleListingKeys.validation(vehicleId) })
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.detail(vehicleId) })

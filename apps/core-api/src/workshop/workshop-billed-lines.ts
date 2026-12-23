@@ -9,6 +9,10 @@ import {
   effectiveLineCostBearer,
   splitGoodwillLine,
 } from '../invoices/invoice-split.helpers.js';
+import {
+  billedLineFilter,
+  invoicesOfCurrentRound,
+} from '../invoices/invoice-billing-rounds.helpers.js';
 
 export const WORKSHOP_LINE_ITEM_BILLED_CODE = 'WORKSHOP_LINE_ITEM_BILLED';
 export const INVOICE_ORDER_HAS_UNBILLED_LINES_CODE =
@@ -21,12 +25,15 @@ type BearerLine = {
 
 type TaskBearer = { cost_bearer?: CostBearer | null };
 
-/** What the issued (not draft) invoices of an order already hold. */
+/**
+ * What the issued (not draft) invoices of an order lock. A fully credited invoice locks nothing (AUT-4049).
+ */
 interface BilledState {
+  /** Invoiced in the current billing round: no new line for them until the order is reopened. */
   bearers: Set<CostBearer>;
+  /** Lines on any invoice that still counts: they cannot be changed. */
   lineIds: Set<string>;
-  /** `bearer:lineId`, one per invoice item of an order line. */
-  pairs: Set<string>;
+  isBilled: ReturnType<typeof billedLineFilter>;
 }
 
 function billedLine(): ConflictException {
@@ -50,26 +57,29 @@ async function loadBilledState(
     },
     select: {
       cost_bearer: true,
+      billing_round: true,
+      fully_credited_at: true,
+      workshop_order: { select: { billing_round: true } },
       items: { select: { workshop_task_line_item_id: true } },
     },
   });
   if (invoices.length === 0) return null;
-  const state: BilledState = {
-    bearers: new Set(),
-    lineIds: new Set(),
-    pairs: new Set(),
+  const rounds = {
+    billing_round: invoices[0].workshop_order?.billing_round,
+    invoices,
   };
-  for (const invoice of invoices) {
-    state.bearers.add(invoice.cost_bearer);
-    for (const item of invoice.items) {
-      if (!item.workshop_task_line_item_id) continue;
-      state.lineIds.add(item.workshop_task_line_item_id);
-      state.pairs.add(
-        `${invoice.cost_bearer}:${item.workshop_task_line_item_id}`,
-      );
-    }
-  }
-  return state;
+  return {
+    bearers: new Set(
+      invoicesOfCurrentRound(rounds).map((invoice) => invoice.cost_bearer),
+    ),
+    lineIds: new Set(
+      invoices
+        .filter((invoice) => !invoice.fully_credited_at)
+        .flatMap((invoice) => invoice.items)
+        .flatMap((item) => item.workshop_task_line_item_id ?? []),
+    ),
+    isBilled: billedLineFilter(rounds),
+  };
 }
 
 const orderOfTask = (taskId: string): Prisma.WorkshopOrderWhereInput => ({
@@ -151,6 +161,8 @@ async function loadTaskLines(
           catalog_item_id: true,
           cost_bearer: true,
           customer_share_pct: true,
+          tax_rate: true,
+          tax_reason: true,
           part_execution_status: true,
         },
       },
@@ -174,7 +186,9 @@ async function loadTaskLines(
           Number(line.unit_price),
           line.catalog_item_id,
           Number(line.customer_share_pct ?? 0),
+          line.tax_reason ?? '',
         ].join('|'),
+        taxRate: line.tax_rate == null ? null : Number(line.tax_rate),
         gross:
           line.gross_unit_price == null ? null : Number(line.gross_unit_price),
       },
@@ -195,7 +209,8 @@ function billedLineChanged(
     !is ||
     is.billing !== was.billing ||
     is.bearers.join() !== was.bearers.join() ||
-    (was.gross !== null && is.gross !== was.gross)
+    (was.gross !== null && is.gross !== was.gross) ||
+    (was.taxRate !== null && is.taxRate !== was.taxRate)
   );
 }
 
@@ -286,8 +301,7 @@ export async function assertNoLineMissingOnIssuedInvoices(
           WorkshopPartLineExecutionStatus.CANCELLED &&
         invoicedParts(task, line).some(
           (bearer) =>
-            billed.bearers.has(bearer) &&
-            !billed.pairs.has(`${bearer}:${line.id}`),
+            billed.bearers.has(bearer) && !billed.isBilled(line.id, bearer),
         ),
     ),
   );

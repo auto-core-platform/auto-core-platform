@@ -286,6 +286,25 @@ describe('Lines of an issued invoice are locked (AUT-4050, e2e)', () => {
     );
   });
 
+  it('takes new lines again after Nachberechnen, without unlocking the billed ones', async () => {
+    const { orderId, customerTask, warrantyDraft } =
+      await orderWithIssuedCustomerInvoice();
+    await issue(warrantyDraft).expect(200);
+    await asAdmin(
+      api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
+    ).expect(200);
+    const [billed] = await storedLines(customerTask);
+
+    const added = await replaceLines(orderId, customerTask, [
+      billed,
+      labor('SUPPLEMENT', 20),
+    ]);
+    expect(added.status).toBe(200);
+    expectBilled(
+      await replaceLines(orderId, customerTask, [{ ...billed, unitPrice: 1 }]),
+    );
+  });
+
   it('does not set the order to invoiced while a line is on no invoice, until that line is removed', async () => {
     const { orderId, customerTask, warrantyDraft } =
       await orderWithIssuedCustomerInvoice();

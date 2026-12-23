@@ -9,9 +9,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
+import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
+import { ReverseVehiclePurchaseDto } from './dto/reverse-vehicle-purchase.dto.js';
+import { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 import { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import { ReceiveVehiclePurchaseDto } from './dto/receive-vehicle-purchase.dto.js';
 import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
@@ -20,7 +23,10 @@ import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 @UseGuards(PermissionGuard)
 @Controller('vehicle-purchases')
 export class VehiclePurchaseController {
-  constructor(private readonly purchases: VehiclePurchaseService) {}
+  constructor(
+    private readonly purchases: VehiclePurchaseService,
+    private readonly reversals: VehiclePurchaseReversalService,
+  ) {}
 
   @Post()
   create(@Body() dto: CreateVehiclePurchaseDto) {
@@ -62,6 +68,18 @@ export class VehiclePurchaseController {
     @Body() dto: ReceiveVehiclePurchaseDto = {},
   ) {
     return this.purchases.receive(id, dto.confirm_stock_data_overwrite);
+  }
+
+  @Get(':id/reversal')
+  @ApiOkResponse({ type: VehiclePurchaseReversalStatusDto })
+  getReversalStatus(@Param('id') id: string) {
+    return this.reversals.getStatus(id);
+  }
+
+  @Post(':id/reverse')
+  @ApiOkResponse({ type: VehiclePurchaseReversalStatusDto })
+  reverse(@Param('id') id: string, @Body() dto: ReverseVehiclePurchaseDto) {
+    return this.reversals.reverse(id, dto.reason);
   }
 
   @Post(':id/cancel')

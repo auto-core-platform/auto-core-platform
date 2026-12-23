@@ -10,10 +10,13 @@ import type { Customer } from '@/api/types'
 import { deSales } from '@/test/de-sales'
 import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
+import deCustomers from '../../../../../locales/de/customers.json'
 
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/sales-orders')
+const customerBlock = vi.hoisted(() => ({ level: 'NONE' as 'NONE' | 'ALL' }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'OWNER' } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/inventory')
 vi.mock('@/api/customers')
@@ -54,6 +57,7 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
             first_name: 'Ada',
             last_name: 'Lovelace',
             email: 'ada@example.com',
+            block_level: customerBlock.level,
           })
         }
       >
@@ -75,6 +79,7 @@ describe('SalesOrderCreate autosave', () => {
     })
     vi.clearAllMocks()
     mockNavigate.mockReset()
+    customerBlock.level = 'NONE'
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({
@@ -158,6 +163,119 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.queryByDisplayValue('OIL-1 - Oil Filter')).not.toBeInTheDocument()
     expect(screen.getByTestId('sales-order-line-sku-0')).toHaveTextContent('OIL-1')
     expect(screen.getAllByText('OIL-1')).toHaveLength(1)
+  })
+
+  /** An owner with a fully blocked customer, one line and the override ticked with a reason. */
+  const enterOverriddenOrder = (createMutation: ReturnType<typeof vi.fn>) => {
+    customerBlock.level = 'ALL'
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    vi.useFakeTimers()
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
+      target: { value: 'Kulanz' },
+    })
+    return { quantity: screen.getByDisplayValue('1') }
+  }
+  const discountLabel = deSales.orders.create.discountValueAria.replace('{{index}}', '1')
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
+  const clickDone = async () => {
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
+    await settle()
+  }
+
+  it.each([
+    ['withdraws the override', () => fireEvent.click(screen.getByRole('checkbox'))],
+    ['keeps the override', () => undefined],
+  ])('sends nothing when the owner %s after a "Done" with an invalid line (AUT-3361)', async (_name, then) => {
+    const createMutation = vi.fn()
+    const { quantity } = enterOverriddenOrder(createMutation)
+    fireEvent.change(quantity, { target: { value: '' } })
+
+    await clickDone()
+    then()
+    fireEvent.change(quantity, { target: { value: '2' } })
+    await settle()
+
+    expect(createMutation).not.toHaveBeenCalled()
+  })
+
+  it('keeps the entries and the idempotency key when "Done" with an override fails (AUT-3361)', async () => {
+    const createMutation = vi.fn().mockRejectedValue(new Error('network'))
+    const { quantity } = enterOverriddenOrder(createMutation)
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('Oil Filter')).toBeInTheDocument()
+
+    // Held again: an edit alone sends nothing.
+    fireEvent.change(quantity, { target: { value: '2' } })
+    await settle()
+    expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.retrySave })).not.toBeInTheDocument()
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(2)
+    const [first, second] = createMutation.mock.calls.map(([payload]) => payload)
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  // The API serialises decimals as strings, and the stored row has to compare equal with the form (AUT-3361).
+  it.each([
+    ['the server rate', () => undefined],
+    ['a line discount', () => fireEvent.change(screen.getByLabelText(discountLabel), { target: { value: '5' } })],
+  ])('opens the order after the first "Done" saved it, with %s', async (_name, edit) => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1', tax_rate: '20' }] })
+    enterOverriddenOrder(createMutation)
+    edit()
+
+    await clickDone()
+
+    expect(createMutation).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders/so-1')
+    expect(asMock(salesOrdersApi.useUpdateSalesOrder).mock.results[0]?.value.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the first save fails THEN "Erneut speichern" sends the order again with the same key', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    const createMutation = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1', tax_rate: '20' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    vi.useFakeTimers()
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+    await settle()
+    expect(createMutation).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.retrySave }))
+    await settle()
+
+    expect(createMutation).toHaveBeenCalledTimes(2)
+    const [first, second] = createMutation.mock.calls.map(([payload]) => payload)
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    expect(screen.getByText(deCommon.documentSave.saved)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.retrySave })).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {

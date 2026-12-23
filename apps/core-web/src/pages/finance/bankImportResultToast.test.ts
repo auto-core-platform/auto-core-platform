@@ -12,6 +12,7 @@ const base: BankImportResult = {
   duplicateCount: 0,
   skippedZeroCount: 0,
   rejectedFutureCount: 0,
+  skippedPendingCount: 0,
   deduplicated: false,
 }
 
@@ -91,6 +92,21 @@ const CASES: ReadonlyArray<{
     lng: 'en',
     result: { ...base, importedCount: 0, importedCreditCount: 0, importedDebitCount: 0, rejectedFutureCount: 1 },
     expected: { kind: 'info', message: '1 future-dated entry rejected.' },
+  },
+  {
+    name: 'counts pending entries in the summary line (AUT-2927)',
+    lng: 'de',
+    result: { ...base, importedCount: 1, importedCreditCount: 1, importedDebitCount: 0, skippedPendingCount: 1 },
+    expected: { kind: 'success', message: '1 Zahlungseingang zum Abgleich, 1 Vormerkung nicht übernommen.', showOpen: true },
+  },
+  {
+    name: 'names what is still left out on a re-upload (AUT-2927)',
+    lng: 'en',
+    result: { ...base, importedCount: 0, deduplicated: true, rejectedFutureCount: 1, skippedPendingCount: 2 },
+    expected: {
+      kind: 'info',
+      message: 'This statement was already uploaded. No new transactions. 1 future-dated entry rejected, 2 pending entries not imported.',
+    },
   },
   {
     name: 'reports a re-upload of the same file as info',

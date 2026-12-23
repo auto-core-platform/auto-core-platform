@@ -3,6 +3,7 @@ export interface OpenPickerlOrderRow {
   order_number: string;
   site_id: string | null;
   site?: { name: string } | null;
+  scheduled_start_at?: Date | null;
   pickerl_task_id?: string | null;
   pickerl_task_status?: string | null;
 }
@@ -18,6 +19,7 @@ export function toOpenPickerlOrder(
     site_id: order.site_id,
     site_name: order.site?.name ?? null,
     is_active_site: order.site_id === activeSiteId,
+    scheduled_start_at: order.scheduled_start_at?.toISOString() ?? null,
     ...('pickerl_task_id' in order
       ? {
           pickerl_task_id: order.pickerl_task_id ?? null,
