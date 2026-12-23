@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockNoEmployees } from './utils/mock-employees'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { draftPurchase, fillPurchaseBase, mockPurchaseBase, watchForErrors } from './utils/vehicle-purchase-mocks'
 import { mockVehicleStockReports } from './utils/vehicle-stock-reports-mocks'
@@ -36,7 +37,12 @@ const marginFigures = {
 
 /** A saved draft sale of one stock car; `waiver` answers the margin-waiver call. */
 async function mockDraftSale(page: Page, figures: Record<string, unknown>, waiver?: { status: number; body: unknown }) {
+  await mockScopeContextHandshake(page)
   await mockNoEmployees(page)
+  // The stock detail page lists the prep orders of the car.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    json(route, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0, totalPages: 0 } }),
+  )
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
@@ -209,6 +215,8 @@ for (const [state, margin, standard] of [
   ['empty', totals(0, '0.00', '0.00'), totals(0, '0.00', '0.00')],
 ] as const) {
   test(`WHEN the sales report is opened THEN both tax types are totalled separately (${state})`, async ({ page }, testInfo) => {
+    await mockScopeContextHandshake(page)
+    await mockNoEmployees(page)
     await mockVehicleStockReports(page, {
       marginReport: {
         data: [],
