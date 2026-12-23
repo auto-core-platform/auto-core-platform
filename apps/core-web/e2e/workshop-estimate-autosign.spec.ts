@@ -223,7 +223,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await attach(testInfo, `autosign-tablet-dialog-de-${viewport.width}`, await page.screenshot())
         await dialog.getByRole('button', { name: SIGN.tablet.send }).click()
 
-        expect(state.created).toEqual([{ channel: 'TABLET', clientId: TABLET_ID }])
+        await expect.poll(() => state.created).toEqual([{ channel: 'TABLET', clientId: TABLET_ID }])
         await expect(section.getByTestId('signature-status')).toContainText('Zur Unterschrift gesendet')
 
         await section.getByRole('button', { name: SIGN.actions.refresh }).click()
@@ -292,7 +292,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         const dialog = page.getByRole('dialog', { name: SIGN.link.title })
         await expect(dialog.getByTestId('signing-link-text')).toHaveText(SIGNING_URL)
         await expect(dialog.getByLabel(SIGN.link.qrLabel)).toBeVisible()
-        expect(state.linkPosts).toEqual(['POST'])
+        await expect.poll(() => state.linkPosts).toEqual(['POST'])
         await attach(testInfo, `autosign-signing-link-dialog-de-${viewport.width}`, await page.screenshot())
 
         // The footer button; the corner X of the dialog has the same accessible name.

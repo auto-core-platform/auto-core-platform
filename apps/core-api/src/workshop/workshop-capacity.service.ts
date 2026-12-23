@@ -29,6 +29,7 @@ import {
   buildCapacityMechanics,
   buildCapacityStaffing,
 } from './workshop-capacity.mechanics.js';
+import { withBayOccupancy } from './workshop-capacity.occupancy.js';
 import {
   capacityOrderFilter,
   loadCapacityMechanics,
@@ -95,7 +96,8 @@ export class WorkshopCapacityService {
       siteId,
     );
     const timezone = settings.timezone;
-    const today = formatLocalDate(new Date(), timezone);
+    const now = new Date();
+    const today = formatLocalDate(now, timezone);
     if (
       query.weekStart !== undefined &&
       !isWithinWorkshopDateRange(query.weekStart, today)
@@ -186,7 +188,7 @@ export class WorkshopCapacityService {
       findOccupyingHolds(this.prisma, {
         tenantId,
         siteId,
-        now: new Date(),
+        now,
         overlapping: { from, to },
       }),
     ]);
@@ -216,7 +218,9 @@ export class WorkshopCapacityService {
           customerName: mayReadNames ? hold.customerName : null,
         }),
       ),
-    ].flatMap((order) => toCapacityOrderRows(order, week));
+    ].flatMap((order) =>
+      withBayOccupancy(toCapacityOrderRows(order, week), order, week, now),
+    );
     const { countedRows, openFromThisWeek } = buildOpenFromThisWeek(
       orders,
       week,

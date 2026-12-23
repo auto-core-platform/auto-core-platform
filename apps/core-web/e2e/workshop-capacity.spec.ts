@@ -88,6 +88,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
     bookedHours: booked,
     freeHours: Math.max(0, day.capacityHours - booked),
     isOverbooked: booked > day.capacityHours,
+    overloadHours: Math.max(0, booked - day.capacityHours),
     orders: orders.map((order) => ({
       orderId: order.id,
       orderNumber: order.number,
@@ -1720,6 +1721,74 @@ test.describe('AUT-3826: cars still open from this week', () => {
   })
 })
 
+test.describe('AUT-3824 bay cells count the occupied time', () => {
+  // As the API reports them: standing time, free time and labor beyond the appointment.
+  const CELLS = [
+    { bay: 'Bay 1', labor: 6, bookedHours: 8, freeHours: 1.5, overloadHours: 0, dayIndex: 1, dayCount: 1 },
+    { bay: 'Bay 2', labor: 3.33, bookedHours: 9.5, freeHours: 0, overloadHours: 0, dayIndex: 2, dayCount: 3 },
+    { bay: 'Bay 3', labor: 3.5, bookedHours: 2, freeHours: 7.5, overloadHours: 1.5, dayIndex: 1, dayCount: 1 },
+  ]
+
+  async function openOccupancyWeek(page: Page) {
+    const source: DemoOrders = Object.fromEntries(
+      CELLS.map((entry, index) => [
+        entry.bay,
+        {
+          '2026-10-12': [
+            { id: `occ-${index}`, number: `WO-OCC-${index + 1}`, status: 'SCHEDULED', plate: `W ${index + 1} OCC`, hours: entry.labor, start: '2026-10-12T06:00:00.000Z', dayIndex: entry.dayIndex, dayCount: entry.dayCount },
+          ],
+        },
+      ]),
+    )
+    await setupShellRoutes(page)
+    await setupCapacityRoutes(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+      const week = buildWeek('2026-10-12', false, '2026-10-12', source)
+      CELLS.forEach(({ bookedHours, freeHours, overloadHours }, index) => {
+        Object.assign(week.bays[index].days[0], { bookedHours, freeHours, overloadHours, isOverbooked: overloadHours > 0 })
+      })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+  }
+
+  const free = (hours: string) => C.cell.free.replace('{{hours}}', hours)
+
+  test('WHEN appointments occupy bays THEN cells and the same-day hint show only really free time', async ({ page }, testInfo) => {
+    const errors = collectAllFlowErrors(page)
+    await openOccupancyWeek(page)
+    const mondayOf = (bay: string) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: bay }) }).getByRole('cell').first()
+
+    await expect(mondayOf('Bay 1')).toContainText(free('1,5 h'))
+    await testInfo.attach('capacity-occupied-appointment-de-1280', { body: await mondayOf('Bay 1').screenshot(), contentType: 'image/png' })
+
+    await expect(mondayOf('Bay 2')).toContainText(C.cell.fullyBooked)
+    await expect(mondayOf('Bay 2').getByRole('link', { name: /im Planer planen/ })).toHaveCount(0)
+    await testInfo.attach('capacity-multiday-middle-day-de-1280', { body: await mondayOf('Bay 2').screenshot(), contentType: 'image/png' })
+
+    await expect(mondayOf('Bay 3')).toContainText(C.cell.overbooked.replace('{{hours}}', '1,5 h'))
+    await expect(mondayOf('Bay 3')).toContainText(free('7,5 h'))
+    await expect(page.getByTestId('capacity-space-hint')).toHaveText(C.cell.spaceHint.replace('{{bays}}', 'Bay 1 (1,5 h)'))
+    await testInfo.attach('capacity-overload-space-hint-de-1280', { body: await mondayOf('Bay 3').screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a bay is occupied all day on a phone THEN the day view offers no planning there', async ({ page }, testInfo) => {
+    // Tall phone viewport: the fixed bottom navigation must not cover a bay in the screenshot.
+    await page.setViewportSize({ width: 375, height: 1700 })
+    await openOccupancyWeek(page)
+    const dayView = page.getByTestId('capacity-day-view')
+
+    await expect(dayView.getByText(C.cell.fullyBooked, { exact: true })).toBeVisible()
+    await expect(dayView.getByRole('link', { name: /Bay 2, .* im Planer planen/ })).toHaveCount(0)
+    await expect(dayView.getByRole('link', { name: /Bay 1, .* im Planer planen/ })).toBeVisible()
+    await testInfo.attach('capacity-occupancy-day-view-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('AUT-3827: finished orders stay booked', () => {
   /** The demo week with every order of Monday (past) and of Wednesday's Bay 2 (today) finished. */
   const withFinished = (todayStatus: 'IN_PROGRESS' | 'COMPLETED'): DemoOrders => ({
@@ -1746,7 +1815,7 @@ test.describe('AUT-3827: finished orders stay booked', () => {
       const chip = page.locator('[data-finished="true"]').filter({ hasText: 'WO-DEMO-101' })
       await expect(chip.getByText(C.chip.done, { exact: true })).toBeVisible()
       await expect(chip).toContainText('2,5 h')
-      await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', '6,5 h'), { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(C.cell.dayOccupied.replace('{{hours}}', '6,5 h'), { exact: true }).first()).toBeVisible()
 
       await testInfo.attach(`capacity-finished-past-day-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),

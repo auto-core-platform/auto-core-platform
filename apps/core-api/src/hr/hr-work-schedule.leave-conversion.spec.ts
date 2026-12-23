@@ -117,6 +117,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest
           .fn()
           .mockImplementation(
@@ -365,6 +366,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('refuses creating a version before a planned successor with other weekly minutes', async () => {
     const { prisma, service } = build({
       employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
       },
     });
@@ -382,7 +384,10 @@ describe('HrWorkScheduleLeaveConversion', () => {
 
   it('writes nothing without a previous version', async () => {
     const first = build({
-      employeeWorkSchedule: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     });
     await first.service.applyOnCreate(
       first.prisma as never,
@@ -401,6 +406,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
   function buildAfter(earlier: ReturnType<typeof week>[]) {
     return build({
       employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest
           .fn()
           .mockImplementation(
@@ -501,6 +507,7 @@ describe('HrWorkScheduleLeaveConversion', () => {
   it('previews the refusal of a planned successor with other weekly minutes', async () => {
     const { service } = build({
       employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([{ days: FULL }]),
       },
     });

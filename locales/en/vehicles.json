@@ -703,6 +703,7 @@
     "resubmission": "Resubmit {{date}}",
     "workOrder": "Order {{number}}",
     "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "appointmentMissing": "Appointment missing",
     "filterLabel": "Status",
     "filterAria": "Filter by status",
     "columns": {
@@ -711,7 +712,8 @@
     "stand": {
       "OPEN": "Open",
       "IN_PROGRESS": "In progress",
-      "DONE": "Done"
+      "DONE": "Done",
+      "BOOKED": "Appointment booked"
     },
     "filter": {
       "ACTIVE": "Open and in progress",

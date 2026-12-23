@@ -23,10 +23,12 @@ import {
   formatLocalDate,
   isoMondayOnOrBefore,
   parseHhMm,
-  parseLocalDate,
-  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
-import { breakWindow } from './workshop-planner.window.js';
+import {
+  occupiedHours,
+  openSegments,
+  type TimeWindow,
+} from './workshop-planner.window.js';
 
 export const CAPACITY_DAY_COUNT = 7;
 
@@ -60,6 +62,10 @@ export type CapacityOrderRow = {
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
+  /** When the order stands on its bay that day (see `withBayOccupancy`). */
+  occupiedWindows?: TimeWindow[];
+  /** Labor hours of that day beyond the standing time. */
+  excessLaborHours?: Prisma.Decimal;
   /** Tasks with their LABOR positions, to split the row per mechanic (`splitRowsByMechanic`). */
   tasks?: CapacitySourceOrder['tasks'];
 };
@@ -280,7 +286,7 @@ export function buildCapacityBays(input: {
     sortOrder: bay.sortOrder,
     isActive: bay.isActive,
     days: input.days.map(({ date }) => {
-      const cell = buildCapacityCell({
+      const cell = buildBayCell({
         date,
         // A deactivated bay has no bookable capacity: it only keeps its orders visible.
         capacity: bay.isActive ? (capacityByDate.get(date) ?? ZERO) : ZERO,
@@ -288,7 +294,9 @@ export function buildCapacityBays(input: {
           compareOrders,
         ),
       });
-      return bay.isActive ? cell : { ...cell, isOverbooked: false };
+      return bay.isActive
+        ? cell
+        : { ...cell, isOverbooked: false, overloadHours: 0 };
     }),
   }));
 }
@@ -319,6 +327,7 @@ export function buildUnassignedCells(input: {
         .sort(compareOrders),
     }),
     isOverbooked: false,
+    overloadHours: 0,
   }));
 }
 
@@ -326,19 +335,53 @@ export function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
   return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
 }
 
-export function buildCapacityCell(input: {
+type CapacityCellInput = {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
-}): WorkshopCapacityCellDto {
+};
+
+/** A cell counted in labor hours (mechanics and the unassigned rows). */
+export function buildCapacityCell(
+  input: CapacityCellInput,
+): WorkshopCapacityCellDto {
   const booked = sumHours(input.orders);
+  return cellFigures(input, booked, booked.minus(input.capacity));
+}
+
+/**
+ * A bay cell counts standing time, not labor hours (AUT-3824). It is overloaded
+ * when the labor hours do not fit the appointment time or the opening hours.
+ */
+function buildBayCell(input: CapacityCellInput): WorkshopCapacityCellDto {
+  const occupied = occupiedHours(
+    input.orders.flatMap((order) => order.occupiedWindows ?? []),
+  );
+  const excess = input.orders.reduce(
+    (sum, order) => sum.plus(order.excessLaborHours ?? ZERO),
+    ZERO,
+  );
+  const overload = Prisma.Decimal.max(
+    excess,
+    sumHours(input.orders).minus(input.capacity),
+  );
+  return cellFigures(input, occupied, overload);
+}
+
+function cellFigures(
+  input: CapacityCellInput,
+  booked: Prisma.Decimal,
+  overload: Prisma.Decimal,
+): WorkshopCapacityCellDto {
   const remaining = input.capacity.minus(booked);
+  const overloadHours = Math.max(0, roundHours(overload));
   return {
     date: input.date,
     capacityHours: roundHours(input.capacity),
     bookedHours: roundHours(booked),
     freeHours: roundHours(remaining.isNegative() ? ZERO : remaining),
-    isOverbooked: booked.greaterThan(input.capacity),
+    isOverbooked: overloadHours > 0,
+    overloadHours,
     orders: input.orders.map(toOrderDto),
   };
 }
@@ -645,9 +688,9 @@ function taskTitlesOf(tasks: { title?: string }[]): string[] {
 }
 
 /** Local dates from start to end (inclusive); a single day without a later end. */
-function occupiedDates(
+export function occupiedDates(
   startDate: string,
-  order: CapacitySourceOrder,
+  order: Pick<CapacitySourceOrder, 'scheduled_start_at' | 'scheduled_end_at'>,
   week: CapacityWindow,
 ): string[] {
   const start = order.scheduled_start_at;
@@ -729,52 +772,13 @@ function clippedWindowHours(
   end: Date,
   week: CapacityWindow,
 ): Prisma.Decimal {
-  const hours = week.hoursFor(date);
-  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
-    return ZERO;
-  }
-  const { year, month, day } = parseLocalDate(date);
-  const open = parseHhMm(hours.openTime);
-  const close = parseHhMm(hours.closeTime);
-  const openAt = zonedWallClockToUtc(
-    week.timezone,
-    year,
-    month,
-    day,
-    open.hour,
-    open.minute,
-  ).getTime();
-  const closeAt = zonedWallClockToUtc(
-    week.timezone,
-    year,
-    month,
-    day,
-    close.hour,
-    close.minute,
-  ).getTime();
-  const overlap =
-    Math.min(end.getTime(), closeAt) - Math.max(start.getTime(), openAt);
-  const pause = breakOverlapMs(hours, date, start, end, week.timezone);
-  return new Prisma.Decimal(Math.max(0, overlap - pause)).div(3_600_000);
-}
-
-/** Milliseconds of [start, end) that fall into the day's break. */
-function breakOverlapMs(
-  hours: EffectiveHours,
-  date: string,
-  start: Date,
-  end: Date,
-  timeZone: string,
-): number {
-  const pause = breakWindow(timeZone, date, hours);
-  if (!pause) {
-    return 0;
-  }
-  return Math.max(
+  const span = { start, end };
+  const segments = openSegments(week.timezone, date, week.hoursFor(date), span);
+  const covered = segments.reduce(
+    (sum, part) => sum + part.end.getTime() - part.start.getTime(),
     0,
-    Math.min(end.getTime(), pause.end.getTime()) -
-      Math.max(start.getTime(), pause.start.getTime()),
   );
+  return new Prisma.Decimal(covered).div(3_600_000);
 }
 
 /**

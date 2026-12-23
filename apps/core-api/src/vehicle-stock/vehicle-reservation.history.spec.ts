@@ -1,9 +1,10 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, VehicleSaleStatus } from '@prisma/client';
 import {
   mapReservationHistory,
   reservationAuditParams,
   reservationHistoryCustomerIds,
   reservationSnapshot,
+  saleReservationDeposit,
 } from './vehicle-reservation.js';
 
 const NOTE = 'Kunde zahlt bar, Finanzierung läuft';
@@ -82,5 +83,40 @@ describe('reservation journal without personal data (AUT-2667)', () => {
     expect(entry.previous_customer_name).toBeNull();
     expect(entry.note).toBeNull();
     expect(JSON.stringify(entry)).not.toMatch(/Alt Name|Neu Name|Finanzierung/);
+  });
+});
+
+describe('reservation deposit (AUT-3575)', () => {
+  const sale = {
+    status: VehicleSaleStatus.DRAFT as VehicleSaleStatus,
+    customer_id: 'cust-1',
+    reservation_deposit_snapshot: null as Prisma.Decimal | null,
+    vehicle: {
+      reserved_for_customer_id: 'cust-1' as string | null,
+      reservation_deposit: new Prisma.Decimal(1000) as Prisma.Decimal | null,
+    },
+  };
+
+  it('reads the vehicle reservation of the buyer for a draft', () => {
+    expect(saleReservationDeposit(sale)?.toFixed(2)).toBe('1000.00');
+    expect(
+      saleReservationDeposit({ ...sale, customer_id: 'cust-2' }),
+    ).toBeNull();
+    expect(
+      saleReservationDeposit({
+        ...sale,
+        vehicle: { ...sale.vehicle, reservation_deposit: null },
+      }),
+    ).toBeNull();
+  });
+
+  it('reads the frozen amount once the sale left DRAFT', () => {
+    const invoiced = {
+      ...sale,
+      status: VehicleSaleStatus.INVOICED,
+      reservation_deposit_snapshot: new Prisma.Decimal(800),
+      vehicle: { reserved_for_customer_id: null, reservation_deposit: null },
+    };
+    expect(saleReservationDeposit(invoiced)?.toFixed(2)).toBe('800.00');
   });
 });

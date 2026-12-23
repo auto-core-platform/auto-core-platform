@@ -168,6 +168,9 @@ describe('WorkshopOrderDetails line-item persistence', () => {
     ;(invoicesApi.useDiscardDraftInvoice as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
       createMutationMock(),
     )
+    ;(invoicesApi.useStartSupplementaryBilling as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      createMutationMock(),
+    )
     ;(invoicesApi.useUpdateInvoiceDiscount as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
       createMutationMock(),
     )

@@ -49,6 +49,7 @@ type CapacityWeek = {
       bookedHours: number;
       freeHours: number;
       isOverbooked: boolean;
+      overloadHours: number;
       absence: 'LEAVE' | null;
       orders: Array<{ orderNumber: string }>;
     }>;
@@ -81,6 +82,7 @@ type CapacityWeek = {
       bookedHours: number;
       freeHours: number;
       isOverbooked: boolean;
+      overloadHours: number;
       orders: Array<{
         orderNumber: string;
         plate: string | null;
@@ -180,7 +182,7 @@ describe('Workshop capacity week (e2e)', () => {
       orderNumber: 'WO-CAP-2',
       bayId: bayOneId,
       status: WorkshopOrderStatus.INTAKE,
-      scheduledStartAt: '2026-10-12T08:00:00.000Z',
+      scheduledStartAt: '2026-10-12T09:00:00.000Z',
       laborHours: ['1', '3'],
     });
     await createOrder({
@@ -201,7 +203,8 @@ describe('Workshop capacity week (e2e)', () => {
       orderNumber: 'WO-CAP-5',
       bayId: bayOneId,
       status: WorkshopOrderStatus.COMPLETED,
-      scheduledStartAt: '2026-10-12T10:00:00.000Z',
+      // 15:00 local, after WO-CAP-2 has left the bay.
+      scheduledStartAt: '2026-10-12T13:00:00.000Z',
       laborHours: ['1'],
     });
     await createOrder({
@@ -448,10 +451,15 @@ describe('Workshop capacity week (e2e)', () => {
     status: WorkshopOrderStatus;
     scheduledStartAt: string | null;
     laborHours: string[];
+    /** Appointment length; defaults to the labor hours. */
+    appointmentHours?: number;
   }) {
     const start = input.scheduledStartAt
       ? new Date(input.scheduledStartAt)
       : null;
+    const appointmentHours =
+      input.appointmentHours ??
+      input.laborHours.reduce((sum, hours) => sum + Number(hours), 0);
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -464,7 +472,7 @@ describe('Workshop capacity week (e2e)', () => {
         fuel_level: 50,
         scheduled_start_at: start,
         scheduled_end_at: start
-          ? new Date(start.getTime() + 60 * 60 * 1000)
+          ? new Date(start.getTime() + appointmentHours * 60 * 60 * 1000)
           : null,
         tasks: {
           create: [
@@ -592,12 +600,37 @@ describe('Workshop capacity week (e2e)', () => {
   it('flags a cell as overbooked when planned hours exceed the open window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
+    // 08:00-18:00 local with 10 h labor: 9 h inside the opening hours.
     expect(cell(week, 'Bay 2', '2026-10-13')).toMatchObject({
       capacityHours: 9.5,
-      bookedHours: 10,
-      freeHours: 0,
+      bookedHours: 9,
+      freeHours: 0.5,
       isOverbooked: true,
+      overloadHours: 1,
     });
+  });
+
+  it('AUT-3824: counts how long the bay is occupied, not the labor hours', async () => {
+    const appointment = await createOrder({
+      orderNumber: 'WO-CAP-3824',
+      bayId: bayOneId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      // 08:00-16:00 local on Thursday of the week.
+      scheduledStartAt: '2026-10-15T06:00:00.000Z',
+      laborHours: ['6'],
+      appointmentHours: 8,
+    });
+    try {
+      const week = await getWeek(`?weekStart=${WEEK_START}`);
+
+      expect(cell(week, 'Bay 1', '2026-10-15')).toMatchObject({
+        bookedHours: 8,
+        freeHours: 1.5,
+        isOverbooked: false,
+      });
+    } finally {
+      await prisma.workshopOrder.delete({ where: { id: appointment.id } });
+    }
   });
 
   it('uses the shortened Saturday window', async () => {
@@ -1016,7 +1049,10 @@ describe('Workshop capacity week (e2e)', () => {
         carriedOverFrom: '2026-10-09',
       });
       // WO-CAP-3 (10 h, planned Tuesday) is carried over as well.
-      expect(todayCell.bookedHours).toBe(12.5);
+      // Both overdue orders stand on the bay all day; their 12.5 h do not fit.
+      expect(todayCell.bookedHours).toBe(9.5);
+      expect(todayCell.freeHours).toBe(0);
+      expect(todayCell.overloadHours).toBe(3);
       expect(todayCell.isOverbooked).toBe(true);
       expect(serialized).not.toContain('WO-CAP-SITE2');
       expect(serialized).not.toContain('WO-CAP-TENANT2');
