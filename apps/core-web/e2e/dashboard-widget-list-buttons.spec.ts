@@ -121,12 +121,14 @@ const LISTS: ListCase[] = [
   },
 ]
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+const attach = async (page: Page, testInfo: TestInfo, name: string) => {
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+}
 
 /** Only the widget grid: the other dashboard cards are not the evidence. */
-const attachWidgets = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.locator('.dashboard-widgets-grid').screenshot(), contentType: 'image/png' })
+const attachWidgets = async (page: Page, testInfo: TestInfo, name: string) => {
+  await testInfo.attach(name, { body: await page.locator('.dashboard-widgets-grid').screenshot(), contentType: 'image/png' })
+}
 
 const rows = (page: Page) => page.locator('[data-table-row="true"]:visible')
 
