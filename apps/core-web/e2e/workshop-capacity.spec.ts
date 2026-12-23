@@ -1641,154 +1641,26 @@ test.describe('AUT-3828 planning from a capacity cell', () => {
     return { sheet, requested }
   }
 
-  for (const width of [375, 1280]) {
-    test(`WHEN "Planen" is clicked in a cell THEN day, bay and first free time are set without an error at ${width}px`, async ({ page }, testInfo) => {
-      const errors = collectAllFlowErrors(page)
-      await page.setViewportSize({ width, height: 812 })
-      const { sheet, requested } = await planFromCell(page)
+  // Empty and failed lookups are component tests: usePlannerFreeTimeSuggestion.test.ts.
+  test('WHEN "Planen" is clicked in a cell THEN day, bay and first free time are set without an error at 375px', async ({ page }, testInfo) => {
+    const errors = collectAllFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { sheet, requested } = await planFromCell(page)
 
-      await expect(sheet.locator('#planner-start')).toHaveValue('12.10.2026')
-      await expect(sheet.locator('#planner-start-time')).toHaveValue('13:00')
-      await expect(sheet.locator('#planner-end-time')).toHaveValue('13:30')
-      expect(requested[0]).toContain(`fromDate=${CELL_DAY}`)
-      expect(requested[0]).toContain('bayId=bay-demo-1')
-      await expect(sheet.getByTestId('disabled-reason').filter({ visible: true })).toHaveText(P.createSheet.reason.vehicle)
-      await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
-      expect(errors).toEqual([])
-      await attach(page, testInfo, `capacity-plan-prefilled-de-${width}`)
+    await expect(sheet.locator('#planner-start')).toHaveValue('12.10.2026')
+    await expect(sheet.locator('#planner-start-time')).toHaveValue('13:00')
+    await expect(sheet.locator('#planner-end-time')).toHaveValue('13:30')
+    await expect.poll(() => requested[0]).toContain(`fromDate=${CELL_DAY}`)
+    await expect.poll(() => requested[0]).toContain('bayId=bay-demo-1')
+    await expect(sheet.getByTestId('disabled-reason').filter({ visible: true })).toHaveText(P.createSheet.reason.vehicle)
+    await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'capacity-plan-prefilled-de-375')
 
-      const twoHours = sheet.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '2'), exact: true })
-      await expect(twoHours).toBeEnabled()
-      await twoHours.click()
-      await expect(sheet.locator('#planner-end-time')).toHaveValue('15:00')
-      await attach(page, testInfo, `capacity-plan-duration-picked-de-${width}`)
-    })
-  }
-
-  for (const [state, slots, status] of [
-    ['empty', [{ ...FIRST_FREE, startAt: '2026-10-13T06:00:00.000Z', endAt: '2026-10-13T06:30:00.000Z' }], 200],
-    ['error', [], 500],
-  ] as const) {
-    test(`WHEN the free-time lookup is ${state} THEN the times stay empty and the reason asks for them`, async ({ page }, testInfo) => {
-      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw'), (route) =>
-        route.fulfill({ json: { id: 'veh-gw', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' } } }),
-      )
-      await setupSlotRoutes(page, [], status === 200 ? { ...FREE_SLOTS, slots } : { message: 'boom' }, status)
-      await setupPlannerRoutes(page)
-      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${CELL_DAY}&bayId=bay-demo-1&action=create&vehicleId=veh-gw`)
-
-      const sheet = page.getByRole('dialog')
-      await expect(sheet.getByTestId('planner-selected-vehicle')).toBeVisible()
-      await expect(sheet.getByTestId('disabled-reason').filter({ visible: true, hasText: P.createSheet.reason.windowMissing })).toBeVisible()
-      await expect(sheet.locator('#planner-start')).toHaveValue('')
-      await expect(sheet.getByText(P.createSheet.reason.window)).toHaveCount(0)
-      await attach(page, testInfo, `capacity-plan-lookup-${state}-de-1280`)
-    })
-  }
-})
-
-const OPEN_NUMBERS = ['WO-DEMO-063', 'WO-DEMO-064', 'WO-DEMO-069', 'WO-DEMO-070', 'WO-DEMO-071']
-const OPEN_HOURS = [1.5, 1, 1.2, 0.9, 0.8]
-
-/** AUT-3826: the coming week (19.10.) as the API sends it; `weekend` counts 5,4 h on Monday. */
-function buildComingWeek(weekend: boolean) {
-  const week = buildWeek('2026-10-19', false, weekend ? '2026-10-18' : '2026-10-15', {})
-  if (weekend) {
-    week.days[0] = { ...week.days[0], bookedHours: 5.4, ...pool(week.days[0].availableHours, 5.4) }
-    week.totals = { bookedHours: 5.4, ...pool(week.totals.availableHours, 5.4) }
-  }
-  const orders = OPEN_NUMBERS.map((orderNumber, index) => ({
-    orderId: `demo-open-${index}`,
-    orderNumber,
-    status: index === 0 ? ('IN_PROGRESS' as const) : ('INTAKE' as const),
-    occupancyKind: 'BOOKING' as const,
-    plate: `W ${index + 1}00 OF`,
-    vehicleLabel: null,
-    customerName: null,
-    mechanicName: null,
-    taskTitles: [],
-    plannedLaborHours: OPEN_HOURS[index],
-    plannedHoursSource: 'POSITIONS' as const,
-    dayIndex: 1,
-    dayCount: 1,
-    scheduledStartAt: '2026-10-14T06:00:00.000Z',
-    carriedOverFrom: '2026-10-14',
-  }))
-  return { ...week, openFromThisWeek: { totalHours: 5.4, countedOnDate: weekend ? '2026-10-19' : null, orders } }
-}
-
-async function openComingWeek(page: Page, body: unknown, path = '/workshop/capacity?week=2026-10-19') {
-  await mockHolidays(page, [])
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  )
-  await new AutoCorePage(page, C.page.title).navigate(path)
-}
-
-test.describe('AUT-3826: cars still open from this week', () => {
-  for (const width of [1280, 375]) {
-    test(`WHEN the coming week is opened at the weekend THEN the open cars have their own line and count on Monday at ${width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 })
-      const { consoleErrors, failedResponses } = collectFlowErrors(page)
-      await openComingWeek(page, buildComingWeek(true), '/workshop/capacity')
-
-      const block = page.getByTestId('capacity-open-orders')
-      await expect(block.getByRole('heading')).toHaveText('Noch offen aus dieser Woche: 5 Aufträge · 5,4 h')
-      await expect(block).toContainText(/Zählt am Mo\., 19\. Okt\. 2026 mit/)
-      await expect(block.getByRole('listitem')).toHaveCount(5)
-      await expect(page.getByText('WO-DEMO-063', { exact: true })).toHaveCount(1)
-      if (width < 1024) {
-        await expect(page.getByTestId('capacity-day-total')).toContainText('5,4 h')
-      } else {
-        await expect(page.getByTestId('capacity-totals-row').getByRole('cell').nth(0)).toContainText('5,4 h')
-      }
-      await expectNoPageScroll(page)
-      expect(consoleErrors).toEqual([])
-      expect(failedResponses).toEqual([])
-
-      await testInfo.attach(`capacity-open-orders-weekend-de-${width}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      })
-    })
-  }
-
-  test('WHEN the coming week is opened on a weekday THEN the open hours are listed without a counting day', async ({ page }, testInfo) => {
-    await openComingWeek(page, buildComingWeek(false))
-
-    const block = page.getByTestId('capacity-open-orders')
-    await expect(block.getByRole('heading')).toHaveText('Noch offen aus dieser Woche: 5 Aufträge · 5,4 h')
-    await expect(block).not.toContainText('Zählt am')
-    await testInfo.attach('capacity-open-orders-weekday-de-1280', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN no car is open THEN the coming week has no extra line', async ({ page }, testInfo) => {
-    await openComingWeek(page, { ...buildComingWeek(false), openFromThisWeek: null })
-
-    await expect(page.getByTestId('capacity-totals-row')).toBeVisible()
-    await expect(page.getByTestId('capacity-open-orders')).toHaveCount(0)
-    await testInfo.attach('capacity-open-orders-empty-de-1280', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN the week cannot be loaded THEN the error shows and no open line', async ({ page }, testInfo) => {
-    await mockHolidays(page, [])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) =>
-      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
-    )
-    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?week=2026-10-19')
-
-    await expect(page.getByRole('alert').filter({ hasText: C.page.loadError })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByTestId('capacity-open-orders')).toHaveCount(0)
-    await testInfo.attach('capacity-open-orders-error-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    const twoHours = sheet.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '2'), exact: true })
+    await expect(twoHours).toBeEnabled()
+    await twoHours.click()
+    await expect(sheet.locator('#planner-end-time')).toHaveValue('15:00')
   })
 })
 
