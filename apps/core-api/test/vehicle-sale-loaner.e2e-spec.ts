@@ -80,6 +80,20 @@ describe('Vehicle sale of a loaner car (e2e)', () => {
         .expect(200)
     ).body.data.map((row: { vehicle: { id: string } }) => row.vehicle.id);
 
+  async function expectNotLendable(loanerId: string) {
+    await expect(fleetIds()).resolves.not.toContain(loanerId);
+    await expect(availableIds()).resolves.not.toContain(loanerId);
+    const booked = await post('/api/workshop/loaner-bookings')
+      .send({
+        loanerVehicleId: loanerId,
+        customerId: suite.sellerCustomerId,
+        plannedFrom: inHours(96),
+        plannedTo: inHours(120),
+      })
+      .expect(400);
+    expect(booked.body.code).toBe('LOANER_FLEET_NOT_BOOKABLE');
+  }
+
   it('refuses the invoice while the car is out, naming customer and return date', async () => {
     const { vehicleId, loanerId } = await fleetCar('LOANOUT');
     const bookingId = await reserve(loanerId, 0);
@@ -117,17 +131,7 @@ describe('Vehicle sale of a loaner car (e2e)', () => {
     const saleId = await draftSale(vehicleId);
     await post(`/api/vehicle-sales/${saleId}/finalize`).expect(201);
 
-    await expect(fleetIds()).resolves.not.toContain(loanerId);
-    await expect(availableIds()).resolves.not.toContain(loanerId);
-    const booked = await post('/api/workshop/loaner-bookings')
-      .send({
-        loanerVehicleId: loanerId,
-        customerId: suite.sellerCustomerId,
-        plannedFrom: inHours(96),
-        plannedTo: inHours(120),
-      })
-      .expect(400);
-    expect(booked.body.code).toBe('LOANER_FLEET_NOT_BOOKABLE');
+    await expectNotLendable(loanerId);
     const handedOver = await handOver(bookingId).expect(400);
     expect(handedOver.body.code).toBe('LOANER_FLEET_NOT_BOOKABLE');
   });
@@ -140,16 +144,6 @@ describe('Vehicle sale of a loaner car (e2e)', () => {
       .send({ customer_id: suite.buyerId })
       .expect(200);
 
-    await expect(fleetIds()).resolves.not.toContain(loanerId);
-    await expect(availableIds()).resolves.not.toContain(loanerId);
-    const booked = await post('/api/workshop/loaner-bookings')
-      .send({
-        loanerVehicleId: loanerId,
-        customerId: suite.sellerCustomerId,
-        plannedFrom: inHours(96),
-        plannedTo: inHours(120),
-      })
-      .expect(400);
-    expect(booked.body.code).toBe('LOANER_FLEET_NOT_BOOKABLE');
+    await expectNotLendable(loanerId);
   });
 });
