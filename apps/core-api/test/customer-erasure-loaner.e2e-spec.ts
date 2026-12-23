@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { setLoanerNowForTests } from '../src/loaner-vehicles/loaner-clock.js';
-import { purgeExpiredLoanerDriverRecords } from '../src/loaner-vehicles/loaner-driver-record-purge.js';
+import { CustomerConsentRetentionService } from '../src/customer-consent/customer-consent-retention.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
@@ -44,10 +44,15 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
     http()
       .get('/api/workshop/loaner-driver-records')
       .set('Authorization', auth);
-  const purge = (when: Date) =>
-    runWithTenantContext(tenantId, () =>
-      purgeExpiredLoanerDriverRecords(prisma, tenantId, when),
+  /** Runs the daily retention job for the tenant and returns how many records it anonymised. */
+  const purge = async (when: Date) => {
+    await runWithTenantContext(tenantId, () =>
+      app.get(CustomerConsentRetentionService).purgeForTenant(tenantId, when),
     );
+    return prisma.loanerDriverRecord.count({
+      where: { tenant_id: tenantId, anonymised_at: when },
+    });
+  };
   const monthsLater = (months: number) => {
     const date = new Date(now);
     date.setUTCMonth(date.getUTCMonth() + months);
@@ -221,6 +226,34 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
       }),
     ]);
     expect(JSON.stringify(listed.body)).not.toContain('1234567');
+  });
+
+  it('hides the loan texts of audit rows written before the field policy', async () => {
+    const booking = await createBooking('RETURNED', -3);
+    const oldRow = { id: booking.id, status: 'RETURNED', notes: SECRET };
+    await prisma.auditLog.create({
+      data: {
+        tenant_id: tenantId,
+        entity_type: 'LoanerBooking',
+        entity_id: booking.id,
+        action: 'UPDATE',
+        actor_type: 'USER',
+        before: { ...oldRow, damage_notes_out: SECRET },
+        after: { ...oldRow, damage_notes_in: SECRET },
+        diff: { notes: { before: SECRET, after: null } },
+      },
+    });
+
+    await erase().expect(201);
+
+    const response = await http()
+      .get('/api/audit-logs')
+      .query({ entityType: 'LoanerBooking', entityId: booking.id })
+      .set('Authorization', admin)
+      .expect(200);
+    expect(response.body.data.length).toBeGreaterThan(0);
+    expect(JSON.stringify(response.body)).not.toContain('12345678');
+    expect(JSON.stringify(response.body)).toContain('RETURNED');
   });
 
   it('shows the retained data only to the service lead of the same tenant', async () => {
