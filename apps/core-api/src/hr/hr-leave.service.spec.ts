@@ -849,6 +849,72 @@ describe('HrLeaveService', () => {
       expect(result.bookable).toBe(true);
     });
 
+    describe('first six months over New Year', () => {
+      const bookedByYear = (minutes: Record<number, number>) =>
+        mockPrisma.leaveRequest.aggregate.mockImplementation(
+          (args: { where: { start_on: { gte: Date } } }) =>
+            Promise.resolve({
+              _sum: {
+                minutes_charged:
+                  minutes[args.where.start_on.gte.getUTCFullYear()] ?? 0,
+              },
+            }),
+        );
+
+      beforeEach(() => {
+        mockPrisma.employee.findFirst.mockResolvedValue({
+          id: 'emp-2',
+          annual_leave_minutes: 12000,
+          hired_on: new Date('2026-09-01T00:00:00.000Z'),
+        });
+        mockWorkdayService.countChargeable.mockResolvedValue({
+          minutes: 4800,
+          workdays: 10,
+        });
+      });
+
+      it.each([0, 4000])(
+        'counts the hire year bookings and not its carryover of %d minutes',
+        async (carryover_minutes) => {
+          mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
+            allowance_minutes: 12000,
+            carryover_minutes,
+          });
+          bookedByYear({ 2026: 3840 });
+
+          const result = await service.previewLeave({
+            ...query,
+            startOn: '2027-02-01',
+            endOn: '2027-02-12',
+          });
+
+          // AT: 6 started months by 1 February = 6000 minutes, 3840 + 4800 used
+          expect(result.parts[0].accruedMinutes).toBe(6000);
+          expect(result.bookable).toBe(true);
+        },
+      );
+
+      it('counts the December part of a request into the January part', async () => {
+        bookedByYear({});
+        mockWorkdayService.countChargeable.mockResolvedValue({
+          minutes: 3000,
+          workdays: 6,
+        });
+
+        const result = await service.previewLeave({
+          ...query,
+          startOn: '2026-12-28',
+          endOn: '2027-01-08',
+        });
+
+        // 5 started months by 1 January = 5000 minutes, 3000 + 3000 requested
+        expect(result.parts.map((part) => part.accruedMinutes)).toEqual([
+          null,
+          5000,
+        ]);
+      });
+    });
+
     it('rejects a start before the hire date like the booking', async () => {
       mockPrisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
@@ -1374,7 +1440,13 @@ describe('HrLeaveService', () => {
     });
 
     it.each([
-      ['below the booked minutes', 2000, 5000, -2000, ['LEAVE_BALANCE_NEGATIVE']],
+      [
+        'below the booked minutes',
+        2000,
+        5000,
+        -2000,
+        ['LEAVE_BALANCE_NEGATIVE'],
+      ],
       ['above the booked minutes', 15450, 5000, 11450, []],
       ['exactly the booked minutes', 4000, 5000, 0, []],
     ])(

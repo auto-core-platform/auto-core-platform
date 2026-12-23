@@ -37,6 +37,11 @@ const mockPrisma = {
   employeeWorkSchedule: {
     findMany: jest.fn(),
   },
+  employeeProductivity: {
+    findMany: jest.fn().mockResolvedValue([]),
+    create: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+  },
   attendanceEvent: {
     count: jest.fn(),
     findFirst: jest.fn(),

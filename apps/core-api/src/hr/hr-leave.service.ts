@@ -97,11 +97,11 @@ function entitledBalance(
 /** Hint only: earned leave when the booked total goes beyond it in the first six months, else null. */
 function exceededAccrual(input: {
   annualMinutes: number;
-  entitled: { allowance_minutes: number; carryover_minutes: number };
+  allowanceMinutes: number;
   hiredOn: Date | null;
   startOn: Date;
   country: LeaveCountry;
-  bookedMinutes: number;
+  usage: { bookedMinutes: number; carryoverMinutes: number };
 }): number | null {
   const accrued = accruedLeaveMinutes(
     input.annualMinutes,
@@ -111,9 +111,8 @@ function exceededAccrual(input: {
   );
   if (accrued === null) return null;
   const available =
-    Math.min(accrued, input.entitled.allowance_minutes) +
-    input.entitled.carryover_minutes;
-  return input.bookedMinutes > available ? available : null;
+    Math.min(accrued, input.allowanceMinutes) + input.usage.carryoverMinutes;
+  return input.usage.bookedMinutes > available ? available : null;
 }
 
 type LeaveDb = Prisma.TransactionClient | PrismaService;
@@ -358,11 +357,19 @@ export class HrLeaveService {
         accruedMinutes: exceededAccrual({
           annualMinutes:
             balance?.allowance_minutes ?? target.annual_leave_minutes,
-          entitled,
+          allowanceMinutes: entitled.allowance_minutes,
           hiredOn: target.hired_on,
           startOn: range.startOnDate,
           country,
-          bookedMinutes: alreadyBooked + minutes,
+          usage: await this.usageAgainstAccrual({
+            tenantId,
+            employeeId: target.id,
+            hiredOn: target.hired_on,
+            year: range.year,
+            bookedMinutes: alreadyBooked + minutes,
+            carryoverMinutes: entitled.carryover_minutes,
+            earlierParts: parts,
+          }),
         }),
       });
     }
@@ -1171,6 +1178,39 @@ export class HrLeaveService {
       _sum: { minutes_charged: true },
     });
     return aggregate._sum.minutes_charged ?? 0;
+  }
+
+  /**
+   * What counts against the leave earned since hire. In the year after the hire year that includes the
+   * vacation of the hire year and of earlier parts of this request; its carryover is that same leave.
+   */
+  private async usageAgainstAccrual(input: {
+    tenantId: string;
+    employeeId: string;
+    hiredOn: Date | null;
+    year: number;
+    bookedMinutes: number;
+    carryoverMinutes: number;
+    earlierParts: LeavePreviewPartDto[];
+  }): Promise<{ bookedMinutes: number; carryoverMinutes: number }> {
+    const { hiredOn, year, bookedMinutes, carryoverMinutes } = input;
+    if (!hiredOn || year !== hiredOn.getUTCFullYear() + 1) {
+      return { bookedMinutes, carryoverMinutes };
+    }
+    const hireYearMinutes = await this.sumBookedMinutes(
+      this.prisma,
+      input.tenantId,
+      input.employeeId,
+      year - 1,
+    );
+    const requestedMinutes = input.earlierParts.reduce(
+      (sum, part) => sum + part.minutesCharged,
+      0,
+    );
+    return {
+      bookedMinutes: bookedMinutes + hireYearMinutes + requestedMinutes,
+      carryoverMinutes: 0,
+    };
   }
 
   private async createLeaveBooking(
