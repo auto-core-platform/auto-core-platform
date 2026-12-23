@@ -15,6 +15,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  // AUT-3909: intake values are changed on the order; the field shows both.
+  'WORKSHOP_ORDER_ODOMETER_LOWER',
+  'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
@@ -41,6 +44,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_FEE_ORDER_REQUIRED',
   'TYRE_FEE_NOT_CONFIGURED',
   'TYRE_FEE_ORDER_NOT_OPEN',
+  'TYRE_FEE_ALREADY_BILLED',
   'TYRE_EVENT_TYPE_UNSUPPORTED',
   'PLANNER_RANGE_INVALID',
   'PLANNER_RANGE_TOO_LARGE',
@@ -210,6 +214,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
+  'CUSTOMER_ERASE_LOANER_OUT',
+  'CUSTOMER_ERASE_OPEN_RESERVATIONS',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
@@ -692,6 +698,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_APPROVAL_EXPIRED',
   'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
+  'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
   // Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes.
@@ -719,6 +726,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
   'WORKSHOP_ESTIMATE_NOT_APPROVED',
+  'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED',
+  'WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE',
+  'WORKSHOP_ESTIMATE_CONSENT_TIME',
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
@@ -1284,6 +1294,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
+  'IMPORT_QUANTITY_NOT_WHOLE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1466,6 +1477,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   // AUT-3475: the value the import asks about ("1.200") and its column.
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
+  // AUT-4305: the opening stock row with a fraction on a piece-counted item.
+  IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1669,12 +1682,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-3220: the tenant the user works in now; the web notice names it.
   TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
+  WORKSHOP_ORDER_ODOMETER_LOWER: ['lastOdometer'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled.
+  CUSTOMER_ERASE_LOANER_OUT: ['plates', 'reservations'],
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: ['reservations'],
   // Names the existing fleet row that already holds the vehicle.
   LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
@@ -1707,6 +1724,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
+  // AUT-3871: the amounts of the dialog that resolves declined or unconfirmed extra work.
+  WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED: [
+    'estimateNumber',
+    'approvedGross',
+    'currentGross',
+    'declined',
+  ],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Count-mode correction: names the bin and its current on-hand quantity.
