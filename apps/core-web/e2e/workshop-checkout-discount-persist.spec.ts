@@ -133,6 +133,7 @@ for (const width of [1280, 375]) {
       await expect(gross(page)).toContainText('540,00')
       await attach(page, 'aut-4046-draft-created-with-discount')
 
+      expect(errors()).toEqual([])
       await page.reload()
       await openCheckout(page)
       await expect(page.getByRole('textbox', { name: taskField })).toHaveValue('10')
@@ -142,6 +143,7 @@ for (const width of [1280, 375]) {
       await attach(page, 'aut-4046-discount-after-reload')
 
       const colleague = await context.newPage()
+      const colleagueErrors = flowErrors(colleague)
       await colleague.setViewportSize({ width, height: 900 })
       await mockWorld(colleague, world)
       await openCheckout(colleague)
@@ -155,8 +157,9 @@ for (const width of [1280, 375]) {
       ).toBeVisible()
       await expect(gross(colleague)).toContainText('540,00')
       await attach(colleague, 'aut-4046-issued-with-discount')
-      // The reload cancels static files still loading; those are not errors of the flow.
-      expect(errors().filter((e) => !/^requestfailed: .*\/(assets\/|favicon)/.test(e))).toEqual([])
+      // The reload cancels requests still loading; those are not errors of the flow.
+      expect(errors().filter((e) => !e.startsWith('requestfailed: '))).toEqual([])
+      expect(colleagueErrors()).toEqual([])
     })
 
     test('WHEN the discount of a draft is changed and the field left THEN it is saved, and regenerating keeps it', async ({ page }) => {
