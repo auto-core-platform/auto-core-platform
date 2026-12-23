@@ -1,5 +1,7 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default category).",
+  WORKSHOP_STOCK_PREP_PART_COST_MISSING: "Purchase cost missing for used parts: {{lines}}.",
   WORKSHOP_ZERO_RATE_REASON_REQUIRED: "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",

@@ -1492,7 +1492,10 @@
         "activeAria": "Aktiv: {{state}}",
         "stateOn": "ein",
         "stateOff": "aus",
-        "submit": "Kategorie hinzufügen"
+        "submit": "Kategorie hinzufügen",
+        "costRate": "Interner Kostensatz (€/h)",
+        "costRateInfoAria": "Info zum internen Kostensatz",
+        "costRateInfo": "Kosten je Stunde, wenn Arbeitswert oder Zeile keinen eigenen Satz hat. Freie Zeilen nehmen die Standardkategorie (Fahrzeugdaten)."
       },
       "editDialog": {
         "title": "Kategorie bearbeiten",
@@ -1627,7 +1630,8 @@
         "description": "Beschreibung angeben",
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
-        "duplicate": "Code bereits vergeben"
+        "duplicate": "Code bereits vergeben",
+        "internalCost": "Kostensatz ab 0 angeben"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1644,7 +1648,8 @@
         "saveFailed": "Arbeitswert nicht gespeichert",
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
-      }
+      },
+      "internalCost": "Interner Kostensatz (€/h)"
     },
     "priceGroups": {
       "title": "Preisgruppen",

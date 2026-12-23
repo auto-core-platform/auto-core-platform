@@ -30,6 +30,9 @@ import { formatCurrency } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { categoryRateToText, readCategoryRate } from "./category-rate"
 import { CategoryRateInput } from "./CategoryRateInput"
+import { CategoryCostRateField } from "./CategoryCostRateField"
+import { canSeeCostRates, categoryCostRatePayload } from "./cost-rate"
+import { useAccess } from "@/access/use-access"
 
 // ── Internal Types ─────────────────────────────────────────────────────────
 
@@ -40,6 +43,7 @@ interface CategoryRow {
   sort_order: number | null
   parent_id: string | null
   default_hourly_rate: number | null
+  default_internal_cost_rate: number | null
   is_active: boolean
   children: CategoryRow[]
 }
@@ -50,6 +54,7 @@ interface CategoryFormState {
   sort_order: string
   parent_id: string
   default_hourly_rate: string
+  default_internal_cost_rate: string
   is_active: boolean
 }
 
@@ -59,6 +64,7 @@ const defaultFormState: CategoryFormState = {
   sort_order: "",
   parent_id: "none",
   default_hourly_rate: "",
+  default_internal_cost_rate: "",
   is_active: true,
 }
 
@@ -351,6 +357,7 @@ export function LaborCategoriesTab() {
   const createMutation = useCreateLaborCategory()
   const updateMutation = useUpdateLaborCategory()
   const deleteMutation = useDeleteLaborCategory()
+  const showCostRate = canSeeCostRates(useAccess())
 
   // Normalise the raw API response to our internal type (handles nullable quirks)
   const categories: CategoryRow[] = React.useMemo(() => {
@@ -362,6 +369,7 @@ export function LaborCategoriesTab() {
       sort_order: (cat.sort_order as unknown as number | null) ?? null,
       parent_id: (cat.parent_id as unknown as string | null) ?? null,
       default_hourly_rate: (cat.default_hourly_rate as unknown as number | null) ?? null,
+      default_internal_cost_rate: cat.default_internal_cost_rate ?? null,
       is_active: cat.is_active,
       children: (cat.children || []).map(child => ({
         id: child.id,
@@ -370,6 +378,7 @@ export function LaborCategoriesTab() {
         sort_order: (child.sort_order as unknown as number | null) ?? null,
         parent_id: (child.parent_id as unknown as string | null) ?? null,
         default_hourly_rate: (child.default_hourly_rate as unknown as number | null) ?? null,
+        default_internal_cost_rate: child.default_internal_cost_rate ?? null,
         is_active: child.is_active,
         children: [],
       })),
@@ -423,8 +432,9 @@ export function LaborCategoriesTab() {
     e.preventDefault()
     if (!addForm.name.trim()) return
     const rate = readCategoryRate(addForm.default_hourly_rate)
-    if (rate === undefined) {
-      document.getElementById("add-category-rate")?.focus()
+    const costRate = categoryCostRatePayload(addForm.default_internal_cost_rate, showCostRate, null)
+    if (rate === undefined || costRate === undefined) {
+      document.getElementById(rate === undefined ? "add-category-rate" : "add-category-cost-rate")?.focus()
       return
     }
     setIsAddPending(true)
@@ -435,6 +445,7 @@ export function LaborCategoriesTab() {
         ...(addForm.sort_order ? { sort_order: parseInt(addForm.sort_order, 10) } : {}),
         ...(addForm.parent_id !== "none" ? { parent_id: addForm.parent_id } : {}),
         ...(rate !== null ? { default_hourly_rate: rate } : {}),
+        ...costRate,
         is_active: addForm.is_active,
       })
       toast.success(t("labor.categories.toast.created"))
@@ -455,6 +466,7 @@ export function LaborCategoriesTab() {
       sort_order: category.sort_order != null ? String(category.sort_order) : "",
       parent_id: category.parent_id ?? "none",
       default_hourly_rate: categoryRateToText(category.default_hourly_rate),
+      default_internal_cost_rate: categoryRateToText(category.default_internal_cost_rate),
       is_active: category.is_active,
     })
     setIsEditOpen(true)
@@ -463,9 +475,10 @@ export function LaborCategoriesTab() {
   const handleEditSave = async (e: React.MouseEvent) => {
     if (!editCategory || !editForm.name.trim()) return
     const rate = readCategoryRate(editForm.default_hourly_rate)
-    if (rate === undefined) {
+    const costRate = categoryCostRatePayload(editForm.default_internal_cost_rate, showCostRate, editCategory.default_internal_cost_rate)
+    if (rate === undefined || costRate === undefined) {
       e.preventDefault() // keep the dialog open
-      document.getElementById("edit-category-rate")?.focus()
+      document.getElementById(rate === undefined ? "edit-category-rate" : "edit-category-cost-rate")?.focus()
       return
     }
     try {
@@ -477,6 +490,7 @@ export function LaborCategoriesTab() {
           ...(editForm.sort_order ? { sort_order: parseInt(editForm.sort_order, 10) } : {}),
           ...(editForm.parent_id !== "none" ? { parent_id: editForm.parent_id } : { parent_id: null }),
           default_hourly_rate: rate,
+          ...costRate,
           is_active: editForm.is_active,
         },
       })
@@ -745,6 +759,12 @@ export function LaborCategoriesTab() {
                 />
               </div>
 
+              <CategoryCostRateField
+                id="add-category-cost-rate"
+                value={addForm.default_internal_cost_rate}
+                onChange={value => setAddForm(f => ({ ...f, default_internal_cost_rate: value }))}
+              />
+
               <div className="space-y-2">
                 <label htmlFor="add-category-sort-order" className="text-sm font-medium">{t("labor.categories.addDialog.sortOrder")}</label>
                 <Input
@@ -882,6 +902,12 @@ export function LaborCategoriesTab() {
                 placeholder={t("labor.categories.addDialog.defaultRatePlaceholder")}
               />
             </div>
+
+            <CategoryCostRateField
+              id="edit-category-cost-rate"
+              value={editForm.default_internal_cost_rate}
+              onChange={value => setEditForm(f => ({ ...f, default_internal_cost_rate: value }))}
+            />
 
             <div className="space-y-2">
               <label htmlFor="edit-category-sort-order" className="text-sm font-medium">{t("labor.categories.addDialog.sortOrder")}</label>

@@ -95,12 +95,14 @@ export class CreateLaborOperationDto {
 
   @ApiPropertyOptional({
     description:
-      'Internal cost per operation (overrides category default for cost tracking)',
+      'Internal cost per operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set',
+    type: Number,
+    nullable: true,
   })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  internalCost?: number;
+  internalCost?: number | null;
 
   @ApiPropertyOptional({ description: 'Category ID', format: 'uuid' })
   @IsOptional()

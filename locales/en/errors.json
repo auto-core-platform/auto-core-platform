@@ -1361,6 +1361,8 @@
     "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": "Running order: only the end can be extended.",
     "WORKSHOP_SCHEDULE_START_REQUIRED": "Please enter a start for the appointment.",
     "WORKSHOP_SLOT_MINUTES_INVALID": "The slot length must be 15, 30 or 60 minutes.",
+    "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default category).",
+    "WORKSHOP_STOCK_PREP_PART_COST_MISSING": "Purchase cost missing for used parts: {{lines}}.",
     "WORKSHOP_TASK_CHANGED": "The tasks changed while they were being resumed. Reload the order and try again.",
     "WORKSHOP_TASK_HAS_CONSUMED_PARTS": "Undo the part issue first before deleting the task.",
     "WORKSHOP_TASK_HAS_PARTS_HISTORY": "Task has parts booking history and cannot be deleted.",

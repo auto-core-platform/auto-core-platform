@@ -73,6 +73,13 @@ const EINSTAND_KEYS: ReadonlySet<string> = new Set([
   'purchase_price_snapshot',
 ]);
 
+/** AUT-4413: internal labor cost rates of categories, operations and order lines. */
+const LABOR_RATE_KEYS: ReadonlySet<string> = new Set([
+  'internalCost',
+  'internalCostRate',
+  'default_internal_cost_rate',
+]);
+
 type KeyRule = (
   key: string,
   owner: Record<string, unknown>,
@@ -89,7 +96,9 @@ const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
 function isRawCost(keepDraftPrice: boolean): KeyRule {
   return (key, owner, ownerKey) => {
     if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
-    if (key !== 'purchase_price') return EINSTAND_KEYS.has(key);
+    if (key !== 'purchase_price') {
+      return EINSTAND_KEYS.has(key) || LABOR_RATE_KEYS.has(key);
+    }
     if (ownerKey === 'trade_in_purchase') return false;
     return !(keepDraftPrice && owner.status === 'DRAFT');
   };

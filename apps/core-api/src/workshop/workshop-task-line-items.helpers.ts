@@ -645,6 +645,38 @@ export function buildNewTaskLineItemRecord(
   };
 }
 
+/**
+ * AUT-4413: a caller without the cost right never reads an operation's internal cost, so a new labor line without
+ * a rate takes it here.
+ */
+async function withOperationCostRates(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<ReplaceWorkshopTaskLineItemsDto['items']> {
+  const unrated = items.filter(
+    (item) =>
+      resolveWorkshopLineItemType(item.type) === WorkshopLineItemType.LABOR &&
+      item.internalCostRate == null &&
+      item.laborOperationId,
+  );
+  if (unrated.length === 0) return items;
+  const operations = await tx.laborOperation.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: unrated.map((item) => item.laborOperationId!) },
+    },
+    select: { id: true, internal_cost: true },
+  });
+  const costs = new Map(operations.map((row) => [row.id, row.internal_cost]));
+  return items.map((item) => {
+    const cost = unrated.includes(item)
+      ? costs.get(item.laborOperationId!)
+      : null;
+    return cost == null ? item : { ...item, internalCostRate: Number(cost) };
+  });
+}
+
 export async function createNewTaskLineItems(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -657,7 +689,8 @@ export async function createNewTaskLineItems(
   }
 
   const batchStart = new Date();
-  const records = newItems.map((item, index) =>
+  const ratedItems = await withOperationCostRates(tx, tenantId, newItems);
+  const records = ratedItems.map((item, index) =>
     buildNewTaskLineItemRecord(
       tenantId,
       taskId,
