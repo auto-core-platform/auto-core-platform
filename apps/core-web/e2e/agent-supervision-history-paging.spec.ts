@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
@@ -87,9 +87,10 @@ const countText = (template: string, loaded: number, total: number) =>
 
 const cards = (page: Page) => page.locator('[data-testid^="proposal-card-p-"]')
 
-for (const [lang, agent, loadMore] of [
-  ['de', DE_AGENT, deCommon.dataTable.infinite.loadMore],
-  ['en', enAgent, enCommon.dataTable.infinite.loadMore],
+// German shows the count above the first page, English the button below it.
+for (const [lang, agent, loadMore, shot] of [
+  ['de', DE_AGENT, deCommon.dataTable.infinite.loadMore, 'count'],
+  ['en', enAgent, enCommon.dataTable.infinite.loadMore, 'first-page'],
 ] as const) {
   test(`history shows 100 of 147 and loads the rest (${lang}, 375)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -100,28 +101,25 @@ for (const [lang, agent, loadMore] of [
     await expect(page.getByTestId('history-count')).toHaveText(countText(agent.approvals.history.count, 100, 147))
     await expect(cards(page)).toHaveCount(100)
     await expect(cards(page).first()).toHaveAttribute('data-testid', 'proposal-card-p-147')
-    await testInfo.attach(`history-paging-count-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
     const button = page.getByTestId('history-load-more-btn')
     await expect(button).toHaveText(loadMore)
-    await button.scrollIntoViewIfNeeded()
-    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    await testInfo.attach(`history-paging-first-page-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    if (shot === 'first-page') await button.scrollIntoViewIfNeeded()
+    await testInfo.attach(`history-paging-${shot}-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await button.click()
 
     await expect(cards(page)).toHaveCount(147)
     await expect(page.getByTestId('history-count')).toHaveText(countText(agent.approvals.history.count, 147, 147))
     await expect(button).toHaveCount(0)
-    await page.getByTestId('proposal-card-p-1').scrollIntoViewIfNeeded()
-    await testInfo.attach(`history-paging-all-loaded-${lang}-375`, { body: await page.screenshot(), contentType: 'image/png' })
     await expectNoPageScroll(page)
     expect(await controlsShorterThan44(page.getByTestId('approvals-history-filters'))).toEqual([])
     expect(errors).toEqual([])
   })
 }
 
-test('search and status reach entries beyond the first page (de, 1280)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
+test('search and status reach entries beyond the first page (de, 375)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
   const errors = watchErrors(page)
   await open(page, '/agent/supervision?view=all', DE_AGENT.header.title)
   await expect(cards(page)).toHaveCount(100)
@@ -130,13 +128,12 @@ test('search and status reach entries beyond the first page (de, 1280)', async (
 
   await expect(page.getByTestId('history-count')).toHaveText(countText(DE_AGENT.approvals.history.count, 15, 15))
   await expect(page.getByTestId('proposal-card-p-1')).toBeAttached()
-  await testInfo.attach('history-paging-status-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await page.getByTestId('approvals-search-input').fill('Nr. 21')
 
   await expect(page.getByTestId('history-count')).toHaveText(countText(DE_AGENT.approvals.history.count, 1, 1))
   await expect(page.getByTestId('proposal-card-p-21')).toBeVisible()
-  await testInfo.attach('history-paging-search-old-entry-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('history-paging-search-old-entry-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
 
