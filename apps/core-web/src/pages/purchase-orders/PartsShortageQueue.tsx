@@ -129,7 +129,8 @@ function ShortageQueueContent({ shortages, onTransfer, onOrderReady, onAlreadyOr
   const lines = shortages.data ?? []
 
   return (
-    <ShortageQueueBody isLoading={shortages.isLoading} failed={Boolean(shortages.error)} isEmpty={lines.length === 0}>
+    // `failed` is the first load only: a failed re-read keeps the list, and with it the vendor, costs and ticks the user entered.
+    <ShortageQueueBody isLoading={shortages.isLoading} failed={shortages.isLoadingError} isEmpty={lines.length === 0}>
       <ViewToggle value={view} onChange={(next) => setSearchParams(next === 'make' ? { view: next } : {}, { replace: true })} />
       <ShortageCards view={view} shortages={lines} listedVendors={(vendors.data?.data ?? []).filter((vendor) => vendor.is_active !== false).map(toChoice)} vendorsLoading={vendors.isLoading} onTransfer={onTransfer} onOrderReady={onOrderReady} onAlreadyOrdered={onAlreadyOrdered} />
     </ShortageQueueBody>

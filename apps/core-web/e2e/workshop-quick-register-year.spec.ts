@@ -5,7 +5,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { expectNoPageScroll } from './utils/phone-layout'
 
-/** AUT-1947/AUT-1961: the build year of a new vehicle starts empty and refuses years above next year. */
+/** AUT-1947/AUT-1961: the build year of a new vehicle starts empty and refuses years above next year; AUT-2836: it may stay empty. */
 const LANGUAGES = [
   ['de', deWorkshop],
   ['en', enWorkshop],
@@ -34,21 +34,27 @@ for (const [language, copy] of LANGUAGES) {
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
     })
 
-    test('WHEN the dialog opens THEN the year is empty and creating without it is refused', async ({ page }, testInfo) => {
+    test('WHEN the year stays empty THEN the vehicle is registered without one', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
-      const posts: unknown[] = []
+      let body: Record<string, unknown> | undefined
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) => {
-        posts.push(route.request().postDataJSON())
-        return route.fulfill({ status: 201, json: { id: 'veh-1' } })
+        body = route.request().postDataJSON() as Record<string, unknown>
+        return route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cust-1' } } })
       })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+        route.fulfill({ status: 201, json: { id: 'wo-1' } }),
+      )
       const dialog = await openIntakeNewVehicleDialog(page, copy.intakeDashboard.quickRegister, values)
 
       await expect(dialog.getByPlaceholder(oi.yearPlaceholder, { exact: true })).toHaveValue('')
-      await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-      expect(posts).toEqual([])
+      await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeEnabled()
       await expectNoPageScroll(page)
       expect(problems, 'console, page and network errors').toEqual([])
-      await testInfo.attach(`aut1947-year-required-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut2836-quick-register-without-year-${language}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: oi.createOrder }).click()
+
+      await expect.poll(() => body).toBeDefined()
+      expect(body).not.toHaveProperty('year')
     })
 
     test('WHEN a year above next year is typed THEN it is refused with the range message', async ({ page }, testInfo) => {

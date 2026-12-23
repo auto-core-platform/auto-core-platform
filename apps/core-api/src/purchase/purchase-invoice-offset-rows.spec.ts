@@ -103,3 +103,34 @@ describe('fetchPurchaseInvoiceOffsetRows (AUT-2768)', () => {
     expect(findMany.mock.calls[0][0]).toMatchObject({ skip: 1, take: 1 });
   });
 });
+
+describe('fetchPurchaseInvoiceOffsetRows with the Skonto deadline sort (AUT-2766)', () => {
+  it('WHEN pay_week is active THEN the deadline buckets page the list and keep its filter', async () => {
+    const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>();
+    const count = jest.fn<(args: unknown) => Promise<number>>();
+    findMany.mockResolvedValue([{ id: 'running' }]);
+    count.mockResolvedValue(1);
+
+    const [, total] = await fetchPurchaseInvoiceOffsetRows(
+      { purchaseInvoice: { findMany, count } } as never,
+      {
+        tenantId: 't1',
+        where: { tenant_id: 't1' },
+        orderBy: null,
+        due: 'pay_week',
+        sortBy: 'skonto_deadline',
+        order: 'asc',
+        skip: 0,
+        take: 1,
+      },
+    );
+
+    expect(total).toBe(3);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0][0]).toMatchObject({
+      where: { AND: [{ tenant_id: 't1' }, expect.anything()] },
+      orderBy: [{ skonto_deadline: 'asc' }, { id: 'asc' }],
+      include: { lines: expect.anything() },
+    });
+  });
+});

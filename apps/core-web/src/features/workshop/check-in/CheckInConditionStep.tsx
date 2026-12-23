@@ -24,6 +24,11 @@ import {
   type CheckInZoneId,
 } from './check-in-zones'
 import { CheckInVehicleSketch } from './CheckInVehicleSketch'
+import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
+import { CheckInAddMarkerButton } from './CheckInAddMarkerButton'
+import { withoutRejected } from './check-in-queued-photos'
+import { useDamagePhotoSelection } from './useDamagePhotoSelection'
+import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
@@ -41,6 +46,8 @@ type Props = {
   onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
   pendingUploadIds: string[]
   onRetryUploads: () => void
+  /** Photos the API refused for good, and how to discard them. */
+  rejected: { photos: CheckInQueuedPhotoRecord[]; onRemove: () => void }
 }
 
 export function CheckInConditionStep({
@@ -57,6 +64,7 @@ export function CheckInConditionStep({
   onQueuePhoto,
   pendingUploadIds,
   onRetryUploads,
+  rejected,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [isCapturing, setIsCapturing] = useState(false)
@@ -64,7 +72,7 @@ export function CheckInConditionStep({
   const [zoneId, setZoneId] = useState<CheckInZoneId>('FRONT_BUMPER')
   const [damageType, setDamageType] = useState<CheckInDamageType>('SCRATCH')
   const [note, setNote] = useState('')
-  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([])
+  const selection = useDamagePhotoSelection(rejected)
   const previewUrlsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -86,12 +94,9 @@ export function CheckInConditionStep({
       const preview = URL.createObjectURL(file)
       previewUrlsRef.current.add(preview)
       onRegisterPreview(clientUploadId, preview)
-      setSelectedMediaIds((previous) =>
-        previous.includes(clientUploadId)
-          ? previous
-          : [...previous, clientUploadId],
-      )
       await onQueuePhoto(file, clientUploadId)
+      // Selected only once it is queued, so a marker never points at a photo nobody holds.
+      selection.select(clientUploadId)
       onMediaUploaded({
         id: clientUploadId,
         purpose: 'CHECK_IN',
@@ -125,22 +130,14 @@ export function CheckInConditionStep({
       zone_id: zoneId,
       type: damageType,
       note: note.trim(),
-      media_ids: selectedMediaIds,
+      media_ids: selection.selectedIds,
     }
     onPatch({ damage_markers: [...draft.damage_markers, marker] })
     setNote('')
-    setSelectedMediaIds([])
+    selection.clear()
   }
 
-  const toggleMediaSelection = (mediaId: string) => {
-    setSelectedMediaIds((previous) =>
-      previous.includes(mediaId)
-        ? previous.filter((id) => id !== mediaId)
-        : [...previous, mediaId],
-    )
-  }
-
-  const allMedia = media
+  const allMedia = withoutRejected(media, (item) => item.id, rejected.photos)
   const markedZoneIds = new Set(draft.damage_markers.map((marker) => marker.zone_id))
 
   return (
@@ -190,11 +187,16 @@ export function CheckInConditionStep({
             />
           </div>
         )}
+        <CheckInRejectedPhotos
+          orderId={orderId}
+          photos={rejected.photos}
+          onRemove={selection.removeRejected}
+        />
         {allMedia.length > 0 && (
           <ul className="flex flex-wrap gap-3" aria-label={t('checkIn.media.galleryAria')}>
             {allMedia.map((item) => {
               const src = localPreviewUrls[item.id] ?? item.preview_url ?? undefined
-              const selected = selectedMediaIds.includes(item.id)
+              const selected = selection.selectedIds.includes(item.id)
               return (
                 <li key={item.id}>
                   <button
@@ -203,7 +205,7 @@ export function CheckInConditionStep({
                       selected ? 'border-primary' : 'border-transparent'
                     }`}
                     disabled={readOnly}
-                    onClick={() => toggleMediaSelection(item.id)}
+                    onClick={() => selection.toggle(item.id)}
                     aria-pressed={selected}
                     aria-label={t('checkIn.media.selectPhoto', { id: item.id.slice(0, 8) })}
                   >
@@ -278,16 +280,11 @@ export function CheckInConditionStep({
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
-            <Button
-              data-action-exempt="ui-state"
-              type="button"
-              className="min-h-11"
-              disabled={readOnly}
-              onClick={addMarker}
-              data-testid="check-in-add-marker"
-            >
-              {t('checkIn.actions.addDamageMarker')}
-            </Button>
+            <CheckInAddMarkerButton
+              readOnly={readOnly}
+              isCapturing={isCapturing}
+              onAdd={addMarker}
+            />
           </div>
           <ul className="space-y-2" aria-label={t('checkIn.damageListAria')}>
             {draft.damage_markers.length === 0 ? (

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockVehicle,
@@ -14,8 +14,21 @@ import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+import { heightOf } from './utils/height-of';
+import { trackRequests } from './utils/settled-requests';
+import { mockDetailPageSections } from './utils/detail-page-defaults';
 
-test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
+test.beforeEach(async ({ page }) => {
+  await mockDetailPageSections(page, '/customers/any');
+  await ensureDefaultScopeContextHandshake(page);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
+  // The invoices tab loads the customer's ledger rows.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25, totalCount: 0 } } }),
+  );
+  await mockNoLegacyDocuments(page);
+});
 
 /**
  * Blueprint Validation Suite — Customer Detail Page
@@ -62,7 +75,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
-      expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(editor)).toBeGreaterThanOrEqual(44);
     });
   }
 });
@@ -237,11 +250,11 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await page.goto(`/customers/${CUSTOMER_ID}`);
       const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
       await expect(invoicesChip).toBeVisible();
-      expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(invoicesChip)).toBeGreaterThanOrEqual(44);
 
       await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
       const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
-      expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(openLink)).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(hasHorizontalOverflow).toBe(false);
@@ -724,10 +737,10 @@ test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/privacy-declarations`)), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ controllers: [] }) }));
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ customer_id: CUSTOMER_ID, controller_legal_entity_id: 'le-1', controller_legal_entity_name: 'Demo GmbH', revision: 1, processing_status: 'ACTIVE', preferences: [] }) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } }) }),
     );
 
     await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 812 });
@@ -1018,6 +1031,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   }
 
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
+    const requestsSettled = trackRequests(page);
     await mockCustomerDetailForPhone(page);
 
     await test.step('Kontaktpräferenzen at 375, 390 and 1280: Aktueller Stand is visible without inner scroll or page overflow', async () => {
@@ -1060,8 +1074,12 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         );
       }
       await ensureDefaultScopeContextHandshake(page);
+      // The page of the step before must not report into this one.
+      await requestsSettled();
       const errors = trackErrors(page);
       for (const width of PHONE_WIDTHS) {
+        // Opening the page again cancels what the previous one still loads.
+        await requestsSettled();
         await page.setViewportSize({ width, height: 812 });
         await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
 
@@ -1152,7 +1170,7 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
       const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
-      if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (width === 375) await expect.poll(heightOf(pencil)).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {
         body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),
@@ -1207,6 +1225,9 @@ test.describe('Customer detail header action hierarchy (AUT-2482)', () => {
     );
     await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
     );
     await page.goto(`/customers/${CUSTOMER_ID}`);
 

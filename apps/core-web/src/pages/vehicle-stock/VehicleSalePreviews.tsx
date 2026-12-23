@@ -18,18 +18,23 @@ export function VehicleSaleTaxPreview({
   const access = useAccess()
   const emDash = t('shared.emDash')
   const vatPreview = sale?.margin_vat_preview
+  const purchasePreview = sale?.purchase_price_preview
   const costPreview = sale?.cost_basis_preview ?? vehicle?.cost_basis
   // Cost and margin VAT are internal: hidden for members without the cost right (the API omits them too).
   const showCost = can(access, 'vehicle_stock.cost.read')
   return (
-    <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-3">
+    <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-4">
       {showCost && (
         <>
+          <div data-testid="sale-preview-purchase-price">
+            <div className="text-xs text-muted-foreground">{t('sale.preview.purchasePrice')}</div>
+            <div className="font-medium">{purchasePreview != null ? formatCurrency(purchasePreview) : emDash}</div>
+          </div>
           <div>
             <div className="text-xs text-muted-foreground">{t('sale.preview.costBasis')}</div>
             <div className="font-medium">{costPreview != null ? formatCurrency(costPreview) : emDash}</div>
           </div>
-          <div>
+          <div data-testid="sale-preview-margin-vat">
             <div className="text-xs text-muted-foreground">{t('sale.preview.marginVat')}</div>
             <div className="font-medium">{vatPreview != null ? formatCurrency(vatPreview) : emDash}</div>
           </div>

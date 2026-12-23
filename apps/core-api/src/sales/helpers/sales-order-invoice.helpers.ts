@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { InvoiceStatus, Prisma } from '@prisma/client';
+import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
@@ -16,6 +16,7 @@ import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.j
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
+import { orderIsCancelled } from './sales-order-cancel.helpers.js';
 
 export const SALES_ORDER_INVOICED_MEANWHILE_CODE =
   'SALES_ORDER_INVOICED_MEANWHILE';
@@ -98,6 +99,9 @@ export async function createDraftInvoiceFromOrder(
   }
   if (order.invoice) {
     throw orderAlreadyHasInvoice(order.invoice.id);
+  }
+  if (order.status === SalesOrderStatus.CANCELLED) {
+    throw orderIsCancelled();
   }
   if (order.items.length === 0) {
     throw orderHasNoItems();

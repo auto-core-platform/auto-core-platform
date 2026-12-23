@@ -123,6 +123,8 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         /** AUT-1828: null or empty clears the bank detail. */
         iban?: string | null
         bic?: string | null
+        /** AUT-3702: required to replace or clear a stored IBAN. */
+        bankConfirmation?: { contactName: string; confirmedOn: string }
         /** AUT-1537: null clears a term. */
         paymentTermDays?: number | null
         skontoDays?: number | null
@@ -174,6 +176,7 @@ export function useUpdateVendor() {
                     contacts: data.contacts,
                     iban: data.iban,
                     bic: data.bic,
+                    bankConfirmation: data.bankConfirmation,
                     brandIds: data.brandIds,
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,

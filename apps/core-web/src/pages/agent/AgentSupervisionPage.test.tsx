@@ -45,6 +45,8 @@ function renderSupervisionPage(initialEntry = '/agent/supervision') {
   )
 }
 
+const mutateSeen = vi.hoisted(() => vi.fn())
+
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -68,6 +70,7 @@ vi.mock('@/api/agent-proposals', () => ({
 
 vi.mock('@/api/agent-supervision-triage', () => ({
   useAgentSupervisionTriage: vi.fn(),
+  useMarkTriageSeen: () => ({ mutate: mutateSeen, isPending: false }),
 }))
 
 vi.mock('@/api/agent-actions', () => ({

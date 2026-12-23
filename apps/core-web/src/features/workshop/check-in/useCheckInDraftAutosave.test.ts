@@ -303,6 +303,34 @@ describe('useCheckInDraftAutosave', () => {
     expect(mutateAsync.mock.calls[0][0].body).toMatchObject({ odometer: 88200, expected_revision: 1 })
     onLine.mockRestore()
   })
+
+  it('sends a photo link later when the save ran while the photo was still queued', async () => {
+    mutateAsync.mockReset()
+    mutateAsync.mockImplementation(async () => ({ ...baseRecord, revision: 2 }))
+    const pendingMediaIds = vi.fn<() => Promise<string[]>>().mockResolvedValue([])
+    const { result } = renderHook(() =>
+      useCheckInDraftAutosave({
+        orderId: 'order-1',
+        record: baseRecord,
+        readOnly: false,
+        pendingMediaIds,
+      }),
+    )
+    await waitFor(() => expect(result.current.draft).not.toBeNull())
+    const marker = { id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['photo'] }
+
+    pendingMediaIds.mockResolvedValueOnce(['photo'])
+    act(() => result.current.patchDraft({ damage_markers: [marker] }))
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual([])
+
+    await act(async () => {
+      await result.current.flushBeforeNavigate()
+    })
+    expect(mutateAsync.mock.lastCall?.[0].body.damage_markers[0].media_ids).toEqual(['photo'])
+  })
 })
 
 describe('useCheckInDraftAutosave: km corrected on the order (AUT-3909)', () => {

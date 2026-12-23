@@ -228,9 +228,11 @@ async function invoiceDemoSale(
     invoiceNumber,
     margin: {
       cost_basis: basis.toFixed(2),
+      // Demo cars have no other costs: the cost basis is the purchase price.
+      purchase_price: basis.toFixed(2),
       margin_tax: marginVat.toFixed(2),
       tax_rate: '20.00',
-      calculation_profile: 'vehicle-margin-v1',
+      calculation_profile: 'vehicle-margin-v2',
     },
     commitmentContext: {
       tenantId,
@@ -250,6 +252,7 @@ async function invoiceDemoSale(
     data: {
       status: VehicleSaleStatus.INVOICED,
       cost_basis_snapshot: basis,
+      purchase_price_snapshot: basis,
       inventory_role_snapshot: VehicleInventoryRole.USED,
       margin_vat_snapshot: marginVat,
       days_to_sell_snapshot: daysInStock(purchaseDate, invoiceDate),

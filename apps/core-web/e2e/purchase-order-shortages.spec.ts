@@ -134,7 +134,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
 
     await page.goto('/purchase-orders')
-    await page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
+    await page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
     await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible()
     const row = page.getByTestId('shortage-row')
     await expect(row).toContainText('WO-2026-0003')
@@ -740,7 +740,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders')
     await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
-    await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
   })
 
   test('is reachable from Cmd+K', async ({ page }, testInfo) => {

@@ -6,7 +6,9 @@ import * as purchaseListApi from '@/api/purchase-invoice-list'
 import type { PurchaseInvoice } from '@/api/types'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import PayablesPage from './PayablesPage'
 
@@ -40,6 +42,19 @@ function bill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
     createdAt: '2026-12-01T00:00:00.000Z',
     ...overrides,
   } as PurchaseInvoice
+}
+
+/** Calendar day in Europe/Vienna shifted by `offsetDays`. */
+function viennaDay(offsetDays: number): string {
+  const date = new Date(`${formatLocalDateInZone(new Date(), 'Europe/Vienna')}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + offsetDays)
+  return date.toISOString().slice(0, 10)
+}
+
+function skontoCell(overrides: Partial<PurchaseInvoice>) {
+  mockList([bill({ skonto_percent: '2.00', skonto_amount: '60.00', paid_amount: '0.00', ...overrides })])
+  renderPage()
+  return screen.getByTestId('payable-skonto')
 }
 
 function mockList(bills: PurchaseInvoice[], pageCount = 1) {
@@ -134,6 +149,62 @@ describe('PayablesPage (AUT-2587)', () => {
     renderPage()
     fireEvent.click(screen.getByText('ER-100'))
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
+  })
+
+  it.each([
+    ['today', 0, deFinance.payables.skonto.today],
+    ['tomorrow', 1, deFinance.payables.skonto.tomorrow],
+  ])('WHEN the Skonto deadline is %s THEN rate and server amount are shown and the day is named', (urgency, offset, word) => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(offset) })
+    expect(cell).toHaveTextContent(/2\s%.*=\s*.*60,00/)
+    expect(cell).toHaveTextContent(word)
+    expect(cell).toHaveAttribute('data-urgency', urgency)
+    expect(cell).toHaveClass('font-semibold')
+  })
+
+  it.each([7, 8])('WHEN the Skonto deadline is in %i days THEN rate and amount are shown without highlight', (offset) => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(offset) })
+    expect(cell).toHaveTextContent(/2\s%.*=\s*.*60,00/)
+    expect(cell).toHaveAttribute('data-urgency', 'running')
+    expect(cell).not.toHaveClass('font-semibold')
+  })
+
+  it('WHEN the Skonto deadline was yesterday THEN the cell is grey, says expired and shows no amount', () => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(-1), skonto_amount: null })
+    expect(cell).toHaveTextContent(deFinance.payables.skonto.expired)
+    expect(cell).toHaveClass('text-muted-foreground')
+    expect(cell).not.toHaveTextContent('€')
+  })
+
+  it('WHEN a bill with a running deadline is part paid THEN the cell says that no Skonto is left', () => {
+    const cell = skontoCell({ skonto_deadline: viennaDay(5), skonto_amount: null, paid_amount: '40.00' })
+    expect(cell).toHaveTextContent(deFinance.payables.skonto.partPaid)
+    expect(cell).not.toHaveTextContent('€')
+  })
+
+  it('WHEN the phone sort switch is tapped THEN the Skonto sort cycles ascending, descending, default', async () => {
+    mockList([bill()])
+    renderPage()
+    const button = () => screen.getByTestId('payables-sort-skonto')
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sortField=skonto_deadline&sortDirection=asc'))
+    fireEvent.click(button())
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sortField=skonto_deadline&sortDirection=desc'))
+    fireEvent.click(button())
+    await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('skonto_deadline'))
+  })
+
+  it('WHEN a sorted list has several pages THEN the CSV button asks for all of them', () => {
+    const exportAllRows = vi.fn(() => Promise.resolve({ rows: [], capped: false }))
+    listState.mockReturnValue({
+      bills: [bill()],
+      exportAllRows,
+      tableProps: { pageCount: 2, isLoading: false },
+    } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+    expect(exportAllRows).toHaveBeenCalledWith(2000)
   })
 
   it('WHEN "pay this week" is tapped THEN the URL carries it, sorted by date again', async () => {
