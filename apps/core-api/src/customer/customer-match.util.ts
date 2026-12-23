@@ -1,4 +1,5 @@
 import { maskEmailAddress } from '../audit/audit-redaction.util.js';
+import { normalizePhone } from './customer-phone.util.js';
 import { normalizeCustomerVatId } from './customer-vat-id.validation.js';
 
 /**
@@ -58,26 +59,14 @@ export function normalizeMatchEmail(
 }
 
 /**
- * Phone numbers match by national digits: the country code and the national
- * trunk prefix are removed, so +43 664 123456, 0043 664 123456 and
- * 0664 123456 all become 664123456.
+ * Phone numbers match on the `normalizePhone` key without its leading zeros, so
+ * +43 664 123456, 0043 664 123456 and 0664 123456 all become 664123456, and
+ * +49 170 1234567 and 0049 170 1234567 both become 491701234567.
  */
 export function normalizeMatchPhone(
   value: string | null | undefined,
 ): string | null {
-  const digits = (value ?? '').replace(/\D/g, '');
-  if (!digits) {
-    return null;
-  }
-  const withoutCountry = digits.startsWith('0043')
-    ? digits.slice(4)
-    : digits.startsWith('43') && digits.length > 4
-      ? digits.slice(2)
-      : digits;
-  const national = withoutCountry.startsWith('0')
-    ? withoutCountry.slice(1)
-    : withoutCountry;
-  return national.length > 0 ? national : null;
+  return normalizePhone(value)?.replace(/^0+/, '') || null;
 }
 
 /** The UID (vat_id) matches upper case and without spaces. */

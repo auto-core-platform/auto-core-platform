@@ -85,6 +85,30 @@ describe('Customer duplicate check (e2e)', () => {
     }
   });
 
+  it.each([
+    ['Erika', '+49 170 1234567', '0049 170 1234567'],
+    ['Heidi', '0049 171 7654321', '+49 171 7654321'],
+  ])(
+    'WHEN %s has a foreign number THEN both country code spellings match',
+    async (firstName, saved, typed) => {
+      const existing = await create(tokenA, {
+        first_name: firstName,
+        last_name: 'Deutsch',
+        phone: saved,
+      });
+
+      for (const phone of [saved, typed]) {
+        const res = await check(tokenA, { phone }).expect(200);
+        expect(res.body.data).toEqual([
+          expect.objectContaining({
+            id: existing.body.id,
+            match_reasons: ['phone'],
+          }),
+        ]);
+      }
+    },
+  );
+
   it('WHEN the UID is taken THEN the company is named', async () => {
     const existing = await create(tokenA, {
       type: 'COMPANY',

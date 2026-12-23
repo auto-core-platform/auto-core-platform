@@ -35,6 +35,30 @@ describe('lookupCustomerDuplicates (AUT-2822)', () => {
     },
   );
 
+  it.each([
+    ['+49 170 1234567', '0049 170 1234567'],
+    ['0049 170 1234567', '+49 170 1234567'],
+    ['+49 170 1234567', '+49 170 1234567'],
+    ['0049 170 1234567', '0049 170 1234567'],
+  ])('finds the foreign number %s when typed as %s', async (saved, phone) => {
+    const prisma = createDuplicateCheckPrisma([
+      duplicateCheckCustomerRow({
+        phone: saved,
+        phone_digits: '491701234567',
+      }),
+    ]);
+
+    const result = await lookupCustomerDuplicates(
+      prisma,
+      DUPLICATE_CHECK_TENANT_ID,
+      { phone },
+    );
+
+    expect(result.data).toEqual([
+      expect.objectContaining({ match_reasons: ['phone'] }),
+    ]);
+  });
+
   it('searches within the tenant only', async () => {
     const prisma = createDuplicateCheckPrisma([stored]);
 

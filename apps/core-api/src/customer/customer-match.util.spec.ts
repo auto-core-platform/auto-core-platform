@@ -25,6 +25,10 @@ describe('customer match normalization (AUT-613)', () => {
     expect(normalizeMatchPhone('0043 664 123456')).toBe('664123456');
     expect(normalizeMatchPhone('0664 123456')).toBe('664123456');
     expect(normalizeMatchPhone('664123456')).toBe('664123456');
+    expect(normalizeMatchPhone('+43 (0) 664 123456')).toBe('664123456');
+    expect(normalizeMatchPhone('+49 170 1234567')).toBe('491701234567');
+    expect(normalizeMatchPhone('0049 170 1234567')).toBe('491701234567');
+    expect(normalizeMatchPhone('0043')).toBeNull();
     expect(normalizeMatchPhone('')).toBeNull();
   });
 
