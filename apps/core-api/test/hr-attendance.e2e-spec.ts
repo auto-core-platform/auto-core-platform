@@ -317,6 +317,55 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       });
     });
 
+    it.each(['TIME_OFF_IN_LIEU', 'SICK'] as const)(
+      'work on a %s day is a conflict and clocking in stays allowed',
+      async (leaveType) => {
+        const day = utcDateOnly(-30);
+        const employeeId = await runWithTenantContext(tenantId, async () => {
+          const employee = await seedTestEmployee(basePrisma, {
+            tenantId,
+            name: `Absent ${leaveType}`,
+            role: 'MECHANIC',
+          });
+          await basePrisma.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: employee.id,
+              start_on: new Date(`${day}T00:00:00Z`),
+              end_on: new Date(`${day}T00:00:00Z`),
+              leave_type: leaveType,
+              minutes_charged: 480,
+            },
+          });
+          return employee.id;
+        });
+        const punch = (type: string, time: string) =>
+          request(app.getHttpServer())
+            .post('/api/hr/attendance')
+            .set('Authorization', `Bearer ${ownerAuthToken}`)
+            .send({
+              employeeId,
+              type,
+              occurredAt: `${day}T${time}:00Z`,
+              note: 'Nachtrag',
+            })
+            .expect(201);
+        await punch('CLOCK_IN', '07:00');
+        await punch('CLOCK_OUT', '15:00');
+
+        const res = await request(app.getHttpServer())
+          .get(`/api/hr/attendance/summary?employeeId=${employeeId}&day=${day}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+
+        expect(res.body).toMatchObject({
+          workMinutes: 480,
+          leaveDayPart: 'FULL',
+          leaveConflict: true,
+        });
+      },
+    );
+
     it('OWNER can read the current clock state for an active employee', async () => {
       const res = await request(app.getHttpServer())
         .get(`/api/hr/attendance/${otherEmployeeId}/clock`)

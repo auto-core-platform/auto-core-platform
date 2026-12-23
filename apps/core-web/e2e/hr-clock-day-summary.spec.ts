@@ -191,13 +191,13 @@ for (const viewport of [
       await testInfo.attach(`hr-clock-no-leave-clock-in-enabled-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN a day has leave and worked time THEN the day summary shows the conflict Urlaub + Arbeit', async ({ page }, testInfo) => {
+    test('WHEN a day has leave and worked time THEN the day summary shows the conflict Abwesenheit + Arbeit', async ({ page }, testInfo) => {
       const conflict: Summary = { ...closedDay, leaveDayPart: 'FULL', leaveConflict: true }
       await mockHr(page, { own: emptyDay, manager: conflict })
       await new AutoCorePage(page, '').navigate('/hr/clock')
 
       const manager = page.getByTestId('attendance-day-summary').last()
-      await expect(manager.getByTestId('summary-leave-conflict')).toHaveText('Urlaub + Arbeit an diesem Tag.')
+      await expect(manager.getByTestId('summary-leave-conflict')).toHaveText('Abwesenheit + Arbeit an diesem Tag.')
       await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
       await revealCentered(manager)
       await testInfo.attach(`hr-clock-leave-work-conflict-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })

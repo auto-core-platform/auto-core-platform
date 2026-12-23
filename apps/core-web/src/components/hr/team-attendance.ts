@@ -10,6 +10,8 @@ export type TeamAttendanceStatus =
 
 export type TeamAttendanceFilter = 'all' | 'present' | 'absent'
 
+export type TeamAbsence = Pick<LeaveRequest, 'id' | 'leaveType' | 'dayPart'>
+
 export type TeamAttendanceRow = {
   employeeId: string
   name: string
@@ -20,7 +22,7 @@ export type TeamAttendanceRow = {
   lastOut: string | null
   workedMinutes: number
   pauseMinutes: number
-  onLeave: boolean
+  absences: readonly TeamAbsence[]
   autoClosed: boolean
 }
 
@@ -40,14 +42,19 @@ export function matchesFilter(row: TeamAttendanceRow, filter: TeamAttendanceFilt
   return filter === 'present' ? isPresent(row.status) : !isPresent(row.status)
 }
 
-export function isOnLeaveOn(leave: readonly LeaveRequest[], employeeId: string, day: string): boolean {
-  return leave.some(
-    (request) =>
-      request.employeeId === employeeId
-      && request.status === 'BOOKED'
-      && request.startOn <= day
-      && day <= request.endOn,
-  )
+const DAY_PART_ORDER: Record<LeaveRequest['dayPart'], number> = { FULL: 0, MORNING: 1, AFTERNOON: 2 }
+
+/** Booked absences of one employee on the day, morning before afternoon. */
+export function absencesOn(leave: readonly LeaveRequest[], employeeId: string, day: string): LeaveRequest[] {
+  return leave
+    .filter(
+      (request) =>
+        request.employeeId === employeeId
+        && request.status === 'BOOKED'
+        && request.startOn <= day
+        && day <= request.endOn,
+    )
+    .sort((left, right) => DAY_PART_ORDER[left.dayPart] - DAY_PART_ORDER[right.dayPart])
 }
 
 const NO_TOTAL = { workMinutes: 0, pauseMinutes: 0 }
@@ -55,17 +62,17 @@ const NO_TOTAL = { workMinutes: 0, pauseMinutes: 0 }
 type BuildRowInput = {
   employee: { id: string; name: string }
   events: readonly AttendanceEvent[]
-  onLeave: boolean
+  absences: readonly TeamAbsence[]
   /** Server day totals of this employee for the shown day (one rule for every view). */
   total: { workMinutes: number; pauseMinutes: number }
 }
 
-function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAttendanceRow {
+function buildRow({ employee, events, absences, total }: BuildRowInput): TeamAttendanceRow {
   const effective = events
     .filter((event) => event.employeeId === employee.id && !event.voided)
     .sort((left, right) => new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime())
   const last = effective.at(-1)
-  const fallback: TeamAttendanceStatus = onLeave ? 'ON_LEAVE' : 'NOT_PUNCHED'
+  const fallback: TeamAttendanceStatus = absences.length > 0 ? 'ON_LEAVE' : 'NOT_PUNCHED'
 
   return {
     employeeId: employee.id,
@@ -75,7 +82,7 @@ function buildRow({ employee, events, onLeave, total }: BuildRowInput): TeamAtte
     lastOut: last?.type === 'CLOCK_OUT' ? last.occurredAt : null,
     workedMinutes: total.workMinutes,
     pauseMinutes: total.pauseMinutes,
-    onLeave,
+    absences,
     autoClosed: effective.some((event) => event.needsReview),
   }
 }
@@ -91,7 +98,7 @@ export function buildTeamAttendanceRows(
     .map((employee) => buildRow({
       employee,
       events,
-      onLeave: isOnLeaveOn(leave, employee.id, day),
+      absences: absencesOn(leave, employee.id, day),
       total: totals.find((total) => total.employeeId === employee.id && total.day === day) ?? NO_TOTAL,
     }))
     .sort((left, right) => left.name.localeCompare(right.name))

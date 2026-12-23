@@ -11,10 +11,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { leaveTypeLabelKey } from './leave-type'
 import {
   buildTeamAttendanceRows,
   formatMinutes,
   matchesFilter,
+  type TeamAbsence,
   type TeamAttendanceFilter,
   type TeamAttendanceRow,
 } from './team-attendance'
@@ -57,6 +59,16 @@ function RowFacts({ row, timezone, t, id }: { row: TeamAttendanceRow; timezone: 
   )
 }
 
+/** One badge per booking: the absence type, plus the part of the day when it is only a half day. */
+function AbsenceBadges({ absences, t }: { absences: readonly TeamAbsence[]; t: TFunction<'hr'> }) {
+  return absences.map((absence) => {
+    const type = t(leaveTypeLabelKey(absence.leaveType))
+    const halfDay = absence.dayPart === 'MORNING' || absence.dayPart === 'AFTERNOON' ? absence.dayPart : null
+    const label = halfDay ? `${type} · ${t(`leave.dayPart.${halfDay}`)}` : type
+    return <StatusBadge key={absence.id} status='ON_LEAVE' label={label} />
+  })
+}
+
 function TeamRow({ row, timezone, selected, onSelect, t }: {
   row: TeamAttendanceRow
   timezone: string
@@ -64,7 +76,6 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
   onSelect: (employeeId: string) => void
   t: TFunction<'hr'>
 }) {
-  const showLeaveHint = row.onLeave && row.status !== 'ON_LEAVE'
   const statusId = `team-row-status-${row.employeeId}`
   const factsId = `team-row-facts-${row.employeeId}`
 
@@ -85,8 +96,10 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
         <span className='flex flex-wrap items-center gap-2'>
           <span className='font-medium'>{row.name}</span>
           <span id={statusId} className='flex flex-wrap items-center gap-2'>
-            <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
-            {showLeaveHint ? <StatusBadge status='ON_LEAVE' label={t('clock.team.status.ON_LEAVE')} /> : null}
+            {row.status === 'ON_LEAVE' ? null : (
+              <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
+            )}
+            <AbsenceBadges absences={row.absences} t={t} />
             {row.autoClosed ? (
               <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
             ) : null}

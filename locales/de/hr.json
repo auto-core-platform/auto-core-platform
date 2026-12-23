@@ -338,7 +338,6 @@
         "PAUSED": "Pause",
         "AT_DOCTOR": "Beim Arzt",
         "CLOCKED_OUT": "Gegangen",
-        "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
     },
@@ -349,7 +348,7 @@
       "doctor": "Arzt",
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Keine Pause nach 6 h erfasst.",
-      "leaveConflict": "Urlaub + Arbeit an diesem Tag.",
+      "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
       "unavailable": "Tagessummen nicht verfügbar."
     },
     "view": {
