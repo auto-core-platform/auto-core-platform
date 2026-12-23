@@ -164,6 +164,8 @@
     },
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
+    "donutOther": "Weitere ({{count}})",
+    "donutNoFilter": "{{name}}: kein Filter möglich",
     "editWidgetTitle": "Widget bearbeiten",
     "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
     "saveWidget": "Speichern",
