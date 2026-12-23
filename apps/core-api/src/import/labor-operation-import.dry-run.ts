@@ -1,8 +1,4 @@
-import {
-  ImportEntityType,
-  ImportRowAction,
-  type Prisma,
-} from '@prisma/client';
+import { ImportEntityType, ImportRowAction, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { cell, loadImportMappingRows } from './canonical-csv-cell.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
@@ -47,9 +43,7 @@ const OPERATION_LOOKUP_CHUNK_SIZE = 1_000;
 function lookupChunks(values: string[]): string[][] {
   // PostgreSQL text cannot contain a null byte, so such cells cannot match.
   const keys = [
-    ...new Set(
-      values.filter((value) => value !== '' && !value.includes('\0')),
-    ),
+    ...new Set(values.filter((value) => value !== '' && !value.includes('\0'))),
   ];
   const chunks: string[][] = [];
   for (let i = 0; i < keys.length; i += OPERATION_LOOKUP_CHUNK_SIZE) {
