@@ -784,6 +784,102 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getAllByText('Golf Ersatz')).toHaveLength(1)
   })
 
+  describe('free vehicle search, status filter and week view (AUT-3983)', () => {
+    const busyVehicle = { ...mockFleetVehicle, id: 'loaner-2', displayName: 'Polo Ersatz' }
+    const fleetNames = () =>
+      within(screen.getByRole('table'))
+        .getAllByText(/Ersatz$/)
+        .map((node) => node.textContent)
+
+    function mockTwoVehicles(data: unknown = undefined, extra: Record<string, unknown> = {}) {
+      vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+        data: { data: [busyVehicle, mockFleetVehicle] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+      vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
+        data: data ?? {
+          data: [
+            { vehicle: busyVehicle, available: false },
+            { vehicle: mockFleetVehicle, available: true },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        ...extra,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
+      vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+        data: { data: [] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    }
+
+    it('WHEN Morgen is picked THEN free vehicles come first with "Buchen" and the dialog takes the period', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+
+      expect(fleetNames()).toEqual(['Golf Ersatz', 'Polo Ersatz'])
+      expect(screen.queryByRole('button', { name: 'Polo Ersatz buchen' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+      const dialog = screen.getByRole('dialog')
+      expect((within(dialog).getByLabelText('Geplant von') as HTMLInputElement).value).toBe(
+        (screen.getByLabelText('Frei von') as HTMLInputElement).value,
+      )
+      expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
+    })
+
+    it('WHEN the end is not after the start THEN an error shows and nothing is offered', () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.change(screen.getByLabelText('Frei von'), { target: { value: '2030-06-12T08:00' } })
+      fireEvent.change(screen.getByLabelText('bis'), { target: { value: '2030-06-11T08:00' } })
+      expect(screen.getByRole('alert')).toHaveTextContent('Ende muss nach dem Beginn liegen.')
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+    })
+
+    it('WHEN availability cannot be loaded THEN an error shows and the fleet stays listed', () => {
+      mockTwoVehicles(null, { data: undefined, isError: true })
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Heute' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Verfügbarkeit konnte nicht geladen werden.')
+      expect(fleetNames()).toEqual(['Polo Ersatz', 'Golf Ersatz'])
+    })
+
+    it('WHEN the URL names a status THEN only those vehicles show, and an empty result says so', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles?state=workshop')
+      expect(screen.getByRole('radio', { name: 'In Werkstatt' })).toBeChecked()
+      expect(screen.getByText('Keine Fahrzeuge für diesen Filter.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'In Werkstatt' }))
+      await waitFor(() => expect(fleetNames()).toEqual(['Polo Ersatz', 'Golf Ersatz']))
+    })
+
+    it('WHEN a free day is clicked in the week view THEN the booking opens for that vehicle and day', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const gaps = within(screen.getByTestId('loaner-week-row-loaner-1')).getAllByRole('button')
+      fireEvent.click(gaps[gaps.length - 1])
+      const dialog = screen.getByRole('dialog')
+      expect(await within(dialog).findByTestId('booking-vehicle')).toHaveTextContent('W-LOAN 1')
+      expect((within(dialog).getByLabelText('Geplant von') as HTMLInputElement).value).toMatch(/T08:00$/)
+      expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
+    })
+
+    it('WHEN the role cannot book THEN neither "Buchen" nor free days are offered', () => {
+      accessRole.current = 'TECH'
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+      expect(within(screen.getByTestId('loaner-week-view')).queryAllByRole('button')).toHaveLength(0)
+    })
+  })
+
   it('WHEN the booking opens THEN the dialog names vehicle and plate and shows the vehicle is free', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
