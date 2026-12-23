@@ -72,7 +72,7 @@ describe('FileBillToIndex', () => {
     );
 
     // The planner keeps the first C-1 row, so P-1 must still be known, with its own payer.
-    expect([...result.ids]).toEqual(['P-1']);
+    expect([...result.ids].sort()).toEqual(['P-1', 'P-3']);
     expect(result.billToById.get('P-1')).toBe('P-3');
   });
 
