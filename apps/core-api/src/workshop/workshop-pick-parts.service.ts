@@ -344,27 +344,26 @@ export class WorkshopPickPartsService {
    */
   async confirmBoxReturned(orderId: string) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Returning a staged box');
-    const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
-    const order = await this.prisma.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { status: true },
-    });
-    if (!order) {
-      throw new NotFoundException(`Workshop order ${orderId} not found`);
-    }
-    if (order.status !== WorkshopOrderStatus.CANCELLED) {
-      throw pickOrderNotEligibleError(order.status);
-    }
-    await this.prisma.workshopOrder.updateMany({
-      where: {
-        id: orderId,
-        tenant_id: tenantId,
-        site_id: siteId,
-        status: WorkshopOrderStatus.CANCELLED,
-      },
+    const scope = {
+      id: orderId,
+      tenant_id: await this.tenantContext.getTenantId(),
+      site_id: await this.siteContext.getSiteId(),
+    };
+    const { count } = await this.prisma.workshopOrder.updateMany({
+      where: { ...scope, status: WorkshopOrderStatus.CANCELLED },
       data: { staging_location_id: null },
     });
+    if (count === 0) {
+      // Nothing was cancelled under this id: say whether the order is unknown or in another status.
+      const order = await this.prisma.workshopOrder.findFirst({
+        where: scope,
+        select: { status: true },
+      });
+      if (!order) {
+        throw new NotFoundException(`Workshop order ${orderId} not found`);
+      }
+      throw pickOrderNotEligibleError(order.status);
+    }
     return { orderId };
   }
 
