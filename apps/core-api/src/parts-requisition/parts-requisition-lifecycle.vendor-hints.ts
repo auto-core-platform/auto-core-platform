@@ -1,5 +1,4 @@
 import { Prisma, PurchaseOrderStatus } from '@prisma/client';
-import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type {
   ShortageVendorCostDto,
   ShortageVendorUseDto,
@@ -14,7 +13,7 @@ export type ShortageVendorHints = {
 
 type HintClient = Pick<
   Prisma.TransactionClient,
-  'vendorArticle' | 'vendor' | 'brand' | 'purchaseOrder'
+  'vendorArticle' | 'vendor' | 'brand' | 'purchaseOrderItem'
 >;
 
 type VendorUse = { itemId: string; vendorId: string; lastOrderedAt: Date };
@@ -61,35 +60,43 @@ async function loadVendorCosts(
   return result;
 }
 
-/** When each vendor was last ordered from at the active site, per article: one row per vendor, however long the history. */
+/**
+ * When each vendor was last ordered from at the active site, per article, newest first.
+ * One query for all articles: `groupBy` cannot group across the order relation, so the rows are reduced here.
+ */
 async function loadVendorUses(
   prisma: HintClient,
   tenantId: string,
   siteId: string,
   itemIds: string[],
 ): Promise<VendorUse[]> {
-  const uses: VendorUse[] = [];
-  await chunkedPromiseAll(itemIds, async (itemId) => {
-    const rows = await prisma.purchaseOrder.groupBy({
-      by: ['vendor_id'],
-      where: {
+  const lines = await prisma.purchaseOrderItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      catalog_item_id: { in: itemIds },
+      purchase_order: {
         tenant_id: tenantId,
         site_id: siteId,
         status: { not: PurchaseOrderStatus.CANCELLED },
-        items: { some: { tenant_id: tenantId, catalog_item_id: itemId } },
       },
-      _max: { createdAt: true },
-    });
-    for (const row of rows) {
-      if (!row._max.createdAt) continue;
-      uses.push({
-        itemId,
-        vendorId: row.vendor_id,
-        lastOrderedAt: row._max.createdAt,
-      });
-    }
+    },
+    select: {
+      catalog_item_id: true,
+      purchase_order: { select: { vendor_id: true, createdAt: true } },
+    },
   });
-  return uses.sort(
+  const latest = new Map<string, VendorUse>();
+  for (const { catalog_item_id: itemId, purchase_order: order } of lines) {
+    const key = `${itemId}:${order.vendor_id}`;
+    const known = latest.get(key);
+    if (known && known.lastOrderedAt >= order.createdAt) continue;
+    latest.set(key, {
+      itemId,
+      vendorId: order.vendor_id,
+      lastOrderedAt: order.createdAt,
+    });
+  }
+  return [...latest.values()].sort(
     (left, right) =>
       right.lastOrderedAt.getTime() - left.lastOrderedAt.getTime() ||
       left.vendorId.localeCompare(right.vendorId),

@@ -14,8 +14,9 @@ function VendorSearch({ supplier, onPicked }: { supplier: ShortageVendor; onPick
   const found = useFittingVendors(supplier.brandIds, useDebouncedValue(search.trim(), 250))
   return (
     <Command shouldFilter={false}>
-      <CommandInput aria-label={t('shortages.vendorSearch')} placeholder={t('shortages.vendorSearch')} value={search} onValueChange={setSearch} />
+      <CommandInput className="max-sm:h-11" aria-label={t('shortages.vendorSearch')} placeholder={t('shortages.vendorSearch')} value={search} onValueChange={setSearch} />
       <CommandList>
+        {found.failed ? <p className="py-4 text-center text-sm text-destructive">{t('shortages.vendorLoadFailed')}</p> : null}
         {found.current && found.matches.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{t('shortages.vendorNoMatch')}</p>
         ) : null}
@@ -52,8 +53,8 @@ export function ShortageVendorPicker({
   const [open, setOpen] = useState(false)
   // A preselected vendor is always shown, also before (or without) the list.
   if (!supplier.vendor) {
-    if (supplier.failed) return <p className="text-sm text-destructive">{t('shortages.vendorLoadFailed')}</p>
-    if (!supplier.loaded) return null
+    // A failed refetch keeps the list that is already there.
+    if (!supplier.loaded) return supplier.failed ? <p className="text-sm text-destructive">{t('shortages.vendorLoadFailed')}</p> : null
     if (!supplier.hasVendors) return <p className="text-sm text-destructive" data-testid="no-vendor-hint">{emptyHint ?? t('shortages.noVendors')}</p>
   }
   return (

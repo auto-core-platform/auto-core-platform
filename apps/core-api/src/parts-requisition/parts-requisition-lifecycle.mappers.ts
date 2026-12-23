@@ -128,15 +128,7 @@ export function toReservationResponse(
   };
 }
 
-export function toShortageResponse(
-  line: ShortageLine,
-  coverage: ItemCoverage = emptyCoverage(),
-  sources: {
-    otherSites: OtherSiteCoverage[];
-    openTransfers: OpenTransferCoverage[];
-  } = { otherSites: [], openTransfers: [] },
-  vendorHints: ShortageVendorHints = emptyVendorHints(),
-): PartsShortageResponseDto | null {
+function lineQuantities(line: ShortageLine) {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
     ZERO,
@@ -154,6 +146,25 @@ export function toShortageResponse(
   const shortageQuantity = new Prisma.Decimal(line.quantity)
     .sub(consumedQuantity)
     .sub(activeCommitment);
+  return { consumedQuantity, activeCommitment, shortageQuantity };
+}
+
+/** Whether the line still misses parts, i.e. shows up in the shortage queue. */
+export function hasShortage(line: ShortageLine): boolean {
+  return lineQuantities(line).shortageQuantity.gt(ZERO);
+}
+
+export function toShortageResponse(
+  line: ShortageLine,
+  coverage: ItemCoverage = emptyCoverage(),
+  sources: {
+    otherSites: OtherSiteCoverage[];
+    openTransfers: OpenTransferCoverage[];
+  } = { otherSites: [], openTransfers: [] },
+  vendorHints: ShortageVendorHints = emptyVendorHints(),
+): PartsShortageResponseDto | null {
+  const { consumedQuantity, activeCommitment, shortageQuantity } =
+    lineQuantities(line);
 
   if (shortageQuantity.lte(ZERO)) {
     return null;

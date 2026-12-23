@@ -10,9 +10,9 @@ function toChoice(vendor: Vendor): VendorChoice {
 }
 
 /** Active vendors that carry every brand, searched on the server so none is cut off by a page limit (AUT-2782). */
-export function useFittingVendors(brandIds: number[], search: string, enabled = true) {
+export function useFittingVendors(brandIds: number[], search: string) {
   const filters = brandIds.length > 0 ? [{ field: 'requiredBrandIds', value: [...brandIds].sort((a, b) => a - b).join(',') }] : []
-  const query = useVendors({ page: 1, pageSize: PAGE_SIZE, search: search || undefined, filters }, { enabled })
+  const query = useVendors({ page: 1, pageSize: PAGE_SIZE, search: search || undefined, filters })
   return {
     matches: (query.data?.data ?? []).map(toChoice),
     total: query.data?.meta?.total ?? query.data?.data.length ?? 0,

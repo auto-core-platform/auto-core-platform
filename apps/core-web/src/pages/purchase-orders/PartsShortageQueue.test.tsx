@@ -353,7 +353,7 @@ describe('PartsShortageQueue', () => {
       fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Lieferant 101' } })
       fireEvent.click(await screen.findByRole('option', { name: 'Lieferant 101' }))
       expect(picker()).toHaveTextContent('Lieferant 101')
-      expect(asMock(vendorApi.useVendors)).toHaveBeenCalledWith(expect.objectContaining({ search: 'Lieferant 101' }), expect.anything())
+      expect(asMock(vendorApi.useVendors)).toHaveBeenCalledWith(expect.objectContaining({ search: 'Lieferant 101' }))
     })
 
     it('says so when the search matches nothing', async () => {
@@ -362,6 +362,23 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(picker())
       fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'xyz' } })
       expect(await screen.findByText(text.vendorNoMatch)).toBeInTheDocument()
+    })
+
+    it('says in the list that a search failed', async () => {
+      setShortages({ data: [brakePads] })
+      renderPage()
+      fireEvent.click(picker())
+      asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isError: true })
+      fireEvent.change(screen.getByPlaceholderText(text.vendorSearch), { target: { value: 'Teile' } })
+      expect(await screen.findByText(text.vendorLoadFailed)).toBeInTheDocument()
+    })
+
+    it('keeps the picker when a later refresh of the loaded list fails', () => {
+      asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [teileNord, teileSued], meta: { total: 2 } }, isError: true })
+      setShortages({ data: [brakePads] })
+      renderPage()
+      expect(picker()).toBeInTheDocument()
+      expect(screen.queryByText(text.vendorLoadFailed)).not.toBeInTheDocument()
     })
 
     it('says so when there is no vendor at all', () => {

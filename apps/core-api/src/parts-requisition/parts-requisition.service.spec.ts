@@ -55,7 +55,6 @@ function buildTransactionClient() {
       create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
-      groupBy: jest.fn().mockResolvedValue([]),
     },
     purchaseOrderSequence: {
       findFirst: jest.fn().mockResolvedValue({ id: 'seq-1', current: 0 }),
@@ -916,6 +915,60 @@ describe('PartsRequisitionService', () => {
       );
     });
 
+    function orderLine(itemId: string, vendor: string, createdAt: Date) {
+      return {
+        catalog_item_id: itemId,
+        purchase_order: { vendor_id: vendor, createdAt },
+      };
+    }
+
+    /** Coverage reads the same delegate; only the history selects the vendor. */
+    const isHistoryQuery = (args: {
+      select?: { purchase_order?: { select?: { vendor_id?: boolean } } };
+    }) => args.select?.purchase_order?.select?.vendor_id === true;
+
+    function mockOrderHistory(rows: unknown[]) {
+      tx.purchaseOrderItem.findMany.mockImplementation((args) =>
+        Promise.resolve(isHistoryQuery(args) ? rows : []),
+      );
+    }
+
+    const historyQueries = () =>
+      tx.purchaseOrderItem.findMany.mock.calls.filter(([args]) =>
+        isHistoryQuery(args),
+      );
+
+    it('reads the order history of several articles in one query, only for lines still short (AUT-2782)', async () => {
+      const line = (itemId: string, reserved: string) => ({
+        ...buildLine({ id: `line-${itemId}` }),
+        catalog_item_id: itemId,
+        parts_reservations: [
+          buildReservation({ quantity: new Prisma.Decimal(reserved) }),
+        ],
+      });
+      tx.workshopTaskLineItem.findMany.mockResolvedValue([
+        line('catalog-1', '0'),
+        line('catalog-2', '0'),
+        line('catalog-3', '1'),
+        line('catalog-covered', '2.500'),
+      ]);
+      mockOrderHistory([]);
+
+      await service.getShortages({});
+
+      expect(historyQueries()).toHaveLength(1);
+      expect(historyQueries()[0]?.[0]).toEqual(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            catalog_item_id: {
+              in: ['catalog-1', 'catalog-2', 'catalog-3'],
+            },
+          }),
+        }),
+      );
+      expect(tx.vendorArticle.findMany).toHaveBeenCalledTimes(1);
+    });
+
     it('adds the last price per vendor and the order history of active vendors, scoped to the tenant (AUT-2782)', async () => {
       tx.workshopTaskLineItem.findMany.mockResolvedValue([
         {
@@ -936,9 +989,10 @@ describe('PartsRequisitionService', () => {
         },
       ]);
       const lastOrderedAt = new Date();
-      tx.purchaseOrder.groupBy.mockResolvedValue([
-        { vendor_id: 'v-gone', _max: { createdAt: lastOrderedAt } },
-        { vendor_id: 'v-1', _max: { createdAt: lastOrderedAt } },
+      mockOrderHistory([
+        orderLine('catalog-1', 'v-gone', lastOrderedAt),
+        orderLine('catalog-1', 'v-1', new Date(lastOrderedAt.getTime() - 1000)),
+        orderLine('catalog-1', 'v-1', lastOrderedAt),
       ]);
       tx.vendor.findMany.mockResolvedValue([
         { id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7 }] },
@@ -965,15 +1019,21 @@ describe('PartsRequisitionService', () => {
           where: expect.objectContaining({ tenant_id: tenantId }),
         }),
       );
-      expect(tx.purchaseOrder.groupBy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            tenant_id: tenantId,
-            site_id: siteId,
-            status: { not: PurchaseOrderStatus.CANCELLED },
+      expect(historyQueries()).toEqual([
+        [
+          expect.objectContaining({
+            where: {
+              tenant_id: tenantId,
+              catalog_item_id: { in: ['catalog-1'] },
+              purchase_order: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                status: { not: PurchaseOrderStatus.CANCELLED },
+              },
+            },
           }),
-        }),
-      );
+        ],
+      ]);
       expect(tx.vendor.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
