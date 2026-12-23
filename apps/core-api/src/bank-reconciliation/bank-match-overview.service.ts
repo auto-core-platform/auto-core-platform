@@ -29,11 +29,11 @@ import {
   isSupplierDebit,
 } from './bank-payable.service.js';
 import { payableOpen } from './bank-payable-match.js';
-import { hasRecordedTransferOfAmount } from './bank-recorded-transfers.js';
+import { findPaymentsWithRecordedTransfer } from './bank-recorded-transfers.js';
 import type { BankTransactionFilterQueryDto } from './bank-reconciliation.dto.js';
 import { loadCustomerNames } from './bank-suggestions.service.js';
 
-/** Upper bound of open payments assessed at once; the newest come first. */
+/** Upper bound of open payments rated at once; the newest come first. */
 const MAX_ASSESSED = 1000;
 const INVOICE_PAGE_SIZE = 200;
 
@@ -96,32 +96,71 @@ export class BankMatchOverviewService {
       this.tenantContext,
       tenantId,
     );
-    const payments = await this.openPayments(tenantId, query);
+    const open = bankStatusWhere({}, true);
+    const shown = await this.openPayments(
+      tenantId,
+      bankListWhere(tenantId, query, open),
+      MAX_ASSESSED,
+    );
+    const shownIds = new Set(shown.map(({ transfer }) => transfer.id));
+    // A second claimant of an invoice counts even when the filter or the cap hides it.
+    const rivals = await this.openPayments(tenantId, {
+      AND: [
+        open,
+        { id: { notIn: [...shownIds] } },
+        {
+          OR: [
+            { amount: { in: shown.map(({ available }) => available) } },
+            { has_open_remainder: true },
+          ],
+        },
+      ],
+    });
+    const payments = [...shown, ...rivals];
     await this.matchCredits(access, payments);
     await this.matchDebits(tenantId, payments);
-    const assessed = [];
-    for (const payment of payments) {
-      const result = assessMatches(payment.candidates);
-      assessed.push({
-        ...payment,
-        ...(await this.withoutRecordedTransfer(access, payment, result)),
-      });
-    }
-    return demoteSharedInvoices(assessed);
+    const assessed = await this.rate(access, payments);
+    return demoteSharedInvoices(assessed).filter(({ transfer }) =>
+      shownIds.has(transfer.id),
+    );
+  }
+
+  /** A transfer recorded by hand asks for a decision (AUT-2913), also without an open invoice. */
+  private async rate(
+    access: Access,
+    payments: OpenPayment[],
+  ): Promise<(OpenPayment & AssessedMatch)[]> {
+    const assessed = payments.map((payment) => ({
+      ...payment,
+      ...assessMatches(payment.candidates),
+    }));
+    const recorded = await findPaymentsWithRecordedTransfer(this.prisma, {
+      tenantId: access.tenantId,
+      siteIds: access.siteIds,
+      payments: assessed
+        .filter(({ transfer }) => isAllocatableCredit(transfer))
+        .map(({ transfer, available, match }) => ({
+          transfer,
+          available,
+          invoiceId: match?.invoiceId,
+        })),
+    });
+    return assessed.map((item) =>
+      recorded.has(item.transfer.id)
+        ? { ...item, quality: 'REVIEW', match: null }
+        : item,
+    );
   }
 
   private async openPayments(
     tenantId: string,
-    query: BankTransactionFilterQueryDto,
+    where: Prisma.BankTransactionWhereInput,
+    take?: number,
   ): Promise<OpenPayment[]> {
     const transfers = await this.prisma.bankTransaction.findMany({
-      where: {
-        ...bankListWhere(tenantId, query, bankStatusWhere({}, true)),
-        tenant_id: tenantId,
-        is_return_debit: false,
-      },
+      where: { ...where, tenant_id: tenantId, is_return_debit: false },
       orderBy: [{ booking_date: 'desc' }, { id: 'asc' }],
-      take: MAX_ASSESSED,
+      take,
     });
     const settled = await this.prisma.payment.findMany({
       where: {
@@ -269,21 +308,5 @@ export class BankMatchOverviewService {
         score: match.score,
       }));
     });
-  }
-
-  /** A transfer of this amount recorded by hand on the invoice asks for a decision (AUT-2913). */
-  private async withoutRecordedTransfer(
-    access: Access,
-    { transfer, available }: OpenPayment,
-    result: AssessedMatch,
-  ): Promise<AssessedMatch> {
-    if (!result.match || !transfer.is_credit) return result;
-    const recorded = await hasRecordedTransferOfAmount(this.prisma, {
-      transfer,
-      siteIds: access.siteIds,
-      invoiceId: result.match.invoiceId,
-      amount: available,
-    });
-    return recorded ? { quality: 'REVIEW', match: null } : result;
   }
 }

@@ -111,6 +111,42 @@ describe('Bank reconciliation: match quality overview (AUT-2924, e2e)', () => {
     expect(items.get(second.id)!.quality).toBe('REVIEW');
   });
 
+  it('keeps the review when the filter hides the second claimant', async () => {
+    await fixture.invoice('RE-HIDDEN-1', 34);
+    const visible = await fixture.transfer('RE-HIDDEN-1 sichtbar', 34);
+    const hidden = await fixture.transfer('RE-HIDDEN-1 versteckt', 34);
+    await prisma.bankTransaction.update({
+      where: { id: hidden.id, tenant_id: fixture.ownership.tenant_id },
+      data: { booking_date: new Date('2020-01-15T00:00:00.000Z') },
+    });
+
+    for (const query of ['dateFrom=2020-02-01', 'q=sichtbar']) {
+      const items = await overview(query);
+      expect(items.has(hidden.id)).toBe(false);
+      expect(items.get(visible.id)).toMatchObject({
+        quality: 'REVIEW',
+        match: null,
+      });
+    }
+  });
+
+  it('asks for a review when the full amount is already recorded and the invoice is paid', async () => {
+    const invoice = await fixture.invoice('RE-PAIDHAND-1', 61);
+    await post(`/api/invoices/${invoice.id}/transfer-payments`, {
+      idempotencyKey: randomUUID(),
+      bookingDate: viennaToday(),
+      amount: '61.00',
+      reference: 'Überweisung',
+    }).expect((res) => expect(res.status).toBeLessThan(300));
+    const transfer = await fixture.transfer('RE-PAIDHAND-1', 61);
+
+    expect((await overview()).get(transfer.id)).toMatchObject({
+      quality: 'REVIEW',
+      match: null,
+    });
+    expect(await listIds('REVIEW')).toContain(transfer.id);
+  });
+
   it('asks for a review when the same amount is already recorded on the invoice', async () => {
     const invoice = await fixture.invoice('RE-RECORDED-1', 200);
     await post(`/api/invoices/${invoice.id}/transfer-payments`, {
