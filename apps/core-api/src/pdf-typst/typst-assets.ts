@@ -38,7 +38,7 @@ async function requireDigest(path: string, expected: string): Promise<void> {
   }
 }
 
-/** Fails closed unless the binary and every bundled asset match their pinned digests. */
+/** Fails closed unless the binary and every asset in the manifest match their pinned digests. */
 export async function loadTypstToolchain(
   home: string | undefined,
   assetDirectory = ASSET_DIRECTORY,

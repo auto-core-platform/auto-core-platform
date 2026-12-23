@@ -32,9 +32,13 @@ describe('Typst toolchain pinning', () => {
     ) as { version: string; platforms: Record<string, object> };
 
     expect(pin.version).toBe('0.15.1');
-    expect(Object.keys(pin.platforms)).toEqual(
-      expect.arrayContaining(['linux-x64', 'linux-arm64', 'darwin-arm64']),
-    );
+    expect(Object.keys(pin.platforms).sort()).toEqual([
+      'darwin-arm64',
+      'darwin-x64',
+      'linux-arm64',
+      'linux-x64',
+      'win32-x64',
+    ]);
     for (const target of Object.values(pin.platforms)) {
       expect(target).toMatchObject({
         archiveSha256: expect.stringMatching(/^[0-9a-f]{64}$/),

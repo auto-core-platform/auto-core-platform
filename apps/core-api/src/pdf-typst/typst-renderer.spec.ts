@@ -56,6 +56,54 @@ describe('TypstRenderer', () => {
     }
   });
 
+  it.each([
+    ['primary', 'secondary', ['#1e3a5f'], ['#e5e7eb']],
+    ['secondary', 'primary', ['#e5e7eb'], ['#1e3a5f']],
+    ['none', 'primary', [], ['#1e3a5f']],
+    ['secondary', 'none', ['#e5e7eb'], []],
+  ] as const)(
+    'paints the header band %s and the footer band %s',
+    async (header, footer, headerFills, footerFills) => {
+      const snapshot = buildSnapshot();
+      snapshot.branding.tokens.header_band = header;
+      snapshot.branding.tokens.footer_band = footer;
+
+      const { pages } = await inspectPdf(
+        await renderer.render({ tenantId: 'tenant-a', snapshot, logoPng }),
+      );
+
+      // Bands are the only filled shapes 2 mm high.
+      const bands = (pages[0]?.shapes ?? []).filter(
+        (shape) => Math.abs(shape.height - (2 * 72) / 25.4) < 0.1,
+      );
+      const fills = (top: boolean) =>
+        bands.filter((band) => band.y > 421 === top).map((band) => band.fill);
+      expect(fills(true)).toEqual(headerFills);
+      expect(fills(false)).toEqual(footerFills);
+    },
+  );
+
+  it.each([
+    ['#e5e7eb', '#000000'],
+    ['#475569', '#ffffff'],
+    ['#0f172a', '#ffffff'],
+  ])(
+    'keeps the table header on %s readable with %s labels',
+    async (secondary, label) => {
+      const snapshot = buildSnapshot();
+      snapshot.branding.tokens.secondary_color = secondary;
+
+      const { pages } = await inspectPdf(
+        await renderer.render({ tenantId: 'tenant-a', snapshot, logoPng }),
+      );
+
+      expect(pages[0]?.shapes.map((shape) => shape.fill)).toContain(secondary);
+      for (const word of ['Beschreibung', 'Menge', 'Einzelpreis', 'Gesamt']) {
+        expect(pages[0]?.textFills.get(word)).toBe(label);
+      }
+    },
+  );
+
   it('labels English pages and renders an empty document without a logo', async () => {
     const snapshot = buildSnapshot({ locale: 'en', items: [], notes: '' });
     snapshot.branding.logo = null;
