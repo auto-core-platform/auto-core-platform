@@ -1072,6 +1072,7 @@
     "TYRE_EVENT_BEFORE_LATEST": "The time cannot be earlier than the latest entry.",
     "TYRE_EVENT_IN_FUTURE": "The time cannot be in the future.",
     "TYRE_EVENT_TYPE_UNSUPPORTED": "This event type is not supported.",
+    "TYRE_FEE_ALREADY_BILLED": "The storage fee for this season has already been billed.",
     "TYRE_FEE_CHECK_IN_ONLY": "The storage fee can only be billed with a check-in.",
     "TYRE_FEE_NOT_CONFIGURED": "No storage fee is configured.",
     "TYRE_FEE_ORDER_NOT_OPEN": "The fee can only be added to an open workshop order.",
