@@ -115,12 +115,15 @@ describe('Bank reconciliation: match quality overview (AUT-2924, e2e)', () => {
     await fixture.invoice('RE-HIDDEN-1', 34);
     const visible = await fixture.transfer('RE-HIDDEN-1 sichtbar', 34);
     const hidden = await fixture.transfer('RE-HIDDEN-1 versteckt', 34);
+    const day = visible.booking_date.toISOString().slice(0, 10);
+    const earlier = new Date(visible.booking_date);
+    earlier.setUTCDate(earlier.getUTCDate() - 40);
     await prisma.bankTransaction.update({
       where: { id: hidden.id, tenant_id: fixture.ownership.tenant_id },
-      data: { booking_date: new Date('2020-01-15T00:00:00.000Z') },
+      data: { booking_date: earlier },
     });
 
-    for (const query of ['dateFrom=2020-02-01', 'q=sichtbar']) {
+    for (const query of [`dateFrom=${day}`, 'q=sichtbar']) {
       const items = await overview(query);
       expect(items.has(hidden.id)).toBe(false);
       expect(items.get(visible.id)).toMatchObject({
