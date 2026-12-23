@@ -18,7 +18,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 jest.setTimeout(60000);
 
 const OLD_DOCUMENTS = 350;
-const day = new Date('2024-03-01T00:00:00.000Z');
+const day = new Date();
 
 /** One customer with a record in each section that AUT-4414 adds. */
 async function seedCustomer(prisma: PrismaService, tenant: TestTenantResult) {
