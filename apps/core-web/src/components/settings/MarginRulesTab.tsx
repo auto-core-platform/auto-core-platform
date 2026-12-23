@@ -44,6 +44,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
+import { IntegerInput } from '@/components/ui/integer-input'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -53,6 +55,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
+import { amountToText } from '@/lib/amount-input'
+import { readInteger } from '@/lib/euro-input'
 import { formatCurrency } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { MarginRulePreviewCard } from '@/components/settings/MarginRulePreviewCard'
@@ -64,6 +68,7 @@ import {
   nextFreePriority,
   isPriorityTaken,
 } from '@/components/settings/margin-rule-conflicts'
+import { readCostRange } from '@/components/settings/margin-rule-costs'
 
 const ROUNDING_STRATEGIES: readonly MarginRoundingStrategy[] = [
   'NONE',
@@ -74,11 +79,11 @@ const ROUNDING_STRATEGIES: readonly MarginRoundingStrategy[] = [
 
 interface RuleFormData {
   name: string
-  priority: number
+  priority: string
   brand_id: number | null
   revenue_group_id: number | null
-  cost_min: number | null
-  cost_max: number | null
+  cost_min: string
+  cost_max: string
   markup_percent: number | null
   use_supplier_rrp: boolean
   rounding: MarginRoundingStrategy
@@ -87,11 +92,11 @@ interface RuleFormData {
 
 const DEFAULT_FORM_DATA: RuleFormData = {
   name: '',
-  priority: 0,
+  priority: '0',
   brand_id: null,
   revenue_group_id: null,
-  cost_min: null,
-  cost_max: null,
+  cost_min: '',
+  cost_max: '',
   markup_percent: null,
   use_supplier_rrp: false,
   rounding: 'NONE',
@@ -127,12 +132,14 @@ function EvaluationRuleInfo() {
 
 const describedBy = (show: boolean, id: string) => (show ? id : undefined)
 
-function PriorityTakenError({ show, priority }: { show: boolean; priority: number }) {
-  const { t } = useTranslation('settings')
+function PriorityFieldError({ show, priority }: { show: boolean; priority: number }) {
+  const { t } = useTranslation(['settings', 'common'])
   if (!show) return null
   return (
     <p id="rule-priority-error" role="alert" className="text-sm text-destructive">
-      {t('marginRules.form.priorityTaken', { priority })}
+      {Number.isNaN(priority)
+        ? t('common:inputErrors.integer')
+        : t('marginRules.form.priorityTaken', { priority })}
     </p>
   )
 }
@@ -158,6 +165,7 @@ export function MarginRulesTab() {
   const [deleteCandidate, setDeleteCandidate] = React.useState<MarginRule | null>(null)
   const [markupError, setMarkupError] = React.useState(false)
   const [priorityError, setPriorityError] = React.useState(false)
+  const [submitted, setSubmitted] = React.useState(false)
   const [zeroMarkupConfirmOpen, setZeroMarkupConfirmOpen] = React.useState(false)
 
   const sortedRules = React.useMemo(() => {
@@ -179,9 +187,10 @@ export function MarginRulesTab() {
 
   const openCreateDialog = () => {
     setEditingRule(null)
-    setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority(rules) })
+    setFormData({ ...DEFAULT_FORM_DATA, priority: String(nextFreePriority(rules)) })
     setMarkupError(false)
     setPriorityError(false)
+    setSubmitted(false)
     setDialogOpen(true)
   }
 
@@ -189,11 +198,11 @@ export function MarginRulesTab() {
     setEditingRule(rule)
     setFormData({
       name: rule.name,
-      priority: rule.priority,
+      priority: String(rule.priority),
       brand_id: rule.brand_id ?? null,
       revenue_group_id: rule.revenue_group_id ?? null,
-      cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
-      cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
+      cost_min: amountToText(rule.cost_min),
+      cost_max: amountToText(rule.cost_max),
       markup_percent: rule.markup_percent != null ? Number(rule.markup_percent) : null,
       use_supplier_rrp: rule.use_supplier_rrp,
       rounding: rule.rounding,
@@ -201,6 +210,7 @@ export function MarginRulesTab() {
     })
     setMarkupError(false)
     setPriorityError(false)
+    setSubmitted(false)
     setDialogOpen(true)
   }
 
@@ -222,12 +232,22 @@ export function MarginRulesTab() {
       return
     }
 
-    if (isEmptyCostRange(formData.cost_min, formData.cost_max)) {
+    setSubmitted(true)
+    const priority = readInteger(formData.priority)
+    if (Number.isNaN(priority)) {
+      setPriorityError(true)
+      return
+    }
+
+    const costs = readCostRange(formData.cost_min, formData.cost_max)
+    if (!costs) return
+
+    if (isEmptyCostRange(costs.cost_min, costs.cost_max)) {
       toast.error(t('marginRules.toast.costRangeInvalid'))
       return
     }
 
-    if (isPriorityTaken(rules, formData.priority, editingRule)) {
+    if (isPriorityTaken(rules, priority, editingRule)) {
       setPriorityError(true)
       return
     }
@@ -252,15 +272,16 @@ export function MarginRulesTab() {
   }
 
   const saveRule = async () => {
+    const costs = readCostRange(formData.cost_min, formData.cost_max)
+    if (!costs) return
     try {
       if (editingRule) {
         const payload: UpdateMarginRulePayload = {
           name: formData.name.trim(),
-          priority: formData.priority,
+          priority: readInteger(formData.priority),
           brand_id: formData.brand_id,
           revenue_group_id: formData.revenue_group_id,
-          cost_min: formData.cost_min,
-          cost_max: formData.cost_max,
+          ...costs,
           markup_percent: formData.markup_percent,
           use_supplier_rrp: formData.use_supplier_rrp,
           rounding: formData.rounding,
@@ -271,11 +292,10 @@ export function MarginRulesTab() {
       } else {
         const payload: CreateMarginRulePayload = {
           name: formData.name.trim(),
-          priority: formData.priority,
+          priority: readInteger(formData.priority),
           brand_id: formData.brand_id,
           revenue_group_id: formData.revenue_group_id,
-          cost_min: formData.cost_min,
-          cost_max: formData.cost_max,
+          ...costs,
           markup_percent: formData.markup_percent,
           use_supplier_rrp: formData.use_supplier_rrp,
           rounding: formData.rounding,
@@ -420,18 +440,17 @@ export function MarginRulesTab() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="rule-priority">{t('marginRules.form.priority')}</Label>
-                <Input
+                <IntegerInput
                   id="rule-priority"
-                  type="number"
                   value={formData.priority}
-                  onChange={(e) => {
-                    setPriorityError(false)
-                    setFormData((prev) => ({ ...prev, priority: Number(e.target.value) || 0 }))
+                  onValueChange={(priority, edited) => {
+                    if (edited) setPriorityError(false)
+                    setFormData((prev) => ({ ...prev, priority }))
                   }}
                   aria-invalid={priorityError}
                   aria-describedby={describedBy(priorityError, 'rule-priority-error')}
                 />
-                <PriorityTakenError show={priorityError} priority={formData.priority} />
+                <PriorityFieldError show={priorityError} priority={readInteger(formData.priority)} />
               </div>
 
               <div className="space-y-2">
@@ -518,37 +537,23 @@ export function MarginRulesTab() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="rule-cost-min">{t('marginRules.form.costMin')}</Label>
-                <Input
+                <MoneyInput
                   id="rule-cost-min"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.cost_min ?? ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      cost_min: e.target.value === '' ? null : Number(e.target.value),
-                    }))
-                  }
-                  placeholder="0.00"
+                  value={formData.cost_min}
+                  onValueChange={(cost_min) => setFormData((prev) => ({ ...prev, cost_min }))}
+                  showError={submitted}
+                  placeholder="0,00"
                 />
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="rule-cost-max">{t('marginRules.form.costMax')}</Label>
-                <Input
+                <MoneyInput
                   id="rule-cost-max"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={formData.cost_max ?? ''}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      cost_max: e.target.value === '' ? null : Number(e.target.value),
-                    }))
-                  }
-                  placeholder="100.00"
+                  value={formData.cost_max}
+                  onValueChange={(cost_max) => setFormData((prev) => ({ ...prev, cost_max }))}
+                  showError={submitted}
+                  placeholder="100,00"
                 />
               </div>
             </div>

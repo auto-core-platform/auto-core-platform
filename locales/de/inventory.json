@@ -223,8 +223,7 @@
     "siteQuantity": "{{site}}: {{count}} Stk.",
     "request": "Umlagerung anfordern",
     "requestAria": "Umlagerung aus {{site}} anfordern",
-    "failed": "Bestand anderer Standorte nicht ladbar",
-    "requestFailed": "Umlagerung konnte nicht angelegt werden"
+    "failed": "Bestand anderer Standorte nicht ladbar"
   },
   "moveStock": {
     "action": "Umlagern",

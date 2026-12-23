@@ -286,6 +286,10 @@ export type VehicleReservationEntry = {
   customer_name: string | null
   previous_customer_name: string | null
   reserved_until: string | null
+  /** Deposit after this step (null once released). */
+  deposit?: string | null
+  /** Deposit the reservation held before this step. */
+  previous_deposit?: string | null
   note: string | null
 }
 
@@ -460,6 +464,9 @@ export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput,
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  /** The reservation the screen showed; a write that no longer matches is refused (409). */
+  expected_reserved_for_customer_id?: string | null
+  expected_reserved_at?: string | null
   reserved_until?: string | null
   reservation_note?: string | null
   reservation_deposit?: number | null

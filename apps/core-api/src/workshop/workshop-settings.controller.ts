@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  SaveWorkshopSettingsResponseDto,
   UpdateWorkshopSettingsDto,
   WorkshopSettingsResponseDto,
 } from './dto/workshop-settings.dto.js';
@@ -35,7 +36,7 @@ export class WorkshopSettingsController {
 
   @Put()
   @ApiOperation({ operationId: 'WorkshopController_updateSettings' })
-  @ApiOkResponse({ type: WorkshopSettingsResponseDto })
+  @ApiOkResponse({ type: SaveWorkshopSettingsResponseDto })
   updateSettings(@Body() dto: UpdateWorkshopSettingsDto) {
     return this.settingsService.updateSettings(dto);
   }
@@ -43,7 +44,7 @@ export class WorkshopSettingsController {
   @Post('copy-from-site')
   @HttpCode(200)
   @ApiOperation({ operationId: 'WorkshopController_copyOpeningHoursFromSite' })
-  @ApiOkResponse({ type: WorkshopSettingsResponseDto })
+  @ApiOkResponse({ type: SaveWorkshopSettingsResponseDto })
   copyFromSite(@Body() dto: CopyFromSiteDto) {
     return this.siteCopyService.copyOpeningHours(dto.sourceSiteId);
   }
