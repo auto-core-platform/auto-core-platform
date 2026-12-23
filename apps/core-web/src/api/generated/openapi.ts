@@ -25153,6 +25153,13 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description Bank transaction of this payment, for the deep link. */
+            bankTransactionId: string | null;
+            /**
+             * @description Current status of that transaction (the list tab it is in).
+             * @enum {string|null}
+             */
+            bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
@@ -32771,10 +32778,12 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 legal_entity_id?: string;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -32806,12 +32815,14 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
