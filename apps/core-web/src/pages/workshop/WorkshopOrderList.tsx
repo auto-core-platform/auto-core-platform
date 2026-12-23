@@ -23,6 +23,7 @@ import { useWorkshopOrderListRowBehaviour } from './useWorkshopOrderListRowBehav
 import { useWorkshopMechanicNames } from './useWorkshopMechanicNames'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
+import { WorkshopOrderFilterMarks } from './WorkshopOrderFilterMarks'
 import { toWorkshopOrderRowExport, useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
@@ -132,7 +133,12 @@ export default function WorkshopOrderList() {
         isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
-        toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
+        toolbarFilters={
+          <>
+            <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />
+            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
+          </>
+        }
         emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
         rowBehaviour={rowBehaviour}
         {...tableState}

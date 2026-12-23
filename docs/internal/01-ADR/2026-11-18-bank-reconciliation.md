@@ -114,3 +114,12 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 ### Amendment 2026-12-20 (review): ignoring and restoring debits
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
+
+## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
+
+[AUT-2930](https://linear.app/auto-core-platform/issue/AUT-2930): the column Betrag must add up to the active payments. This changes the CSV format of AUT-2597; batches exported earlier stay byte for byte as they were.
+
+- **Reversals are negative.** A `Storno` line carries the amount with a minus sign (`-1658,88`, no apostrophe).
+- **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
+- **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
+- **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.
