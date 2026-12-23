@@ -48,7 +48,7 @@ describe('TaskPackagePicker', () => {
     state.hasNextPage = true
     open()
     fireEvent.click(await screen.findByText('Mehr laden'))
-    expect(state.fetchNextPage).toHaveBeenCalled()
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
   it('adds the chosen package and confirms', async () => {
