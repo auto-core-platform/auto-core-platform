@@ -5,6 +5,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-2769: after a payment the bill leads back to the filtered payables list and on to the next bill. */
@@ -54,6 +55,7 @@ async function mockPage(page: Page) {
       return route.fulfill(json(view()))
     })
   }
+  await mockPurchaseInvoiceSummary(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
