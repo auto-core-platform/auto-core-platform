@@ -5,6 +5,8 @@ import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recha
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersByStatusBars'
+import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
 import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
@@ -196,7 +198,12 @@ export function WidgetBody(props: WidgetBodyProps) {
     case 'metric':
       return <WidgetMetricBody {...props} />
     case 'donut':
-      return <WidgetDonutBody {...props} />
+      // The open-orders role default is a bar list: counts stay visible and every status is a link (AUT-2863).
+      return isOpenOrdersByStatusWidget(props.widget) ? (
+        <OpenOrdersByStatusBars href={props.widget.href} source={props.source} rows={props.data.rows} />
+      ) : (
+        <WidgetDonutBody {...props} />
+      )
     default:
       return null
   }

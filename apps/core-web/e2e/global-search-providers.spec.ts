@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { json, mockEstimates, ORDER, PROVIDER_CASES, SITE, uid } from './utils/search-provider-cases';
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
+import { revealSettled } from './utils/reveal';
 
 /**
  * AUT-2451: every search provider's hit opens the page of its own entity. The API is mocked; the hrefs are the
@@ -39,7 +40,7 @@ test.describe('AUT-2451: every search provider opens its own entity', () => {
       const entity = hit.shows(page);
       await expect(entity).toBeVisible();
       // The screenshot must show the entity: scroll it in and check it is inside the viewport.
-      await entity.scrollIntoViewIfNeeded();
+      await revealSettled(entity);
       await expect(entity).toBeInViewport();
       await testInfo.attach(`palette-provider-${hit.type}-opened-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
     });

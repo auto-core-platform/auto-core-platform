@@ -51,20 +51,6 @@ type DashboardWidgetDialogProps = {
   pending?: boolean
 }
 
-type NameSuggestion = (type: DashboardWidgetDisplayType, calculation: DashboardWidgetMetricCalculation, groupField: string) => string
-
-/** An edited widget keeps its name; a suggestion the user has typed over stays as typed. */
-function renameUntouched(
-  setName: React.Dispatch<React.SetStateAction<string>>,
-  previous: NameSuggestion,
-  next: NameSuggestion,
-  selection: Parameters<NameSuggestion>,
-  isEdit: boolean,
-) {
-  if (isEdit || previous === next) return
-  setName((current) => (current === previous(...selection) ? next(...selection) : current))
-}
-
 export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit, pending = false }: DashboardWidgetDialogProps) {
   const { t } = useTranslation('common')
   const isEdit = Boolean(widget)
@@ -76,6 +62,9 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
   const [metricField, setMetricField] = React.useState('')
   const [nameInvalid, setNameInvalid] = React.useState(false)
   const nameInputRef = React.useRef<HTMLInputElement>(null)
+  // Set by the first input after opening. Texts or the widget list can still load then; that must not reset the form.
+  const editedRef = React.useRef(false)
+  const nameTypedRef = React.useRef(false)
 
   const categoricalFields = React.useMemo(() => groupableFields(source), [source])
   const numericFields = React.useMemo(
@@ -111,15 +100,12 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     [builtInNameFor, groupByField],
   )
 
-  /** The name suggestion of the last pass while open; null while closed. */
-  const suggestionRef = React.useRef<typeof builtInNameFor | null>(null)
-
   React.useEffect(() => {
-    const previousSuggestion = suggestionRef.current
-    suggestionRef.current = open ? builtInNameFor : null
-    if (!open) return
-    // The inputs are set once per opening. A later change of the list URL only renames an untouched suggestion.
-    if (previousSuggestion) return renameUntouched(setName, previousSuggestion, builtInNameFor, [displayType, metricCalculation, groupByField], isEdit)
+    if (!open) {
+      editedRef.current = false
+      nameTypedRef.current = false
+    }
+    if (!open || editedRef.current) return
     setNameInvalid(false)
     if (widget) {
       setDisplayType(widget.displayType)
@@ -135,7 +121,13 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
     setMetricCalculation('count')
     setMetricField(numericFields[0]?.key ?? '')
     setName(builtInNameFor('list', 'count', ''))
-  }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields, displayType, metricCalculation, groupByField, isEdit])
+  }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
+
+  // A suggested name nobody typed over keeps following late texts and data, also after another field was changed.
+  React.useEffect(() => {
+    if (!open || widget || !editedRef.current || nameTypedRef.current) return
+    setName(builtInNameFor(displayType, metricCalculation, groupByField))
+  }, [open, widget, builtInNameFor, displayType, metricCalculation, groupByField])
 
   const isDuplicate = hasIdenticalWidget(
     isEdit ? undefined : href,
@@ -158,6 +150,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
           invalid={nameInvalid}
           inputRef={nameInputRef}
           onChange={(value) => {
+            editedRef.current = true
+            nameTypedRef.current = true
             setName(value)
             setNameInvalid(false)
           }}
@@ -168,6 +162,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
           <Select
             value={displayType}
             onValueChange={(value) => {
+              editedRef.current = true
               const nextType = value as DashboardWidgetDisplayType
               maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, nextType, metricCalculation)
               setDisplayType(nextType)
@@ -190,6 +185,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
             <Select
               value={groupByField}
               onValueChange={(value) => {
+                editedRef.current = true
                 maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, displayType, metricCalculation, groupByField, value)
                 setGroupByField(value)
               }}
@@ -215,6 +211,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
               <Select
                 value={metricCalculation}
                 onValueChange={(value) => {
+                  editedRef.current = true
                   const nextCalculation = value as DashboardWidgetMetricCalculation
                   maybeAdoptBuiltInNameForSelection(displayType, metricCalculation, displayType, nextCalculation)
                   setMetricCalculation(nextCalculation)
@@ -233,7 +230,13 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
             {metricCalculation === 'sum' ? (
               <div className="space-y-2">
               <label htmlFor="dashboard-widget-metric-field" className="text-sm font-medium">{t('dashboard.sumColumn')}</label>
-              <Select value={metricField} onValueChange={setMetricField}>
+              <Select
+                value={metricField}
+                onValueChange={(value) => {
+                  editedRef.current = true
+                  setMetricField(value)
+                }}
+              >
                 <SelectTrigger id="dashboard-widget-metric-field">
                     <SelectValue placeholder={t('dashboard.sumColumnPlaceholder')} />
                   </SelectTrigger>

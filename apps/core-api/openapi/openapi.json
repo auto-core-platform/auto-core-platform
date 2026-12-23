@@ -18163,6 +18163,57 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/content": {
+      "get": {
+        "operationId": "VehicleMediaController_content",
+        "parameters": [
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "thumbnail"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the image bytes of a vehicle stock photo",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/photos/reorder": {
       "put": {
         "operationId": "VehicleMediaController_reorder",
@@ -31845,6 +31896,55 @@
         ]
       }
     },
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseExternalSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-payouts": {
       "post": {
         "operationId": "SettlementController_recordCreditPayout",
@@ -32959,6 +33059,47 @@
         ]
       }
     },
+    "/api/online-booking/requests/{id}/retention-hold": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_setRetentionHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBookingRetentionHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionHoldResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or lift the Sperrvermerk that keeps a request from retention",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}": {
       "get": {
         "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
@@ -33062,6 +33203,50 @@
         "summary": "Free start times of one appointment type",
         "tags": [
           "public-online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention": {
+      "get": {
+        "operationId": "OnlineBookingRetentionController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retention periods, approval and due requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention/approve": {
+      "post": {
+        "operationId": "OnlineBookingRetentionController_approve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve the deletion of due booking requests",
+        "tags": [
+          "online-booking"
         ]
       }
     },
@@ -33405,6 +33590,31 @@
           }
         },
         "summary": "Deterministic read-only supervision triage inbox",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
+    "/api/agent-supervision/triage/seen": {
+      "post": {
+        "operationId": "AgentSupervisionController_markTriageSeen",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSupervisionTriageSeenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a triage hint as seen (hides it for the team)",
         "tags": [
           "Agent Supervision"
         ]
@@ -52667,6 +52877,33 @@
           "days"
         ]
       },
+      "WorkshopCapacityOpenOrdersDto": {
+        "type": "object",
+        "properties": {
+          "totalHours": {
+            "type": "number",
+            "example": 5.4,
+            "description": "Planned hours of these orders."
+          },
+          "countedOnDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          }
+        },
+        "required": [
+          "totalHours",
+          "countedOnDate",
+          "orders"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -52717,6 +52954,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "openFromThisWeek": {
+            "nullable": true,
+            "description": "Only for the week after the current one: cars still on the floor or overdue that have no planned day in it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityOpenOrdersDto"
+              }
+            ]
           }
         },
         "required": [
@@ -79590,7 +79837,7 @@
           "reference": {
             "type": "string",
             "nullable": true,
-            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+            "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
           "manual": {
             "type": "boolean",
@@ -79599,6 +79846,11 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "reversedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who reversed a cash or card payment."
           }
         },
         "required": [
@@ -79663,7 +79915,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
@@ -81086,6 +81338,14 @@
               "ONLINE_BOOKING_DISABLED"
             ]
           },
+          "retentionHold": {
+            "type": "boolean",
+            "description": "Sperrvermerk: retention leaves the request"
+          },
+          "anonymized": {
+            "type": "boolean",
+            "description": "Retention removed the personal data"
+          },
           "decidedAt": {
             "type": "string",
             "description": "Decision time; the hold expiry for a lapsed hold."
@@ -81119,6 +81379,8 @@
           "requestedStartAt",
           "status",
           "reason",
+          "retentionHold",
+          "anonymized",
           "decidedAt",
           "orderId",
           "orderNumber",
@@ -81245,6 +81507,47 @@
           "reason"
         ]
       },
+      "SetBookingRetentionHoldDto": {
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hold"
+        ]
+      },
+      "BookingRetentionHoldResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "retentionHold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "retentionHold"
+        ]
+      },
+      "BookingRetentionPeriodsDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -81308,6 +81611,14 @@
             "type": "boolean",
             "description": "False while no email can be sent: the confirmation code would not reach the customer"
           },
+          "retention": {
+            "description": "Retention periods the privacy notice names (ADR-0041 §9.3)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionPeriodsDto"
+              }
+            ]
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -81326,6 +81637,7 @@
           "minLeadHours",
           "holdTtlHours",
           "emailDeliveryAvailable",
+          "retention",
           "appointmentTypes"
         ]
       },
@@ -81364,6 +81676,35 @@
           "timezone",
           "appointmentType",
           "slots"
+        ]
+      },
+      "BookingRetentionStatusDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "toDelete": {
+            "type": "number"
+          },
+          "toAnonymize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays",
+          "approvedAt",
+          "toDelete",
+          "toAnonymize"
         ]
       },
       "AltchaChallengeResponseDto": {
@@ -82100,6 +82441,50 @@
           "intent"
         ]
       },
+      "AgentSupervisionTriageSubjectDto": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the customer's vehicle on the order."
+          },
+          "order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the owning site when it is not the active one; its record opens only after switching."
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "vehicle_plate",
+          "order_number",
+          "loaner_name",
+          "loaner_plate",
+          "other_site_name"
+        ]
+      },
       "AgentSupervisionTriageItemDto": {
         "type": "object",
         "properties": {
@@ -82141,6 +82526,16 @@
               "APPROVE_REJECT",
               "OPEN_RECORD"
             ]
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Who and what the hint is about; null for agent proposals.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentSupervisionTriageSubjectDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82150,7 +82545,8 @@
           "reason",
           "created_at",
           "record_link",
-          "allowed_action"
+          "allowed_action",
+          "subject"
         ]
       },
       "AgentSupervisionTriageListResponseDto": {
@@ -82169,6 +82565,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MarkSupervisionTriageSeenDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_WAITING",
+              "CUSTOMER_DECISION",
+              "OVERDUE_LOANER"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
         ]
       },
       "AgentSupervisionTriageSummaryResponseDto": {

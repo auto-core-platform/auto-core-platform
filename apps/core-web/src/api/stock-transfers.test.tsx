@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
 import { fetchWithAuth } from "./client";
 import {
   stockTransferKeys,
@@ -25,6 +26,22 @@ function createWrapper() {
 
 describe("useStockTransfer", () => {
   afterEach(() => vi.clearAllMocks());
+
+  it("refreshes the dashboard widget after an own change, so it also works without a socket", async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ id: "transfer-1" }),
+    } as unknown as Response);
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+
+    const { result } = renderHook(() => useApproveStockTransfer("transfer-1"), {
+      wrapper: createWrapper(),
+    });
+    await result.current.mutateAsync({ expectedVersion: 1 });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: dashboardWidgetKeys.source("stock-transfers") });
+    invalidate.mockRestore();
+  });
 
   it("preserves a redacted sourceLocationId from a destination-only response", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({

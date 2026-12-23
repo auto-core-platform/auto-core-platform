@@ -1418,9 +1418,12 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
+    // The planner takes ?action=create out of the URL as soon as it has opened the sheet: listen before the click.
+    const opened = page.waitForURL(/\/workshop\/planner\?date=2026-10-15&bayId=bay-demo-1&action=create/, { waitUntil: 'commit' })
     await page.getByRole('link', { name: /Bay 1, .*15\. Okt.* im Planer planen/ }).click()
 
-    await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-10-15&bayId=bay-demo-1&action=create/)
+    await opened
+    await expect(page).toHaveURL(/\/workshop\/planner/)
     const sheet = page.getByRole('dialog')
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()
@@ -1614,6 +1617,111 @@ test.describe('AUT-2522: capacity shows the week total once', () => {
       expect(failedResponses).toEqual([])
     })
   }
+})
+
+const OPEN_NUMBERS = ['WO-DEMO-063', 'WO-DEMO-064', 'WO-DEMO-069', 'WO-DEMO-070', 'WO-DEMO-071']
+const OPEN_HOURS = [1.5, 1, 1.2, 0.9, 0.8]
+
+/** AUT-3826: the coming week (19.10.) as the API sends it; `weekend` counts 5,4 h on Monday. */
+function buildComingWeek(weekend: boolean) {
+  const week = buildWeek('2026-10-19', false, weekend ? '2026-10-18' : '2026-10-15', {})
+  if (weekend) {
+    week.days[0] = { ...week.days[0], bookedHours: 5.4, ...pool(week.days[0].availableHours, 5.4) }
+    week.totals = { bookedHours: 5.4, ...pool(week.totals.availableHours, 5.4) }
+  }
+  const orders = OPEN_NUMBERS.map((orderNumber, index) => ({
+    orderId: `demo-open-${index}`,
+    orderNumber,
+    status: index === 0 ? ('IN_PROGRESS' as const) : ('INTAKE' as const),
+    occupancyKind: 'BOOKING' as const,
+    plate: `W ${index + 1}00 OF`,
+    vehicleLabel: null,
+    customerName: null,
+    mechanicName: null,
+    taskTitles: [],
+    plannedLaborHours: OPEN_HOURS[index],
+    plannedHoursSource: 'POSITIONS' as const,
+    dayIndex: 1,
+    dayCount: 1,
+    scheduledStartAt: '2026-10-14T06:00:00.000Z',
+    carriedOverFrom: '2026-10-14',
+  }))
+  return { ...week, openFromThisWeek: { totalHours: 5.4, countedOnDate: weekend ? '2026-10-19' : null, orders } }
+}
+
+async function openComingWeek(page: Page, body: unknown, path = '/workshop/capacity?week=2026-10-19') {
+  await mockHolidays(page, [])
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+  )
+  await new AutoCorePage(page, C.page.title).navigate(path)
+}
+
+test.describe('AUT-3826: cars still open from this week', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN the coming week is opened at the weekend THEN the open cars have their own line and count on Monday at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const { consoleErrors, failedResponses } = collectFlowErrors(page)
+      await openComingWeek(page, buildComingWeek(true), '/workshop/capacity')
+
+      const block = page.getByTestId('capacity-open-orders')
+      await expect(block.getByRole('heading')).toHaveText('Noch offen aus dieser Woche: 5 Aufträge · 5,4 h')
+      await expect(block).toContainText(/Zählt am Mo\., 19\. Okt\. 2026 mit/)
+      await expect(block.getByRole('listitem')).toHaveCount(5)
+      await expect(page.getByText('WO-DEMO-063', { exact: true })).toHaveCount(1)
+      if (width < 1024) {
+        await expect(page.getByTestId('capacity-day-total')).toContainText('5,4 h')
+      } else {
+        await expect(page.getByTestId('capacity-totals-row').getByRole('cell').nth(0)).toContainText('5,4 h')
+      }
+      await expectNoPageScroll(page)
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+
+      await testInfo.attach(`capacity-open-orders-weekend-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the coming week is opened on a weekday THEN the open hours are listed without a counting day', async ({ page }, testInfo) => {
+    await openComingWeek(page, buildComingWeek(false))
+
+    const block = page.getByTestId('capacity-open-orders')
+    await expect(block.getByRole('heading')).toHaveText('Noch offen aus dieser Woche: 5 Aufträge · 5,4 h')
+    await expect(block).not.toContainText('Zählt am')
+    await testInfo.attach('capacity-open-orders-weekday-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN no car is open THEN the coming week has no extra line', async ({ page }, testInfo) => {
+    await openComingWeek(page, { ...buildComingWeek(false), openFromThisWeek: null })
+
+    await expect(page.getByTestId('capacity-totals-row')).toBeVisible()
+    await expect(page.getByTestId('capacity-open-orders')).toHaveCount(0)
+    await testInfo.attach('capacity-open-orders-empty-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the week cannot be loaded THEN the error shows and no open line', async ({ page }, testInfo) => {
+    await mockHolidays(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    )
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?week=2026-10-19')
+
+    await expect(page.getByRole('alert').filter({ hasText: C.page.loadError })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('capacity-open-orders')).toHaveCount(0)
+    await testInfo.attach('capacity-open-orders-error-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })
 
 test.describe('AUT-3824 bay cells count the occupied time', () => {

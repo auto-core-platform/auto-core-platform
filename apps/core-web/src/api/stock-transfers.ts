@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
 import { i18n } from "@/lib/i18n";
 import { fetchWithAuth } from "./client";
 import { throwHttpError } from "@/lib/error-utils";
@@ -51,7 +52,11 @@ async function settleStockTransferMutation(
   transfer: StockTransfer,
 ) {
   queryClient.setQueryData(stockTransferKeys.detail(transfer.id), transfer);
-  await queryClient.invalidateQueries({ queryKey: stockTransferKeys.all });
+  // The dashboard widget counts the list's rows, so it goes stale with them (also without a socket).
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: stockTransferKeys.all }),
+    queryClient.invalidateQueries({ queryKey: dashboardWidgetKeys.source("stock-transfers") }),
+  ]);
 }
 
 export function useStockTransfers(

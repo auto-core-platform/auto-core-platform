@@ -16,6 +16,7 @@ import { siteKeys } from "@/api/sites";
 import { receivablesKeys } from "@/api/receivables";
 import { bankReconciliationKeys } from "@/api/useBankReconciliation";
 import { stockTransferKeys } from "@/api/stock-transfers";
+import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { workshopKeys } from "@/api/workshop";
 import { workshopEstimateKeys } from "@/api/workshop-estimates";
@@ -374,6 +375,9 @@ describe("RealtimeDashboardSyncProvider", () => {
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: inventoryKeys.all,
       refetchType: "active",
+    });
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: dashboardWidgetKeys.source("stock-transfers"),
     });
     expect(invalidateQueries).not.toHaveBeenCalledWith({
       queryKey: customerKeys.all,
