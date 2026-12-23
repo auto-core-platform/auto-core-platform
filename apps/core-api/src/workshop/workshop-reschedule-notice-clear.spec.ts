@@ -45,6 +45,7 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
       invoice: { findFirst: jest.fn().mockResolvedValue(null) },
       partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const services = {
       tenantContext: {

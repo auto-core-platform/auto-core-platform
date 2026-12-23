@@ -150,7 +150,8 @@
       "prefixInvalid": "Max. 20 Zeichen: Buchstaben, Ziffern, - _ / . und {YYYY}.",
       "nextNumberInvalid": "Nächste Nummer muss mindestens 1 sein.",
       "prefixHintLabel": "Hinweis zum Jahresplatzhalter",
-      "prefixPlaceholder": "RE-{YYYY}-"
+      "prefixPlaceholder": "RE-{YYYY}-",
+      "nextNumberTooHigh": "Höchstens 999999999."
     },
     "saveChanges": "Änderungen speichern",
     "toast": {
@@ -210,6 +211,12 @@
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
         "manual": "Manuelle Positionen"
       }
+    },
+    "jumpDialog": {
+      "title": "Nummern überspringen?",
+      "skipped": "{{skipped}} Nummern werden übersprungen.",
+      "change": "Nächste Nummer: {{from}} → {{to}}",
+      "confirm": "Überspringen"
     }
   },
   "revenueGroups": {
@@ -233,6 +240,7 @@
       "assign": "Konto zuordnen",
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "defaultSet": "Standard geändert",
       "deactivated": "Erlösgruppe deaktiviert",
       "activated": "Erlösgruppe aktiviert",
       "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
@@ -250,6 +258,8 @@
       "actions": "Aktionen",
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
+      "setDefault": "Als Standard setzen",
+      "setDefaultAria": "{{name}} als Standard setzen",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
@@ -1819,6 +1829,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "selfBody": "Sie entfernen sich selbst. Kein Zugriff mehr auf {{site}}.",
       "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
@@ -1933,7 +1944,14 @@
         "body": "Die Person wird abgemeldet und kann sich nicht mehr anmelden. Zugewiesene Aufgaben bleiben bestehen.",
         "confirm": "Deaktivieren"
       },
-      "sites": "Standorte"
+      "sites": "Standorte",
+      "payments": {
+        "label": "Darf kassieren",
+        "info": "Bar- und Kartenzahlung an zugewiesenen Standorten. Kein Storno, keine Überweisung.",
+        "infoAria": "Info zum Kassieren",
+        "saved": "Kassierrecht gespeichert",
+        "failed": "Kassierrecht nicht gespeichert"
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -2048,6 +2066,7 @@
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
+        "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
       },
@@ -2500,6 +2519,10 @@
       "csvColumn": "CSV-Spalte",
       "required": "Pflicht",
       "mapAria": "Zuordnung für {{field}}",
+      "columnPosition": "{{header}} (Spalte {{position}})",
+      "reused": "Spalte mehrfach verwendet",
+      "skipped_one": "{{count}} Spalte wird nicht übernommen: {{columns}}",
+      "skipped_other": "{{count}} Spalten werden nicht übernommen: {{columns}}",
       "missingRequired": "Pflichtfelder zuordnen: {{fields}}",
       "options": {
         "updateExisting": "Bestehende aktualisieren",
@@ -2542,12 +2565,18 @@
         "inUse": "E-Mail gehört schon zu {{name}}",
         "inUseWithId": "E-Mail gehört schon zu {{name}} ({{id}})",
         "legend": "Kunde in Zeile {{row}}",
+        "legend_vendor": "Lieferant in Zeile {{row}}",
         "own": "Eigener Kunde",
+        "own_vendor": "Eigener Lieferant",
         "same": "Derselbe Kunde",
+        "same_vendor": "Derselbe Lieferant",
         "withoutEmail": "Ohne E-Mail importiert",
+        "withoutEmail_vendor": "Als eigener Lieferant",
         "rename": "Name: {{from}} → {{to}}",
         "sameRenames": "Derselbe Kunde: {{from}} → {{to}}",
-        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}"
+        "sameRenames_vendor": "Derselbe Lieferant: {{from}} → {{to}}",
+        "sameKeeps": "Derselbe Kunde: {{from}} bleibt, nicht {{to}}",
+        "sameKeeps_vendor": "Derselbe Lieferant: {{from}} bleibt, nicht {{to}}"
       },
       "title": "4. Testlauf-Bericht",
       "stale": {
@@ -3075,6 +3104,28 @@
       "updated": "Eigenes Feld aktualisiert.",
       "archived": "Eigenes Feld archiviert.",
       "unarchived": "Eigenes Feld wiederhergestellt."
+    },
+    "removal": {
+      "used": {
+        "CUSTOMER_one": "{{count}} Kunde hat „{{value}}“.",
+        "CUSTOMER_other": "{{count}} Kunden haben „{{value}}“.",
+        "VEHICLE_one": "{{count}} Fahrzeug hat „{{value}}“.",
+        "VEHICLE_other": "{{count}} Fahrzeuge haben „{{value}}“."
+      },
+      "choice": "Vorhandene Werte „{{value}}“",
+      "keep": "Behalten, nicht mehr anbieten",
+      "moveTo": "Umstellen auf „{{option}}“",
+      "counting": "Anzahl wird geladen.",
+      "countFailed": "Anzahl konnte nicht geladen werden."
+    },
+    "archive": {
+      "title": "„{{label}}“ archivieren?",
+      "affected": {
+        "CUSTOMER_one": "{{count}} Kunde hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "CUSTOMER_other": "{{count}} Kunden haben einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "VEHICLE_one": "{{count}} Fahrzeug hat einen Wert. Er wird ausgeblendet, nicht gelöscht.",
+        "VEHICLE_other": "{{count}} Fahrzeuge haben einen Wert. Er wird ausgeblendet, nicht gelöscht."
+      }
     }
   },
   "onlineBooking": {
@@ -3243,9 +3294,14 @@
       "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Widerrufen"
     },
+    "rotateActiveDialog": {
+      "title": "Altes Secret noch gültig",
+      "description": "„{{name}}“: gültig bis {{until}}. Erneuern beendet es sofort.",
+      "confirm": "Altes Secret jetzt ungültig machen"
+    },
     "rotateDialog": {
       "title": "Secret erneuern?",
-      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "description": "Neues Secret für „{{name}}“. Das alte gilt noch 24 Stunden.",
       "confirm": "Erneuern"
     },
     "toast": {

@@ -150,7 +150,7 @@ function RecordControls({
   return (
     <>
       <Select value={form.method} onValueChange={(value) => form.setMethod(value as 'CASH' | 'CARD')}>
-        <SelectTrigger className="h-9 w-[120px] max-sm:w-full" aria-label={t('settlement.methodLabel')}>
+        <SelectTrigger className="h-9 w-[120px] max-sm:min-h-11 max-sm:w-full" aria-label={t('settlement.methodLabel')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

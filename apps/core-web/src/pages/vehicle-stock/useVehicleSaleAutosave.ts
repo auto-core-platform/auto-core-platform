@@ -7,6 +7,7 @@ import {
   useUpdateVehicleSale,
   type VehicleSale,
 } from '@/api/vehicle-stock'
+import { ClientValidationError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import { storedSaleSerialized, type VehicleSaleDraftFacts } from './vehicle-sale-draft'
@@ -61,7 +62,11 @@ async function saveSaleFacts(
 }
 
 /** Saves run one after another, so an older save never overwrites a newer one. Tracks the saved sale and its status. */
-function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefined) {
+function useVehicleSaleSaves(
+  routeSaleId: string,
+  existing: VehicleSale | undefined,
+  onCreated: (saleId: string) => void,
+) {
   const navigate = useNavigate()
   const { mutateAsync: createSale } = useCreateVehicleSale()
   const { mutateAsync: updateSale } = useUpdateVehicleSale()
@@ -84,6 +89,9 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
         if (createdId) {
           saleIdRef.current = createdId
           setSaleId(createdId)
+          // The page is ahead of the server from here on, so the new sale is not read back into it.
+          hydratedSaleId.current = createdId
+          onCreated(createdId)
           navigate(`/vehicle-stock/sales/${createdId}`, { replace: true })
         }
         lastSavedSerialized.current = serialized
@@ -97,7 +105,7 @@ function useVehicleSaleSaves(routeSaleId: string, existing: VehicleSale | undefi
     })
     saveQueue.current = saveOperation
     return saveOperation
-  }, [createSale, updateSale, navigate])
+  }, [createSale, updateSale, navigate, onCreated])
 
   useEffect(() => {
     if (!existing || hydratedSaleId.current === existing.id) return
@@ -126,14 +134,17 @@ export function useVehicleSaleAutosave({
   existing,
   facts,
   enabled,
+  onCreated,
 }: {
   routeSaleId: string
   existing: VehicleSale | undefined
   facts: VehicleSaleDraftFacts
   enabled: boolean
+  /** Called with the id of the sale the first save created, before the page moves to its address. */
+  onCreated: (saleId: string) => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const { lastSavedSerialized, persistSaleFacts, ...saves } = useVehicleSaleSaves(routeSaleId, existing)
+  const { lastSavedSerialized, persistSaleFacts, ...saves } = useVehicleSaleSaves(routeSaleId, existing, onCreated)
   const { saleId } = saves
   const saveTimer = useRef<number | null>(null)
   const pendingSave = useRef<Promise<void> | null>(null)
@@ -169,6 +180,8 @@ export function useVehicleSaleAutosave({
   }
 
   const saveIfChanged = async () => {
+    // An unclear price would be sent as null and keep the older stored one, e.g. on the invoice.
+    if (Number.isNaN(facts.sale_price)) throw new ClientValidationError(t('sale.priceUnclear'))
     const serialized = JSON.stringify(facts)
     if (serialized !== lastSavedSerialized.current) {
       await persistSaleFacts(facts, serialized)

@@ -1,12 +1,15 @@
 import { useTranslation } from 'react-i18next'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import type { BookingFieldErrors } from './booking-errors'
 import type { ContactValues } from './booking-validation'
 import { Textarea } from '@/components/ui/textarea'
 
 type BookingContactFieldsProps = {
   values: ContactValues
+  errors: BookingFieldErrors
   onChange: (next: ContactValues) => void
 }
 
@@ -63,7 +66,7 @@ const MAX_LENGTH: Record<keyof ContactValues, number> = {
 }
 
 /** The only fields the ADR allows (§9.4): name, email, plate, and optional phone, vehicle and message. */
-export function BookingContactFields({ values, onChange }: BookingContactFieldsProps) {
+export function BookingContactFields({ values, errors, onChange }: BookingContactFieldsProps) {
   const { t } = useTranslation('workshop')
   const set = (key: keyof ContactValues, value: string) => onChange({ ...values, [key]: value })
   return (
@@ -83,11 +86,13 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
             spellCheck={field.spellCheck}
             enterKeyHint='next'
             aria-required={field.required || undefined}
-            className='bg-card'
+            className='bg-card aria-invalid:border-destructive'
             maxLength={MAX_LENGTH[field.key]}
             value={values[field.key]}
             onChange={(event) => set(field.key, event.target.value)}
+            {...fieldInvalidProps(`booking-${field.key}-error`, errors[field.key])}
           />
+          <FieldError id={`booking-${field.key}-error`} message={errors[field.key]} />
         </div>
       ))}
       <div className='space-y-1.5 sm:col-span-2'>
@@ -98,8 +103,10 @@ export function BookingContactFields({ values, onChange }: BookingContactFieldsP
           maxLength={MAX_LENGTH.message}
           value={values.message}
           onChange={(event) => set('message', event.target.value)}
-          className='bg-card'
+          className='bg-card aria-invalid:border-destructive'
+          {...fieldInvalidProps('booking-message-error', errors.message)}
         />
+        <FieldError id='booking-message-error' message={errors.message} />
       </div>
     </div>
   )

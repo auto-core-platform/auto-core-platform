@@ -22,7 +22,6 @@ export function LoanerHandOverOdometerField({ odometer, error }: {
         label={t('loaner.odometer')}
         value={odometer.value}
         error={error}
-        min={last?.odometer ?? undefined}
         onChange={odometer.setValue}
       />
       {lastKm ? (

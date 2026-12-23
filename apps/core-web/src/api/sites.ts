@@ -64,7 +64,11 @@ export function useSiteDirectory(enabled = true) {
  * PATCH /api/me/active-site — switches the session site and emits
  * site:context_updated on user_{firebaseUid} for every other tab.
  */
-export function useSetActiveSite() {
+/**
+ * `beforeRescope` runs once the switch is saved, before the app is remounted for the new site. A page to open there
+ * must be set in this step: the router of the caller is gone once the switch has resolved (AUT-3823).
+ */
+export function useSetActiveSite(options?: { beforeRescope?: () => void }) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -85,6 +89,7 @@ export function useSetActiveSite() {
     onSuccess: async () => {
       // Every cached query may belong to the site being left, not only the operational families. The same user
       // keeps saved views, the dashboard layout and the push registration across a site switch.
+      options?.beforeRescope?.()
       await resetClientContextAndRescope(queryClient, true)
     },
   });

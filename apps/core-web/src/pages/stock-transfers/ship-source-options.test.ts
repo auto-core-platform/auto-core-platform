@@ -4,6 +4,7 @@ import {
   buildShipSourceOptions,
   isSplitValid,
   pickDefaultShipSource,
+  splitAssigned,
   suggestShipSplit,
 } from "./ship-source-options";
 
@@ -136,3 +137,25 @@ describe("pickDefaultShipSource with a needed quantity", () => {
     expect(pickDefaultShipSource(options, ["a"], 20)).toBe("a");
   });
 });
+
+describe('split quantities in German writing (AUT-3541)', () => {
+  it('adds up "1.200" and "300" to the approved 1500, and proposes decimals with a comma', () => {
+    const rows = [
+      { locationId: 'a', quantity: '1.200' },
+      { locationId: 'b', quantity: '300' },
+    ]
+
+    expect(splitAssigned(rows)).toBe(1500)
+    expect(isSplitValid(rows, '1500.000', null)).toBe(true)
+    expect(
+      suggestShipSplit(
+        [
+          { locationId: 'a', code: 'A', name: 'A', available: 1.125 },
+          { locationId: 'b', code: 'B', name: 'B', available: 1 },
+        ],
+        2.125,
+        null,
+      )?.map((row) => row.quantity),
+    ).toEqual(['1,125', '1'])
+  })
+})
