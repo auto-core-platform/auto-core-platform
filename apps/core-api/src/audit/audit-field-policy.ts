@@ -126,6 +126,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'cost_price_est',
     'hourly_rate_snapshot',
     'standard_aw',
+    'standard_time_source',
     'actual_hours',
     'internal_cost_rate',
     'deferred_part_reservation',

@@ -16,6 +16,11 @@ import {
   canonicalLaborMakeKey,
   resolveLaborMakePrefix,
 } from './labor-operation-make.js';
+import {
+  LABOR_FITMENT_OVERLAP_ISSUE,
+  standardTimesOverlap,
+  type StandardTimeQualifier,
+} from './labor-standard-time-overlap.js';
 import { parseGermanNumber } from './number-parse.util.js';
 
 export type NormalizedStandardTimeRow = {
@@ -42,6 +47,8 @@ export type StandardTimeMatchContext = {
   brandIdByMake: Map<string, number>;
   /** Fitments of the tenant by their match key. */
   fitmentByKey: Map<string, StandardTimeFitmentSnapshot>;
+  /** Times per operation id: the stored ones, then those this file adds. */
+  qualifiersByOperation: Map<string, StandardTimeQualifier[]>;
   fitmentIds: Set<string>;
   canonicalMakeByKey: Map<string, string>;
   makePrefixes: Record<string, string> | undefined;
@@ -287,6 +294,11 @@ export function planStandardTimeDryRunRow(
     });
   }
   if (!existing) {
+    const qualifiers = context.qualifiersByOperation.get(operationId) ?? [];
+    if (qualifiers.some((other) => standardTimesOverlap(row, other))) {
+      return rowIssue(rowNo, row, LABOR_FITMENT_OVERLAP_ISSUE);
+    }
+    context.qualifiersByOperation.set(operationId, [...qualifiers, row]);
     return {
       row_no: rowNo,
       external_id: row.external_id,

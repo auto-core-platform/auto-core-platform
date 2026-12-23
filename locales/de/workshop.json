@@ -2417,7 +2417,23 @@
       "notANumber": "Zahl eingeben, z. B. 2,5",
       "tooManyDecimals": "Zu viele Nachkommastellen",
       "tooLarge": "Wert zu hoch"
-    }
+    },
+    "timeChoice": {
+      "several": "Zeit wählen",
+      "title": {
+        "SEVERAL_TIMES": "Mehrere Zeiten – bitte wählen",
+        "ENGINE_CODE_MISSING": "Motorcode fehlt – Zeit wählen"
+      },
+      "general": "Allgemeine Zeit",
+      "fromYear": "ab {{year}}",
+      "toYear": "bis {{year}}"
+    },
+    "timeSource": {
+      "VEHICLE": "Zeit: Fahrzeug",
+      "GENERAL": "Zeit: allgemein",
+      "CHOSEN": "Zeit: gewählt"
+    },
+    "addNeedsTime": "Erst eine Zeit wählen"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",

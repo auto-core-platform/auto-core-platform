@@ -8,6 +8,7 @@ function createTxMock() {
     laborOperation: { findFirst: jest.fn() },
     laborFitment: {
       create: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -78,6 +79,24 @@ describe('labor standard time import apply', () => {
         }),
       }),
     );
+  });
+
+  it('refuses a create that another job made overlapping', async () => {
+    const tx = createTxMock();
+    tx.laborOperation.findFirst.mockResolvedValue({ id: 'op-1' });
+    tx.laborFitment.findMany.mockResolvedValue([
+      { ...payload, id: 'other', year_from: 2014, year_to: 2018 },
+    ]);
+    await expect(
+      applyStandardTimeImportRow(asTx(tx), ctx, {
+        row_no: 1,
+        action: ImportRowAction.CREATE,
+        entity_id: null,
+        external_id: 'ST-1',
+        normalized_json: payload,
+      }),
+    ).rejects.toMatchObject({ code: 'IMPORT_LABOR_FITMENT_OVERLAP' });
+    expect(tx.laborFitment.create).not.toHaveBeenCalled();
   });
 
   it('fails a create whose operation is gone', async () => {

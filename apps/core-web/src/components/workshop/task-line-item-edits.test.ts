@@ -19,3 +19,12 @@ describe('mergeLineItem with cancelled lines', () => {
     expect(items[0].qty).toBe(3)
   })
 })
+
+describe('mergeLineItem and a chosen labor time (AUT-4329)', () => {
+  const line = { id: 'l-1', type: 'LABOR' as const, itemNo: 'BRK', qty: 1, unitPrice: 90 }
+
+  it('keeps a chosen time on its own line', () => {
+    const next = { ...line, id: 'l-2', standardTimeSource: 'CHOSEN' }
+    expect(mergeLineItem([line], next)).toEqual({ items: [line, next], mergedId: null })
+  })
+})

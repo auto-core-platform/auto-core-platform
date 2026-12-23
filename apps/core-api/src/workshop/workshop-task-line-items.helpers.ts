@@ -26,6 +26,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from './workshop-line-item-type.helpers.js';
+import { auditChosenLaborTimes } from './workshop-labor-time-audit.js';
 
 export interface DeleteLineItemsContext {
   tx: Prisma.TransactionClient;
@@ -617,6 +618,7 @@ export function buildNewTaskLineItemRecord(
     ...workshopLinePrice(item),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
+    standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
     cost_bearer: item.costBearer ?? null,
@@ -648,6 +650,7 @@ export async function createNewTaskLineItems(
     ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });
+  await auditChosenLaborTimes(tx, tenantId, newItems, records);
   return records.map((record) => ({
     id: record.id as string,
     type: record.type,

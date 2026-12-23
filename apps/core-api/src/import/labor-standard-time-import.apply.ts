@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import {
   ApplyRowStaleError,
+  ImportRowDomainError,
   resolveImportExternalId,
 } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -15,6 +16,11 @@ import {
   recordImportRowEntityId,
 } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
+import {
+  LABOR_FITMENT_OVERLAP_ISSUE,
+  standardTimesOverlap,
+  type StandardTimeQualifier,
+} from './labor-standard-time-overlap.js';
 
 export type StandardTimeApplyContext = {
   tenantId: string;
@@ -60,6 +66,21 @@ async function createFitment(
   });
   if (!operation) {
     throw new ApplyRowStaleError();
+  }
+  // Another job may have added an overlapping time since this row was planned.
+  const stored = await tx.laborFitment.findMany({
+    where: {
+      tenant_id: ctx.tenantId,
+      labor_operation_id: operation.id,
+      standard_aw: { not: null },
+    },
+  });
+  const qualifier = payload as unknown as StandardTimeQualifier;
+  if (stored.some((other) => standardTimesOverlap(qualifier, other))) {
+    throw new ImportRowDomainError(
+      LABOR_FITMENT_OVERLAP_ISSUE.code,
+      LABOR_FITMENT_OVERLAP_ISSUE.message,
+    );
   }
   const created = await tx.laborFitment.create({
     data: {

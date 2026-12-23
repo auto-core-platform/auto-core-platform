@@ -45,6 +45,7 @@ function context(
     makePrefixes: undefined,
     externalIdSeenInFile: new Map(),
     keySeenInFile: new Map(),
+    qualifiersByOperation: new Map(),
     ...overrides,
   };
 }
@@ -155,14 +156,18 @@ describe('labor standard time import logic', () => {
     expect(second.errors[0].code).toBe('IMPORT_NATURAL_KEY_CONFLICT');
   });
 
-  it('allows the same model with another year range or engine', () => {
+  it('allows the same model with another year range, and another model', () => {
     const ctx = context();
     plan(1, record(), ctx);
     expect(
-      plan(2, record({ external_id: 'ST-2', year_to: '2016' }), ctx).action,
+      plan(
+        2,
+        record({ external_id: 'ST-2', year_from: '2016', year_to: '2018' }),
+        ctx,
+      ).action,
     ).toBe(ImportRowAction.CREATE);
     expect(
-      plan(3, record({ external_id: 'ST-3', engine_code: 'E1' }), ctx).action,
+      plan(3, record({ external_id: 'ST-3', model: 'Model B' }), ctx).action,
     ).toBe(ImportRowAction.CREATE);
   });
 
@@ -232,5 +237,58 @@ describe('labor standard time import logic', () => {
       ctx.mappingByExternalId.set('ST-1', 'gone');
       expect(plan(1, record(), ctx).action).toBe(ImportRowAction.CREATE);
     });
+  });
+});
+
+describe('labor standard time overlaps (AUT-4329)', () => {
+  const stored = {
+    make: 'Example Make',
+    model: 'Model A',
+    year_from: 2010,
+    year_to: 2015,
+    engine_code: null,
+  };
+  const withStored = (over = {}) =>
+    context({
+      qualifiersByOperation: new Map([['op-1', [{ ...stored, ...over }]]]),
+    });
+  const overlapRow = (over: Record<string, string>) =>
+    record({ external_id: 'ST-9', ...over });
+
+  it.each([
+    [{ year_from: '2015', year_to: '2018' }, {}],
+    [{ year_from: '', year_to: '' }, {}],
+    [{ year_from: '2012', year_to: '2013', engine_code: 'CJSA' }, {}],
+    [{ year_from: '2012', year_to: '2013' }, { engine_code: 'CJSA' }],
+  ])('rejects %j against stored %j', (row, over) => {
+    const result = plan(1, overlapRow(row), withStored(over));
+    expect(result.errors.map((issue) => issue.code)).toEqual([
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    ]);
+  });
+
+  it.each([
+    [{ year_from: '2016', year_to: '2018' }, {}],
+    [{ year_from: '2012', engine_code: 'CJSA' }, { engine_code: 'CAYC' }],
+    [{ model: 'Model B' }, {}],
+  ])('accepts %j next to stored %j', (row, over) => {
+    const result = plan(1, overlapRow(row), withStored(over));
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects the second of two overlapping rows of one file', () => {
+    const ctx = context();
+    const first = plan(
+      1,
+      overlapRow({ year_from: '2010', year_to: '2015' }),
+      ctx,
+    );
+    const second = plan(
+      2,
+      record({ external_id: 'ST-10', year_from: '2014', year_to: '2020' }),
+      ctx,
+    );
+    expect(first.errors).toEqual([]);
+    expect(second.errors[0].code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
   });
 });
