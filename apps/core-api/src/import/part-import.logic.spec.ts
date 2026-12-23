@@ -248,6 +248,40 @@ describe('part-import.logic', () => {
     });
   });
 
+  it.each([
+    ['5.50', ImportRowAction.SKIP],
+    ['6.00', ImportRowAction.UPDATE],
+  ])(
+    'treats a stored "Stk" as the file\'s "pcs" (cost %s, AUT-3481)',
+    (cost, action) => {
+      const context = emptyPartContext();
+      context.mappingByExternalId.set('P-001', 'item-1');
+      context.itemById.set('item-1', {
+        id: 'item-1',
+        sku: '0451103316',
+        name: 'Ölfilter',
+        unit: 'Stk',
+        cost_price: 5.5,
+        retail_price: 12.9,
+        ean: null,
+        brand_id: 10,
+        revenue_group_id: 20,
+        source_system: 'incadea:pilot',
+        external_article_id: 'P-001',
+        superseded_by_id: null,
+        specs: null,
+      });
+      const [result] = planPartDryRunRows(
+        [makePartRecord({ ean: '', unit: 'Stk', cost_price: cost })],
+        IDENTITY_MAPPING,
+        'incadea:pilot',
+        { update_existing: true },
+        context,
+      );
+      expect(result?.action).toBe(action);
+    },
+  );
+
   it('rejects duplicate SKU in the same file without corrupting valid rows', () => {
     const context = emptyPartContext();
     const results = planPartDryRunRows(
@@ -431,6 +465,8 @@ describe('part-import.logic', () => {
   it.each([
     ['retail_price', '12.345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
     ['cost_price', '12.345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
+    ['retail_price', '12,345', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
+    ['cost_price', '12,345', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
     ['retail_price', '10000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],
     ['cost_price', '10000000.00', IMPORT_ERROR_CODES.INVALID_COST_PRICE],
     ['retail_price', '1000000000000000', IMPORT_ERROR_CODES.INVALID_RETAIL_PRICE],

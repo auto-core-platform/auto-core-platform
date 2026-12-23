@@ -37,6 +37,12 @@ export function useInventoryCountEntryQueue(countId: string) {
     return () => window.clearInterval(timer)
   }, [online, hasWaiting, queue, send])
 
+  useEffect(() => {
+    const handleOnline = () => queue.reconnected(send)
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [queue, send])
+
   // Entries that could not be stored on the device only live as long as the page.
   useBeforeUnloadGuard(!state.persisted && state.items.length > 0)
 

@@ -5774,6 +5774,36 @@
         ]
       }
     },
+    "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
+      "get": {
+        "operationId": "InvoicesController_getOrderCostBearers",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCostBearerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -43606,6 +43636,66 @@
           "meta"
         ]
       },
+      "OrderCostBearerGroupDto": {
+        "type": "object",
+        "properties": {
+          "cost_bearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "total_net": {
+            "type": "string",
+            "example": "100.00",
+            "description": "Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now."
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "payer_missing": {
+            "type": "boolean",
+            "description": "No payer is configured for a draft yet."
+          }
+        },
+        "required": [
+          "cost_bearer",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "payer_missing"
+        ]
+      },
+      "OrderCostBearerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "split_invoicing": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCostBearerGroupDto"
+            }
+          },
+          "internal_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Net value of internal work: no invoice."
+          }
+        },
+        "required": [
+          "split_invoicing",
+          "groups",
+          "internal_net"
+        ]
+      },
       "CreateDraftInvoiceDto": {
         "type": "object",
         "properties": {
@@ -54037,6 +54127,10 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "example": "RE-D-1042"
           },
           "status": {
             "type": "string",
@@ -75555,6 +75649,33 @@
           "blocked"
         ]
       },
+      "ImportUndoPriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "currentCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "currentRetail": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousCost": {
+            "type": "number",
+            "nullable": true
+          },
+          "previousRetail": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentCost",
+          "currentRetail",
+          "previousCost",
+          "previousRetail"
+        ]
+      },
       "ImportUndoRowPreviewDto": {
         "type": "object",
         "properties": {
@@ -75594,6 +75715,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "priceChange": {
+            "description": "Supplier price lists only: prices now and after the undo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportUndoPriceChangeDto"
+              }
+            ]
           }
         },
         "required": [

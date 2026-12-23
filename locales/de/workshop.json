@@ -287,7 +287,11 @@
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
-      "matches_other": "{{count}} Treffer"
+      "matches_other": "{{count}} Treffer",
+      "ready": "abholbereit",
+      "readySome": "{{count}} abholbereit",
+      "searchAll": "In allen Aufträgen suchen",
+      "plannedOn": "Am {{date}} geplant"
     }
   },
   "mechanic": {
@@ -2591,7 +2595,9 @@
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
-    "waitingToStart": "Wartet auf Arbeitsbeginn"
+    "waitingToStart": "Wartet auf Arbeitsbeginn",
+    "openDrafts_one": "{{count}} Entwurf noch offen",
+    "openDrafts_other": "{{count}} Entwürfe noch offen"
   },
   "checkout": {
     "discountLeave": {
@@ -3808,6 +3814,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
     "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+  },
+  "costBearers": {
+    "customerPays": "Kunde zahlt",
+    "invoicesTitle": "Rechnungen",
+    "invoice": "Rechnung {{number}}",
+    "noDraft": "Noch kein Entwurf",
+    "payerMissing": "Zahler fehlt in den Einstellungen",
+    "internal": "Intern, keine Rechnung",
+    "net": "{{amount}} netto",
+    "loading": "Beträge werden geladen",
+    "loadFailed": "Beträge je Kostenträger fehlen",
+    "retry": "Erneut laden",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Mehrarbeit nicht bestätigt (KVA {{number}})",
