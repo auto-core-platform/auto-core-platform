@@ -53,7 +53,7 @@ The `FinanceSettings` entity is mapped in the UI to the primary "Settings" tab. 
 
 ### Fiscal Lock Date
 The `lock_date` column on `FinanceSettings` is the enforcement point for ADR-0003. Key rules:
-- The lock date may only be moved **forward** (never backward — this would reopen closed periods).
+- A settings update may only move the lock date **forward**. OWNER and ADMIN move it back through "unlock period" (confirmation, mandatory reason, warning about existing exports, audit entry; AUT-2921).
 - The UI must present a confirmation dialog before advancing.
 - All downstream modules (Invoice, PurchaseInvoice, InventoryTransaction) validate their fiscal dates against this value.
 
@@ -98,7 +98,8 @@ Invoices book the revenue account from the accounting profile mapping rule of ea
 ### Backend E2E
 
 - [ ] Singleton enforcement: cannot create a second `FinanceSettings` row.
-- [ ] Lock date can only advance forward; backward move rejected with 422.
+- [ ] Lock date advances through settings; a backward move there is rejected with 422.
+- [ ] "Unlock period" moves it back for OWNER and ADMIN only, with a reason and an audit entry; other roles get 403 `FISCAL_PERIOD_UNLOCK_FORBIDDEN`.
 - [ ] RevenueGroup deletion blocked when referenced by a `CatalogItem`.
 - [ ] Brand deletion blocked when referenced by a `CatalogItem` or `Vendor.supportedBrands`.
 - [ ] Revenue group rename does not affect existing `InvoiceItem.revenue_group_name` snapshots.

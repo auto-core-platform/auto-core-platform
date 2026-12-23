@@ -41,6 +41,7 @@ import {
     invoiceNumberJump,
 } from './settings-finance-invoice-number'
 import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
+import { FinancePeriodUnlock } from './settings-finance-period-unlock'
 import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
 
 /** Field messages the API returned for the number series; cleared when the user edits the field or switches entity. */
@@ -236,6 +237,12 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             >
                                 {t('finance.fiscal.previousMonthEnd')}
                             </Button>
+                        ) : null}
+                        {canEdit ? (
+                            <FinancePeriodUnlock
+                                legalEntityId={form.selectedLegalEntityId || undefined}
+                                hasLock={form.initialLockDate !== ''}
+                            />
                         ) : null}
                     </div>
                 </div>

@@ -6,7 +6,10 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
-    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "Das neue Datum muss vor dem Sperrdatum liegen.",
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen.",
+    "FISCAL_LOCK_DATE_CANNOT_REWIND": "Ein früheres Datum ist nur über „Periode entsperren“ möglich."
   },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
@@ -348,10 +351,12 @@
     "E_FAILED_SCHEMA_VALIDATION": "Der Beleg hat ein ungültiges Format.",
     "E_RECEIPT_NOT_FOUND": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
     "FIRST_REGISTRATION_MISSING": "Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.",
-    "FISCAL_LOCK_DATE_CANNOT_REWIND": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
+    "FISCAL_LOCK_DATE_CANNOT_REWIND": "Ein früheres Datum ist nur über „Periode entsperren“ möglich.",
     "FISCAL_LOCK_DATE_MUST_BE_PAST": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
     "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt.",
+    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",
+    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "Das neue Datum muss vor dem Sperrdatum liegen.",
     "FISCAL_RECEIPT_ENV_MISMATCH": "Fiskalbeleg passt nicht zur Umgebung.",
     "FISCAL_RECEIPT_UNKNOWN": "Fiskalbeleg unbekannt.",
     "FISCAL_REGISTER_LEGAL_ENTITY_MISMATCH": "Fiskalregister passt nicht zur Rechtseinheit.",
