@@ -112,6 +112,25 @@ describe('useWorkshopTaskLineItems', () => {
       expect(payload.map((item) => item.itemNo)).toEqual(['A'])
     })
 
+    it('buildApiLineItemsPayload sends the time source only for new lines (AUT-4329)', () => {
+      const line = {
+        type: 'LABOR' as const,
+        itemNo: 'BRK',
+        description: 'Brakes',
+        qty: 1,
+        unitPrice: 90,
+        standardTimeSource: 'CHOSEN' as const,
+        standardTimeFitmentId: 'fit-1',
+      }
+      const [created, saved] = buildApiLineItemsPayload([
+        { ...line, id: 'li-task-1' },
+        { ...line, id: '8c1f6c8e-0000-4000-8000-000000000001' },
+      ])
+      expect(created).toMatchObject({ standardTimeSource: 'CHOSEN', standardTimeFitmentId: 'fit-1' })
+      expect(saved).not.toHaveProperty('standardTimeSource')
+      expect(saved).not.toHaveProperty('standardTimeFitmentId')
+    })
+
     it('buildApiLineItemsPayload sends the stock link only for new part lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: 'li-task-1', type: 'PART', itemNo: 'A', description: 'a', qty: 1, unitPrice: 1, catalogItemId: 'cat-1' },

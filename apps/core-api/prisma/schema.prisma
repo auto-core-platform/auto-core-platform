@@ -6583,6 +6583,8 @@ model WorkshopTaskLineItem {
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   standard_aw               Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4329: where the labor time came from; null = not recorded.
+  standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
@@ -7044,6 +7046,12 @@ model WorkshopCommandPreset {
   @@unique([tenant_id, preset_key, site_id])
   @@index([tenant_id, active])
   @@map("workshop_command_presets")
+}
+
+enum LaborStandardTimeSource {
+  VEHICLE
+  GENERAL
+  CHOSEN
 }
 
 model LaborOperation {

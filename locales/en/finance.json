@@ -387,6 +387,10 @@
       "reversalReason": "Reason: {{reason}}"
     },
     "fiscalOff": "Payment via bank reconciliation",
+    "blocked": {
+      "ACP_COUNTRY": "ACP register is available for Austria only.",
+      "ACP_VAT_RATE": "ACP register supports 20% VAT only."
+    },
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
     "outstanding": "Outstanding: {{amount}}",
