@@ -272,6 +272,32 @@ export function useTyreSetAction() {
   })
 }
 
+/** Räderwechsel: one request books the check-out and the storage of the removed set, or neither. */
+export function useSwapTyreSets() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-sets', 'swap'],
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (input: {
+      body: components['schemas']['TyreSetSwapDto']
+      /** One key per opened dialog: a repeat after a lost answer does not book twice. */
+      idempotencyKey: string
+    }) => {
+      const response = await fetchWithAuth('/api/tyre-sets/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': input.idempotencyKey },
+        body: JSON.stringify(input.body),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to book wheel swap')
+      }
+      return response.json() as Promise<TyreSet>
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
+  })
+}
+
 export type TyreStorageSettings = components['schemas']['TyreStorageSettingsResponseDto']
 export type UpdateTyreStorageSettingsPayload = components['schemas']['UpdateTyreStorageSettingsDto']
 

@@ -3,8 +3,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { parseOdometer } from './odometer-input'
 
 type Season = components['schemas']['TyreSeason']
-type ActionBody = components['schemas']['TyreSetLocationActionDto']
-type CreateBody = components['schemas']['CreateTyreSetDto']
+type SwapBody = components['schemas']['TyreSetSwapDto']
 
 export const NEW_SET = 'new'
 
@@ -37,6 +36,8 @@ export type SwapDraft = {
   label: string
   locationId: string
   binLabel: string
+  /** Picked in this dialog; `''` keeps what the incoming set already has. */
+  rimType: components['schemas']['TyreRimType'] | ''
   odometer: string
 }
 
@@ -47,27 +48,24 @@ export function isSwapValid(draft: SwapDraft): boolean {
 
 type BodyContext = { workshopOrderId: string; customerId: string; vehicleId: string }
 
-function sharedFields(draft: SwapDraft, ctx: BodyContext) {
-  return { workshopOrderId: ctx.workshopOrderId, odometer: parseOdometer(draft.odometer).value }
-}
-
-export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return sharedFields(draft, ctx)
-}
-
-export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return { ...sharedFields(draft, ctx), locationId: draft.locationId, binLabel: draft.binLabel.trim() || undefined }
-}
-
-export function buildCreateBody(draft: SwapDraft, ctx: BodyContext): CreateBody {
-  return {
-    ...sharedFields(draft, ctx),
+export function buildSwapBody(draft: SwapDraft, ctx: BodyContext): SwapBody {
+  const shared = {
+    workshopOrderId: ctx.workshopOrderId,
+    outgoingId: draft.outgoingId,
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
-    customerId: ctx.customerId,
-    vehicleId: ctx.vehicleId,
-    label: draft.label.trim(),
-    season: draft.season as Season,
-    tyreCount: 4,
+    odometer: parseOdometer(draft.odometer).value,
+    rimType: draft.rimType || undefined,
+  }
+  if (draft.incomingId !== NEW_SET) return { ...shared, incomingId: draft.incomingId }
+  return {
+    ...shared,
+    newSet: {
+      customerId: ctx.customerId,
+      vehicleId: ctx.vehicleId,
+      label: draft.label.trim(),
+      season: draft.season as Season,
+      tyreCount: 4,
+    },
   }
 }

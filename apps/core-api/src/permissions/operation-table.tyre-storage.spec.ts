@@ -1,7 +1,15 @@
 import { OPERATION_TABLE } from './operation-table.js';
 
 describe('tyre storage operation table', () => {
-  it.each(['create', 'checkIn'])(
+  it('requires desk rights for a swap and keeps it closed to TECH (AUT-4160, AUT-4182)', () => {
+    expect(OPERATION_TABLE['TyreStorageController.swap']).toMatchObject({
+      kind: 'protected',
+      permissions: ['tyre.set.update', 'tyre.set.create'],
+      legacy: ['OWNER', 'ADMIN', 'SALES'],
+    });
+  });
+
+  it.each(['create', 'checkIn', 'swap'])(
     'refuses TyreStorageController.%s when the tenant business state blocks writes',
     (handler) => {
       const entry = OPERATION_TABLE[`TyreStorageController.${handler}`];

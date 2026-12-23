@@ -938,12 +938,16 @@
             "NO_EMAIL": "Keine E-Mail-Adresse",
             "NO_CONSENT": "Keine Einwilligung",
             "NOT_AVAILABLE": "Nicht mehr eingelagert",
-            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen",
+            "CUSTOMER_BLOCKED": "Kunde gesperrt",
+            "HAS_APPOINTMENT": "Hat schon Termin am {{date}}",
+            "RECENTLY_REMINDED": "Schon erinnert am {{date}}"
           },
           "sampleTitle": "Beispielnachricht",
           "confirm": "Senden ({{count}})",
           "sending": "Wird gesendet…",
           "sendError": "Versand fehlgeschlagen.",
+          "nobody": "Niemand zu benachrichtigen.",
           "done_one": "{{count}} Erinnerung versendet.",
           "done_other": "{{count}} Erinnerungen versendet.",
           "close": "Fertig",
@@ -981,10 +985,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Austausch empfohlen"
       },
+      "rim": "Felge: {{value}}",
       "rimType": {
-        "NONE": "Ohne Felge",
-        "STEEL": "Stahl",
-        "ALLOY": "Alu"
+        "NONE": "Nur Reifen",
+        "STEEL": "Stahlfelge",
+        "ALLOY": "Alufelge",
+        "UNKNOWN": "nicht angegeben"
       }
     },
     "printTag": {
@@ -1241,7 +1247,8 @@
       "submit": "Räderwechsel buchen",
       "success": "Räderwechsel gebucht",
       "failed": "Räderwechsel fehlgeschlagen",
-      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
+      "partial": "Auslagerung gebucht. Einlagerung steht noch aus.",
+      "unconfirmed": "Nicht bestätigt. Erneut buchen: nichts wird doppelt erfasst."
     },
     "floorSearch": {
       "title": "Reifensatz suchen",

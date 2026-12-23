@@ -39,6 +39,7 @@ describe('warranty claim registry actions', () => {
     [ENTITY_ACTION_IDS.warrantyClaimReject, ['sent1']],
     [ENTITY_ACTION_IDS.warrantyClaimClose, ['draft1', 'sent1']],
     [ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal, ['draft1']],
+    [ENTITY_ACTION_IDS.warrantyClaimDelete, ['draft1']],
   ])('offers %s for the claims whose status allows it', (actionId, claims) => {
     expect(childIds(actionId)).toEqual(claims.map((segment) => `${actionId}.${segment}`))
   })

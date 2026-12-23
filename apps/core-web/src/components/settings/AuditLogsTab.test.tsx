@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuditLog } from '@/api/audit'
 import deSettings from '../../../../../locales/de/settings.json'
 import { AuditLogsTab } from './AuditLogsTab'
+import { auditHistoryHref } from './audit-entity-target'
 
 const mockAuditLogs: AuditLog[] = [
   {
@@ -132,9 +134,20 @@ describe('AuditLogsTab', () => {
     expect(screen.getByTestId('mock-data-table')).toHaveAttribute('data-page-count', '10')
   })
 
-  it('seeds the entity filters from a deep link', () => {
-    renderAt('/settings/audit-logs?auditEntityType=Invoice&auditEntityId=RE-1')
+  // StrictMode replays effects like the dev server does; a filter that is only seeded by an effect gets lost there.
+  it('filters from the very first request on a record history link, also in StrictMode', () => {
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[auditHistoryHref('Invoice', 'RE-1')]}>
+          <AuditLogsTab />
+        </MemoryRouter>
+      </StrictMode>,
+    )
 
+    expect(useAuditLogsMock).toHaveBeenCalled()
+    for (const [query] of useAuditLogsMock.mock.calls) {
+      expect(query).toMatchObject({ entityType: 'Invoice', entityId: 'RE-1' })
+    }
     expect(screen.getByRole('combobox', { name: deSettings.auditLogs.filters.entityType })).toHaveTextContent(
       deSettings.auditLogs.entityTypes.Invoice,
     )

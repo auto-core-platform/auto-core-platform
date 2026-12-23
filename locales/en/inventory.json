@@ -938,12 +938,16 @@
             "NO_EMAIL": "No email address",
             "NO_CONSENT": "No consent",
             "NOT_AVAILABLE": "No longer in storage",
-            "SELLER_INCOMPLETE": "Company details missing"
+            "SELLER_INCOMPLETE": "Company details missing",
+            "CUSTOMER_BLOCKED": "Customer blocked",
+            "HAS_APPOINTMENT": "Has appointment on {{date}}",
+            "RECENTLY_REMINDED": "Already reminded {{date}}"
           },
           "sampleTitle": "Sample message",
           "confirm": "Send ({{count}})",
           "sending": "Sending…",
           "sendError": "Sending failed.",
+          "nobody": "Nobody to notify.",
           "done_one": "{{count}} reminder sent.",
           "done_other": "{{count}} reminders sent.",
           "close": "Done",
@@ -981,10 +985,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Replacement advised"
       },
+      "rim": "Rim: {{value}}",
       "rimType": {
-        "NONE": "No rim",
-        "STEEL": "Steel",
-        "ALLOY": "Alloy"
+        "NONE": "Tyres only",
+        "STEEL": "Steel rim",
+        "ALLOY": "Alloy rim",
+        "UNKNOWN": "not stated"
       }
     },
     "printTag": {
@@ -1241,7 +1247,8 @@
       "submit": "Book wheel swap",
       "success": "Wheel swap booked",
       "failed": "Wheel swap failed",
-      "partial": "Check-out booked. Check-in still pending."
+      "partial": "Check-out booked. Check-in still pending.",
+      "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
     },
     "floorSearch": {
       "title": "Find a tyre set",

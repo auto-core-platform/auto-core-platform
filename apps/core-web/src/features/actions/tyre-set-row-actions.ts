@@ -210,9 +210,9 @@ export type TyreSwapActionContext = {
   page?: { openSwap?: () => void }
 }
 
-/** Handing out a set and storing the removed one needs create, check-in and check-out. */
+/** Handing out a set and storing the removed one is desk work: create and update. */
 export function canSwapTyreSets(access: Access | null | undefined): boolean {
-  return canCreateTyreSet(access) && can(access, 'tyre.set.check_out')
+  return canCreateTyreSet(access) && can(access, 'tyre.set.update')
 }
 
 /** Räderwechsel on an open work order: hand out the stored set and store the removed one. */

@@ -23,6 +23,7 @@ import { TyreScannerReadingService } from './tyre-scanner-reading.service.js';
 import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import { TyreSwapService } from './tyre-swap.service.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { TyreStorageService } from './tyre-storage.service.js';
   ],
   providers: [
     TyreStorageService,
+    TyreSwapService,
     TyreSwapReminderService,
     TyrePrepareService,
     TyreOutboundAssignmentService,
