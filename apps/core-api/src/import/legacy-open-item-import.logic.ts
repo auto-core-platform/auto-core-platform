@@ -1,5 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import {
+  amountOutOfRangeIssue,
   cell,
   errorRow,
   invalidIssue,
@@ -9,6 +10,7 @@ import {
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { DryRunRowResult, ImportRowIssue } from './import.types.js';
 import {
+  exceedsMoneyColumn,
   formatMoneyFromCents,
   tryParseMoneyToCents,
 } from './migration-money.util.js';
@@ -81,6 +83,9 @@ function parseSigned(
   const cents = tryParseMoneyToCents(raw);
   if (cents === null) {
     issues.push(invalidIssue(field, `${field} must be a signed amount`));
+  }
+  if (exceedsMoneyColumn(raw)) {
+    issues.push(amountOutOfRangeIssue(field));
   }
   return cents;
 }

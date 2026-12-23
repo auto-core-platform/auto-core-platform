@@ -2,8 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ImportJobRow } from '@/api/imports'
-import { i18n } from '@/lib/i18n'
+import { changeUiLanguage, i18n } from '@/lib/i18n'
+import deErrorsBundle from '../../../../../../locales/de/errors.json'
 import enErrors from '../../../../../../locales/en/errors.json'
+import deEnumsBundle from '../../../../../../locales/de/enums.json'
+import enEnums from '../../../../../../locales/en/enums.json'
 import deSettings from '../../../../../../locales/de/settings.json'
 
 import type { SameCustomerChoice } from './data-import-email-match'
@@ -152,5 +155,20 @@ describe('DataImportDryRunRows fraction on a piece item (AUT-4305)', () => {
     renderRows('CUSTOMER', [fractionRow])
     expect(screen.getByText(text, { exact: false }).textContent).not.toContain('importField')
     await i18n.changeLanguage('de')
+  })
+})
+
+describe('DataImportDryRunRows amounts above the limit', () => {
+  it.each([
+    ['de', deErrorsBundle, deEnumsBundle],
+    ['en', enErrors, enEnums],
+  ])('names reason and field of a legacy amount in %s', async (locale, errors, enums) => {
+    await changeUiLanguage(locale as 'de' | 'en')
+    const issue = { code: 'IMPORT_AMOUNT_OUT_OF_RANGE', field: 'original_amount' }
+    renderRows('CUSTOMER', [{ ...row(1, null), action: 'ERROR', errors: [issue] } as unknown as ImportJobRow])
+    const text = screen.getByRole('table').textContent
+    expect(text).toContain(errors.codes.IMPORT_AMOUNT_OUT_OF_RANGE)
+    expect(text).toContain(`(${enums.importAmountField.original_amount})`)
+    await changeUiLanguage('de')
   })
 })

@@ -2,6 +2,11 @@
 
 const MONEY_PATTERN = /^(0|[1-9][0-9]{0,17})\.(\d{2})$/;
 
+/** Nine or more integer digits exceed Decimal(10,2), the column type of the legacy record amounts. */
+export function exceedsMoneyColumn(value: string): boolean {
+  return /^-?[1-9]\d{8,}\.\d{2}$/.test(value);
+}
+
 export function isCanonicalMoneyString(value: string): boolean {
   return MONEY_PATTERN.test(value);
 }

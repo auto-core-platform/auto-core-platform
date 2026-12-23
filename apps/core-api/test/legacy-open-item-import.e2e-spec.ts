@@ -220,6 +220,40 @@ describe('Legacy open item import (e2e)', () => {
     ).toEqual({ 'Alpha GmbH': '58.00', 'Beta GmbH': '30.00' });
   });
 
+  it('applies the column limits +-99999999.99 that the dry run reports as new', async () => {
+    const limit = (external_id: string, amount: string) =>
+      item({
+        external_id,
+        doc_type: amount.startsWith('-') ? 'CREDIT_MEMO' : 'INVOICE',
+        original_amount: amount,
+        remaining_amount: amount,
+      });
+    const job = await open.dryRun(
+      csv([limit('OI-MAX', '99999999.99'), limit('OI-MIN', '-99999999.99')]),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await open.applyJob(job.id);
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+      orderBy: { external_id: 'asc' },
+    });
+    expect(docs.map((doc) => doc.remaining_amount?.toFixed(2))).toEqual([
+      '99999999.99',
+      '-99999999.99',
+    ]);
+  });
+
+  it('reports an amount above the column limit as an error row and refuses apply', async () => {
+    await applyWithBlockedSecondRow(
+      {},
+      {
+        external_id: 'OI-BIG',
+        original_amount: '999999999999.00',
+      },
+      'IMPORT_AMOUNT_OUT_OF_RANGE',
+    );
+  });
+
   it('filters by overdue and customer, exports CSV and summarises a customer', async () => {
     await importSnapshot(SNAPSHOT());
 
@@ -524,7 +558,9 @@ describe('Legacy open item import (e2e)', () => {
         remaining_amount: amount,
         payload_json: {},
         payload_sha256: 'b'.repeat(64),
-        retain_until: new Date(Date.UTC(new Date().getUTCFullYear() + 8, 11, 31)),
+        retain_until: new Date(
+          Date.UTC(new Date().getUTCFullYear() + 8, 11, 31),
+        ),
         import_job_id: jobA.id,
         migration_run_id: runA.id,
       })),

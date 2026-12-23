@@ -12,6 +12,7 @@ import type { DryRunRowResult, ImportRowIssue } from './import.types.js';
 export const CANONICAL_ROW_ISSUE_CODES = {
   VALUE_REQUIRED: 'IMPORT_VALUE_REQUIRED',
   VALUE_INVALID: 'IMPORT_VALUE_INVALID',
+  AMOUNT_OUT_OF_RANGE: 'IMPORT_AMOUNT_OUT_OF_RANGE',
   UNKNOWN_VEHICLE: 'IMPORT_UNKNOWN_VEHICLE',
   UNKNOWN_CUSTOMER: 'IMPORT_UNKNOWN_CUSTOMER',
   IDENTITY_CHANGED: 'IMPORT_IDENTITY_CHANGED',
@@ -41,6 +42,14 @@ export function requiredIssue(field: string): ImportRowIssue {
 
 export function invalidIssue(field: string, message: string): ImportRowIssue {
   return { code: CANONICAL_ROW_ISSUE_CODES.VALUE_INVALID, message, field };
+}
+
+export function amountOutOfRangeIssue(field: string): ImportRowIssue {
+  return {
+    code: CANONICAL_ROW_ISSUE_CODES.AMOUNT_OUT_OF_RANGE,
+    message: `${field} must be between -99999999.99 and 99999999.99`,
+    field,
+  };
 }
 
 /** `YYYY-MM-DD` calendar day, or null when blank or not a real date. */
