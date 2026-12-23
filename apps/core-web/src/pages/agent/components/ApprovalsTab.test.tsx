@@ -1513,7 +1513,7 @@ describe('ApprovalsTab history paging (AUT-2800)', () => {
   })
 
   it('keeps the list and offers a retry when loading more fails', () => {
-    page({ isError: true, isFetchNextPageError: true })
+    page({ isFetchNextPageError: true })
     expect(screen.getByTestId('proposal-card-p-1')).toBeInTheDocument()
     expect(screen.queryByTestId('approvals-error-state')).not.toBeInTheDocument()
     expect(screen.getByTestId('history-load-more-error')).toBeInTheDocument()

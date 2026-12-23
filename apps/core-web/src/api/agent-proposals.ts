@@ -115,7 +115,9 @@ export function useAgentProposals(
     [pages],
   )
 
-  return { ...query, data }
+  // A failed older page keeps the loaded history; the list offers its own retry.
+  const isError = query.isError && !query.isFetchNextPageError
+  return { ...query, data, isError }
 }
 
 export function useAgentProposalsByIds(
