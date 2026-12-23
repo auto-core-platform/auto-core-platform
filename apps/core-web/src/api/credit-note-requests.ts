@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type { components } from '@/api/generated/openapi'
 import { creditNoteKeys, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { throwHttpError } from '@/lib/error-utils'
-import i18n from '@/lib/i18n'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 
 export type CreditNoteRequest = components['schemas']['CreditNoteRequestResponseDto']
