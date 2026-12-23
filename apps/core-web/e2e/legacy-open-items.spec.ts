@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
@@ -82,7 +83,12 @@ const AGE_RANGES = {
 const inGroup = (item: (typeof ITEMS)[number], bucket: keyof typeof AGE_RANGES) =>
   item.overdue && item.days_overdue >= AGE_RANGES[bucket][0] && item.days_overdue <= AGE_RANGES[bucket][1]
 
-const sumOf = (items: typeof ITEMS) => items.reduce((total, item) => total + Number(item.remaining_amount), 0).toFixed(2)
+/** Like the API: past instalments only, or the whole remaining amount of an overdue item without instalments. */
+function overdueSum(items: typeof ITEMS) {
+  return items
+    .filter((item) => item.overdue)
+    .reduce((total, item) => total + Number(item.instalments.length ? item.overdue_amount : item.remaining_amount), 0)
+}
 
 function sorted(items: typeof ITEMS, params: URLSearchParams) {
   const field = params.get('sort')
@@ -107,12 +113,10 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const bucket = params.get('bucket') as keyof typeof AGE_RANGES | null
   const items = sorted(bucket ? matching.filter((item) => inGroup(item, bucket)) : matching, params)
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
-  const overdue = matching.filter((item) => item.overdue)
   const aging = {
-    overdue_amount: sumOf(overdue),
     buckets: (Object.keys(AGE_RANGES) as (keyof typeof AGE_RANGES)[]).map((key) => {
       const group = matching.filter((item) => inGroup(item, key))
-      return { bucket: key, count: group.length, remaining_amount: sumOf(group) }
+      return { bucket: key, count: group.length, overdue_amount: overdueSum(group).toFixed(2) }
     }),
   }
   const pageNumber = Number(params.get('page') ?? 1)
@@ -123,7 +127,7 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
     page: pageNumber,
     page_size: pageSize,
     total: items.length,
-    totals: { remaining_amount: sum.toFixed(2), by_customer: [] },
+    totals: { remaining_amount: sum.toFixed(2), overdue_amount: overdueSum(items).toFixed(2), by_customer: [] },
     aging,
     customers: customers.map(([customer_id, customer_name]) => ({ customer_id, customer_name })),
   }
@@ -247,6 +251,53 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
     expect(problems).toEqual([])
   })
+
+  for (const locale of ['de', 'en'] as const) {
+    test(`AUT-2973: open and overdue sums stand side by side, without the future instalment (${locale})`, async ({ page }, testInfo) => {
+      const labels = locale === 'de' ? deFinance.legacyOpenItems : enFinance.legacyOpenItems
+      // Amounts keep the Austrian format in both languages (formatCurrency).
+      const [open, overdue] = ['1.050,00', '750,00']
+      const due = { ...ITEMS[0], doc_no: 'RE-A-1001', original_amount: '450.00', remaining_amount: '450.00' }
+      const rates = {
+        ...ITEMS[0],
+        id: 'oi-5',
+        doc_no: 'RE-A-2001',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        instalments: [
+          { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+          { due_date: '2026-12-25', remaining_amount: '300.00', overdue: false },
+        ],
+        overdue_instalment_count: 1,
+        overdue_amount: '300.00',
+      }
+      const problems = watchErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+      await mockOpenItems(page, [due, rates])
+      await page.goto('/finance/legacy-open-items')
+      const openTotal = page.getByTestId('legacy-open-items-total')
+      const overdueTotal = page.getByTestId('legacy-open-items-overdue-total')
+      const expectBoth = async () => {
+        await expect(openTotal).toContainText(labels.total.split('{{')[0])
+        await expect(openTotal).toContainText(open)
+        await expect(overdueTotal).toContainText(labels.overdueTotal.split('{{')[0])
+        await expect(overdueTotal).toContainText(overdue)
+      }
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-unfiltered-${locale}-1280`)
+
+      await page.getByRole('button', { name: labels.overdueOnly }).click()
+      await expect(page).toHaveURL(/overdue=true/)
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-1280`)
+
+      await page.setViewportSize({ width: 375, height: 812 })
+      await expect(overdueTotal).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-375`)
+      expect(problems).toEqual([])
+    })
+  }
 
   test('WHEN overdue items load THEN no DOM nesting error and no div inside a paragraph (AUT-1365)', async ({ page }, testInfo) => {
     const problems = watchErrors(page)
@@ -695,6 +746,35 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-seed-snapshot-page2-de-1280')
   })
 
+  test('WHEN the snapshot is 150 days old THEN its age is highlighted and missing payments are named', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2027-03-31T12:00:00Z'))
+    const errors = watchErrors(page)
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 150 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'true')
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(stand).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await attach(page, testInfo, 'legacy-open-items-stand-stale-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the snapshot is recent THEN the age shows without a warning', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'))
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    const stand = page.getByTestId('legacy-open-items-stand')
+    await expect(stand).toContainText('vor 5 Tagen')
+    await expect(stand).toContainText(deFinance.legacyOpenItems.asOfNote)
+    await expect(stand).toHaveAttribute('data-stale', 'false')
+    await attach(page, testInfo, 'legacy-open-items-stand-recent-de-1280')
+  })
+
   const FLAG_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/overdue-flag`
   const SUMMARY_URL = `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`
 
@@ -741,13 +821,15 @@ test.describe('Legacy open items (AUT-630)', () => {
       await page.setViewportSize(viewport)
       const { summaryCalls, errors } = await openCustomerAsSales(page, {
         status: 200,
-        json: { customer_id: CUSTOMER_ID, has_overdue: true },
+        json: { customer_id: CUSTOMER_ID, has_overdue: true, as_of: '2026-07-22' },
       })
       const hint = page.getByTestId('overdue-invoices-hint')
       // One hint for legacy items and ACP invoices together (AUT-2823).
       await expect(hint).toHaveCount(1)
-      await expect(hint).toHaveText(deCustomers.detail.overdueInvoicesHint)
-      await expect(hint).not.toContainText(/\d/)
+      await expect(hint).toHaveText(
+        `${deCustomers.detail.overdueInvoicesHint} · ${deCustomers.detail.overdueInvoicesHintAsOf.replace('{{date}}', '22. Juli 2026')}`,
+      )
+      await expect(hint).not.toContainText(/€|EUR|\d,\d{2}/)
       await expect(page.getByTestId('legacy-open-items-badge')).toHaveCount(0)
       expect(summaryCalls).toHaveLength(0)
       expect(errors).toEqual([])

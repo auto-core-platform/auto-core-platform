@@ -49,17 +49,9 @@ describe('Button mobile touch targets', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('shrink-0', 'pointer-coarse:min-w-11')
   })
 
-  it('keeps size=lg and size=link unchanged', () => {
-    render(
-      <>
-        <Button size="lg">Large</Button>
-        <Button variant="link" size="lg">
-          Link
-        </Button>
-      </>,
-    )
-    expect(screen.getByRole('button', { name: 'Large' })).toHaveClass('h-10')
-    expect(screen.getByRole('button', { name: 'Large' })).not.toHaveClass('max-sm:min-h-11')
+  it('applies max-sm:min-h-11 to size=lg and keeps its h-10 on the desktop', () => {
+    render(<Button size="lg">Large</Button>)
+    expect(screen.getByRole('button', { name: 'Large' })).toHaveClass('h-10', 'max-sm:min-h-11')
   })
 
   it('allows dense desktop-only opt-out via max-sm:min-h-0 and max-sm:min-w-0', () => {

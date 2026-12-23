@@ -3,7 +3,11 @@ import {
   bucketDueDayRange,
   type ReceivableBucket,
 } from '../finance/receivables/receivables-bucket.js';
-import { sumToMoney } from './legacy-open-item.view.js';
+import { formatMoneyFromCents } from '../import/migration-money.util.js';
+import {
+  overdueCentsOf,
+  type LegacyOpenItemRow,
+} from './legacy-open-item.view.js';
 
 /** Age groups of overdue items; the same day bounds as the receivables buckets. */
 export const LEGACY_OPEN_ITEM_AGE_BUCKETS = [
@@ -46,31 +50,36 @@ export function legacyOpenItemOverdueWhere(
   };
 }
 
-type Aggregate = (where: Prisma.LegacyDocumentWhereInput) => Promise<{
-  _sum: { remaining_amount: Prisma.Decimal | null };
-  _count: { _all: number };
-}>;
+type ReadOverdue = (
+  where: Prisma.LegacyDocumentWhereInput,
+) => Promise<Pick<LegacyOpenItemRow, 'remaining_amount' | 'payload_json'>[]>;
 
 /**
- * Sum and count per age group plus the whole overdue sum. `base` carries tenant, snapshot, customer
- * and search; the overdue switch and the chosen group do not narrow the figures.
+ * Overdue amount and item count per age group, so the groups add up to the list's overdue sum: an
+ * instalment item counts its past instalments only, and its earliest open one decides the group.
+ * `base` carries tenant, snapshot, customer and search; the overdue switch and the chosen group do
+ * not narrow the figures.
  */
 export async function legacyOpenItemAging(
-  aggregate: Aggregate,
+  read: ReadOverdue,
   base: Prisma.LegacyDocumentWhereInput,
   today: string,
 ) {
-  const [overdue, ...groups] = await Promise.all(
-    [undefined, ...LEGACY_OPEN_ITEM_AGE_BUCKETS].map((bucket) =>
-      aggregate({ ...base, ...legacyOpenItemOverdueWhere(today, bucket) }),
+  const groups = await Promise.all(
+    LEGACY_OPEN_ITEM_AGE_BUCKETS.map((bucket) =>
+      read({ ...base, ...legacyOpenItemOverdueWhere(today, bucket) }),
     ),
   );
   return {
-    overdue_amount: sumToMoney(overdue._sum.remaining_amount),
     buckets: LEGACY_OPEN_ITEM_AGE_BUCKETS.map((bucket, index) => ({
       bucket,
-      count: groups[index]._count._all,
-      remaining_amount: sumToMoney(groups[index]._sum.remaining_amount),
+      count: groups[index].length,
+      overdue_amount: formatMoneyFromCents(
+        groups[index].reduce(
+          (total, row) => total + overdueCentsOf(row, today),
+          0n,
+        ),
+      ),
     })),
   };
 }

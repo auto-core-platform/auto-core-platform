@@ -159,9 +159,12 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   function build(legacyCount: number, invoices: unknown[] = []) {
     const countMock = jest.fn(() => Promise.resolve(legacyCount));
     const findMany = jest.fn(() => Promise.resolve(invoices));
+    const findFirst = jest.fn(() =>
+      Promise.resolve({ payload_json: { balance_as_of: '2026-07-22' } }),
+    );
     const service = new LegacyOpenItemService(
       {
-        legacyDocument: { count: countMock },
+        legacyDocument: { count: countMock, findFirst },
         invoice: { findMany },
       } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
@@ -169,12 +172,16 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     return { service, countMock, findMany };
   }
 
-  const flag = (has_overdue: boolean) => ({ customer_id: 'c1', has_overdue });
+  const flag = (has_overdue: boolean, as_of: string | null = null) => ({
+    customer_id: 'c1',
+    has_overdue,
+    as_of,
+  });
 
   it('flags a customer with overdue legacy items without exposing amounts, scoped to the tenant', async () => {
     const { service, countMock } = build(2);
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
-      flag(true),
+      flag(true, '2026-07-22'),
     );
     const [args] = countMock.mock.calls[0] as unknown as [
       { where: { tenant_id: string; customer_id: string } },
@@ -199,7 +206,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   it('gives one yes when legacy items and ACP invoices are both overdue', async () => {
     const { service } = build(1, [invoice()]);
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
-      flag(true),
+      flag(true, '2026-07-22'),
     );
   });
 

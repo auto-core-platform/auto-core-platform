@@ -131,6 +131,25 @@ export function instalmentOverdueState(
   };
 }
 
+/** Overdue money: the overdue instalments, or the whole remaining amount of an overdue item without open instalments. */
+function overdueCents(
+  overdue: boolean,
+  remaining: string,
+  instalments: Instalment[],
+  overdueInstalments: Instalment[],
+): bigint {
+  if (!overdue) {
+    return 0n;
+  }
+  if (instalments.length === 0) {
+    return parseMoneyToCents(remaining);
+  }
+  return overdueInstalments.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
+}
+
 export function toLegacyOpenItemView(
   row: LegacyOpenItemRow,
   today: string,
@@ -150,12 +169,6 @@ export function toLegacyOpenItemView(
       )
     : instalments;
   const state = instalmentOverdueState(deciding, today);
-  const overdueCents = receivable
-    ? state.overdue.reduce(
-        (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
-        0n,
-      )
-    : 0n;
   const decidingDay =
     state.overdue[0]?.due_date ?? (deciding.length ? null : due);
   const overdue = isOpenItemOverdue(decidingDay, remaining, today);
@@ -181,8 +194,30 @@ export function toLegacyOpenItemView(
         entry.due_date < today,
     })),
     overdue_instalment_count: receivable ? state.overdue.length : 0,
-    overdue_amount: formatMoneyFromCents(overdueCents),
+    overdue_amount: formatMoneyFromCents(
+      overdueCents(overdue, remaining, deciding, state.overdue),
+    ),
   };
+}
+
+/**
+ * Overdue part of an item the SQL overdue filter matched, in cents: its past instalments, or the whole
+ * remaining amount when it has no open instalments.
+ */
+export function overdueCentsOf(
+  row: Pick<LegacyOpenItemRow, 'remaining_amount' | 'payload_json'>,
+  today: string,
+): bigint {
+  const open = readInstalments(
+    (row.payload_json ?? {}) as { instalments?: unknown },
+  ).filter((entry) => parseMoneyToCents(entry.remaining_amount) > 0n);
+  const due = open.length
+    ? open.filter((entry) => entry.due_date < today)
+    : [{ remaining_amount: money(row.remaining_amount) }];
+  return due.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
 }
 
 /** Decimal sum from the database as a two-decimal string; no rows sum to zero. */

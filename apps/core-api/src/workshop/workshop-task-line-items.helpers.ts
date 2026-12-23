@@ -589,6 +589,21 @@ function workshopLinePrice(
   };
 }
 
+/** AUT-4368: only what was sent is written; a new line without a rate is prefilled by the database. */
+function lineTaxFields(item: SubmittedLineItem) {
+  const reason = item.taxReason?.trim() || null;
+  return {
+    ...(item.taxRate === undefined
+      ? {}
+      : { tax_rate: new Prisma.Decimal(item.taxRate) }),
+    ...(item.taxRate !== undefined && item.taxRate !== 0
+      ? { tax_reason: null }
+      : item.taxReason === undefined
+        ? {}
+        : { tax_reason: reason }),
+  };
+}
+
 export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
@@ -616,6 +631,7 @@ export function buildNewTaskLineItemRecord(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item),
+    ...lineTaxFields(item),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
@@ -784,6 +800,7 @@ export function buildExistingLineItemUpdateData(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item, previousPrice),
+    ...lineTaxFields(item),
   };
   assignLaborLineFields(data, item);
   assignCostBearerLineFields(data, item);

@@ -241,6 +241,7 @@ export const ENTITY_ACTION_IDS = {
   estimateSignatureEvidence: 'estimateSignature.evidence',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
+  accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',

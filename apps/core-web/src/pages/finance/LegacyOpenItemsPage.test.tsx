@@ -56,12 +56,11 @@ const INSTALMENT_ITEM = {
 }
 
 const AGING = {
-  overdue_amount: '88.00',
   buckets: [
-    { bucket: 'DAYS_1_30', count: 1, remaining_amount: '18.00' },
-    { bucket: 'DAYS_31_60', count: 1, remaining_amount: '70.00' },
-    { bucket: 'DAYS_61_90', count: 0, remaining_amount: '0.00' },
-    { bucket: 'DAYS_91_PLUS', count: 0, remaining_amount: '0.00' },
+    { bucket: 'DAYS_1_30', count: 0, overdue_amount: '0.00' },
+    { bucket: 'DAYS_31_60', count: 1, overdue_amount: '70.00' },
+    { bucket: 'DAYS_61_90', count: 0, overdue_amount: '0.00' },
+    { bucket: 'DAYS_91_PLUS', count: 0, overdue_amount: '0.00' },
   ],
 }
 
@@ -73,7 +72,7 @@ function listPage(page: number, total = 3) {
     page,
     page_size: 2,
     total,
-    totals: { remaining_amount: '88.00', by_customer: [] },
+    totals: { remaining_amount: '88.00', overdue_amount: '70.00', by_customer: [] },
     aging: AGING,
     customers: [
       { customer_id: C1, customer_name: 'Muster GmbH' },
@@ -187,7 +186,7 @@ describe('LegacyOpenItemsPage', () => {
   it('shows the age groups with their sums and toggles the filter', async () => {
     respond()
     renderPage()
-    expect(await screen.findByTestId('legacy-open-items-overdue-total')).toHaveTextContent(/88,00/)
+    expect(await screen.findByTestId('legacy-open-items-overdue-total')).toHaveTextContent(/70,00/)
     const group = () => screen.getByTestId('legacy-open-items-age-DAYS_31_60')
     expect(group()).toHaveTextContent('31–60 Tage')
     expect(group()).toHaveTextContent(/70,00/)
@@ -409,6 +408,39 @@ describe('LegacyOpenItemsPage', () => {
     renderPage()
     await screen.findAllByTestId('legacy-open-item-row')
     expect(screen.queryByTestId('legacy-open-items-page')).not.toBeInTheDocument()
+  })
+
+  describe('age of the snapshot', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T12:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+      { asOf: '2026-07-22', age: 'Stand 22. Juli 2026, vor 150 Tagen', stale: 'true' },
+      { asOf: '2026-11-19', age: 'vor 30 Tagen', stale: 'true' },
+      { asOf: '2026-11-20', age: 'vor 29 Tagen', stale: 'false' },
+      { asOf: '2026-12-18', age: 'vor 1 Tag', stale: 'false' },
+      { asOf: '2026-12-19', age: 'heute', stale: 'false' },
+    ])('shows "$age" for $asOf (warning: $stale) with the payments note', async ({ asOf, age, stale }) => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 1), as_of: asOf })))
+      renderPage()
+      const stand = await screen.findByTestId('legacy-open-items-stand')
+      expect(stand).toHaveTextContent(age)
+      expect(stand).toHaveTextContent(deFinance.legacyOpenItems.asOfNote)
+      expect(stand).toHaveAttribute('data-stale', stale)
+    })
+
+    it('shows "view only" and no age without a snapshot', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
+      )
+      renderPage()
+      expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+      expect(screen.getByText(deFinance.legacyOpenItems.readOnly)).toBeInTheDocument()
+      expect(screen.queryByTestId('legacy-open-items-stand')).not.toBeInTheDocument()
+    })
   })
 
   it('refuses a role without access', () => {

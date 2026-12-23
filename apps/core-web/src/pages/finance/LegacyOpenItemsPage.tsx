@@ -13,7 +13,7 @@ import {
   useDropUnknownCustomer,
   useLegacyOpenItemFilter,
 } from '@/components/finance/legacy-open-items-controls'
-import { formatDateShort } from '@/lib/format'
+import { LegacyOpenItemsStand } from '@/components/finance/legacy-open-items-stand'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
 
@@ -42,7 +42,7 @@ export default function LegacyOpenItemsPage() {
       <PageHeader
         className='mb-0'
         title={t('legacyOpenItems.title')}
-        description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
+        description={asOf ? <LegacyOpenItemsStand asOf={asOf} /> : t('legacyOpenItems.readOnly')}
         actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
       />
       <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />

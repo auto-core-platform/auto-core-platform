@@ -130,6 +130,8 @@ export class LegacyOpenItemCustomerTotalDto {
 
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
   @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
   by_customer!: LegacyOpenItemCustomerTotalDto[];
 }
@@ -138,12 +140,11 @@ export class LegacyOpenItemAgeGroupDto {
   @ApiProperty({ enum: LEGACY_OPEN_ITEM_AGE_BUCKETS })
   bucket!: LegacyOpenItemAgeBucket;
   @ApiProperty() count!: number;
-  @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
 }
 
 export class LegacyOpenItemAgingDto {
-  @ApiProperty({ description: 'Sum of all overdue items' })
-  overdue_amount!: string;
   @ApiProperty({ type: [LegacyOpenItemAgeGroupDto] })
   buckets!: LegacyOpenItemAgeGroupDto[];
 }
@@ -182,4 +183,10 @@ export class LegacyOpenItemCustomerSummaryDto {
 export class LegacyOpenItemOverdueFlagDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty() has_overdue!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Snapshot date, set only when legacy items are overdue',
+  })
+  as_of!: string | null;
 }
