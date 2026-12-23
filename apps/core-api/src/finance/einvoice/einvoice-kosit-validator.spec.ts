@@ -60,6 +60,15 @@ function creditNote(xml: string) {
   );
 }
 
+/** A schema-valid gross price allowance with a tax group, plus `extra` inside it. */
+function grossAllowance(xml: string, extra: string) {
+  return change(
+    xml,
+    '<ram:NetPriceProductTradePrice>',
+    `<ram:GrossPriceProductTradePrice><ram:ChargeAmount>119.00</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>19.00</ram:ActualAmount><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>${extra}</ram:CategoryTradeTax></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice>`,
+  );
+}
+
 const negatives: [string, (xml: string) => string, string][] = [
   [
     'a grand total that does not add up',
@@ -84,12 +93,25 @@ const negatives: [string, (xml: string) => string, string][] = [
   [
     'a German gross invoicing element',
     (xml) =>
-      change(
+      grossAllowance(
         xml,
-        '<ram:NetPriceProductTradePrice>',
-        '<ram:GrossPriceProductTradePrice><ram:ChargeAmount>119.00</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>19.00</ram:ActualAmount><ram:CategoryTradeTax><ram:GrandTotalAmount>119.00</ram:GrandTotalAmount></ram:CategoryTradeTax></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice>',
+        '<ram:GrandTotalAmount>119.00</ram:GrandTotalAmount>',
       ),
     'XSD',
+  ],
+  [
+    'a DOCTYPE with an external entity',
+    (xml) =>
+      change(
+        change(
+          xml,
+          '?>\n',
+          '?>\n<!DOCTYPE rsm:CrossIndustryInvoice [<!ENTITY leak SYSTEM "file:///etc/hostname">]>\n',
+        ),
+        'Probe article',
+        '&leak;',
+      ),
+    'XML',
   ],
   ...['minimum', 'basicwl'].map(
     (profile): [string, (xml: string) => string, string] => [
@@ -188,6 +210,52 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
     expect(result.rules).toContain('FX-SCH-A-000613');
   }, 60_000);
 
+  it('reports Schematron warnings raised by successful reports', async () => {
+    // The gross fixture without its gross amount: valid, so that amount is its only violation.
+    const evidence = await validate(
+      zugferd,
+      grossAllowance(invoice(zugferd), ''),
+    );
+    expect(evidence.decision).toBe('ACCEPT');
+    expect(evidence.findings).toContainEqual({
+      ruleId: 'FX-SCH-R-001737',
+      severity: 'warning',
+    });
+  }, 60_000);
+
+  it('reports the severity KoSIT assigns, not the raw rule flag', async () => {
+    const evidence = await validate(
+      xrechnung,
+      change(invoice(xrechnung), 'unitCode="H87"', 'unitCode="XXX"'),
+    );
+    expect(evidence.decision).toBe('ACCEPT');
+    expect(evidence.findings).toContainEqual({
+      ruleId: 'BR-CL-23',
+      severity: 'warning',
+    });
+  }, 60_000);
+
+  it('does not fetch a DTD that a candidate points at', async () => {
+    const requests: string[] = [];
+    const dtd = createServer((request, response) => {
+      requests.push(request.url ?? '');
+      response.end('');
+    });
+    await new Promise<void>((done) => dtd.listen(0, '127.0.0.1', done));
+    const { port } = dtd.address() as AddressInfo;
+    const result = await ruleIds(
+      zugferd,
+      change(
+        invoice(zugferd),
+        '?>\n',
+        `?>\n<!DOCTYPE rsm:CrossIndustryInvoice SYSTEM "http://127.0.0.1:${port}/x.dtd">\n`,
+      ),
+    );
+    dtd.close();
+    expect(result.decision).toBe('REJECT');
+    expect(requests).toEqual([]);
+  }, 60_000);
+
   it('does not let one profile accept the other profile document', async () => {
     const result = await ruleIds(zugferd, invoice(xrechnung));
     expect(result).toEqual({ decision: 'REJECT', rules: ['NO_SCENARIO'] });
@@ -210,11 +278,12 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
 });
 
 describe('validator start-up fails closed (AUT-4290)', () => {
-  it.each<[string, (bundles: string) => void]>([
+  it.each<[string, (bundles: string) => void, RegExp]>([
     [
       'a missing package',
       (bundles) =>
         rmSync(join(bundles, 'xrechnung-cii-3.0.2'), { recursive: true }),
+      /do not match required/,
     ],
     [
       'a changed code list',
@@ -226,21 +295,21 @@ describe('validator start-up fails closed (AUT-4290)', () => {
           ),
           '\n',
         ),
+      /Missing or changed rule file/,
     ],
     [
       'an unlisted file',
       (bundles) =>
         writeFileSync(join(bundles, 'xrechnung-cii-3.0.2/extra.xsl'), ''),
+      /Manifest does not cover/,
     ],
   ])(
     'does not become ready with %s',
-    async (_label, damage) => {
+    async (_label, damage, reason) => {
       const copy = mkdtempSync(join(tmpdir(), 'einvoice-bundles-'));
       cpSync(join(validatorDirectory, 'bundles'), copy, { recursive: true });
       damage(copy);
-      await expect(startValidator({ bundles: copy })).rejects.toThrow(
-        /Validator exited with 1/,
-      );
+      await expect(startValidator({ bundles: copy })).rejects.toThrow(reason);
       rmSync(copy, { recursive: true });
     },
     60_000,
@@ -264,13 +333,18 @@ describe('validator start-up fails closed (AUT-4290)', () => {
 });
 
 describe('validator client deadline and identity (AUT-4290)', () => {
-  it.each<[string, () => Promise<string>]>([
-    ['a validator that never answers', async () => 'id-token'],
+  it.each<[string, () => Promise<string>, string[]]>([
+    [
+      'a validator that never answers',
+      async () => 'id-token',
+      ['Bearer id-token'],
+    ],
     [
       'an identity token that never arrives',
       () => new Promise<string>(() => {}),
+      [],
     ],
-  ])('gives up once on %s', async (_label, fetchIdToken) => {
+  ])('gives up once on %s', async (_label, fetchIdToken, expected) => {
     const seen: IncomingHttpHeaders[] = [];
     const silent = createServer((request) => seen.push(request.headers));
     await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
@@ -280,14 +354,13 @@ describe('validator client deadline and identity (AUT-4290)', () => {
         {
           serviceUrl: `http://127.0.0.1:${port}`,
           fetchIdToken,
-          deadlineMs: 200,
+          deadlineMs: 1_000,
         },
         zugferd,
         Buffer.from('<x/>'),
       ),
     ).rejects.toMatchObject({ reason: 'VALIDATOR_UNAVAILABLE' });
-    expect(seen.length).toBeLessThanOrEqual(1);
-    expect(seen.every((h) => h.authorization === 'Bearer id-token')).toBe(true);
+    expect(seen.map((headers) => headers.authorization)).toEqual(expected);
     silent.closeAllConnections();
     silent.close();
   });

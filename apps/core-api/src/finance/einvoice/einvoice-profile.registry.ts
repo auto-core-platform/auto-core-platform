@@ -64,7 +64,8 @@ export type EInvoiceProfileRequest = {
 
 export class EInvoiceProfileError extends Error {
   constructor(
-    readonly reason: 'UNSUPPORTED_PROFILE' | 'PROFILE_NOT_YET_VALID',
+    readonly reason:
+      'UNSUPPORTED_PROFILE' | 'INVALID_ISSUE_DATE' | 'PROFILE_NOT_YET_VALID',
     message: string,
   ) {
     super(message);
@@ -87,6 +88,13 @@ export function resolveEInvoiceProfile(
     throw new EInvoiceProfileError(
       'UNSUPPORTED_PROFILE',
       `No e-invoice profile is registered for ${request.direction} ${request.profileCode} ${request.profileVersion} ${request.syntax} with bundle ${request.bundleVersion}.`,
+    );
+  }
+  // The gate below compares strings, so only the ISO form may reach it.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(request.issueDate)) {
+    throw new EInvoiceProfileError(
+      'INVALID_ISSUE_DATE',
+      'The invoice date must be given as YYYY-MM-DD.',
     );
   }
   if (profile.validFrom && request.issueDate < profile.validFrom) {

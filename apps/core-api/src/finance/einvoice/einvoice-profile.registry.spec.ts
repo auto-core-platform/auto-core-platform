@@ -69,6 +69,20 @@ describe('EInvoiceProfileRegistry (AUT-4290)', () => {
     );
   });
 
+  it.each(['31.12.2026', '2027-1-4', '2027-01-04T00:00:00Z', ''])(
+    'refuses the malformed invoice date "%s"',
+    (issueDate) => {
+      expect(() =>
+        resolveEInvoiceProfile({
+          ...requestFor('ZUGFERD_EN16931'),
+          issueDate,
+        }),
+      ).toThrow(
+        expect.objectContaining({ reason: 'INVALID_ISSUE_DATE' }) as Error,
+      );
+    },
+  );
+
   it('keeps ZUGFeRD 2.6 closed before 2027-01-04', () => {
     expect(() =>
       resolveEInvoiceProfile({

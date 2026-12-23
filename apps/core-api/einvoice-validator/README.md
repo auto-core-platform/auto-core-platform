@@ -25,7 +25,7 @@ find . -type f ! -name manifest.sha256 | sed 's|^\./||' | LC_ALL=C sort | xargs 
 
 `POST /validate?profileCode=…&profileVersion=…`, body = CII XML, header `X-Content-Sha256`.
 Answers `decision`, `xmlSha256`, `profileCode`, `profileVersion`, `validatorVersion`,
-`bundleVersion`, `bundleSha256`, `reportSha256` and `findings` (rule ID and severity only).
+`bundleVersion`, `bundleSha256`, `reportSha256` and `findings` (rule ID and severity only; failed asserts and successful reports, at the severity the scenario assigns).
 An exceeded `VALIDATION_TIMEOUT_MS` answers 503 and exits so Cloud Run replaces the instance.
 The service listens only after every bundle passed its probe (`GET /health`).
 

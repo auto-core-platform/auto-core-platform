@@ -4,6 +4,7 @@ import de.kosit.validationtool.api.Configuration;
 import de.kosit.validationtool.api.InputFactory;
 import de.kosit.validationtool.api.Result;
 import de.kosit.validationtool.impl.DefaultCheck;
+import de.kosit.validationtool.impl.xml.ProcessorProvider;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,8 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import net.sf.saxon.s9api.Processor;
+import org.oclc.purl.dsdl.svrl.FailedAssert;
+import org.oclc.purl.dsdl.svrl.SuccessfulReport;
 
 /**
  * Private KoSIT validation service (AUT-4290, ADR-0054 section 6).
@@ -106,7 +110,8 @@ public final class KositValidatorService {
       throw new IllegalStateException(
           "Rule bundles " + keys + " do not match required " + REQUIRED_PROFILES);
     }
-    Processor processor = new Processor(false);
+    // KoSIT's hardened processor: no DOCTYPE, no external entities, no remote resolution.
+    Processor processor = ProcessorProvider.getProcessor();
     Map<String, Bundle> loaded = new LinkedHashMap<>();
     for (Source source : sources) {
       loaded.put(source.key(), loadBundle(source, processor));
@@ -187,17 +192,7 @@ public final class KositValidatorService {
     } else if (result.getSchemaViolations() != null && !result.getSchemaViolations().isEmpty()) {
       findings.add(new Finding("XSD", "fatal"));
     }
-    // The KoSIT API returns null lists when no scenario matched.
-    if (result.getFailedAsserts() != null) {
-      result
-          .getFailedAsserts()
-          .forEach(
-              failed ->
-                  findings.add(
-                      new Finding(
-                          failed.getId() == null ? "UNNAMED" : failed.getId(),
-                          failed.getFlag() == null ? "fatal" : failed.getFlag())));
-    }
+    findings.addAll(schematronFindings(result));
     boolean accepted =
         result.isProcessingSuccessful()
             && "ACCEPTABLE".equals(result.getAcceptRecommendation().name());
@@ -211,6 +206,40 @@ public final class KositValidatorService {
           .transform(new DOMSource(result.getReportDocument()), new StreamResult(report));
     }
     return new Outcome(accepted, findings, report.toByteArray());
+  }
+
+  /** Failed asserts and successful reports, at the severity the scenario assigns them. */
+  private static List<Finding> schematronFindings(Result result) {
+    // The KoSIT API returns null lists when no scenario matched.
+    if (result.getSchematronResult() == null) {
+      return List.of();
+    }
+    Map<Object, String> customLevels = new IdentityHashMap<>();
+    if (result.getCustomFailedAsserts() != null) {
+      result
+          .getCustomFailedAsserts()
+          .forEach(
+              custom ->
+                  customLevels.put(
+                      custom.getFailedAssert(), custom.getCustomLevelFlag().value()));
+    }
+    List<Finding> findings = new ArrayList<>();
+    for (var output : result.getSchematronResult()) {
+      for (Object entry : output.getActivePatternAndFiredRuleAndFailedAssert()) {
+        if (entry instanceof FailedAssert failed) {
+          String level = customLevels.getOrDefault(failed, orElse(failed.getFlag(), "fatal"));
+          findings.add(new Finding(orElse(failed.getId(), "UNNAMED"), level));
+        } else if (entry instanceof SuccessfulReport report) {
+          findings.add(
+              new Finding(orElse(report.getId(), "UNNAMED"), orElse(report.getFlag(), "warning")));
+        }
+      }
+    }
+    return findings;
+  }
+
+  private static String orElse(String value, String fallback) {
+    return value == null ? fallback : value;
   }
 
   private void handleValidate(HttpExchange exchange) throws IOException {
@@ -242,8 +271,12 @@ public final class KositValidatorService {
       respond(exchange, 200, body(bundle, digest, outcome));
     } catch (TimeoutException timeout) {
       // A running XSLT cannot be interrupted safely: answer, then let Cloud Run replace us.
-      respond(exchange, 503, error("VALIDATION_TIMEOUT"));
-      System.exit(EXIT_STUCK);
+      try {
+        respond(exchange, 503, error("VALIDATION_TIMEOUT"));
+      } finally {
+        // Also when the caller has already hung up and the answer cannot be written.
+        System.exit(EXIT_STUCK);
+      }
     } catch (InterruptedException | ExecutionException failure) {
       System.err.println("validation failed: " + failure.getClass().getSimpleName());
       respond(exchange, 500, error("VALIDATION_FAILED"));
