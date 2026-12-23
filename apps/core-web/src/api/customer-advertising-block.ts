@@ -24,9 +24,10 @@ export type BlockFlag = 'mail_stop' | 'privacy_objection'
 
 export type BlockRemoval = { reason?: string; consent_event_id?: string }
 
-const REMOVE_PATHS: Record<BlockFlag, string> = {
-  mail_stop: 'advertising-block/remove',
-  privacy_objection: 'privacy-objection/remove',
+// Written out per route so that api:routes:check can match each one.
+const REMOVE_URLS: Record<BlockFlag, (customerId: string) => string> = {
+  mail_stop: (customerId) => `/api/customers/${customerId}/advertising-block/remove`,
+  privacy_objection: (customerId) => `/api/customers/${customerId}/privacy-objection/remove`,
 }
 
 export const advertisingBlockKey = (customerId: string) => ['customer-advertising-block', customerId] as const
@@ -51,9 +52,9 @@ function useBlockMutation<TInput>(customerId: string, request: (input: TInput) =
   return useMutation({
     mutationKey: ['customer-advertising-block', 'write'],
     mutationFn: (input: TInput) => {
-      const [path, body] = request(input)
+      const [url, body] = request(input)
       return fetchJsonWithAuth<AdvertisingBlockResponse>(
-        `/api/customers/${customerId}/${path}`,
+        url,
         'Failed to save advertising block',
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) },
       )
@@ -74,9 +75,9 @@ function useBlockMutation<TInput>(customerId: string, request: (input: TInput) =
 }
 
 export function useSetAdvertisingBlock(customerId: string) {
-  return useBlockMutation<void>(customerId, () => ['advertising-block', undefined])
+  return useBlockMutation<void>(customerId, () => [`/api/customers/${customerId}/advertising-block`, undefined])
 }
 
 export function useRemoveAdvertisingBlock(customerId: string, flag: BlockFlag) {
-  return useBlockMutation<BlockRemoval>(customerId, (removal) => [REMOVE_PATHS[flag], removal])
+  return useBlockMutation<BlockRemoval>(customerId, (removal) => [REMOVE_URLS[flag](customerId), removal])
 }
