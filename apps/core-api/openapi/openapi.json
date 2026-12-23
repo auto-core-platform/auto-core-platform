@@ -19787,6 +19787,15 @@
             }
           },
           {
+            "name": "actionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types; only these are returned",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "agentId",
             "required": false,
             "in": "query",
@@ -19827,6 +19836,15 @@
             "required": false,
             "in": "query",
             "description": "Filter by entity type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeActionTypes",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated action types to leave out",
             "schema": {
               "type": "string"
             }
@@ -63861,6 +63879,54 @@
           "rule_version"
         ]
       },
+      "AgentActionSubjectRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "description": "Order number, customer name or vehicle"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AgentActionSubjectDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectRefDto"
+              }
+            ]
+          }
+        }
+      },
       "AgentActionLogResponseDto": {
         "type": "object",
         "properties": {
@@ -63957,6 +64023,16 @@
           "revertedByLogId": {
             "type": "object",
             "nullable": true
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Order, customer or vehicle of the row (list endpoint only)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentActionSubjectDto"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",

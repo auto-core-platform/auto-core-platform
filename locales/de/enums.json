@@ -118,6 +118,7 @@
     "INSPECTED": "Geprüft",
     "IMPORT_BASELINE": "Übernahme",
     "PENDING": "Ausstehend",
+    "PROPOSED": "Vorgeschlagen",
     "EXECUTED": "Ausgeführt",
     "FAILED": "Fehlgeschlagen",
     "EXPIRED": "Abgelaufen",

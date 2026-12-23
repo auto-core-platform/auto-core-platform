@@ -193,14 +193,17 @@
       "tierLabel": "Stufe",
       "allTiers": "Alle Stufen",
       "agentPlaceholder": "Nach Agenten filtern...",
-      "actionOrTracePlaceholder": "Nach Aktion oder Trace-ID filtern...",
+      "actionOrTracePlaceholder": "Nach Trace-ID filtern...",
       "startDateLabel": "Von",
-      "endDateLabel": "Bis"
+      "endDateLabel": "Bis",
+      "actionLabel": "Aktion",
+      "allActions": "Alle Aktionen"
     },
     "columns": {
       "time": "Zeitpunkt",
       "agent": "Agent",
       "action": "Aktion",
+      "subject": "Bezug",
       "tier": "Stufe",
       "status": "Status",
       "approver": "Entschieden von",
@@ -246,17 +249,18 @@
     "infoAria": "Hinweis zum Schattenmodus anzeigen"
   },
   "traceDialog": {
-    "title": "Trace-Audit & Korrelation",
-    "description": "Übersicht aller Aktionen und ADR-0015-Audit-Einträge für Trace-ID:",
-    "actionHistory": "Aktionsprotokoll-Einträge",
-    "correlatedAudit": "Korrelierte System-Audit-Logs (ADR-0015)",
-    "noAudit": "Keine korrelierten ADR-0015-Audit-Einträge für diesen Trace gefunden.",
+    "title": "Vorgangsdetails",
+    "description": "Alle Aktionen und Änderungen dieses Vorgangs.",
+    "actionHistory": "Aktionsverlauf",
+    "correlatedAudit": "Änderungsprotokoll",
+    "noAudit": "Keine Änderungen protokolliert.",
     "close": "Schließen",
     "agentLabel": "Agent",
     "onBehalfOf": "Im Auftrag von",
     "time": "Zeit",
     "user": "Benutzer",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Datensatz"
   },
   "common": {
     "unknownUser": "Unbekannter Benutzer",

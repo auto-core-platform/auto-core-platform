@@ -193,14 +193,17 @@
       "tierLabel": "Tier",
       "allTiers": "All tiers",
       "agentPlaceholder": "Filter by agent name...",
-      "actionOrTracePlaceholder": "Filter by action or trace ID...",
+      "actionOrTracePlaceholder": "Filter by trace ID...",
       "startDateLabel": "From",
-      "endDateLabel": "To"
+      "endDateLabel": "To",
+      "actionLabel": "Action",
+      "allActions": "All actions"
     },
     "columns": {
       "time": "Time",
       "agent": "Agent",
       "action": "Action",
+      "subject": "Record",
       "tier": "Tier",
       "status": "Status",
       "approver": "Decided by",
@@ -246,17 +249,18 @@
     "infoAria": "Show shadow mode note"
   },
   "traceDialog": {
-    "title": "Trace Audit & Correlation",
-    "description": "Review all actions and ADR-0015 audit log entries correlated with trace ID:",
-    "actionHistory": "Action Log Entries",
-    "correlatedAudit": "Correlated System Audit Logs (ADR-0015)",
-    "noAudit": "No correlated ADR-0015 audit records found for this trace.",
+    "title": "Activity details",
+    "description": "All actions and changes of this activity.",
+    "actionHistory": "Action history",
+    "correlatedAudit": "Change history",
+    "noAudit": "No changes recorded.",
     "close": "Close",
     "agentLabel": "Agent",
     "onBehalfOf": "On behalf of",
     "time": "Time",
     "user": "User",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Record"
   },
   "common": {
     "unknownUser": "Unknown user",
