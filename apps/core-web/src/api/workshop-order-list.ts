@@ -88,8 +88,7 @@ export function useWorkshopOrderAllViewCount(rawQueryParams: DataTableQueryParam
     Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1])),
   ).toString()
   const { data } = useQuery({
-    // Own suffix under the capped counts: a create resets it with them (AUT-2497).
-    queryKey: [...workshopKeys.orderCappedCounts(), 'all-view', search, digest],
+    queryKey: workshopKeys.orderAllViewCount(search, digest),
     enabled: enabled && ready,
     queryFn: ({ signal }) =>
       fetchCursorListCount<CappedListCount>(`/api/workshop/orders/capped-count?${search}`, signal, {
