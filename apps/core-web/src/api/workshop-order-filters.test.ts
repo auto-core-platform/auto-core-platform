@@ -97,6 +97,7 @@ describe('unpressedWorkshopOrderFilters (AUT-2869)', () => {
     ['statuses a quick filter covers', [{ field: 'statuses', value: 'COMPLETED' }], []],
     ['an order status', [{ field: 'status', value: 'INVOICED' }], ['status']],
     ['the overdue link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' }, { field: 'scheduled_before', value: 'today' }], ['statuses', 'scheduled_before']],
+    ['the orders-by-status link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED' }], ['statuses']],
     ['an ignored status next to explicit statuses', [{ field: 'status', value: 'all' }, { field: 'statuses', value: 'CANCELLED' }], ['statuses']],
     ['a customer next to the open view', [{ field: 'customer_id', value: 'c-1' }], ['customer_id']],
     ['an unknown filter', [{ field: 'colour', value: 'red' }], ['colour']],

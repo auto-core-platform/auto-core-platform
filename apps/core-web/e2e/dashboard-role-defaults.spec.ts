@@ -610,10 +610,28 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       })
     }
 
-    test('template workshopByStatus opens the list with the open chip', async ({ page }, testInfo) => {
+    test('template workshopByStatus names its four open statuses as a removable mark', async ({ page }, testInfo) => {
       const problems = await clickTemplate(page, TEMPLATES.workshopByStatus)
+      // Its statuses (AUT-2863) are those of no chip: "open" leaves out the completed orders.
+      const statuses = mark(page, 'statuses')
+      await expect(statuses).toHaveText(marksDe.status.replace('{{value}}', 'Geplant, Annahme, In Bearbeitung, Abgeschlossen'))
+      await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'false')
+      await attach(page, testInfo, 'aut-2869-template-workshopByStatus-mark-de-1280')
+      await statuses.click()
       await expect(orderChip(page, 'open')).toHaveAttribute('aria-pressed', 'true')
-      await attach(page, testInfo, 'aut-2869-template-workshopByStatus-chip-de-1280')
+      expect(problems).toEqual([])
+    })
+
+    test('the "Abgeschlossen" row of Aufträge nach Status presses "done, not invoiced"', async ({ page }, testInfo) => {
+      const problems = trackProblems(page)
+      const requests = await mockDashboard(page)
+      await page.goto('/dashboard')
+      await expect.poll(requests.storedWidgetsServed).toBe(true)
+      await widgetsLoaded(page)
+      await page.locator('.dashboard-widgets-grid').getByRole('link', { name: /^Abgeschlossen \d+$/ }).click()
+      await expect(orderChip(page, 'ready')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('workshop-order-filter-marks')).toHaveCount(0)
+      await attach(page, testInfo, 'aut-2869-row-completed-chip-de-1280')
       expect(problems).toEqual([])
     })
 
@@ -647,8 +665,9 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       })
     }
 
+    // A donut of all orders under an own name: it stays a pie, while the role default is a bar list (AUT-2863).
     const donut = {
-      id: 'donut', name: 'Aufträge nach Status', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
+      id: 'donut', name: 'Alle Aufträge je Status', sourceKey: 'workshop-orders', sourceLabel: 'workshop-orders',
       href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-10-01T00:00:00.000Z',
     }
     /** One status only, so the donut has exactly the segment under test. */
