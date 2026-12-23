@@ -21,6 +21,7 @@ import {
   type ProposalGroup,
 } from '../proposal-groups'
 import { useReasonLocalizer, type ReasonLocalizer } from '../proposal-reason'
+import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 function failureReason(
   result: { error?: string; error_code?: string },
@@ -95,6 +96,7 @@ export function useBatchApproval(
   const localize = useReasonLocalizer()
   const access = useActionAccess()
   const { mutateAsync, isPending } = useBatchApplyAgentProposals()
+  const { announceBatch } = useEstimateFollowUp()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const failureState = useBatchFailures(enabled)
   const setFailureState = failureState.set
@@ -133,11 +135,12 @@ export function useBatchApproval(
         })
         if (settled.failures.size > 0) toast.error(message)
         else toast.success(message)
+        announceBatch(settled.appliedIds, proposals)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t, localize],
+    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t, localize, announceBatch],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])

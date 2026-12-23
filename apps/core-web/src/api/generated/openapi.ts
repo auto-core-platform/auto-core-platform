@@ -19483,6 +19483,25 @@ export interface components {
             target_id: string | null;
             amount_eur: number | null;
         };
+        AgentProposalEstimateImpactDto: {
+            /**
+             * @description SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate.
+             * @enum {string}
+             */
+            status: "SENT" | "APPROVED";
+            /**
+             * @description Gross total of the estimate the customer has.
+             * @example 502.08
+             */
+            estimate_gross: string;
+            /**
+             * @description Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out).
+             * @example 723.24
+             */
+            new_gross: string;
+            /** @description True when the new total exceeds an approved estimate by the overrun threshold. */
+            over_threshold: boolean;
+        };
         AgentProposalWorkshopOrderSummaryDto: {
             /** Format: uuid */
             id: string;
@@ -19504,6 +19523,8 @@ export interface components {
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
             is_locked: boolean;
+            /** @description Set on list and detail reads with open line proposals when the customer has a sent or approved estimate. */
+            estimate_impact?: components["schemas"]["AgentProposalEstimateImpactDto"] | null;
         };
         AgentProposalSubjectRefDto: {
             /** Format: uuid */
@@ -19539,6 +19560,8 @@ export interface components {
             effective_summary: components["schemas"]["AgentProposalEffectiveSummaryDto"];
             /** @description Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller. */
             workshop_order_summary: components["schemas"]["AgentProposalWorkshopOrderSummaryDto"] | null;
+            /** @description True on list and detail reads when the order already holds a line with the same description or item number. */
+            duplicates_order_line?: boolean;
             /** @description Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves. */
             subject_context: components["schemas"]["AgentProposalSubjectContextDto"] | null;
             preview_json: {

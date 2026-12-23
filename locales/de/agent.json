@@ -78,6 +78,15 @@
     "triageLoadError": "Der Überwachungs-Posteingang konnte nicht geladen werden. Erneut versuchen oder Standortzugriff prüfen.",
     "proposalsLoadError": "Ausstehende Vorschlagsdetails konnten nicht geladen werden. Andere Posteingangseinträge werden weiter unten angezeigt.",
     "triagePageLoadError": "Die nächste Seite des Überwachungs-Posteingangs konnte nicht geladen werden.",
+    "impact": {
+      "sent": "KVA {{estimate}} wartet auf Kunden · neu {{next}} ({{delta}})",
+      "approved": "KVA {{estimate}} bestätigt · neu {{next}} ({{delta}})",
+      "overThreshold": "Überschreitung: Kunden informieren",
+      "duplicate": "Gleiche Position schon im Auftrag",
+      "newVersion": "Neue KVA-Version erstellen",
+      "notify": "Kunden informieren",
+      "followUp": "{{order}}: KVA anpassen"
+    },
     "openRecord": "Datensatz öffnen",
     "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
