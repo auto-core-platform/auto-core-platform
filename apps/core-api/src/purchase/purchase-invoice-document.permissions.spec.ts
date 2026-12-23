@@ -68,7 +68,7 @@ describe('purchase bill document permissions (AUT-1538)', () => {
     );
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])('allows %s both routes', async (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])('allows %s both routes', async (role) => {
     await expect(canActivate(role, 'uploadDocument')).resolves.toBe(true);
     await expect(canActivate(role, 'downloadDocument')).resolves.toBe(true);
   });

@@ -337,6 +337,74 @@ async function setupCapacityRoutes(
   })
 }
 
+/** Console, page and workshop/me API errors; resource-load noise of unmocked endpoints is not part of the flow. */
+function collectAllFlowErrorsWithoutUnmocked(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    const path = new URL(response.url()).pathname
+    if (response.status() >= 400 && /^\/api\/(workshop|me)\//.test(path)) errors.push(`${response.status()} ${path}`)
+  })
+  return errors
+}
+
+/**
+ * Wien (active) and Graz with one bay each. The planner answers with the bays of the active site, as the API does.
+ * Returns the bodies sent to PATCH /api/me/active-site; `switchStatus` >= 400 makes the switch fail.
+ */
+async function setupTwoSites(page: Page, switchStatus = 200) {
+  await page.addInitScript(() => {
+    if (!window.localStorage.getItem('e2e-active-site-id')) window.localStorage.setItem('e2e-active-site-id', 'site-wien')
+  })
+  const switched: unknown[] = []
+  let activeSite = 'site-wien'
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+    route.fulfill(
+      json([
+        { id: 'site-wien', code: 'WIEN', name: 'Wien Workshop' },
+        { id: 'site-graz', code: 'GRZ', name: 'Graz Workshop' },
+      ]),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+    if (switchStatus >= 400) return route.fulfill(json({ message: 'Forbidden' }, switchStatus))
+    switched.push(route.request().postDataJSON())
+    activeSite = 'site-graz'
+    await page.evaluate(() => window.localStorage.setItem('e2e-active-site-id', 'site-graz'))
+    await route.fulfill(json({}))
+  })
+  const openings = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, isClosed: false, openTime: '07:30', closeTime: '17:00' }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+    route.fulfill(
+      json({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: openings }),
+    ),
+  )
+  const bayOf = () =>
+    activeSite === 'site-graz' ? { id: 'bay-demo-1', name: 'Bühne G1' } : { id: 'bay-wien-1', name: 'Bühne W1' }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+    route.fulfill(
+      json({
+        timezone: 'Europe/Vienna',
+        slotMinutes: 60,
+        range: { from: '2026-10-12T05:30:00.000Z', to: '2026-10-13T05:30:00.000Z' },
+        bays: [{ ...bayOf(), kind: 'OTHER', sortOrder: 1, isActive: true }],
+        openings,
+        holidays: [],
+        employeesAway: [],
+        bookings: [],
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [bayOf()] })),
+  )
+  return switched
+}
+
 test.describe('Workshop capacity week board', () => {
   test('shows bays as rows with free hours and highlights overbooked cells', async ({ page }, testInfo) => {
     const requested: string[] = []
@@ -852,6 +920,94 @@ test.describe('Workshop capacity week board', () => {
     })
   }
 
+  for (const width of [1280, 375]) {
+    test(`AUT-3823: WHEN "Planen" is used in the Graz view THEN it asks, switches to Graz and opens the planner with that bay at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectAllFlowErrorsWithoutUnmocked(page)
+      const switched = await setupTwoSites(page)
+      await setupCapacityRoutes(page, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?siteId=site-graz')
+
+      const plan = page.getByRole('button', { name: /Bay 1, .* im Planer planen/ }).first()
+      expect((await plan.boundingBox())?.height).toBeGreaterThanOrEqual(width < 768 ? 44 : 32)
+      await plan.click()
+
+      const question = page.getByRole('alertdialog', { name: C.switchAndPlan.title.replace('{{site}}', 'Graz Workshop') })
+      await expect(question).toBeVisible()
+      await expectNoPageScroll(page)
+      expect(switched).toEqual([])
+      await testInfo.attach(`capacity-plan-switch-question-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await question.getByRole('button', { name: C.switchAndPlan.confirm }).click()
+
+      await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-10-12&bayId=bay-demo-1/)
+      expect(switched).toEqual([{ siteId: 'site-graz' }])
+      const sheet = page.getByRole('dialog')
+      await expect(sheet).toContainText('Bühne G1')
+      await expect(sheet.getByTestId('planner-unknown-bay')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`planner-after-switch-graz-bay-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`AUT-3823: WHEN the planner link names a bay of another site THEN a hint says so at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectAllFlowErrorsWithoutUnmocked(page)
+      await setupTwoSites(page)
+      await new AutoCorePage(page, DE_WORKSHOP.planner.title).navigate(
+        '/workshop/planner?date=2026-10-12&bayId=bay-of-another-site&action=create',
+      )
+
+      const hint = page.getByTestId('planner-unknown-bay')
+      await expect(hint).toContainText(DE_WORKSHOP.planner.createSheet.unknownBayDescription.replace('{{site}}', 'Wien Workshop'))
+      await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.planner.createSheet.selectBay)
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+      await testInfo.attach(`planner-unknown-bay-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('AUT-3823: WHEN the switch is declined THEN the Graz view stays and the active site is not changed', async ({ page }, testInfo) => {
+    const switched = await setupTwoSites(page)
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?siteId=site-graz')
+
+    await page.getByRole('button', { name: /Bay 1, .* im Planer planen/ }).first().click()
+    await page.getByRole('button', { name: C.switchAndPlan.cancel }).click()
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/workshop\/capacity\?siteId=site-graz$/)
+    expect(switched).toEqual([])
+    await testInfo.attach('capacity-plan-switch-declined-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-3823: WHEN the switch fails THEN an error shows and no planner opens', async ({ page }, testInfo) => {
+    await setupTwoSites(page, 403)
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?siteId=site-graz')
+
+    await page.getByRole('button', { name: /Bay 1, .* im Planer planen/ }).first().click()
+    await page.getByRole('button', { name: C.switchAndPlan.confirm }).click()
+
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    await expect(page).toHaveURL(/\/workshop\/capacity\?siteId=site-graz$/)
+    await testInfo.attach('capacity-plan-switch-failed-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-1908: WHEN next week is opened, an order chip visited and back/reload used THEN the week stays in the URL', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = collectFlowErrors(page)
     await setupCapacityRoutes(page, [])
@@ -969,6 +1125,45 @@ test.describe('AUT-1904 capacity by mechanic', () => {
       })
     })
   }
+
+  test('AUT-3748 WHEN an order is split between mechanics THEN each row shows its own hours and task', async ({ page }, testInfo) => {
+    const errors = errorsOf(page)
+    await setupCapacityRoutes(page, [])
+    // Registered later, so it wins over the default capacity mock.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) => {
+      const week = buildWeek('2026-10-12')
+      const shares = [
+        { hours: 5, task: 'Bremsen erneuern' },
+        { hours: 4, task: 'Kupplung wechseln' },
+      ]
+      shares.forEach(({ hours, task }, index) => {
+        const monday = week.mechanics[index].days[0]
+        Object.assign(monday, {
+          capacityHours: 8,
+          bookedHours: hours,
+          freeHours: 8 - hours,
+          isOverbooked: false,
+          absence: null,
+          orders: [{ ...MECHANIC_ORDER, mechanicName: week.mechanics[index].name, taskTitles: [task], plannedLaborHours: hours }],
+        })
+      })
+      return route.fulfill({ json: week })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
+
+    const grid = page.getByTestId('capacity-mechanic-grid')
+    for (const [name, booked, hours, task] of [
+      ['Lukas Hofer', '5 h / 8 h', '5 h', 'Bremsen erneuern'],
+      ['Florian Brandl', '4 h / 8 h', '4 h', 'Kupplung wechseln'],
+    ]) {
+      const row = grid.getByRole('row').filter({ hasText: name })
+      await expect(row.getByText(booked, { exact: true })).toBeVisible()
+      await expect(row.getByRole('link', { name: /WO-DEMO-M1/ }).getByText(hours, { exact: true })).toBeVisible()
+      await expect(row.getByTestId('capacity-chip-task')).toHaveText(task)
+    }
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3748-capacity-split-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
 
   test('WHEN the URL carries view=mechanic THEN the mechanic view opens directly and back to bays clears it', async ({ page }, testInfo) => {
     await setupCapacityRoutes(page, [])
@@ -1136,19 +1331,20 @@ test.describe('AUT-1906 free slot search', () => {
   })
 })
 
+// The order detail answers in the API's own snake_case shape (AUT-3822).
 const MOVE_ORDER = {
   id: 'demo-202',
-  bayId: 'bay-demo-2',
-  scheduledStartAt: '2026-10-13T07:00:00.000Z',
-  scheduledEndAt: '2026-10-13T10:30:00.000Z',
+  bay_id: 'bay-demo-2',
+  scheduled_start_at: '2026-10-13T07:00:00.000Z',
+  scheduled_end_at: '2026-10-13T10:30:00.000Z',
 }
 
 // WO-DEMO-206 starts on 13.10. but is carried over into today's (14.10.) cell of Bay 3.
 const CARRIED_ORDER = {
   id: 'demo-206',
-  bayId: 'bay-demo-3',
-  scheduledStartAt: '2026-10-13T06:00:00.000Z',
-  scheduledEndAt: '2026-10-13T07:00:00.000Z',
+  bay_id: 'bay-demo-3',
+  scheduled_start_at: '2026-10-13T06:00:00.000Z',
+  scheduled_end_at: '2026-10-13T07:00:00.000Z',
 }
 
 const MOVE_ORDERS: Record<string, typeof MOVE_ORDER> = { [MOVE_ORDER.id]: MOVE_ORDER, [CARRIED_ORDER.id]: CARRIED_ORDER }
@@ -1268,7 +1464,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
       page,
       {
         pick: { name: 'Bay 3' },
-        patch: { bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduledStartAt, scheduledEndAt: MOVE_ORDER.scheduledEndAt },
+        patch: { bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduled_start_at, scheduledEndAt: MOVE_ORDER.scheduled_end_at },
         cell: /Bay 3, Di\., 13\. Okt/,
       },
       () => attach(page, testInfo, 'capacity-move-menu-open-de-1280'),
@@ -1280,7 +1476,11 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   test('WHEN a move target day is chosen THEN start and end shift by whole days and the week shows it there', async ({ page }, testInfo) => {
     const errors = await moveWhere(page, {
       pick: { name: /Mo\., 12\. Okt/ },
-      patch: { bayId: 'bay-demo-2', scheduledStartAt: '2026-10-12T07:00:00.000Z', scheduledEndAt: '2026-10-12T10:30:00.000Z' },
+      patch: {
+        bayId: MOVE_ORDER.bay_id,
+        scheduledStartAt: MOVE_ORDER.scheduled_start_at.replace('-13T', '-12T'),
+        scheduledEndAt: MOVE_ORDER.scheduled_end_at.replace('-13T', '-12T'),
+      },
       cell: /Bay 2, Mo\., 12\. Okt/,
     })
     await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
@@ -1316,13 +1516,16 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
   })
 
   test('WHEN the move is refused THEN an error is shown', async ({ page }, testInfo) => {
-    await setupMoveRoutes(page, [], 409)
+    const patches: Record<string, unknown>[] = []
+    await setupMoveRoutes(page, patches, 409)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
     await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
     await page.getByRole('menuitem', { name: 'Bay 3' }).click()
 
     await expectToastShown(page, C.move.occupied)
+    // The move was really sent with the order's own times; only the API refused it (AUT-3822).
+    expect(patches[0]).toMatchObject({ bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduled_start_at })
     await expect(page.getByRole('cell', { name: /Bay 2, Di\., 13\. Okt/ }).getByRole('link', { name: /WO-DEMO-202/ })).toBeVisible()
     await attach(page, testInfo, 'capacity-move-failed-de-1280')
   })

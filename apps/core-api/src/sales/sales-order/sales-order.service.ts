@@ -14,13 +14,14 @@ import {
 } from '../helpers/invoice-number.helpers.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
-import { SalesOrderStatus, Prisma } from '@prisma/client';
+import { AuditLogAction, SalesOrderStatus, Prisma } from '@prisma/client';
 import { FinanceService } from '../../finance/finance.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import {
   assertActiveTargetSiteMembership,
   assertPersistedSiteId,
+  lockSites,
   lockSitesAndAssertActive,
 } from '../../site/document-retarget.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../../vehicle/vehicle-identity.util.js';
@@ -55,11 +56,15 @@ import {
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
   touchesSalesOrderContent,
+  lockSalesOrderForUpdate,
+  writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
+import { AuditService } from '../../audit/audit.service.js';
+import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
 @Injectable()
 export class SalesOrderService {
@@ -71,19 +76,59 @@ export class SalesOrderService {
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
     @Inject(SalesPickService) private readonly salesPicks: SalesPickService,
+    @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
+
+  private assertCustomerMayOrder(
+    tenantId: string,
+    customerId: string,
+    dto: CreateSalesOrderDto | UpdateSalesOrderDto,
+    auditAction?: AuditLogAction,
+  ) {
+    return assertSalesOrderCustomerAllowed(
+      {
+        prisma: this.prisma,
+        tenantContext: this.tenantContext,
+        auditService: this.auditService,
+      },
+      tenantId,
+      customerId,
+      dto,
+      auditAction,
+    );
+  }
+
+  /** Moving an order to another customer is a new order for that customer. */
+  private assertCustomerChangeAllowed(
+    tenantId: string,
+    currentCustomerId: string,
+    dto: UpdateSalesOrderDto,
+  ) {
+    if (!dto.customer_id || dto.customer_id === currentCustomerId) {
+      return Promise.resolve(() => Promise.resolve());
+    }
+    return this.assertCustomerMayOrder(
+      tenantId,
+      dto.customer_id,
+      dto,
+      AuditLogAction.UPDATE,
+    );
+  }
 
   async create(createDto: CreateSalesOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    if (createDto.customer_id) {
-      await assertCustomerBelongsToTenant(
-        this.prisma,
-        createDto.customer_id,
-        tenantId,
-      );
-    }
+    await assertCustomerBelongsToTenant(
+      this.prisma,
+      createDto.customer_id,
+      tenantId,
+    );
+    const recordBlockOverride = await this.assertCustomerMayOrder(
+      tenantId,
+      createDto.customer_id,
+      createDto,
+    );
 
     if (createDto.vehicle_id) {
       await assertVehicleBelongsToTenant(
@@ -149,7 +194,7 @@ export class SalesOrderService {
         reason: 'NEW_INTERACTION',
       });
 
-      return tx.salesOrder.create({
+      const created = await tx.salesOrder.create({
         data: {
           tenant_id: tenantId,
           site_id: siteId,
@@ -169,6 +214,8 @@ export class SalesOrderService {
           vehicle: true,
         },
       });
+      await recordBlockOverride(tx, created.id);
+      return created;
     });
 
     // Lines in request order so clients can map ids back to rows.
@@ -340,6 +387,12 @@ export class SalesOrderService {
       updateDto,
     );
 
+    const recordBlockOverride = await this.assertCustomerChangeAllowed(
+      tenantId,
+      order.customer_id,
+      updateDto,
+    );
+
     const replacement = updateDto.items
       ? await prepareReplacementItems(
           this.prisma,
@@ -363,8 +416,6 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
-      // Only a line replacement changes the total: a parallel line save keeps its own.
-      total_amount: replacement?.totalAmount,
     };
 
     if (isRetargeting) {
@@ -378,26 +429,40 @@ export class SalesOrderService {
     const statusChanging =
       nextStatus !== undefined && nextStatus !== order.status;
 
-    const touchesContent = touchesSalesOrderContent(order, updateDto);
+    const pickScope =
+      replacement || isRetargeting
+        ? await this.salesPicks.findScope()
+        : undefined;
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const siteIds = isRetargeting
+      ? [persistedSiteId, updateDto.siteId!]
+      : [persistedSiteId];
+    // A notes or line edit stays possible on an inactive site.
+    const lockOrderSites =
+      isRetargeting || statusChanging ? lockSitesAndAssertActive : lockSites;
 
     return this.prisma.$transaction(async (tx) => {
-      // Sites first, order row second: the order invoice finalization takes them in.
-      if (isRetargeting) {
-        await lockSitesAndAssertActive(tx, tenantId, [
-          persistedSiteId,
-          updateDto.siteId!,
-        ]);
-      } else if (statusChanging) {
-        await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
-      }
+      // Sites before the order row, the order invoice finalization takes them in. Every edit takes
+      // the site lock: it writes the order row more than once, and each later write re-checks the
+      // site key, so an edit holding only the row would deadlock against a holder of the site.
+      await lockOrderSites(tx, tenantId, siteIds);
+      // An invoice created meanwhile is reported as such, before the version check below.
       await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
-      if (touchesContent) {
+      if (touchesSalesOrderContent(order, updateDto)) {
         await assertNotInvoicedMeanwhile(tx, tenantId, id);
       }
+      const current = await lockSalesOrderForUpdate(tx, {
+        id,
+        tenantId,
+        siteId: persistedSiteId,
+        authorizedSiteIds,
+        expectedUpdatedAt: updateDto.expectedUpdatedAt,
+      });
+      assertSalesOrderContentEditable(current, updateDto);
+
       if (isRetargeting) {
         // Picks sit on the old site's pick location, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id);
+        await this.salesPicks.releaseForOrder(tx, id, pickScope);
       }
 
       await persistSalesOrderUpdate(tx, {
@@ -408,9 +473,9 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
-        touchesContent,
-        expectedUpdatedAt: updateDto.expectedUpdatedAt,
+        touchesContent: touchesSalesOrderContent(current, updateDto),
       });
+      await recordBlockOverride(tx, id);
 
       if (replacement) {
         await reconcileSalesOrderItems(tx, {
@@ -418,8 +483,9 @@ export class SalesOrderService {
           tenantId,
           items: replacement.items,
           releaseLines: (inner, reductions) =>
-            this.salesPicks.releaseForReductions(inner, reductions),
+            this.salesPicks.releaseForReductions(inner, reductions, pickScope),
         });
+        await writeSalesOrderTotalFromLines(tx, { id, tenantId });
       }
 
       const siteIdAfterWrite = isRetargeting

@@ -15,7 +15,9 @@ import type { ConsumePartsReservationDto } from './dto/consume-parts-reservation
 import type { PartsReservationResponseDto } from './dto/parts-reservation-response.dto.js';
 import {
   allocateStagedConsumption,
+  isLineQuantityCovered,
   recomputeRequisitionStatus,
+  sliceStatusAfterIssueChange,
 } from './parts-requisition.helpers.js';
 import {
   lockRequisitionLine,
@@ -36,6 +38,8 @@ type StagedReservationForConsume = {
   kind: PartsReservationKind;
   status: PartsReservationStatus;
   location_id?: string | null;
+  purchase_order_item_id?: string | null;
+  detached_at?: Date | null;
   tote_cost_basis?: Prisma.Decimal | null;
   createdAt: Date;
   requisition_line?: { requisition_id: string } | null;
@@ -84,16 +88,11 @@ async function applyConsumeAllocations(
   for (const { reservationId: id, quantity: value } of allocations) {
     const reservation = reservations.find((candidate) => candidate.id === id);
     if (!reservation) continue;
-    const consumed = reservation.quantity_consumed.add(value);
-    const staged = reservation.quantity_staged.sub(value);
-    const nextStatus =
-      staged.eq(0) &&
-      reservation.quantity
-        .sub(consumed)
-        .sub(reservation.quantity_returned)
-        .lte(0)
-        ? PartsReservationStatus.FULFILLED
-        : PartsReservationStatus.STAGED;
+    const nextStatus = sliceStatusAfterIssueChange({
+      ...reservation,
+      quantity_consumed: reservation.quantity_consumed.add(value),
+      quantity_staged: reservation.quantity_staged.sub(value),
+    });
     const result = await tx.partsReservation.updateMany({
       where: {
         tenant_id: tenantId,
@@ -122,7 +121,7 @@ async function finalizeConsumeLineAndRequisitions(
 ): Promise<void> {
   const consumedReservations = await tx.partsReservation.findMany({
     where: { tenant_id: tenantId, workshop_task_line_item_id: line.id },
-    select: { quantity_consumed: true },
+    select: { quantity_consumed: true, quantity_staged: true },
   });
   const consumedQuantity = consumedReservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
@@ -133,6 +132,18 @@ async function finalizeConsumeLineAndRequisitions(
       where: { tenant_id: tenantId, id: line.id },
       data: {
         part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+      },
+    });
+  } else if (!isLineQuantityCovered(line.quantity, consumedReservations)) {
+    // Something was never staged: the line goes back to the pick list.
+    await tx.workshopTaskLineItem.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: line.id,
+        part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+      },
+      data: {
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       },
     });
   }
@@ -245,6 +256,8 @@ export async function executeConsumeReservation(
       kind: true,
       status: true,
       location_id: true,
+      purchase_order_item_id: true,
+      detached_at: true,
       tote_cost_basis: true,
       createdAt: true,
       requisition_line: { select: { requisition_id: true } },

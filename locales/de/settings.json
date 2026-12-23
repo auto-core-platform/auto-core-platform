@@ -212,6 +212,11 @@
         "manual": "Manuelle Positionen"
       }
     },
+    "estimateOverrun": {
+      "title": "Kostenvoranschlag",
+      "label": "Rückfrage ab Mehrkosten",
+      "info": "Brutto über der freigegebenen Summe. Ab diesem Wert braucht es die Zustimmung des Kunden. Neue Arbeiten brauchen sie immer."
+    },
     "jumpDialog": {
       "title": "Nummern überspringen?",
       "skipped": "{{skipped}} Nummern werden übersprungen.",
@@ -240,6 +245,7 @@
       "assign": "Konto zuordnen",
       "updated": "Erlösgruppe gespeichert",
       "updateFailed": "Erlösgruppe konnte nicht gespeichert werden",
+      "defaultSet": "Standard geändert",
       "deactivated": "Erlösgruppe deaktiviert",
       "activated": "Erlösgruppe aktiviert",
       "accountShared": "Gleiches Konto mit anderem Satz: {{names}}"
@@ -257,10 +263,13 @@
       "actions": "Aktionen",
       "editAria": "{{name}} bearbeiten",
       "deactivateAria": "{{name}} deaktivieren",
+      "setDefault": "Als Standard setzen",
+      "setDefaultAria": "{{name}} als Standard setzen",
       "activate": "Aktivieren",
       "inactiveBadge": "Inaktiv",
       "openMapping": "Zuordnung öffnen",
-      "openMappingAria": "Zuordnung öffnen: {{entity}}"
+      "openMappingAria": "Zuordnung öffnen: {{entity}}",
+      "deviatingAt": "{{entity}}: Abweichend, Profil {{account}}"
     },
     "intro": "Erlösgruppen legen USt-Satz und Erlöskonto für Rechnungen fest.",
     "introHint": "Jede neue Gruppe braucht ein Konto im Buchhaltungsprofil jedes Rechtsträgers.",
@@ -276,6 +285,16 @@
       "usage": "{{items}} Artikel und {{rules}} Margenregeln nutzen diese Gruppe. Sie bleiben unverändert, die Gruppe ist aber nicht mehr wählbar.",
       "cancel": "Abbrechen",
       "confirm": "Deaktivieren"
+    },
+    "profileSync": {
+      "apply": "Konto auch im Buchhaltungsprofil ändern: {{names}}",
+      "entity": "{{entity}} (Profil {{account}})",
+      "loading": "Buchhaltungsprofile werden geladen …",
+      "loadFailed": "Profile nicht geladen; sie bleiben unverändert.",
+      "saveFailed": "Gruppe gespeichert, Profil nicht geändert: {{names}}",
+      "blocked": "Buchhaltungsprofil bleibt unverändert.",
+      "blockedHintLabel": "Hinweis zum Buchhaltungsprofil",
+      "blockedHint": "Rechnungen buchen auf das Konto im Buchhaltungsprofil. Bitte einen Admin, es dort zu ändern."
     }
   },
   "brands": {
@@ -1826,6 +1845,7 @@
     "removeDialog": {
       "title": "{{name}} entfernen?",
       "body": "Verliert den Zugriff auf {{site}}.",
+      "selfBody": "Sie entfernen sich selbst. Kein Zugriff mehr auf {{site}}.",
       "role": "Rolle: {{role}}",
       "confirm": "Entfernen"
     }
@@ -2637,6 +2657,10 @@
       "purged": {
         "title": "Importdaten bereinigt",
         "description": "Die Zeilen dieses Imports wurden bereits bereinigt. Bitte laden Sie die Datei erneut hoch."
+      },
+      "rowState": {
+        "created": "Angelegt",
+        "notCreated": "Nicht angelegt"
       }
     },
     "errorReport": {
@@ -2649,7 +2673,9 @@
       "failed": "Import fehlgeschlagen",
       "failedReasonFallback": "Der Import ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "summary": "Status: {{status}}. Neu {{created}}, aktualisiert {{updated}}, übersprungen {{skipped}}, Fehler {{errors}}.",
-      "auditLink": "Audit-Log für diesen Import anzeigen"
+      "auditLink": "Audit-Log für diesen Import anzeigen",
+      "written": "Angelegt: {{created}}, aktualisiert: {{updated}}.",
+      "writtenUndoHint": "Rücknahme im Verlauf."
     },
     "confirm": {
       "title": "Import anwenden?",
@@ -3290,9 +3316,14 @@
       "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Widerrufen"
     },
+    "rotateActiveDialog": {
+      "title": "Altes Secret noch gültig",
+      "description": "„{{name}}“: gültig bis {{until}}. Erneuern beendet es sofort.",
+      "confirm": "Altes Secret jetzt ungültig machen"
+    },
     "rotateDialog": {
       "title": "Secret erneuern?",
-      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "description": "Neues Secret für „{{name}}“. Das alte gilt noch 24 Stunden.",
       "confirm": "Erneuern"
     },
     "toast": {

@@ -31,6 +31,7 @@ function convert(
     bookedAfterMinutes: 0,
     hiredOn: null,
     year: 2026,
+    country: 'AT',
     weeklyBefore: weeklyScheduleMinutes(from),
     weeklyAfter: weeklyScheduleMinutes(to),
     ...overrides,
@@ -93,10 +94,19 @@ describe('convertLeaveMinutes', () => {
   it('inverts the hire-year proration when storing the allowance', () => {
     const result = convert(FULL, HALF, {
       hiredOn: new Date('2026-07-01T00:00:00.000Z'),
+      country: 'DE',
     });
     expect(Math.round((result.newAllowanceMinutes * 6) / 12)).toBe(
       result.remainingAfterMinutes,
     );
+  });
+
+  it('only scales the annual value when nothing is entitled this year (DE, December)', () => {
+    const result = convert(FULL, HALF, {
+      hiredOn: new Date('2026-12-02T00:00:00.000Z'),
+      country: 'DE',
+    });
+    expect(result.newAllowanceMinutes).toBe(Math.round(12000 * (1200 / 2550)));
   });
 });
 

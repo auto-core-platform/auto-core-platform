@@ -122,6 +122,10 @@ export class SiteServiceRuntime {
     return this.session.listMySites();
   }
 
+  getSiteSetup() {
+    return this.session.getSiteSetup();
+  }
+
   setActiveSite(dto: SetActiveSiteDto) {
     return this.session.setActiveSite(dto);
   }

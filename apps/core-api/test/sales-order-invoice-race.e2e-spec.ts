@@ -162,9 +162,14 @@ describe('Create invoice while the sales order changes (AUT-3357)', () => {
     const { id, lineId } = await createOrder();
     let patching: Promise<request.Response> | undefined;
 
-    // Hold the order row like a running create-invoice, so the PATCH has to wait.
+    const { site_id: siteId } = await prisma.salesOrder.findFirstOrThrow({
+      where: { id },
+    });
+
+    // Hold the site, then the order row, like a running create-invoice, so the PATCH has to wait.
     await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT id FROM sites WHERE id = ${siteId} FOR UPDATE`;
         await tx.salesOrder.updateMany({
           where: { id },
           data: { notes: 'locked' },
