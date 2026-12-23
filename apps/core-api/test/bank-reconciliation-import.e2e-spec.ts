@@ -1030,6 +1030,66 @@ describe('Bank Reconciliation Import (e2e)', () => {
       expectImportCode(file, name, 'BANK_STATEMENT_UNSUPPORTED_FORMAT'),
     );
 
+    it('BANK_STATEMENT_UNSUPPORTED_ENCODING stores nothing', async () => {
+      const xml = buildCamt053Fixture({
+        receivingIban: receivingIbanA,
+        statementId: 'STMT-KOI8',
+        entries: [creditEntry],
+      })
+        .toString('utf8')
+        .replace(/encoding="[^"]*"/, 'encoding="KOI8-R"');
+      await expectImportCode(
+        Buffer.from(xml),
+        'koi8.xml',
+        'BANK_STATEMENT_UNSUPPORTED_ENCODING',
+      );
+      const stored = await runWithTenantContext(tenantAId, async () =>
+        Promise.all([
+          prismaA.bankStatementImport.count({
+            where: { tenant_id: tenantAId },
+          }),
+          prismaA.bankTransaction.count({ where: { tenant_id: tenantAId } }),
+        ]),
+      );
+      expect(stored).toEqual([0, 0]);
+    });
+
+    it('imports an ISO-8859-1 statement with intact umlauts that search finds', async () => {
+      await enableReconciliation();
+      const xml = buildCamt053Fixture({
+        receivingIban: receivingIbanA,
+        statementId: 'STMT-LATIN1',
+        entries: [
+          {
+            ...creditEntry,
+            remitterName: 'Jürgen Müßig',
+            referenceText: 'Räder für Mödling',
+          },
+        ],
+      })
+        .toString('utf8')
+        .replace('encoding="UTF-8"', 'encoding="ISO-8859-1"');
+      await request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach('file', Buffer.from(xml, 'latin1'), 'latin1.xml')
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/transactions')
+        .query({ q: 'Müßig' })
+        .set('Authorization', ownerHeaderA)
+        .expect(200)
+        .expect((res) =>
+          expect(res.body.data).toEqual([
+            expect.objectContaining({
+              remitter_name: 'Jürgen Müßig',
+              reference_text: 'Räder für Mödling',
+            }),
+          ]),
+        );
+    });
+
     it.each([
       ['an empty file', Buffer.alloc(0)],
       ['a comment-only XML file', Buffer.from('<!-- nothing -->')],

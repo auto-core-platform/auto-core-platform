@@ -83,6 +83,7 @@
     "BANK_STATEMENT_EMPTY": "Die Datei ist leer. Bitte den Kontoauszug im Format camt.053 (XML) erneut exportieren.",
     "BANK_STATEMENT_INVALID_ENTRY": "Buchung {{entry}}: $t(enums:bankStatementField.{{field}}) fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.",
     "BANK_STATEMENT_UNKNOWN_ACCOUNT": "Das Konto dieses Kontoauszugs ist keinem Rechtsträger zugeordnet. Bitte die IBAN in den Rechtsträger-Einstellungen hinterlegen.",
+    "BANK_STATEMENT_UNSUPPORTED_ENCODING": "Der Zeichensatz der Datei wird nicht unterstützt. Bitte den Kontoauszug als camt.053 (XML) in UTF-8 neu exportieren.",
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": "Die Datei ist kein gültiger Kontoauszug. Bitte im Format camt.053 (XML) exportieren, nicht als CSV oder PDF.",
     "BANK_UNDO_INVOICE_CHANGED": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
     "BANK_UNDO_NOT_LATEST": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",

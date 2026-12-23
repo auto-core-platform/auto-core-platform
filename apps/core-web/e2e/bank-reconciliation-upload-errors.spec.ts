@@ -15,6 +15,11 @@ const CASES = [
     file: "foreign-account.xml",
     shot: "upload-unknown-account",
   },
+  {
+    code: "BANK_STATEMENT_UNSUPPORTED_ENCODING",
+    file: "koi8-statement.xml",
+    shot: "upload-unsupported-encoding",
+  },
 ] as const;
 
 /** Console/page errors and failing responses from the bank API other than the expected 400 on the import endpoint. */
@@ -97,6 +102,10 @@ test.describe("Bank statement upload errors (AUT-1323)", () => {
         const box = await toastItem.boundingBox();
         expect(box).not.toBeNull();
         expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+        // The refused file leaves the upload ready for the corrected export.
+        await expect(
+          page.getByLabel(deFinance.bankReconciliation.aria.uploadInput),
+        ).toBeEnabled();
         expect(unexpectedErrors).toEqual([]);
         await testInfo.attach(`${shot}-de-${viewport.width}`, {
           body: await page.screenshot(),
