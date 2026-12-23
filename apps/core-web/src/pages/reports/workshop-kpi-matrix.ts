@@ -5,12 +5,14 @@ export type KpiMatrixMetric = 'utilisation' | 'productivity' | 'sold'
 export type KpiPeriodMode = 'range' | 'week' | 'month'
 export type KpiMatrixRow = WorkshopKpiReport['data'][number]
 
-export type KpiMatrixSums = { available: number; clocked: number; sold: number }
+/** `productive` is the clocked time of productive days: the utilisation basis. */
+export type KpiMatrixSums = { available: number; clocked: number; productive: number; sold: number }
 
 export type KpiMatrixLine = {
   key: string
   name: string | null
-  inactive: boolean
+  /** The row of the latest period: inactive, apprentice and productive marks. */
+  person: KpiMatrixRow
   unassigned: boolean
   cells: Map<string, KpiMatrixRow>
   sums: KpiMatrixSums
@@ -31,12 +33,13 @@ export function isMatrixReport(report: WorkshopKpiReport | undefined): boolean {
 }
 
 function emptySums(): KpiMatrixSums {
-  return { available: 0, clocked: 0, sold: 0 }
+  return { available: 0, clocked: 0, productive: 0, sold: 0 }
 }
 
 function addRow(sums: KpiMatrixSums, row: KpiMatrixRow): void {
   sums.available += Number(row.available_hours)
   sums.clocked += Number(row.clocked_hours)
+  sums.productive += Number(row.utilisation_clocked_hours ?? row.clocked_hours)
   sums.sold += Number(row.sold_hours)
 }
 
@@ -50,9 +53,10 @@ export function buildKpiMatrix(report: WorkshopKpiReport): KpiMatrix {
   for (const row of report.data) {
     const unassigned = row.mechanic_id === null
     const key = row.mechanic_id ?? KPI_UNASSIGNED_ROW_KEY
-    const line = lines.get(key) ?? { key, name: row.mechanic_name, inactive: row.mechanic_inactive, unassigned, cells: new Map(), sums: emptySums() }
+    const line = lines.get(key) ?? { key, name: row.mechanic_name, person: row, unassigned, cells: new Map(), sums: emptySums() }
     lines.set(key, line)
     line.cells.set(row.period, row)
+    if (row.period >= line.person.period) line.person = row
     addRow(line.sums, row)
     addRow(columnSums.get(row.period) as KpiMatrixSums, row)
     addRow(grand, row)
@@ -66,7 +70,7 @@ const MIN_CLOCKED_HOURS_FOR_RATIOS = 1
 /** Metric of a cell or of a row/column sum (ratios are recomputed from the summed hours); null without a base. */
 export function matrixMetricValue(sums: KpiMatrixSums, metric: KpiMatrixMetric): string | null {
   if (metric === 'sold') return sums.sold.toFixed(2)
-  const [part, base] = metric === 'utilisation' ? [sums.clocked, sums.available] : [sums.sold, sums.clocked]
+  const [part, base] = metric === 'utilisation' ? [sums.productive, sums.available] : [sums.sold, sums.clocked]
   if (metric === 'productivity' && base < MIN_CLOCKED_HOURS_FOR_RATIOS) return null
   return base > 0 ? ((part / base) * 100).toFixed(2) : null
 }

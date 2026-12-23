@@ -94,7 +94,7 @@ export default function WorkshopOrderList() {
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useWorkshopOrderListState(queryParams)
-  const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t)
+  const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
