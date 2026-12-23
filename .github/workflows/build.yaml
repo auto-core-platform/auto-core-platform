@@ -875,6 +875,10 @@ jobs:
         if: matrix.shard == 1
         run: npm run e2e-flake:check:test
 
+      - name: Verify flaky test report script (unit tests)
+        if: matrix.shard == 1
+        run: node --test tools/flaky-report.test.mjs
+
       - name: Verify DE/EN locale keys
         if: matrix.shard == 1
         run: npm run i18n:check
