@@ -1,7 +1,9 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { collectFlowErrors } from './helpers/flow-errors'
+import { mockDetailPageSections } from './utils/detail-page-defaults'
+import { heightOf } from './utils/height-of'
 import { createMockListResponse, createMockStorageLocation, createMockWorkshopOrder } from './utils/mock-factories'
 
 // AUT-4079: planned orders up to the next working day, the day filter and the boxes that have to go back.
@@ -60,6 +62,9 @@ const moved = createMockWorkshopOrder({
 const flowErrors = (errors: string[]) =>
   errors.filter((error) => error.startsWith('pageerror') || error.includes('/api/workshop/'))
 
+/** Opens the queue with the session and app-shell mocks of the page object. */
+const openQueue = (page: Page) => new AutoCorePage(page, 'Order').navigate('/workshop/pick-list')
+
 /** Answers the list by `when`, as the API does; a confirmed box leaves the queue. */
 async function mockPlannedQueue(page: Page, options: { confirmStatus?: number } = {}) {
   const returned = new Set<string>()
@@ -85,6 +90,10 @@ async function mockPlannedQueue(page: Page, options: { confirmStatus?: number } 
     return route.fulfill({ json: { orderId: 'ws-cancelled' } })
   })
   await page.route(/.*\/api\/workshop\/orders\/ws-moved(\?.*)?$/, (route) => route.fulfill({ json: moved }))
+  // The order page of the moved appointment, opened by a click in the queue.
+  await mockDetailPageSections(page, '/workshop/orders/ws-moved')
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-moved/check-in'), (route) => route.fulfill({ json: null }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${moved.vehicle.id}`), (route) => route.fulfill({ json: moved.vehicle }))
   await page.route(/.*\/api\/workshop\/orders\/ws-planned(\?.*)?$/, (route) => route.fulfill({ json: planned }))
   await page.route(/.*\/api\/workshop\/orders\/ws-planned\/staging-totes(\?.*)?$/, (route) =>
     route.fulfill({
@@ -107,14 +116,13 @@ for (const viewport of [
     test('WHEN the queue opens THEN planned rows and boxes to put back are flagged and the day filter is offered', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
       await mockPlannedQueue(page)
-      await page.goto('/workshop/pick-list')
+      await openQueue(page)
 
       await expect(page.getByText(QUEUE.stage.planned, { exact: true })).toBeVisible()
       await expect(page.getByText(QUEUE.stage.return, { exact: true })).toHaveCount(2)
       await expect(page.getByRole('radio', { name: QUEUE.when.all })).toBeChecked()
       for (const name of [QUEUE.when.today, QUEUE.when.tomorrow, QUEUE.when.all]) {
-        const box = await page.getByRole('radio', { name }).boundingBox()
-        expect(box?.height).toBeGreaterThanOrEqual(44)
+        await expect.poll(heightOf(page.getByRole('radio', { name }))).toBeGreaterThanOrEqual(44)
       }
       await testInfo.attach(`pick-planned-and-return-de-${viewport.width}`, {
         body: await page.screenshot({ fullPage: true }),
@@ -129,7 +137,7 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
   test('WHEN "Morgen" is chosen with nothing planned THEN the list is empty and the URL keeps the filter', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockPlannedQueue(page)
-    await page.goto('/workshop/pick-list')
+    await openQueue(page)
     await expect(page.getByText('WO-2026-0101')).toBeVisible()
 
     await page.getByRole('radio', { name: QUEUE.when.tomorrow }).click()
@@ -145,7 +153,7 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
   test('WHEN a planned row is opened THEN its parts can be staged', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockPlannedQueue(page)
-    await page.goto('/workshop/pick-list')
+    await openQueue(page)
 
     await new AutoCorePage(page, 'Order').openRowDetails('WO-2026-0101')
 
@@ -159,7 +167,7 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
   test('WHEN the box of a cancelled order is put back THEN its row leaves the queue', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await mockPlannedQueue(page)
-    await page.goto('/workshop/pick-list')
+    await openQueue(page)
 
     await page.getByRole('button', { name: QUEUE.stage.confirmReturn, exact: true }).click()
 
@@ -173,7 +181,7 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
 
   test('WHEN the confirmation fails THEN a message is shown and the box stays listed', async ({ page }, testInfo) => {
     await mockPlannedQueue(page, { confirmStatus: 403 })
-    await page.goto('/workshop/pick-list')
+    await openQueue(page)
 
     await page.getByRole('button', { name: QUEUE.stage.confirmReturn, exact: true }).click()
 
@@ -184,7 +192,7 @@ test.describe('Pick queue day filter and box return (AUT-4079, mocked)', () => {
 
   test('WHEN a moved appointment row is clicked THEN the order opens for returning the staged parts', async ({ page }, testInfo) => {
     await mockPlannedQueue(page)
-    await page.goto('/workshop/pick-list')
+    await openQueue(page)
 
     await new AutoCorePage(page, 'Order').openRowDetails('WO-2026-0103')
 
