@@ -75,7 +75,7 @@ test('payables CSV: due date, days overdue, open amount and currency are separat
 
   const { header, records } = await exportCsv(page)
 
-  expect(header).toEqual([p.vendor, p.billNumber, p.dueDate, daysOverdue, p.openAmount, currency, p.skontoDeadline])
+  expect(header).toEqual([p.vendor, p.billNumber, p.dueDate, daysOverdue, p.openAmount, currency, p.skontoDeadline, p.skontoRate, p.skontoAmount])
   const byNumber = Object.fromEntries(records.map((record) => [record[p.billNumber], record]))
   expect(byNumber['ER-OVERDUE']).toMatchObject({ [p.dueDate]: deDay(viennaDay(-10)), [daysOverdue]: '10', [p.openAmount]: '800,00', [currency]: 'EUR', [p.skontoDeadline]: '' })
   expect(byNumber['ER-LATER']).toMatchObject({ [daysOverdue]: '0', [p.openAmount]: '120,00', [p.skontoDeadline]: deDay(viennaDay(3)) })

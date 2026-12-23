@@ -26,6 +26,8 @@ vi.mock('@/features/actions/use-action-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useActionAccess: () => forRole(accessRole.current) }
 })
+const bookingSwitch = vi.hoisted(() => ({ on: true }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { onlineBookingEnabled: bookingSwitch.on } }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/api/workshop-free-slots', () => ({ useWorkshopFreeSlots: vi.fn() }))
 vi.mock('@/api/online-booking', async (importOriginal) => ({
@@ -34,7 +36,8 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useBookingRequestMatch: vi.fn(),
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
-  useBookingRequestHistory: vi.fn(),
+  useBookingRequestHistory: vi.fn(() => ({ data: undefined })),
+  useSetBookingRetentionHold: vi.fn(),
   useOnlineBookingSettings: vi.fn(),
 }))
 
@@ -109,7 +112,12 @@ function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1', 
     mutateAsync: reject,
     isPending: false,
   } as unknown as ReturnType<typeof onlineBookingApi.useRejectBookingRequest>)
-  return { accept, reject }
+  const hold = vi.fn()
+  vi.mocked(onlineBookingApi.useSetBookingRetentionHold).mockReturnValue({
+    mutate: hold,
+    isPending: false,
+  } as unknown as ReturnType<typeof onlineBookingApi.useSetBookingRetentionHold>)
+  return { accept, reject, hold }
 }
 
 function acceptedText(number: string) {
@@ -584,6 +592,8 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     orderNumber: null,
     attached: false,
     decidedByName: 'Anna Berger',
+    retentionHold: false,
+    anonymized: false,
     ...patch,
   })
 
@@ -611,7 +621,21 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     mockList({ data: [] })
     mockMutations()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    bookingSwitch.on = true
+  })
+
+  it('AUT-3782: WHEN online booking is off THEN only the history shows and the Sperrvermerk still works', () => {
+    bookingSwitch.on = false
+    const { hold } = mockMutations()
+    mockHistory({ items: [done({ id: 'h-2' })] })
+    renderPage('/workshop/booking-requests')
+    expect(screen.queryByRole('tab', { name: copy.tabOpen })).toBeNull()
+    expect(onlineBookingApi.useBookingRequests).toHaveBeenLastCalledWith({ enabled: false })
+    fireEvent.click(screen.getByRole('button', { name: copy.holdAdd }))
+    expect(hold.mock.calls.map(([input]) => input)).toEqual([{ id: 'h-2', hold: true }])
+  })
 
   it('shows status, reason, decision date and the order link of done requests', () => {
     mockHistory({
@@ -631,6 +655,28 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
     expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('AUT-3782: an anonymised row shows as anonymised without a hold button; others set and lift the Sperrvermerk', () => {
+    const { hold } = mockMutations()
+    mockHistory({
+      items: [
+        done({ anonymized: true, customerName: 'Anonymisiert', plate: '' }),
+        done({ id: 'h-2' }),
+        done({ id: 'h-3', retentionHold: true }),
+      ],
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const [gone, open, held] = screen.getAllByTestId('booking-request-history-card') as HTMLElement[]
+    expect(within(gone!).getByText(copy.anonymized)).toBeTruthy()
+    expect(within(gone!).queryByRole('button')).toBeNull()
+    fireEvent.click(within(open!).getByRole('button', { name: copy.holdAdd }))
+    expect(within(held!).getByText(copy.holdBadge)).toBeTruthy()
+    fireEvent.click(within(held!).getByRole('button', { name: copy.holdLift }))
+    expect(hold.mock.calls.map(([input]) => input)).toEqual([
+      { id: 'h-2', hold: true },
+      { id: 'h-3', hold: false },
+    ])
   })
 
   it('AUT-2713: an attached request shows the released wish slot and the order link, an accepted one keeps "Termin"', () => {

@@ -52,6 +52,12 @@ function renderWithClient(ui: React.ReactElement) {
 
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** A new IBAN needs a phone confirmation before it can be saved (AUT-3702). */
+const fillIban = (value: string) => {
+  fill(bank.iban, value)
+  fill(`${bank.confirmName} *`, 'Frau Huber')
+  fill(`${bank.confirmDate} *`, '15.01.2020')
+}
 
 beforeEach(() => {
   puts = []
@@ -90,7 +96,7 @@ describe('changed fields only (AUT-3701)', () => {
   it('WHEN the same bank field changed meanwhile THEN the input stays, the new value and the actor show, and saving again is based on it', async () => {
     serveConflict('iban', { iban: NEW_IBAN })
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
-    fill(bank.iban, 'GB82 WEST 1234 5698 7654 32')
+    fillIban('GB82 WEST 1234 5698 7654 32')
     press(bank.save)
 
     const notice = await screen.findByTestId('vendor-conflict')
@@ -140,7 +146,7 @@ describe('changed fields only (AUT-3701)', () => {
     Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView']
     serveConflict('iban', { iban: NEW_IBAN })
     const view = renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
-    fill(bank.iban, 'GB82 WEST 1234 5698 7654 32')
+    fillIban('GB82 WEST 1234 5698 7654 32')
     press(bank.save)
     await screen.findByTestId('vendor-conflict')
 
@@ -157,7 +163,7 @@ describe('changed fields only (AUT-3701)', () => {
       return Promise.resolve(String(input).endsWith('bank-history') ? json(200, []) : json(500, {}))
     })
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
-    fill(bank.iban, 'GB82 WEST 1234 5698 7654 32')
+    fillIban('GB82 WEST 1234 5698 7654 32')
     press(bank.save)
 
     const notice = await screen.findByTestId('vendor-conflict')

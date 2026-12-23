@@ -70,6 +70,7 @@ describe('CustomerService', () => {
     getAuthenticatedUser: mockGetAuthenticatedUser,
   };
   const mockPrisma = {
+    customerMerge: { findFirst: jest.fn() },
     registrationDocumentIntake,
     customer,
     auditLog,
@@ -446,7 +447,7 @@ describe('CustomerService', () => {
           tenant_id: 'tenant-1',
           customer_id: 'customer-1',
           site_id: { in: ['site-1'] },
-          status: { not: 'INVOICED' },
+          status: { notIn: ['INVOICED', 'CANCELLED'] },
         },
       }),
     );
@@ -454,6 +455,22 @@ describe('CustomerService', () => {
     expect(result.open_sales_orders).toEqual([
       { id: 'so-1', status: 'CONFIRMED' },
     ]);
+  });
+
+  it('answers an old link of a merged customer with the target record', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue(null);
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.invoice.count.mockResolvedValue(0);
+    mockPrisma.customerMerge.findFirst.mockResolvedValueOnce({
+      target_customer_id: 'target',
+    });
+
+    await expect(service.findOne('merged')).rejects.toThrow(NotFoundException);
+    expect(mockPrisma.customer.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'target' }),
+      }),
+    );
   });
 
   it('throws not found when customer detail lookup misses', async () => {

@@ -35,7 +35,10 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
       <td className={CELL}>{item.customerName ?? emDash}</td>
-      <td className={CELL}>{item.setLabel}</td>
+      <td className={CELL}>
+        {item.setLabel}
+        {item.needsSetChoice ? <span className="block font-bold">{t('tyreStorage.prepare.clarifySet')}</span> : null}
+      </td>
       <td className={`${CELL} text-lg font-bold`}>{formatPrepareBin(item, emDash)}</td>
       <td className={CELL}>{conditionText(item, t) ?? emDash}</td>
       <td className={CELL}>

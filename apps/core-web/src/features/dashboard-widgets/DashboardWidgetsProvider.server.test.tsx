@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
+import { resolveWidgetRequest } from './data-source-registry'
 import { DashboardWidgetsProvider, useDashboardWidgets } from './DashboardWidgetsProvider'
 
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -89,8 +90,10 @@ function Probe({ load = true }: { load?: boolean }) {
         {widgets.map((w) => (
           <li key={w.id}>
             {w.name}
+            <output data-testid={`href-${w.id}`}>{w.href}</output>
             <button type="button" onClick={() => removeWidget(w.id)}>{`remove ${w.name}`}</button>
             <button type="button" onClick={() => updateWidget(w.id, { name: 'Umbenannt', displayType: 'donut', groupByField: 'status' })}>{`edit ${w.name}`}</button>
+            <button type="button" onClick={() => updateWidget(w.id, { name: 'Fertig zur Abholung', displayType: 'metric' })}>{`save ${w.name}`}</button>
             <button type="button" onClick={() => swapWidgets(w.id, widgets.find((o) => o.id !== w.id)?.id ?? w.id)}>{`swap ${w.name}`}</button>
           </li>
         ))}
@@ -196,6 +199,37 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
     expect(patch?.url).toBe('/api/dashboard-widgets/w1')
     expect(patch?.body).toMatchObject({ name: 'Umbenannt', displayType: 'donut', groupByField: 'status' })
     expect(server.calls.some((c) => c.method === 'DELETE' || c.url.endsWith('/import'))).toBe(false)
+  })
+
+  const outdatedReady = (name: string) => ({ ...widget('w1', name), href: '/workshop/orders?filter_statuses=COMPLETED' })
+  const readyForPickup = () =>
+    new URL(resolveWidgetRequest(screen.getByTestId('href-w1').textContent ?? '')?.apiUrl ?? '', 'http://localhost').searchParams.get('readyForPickup')
+
+  it.each(['workshopReady', 'Fertig zur Abholung', 'Ready for pickup'])(
+    'WHEN the outdated default "%s" is edited and saved THEN it still asks for cars ready for pickup (AUT-2849)',
+    async (name) => {
+      const server = installServer({ 'tenant-a': [outdatedReady(name)] })
+      renderProvider('tenant-a')
+      expect(await screen.findByText(name)).toBeTruthy()
+
+      fireEvent.click(screen.getByText(`save ${name}`))
+
+      await waitFor(() => expect(server.calls.filter((c) => c.method === 'GET')).toHaveLength(2))
+      expect(screen.getByText('Fertig zur Abholung')).toBeTruthy()
+      expect(readyForPickup()).toBe('true')
+    },
+  )
+
+  it('WHEN an outdated default without a tenant is renamed THEN the browser keeps the pickup link (AUT-2849)', async () => {
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify([outdatedReady('workshopReady')]))
+    installServer({})
+    renderProvider(null)
+
+    fireEvent.click(await screen.findByText('edit workshopReady'))
+
+    expect(await screen.findByText('Umbenannt')).toBeTruthy()
+    expect(readyForPickup()).toBe('true')
+    expect(window.localStorage.getItem(LEGACY_KEY)).toContain('filter_status=pickup')
   })
 
   it('moves a widget with one swap request and rolls the order back when it fails', async () => {

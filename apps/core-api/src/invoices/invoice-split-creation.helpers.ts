@@ -37,7 +37,14 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
-import { workshopOrderAlreadyInvoiced } from '../common/errors/invoice-state-errors.js';
+import {
+  workshopOrderAlreadyInvoiced,
+  workshopOrderNothingNewToBill,
+} from '../common/errors/invoice-state-errors.js';
+import {
+  billedLineFilter,
+  invoicesOfCurrentRound,
+} from './invoice-billing-rounds.helpers.js';
 
 type DraftInvoice = Awaited<ReturnType<typeof persistDraftInvoice>>;
 
@@ -69,6 +76,7 @@ function taggedBillableLines(order: WorkshopOrderForDraftInvoice) {
 function planSplit(
   order: WorkshopOrderForDraftInvoice,
   goodwillLaborRate: Prisma.Decimal | null,
+  excludeInvoiceId?: string,
 ) {
   const taggedLines = taggedBillableLines(order);
   if (taggedLines.length === 0) {
@@ -82,7 +90,46 @@ function planSplit(
       'Workshop order has only internal work: no invoice is created',
     );
   }
-  return split;
+  return withoutBilledLines(split, order, excludeInvoiceId);
+}
+
+/** AUT-4049: a group only bills the lines that no counting invoice carries yet. */
+function withoutBilledLines(
+  split: ReturnType<typeof splitLinesByCostBearer>,
+  order: WorkshopOrderForDraftInvoice,
+  excludeInvoiceId?: string,
+) {
+  const groups = unbilledGroups(
+    split.groups,
+    billedLineFilter(order, excludeInvoiceId),
+  );
+  if (groups.length === 0) throw workshopOrderNothingNewToBill();
+  return { ...split, groups };
+}
+
+function unbilledGroups(
+  groups: CostBearerLineGroup[],
+  isBilled: ReturnType<typeof billedLineFilter>,
+) {
+  return groups
+    .map((group) => ({
+      ...group,
+      lines: group.lines.filter(
+        (line) => !line.id || !isBilled(line.id, group.costBearer),
+      ),
+    }))
+    .filter((group) => group.lines.length > 0);
+}
+
+/** The order as earlier billing rounds left it: without the invoices of the current round. */
+function withoutCurrentRound(
+  order: WorkshopOrderForDraftInvoice,
+): WorkshopOrderForDraftInvoice {
+  const thisRound = new Set(invoicesOfCurrentRound(order));
+  return {
+    ...order,
+    invoices: order.invoices?.filter((invoice) => !thisRound.has(invoice)),
+  };
 }
 
 /**
@@ -197,7 +244,7 @@ export async function createSplitDraftInvoices(
   params: SplitParams,
 ): Promise<SplitDraftInvoicesResult> {
   const invoicedBearers = new Set(
-    (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+    invoicesOfCurrentRound(params.order).map((invoice) => invoice.cost_bearer),
   );
   const goodwillPayer = await resolveGoodwillPayer(tx, params, invoicedBearers);
   const { groups, internalLines } = planSplit(
@@ -300,18 +347,30 @@ export async function buildCurrentDraftLines(
   params: SplitParams & {
     costBearer: CostBearer | null;
     splitInvoicing: boolean;
+    /** The draft whose lines are being rebuilt: its own lines do not count as billed. */
+    draftId: string;
   },
 ): Promise<DraftInvoiceLineItemInput[] | null> {
-  const { order, tenantId, shopSupplies, costBearer, splitInvoicing } = params;
+  const { order, tenantId, shopSupplies, costBearer, splitInvoicing, draftId } =
+    params;
   if (
     !splitInvoicing &&
     (costBearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER
   ) {
-    return buildDraftInvoiceLinesFromOrder(order, tenantId, shopSupplies)
-      .lineItems;
+    return buildDraftInvoiceLinesFromOrder(
+      order,
+      tenantId,
+      shopSupplies,
+      undefined,
+      draftId,
+    ).lineItems;
   }
   const goodwillPayer = await resolveGoodwillPayer(tx, params, new Set());
-  const { groups } = planSplit(order, goodwillPayer?.laborHourlyRate ?? null);
+  const { groups } = planSplit(
+    order,
+    goodwillPayer?.laborHourlyRate ?? null,
+    draftId,
+  );
   const group = groups.find(
     (candidate) => candidate.costBearer === (costBearer ?? CostBearer.CUSTOMER),
   );
@@ -328,11 +387,12 @@ export async function findUninvoicedBearers(
   params: SplitParams,
 ): Promise<CostBearer[]> {
   const invoiced = new Set(
-    (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+    invoicesOfCurrentRound(params.order).map((invoice) => invoice.cost_bearer),
   );
   const goodwillPayer = await resolveGoodwillPayer(tx, params, invoiced);
+  // The drafts of this round carry their lines already: only what earlier rounds billed is left out.
   const { groups } = planSplit(
-    params.order,
+    withoutCurrentRound(params.order),
     goodwillPayer?.laborHourlyRate ?? null,
   );
   return groups
@@ -368,7 +428,12 @@ export async function previewCostBearerTotals(
     { goodwillLaborRate: goodwillPayer?.laborHourlyRate ?? null },
   );
   const planned = [];
-  for (const group of groups) {
+  // AUT-4049: lines an earlier billing round invoiced are not billed again.
+  const open = unbilledGroups(
+    groups,
+    billedLineFilter(withoutCurrentRound(params.order)),
+  );
+  for (const group of open) {
     const resolved = await unlessPayerUnresolved(() =>
       groupLinesAndPayer(tx, params, group, goodwillPayer),
     );

@@ -26,6 +26,11 @@ type CapacityWeek = {
   timezone: string;
   today: string;
   weekStart: string;
+  openFromThisWeek: {
+    totalHours: number;
+    countedOnDate: string | null;
+    orders: { orderNumber: string }[];
+  } | null;
   days: Array<{
     date: string;
     isClosed: boolean;
@@ -1070,6 +1075,67 @@ describe('Workshop capacity week (e2e)', () => {
         carriedOverFrom: '2026-10-09',
       });
       expect(sunday.isOverbooked).toBe(true);
+    });
+
+    const OPEN_NUMBERS = [
+      'WO-CAP-1',
+      'WO-CAP-2',
+      'WO-CAP-3',
+      'WO-CAP-6',
+      'WO-CAP-7',
+      'WO-CAP-CARRY',
+    ];
+    const openNumbers = (week: CapacityWeek) =>
+      week.openFromThisWeek?.orders.map((order) => order.orderNumber).sort();
+    const monday = (week: CapacityWeek) =>
+      week.days.find((day) => day.date === '2026-10-19');
+
+    it('AUT-3826: on Friday the coming week lists the open cars without loading a day', async () => {
+      pinClock('2026-10-16T10:00:00.000Z');
+      const week = await getWeek('?weekStart=2026-10-19');
+
+      expect(openNumbers(week)).toEqual(OPEN_NUMBERS);
+      expect(week.openFromThisWeek).toMatchObject({
+        totalHours: 24.4,
+        countedOnDate: null,
+      });
+      expect(monday(week)?.bookedHours).toBe(0);
+    });
+
+    it.each([
+      ['Saturday', '2026-10-17T10:00:00.000Z', OPEN_NUMBERS, 24.4],
+      [
+        'Sunday',
+        '2026-10-18T10:00:00.000Z',
+        [...OPEN_NUMBERS, 'WO-CAP-4'].sort(),
+        25.9,
+      ],
+    ])(
+      'AUT-3826: on %s the default week shows the open cars once and counts them on Monday',
+      async (_day, now, numbers, hours) => {
+        pinClock(now);
+        const week = await getWeek();
+
+        expect(week.weekStart).toBe('2026-10-19');
+        expect(openNumbers(week)).toEqual(numbers);
+        expect(week.openFromThisWeek).toMatchObject({
+          totalHours: hours,
+          countedOnDate: '2026-10-19',
+        });
+        expect(monday(week)?.bookedHours).toBe(hours);
+        // Own line only: no bay cell carries them a second time.
+        expect(week.bays.flatMap((bay) => bay.days[0].orders)).toEqual([]);
+        expect(JSON.stringify(week)).not.toContain('WO-CAP-SITE2');
+        expect(JSON.stringify(week)).not.toContain('WO-CAP-TENANT2');
+      },
+    );
+
+    it('AUT-3826: on Monday the cars are back on today and the separate line is gone', async () => {
+      pinClock('2026-10-19T06:00:00.000Z');
+      const week = await getWeek();
+
+      expect(week.openFromThisWeek).toBeNull();
+      expect(monday(week)?.bookedHours).toBe(25.9);
     });
 
     it('AUT-1909: defaults to the Monday of the current week on a weekday', async () => {

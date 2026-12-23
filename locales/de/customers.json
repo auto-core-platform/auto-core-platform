@@ -1,8 +1,6 @@
 {
   "consent": {
     "noEffect": "Ohne Wirkung: keine Adresse hinterlegt",
-    "noEmail": "Keine E-Mail-Adresse hinterlegt",
-    "goToEmail": "Zum E-Mail-Feld",
     "tab": "Kontaktpräferenzen",
     "title": "Kontaktpräferenzen",
     "description": "Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).",
@@ -33,13 +31,22 @@
       "NO_CONTACT_POINT": "Kein Kontaktweg",
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
-    "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
     "confirmGrant": "Bestätigen und speichern",
     "confirmRevoke": "Widerruf bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "noContact": "Keine E-Mail-Adresse oder Telefonnummer",
+    "lockedNoEmail": "{{channels}} gesperrt: keine E-Mail-Adresse",
+    "lockedNoPhone": "{{channels}} gesperrt: keine Telefonnummer",
+    "lockedNoText": "Ohne Vorlagentext nicht wählbar",
+    "textWithVersion": "Einwilligungstext · Fassung {{version}}",
+    "noTemplate": "Keine veröffentlichte Datenschutzerklärung mit Einwilligungstexten.",
+    "noTemplateShort": "Keine Vorlage veröffentlicht",
+    "openTemplateSettings": "Vorlage veröffentlichen",
+    "textsNotLoaded": "Einwilligungstext noch nicht geladen",
+    "grantNoneSelected": "Mindestens ein Feld ankreuzen",
+    "goToContact": "Zu den Kontaktdaten"
   },
   "search": {
     "selectPlaceholder": "Kunde wählen…",
@@ -107,6 +114,12 @@
     "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
     "liftRestrictionSuccess": "Einschränkung aufgehoben",
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
+    "emailConfirmation": {
+      "confirmed": "E-Mail bestätigt",
+      "confirm": "E-Mail bestätigen",
+      "confirmNew": "Neue Adresse bestätigt?",
+      "unconfirmed": "E-Mail nicht bestätigt"
+    },
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Neues Fahrzeug",
@@ -126,12 +139,17 @@
       "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
       "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
       "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
-      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "format": {
+        "AT": "4 Ziffern",
+        "DE": "5 Ziffern"
+      },
       "editBlock": "Adresse zusammen ändern",
       "blockTitle": "Adresse ändern",
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",
@@ -211,6 +229,17 @@
       "sales": "Verkauf",
       "service": "Werkstatt"
     },
+    "invoices": {
+      "due": "Fällig",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "onlyOpen": "Nur offene",
+      "openTotal": "Offen gesamt",
+      "overdueTotal": "davon überfällig",
+      "noOpen": "Keine offenen Rechnungen",
+      "openLoadFailed": "Offene Beträge nicht geladen.",
+      "retry": "Erneut laden"
+    },
     "tables": {
       "orderNumber": "Auftrag Nr.",
       "type": "Typ",
@@ -276,6 +305,7 @@
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
+    "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
     "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
@@ -447,7 +477,8 @@
       "newVersionOpen": "Neue Fassung offen",
       "lastSigned": "Zuletzt: Fassung {{version}} am {{date}}",
       "requestOpen": "Anfrage offen seit {{date}}",
-      "never": "Noch nie unterschrieben"
+      "never": "Noch nie unterschrieben",
+      "currentPaper": "Aktuell: Fassung {{version}} auf Papier unterschrieben am {{date}}"
     },
     "actions": {
       "open": "Datenschutzerklärung öffnen",
@@ -457,7 +488,10 @@
       "showLink": "Link anzeigen",
       "refresh": "Status aktualisieren",
       "withdraw": "Anfrage zurückziehen",
-      "signedPdf": "Nachweis-PDF"
+      "signedPdf": "Nachweis-PDF",
+      "printTemplate": "Vorlage drucken",
+      "paper": "Papierunterschrift erfassen",
+      "paperProof": "Nachweis Papier"
     },
     "template": {
       "setUp": "Vorlage einrichten",
@@ -483,7 +517,8 @@
       "linkEmailSent": "Link per E-Mail gesendet",
       "handoutCreated": "Link wird vorbereitet",
       "refreshed": "Status aktualisiert",
-      "withdrawn": "Anfrage zurückgezogen"
+      "withdrawn": "Anfrage zurückgezogen",
+      "paperSaved": "Papierunterschrift gespeichert"
     },
     "errors": {
       "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
@@ -497,7 +532,13 @@
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",
       "AUTOSIGN_UNREACHABLE": "autosign ist nicht erreichbar.",
-      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert."
+      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert.",
+      "PRIVACY_PAPER_ALREADY_RECORDED": "Dieses Papier ist schon erfasst.",
+      "PRIVACY_PAPER_TYPE_UNSUPPORTED": "Nur PDF, JPG oder PNG.",
+      "PRIVACY_PAPER_DATE_INVALID": "Das Datum darf nicht in der Zukunft liegen.",
+      "PRIVACY_PAPER_UNKNOWN_CONSENT": "Die Einwilligung gehört nicht zu dieser Fassung.",
+      "PURCHASE_DOCUMENT_TOO_LARGE": "Die Datei ist größer als 10 MB.",
+      "PURCHASE_DOCUMENT_REQUIRED": "Bitte eine Datei wählen."
     },
     "notApplied": {
       "title": "Nicht übernommene Angaben",
@@ -507,13 +548,74 @@
     },
     "source": {
       "signature": "Unterschrift (autosign)",
-      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}"
+      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}",
+      "paper": "Unterschrift (Papier)"
     },
     "timeline": {
       "receipt": "Datenschutzerklärung Fassung {{version}} unterschrieben",
       "receiptNote": "Hinweis zur Kenntnis genommen, keine Einwilligung.",
       "version": "Fassung {{version}}",
-      "showText": "Gezeigten Text anzeigen"
+      "showText": "Gezeigten Text anzeigen",
+      "signedOn": "Unterschrieben am {{date}}",
+      "paperRecordedBy": "Quelle: Papier – erfasst von {{name}}"
+    },
+    "paper": {
+      "version": "Fassung",
+      "date": "Unterschrieben am",
+      "file": "Foto oder Scan",
+      "consents": "Angekreuzte Einwilligungen",
+      "save": "Speichern",
+      "blocked": {
+        "dateAndFile": "Datum und Datei fehlen",
+        "date": "Datum fehlt",
+        "file": "Datei fehlt",
+        "fileTooLarge": "Datei größer als 10 MB"
+      }
     }
+  },
+  "merge": {
+    "action": "Zusammenführen",
+    "title": "Mit anderem Kunden zusammenführen",
+    "keywords": "dublette doppelt zusammenlegen zusammenführen",
+    "info": "Diese Akte geht in der Zielakte auf und lässt sich nicht wiederherstellen. Ausgestellte Belege bleiben unverändert. Ein Widerruf gilt weiter.",
+    "infoAria": "Hinweise zum Zusammenführen",
+    "target": "Zielkunde *",
+    "targetNone": "Zielkunde wählen",
+    "targetSearch": "Kunde suchen…",
+    "targetLoading": "Suche…",
+    "targetEmpty": "Kein Treffer",
+    "targetClear": "Zielkunde entfernen",
+    "loading": "Vorschau wird geladen…",
+    "thisRecord": "Diese Akte",
+    "targetRecord": "Zielakte",
+    "after": "Danach",
+    "records": "Umfang",
+    "empty": "–",
+    "confirm": "Endgültig zusammenführen",
+    "cancel": "Abbrechen",
+    "merged": "Kunden zusammengeführt",
+    "reasonTarget": "Zielkunde wählen",
+    "reasonPreview": "Vorschau wird geladen",
+    "reasonBlocked": "Zusammenführen nicht möglich",
+    "groups": {
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "address": "Adresse",
+      "vatId": "UID",
+      "paymentTerms": "Zahlungsbedingungen",
+      "language": "Sprache"
+    },
+    "counts": {
+      "vehicles": "Fahrzeuge",
+      "workshopOrders": "Werkstattaufträge",
+      "salesOrders": "Kundenaufträge",
+      "invoices": "Rechnungen",
+      "legacyDocuments": "Altbelege",
+      "tyreSets": "Reifensätze",
+      "notes": "Notizen"
+    },
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage"
   }
 }

@@ -2,6 +2,12 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { CustomerConsentService } from './customer-consent.service.js';
 import { assertConsentLedgerAccess } from './customer-consent.controller-context.js';
+import { CustomerConsentTemplateGrantService } from './customer-consent-template-grant.service.js';
+import {
+  ConsentTextsResponseDto,
+  RecordConsentGrantsDto,
+  RecordConsentGrantsResponseDto,
+} from './dto/customer-consent-grant.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   CommunicationEventResponseDto,
@@ -15,6 +21,7 @@ export class CustomerConsentController {
   constructor(
     private readonly consentService: CustomerConsentService,
     private readonly tenantContext: TenantContextService,
+    private readonly templateGrants: CustomerConsentTemplateGrantService,
   ) {}
 
   @Get(':id/communication-preferences')
@@ -61,5 +68,29 @@ export class CustomerConsentController {
   ) {
     assertConsentLedgerAccess(this.tenantContext);
     return this.consentService.recordCommunicationEvent(customerId, body);
+  }
+
+  @Get(':id/consent-texts')
+  @ApiOkResponse({ type: ConsentTextsResponseDto })
+  @ApiQuery({ name: 'controller_legal_entity_id', required: false })
+  async getConsentTexts(
+    @Param('id') customerId: string,
+    @Query('controller_legal_entity_id') controllerLegalEntityId?: string,
+  ) {
+    assertConsentLedgerAccess(this.tenantContext);
+    return this.templateGrants.getConsentTexts(
+      customerId,
+      controllerLegalEntityId,
+    );
+  }
+
+  @Post(':id/consent-grants')
+  @ApiCreatedResponse({ type: RecordConsentGrantsResponseDto })
+  async recordGrants(
+    @Param('id') customerId: string,
+    @Body() body: RecordConsentGrantsDto,
+  ) {
+    assertConsentLedgerAccess(this.tenantContext);
+    return this.templateGrants.recordGrants(customerId, body);
   }
 }

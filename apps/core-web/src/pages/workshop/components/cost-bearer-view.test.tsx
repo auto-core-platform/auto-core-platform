@@ -120,6 +120,16 @@ describe('next step with open drafts (AUT-4047)', () => {
   it('keeps the billing step while the customer draft is open', () => {
     expect(step([invoice('CUSTOMER', 'DRAFT'), invoice('WARRANTY', 'DRAFT')])?.kind).toBe('READY_FOR_BILLING')
   })
+
+  it('does not take a fully credited customer invoice for billed (AUT-4049)', () => {
+    const credited = { ...invoice('CUSTOMER', 'ISSUED'), fully_credited_at: '2026-01-20T10:00:00.000Z' }
+    const tasks = [{ status: 'DONE', lineItems: [{ type: 'LABOR' }] }]
+    const next = deriveNextStep({
+      order: { status: 'COMPLETED', tasks, invoices: [credited, invoice('WARRANTY', 'DRAFT')] },
+      checkInOpen: false,
+    })
+    expect(next?.kind).toBe('READY_FOR_BILLING')
+  })
 })
 
 describe('next step while the customer is not billed (AUT-4047)', () => {

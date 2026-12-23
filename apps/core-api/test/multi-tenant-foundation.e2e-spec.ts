@@ -92,7 +92,7 @@ describe('Multi-tenant foundation schema', () => {
       '@@unique([tenant_id, sales_order_id]) // tenant-scoped',
     );
     expect(schema).toContain(
-      '@@unique([tenant_id, workshop_order_id, cost_bearer, customer_id]) // tenant-scoped',
+      '@@unique([tenant_id, workshop_order_id, cost_bearer, customer_id, billing_round], map: "invoices_order_bearer_payer_round_key") // tenant-scoped',
     );
     expect(schema).toContain(
       '@@unique([tenant_id, legal_entity_id, year]) // tenant-scoped',

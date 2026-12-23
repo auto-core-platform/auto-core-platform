@@ -26,7 +26,7 @@ export function costBearerSignature(order: WorkshopOrder, invoice: Invoice | nul
       task.cost_bearer,
       (task.lineItems ?? []).map((l) => [l.id, l.qty, l.unitPrice, l.costBearer, l.customerSharePct]),
     ]),
-    (order.invoices ?? []).map((i) => [i.id, i.status]),
+    (order.invoices ?? []).map((i) => [i.id, i.status, i.fully_credited_at]),
     invoice?.total_gross,
   ])
 }
