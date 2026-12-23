@@ -26,6 +26,8 @@ import { DuplicateRecordedTransferDialog } from '@/components/finance/bank-recor
 import { BankDetailSlot } from '@/components/finance/bank-detail-slot'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
+import { BankBatchNotice, BankBulkDialog } from '@/components/finance/bank-bulk-confirm'
+import { BankMatchToolbar } from '@/components/finance/bank-match-quality'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
 
 /** Below `lg` the grid is one column, so the detail opens as a full-screen sheet. */
@@ -174,6 +176,8 @@ export default function BankReconciliationPage() {
         onAccountChange={review.filterState.setIban}
       />
 
+      <BankBatchNotice bulk={review.bulk} />
+
       <Tabs
         value={review.statusFilter}
         onValueChange={(value) => review.setStatusFilter(value as BankTransactionStatus)}
@@ -190,11 +194,15 @@ export default function BankReconciliationPage() {
                 ignoredKind={review.ignoredKind}
                 onIgnoredKindChange={review.setIgnoredKind}
               />
+              {status === 'UNMATCHED' ? (
+                <BankMatchToolbar bulk={review.bulk} match={review.filterState.match} onMatchChange={review.filterState.setMatch} />
+              ) : null}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="min-w-0 space-y-3 lg:col-span-5">
                   <InfiniteListRefreshNotice queryKey={review.transactionsQueryKey} />
                   <TransactionListPane
                     transactions={review.transactions}
+                    qualities={review.bulk.qualities}
                     statusFilter={review.statusFilter}
                     hasFilters={review.filterState.hasFilters}
                     isLoading={listLoading}
@@ -261,6 +269,8 @@ export default function BankReconciliationPage() {
         onOpenChange={review.setIgnoreDialogOpen}
         onSubmit={review.submitIgnore}
       />
+
+      <BankBulkDialog bulk={review.bulk} />
 
       <DuplicateRecordedTransferDialog
         open={review.duplicateDialogOpen}

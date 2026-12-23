@@ -45,6 +45,7 @@ import { useBankFilteredSummary } from './useBankTransactionFilters'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useBankReturnDebit } from './useBankReturnDebit'
+import { useBankBulkMatch } from './useBankBulkMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
@@ -397,6 +398,11 @@ function useBankReconciliationPalette(params: {
   onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
   onOpenAccounting: () => void
+  bulkItems: Parameters<typeof publishSelectionPaletteSection>[0] extends infer S
+    ? S extends { items: infer I }
+      ? I
+      : never
+    : never
 }) {
   const { t } = useTranslation('finance')
   const {
@@ -416,6 +422,7 @@ function useBankReconciliationPalette(params: {
     onUndoAllocation,
     onUpload,
     onOpenAccounting,
+    bulkItems,
   } = params
 
   useEffect(() => {
@@ -448,6 +455,7 @@ function useBankReconciliationPalette(params: {
         icon: Undo2,
         onSelect: () => onUndoAllocation(allocation),
       })),
+      ...bulkItems,
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
       ...(canManageReconciliation
         ? [{ id: ENTITY_ACTION_IDS.bankAccountingOpen, label: t('bankReconciliation.accounting.open'), description: '', icon: FileSpreadsheet, onSelect: onOpenAccounting }]
@@ -455,7 +463,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -956,9 +964,15 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
+  const bulk = useBankBulkMatch({
+    filters: filterState.filters,
+    match: filterState.match,
+    enabled: statusFilter === 'UNMATCHED' && !filterState.periodReversed,
+    canManage: canManageReconciliation,
+  })
   const data = useBankTransactionData(
     statusFilter,
-    filterState.filters,
+    bulk.listFilters,
     selectedTxId,
     resetSelection,
     !filterState.periodReversed,
@@ -1032,9 +1046,11 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     onUndo: requestUndoConfirmation,
     onUpload: onTriggerUpload,
     onOpenAccounting,
+    bulkItems: bulk.paletteItems,
   })
 
   return {
+    bulk,
     statusFilter,
     setStatusFilter,
     filterState,

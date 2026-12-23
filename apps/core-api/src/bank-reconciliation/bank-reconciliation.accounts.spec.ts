@@ -34,6 +34,7 @@ function build(
     tenantContext as never,
     {} as never,
     new BankPayableService(),
+    {} as never,
   );
   return { service, prisma };
 }

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BankMatchOverviewService } from './bank-match-overview.service.js';
 import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankExportService } from './bank-export.service.js';
 import { BankFollowUpService } from './bank-follow-up.service.js';
@@ -18,6 +19,7 @@ import { BankReconciliationService } from './bank-reconciliation.service.js';
     BankExportService,
     BankFollowUpService,
     BankImportHistoryService,
+    BankMatchOverviewService,
     BankPayableService,
     BankReconciliationService,
     BankReconciliationEnabledGuard,

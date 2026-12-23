@@ -36,6 +36,7 @@ describe('camt.053 import log (AUT-2546 Security Watch)', () => {
       tenantContext as never,
       {} as never,
       new BankPayableService(),
+      {} as never,
     );
   });
 

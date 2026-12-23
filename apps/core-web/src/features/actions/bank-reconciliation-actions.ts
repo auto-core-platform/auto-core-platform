@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Check, EyeOff, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
+import { Check, EyeOff, Link2, FileSpreadsheet, ListChecks, Undo2, Upload } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -16,6 +16,9 @@ export type BankReconciliationActionContext = {
   linkRecordedTransfer?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
+  reviewMatches?: () => void | Promise<void>
+  bookMatches?: () => void | Promise<void>
+  undoBatch?: () => void | Promise<void>
 }
 
 export function createBankReconciliationActions<
@@ -99,6 +102,39 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.undoTransaction?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionReviewMatches,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.review'),
+      icon: ListChecks,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.reviewMatches?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionBookMatches,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.title'),
+      icon: Check,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.bookMatches?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionUndoBatch,
+      kind: 'run',
+      label: t('bankReconciliation.bulk.undoAll'),
+      icon: Undo2,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.undoBatch?.()
       },
     },
   ]

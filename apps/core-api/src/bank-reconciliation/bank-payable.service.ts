@@ -27,6 +27,7 @@ import {
   planPayable,
   type PayableDebit,
   type PayableInvoice,
+  type PayableMatch,
 } from './bank-payable-match.js';
 import { parseSearchAmount } from './bank-transaction-search.js';
 import { normalizeIban } from './camt053.parser.js';
@@ -258,6 +259,35 @@ export class BankPayableService {
         (a, b) => b.score - a.score || a.invoiceId.localeCompare(b.invoiceId),
       )
       .slice(0, SUGGESTION_LIMIT);
+  }
+
+  /** Every open bill that matches each debit (same rules as `suggest`, one pass over the bills). */
+  async matches(
+    db: Database,
+    tenantId: string,
+    debits: readonly PayableDebit[],
+  ) {
+    const found = debits.map(
+      () => [] as { invoice: PayableInvoice; match: PayableMatch }[],
+    );
+    if (!debits.length) return found;
+    const secret = readIbanHmacSecret();
+    await forEachPayablePage(
+      db,
+      tenantId,
+      {},
+      paidWindow(debits.map((debit) => debit.bookingDate)),
+      (rows) => {
+        for (const row of rows) {
+          const invoice = toPayableInvoice(row, tenantId, secret);
+          debits.forEach((debit, index) => {
+            const match = matchPayable(debit, invoice);
+            if (match) found[index].push({ invoice, match });
+          });
+        }
+      },
+    );
+    return found;
   }
 
   /** Manual search among the bills a debit could settle. */
