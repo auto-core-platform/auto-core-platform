@@ -696,6 +696,24 @@ describe('Workshop check-in (e2e)', () => {
       fuel_level: 80,
       revision: draft.body.revision + 1,
     });
+
+    await signDraft(
+      `${path}/check-in`,
+      followed.body.revision,
+      '51500000-0000-4000-8000-000000003910',
+    );
+
+    const protocol = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(protocol.body).toMatchObject({
+      status: 'COMPLETED',
+      odometer: 130500,
+      fuel_level: 80,
+    });
+    const signed = await request(server).get(path).set(auth).expect(200);
+    expect(signed.body).toMatchObject({ odometer: 130500, fuel_level: 80 });
   });
 
   it('AUT-3909: rejects technicians, other tenants, invalid values and mixed requests', async () => {
@@ -861,6 +879,52 @@ describe('Workshop check-in (e2e)', () => {
     expect(stored.fuel_level).toBe(25);
   });
 
+  /** Uploads the signature and completes the Annahme draft at `base`. */
+  async function signDraft(
+    base: string,
+    expectedRevision: number,
+    signatureId: string,
+  ) {
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const signatureBytes = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set(auth)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(expectedRevision))
+      .attach('file', signatureBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set(auth)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Signer Example',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+  }
+
   async function signCheckIn(params: {
     suffix: string;
     vehicleMileage: number;
@@ -909,44 +973,11 @@ describe('Workshop check-in (e2e)', () => {
         ...params.signedValues,
       })
       .expect(200);
-    const signatureId = `51500000-0000-4000-8000-0000039041${params.suffix}`;
-    const signatureBytes = await sharp({
-      create: {
-        width: 120,
-        height: 60,
-        channels: 4,
-        background: { r: 255, g: 255, b: 255, alpha: 0 },
-      },
-    })
-      .png()
-      .toBuffer();
-    await request(app.getHttpServer())
-      .post(`${base}/media`)
-      .set(auth)
-      .field('client_upload_id', signatureId)
-      .field('purpose', 'CHECK_IN_SIGNATURE')
-      .field('expected_revision', String(patched.body.revision))
-      .attach('file', signatureBytes, {
-        filename: 'signature.png',
-        contentType: 'image/png',
-      })
-      .expect(201);
-    const draft = await request(app.getHttpServer())
-      .get(base)
-      .set(auth)
-      .expect(200);
-    await request(app.getHttpServer())
-      .post(`${base}/complete`)
-      .set(auth)
-      .send({
-        expected_revision: draft.body.revision,
-        signature_media_id: signatureId,
-        signed_by_name: 'Signer Example',
-        acknowledgement_version: 'check-in-signature-v1',
-        acknowledgement_locale: 'de',
-        acknowledged: true,
-      })
-      .expect(200);
+    await signDraft(
+      base,
+      patched.body.revision,
+      `51500000-0000-4000-8000-0000039041${params.suffix}`,
+    );
 
     const readOrder = await request(app.getHttpServer())
       .get(`/api/workshop/orders/${order.id}`)
