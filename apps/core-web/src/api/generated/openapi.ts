@@ -2992,6 +2992,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-readiness/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportReadinessController_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-export-readiness": {
         parameters: {
             query?: never;
@@ -15563,6 +15579,10 @@ export interface components {
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
+        AccountingExportDraftCountsDto: {
+            purchaseInvoices: number;
+            creditNotes: number;
+        };
         AccountingExportReadinessProfileGapDto: {
             /** @enum {string} */
             code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
@@ -22326,6 +22346,8 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description More than 6 h worked with less than 30 minutes break */
+            breakMissing: boolean;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
         };
@@ -32344,6 +32366,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AccountingExportReadinessController_drafts: {
+        parameters: {
+            query: {
+                dateFrom?: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDraftCountsDto"];
+                };
             };
         };
     };
