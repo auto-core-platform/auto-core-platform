@@ -8,6 +8,7 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
 import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
+import { useCanToggleDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { createDashboardAddWidgetAction, createDashboardToggleCardsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
@@ -50,6 +51,7 @@ type PageActionsCtx = {
   reportsT: ReturnType<typeof useTranslation<'reports'>>['t']
   settingsT: ReturnType<typeof useTranslation<'settings'>>['t']
   dueCount: number
+  canToggleDashboardCards: boolean
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
   /** Global (any page) palette actions, listed before the page's own. */
   scanItems: PaletteContextAction[]
@@ -114,7 +116,7 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
   [APP_ROUTE_PATHS.dashboard]: (c) => {
     const action = createDashboardAddWidgetAction(c.translations.workshop)
-    const cards = createDashboardToggleCardsAction(c.translations.workshop)
+    const cards = createDashboardToggleCardsAction(c.translations.workshop, c.canToggleDashboardCards)
     return mapRegistryActionsToPalette(
       [action, cards],
       c.access,
@@ -316,6 +318,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
   const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
+  const canToggleDashboardCards = useCanToggleDashboardCards()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const contextEnabled = open && !entityPrefixFilter
@@ -334,6 +337,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
     translations,
     inventoryT,
     dueCount,
+    canToggleDashboardCards,
     reportsRecord,
   })
   const contextSection = combinePageAndRecordActions(

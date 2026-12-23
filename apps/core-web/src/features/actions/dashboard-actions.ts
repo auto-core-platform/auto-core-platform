@@ -23,13 +23,15 @@ export function createDashboardAddWidgetAction(
 
 export function createDashboardToggleCardsAction(
   t: TFunction<'workshop'>,
+  /** From `useCanToggleDashboardCards`: without it the page has no menu to open. */
+  canToggle: boolean,
 ): EntityActionDefinition<Record<string, never>, DashboardActionContext> {
   return {
     id: ENTITY_ACTION_IDS.dashboardToggleCards,
     kind: 'run',
     label: t('dashboard.toggleCards'),
     icon: SlidersHorizontal,
-    isAllowed: () => true,
+    isAllowed: () => canToggle,
     isEnabled: () => true,
     run: (_record, context) => {
       context.openCardsMenu?.()

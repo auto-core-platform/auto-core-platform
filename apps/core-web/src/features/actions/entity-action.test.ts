@@ -373,7 +373,7 @@ describe('entity action registry helpers', () => {
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
-      createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>),
+      createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>, true),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       createMechanicFindingAdoptAction('Adopt'),

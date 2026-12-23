@@ -191,6 +191,8 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await page.reload()
       await expect(page.getByRole('link', { name: /Gewährleistung endet in 30 Tagen/ })).toBeVisible()
       await expect(pickerl).toHaveCount(0)
+      // The card's old place is below the fold: centre its neighbour, so the picture shows the gap closed.
+      await page.getByRole('link', { name: /Gewährleistung endet in 30 Tagen/ }).evaluate((link) => link.scrollIntoView({ block: 'center' }))
       await testInfo.attach('dashboard-pickerl-card-hidden-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 
       await trigger.click()

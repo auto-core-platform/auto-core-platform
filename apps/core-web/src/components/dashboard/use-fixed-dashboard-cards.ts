@@ -1,8 +1,10 @@
+import { useContext } from 'react'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useHiddenDashboardCards, type DashboardFixedCard } from '@/api/dashboard-cards'
 import { useTyrePrepareEnabled } from '@/api/tyre-prepare'
+import { DashboardWidgetsScopeContext } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 
 /** The fixed cards this member may see at all, in display order. */
@@ -21,6 +23,13 @@ function useAvailableCards(): DashboardFixedCard[] {
     ['workshopKpi', can(access, 'report.workshop_kpi.read')],
   ]
   return cards.filter(([, available]) => available).map(([card]) => card)
+}
+
+/** Whether the "Karten" menu has anything to offer: a tenant to store the choice and at least one card (Cmd+K). */
+export function useCanToggleDashboardCards(): boolean {
+  const available = useAvailableCards()
+  const tenantId = useContext(DashboardWidgetsScopeContext)?.tenantId
+  return Boolean(tenantId) && available.length > 0
 }
 
 /** Fixed cards: which are available, which of them are shown, and how to change that. */
