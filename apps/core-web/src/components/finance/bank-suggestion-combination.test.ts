@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bankSuggestionFixture as suggestion } from '@/test/bank-suggestions'
-import { findCombinedInvoiceIds, planBankAllocations } from './bank-suggestion-combination'
+import { findCombinedInvoiceIds, findNamedDifference, planBankAllocations } from './bank-suggestion-combination'
 
 const SIX = suggestion('inv-6', 'RE-2026-0006', '204.00')
 const EIGHT = suggestion('inv-8', 'RE-2026-0008', '47.40')
@@ -17,6 +17,18 @@ describe('findCombinedInvoiceIds', () => {
     ['number inside a longer one is not matched', [SIX, EIGHT], 'XRE-2026-0006 und RE-2026-00080', '251.40', []],
   ])('%s', (_name, suggestions, reference, available, expected) => {
     expect(findCombinedInvoiceIds(suggestions, reference, available)).toEqual(expected)
+  })
+})
+
+describe('findNamedDifference', () => {
+  const reference = 'RE-2026-0006, RE-2026-0008'
+  it.each([
+    ['named invoices exceed the transfer', reference, '250.00', { sumCents: 25140, differenceCents: 140 }],
+    ['named invoices fall short of the transfer', reference, '260.00', { sumCents: 25140, differenceCents: -860 }],
+    ['sum matches', reference, '251.40', null],
+    ['only one invoice named', 'RE-2026-0006', '250.00', null],
+  ])('%s', (_name, text, available, expected) => {
+    expect(findNamedDifference([SIX, EIGHT, FOUR], text, available)).toEqual(expected)
   })
 })
 

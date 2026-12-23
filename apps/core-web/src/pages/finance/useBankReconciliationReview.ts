@@ -838,7 +838,7 @@ function useBankTransactionData(
   const hasOpenTx = isOpenBankTransaction(selectedTx)
   const suggestionsQuery = useBankTransactionSuggestions(hasOpenTx ? activeTxId : null)
   const suggestions = useMemo(
-    () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
+    () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []) : []),
     [hasOpenTx, suggestionsQuery.data],
   )
   const selectedSuggestion: BankSuggestion | null =

@@ -24,7 +24,7 @@ import {
 } from 'class-validator';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
 
-const MAX_ALLOCATIONS = 50;
+export const MAX_ALLOCATIONS = 50;
 const MAX_VERSION = 2147483646;
 const ALLOCATION_AMOUNT = /^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?$/;
 const CONFIRM_SOURCES = ['MANUAL', 'RULES'] as const;
