@@ -356,6 +356,12 @@
       "serverConfirmedReason": "Consent events are an append-only legal record with server-assigned sequence and revision; the effective status is computed by the server."
     },
     {
+      "operationId": "customer.consent.record-grants",
+      "owningHook": "useRecordConsentGrants",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
+    },
+    {
       "operationId": "vehicle.party.add",
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",
@@ -567,6 +573,13 @@
       "sourceFile": "api/invoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
+    },
+    {
+      "operationId": "workshop.order.supplementary-billing",
+      "owningHook": "useStartSupplementaryBilling",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
     },
     {
       "operationId": "invoice.discount.update",
@@ -922,6 +935,13 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
+    },
+    {
+      "operationId": "tyreOutbound.assign",
+      "owningHook": "useAssignTyreOutboundSet",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
     },
     {
       "operationId": "tyreStorage.swapSets",

@@ -20,6 +20,7 @@ import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
@@ -187,6 +188,7 @@ export class VehicleSaleService {
       invoice: sale.invoice ? omitInvoiceSnapshot(sale.invoice) : sale.invoice,
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
+      reservation_deposit: saleReservationDeposit(sale),
       cost_basis_preview: basis,
       margin_vat_preview: vat,
       amount_due_preview: netAmountDue(

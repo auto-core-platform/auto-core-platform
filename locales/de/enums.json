@@ -118,6 +118,7 @@
     "INSPECTED": "Geprüft",
     "IMPORT_BASELINE": "Übernahme",
     "PENDING": "Ausstehend",
+    "PROPOSED": "Vorgeschlagen",
     "EXECUTED": "Ausgeführt",
     "FAILED": "Fehlgeschlagen",
     "EXPIRED": "Abgelaufen",
@@ -259,6 +260,7 @@
       "description": "Artikelbezeichnung",
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
+      "retail_price": "Verkaufspreis",
       "rrp": "UVP / RRP (brutto/netto)",
       "unit": "Einheit"
     },

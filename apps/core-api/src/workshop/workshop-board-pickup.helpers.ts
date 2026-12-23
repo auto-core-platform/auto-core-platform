@@ -30,11 +30,19 @@ export function boardPickupWhere(): Prisma.WorkshopOrderWhereInput {
   };
 }
 
-/** Invoice state shown on the card. With split invoices the least settled issued one wins. */
+/**
+ * Invoice state shown on the card. With split invoices the least settled issued one wins.
+ * A fully credited invoice keeps its status but no longer counts (AUT-4049).
+ */
 export function boardInvoiceState(
-  invoices: Array<{ status: InvoiceStatus }>,
+  invoices: Array<{
+    status: InvoiceStatus;
+    fully_credited_at?: Date | null;
+  }>,
 ): BoardInvoiceState {
-  const live = invoices.filter((i) => i.status !== InvoiceStatus.CANCELLED);
+  const live = invoices.filter(
+    (i) => i.status !== InvoiceStatus.CANCELLED && !i.fully_credited_at,
+  );
   if (live.length === 0) return BoardInvoiceState.NONE;
   if (
     live.some(

@@ -6,6 +6,7 @@ export type CapacityCellHours = {
   bookedHours: number
   freeHours: number
   isOverbooked: boolean
+  overloadHours: number
 }
 
 /** AUT-3827: completed and invoiced orders stay booked, shown muted as done. */
@@ -36,8 +37,7 @@ export function describeCellHours(cell: CapacityCellHours, orderCount = 0): stri
     )
   }
   if (cell.isOverbooked) {
-    const overBy = Math.round((cell.bookedHours - cell.capacityHours) * 100) / 100
-    return i18n.t('capacity.cell.overbooked', { ns: 'workshop', hours: formatHours(overBy) })
+    return i18n.t('capacity.cell.overbooked', { ns: 'workshop', hours: formatHours(cell.overloadHours) })
   }
   if (cell.freeHours === 0) {
     return i18n.t('capacity.cell.fullyBooked', { ns: 'workshop' })

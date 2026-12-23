@@ -118,6 +118,7 @@
     "INSPECTED": "Inspected",
     "IMPORT_BASELINE": "Imported",
     "PENDING": "Pending",
+    "PROPOSED": "Proposed",
     "EXECUTED": "Executed",
     "FAILED": "Failed",
     "EXPIRED": "Expired",
@@ -259,6 +260,7 @@
       "description": "Description",
       "brand": "Brand",
       "cost_price": "Cost Price",
+      "retail_price": "Retail price",
       "rrp": "RRP",
       "unit": "Unit"
     },

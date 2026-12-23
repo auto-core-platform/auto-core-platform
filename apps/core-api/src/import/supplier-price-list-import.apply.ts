@@ -4,6 +4,12 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { createApplyTotals, tallyWrittenRow } from './import-totals.util.js';
 import type { ImportApplyRow } from './import-type-handler.js';
+import { recordImportRowBeforeSnapshot } from './import-row-snapshot.util.js';
+import {
+  vendorArticleSnapshot,
+  vendorArticleSnapshotsJson,
+  type VendorArticleSnapshot,
+} from './supplier-price-list-snapshot.js';
 import type { ImportJobTotals } from './import.types.js';
 
 export type SupplierApplyContext = {
@@ -131,7 +137,7 @@ async function linkVendorArticle(
   catalogItemId: string,
   articleNo: string,
   prices: SupplierPrices,
-): Promise<void> {
+): Promise<VendorArticleSnapshot> {
   const existingMapping = await tx.vendorArticle.findFirst({
     where: {
       tenant_id: ctx.tenantId,
@@ -165,6 +171,13 @@ async function linkVendorArticle(
       last_rrp: prices.rrp,
     },
   });
+  return vendorArticleSnapshot({
+    itemId: catalogItemId,
+    vendorId: ctx.vendorId,
+    articleNo,
+    existing: existingMapping,
+    writtenCost: prices.newCost,
+  });
 }
 
 async function updateSupplierArticle(
@@ -187,7 +200,20 @@ async function updateSupplierArticle(
 
   assertCatalogPricesUnchanged(catalogItem, payload, prices);
   await updateCatalogPricesIfChanged(tx, ctx, catalogItem, prices);
-  await linkVendorArticle(tx, ctx, catalogItem.id, articleNo, prices);
+  const snapshot = await linkVendorArticle(
+    tx,
+    ctx,
+    catalogItem.id,
+    articleNo,
+    prices,
+  );
+  await recordImportRowBeforeSnapshot(
+    tx,
+    ctx.tenantId,
+    ctx.jobId,
+    row.row_no,
+    vendorArticleSnapshotsJson([snapshot]),
+  );
   return { action: ImportRowAction.UPDATE };
 }
 
@@ -223,7 +249,13 @@ async function createSupplierArticle(
       source_system: ctx.sourceSystem,
     },
   });
-  await linkVendorArticle(tx, ctx, createdItem.id, articleNo, prices);
+  const snapshot = await linkVendorArticle(
+    tx,
+    ctx,
+    createdItem.id,
+    articleNo,
+    prices,
+  );
   await tx.catalogPriceHistory.create({
     data: {
       tenant_id: ctx.tenantId,
@@ -245,6 +277,13 @@ async function createSupplierArticle(
     },
     data: { entity_id: createdItem.id },
   });
+  await recordImportRowBeforeSnapshot(
+    tx,
+    ctx.tenantId,
+    ctx.jobId,
+    row.row_no,
+    vendorArticleSnapshotsJson([snapshot]),
+  );
   return { action: ImportRowAction.CREATE };
 }
 
@@ -272,6 +311,7 @@ export async function applySupplierImportRow(
 
 type ParsedChunkUpdate = {
   kind: 'update';
+  rowNo: number;
   entityId: string;
   payload: Record<string, unknown>;
   articleNo: string;
@@ -340,6 +380,7 @@ function parseSupplierChunkRows(chunk: ImportApplyRow[]): ParsedSupplierChunk {
       }
       const entry: ParsedChunkUpdate = {
         kind: 'update',
+        rowNo: row.row_no,
         entityId: row.entity_id,
         payload,
         articleNo,
@@ -405,7 +446,12 @@ async function loadSupplierChunkLookups(
               vendor_article_no: { equals: articleNo, mode: 'insensitive' },
             })),
           },
-          select: { vendor_article_no: true },
+          select: {
+            vendor_article_no: true,
+            catalog_item_id: true,
+            last_cost: true,
+            last_rrp: true,
+          },
         })
       : [];
   const vendorArticleByLowerNo = new Map<string, string>(
@@ -414,13 +460,19 @@ async function loadSupplierChunkLookups(
       m.vendor_article_no,
     ]),
   );
-  return { itemById, vendorArticleByLowerNo };
+  const previousByLowerNo = new Map(
+    existingVendorArticles.map((m) => [m.vendor_article_no.toLowerCase(), m]),
+  );
+  return { itemById, vendorArticleByLowerNo, previousByLowerNo };
 }
 
 async function createSupplierChunkItems(
   tx: Prisma.TransactionClient,
   ctx: SupplierApplyContext,
   creates: ParsedChunkCreate[],
+  snapshotsJson: (
+    createdIdBySku: Map<string, string>,
+  ) => Prisma.InputJsonObject,
 ): Promise<Map<string, string>> {
   if (creates.length === 0) {
     return new Map();
@@ -446,6 +498,7 @@ async function createSupplierChunkItems(
     select: { id: true, sku: true },
   });
   const createdIdBySku = new Map(createdItems.map((c) => [c.sku, c.id]));
+  const snapshots = snapshotsJson(createdIdBySku);
   await chunkedPromiseAll(creates, (entry) =>
     tx.importJobRow.update({
       where: {
@@ -455,7 +508,10 @@ async function createSupplierChunkItems(
           row_no: entry.rowNo,
         },
       },
-      data: { entity_id: createdIdBySku.get(entry.articleNo)! },
+      data: {
+        entity_id: createdIdBySku.get(entry.articleNo)!,
+        ...(entry === creates[0] ? { before_snapshot_json: snapshots } : {}),
+      },
     }),
   );
   return createdIdBySku;
@@ -600,17 +656,39 @@ export async function applySupplierImportChunk(
     return parsed.counts;
   }
 
-  const { itemById, vendorArticleByLowerNo } = await loadSupplierChunkLookups(
-    tx,
-    ctx,
-    parsed.updates,
-    parsed.creates,
-  );
+  const { itemById, vendorArticleByLowerNo, previousByLowerNo } =
+    await loadSupplierChunkLookups(tx, ctx, parsed.updates, parsed.creates);
+  const snapshotsJson = (createdIds: Map<string, string>) =>
+    vendorArticleSnapshotsJson(
+      [...parsed.updates, ...parsed.creates].map((entry) =>
+        vendorArticleSnapshot({
+          itemId:
+            entry.kind === 'update'
+              ? entry.entityId
+              : createdIds.get(entry.articleNo)!,
+          vendorId: ctx.vendorId,
+          articleNo: entry.articleNo,
+          existing: previousByLowerNo.get(entry.articleNo.toLowerCase()),
+          writtenCost: entry.prices.newCost,
+        }),
+      ),
+    );
   const createdIdBySku = await createSupplierChunkItems(
     tx,
     ctx,
     parsed.creates,
+    snapshotsJson,
   );
+  // Without new articles no row is written anyway, so the first updated one carries them.
+  if (parsed.creates.length === 0) {
+    await recordImportRowBeforeSnapshot(
+      tx,
+      ctx.tenantId,
+      ctx.jobId,
+      parsed.updates[0].rowNo,
+      snapshotsJson(createdIdBySku),
+    );
+  }
   const writes = buildSupplierChunkWrites(
     ctx,
     parsed,

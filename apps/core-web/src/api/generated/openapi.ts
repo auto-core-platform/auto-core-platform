@@ -1475,6 +1475,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/consent-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerConsentController_getConsentTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/consent-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerConsentController_recordGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/consent-unsubscribe/{token}": {
         parameters: {
             query?: never;
@@ -3822,6 +3854,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_createInvoiceFromOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/supplementary-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049) */
+        post: operations["WorkshopController_startSupplementaryBilling"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10392,6 +10441,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-supervision/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open supervision entries of the active site
+         * @description Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.
+         */
+        get: operations["AgentSupervisionController_getSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decision-shadow-logs": {
         parameters: {
             query?: never;
@@ -12376,6 +12445,8 @@ export interface components {
              * @example 12.50
              */
             suggestedUnitCost: string | null;
+            /** @description Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings. */
+            suggestedVendorIds: string[];
             /** @description Brand of the catalog article (AUT-2757); the vendor must carry it, not the vehicle make. */
             catalogItemBrandId: number | null;
             /** @description Name of the article brand, for messages. */
@@ -12466,13 +12537,13 @@ export interface components {
             unitCost: number;
         };
         OrderRequisitionShortagesDto: {
-            /**
-             * @description Vehicle-make Brand the shortages belong to. Omit for vehicles that are not linked to a brand.
-             * @example 1
-             */
-            vehicleMakeBrandId?: number;
             /** Format: uuid */
             vendorId: string;
+            /**
+             * Format: uuid
+             * @description Open draft purchase order of the same vendor and active site to extend. Omit to create a new order.
+             */
+            purchaseOrderId?: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
         };
         RequisitionPurchaseOrderItemDto: {
@@ -12891,6 +12962,41 @@ export interface components {
             /** Format: uuid */
             signature_request_id?: string | null;
             revision: number;
+        };
+        ConsentTextDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            text: string;
+        };
+        ConsentTextsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Null when no privacy declaration is published.
+             */
+            templateVersionId: string | null;
+            textVersion: string | null;
+            texts: components["schemas"]["ConsentTextDto"][];
+        };
+        ConsentGrantPairDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+        };
+        RecordConsentGrantsDto: {
+            /** Format: uuid */
+            controller_legal_entity_id?: string;
+            expected_revision: number;
+            idempotency_key: string;
+            /** Format: uuid */
+            template_version_id: string;
+            grants: components["schemas"]["ConsentGrantPairDto"][];
+        };
+        RecordConsentGrantsResponseDto: {
+            revision: number;
+            recorded: number;
         };
         /** @enum {string} */
         PushPlatform: "IOS" | "ANDROID" | "DESKTOP";
@@ -16093,12 +16199,20 @@ export interface components {
             date: string;
             /** @example 9.5 */
             capacityHours: number;
-            /** @example 6.5 */
+            /**
+             * @description Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.
+             * @example 6.5
+             */
             bookedHours: number;
             /** @example 3 */
             freeHours: number;
-            /** @description True when booked hours exceed capacity. */
+            /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
+            /**
+             * @description Labor hours that do not fit; 0 when not overbooked.
+             * @example 0
+             */
+            overloadHours: number;
             orders: components["schemas"]["WorkshopCapacityOrderDto"][];
         };
         WorkshopCapacityBayDto: {
@@ -16115,12 +16229,20 @@ export interface components {
             date: string;
             /** @example 9.5 */
             capacityHours: number;
-            /** @example 6.5 */
+            /**
+             * @description Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.
+             * @example 6.5
+             */
             bookedHours: number;
             /** @example 3 */
             freeHours: number;
-            /** @description True when booked hours exceed capacity. */
+            /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
+            /**
+             * @description Labor hours that do not fit; 0 when not overbooked.
+             * @example 0
+             */
+            overloadHours: number;
             orders: components["schemas"]["WorkshopCapacityOrderDto"][];
             /**
              * @description Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.
@@ -16696,6 +16818,10 @@ export interface components {
             appointmentTypeId?: string;
             reportedIssue?: string;
             notes?: string;
+            /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */
+            expectedReportedIssue?: string;
+            /** @description Intake take-over only: the internal note the client prefilled from the appointment; same check as expectedReportedIssue. */
+            expectedNotes?: string;
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
             /**
@@ -16827,6 +16953,10 @@ export interface components {
             /** @description AUT-3778: name and number of the request when either differs from the order customer. */
             requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
         };
+        WorkshopInvoiceCreditNoteDto: {
+            id: string;
+            credit_number?: string | null;
+        };
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
@@ -16836,6 +16966,13 @@ export interface components {
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /**
+             * Format: date-time
+             * @description AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.
+             */
+            fully_credited_at?: string | null;
+            /** @description AUT-4049: finalized credit notes of this invoice. */
+            creditNotes?: components["schemas"]["WorkshopInvoiceCreditNoteDto"][];
         };
         WorkshopOrderLoanerBookingSummaryDto: {
             id: string;
@@ -16938,6 +17075,10 @@ export interface components {
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
+            /** @description AUT-4049: lines already on an invoice of an earlier billing round; the next invoice leaves them out. */
+            billedLineItemIds?: string[];
+            /** @description AUT-4049: raised when a full credit note or a supplementary billing reopened the order. */
+            billing_round?: number;
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
@@ -17061,6 +17202,11 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        SupplementaryBillingResponseDto: {
+            id: string;
+            /** @enum {string} */
+            status: "COMPLETED";
         };
         CreateWorkshopTaskDto: {
             title: string;
@@ -18825,6 +18971,11 @@ export interface components {
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            /**
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
+             * @enum {string}
+             */
+            stand: "OPEN" | "IN_PROGRESS" | "DONE";
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
@@ -19582,6 +19733,25 @@ export interface components {
             target_id: string | null;
             amount_eur: number | null;
         };
+        AgentProposalEstimateImpactDto: {
+            /**
+             * @description SENT: the customer has not answered yet. APPROVED: the customer confirmed this estimate.
+             * @enum {string}
+             */
+            status: "SENT" | "APPROVED";
+            /**
+             * @description Gross total of the estimate the customer has.
+             * @example 502.08
+             */
+            estimate_gross: string;
+            /**
+             * @description Gross total once the open line proposals of this order in the response are approved (HUMAN_ONLY left out).
+             * @example 723.24
+             */
+            new_gross: string;
+            /** @description True when the new total exceeds an approved estimate by the overrun threshold. */
+            over_threshold: boolean;
+        };
         AgentProposalWorkshopOrderSummaryDto: {
             /** Format: uuid */
             id: string;
@@ -19603,6 +19773,8 @@ export interface components {
             in_active_site: boolean;
             /** @description True when the order can no longer be changed (invoiced, cancelled, completed stock prep). Such a proposal can only be rejected. */
             is_locked: boolean;
+            /** @description Set on list and detail reads with open line proposals when the customer has a sent or approved estimate. */
+            estimate_impact?: components["schemas"]["AgentProposalEstimateImpactDto"] | null;
         };
         AgentProposalSubjectRefDto: {
             /** Format: uuid */
@@ -19638,6 +19810,8 @@ export interface components {
             effective_summary: components["schemas"]["AgentProposalEffectiveSummaryDto"];
             /** @description Readable workshop order context (order number, customer, vehicle). Filled on list and detail reads; null for other proposals, on write responses, and when the order is not visible to the caller. */
             workshop_order_summary: components["schemas"]["AgentProposalWorkshopOrderSummaryDto"] | null;
+            /** @description True on list and detail reads when the order already holds a line with the same description or item number. */
+            duplicates_order_line?: boolean;
             /** @description Readable customer, vehicle, order, invoice and bay of the proposal. Filled on list and detail reads; null when nothing resolves. */
             subject_context: components["schemas"]["AgentProposalSubjectContextDto"] | null;
             preview_json: {
@@ -19757,6 +19931,16 @@ export interface components {
             rule_id: Record<string, never> | null;
             rule_version: Record<string, never> | null;
         };
+        AgentActionSubjectRefDto: {
+            id: string;
+            /** @description Order number, customer name or vehicle */
+            label: string;
+        };
+        AgentActionSubjectDto: {
+            order?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+            customer?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+            vehicle?: components["schemas"]["AgentActionSubjectRefDto"] | null;
+        };
         AgentActionLogResponseDto: {
             id: string;
             tenantId: string;
@@ -19788,6 +19972,8 @@ export interface components {
             entityId?: Record<string, never> | null;
             reversible: boolean;
             revertedByLogId?: Record<string, never> | null;
+            /** @description Order, customer or vehicle of the row (list endpoint only) */
+            subject?: components["schemas"]["AgentActionSubjectDto"] | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -20245,7 +20431,7 @@ export interface components {
         };
         ApplicableLaborPackagesResponseDto: {
             items: components["schemas"]["ApplicableLaborPackageDto"][];
-            /** @description More matches exist; narrow with search. */
+            /** @description More fitting packages exist; load them with offset. */
             hasMore: boolean;
         };
         LaborPackageItemInputDto: {
@@ -23038,6 +23224,8 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            price_below_cost?: number;
+            price_no_markup?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             custom_field_counts?: {
@@ -23410,6 +23598,8 @@ export interface components {
             /** @description Open-item imports only: the published snapshot is still the current one of its legal entity. */
             is_current_snapshot: boolean;
             apply_failure_code?: string;
+            /** @description Partially undone imports only: records the last undo run left in place. */
+            undo_open?: number;
         };
         ImportJobListMetaDto: {
             total: number;
@@ -23442,6 +23632,12 @@ export interface components {
             conflicts: number;
             blocked: number;
         };
+        ImportUndoPriceChangeDto: {
+            currentCost: number | null;
+            currentRetail: number | null;
+            previousCost: number | null;
+            previousRetail: number | null;
+        };
         ImportUndoRowPreviewDto: {
             rowNumber: number;
             entityType: string;
@@ -23453,6 +23649,8 @@ export interface components {
             reason?: string;
             references?: string[];
             displayName?: string;
+            /** @description Supplier price lists only: prices now and after the undo */
+            priceChange?: components["schemas"]["ImportUndoPriceChangeDto"];
         };
         ImportUndoPreviewResponseDto: {
             jobId: string;
@@ -23484,6 +23682,19 @@ export interface components {
              *     ]
              */
             accepted_row_numbers?: number[];
+            /**
+             * @description Accept all rows priced below cost or without markup (price list and part imports)
+             * @example true
+             */
+            accept_all_price_losses?: boolean;
+            /**
+             * @description Specific row numbers where a loss price is accepted
+             * @example [
+             *       3,
+             *       4
+             *     ]
+             */
+            accepted_loss_row_numbers?: number[];
             /**
              * @description Customer or vendor import rows to merge into the record that already holds their email
              * @example [
@@ -23770,7 +23981,11 @@ export interface components {
             worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
             dotWarning: boolean;
             /** @enum {string} */
-            setSource: "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            setSource: "ASSIGNED" | "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            /** @description Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified. */
+            needsSetChoice: boolean;
+            /** @description The order accepts an outgoing set assignment (customer job). */
+            setAssignable: boolean;
             prepared: boolean;
             /** @description Send back as expectedPreparedAt when unticking. */
             preparedAt?: string | null;
@@ -23897,6 +24112,8 @@ export interface components {
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
             rimType?: components["schemas"]["TyreRimType"];
+            /** @description Hands out outgoingId although another set is assigned to workshopOrderId. */
+            confirmOtherSet?: boolean;
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -23930,6 +24147,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             note?: string;
             workshopOrderId?: string;
+            /** @description Check-out only: hands out this set although another one is assigned to workshopOrderId. */
+            confirmOtherSet?: boolean;
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
@@ -25116,6 +25335,12 @@ export interface components {
         AgentSupervisionTriageListResponseDto: {
             data: components["schemas"]["AgentSupervisionTriageItemDto"][];
             next_cursor?: string | null;
+        };
+        AgentSupervisionTriageSummaryResponseDto: {
+            /** @description Open inbox entries of the active site. */
+            count: number;
+            /** @description Pending proposals among them that expire today (Europe/Vienna). */
+            expires_today_count: number;
         };
         DecisionShadowSuggestionDto: {
             /** @description Choice suggested by the shadow provider. Never applied. */
@@ -28675,6 +28900,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunicationEventResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_getConsentTexts: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentTextsResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_recordGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordConsentGrantsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordConsentGrantsResponseDto"];
                 };
             };
         };
@@ -33119,6 +33392,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_startSupplementaryBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_createTask: {
         parameters: {
             query?: never;
@@ -37520,6 +37814,8 @@ export interface operations {
             query?: {
                 /** @description Filter by action type (case-insensitive substring match on action_type) */
                 actionType?: string;
+                /** @description Comma-separated action types; only these are returned */
+                actionTypes?: string;
                 /** @description Filter by agent identifier (case-insensitive substring match) */
                 agentId?: string;
                 /** @description Opaque cursor for forward pagination */
@@ -37530,6 +37826,8 @@ export interface operations {
                 entityId?: string;
                 /** @description Filter by entity type */
                 entityType?: string;
+                /** @description Comma-separated action types to leave out */
+                excludeActionTypes?: string;
                 /** @description Maximum number of rows to return */
                 limit?: number;
                 /** @description Start of created_at range (ISO-8601) */
@@ -38256,7 +38554,9 @@ export interface operations {
     LaborPackageController_applicable: {
         parameters: {
             query: {
-                /** @description Matches code or name. */
+                /** @description Number of fitting packages to skip (next page). */
+                offset?: string;
+                /** @description Every word matches code or name; an exact code comes first. */
                 search?: string;
                 vehicleId: string;
             };
@@ -42849,6 +43149,7 @@ export interface operations {
                 hasErrors?: boolean;
                 limit?: number;
                 page?: number;
+                priceCheck?: "BELOW_COST" | "NO_MARKUP";
             };
             header?: never;
             path: {
@@ -45484,6 +45785,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentSupervisionTriageListResponseDto"];
+                };
+            };
+        };
+    };
+    AgentSupervisionController_getSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSupervisionTriageSummaryResponseDto"];
                 };
             };
         };

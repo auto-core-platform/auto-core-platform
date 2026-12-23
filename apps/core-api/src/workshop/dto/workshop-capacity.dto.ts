@@ -236,14 +236,27 @@ export class WorkshopCapacityCellDto {
   @ApiProperty({ example: 9.5 })
   capacityHours!: number;
 
-  @ApiProperty({ example: 6.5 })
+  @ApiProperty({
+    example: 6.5,
+    description:
+      'Bay cells: hours the bay is occupied (appointment time inside the opening hours). Mechanic and unassigned cells: planned labor hours.',
+  })
   bookedHours!: number;
 
   @ApiProperty({ example: 3 })
   freeHours!: number;
 
-  @ApiProperty({ description: 'True when booked hours exceed capacity.' })
+  @ApiProperty({
+    description:
+      'True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time.',
+  })
   isOverbooked!: boolean;
+
+  @ApiProperty({
+    example: 0,
+    description: 'Labor hours that do not fit; 0 when not overbooked.',
+  })
+  overloadHours!: number;
 
   @ApiProperty({ type: [WorkshopCapacityOrderDto] })
   orders!: WorkshopCapacityOrderDto[];

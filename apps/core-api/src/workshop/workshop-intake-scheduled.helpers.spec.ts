@@ -1,5 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
+  assertScheduledTextsUnchanged,
+  expectedTextsWhere,
   assertNoLiveOrderOnDays,
   liveOrderSharesDay,
   resolveScheduledOrderTarget,
@@ -120,6 +122,51 @@ describe('resolveScheduledOrderTarget', () => {
         vehicleId: 'v',
       }),
     ).toBeNull();
+  });
+});
+
+describe('appointment text guard (AUT-3906)', () => {
+  const where = { id: 'a', tenantId: 't', siteId: 's' };
+  const tx = (found: { id: string } | null) =>
+    ({
+      workshopOrder: { findFirst: jest.fn().mockResolvedValue(found) },
+    }) as never;
+
+  it('adds no condition when the client sends no expected text', () => {
+    expect(expectedTextsWhere({})).toEqual({});
+  });
+
+  it('matches the expected texts, and an empty one as null or empty', () => {
+    expect(
+      expectedTextsWhere({
+        expectedReportedIssue: 'Klappern',
+        expectedNotes: '',
+      }),
+    ).toEqual({
+      AND: [
+        { reported_issue: 'Klappern' },
+        { OR: [{ notes: null }, { notes: '' }] },
+      ],
+    });
+  });
+
+  it('refuses with SCHEDULED_ORDER_TEXT_CHANGED while the order is still scheduled', async () => {
+    const error = await assertScheduledTextsUnchanged(tx({ id: 'a' }), where, {
+      expectedNotes: 'alt',
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'SCHEDULED_ORDER_TEXT_CHANGED',
+    });
+  });
+
+  it('stays silent when the order is gone or nothing was expected', async () => {
+    await expect(
+      assertScheduledTextsUnchanged(tx(null), where, { expectedNotes: 'alt' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertScheduledTextsUnchanged(tx({ id: 'a' }), where, {}),
+    ).resolves.toBeUndefined();
   });
 });
 

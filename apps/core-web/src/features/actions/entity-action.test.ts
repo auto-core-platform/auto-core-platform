@@ -6,7 +6,7 @@ import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
-import { createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
+import { createPartsShortageOrderAction, createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
@@ -388,6 +388,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createWorkshopPartLineReturnStagedAction({ label: 'Return to stock', entries: [] }),
       createWorkshopPartLineUndoIssueAction({ label: 'Undo issue', entries: [] }),
+      createPartsShortageOrderAction({ label: 'Order', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),

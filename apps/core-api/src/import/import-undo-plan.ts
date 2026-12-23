@@ -11,6 +11,8 @@ import {
   type UndoBlockedReasonCode,
   type UndoGuardPrismaClient,
 } from './import-undo.types.js';
+import { importVehicleOwners } from './import-undo-vehicle-owner.js';
+import type { VendorArticleSnapshot } from './supplier-price-list-snapshot.js';
 
 export const SUPPLIER_PRICE_LIST_ENTITY_TYPE = 'SUPPLIER_PRICE_LIST';
 
@@ -32,14 +34,22 @@ export type UndoRowPlanItem = {
 };
 
 export type UndoPricePlanItem = {
+  /** The row holding the prices from before the job. */
   history: CatalogPriceHistory;
+  /** Every price change the job made to this article. */
+  histories: CatalogPriceHistory[];
+  vendorSnapshots: VendorArticleSnapshot[];
   key: string;
-  action: 'restore' | null;
+  action: 'delete' | 'restore' | null;
+  /** True when the import created the article, so undoing removes it. */
+  created: boolean;
   reason?: string;
+  entity?: unknown;
 };
 
 export type UndoPlanParams = {
   tenantId: string;
+  jobId: string;
   entityType: string;
   appliedAt: Date;
   confirmedEntityIds: Set<string>;
@@ -49,7 +59,7 @@ export function undoRowKey(row: ImportJobRow): string {
   return row.entity_id ?? `row-${row.row_no}`;
 }
 
-function isUndoBlocked(
+export function isUndoBlocked(
   eligibility: ImportUndoEligibility,
   entityId: string,
   confirmedEntityIds: Set<string>,
@@ -95,6 +105,7 @@ export async function planUndoRows(
     params.entityType,
     entityIds,
     params.appliedAt,
+    { importOwners: importVehicleOwners(rows) },
   );
   return rows.map((row) => planUndoRow(row, params, eligibility));
 }
@@ -131,51 +142,4 @@ function planUndoRow(
     return { row, key, action: 'delete', entity: check.entity };
   }
   return { row, key, action: 'restore', entity: check.entity };
-}
-
-/**
- * Plans one supplier price-list batch. Blocked entries keep their history row, so the
- * caller's keyset cursor is what guarantees every entry is visited exactly once.
- */
-export async function planUndoPriceEntries(
-  client: UndoGuardPrismaClient,
-  params: UndoPlanParams,
-  histories: CatalogPriceHistory[],
-): Promise<UndoPricePlanItem[]> {
-  const eligibility = await checkEntitiesUndoEligibility(
-    client,
-    params.tenantId,
-    'CATALOG_ITEM',
-    histories.map((history) => history.catalog_item_id),
-    params.appliedAt,
-  );
-  return histories.map((history) => {
-    const key = history.catalog_item_id;
-    if (history.old_cost == null) {
-      return {
-        history,
-        key,
-        action: null,
-        reason: UNDO_BLOCKED_REASONS.MISSING_BEFORE_SNAPSHOT,
-      };
-    }
-    const check = eligibility.get(key);
-    if (!check) {
-      return {
-        history,
-        key,
-        action: null,
-        reason: UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND,
-      };
-    }
-    if (isUndoBlocked(check, key, params.confirmedEntityIds)) {
-      return {
-        history,
-        key,
-        action: null,
-        reason: check.reason ?? UNDO_BLOCKED_REASONS.UNKNOWN,
-      };
-    }
-    return { history, key, action: 'restore' as const };
-  });
 }

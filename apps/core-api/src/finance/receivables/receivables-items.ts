@@ -202,6 +202,30 @@ export async function loadOpenBalances(
   return balances;
 }
 
+/**
+ * Yes/no only, for roles without finance access: an open invoice of the customer that fell due before
+ * `today`, on any site of the tenant (the counter is asked about the customer, not about its own site).
+ */
+export async function hasOverdueInvoice(
+  prisma: PrismaService,
+  tenantId: string,
+  customerId: string,
+  today: string,
+): Promise<boolean> {
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      status: { in: OPEN_INVOICE_STATUSES },
+      due_date: { lt: viennaMidnightUtc(today) },
+    },
+    select: invoiceBalanceSelect(tenantId),
+  });
+  return invoices.some((invoice) =>
+    computeInvoiceBalance(invoice).outstanding.gt(0),
+  );
+}
+
 function chunks<T>(values: readonly T[]): T[][] {
   const result: T[][] = [];
   for (let i = 0; i < values.length; i += ID_CHUNK) {

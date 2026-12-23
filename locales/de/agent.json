@@ -3,6 +3,13 @@
     "description": "Agentenüberwachung aktiv: Vorgeschlagene Aktionen erfordern eine Genehmigung vor der Ausführung. Aktionen der Stufe „Nur manuell“ müssen manuell durchgeführt werden.",
     "infoAria": "Hinweis zum Überwachungsmodus anzeigen"
   },
+  "summary": {
+    "waiting_one": "{{count}} Eintrag wartet auf Entscheidung",
+    "waiting_other": "{{count}} Einträge warten auf Entscheidung",
+    "none": "Keine offenen Einträge",
+    "expiresToday_one": "{{count}} läuft heute ab",
+    "expiresToday_other": "{{count}} laufen heute ab"
+  },
   "header": {
     "title": "Agentenüberwachung"
   },
@@ -96,6 +103,15 @@
     "triageLoadError": "Der Überwachungs-Posteingang konnte nicht geladen werden. Erneut versuchen oder Standortzugriff prüfen.",
     "proposalsLoadError": "Ausstehende Vorschlagsdetails konnten nicht geladen werden. Andere Posteingangseinträge werden weiter unten angezeigt.",
     "triagePageLoadError": "Die nächste Seite des Überwachungs-Posteingangs konnte nicht geladen werden.",
+    "impact": {
+      "sent": "KVA {{estimate}} wartet auf Kunden · neu {{next}} ({{delta}})",
+      "approved": "KVA {{estimate}} bestätigt · neu {{next}} ({{delta}})",
+      "overThreshold": "Überschreitung: Kunden informieren",
+      "duplicate": "Gleiche Position schon im Auftrag",
+      "newVersion": "Neue KVA-Version erstellen",
+      "notify": "Kunden informieren",
+      "followUp": "{{order}}: KVA anpassen"
+    },
     "openRecord": "Datensatz öffnen",
     "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
@@ -196,6 +212,14 @@
       "percent": "Rabatt",
       "reason": "Grund",
       "becomes": "wird zu"
+    },
+    "warning": {
+      "title": "Warnung",
+      "approveAnyway": "Trotzdem übernehmen",
+      "confirmTitle": "Mit Warnung übernehmen?",
+      "cancel": "Abbrechen",
+      "skipped_one": "Mit Warnung übersprungen – einzeln prüfen:",
+      "skipped_other": "{{count}} mit Warnung übersprungen – einzeln prüfen:"
     }
   },
   "rejectDialog": {
@@ -213,14 +237,17 @@
       "tierLabel": "Stufe",
       "allTiers": "Alle Stufen",
       "agentPlaceholder": "Nach Agenten filtern...",
-      "actionOrTracePlaceholder": "Nach Aktion oder Trace-ID filtern...",
+      "actionOrTracePlaceholder": "Nach Trace-ID filtern...",
       "startDateLabel": "Von",
-      "endDateLabel": "Bis"
+      "endDateLabel": "Bis",
+      "actionLabel": "Aktion",
+      "allActions": "Alle Aktionen"
     },
     "columns": {
       "time": "Zeitpunkt",
       "agent": "Agent",
       "action": "Aktion",
+      "subject": "Bezug",
       "tier": "Stufe",
       "status": "Status",
       "approver": "Entschieden von",
@@ -266,17 +293,18 @@
     "infoAria": "Hinweis zum Schattenmodus anzeigen"
   },
   "traceDialog": {
-    "title": "Trace-Audit & Korrelation",
-    "description": "Übersicht aller Aktionen und ADR-0015-Audit-Einträge für Trace-ID:",
-    "actionHistory": "Aktionsprotokoll-Einträge",
-    "correlatedAudit": "Korrelierte System-Audit-Logs (ADR-0015)",
-    "noAudit": "Keine korrelierten ADR-0015-Audit-Einträge für diesen Trace gefunden.",
+    "title": "Vorgangsdetails",
+    "description": "Alle Aktionen und Änderungen dieses Vorgangs.",
+    "actionHistory": "Aktionsverlauf",
+    "correlatedAudit": "Änderungsprotokoll",
+    "noAudit": "Keine Änderungen protokolliert.",
     "close": "Schließen",
     "agentLabel": "Agent",
     "onBehalfOf": "Im Auftrag von",
     "time": "Zeit",
     "user": "Benutzer",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Datensatz"
   },
   "common": {
     "unknownUser": "Unbekannter Benutzer",
@@ -324,7 +352,15 @@
       "national_code": "Nationalcode"
     },
     "warnings": {
-      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert"
+      "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert",
+      "vin_check": "FIN-Prüfziffer stimmt nicht",
+      "duplicate_plate": "Anderes Fahrzeug mit gleichem Kennzeichen",
+      "duplicate_owner_model": "Halter hat schon ein gleiches Fahrzeug",
+      "owner_gone": "Halter existiert nicht mehr – ohne Halter",
+      "address_incomplete": "Adresse unvollständig – für Aufträge nötig",
+      "duplicate_customer": "Mögliche Dublette: {{names}}",
+      "duplicate_customer_unnamed": "Mögliche Kunden-Dublette",
+      "other": "Weitere Warnung – Details prüfen"
     }
   },
   "actionTypes": {

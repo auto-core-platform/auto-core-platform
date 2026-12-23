@@ -56,6 +56,10 @@ import {
 import { CreateImportMappingProfileDto } from './dto/create-import-mapping-profile.dto.js';
 import { ApplyImportJobDto } from './dto/apply-import-job.dto.js';
 import {
+  IMPORT_PRICE_CHECKS,
+  type ImportPriceCheck,
+} from './import-price-check.js';
+import {
   FinalizeDirectImportUploadDto,
   StartDirectImportUploadDto,
 } from './dto/direct-import-upload.dto.js';
@@ -326,6 +330,7 @@ export class ImportController {
   })
   @ApiQuery({ name: 'action', required: false, enum: ImportRowAction })
   @ApiQuery({ name: 'hasErrors', required: false, type: Boolean })
+  @ApiQuery({ name: 'priceCheck', required: false, enum: IMPORT_PRICE_CHECKS })
   @ApiOkResponse({ type: ImportJobRowsResponseDto })
   listRows(
     @Param('id') id: string,
@@ -333,12 +338,14 @@ export class ImportController {
     @Query('limit') limit?: string,
     @Query('action') action?: string,
     @Query('hasErrors') hasErrors?: string,
+    @Query('priceCheck') priceCheck?: string,
   ) {
     return this.importService.listJobRows(id, {
       page: this.parsePaginationInt(page, 'page', 1_000_000),
       limit: this.parsePaginationInt(limit, 'limit', 200),
       action: this.parseRowActionFilter(action),
       hasErrors: hasErrors === 'true',
+      priceCheck: this.parsePriceCheckFilter(priceCheck),
     });
   }
 
@@ -455,6 +462,20 @@ export class ImportController {
       throw new BadRequestException('Invalid status filter');
     }
     return trimmed as ImportJobStatus;
+  }
+
+  private parsePriceCheckFilter(
+    priceCheck?: string,
+  ): ImportPriceCheck | undefined {
+    const trimmed = priceCheck?.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const match = IMPORT_PRICE_CHECKS.find((value) => value === trimmed);
+    if (!match) {
+      throw new BadRequestException('Invalid price check filter');
+    }
+    return match;
   }
 
   private parseRowActionFilter(action?: string): ImportRowAction | undefined {

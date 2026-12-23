@@ -91,7 +91,7 @@ function assertReservationEligibleForPoItem(
       };
     };
   },
-  requisitionId: string,
+  requisitionIds: readonly string[],
   siteId: string,
   catalogItemById: Map<string, RequisitionCatalogItemWithBrand>,
   vendor: {
@@ -101,7 +101,9 @@ function assertReservationEligibleForPoItem(
 ): void {
   if (
     reservation.kind !== PartsReservationKind.REQUISITION ||
-    reservation.requisition_line?.requisition_id !== requisitionId
+    !requisitionIds.some(
+      (id) => id === reservation.requisition_line?.requisition_id,
+    )
   ) {
     throw new UnprocessableEntityException(
       'Reservation slice does not belong to this requisition.',
@@ -160,7 +162,7 @@ export async function validateRequisitionPoItems(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
-  requisitionId: string,
+  requisitionIds: readonly string[],
   dtoItems: Array<{ reservationId: string; unitCost: string | number }>,
   vendor: {
     id: string;
@@ -215,7 +217,7 @@ export async function validateRequisitionPoItems(
     }
     assertReservationEligibleForPoItem(
       reservation,
-      requisitionId,
+      requisitionIds,
       siteId,
       catalogItemById,
       vendor,
