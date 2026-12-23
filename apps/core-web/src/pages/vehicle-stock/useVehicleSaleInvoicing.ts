@@ -2,13 +2,16 @@ import { useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useFinalizeVehicleSale } from '@/api/vehicle-stock'
+import { normalizeApiError } from '@/api/api-error'
+import { useFinalizeVehicleSale, type ConfirmedVehicleSale } from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { getErrorMessage } from '@/lib/error-utils'
 import { invoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
+
+const SALE_DRAFT_CHANGED_CODE = 'VEHICLE_SALE_DRAFT_CHANGED'
 
 /** Invoices the sale once every edit still in flight is saved; `isFinalizing` locks the form meanwhile. */
 export function useVehicleSaleInvoicing() {
@@ -34,6 +37,9 @@ export function useVehicleSaleInvoicing() {
   const finalize = async (
     draft: VehicleSaleDraft,
     tradeInRef: RefObject<VehicleSaleTradeInHandle | null>,
+    confirmed: ConfirmedVehicleSale,
+    /** Loads the current values after the server refused them as changed; false when that fails. */
+    onSaleChanged: () => Promise<boolean>,
   ) => {
     const { saleId } = draft
     if (!saleId || finalizingRef.current || holdsForInvalidDate()) return
@@ -44,10 +50,12 @@ export function useVehicleSaleInvoicing() {
       await draft.saveIfChanged()
       // A trade-in typed inside the autosave window must be saved first, or the invoice would bill the full price.
       await tradeInRef.current?.flush()
-      const result = await finalizeSale.mutateAsync(saleId)
+      const result = await finalizeSale.mutateAsync({ id: saleId, confirmed })
       toast.success(t('sale.invoicedSuccess'))
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {
+      // The page remounts with the current values and says why, so no toast then.
+      if (normalizeApiError(error)?.code === SALE_DRAFT_CHANGED_CODE && (await onSaleChanged())) return
       draft.setShorteningSaveError(shorteningSaveErrorMessage(error))
       showFinalizeError(error)
     } finally {

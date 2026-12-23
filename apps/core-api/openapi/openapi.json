@@ -17204,6 +17204,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeVehicleSaleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -62500,6 +62510,62 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          }
+        }
+      },
+      "ConfirmedTradeInDto": {
+        "type": "object",
+        "properties": {
+          "vin": {
+            "type": "string",
+            "description": "VIN of the confirmed trade-in vehicle."
+          },
+          "allowance": {
+            "type": "number",
+            "description": "Confirmed trade-in value."
+          }
+        },
+        "required": [
+          "vin",
+          "allowance"
+        ]
+      },
+      "ConfirmedVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "sale_price": {
+            "type": "number"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "trade_in": {
+            "nullable": true,
+            "description": "Null when the user confirmed a sale without a trade-in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedTradeInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sale_price",
+          "customer_id",
+          "trade_in"
+        ]
+      },
+      "FinalizeVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "description": "What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedVehicleSaleDto"
+              }
+            ]
           }
         }
       },

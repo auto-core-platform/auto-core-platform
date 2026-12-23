@@ -53,6 +53,8 @@ import {
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { assertDraftAsConfirmed } from './vehicle-sale.confirmed.js';
+import type { ConfirmedVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 
 type LockedSale = {
   sale: FinalizeSale;
@@ -101,11 +103,11 @@ export class VehicleSaleFinalizeService {
     this.autoscout24DmsPush = autoscout24DmsPush;
   }
 
-  async finalize(id: string) {
+  async finalize(id: string, confirmed?: ConfirmedVehicleSaleDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const { response, dmsSaleContext } = await this.prisma.$transaction((tx) =>
-      this.finalizeInTransaction(tx, id, tenantId, siteId),
+      this.finalizeInTransaction(tx, id, tenantId, siteId, confirmed),
     );
 
     if (dmsSaleContext) {
@@ -127,8 +129,15 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ) {
-    const locked = await this.lockAndMarkInvoiced(tx, id, tenantId, siteId);
+    const locked = await this.lockAndMarkInvoiced(
+      tx,
+      id,
+      tenantId,
+      siteId,
+      confirmed,
+    );
     const written = await this.writeMarginInvoice(
       tx,
       id,
@@ -158,6 +167,7 @@ export class VehicleSaleFinalizeService {
     id: string,
     tenantId: string,
     siteId: string,
+    confirmed: ConfirmedVehicleSaleDto | undefined,
   ): Promise<LockedSale> {
     const draft = await findSaleForFinalize(tx, id, tenantId, siteId);
     const persistedSiteId = assertPersistedSiteId(
@@ -183,6 +193,8 @@ export class VehicleSaleFinalizeService {
       tenantId,
       commitmentContext.ownership.siteId,
     );
+    // First check on the locked draft, so a changed sale is reported as that and not as a follow-on refusal.
+    await assertDraftAsConfirmed(tx, tenantId, sale, confirmed);
     assertBuyerNotBlockedForInvoicing(sale.customer);
     await this.sales.assertSellable(
       tenantId,

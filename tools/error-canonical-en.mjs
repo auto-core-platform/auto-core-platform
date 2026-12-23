@@ -276,6 +276,8 @@ export const CANONICAL_EN_MESSAGES = {
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
   VEHICLE_RESERVATION_CHANGED:
     'The reservation was changed in the meantime. Check it and try again.',
+  VEHICLE_SALE_DRAFT_CHANGED:
+    'The sale was changed. Check the values and confirm again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:
     'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:

@@ -53,7 +53,7 @@ function runInOrder<T>(queue: { current: Promise<void> }, task: () => Promise<T>
 
 type TradeInSnapshot = { saleId: string; input: VehicleSaleTradeInInput; serialized: string; draft: string }
 
-export type TradeInSummary = { make: string; model: string; purchase_price: number }
+export type TradeInSummary = { make: string; model: string; vin: string; purchase_price: number }
 
 type VehicleSaleTradeInSectionProps = {
   /** Empty until the sale has been saved once; the trade-in can only be entered after that. */
@@ -115,13 +115,14 @@ export function VehicleSaleTradeInSection({
   const currentMake = result.status === 'valid' ? result.input.make : null
   const currentModel = result.status === 'valid' ? result.input.model : null
   const currentAllowance = result.status === 'valid' ? result.input.allowance : null
+  const currentVin = result.status === 'valid' ? result.input.vin : null
   useEffect(() => {
     onCurrentChange?.(
-      currentMake === null || currentModel === null || currentAllowance === null
+      currentMake === null || currentModel === null || currentVin === null || currentAllowance === null
         ? null
-        : { make: currentMake, model: currentModel, purchase_price: currentAllowance },
+        : { make: currentMake, model: currentModel, vin: currentVin, purchase_price: currentAllowance },
     )
-  }, [currentMake, currentModel, currentAllowance, onCurrentChange])
+  }, [currentMake, currentModel, currentVin, currentAllowance, onCurrentChange])
 
   const saveTradeIn = (snapshot: TradeInSnapshot) => {
     savingCount.current += 1
