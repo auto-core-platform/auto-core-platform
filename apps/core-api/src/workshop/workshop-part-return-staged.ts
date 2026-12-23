@@ -173,6 +173,33 @@ async function returnReservationSlice(
   return reservation.requisition_line?.requisition_id ?? null;
 }
 
+function lineStatusAfterReturn(params: {
+  allReservations: ReadonlyArray<Parameters<typeof isActiveSlice>[0]>;
+  consumed: Prisma.Decimal;
+  newLineQuantity: Prisma.Decimal;
+  stillNeeded: boolean;
+  lineStatus: WorkshopPartLineExecutionStatus | null;
+}): WorkshopPartLineExecutionStatus {
+  const { allReservations, consumed, newLineQuantity } = params;
+  if (!allReservations.some(isActiveSlice)) {
+    if (newLineQuantity.lte(ZERO)) {
+      return WorkshopPartLineExecutionStatus.CANCELLED;
+    }
+    // Only when the issued quantity covers the line: a raised line still has parts to pick.
+    if (consumed.gt(ZERO) && consumed.gte(newLineQuantity)) {
+      return WorkshopPartLineExecutionStatus.CONSUMED;
+    }
+  }
+  const hasStaged = allReservations.some(
+    (r) => isActiveSlice(r) && new Prisma.Decimal(r.quantity_staged).gt(ZERO),
+  );
+  // Only staged quantity left the line, so a fully staged line stays STAGED and a partial one stays to be picked.
+  // A still needed part is missing from the tote again, so its line goes back to picking.
+  return hasStaged && !params.stillNeeded
+    ? (params.lineStatus ?? WorkshopPartLineExecutionStatus.STAGED)
+    : WorkshopPartLineExecutionStatus.PENDING_PICK;
+}
+
 async function updateLineItemAfterReturn(
   tx: Prisma.TransactionClient,
   params: ReturnStagedLineParams,
@@ -202,26 +229,13 @@ async function updateLineItemAfterReturn(
         consumed,
         new Prisma.Decimal(lineQuantity).sub(requestedReturn),
       );
-  const hasActiveSlices = allReservations.some(isActiveSlice);
-  const hasStaged = allReservations.some(
-    (r) => isActiveSlice(r) && new Prisma.Decimal(r.quantity_staged).gt(ZERO),
-  );
-
-  let nextLineStatus: WorkshopPartLineExecutionStatus =
-    WorkshopPartLineExecutionStatus.PENDING_PICK;
-  if (!hasActiveSlices && newLineQuantity.lte(ZERO)) {
-    nextLineStatus = WorkshopPartLineExecutionStatus.CANCELLED;
-  } else if (
-    !hasActiveSlices &&
-    consumed.gt(ZERO) &&
-    consumed.gte(newLineQuantity)
-  ) {
-    // Only when the issued quantity covers the line: a raised line still has parts to pick.
-    nextLineStatus = WorkshopPartLineExecutionStatus.CONSUMED;
-  } else if (hasStaged && !stillNeeded) {
-    // Only staged quantity left the line, so a fully staged line stays STAGED and a partial one stays to be picked.
-    nextLineStatus = lineStatus ?? WorkshopPartLineExecutionStatus.STAGED;
-  }
+  const nextLineStatus = lineStatusAfterReturn({
+    allReservations,
+    consumed,
+    newLineQuantity,
+    stillNeeded,
+    lineStatus,
+  });
 
   await tx.workshopTaskLineItem.updateMany({
     where: { tenant_id: tenantId, id: lineItemId },
