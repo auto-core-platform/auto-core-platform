@@ -10,6 +10,7 @@ import { useStorageFeeChoice } from './StorageFeeOption'
 import { outboundWarningNote } from './TyreOutboundWarningNotice'
 import { tyreOutboundWarning } from './tyre-outbound-warning'
 import { useBinOccupancyGate } from './use-bin-occupancy-gate'
+import { isOtherSetRefusal, useOtherSetConfirm } from './use-other-set-confirm'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
   buildSwapBody,
@@ -101,13 +102,17 @@ type BookingInput = {
 function useSwapBooking({ order, draft, checks, blockedReason, onClose }: BookingInput) {
   const { t } = useTranslation(['inventory'])
   const swap = useSwapTyreSets()
+  const otherSet = useOtherSetConfirm()
   const idempotencyKey = useRef(newIdempotencyKey())
   const ctx = { workshopOrderId: order.id, customerId: order.customerId, vehicleId: order.vehicleId }
 
   const run = async (measurement?: Measurement) => {
     if (swap.isPending || blockedReason) return
     const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee }
-    await swap.mutateAsync({ body: buildSwapBody(draft, ctx, extras), idempotencyKey: idempotencyKey.current })
+    const body = buildSwapBody(draft, ctx, extras)
+    const booked = await otherSet.runConfirmed((confirmation) =>
+      swap.mutateAsync({ body: { ...body, ...confirmation }, idempotencyKey: idempotencyKey.current }))
+    if (!booked) return
     writeLastLocationId(draft.locationId)
     toast.success(t('inventory:tyreStorage.swap.success'))
     onClose()
@@ -117,7 +122,9 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
 
   return {
     pending: swap.isPending,
-    unconfirmed: swap.isError,
+    // Asking about another assigned set is no lost answer: nothing was booked.
+    unconfirmed: swap.isError && !isOtherSetRefusal(swap.error),
+    confirmDialog: otherSet.dialog,
     /** Throws, so the measurement form can mark the refused field. */
     book: async (measurement: Measurement) => {
       try {

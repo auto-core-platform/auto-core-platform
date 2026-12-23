@@ -211,6 +211,31 @@ describe('Agent proposals per role (e2e)', () => {
     expect(res.body.data[0].decided_by).toEqual(expect.any(String));
   });
 
+  it('SALES summary counts the active site and drops after a decision (AUT-2803)', async () => {
+    const summary = async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/agent-supervision/summary')
+        .set('Authorization', bearer.SALES);
+      expect(res.status).toBe(200);
+      return res.body as { count: number };
+    };
+    // Own-site and tenant-wide proposals; the two of the other site are not counted.
+    expect((await summary()).count).toBe(2);
+    await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${ids.own}/reject`)
+      .set('Authorization', bearer.SALES)
+      .send({})
+      .expect(200);
+    expect((await summary()).count).toBe(1);
+  });
+
+  it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on the supervision summary', async (role) => {
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-supervision/summary')
+      .set('Authorization', bearer[role]);
+    expect(res.status).toBe(403);
+  });
+
   it.each(['TECH', 'ACCOUNTING'] as const)('%s gets 403 on list, approve and reject', async (role) => {
     const list = await request(app.getHttpServer())
       .get('/api/agent-proposals')

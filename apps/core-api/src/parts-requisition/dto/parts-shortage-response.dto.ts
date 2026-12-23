@@ -117,6 +117,13 @@ export class PartsShortageResponseDto {
   suggestedUnitCost!: string | null;
 
   @ApiProperty({
+    type: [String],
+    description:
+      'Vendors to propose for the catalog item, best first: last ordered from at the active site, then vendor article listings.',
+  })
+  suggestedVendorIds!: string[];
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description:

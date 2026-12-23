@@ -77,6 +77,7 @@ export const ONLINE_BOOKING_THROTTLER_OPTIONS: ThrottlerOptions = {
 
 /** Public booking request errors (ADR-0041 §4, §8). All are client-safe and carry no tenant data. */
 export const ONLINE_BOOKING_SLOT_TAKEN_CODE = 'ONLINE_BOOKING_SLOT_TAKEN';
+export const ONLINE_BOOKING_DAY_FULL_CODE = 'ONLINE_BOOKING_DAY_FULL';
 export const ONLINE_BOOKING_CONTACT_WORKSHOP_CODE =
   'ONLINE_BOOKING_CONTACT_WORKSHOP';
 /** Staff decision on a held request (AUT-1153). */

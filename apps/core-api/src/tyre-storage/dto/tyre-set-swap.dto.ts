@@ -138,4 +138,12 @@ export class TyreSetSwapDto {
   @IsOptional()
   @IsEnum(TyreRimType)
   rimType?: TyreRimType;
+
+  @ApiPropertyOptional({
+    description:
+      'Hands out outgoingId although another set is assigned to workshopOrderId.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherSet?: boolean;
 }
