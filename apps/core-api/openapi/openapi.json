@@ -11252,7 +11252,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopHolidayDto"
+                  "$ref": "#/components/schemas/CreateWorkshopHolidayResponseDto"
                 }
               }
             }
@@ -11333,7 +11333,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -11365,7 +11365,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -32986,6 +32986,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateWebhookSecretDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -49236,6 +49246,13 @@
       "CreateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -49542,6 +49559,13 @@
       "UpdateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -50028,6 +50052,18 @@
       "CopyHolidaysFromSiteResponseDto": {
         "type": "object",
         "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          },
           "copied": {
             "type": "number"
           },
@@ -50036,6 +50072,9 @@
           }
         },
         "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves",
           "copied",
           "skipped"
         ]
@@ -50138,6 +50177,51 @@
           "slotMinutes",
           "holidayCountryIso",
           "openingHours"
+        ]
+      },
+      "SaveWorkshopSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "number",
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "holidayCountryIso": {
+            "type": "string",
+            "example": "AT"
+          },
+          "holidaySubdivisionCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          },
+          "leaveRecalc": {
+            "description": "Vacation re-charged because a closed weekday changed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "timezone",
+          "slotMinutes",
+          "holidayCountryIso",
+          "openingHours",
+          "leaveRecalc"
         ]
       },
       "PlannerRangeDto": {
@@ -56204,6 +56288,10 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "live_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874)."
+          },
           "current_total_gross": {
             "type": "string",
             "nullable": true,
@@ -56236,6 +56324,7 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "live_total_gross",
           "current_total_gross",
           "deviation_pct",
           "deviates",
@@ -57092,6 +57181,10 @@
           "notifyCustomerByEmail": {
             "type": "boolean",
             "default": false
+          },
+          "expectedTotalGross": {
+            "type": "string",
+            "example": "300.00"
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
@@ -79992,6 +80085,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80049,6 +80148,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -80140,6 +80240,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80187,6 +80293,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -80195,6 +80302,15 @@
           "disabledAt",
           "secret"
         ]
+      },
+      "RotateWebhookSecretDto": {
+        "type": "object",
+        "properties": {
+          "invalidatePreviousSecret": {
+            "type": "boolean",
+            "description": "Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`."
+          }
+        }
       },
       "WebhookTestPingResponseDto": {
         "type": "object",
@@ -80265,6 +80381,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80308,6 +80430,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",

@@ -3294,9 +3294,14 @@
       "description": "“{{name}}” stops receiving events. This cannot be undone.",
       "confirm": "Revoke"
     },
+    "rotateActiveDialog": {
+      "title": "Old secret still valid",
+      "description": "“{{name}}”: valid until {{until}}. Rotating ends it now.",
+      "confirm": "Invalidate old secret now"
+    },
     "rotateDialog": {
       "title": "Rotate secret?",
-      "description": "A new secret is created for “{{name}}”.",
+      "description": "New secret for “{{name}}”. The old one stays valid for 24 hours.",
       "confirm": "Rotate"
     },
     "toast": {

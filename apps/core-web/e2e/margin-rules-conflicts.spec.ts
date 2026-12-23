@@ -83,7 +83,7 @@ for (const { width, height } of [
       await page.getByRole('button', { name: copy.createButton }).first().click()
       await page.getByLabel(/^Bezeichnung/).fill('Doppelt')
       await page.getByLabel(/^Aufschlag/).fill('10')
-      await page.getByRole('spinbutton', { name: /^Priorität/ }).fill('10')
+      await page.getByRole('textbox', { name: /^Priorität/ }).fill('10')
       await page.getByRole('button', { name: copy.form.create }).click()
       await expect(page.getByRole('alert').filter({ hasText: 'Priorität 10 ist schon vergeben' })).toBeVisible()
       expect(posts).toHaveLength(0)

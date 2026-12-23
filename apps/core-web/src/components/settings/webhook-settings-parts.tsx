@@ -224,27 +224,32 @@ export function WebhookConfirmDialog(props: {
   onClose: () => void
 }) {
   const { t } = useTranslation(['settings', 'common'])
+  const previousUntil = props.kind === 'rotateDialog' ? props.target?.previousSecretExpiresAt : null
+  const copy = previousUntil ? 'rotateActiveDialog' : props.kind
 
   return (
     <AlertDialog open={props.target !== null} onOpenChange={(open) => { if (!open) props.onClose() }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t(`webhooks.${props.kind}.title`)}</AlertDialogTitle>
+          <AlertDialogTitle>{t(`webhooks.${copy}.title`)}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t(`webhooks.${props.kind}.description`, { name: props.target?.name ?? '' })}
+            {t(`webhooks.${copy}.description`, {
+              name: props.target?.name ?? '',
+              until: previousUntil ? formatDateTime(previousUntil) : '',
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className={WEBHOOK_BUTTON_CLASS}>{t('common:actions.cancel')}</AlertDialogCancel>
           <AlertDialogAction
-            className={WEBHOOK_BUTTON_CLASS}
+            className={`${WEBHOOK_BUTTON_CLASS} h-auto whitespace-normal`}
             disabled={props.pending}
             onClick={(event) => {
               event.preventDefault()
               props.onConfirm()
             }}
           >
-            {t(`webhooks.${props.kind}.confirm`)}
+            {t(`webhooks.${copy}.confirm`)}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
