@@ -155,7 +155,8 @@ const waitingTask: Rule = (order) => {
   return null;
 };
 
-const missingParts: Rule = (order) => {
+/** A planned part is no wait before the appointment: a new part line starts as `PENDING_PICK`. */
+const missingParts: Rule = (order, now) => {
   const lines = order.tasks
     .filter((task) => task.status !== WorkshopTaskStatus.DONE)
     .flatMap((task) => task.line_items)
@@ -165,9 +166,12 @@ const missingParts: Rule = (order) => {
         OPEN_PART_STATUSES.includes(line.part_execution_status ?? ''),
     );
   if (lines.length === 0) return null;
+  const appointment = waitingSince(order, now);
   return {
     kind: 'PARTS_MISSING',
-    since: earliest(lines.map((line) => line.createdAt)),
+    since:
+      appointment &&
+      latest([appointment, earliest(lines.map((line) => line.createdAt))]),
     count: lines.length,
   };
 };

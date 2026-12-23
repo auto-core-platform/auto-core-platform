@@ -36,8 +36,8 @@ const rows = [
     pickup_promised_at: at(5),
     blocker: { kind: 'WORK_RUNNING', since: at(-3), count: 1, total: 2 },
   }),
-  order('MISSED', { scheduled_start_at: at(-26), blocker: { kind: 'NO_MECHANIC', since: at(-72) } }),
-  order('PLANNED', { scheduled_start_at: at(2), blocker: { kind: 'WAITING_FOR_ARRIVAL', since: at(-1) } }),
+  order('MISSED', { scheduled_start_at: at(-26), blocker: { kind: 'NO_MECHANIC', since: at(-26) } }),
+  order('PLANNED', { scheduled_start_at: at(2), blocker: { kind: 'WAITING_FOR_ARRIVAL', since: null } }),
   order('KVA', { estimateState: 'PENDING', blocker: { kind: 'AWAITING_APPROVAL', since: at(-49) } }),
   {
     ...order('PARTS', { status: 'IN_PROGRESS', blocker: { kind: 'WAITING_PARTS', since: at(-20) } }),
@@ -57,7 +57,12 @@ function filterLikeServer(all: Row[], params: URLSearchParams) {
   )
   if (params.get('sortField') !== 'blockerSince') return matching
   const sign = params.get('sortDirection') === 'desc' ? -1 : 1
-  return [...matching].sort((a, b) => sign * a.blocker.since.localeCompare(b.blocker.since))
+  // Like the server: rows without a duration follow the waits in both directions.
+  return [...matching].sort((a, b) => {
+    const [left, right] = [a.blocker.since, b.blocker.since]
+    if (left === null || right === null) return Number(left === null) - Number(right === null)
+    return sign * left.localeCompare(right)
+  })
 }
 
 async function setup(page: Page, path: string, data: Row[] = rows) {
@@ -131,7 +136,8 @@ test.describe('AUT-4022: orders that hang', () => {
     await page.getByRole('button', { name: LIST.columns.reason, exact: true }).click()
     await expect(page).toHaveURL(/sortField=blockerSince/)
     await expect.poll(() => requests.list.at(-1)?.searchParams.get('sortDirection')).toBe('asc')
-    await expect(page.locator('[data-table-row="true"]').first()).toContainText('WO-MISSED')
+    await expect(page.locator('[data-table-row="true"]').first()).toContainText('WO-KVA')
+    await expect(page.locator('[data-table-row="true"]').last()).toContainText('WO-PLANNED')
     await shot(page, testInfo, 'aut-4022-sorted-by-duration-de-1600')
     expect(errors).toEqual([])
   })

@@ -161,6 +161,36 @@ describe('deriveWorkshopOrderBlocker (AUT-4022)', () => {
     });
   });
 
+  const plannedPart = (createdAt: Date) =>
+    task('NOT_STARTED', {
+      line_items: [
+        { type: 'PART', part_execution_status: 'PENDING_PICK', createdAt },
+      ],
+    });
+
+  it('counts no wait for planned parts of a future booking', () => {
+    expect(
+      reason({
+        status: 'SCHEDULED',
+        scheduled_start_at: at(-24),
+        tasks: [plannedPart(at(500))],
+      }),
+    ).toEqual({ kind: 'PARTS_MISSING', since: null, count: 1 });
+  });
+
+  it('counts missing parts from the later of the passed appointment and the line', () => {
+    const passed = {
+      status: 'SCHEDULED',
+      scheduled_start_at: at(30),
+    } as const;
+    expect(reason({ ...passed, tasks: [plannedPart(at(500))] })?.since).toEqual(
+      at(30),
+    );
+    expect(reason({ ...passed, tasks: [plannedPart(at(3))] })?.since).toEqual(
+      at(3),
+    );
+  });
+
   it('counts a missing mechanic from the passed appointment', () => {
     expect(
       reason({

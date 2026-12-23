@@ -38,6 +38,7 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
       estimateSentAt?: Date;
       createdAt?: Date;
       waitingPartsSince?: Date;
+      plannedPartSince?: Date;
       tenantId?: string;
       siteId?: string;
     } = {},
@@ -67,6 +68,28 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
           title: number,
           status: 'WAITING_PARTS',
           status_changed_at: data.waitingPartsSince,
+        },
+      });
+    }
+    if (data.plannedPartSince) {
+      const task = await db.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          title: number,
+        },
+      });
+      await db.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: number,
+          description: number,
+          quantity: 1,
+          unit_price: 10,
+          createdAt: data.plannedPartSince,
         },
       });
     }
@@ -130,6 +153,7 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
       scheduledStartAt: at(72),
       pickup: at(80),
       createdAt: at(-500),
+      plannedPartSince: at(-500),
     });
     await seed('WO-PARTS', {
       waitingPartsSince: at(-144),
@@ -233,7 +257,11 @@ describe('Workshop orders that hang (AUT-4022 e2e)', () => {
     expect(new Set(order).size).toBe(7);
     expect(second.body.meta.total).toBe(7);
     expect(second.body.data.at(-1).blocker).toBeNull();
-    expect(second.body.data.at(-2).blocker.since).toBeNull();
+    expect(second.body.data.at(-2).blocker).toEqual({
+      kind: 'PARTS_MISSING',
+      since: null,
+      count: 1,
+    });
   });
 
   it('rejects a malformed due instant', async () => {
