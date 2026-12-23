@@ -1267,6 +1267,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_TOTAL_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_TOTAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5190,6 +5194,10 @@
       "params": []
     },
     "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_SECRET_LIMIT_REACHED": {
       "public": true,
       "params": []
     },

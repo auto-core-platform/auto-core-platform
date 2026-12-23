@@ -33047,6 +33047,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateWebhookSecretDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -56217,6 +56227,10 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "live_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874)."
+          },
           "current_total_gross": {
             "type": "string",
             "nullable": true,
@@ -56249,6 +56263,7 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "live_total_gross",
           "current_total_gross",
           "deviation_pct",
           "deviates",
@@ -57105,6 +57120,10 @@
           "notifyCustomerByEmail": {
             "type": "boolean",
             "default": false
+          },
+          "expectedTotalGross": {
+            "type": "string",
+            "example": "300.00"
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
@@ -80117,6 +80136,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80174,6 +80199,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -80265,6 +80291,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80312,6 +80344,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -80320,6 +80353,15 @@
           "disabledAt",
           "secret"
         ]
+      },
+      "RotateWebhookSecretDto": {
+        "type": "object",
+        "properties": {
+          "invalidatePreviousSecret": {
+            "type": "boolean",
+            "description": "Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`."
+          }
+        }
       },
       "WebhookTestPingResponseDto": {
         "type": "object",
@@ -80390,6 +80432,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80433,6 +80481,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
