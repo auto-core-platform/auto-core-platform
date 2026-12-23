@@ -84,7 +84,7 @@ export function newFindings(findings, atBase, changes, perFileRules = PER_FILE_R
 }
 
 /** Number of tests written in a file. A test inside a loop counts once. */
-export const countTests = (source) => source.match(/^[ \t]*test(?:\.only)?\(/gm)?.length ?? 0
+export const countTests = (source) => source.match(/^[ \t]*test\(/gm)?.length ?? 0
 
 /** New spec files and additional tests. Takes the changed files with their sources; a renamed file is not new. */
 export function browserTestGrowth(changes) {

@@ -51,7 +51,7 @@ describe('changed files', () => {
 })
 
 describe('notice about new browser tests', () => {
-  const two = "test('a', () => {})\n  test.only('b', () => {})\ntest.describe('c', () => {})\ntest.beforeEach(() => {})\n"
+  const two = "test('a', () => {})\n  test('b', () => {})\ntest.describe('c', () => {})\ntest.beforeEach(() => {})\n"
 
   it('counts tests, not groups or hooks', () => {
     assert.equal(countTests(two), 2)
