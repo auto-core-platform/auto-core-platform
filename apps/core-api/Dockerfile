@@ -111,6 +111,10 @@ WORKDIR /usr/src/app/apps/core-api
 # AUT-2749: no root at runtime; writes go to /tmp only (app tree is read-only for node).
 USER node
 
+# ADR-0055: the image build fails when purchase order, stock documents or weekly report cannot render here.
+COPY apps/core-api/scripts/api-image-typst-smoke.mjs ./scripts/api-image-typst-smoke.mjs
+RUN node scripts/api-image-typst-smoke.mjs
+
 EXPOSE 3000
 
 CMD ["node", "dist/main.js"]

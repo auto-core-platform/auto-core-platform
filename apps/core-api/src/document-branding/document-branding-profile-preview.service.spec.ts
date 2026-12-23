@@ -12,12 +12,15 @@ describe('DocumentBrandingProfilePreviewService', () => {
   const tenantId = 'tenant-1';
   const legalEntityId = 'entity-1';
 
-  let tenantContext: { getTenantId: jest.Mock; getAuthenticatedUser: jest.Mock };
+  let tenantContext: {
+    getTenantId: jest.Mock;
+    getAuthenticatedUser: jest.Mock;
+  };
   let tx: Record<string, any>;
   let prisma: Record<string, any>;
   let profiles: Record<string, jest.Mock>;
   let storage: { readGeneration: jest.Mock };
-  let renderer: { renderPages: jest.Mock };
+  let renderer: { render: jest.Mock };
   let service: DocumentBrandingProfilePreviewService;
 
   beforeEach(() => {
@@ -52,7 +55,7 @@ describe('DocumentBrandingProfilePreviewService', () => {
       readGeneration: jest.fn().mockResolvedValue(Buffer.from('png-bytes')),
     };
     renderer = {
-      renderPages: jest.fn().mockResolvedValue([Buffer.from('page')]),
+      render: jest.fn().mockResolvedValue(Buffer.from('pdf')),
     };
     service = new DocumentBrandingProfilePreviewService(
       prisma as unknown as PrismaService,
@@ -82,7 +85,11 @@ describe('DocumentBrandingProfilePreviewService', () => {
     tx.documentBrandQuotaEvent.count.mockResolvedValue(30);
 
     await expect(
-      service.preview(legalEntityId, DEFAULT_DOCUMENT_BRAND_THEME, 'AT_STANDARD'),
+      service.preview(
+        legalEntityId,
+        DEFAULT_DOCUMENT_BRAND_THEME,
+        'AT_STANDARD',
+      ),
     ).rejects.toMatchObject({
       response: { code: 'BRAND_PREVIEW_QUOTA_EXCEEDED' },
     });
@@ -96,9 +103,7 @@ describe('DocumentBrandingProfilePreviewService', () => {
       'DE_STANDARD',
     );
 
-    expect(preview.pages).toEqual([
-      `data:image/png;base64,${Buffer.from('page').toString('base64')}`,
-    ]);
+    expect(preview.pdfBase64).toBe(Buffer.from('pdf').toString('base64'));
     expect(profiles.requireActiveLegalEntity).toHaveBeenCalledWith(
       tenantId,
       legalEntityId,

@@ -32,7 +32,7 @@ import {
 import { LetterheadImport } from "./LetterheadImport";
 import { LetterheadSourceAsset } from "./LetterheadSourceAsset";
 import { LogoPreview } from "./LogoPreview";
-import { PdfPreviewPages } from "@/components/pdf/PdfPreviewPages";
+import { PdfFrame } from "@/components/pdf/PdfFrame";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -980,10 +980,10 @@ export function DocumentBrandingSettings({
               ))}
             </ul>
           ) : null}
-          <PdfPreviewPages
-            pages={preview.data.pages}
+          <PdfFrame
+            pdf={preview.data.pdf}
             title={t("documentBranding.preview.iframeTitle")}
-            className="mx-auto max-w-xl rounded-none border-0"
+            className="mx-auto aspect-[210/297] max-w-xl rounded-none border-0"
             testId="document-branding-preview"
           />
         </div>

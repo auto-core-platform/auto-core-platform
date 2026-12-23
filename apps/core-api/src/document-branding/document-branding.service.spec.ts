@@ -69,7 +69,9 @@ describe('DocumentBrandingService', () => {
       },
       documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
       documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
-      invoiceBrandAssetReference: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoiceBrandAssetReference: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
         findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
@@ -195,7 +197,9 @@ describe('DocumentBrandingService', () => {
       ...baseProfile,
       revision: 2,
     });
-    tx.documentBrandAsset.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    tx.documentBrandAsset.updateMany = jest
+      .fn()
+      .mockResolvedValue({ count: 1 });
 
     await service.saveDraft(legalEntityId, {
       expectedRevision: 1,
@@ -203,7 +207,10 @@ describe('DocumentBrandingService', () => {
     });
 
     const graceUpdate = tx.documentBrandAsset.updateMany.mock.calls[0][0];
-    expect(graceUpdate.where).toMatchObject({ id: logoAssetId, purpose: 'LOGO' });
+    expect(graceUpdate.where).toMatchObject({
+      id: logoAssetId,
+      purpose: 'LOGO',
+    });
     expect(graceUpdate.data.expires_at.getTime()).toBeGreaterThan(
       Date.now() + 6 * 24 * 60 * 60 * 1000,
     );
@@ -267,7 +274,8 @@ describe('DocumentBrandingService', () => {
         'AT_STANDARD',
       ),
     ).resolves.toMatchObject({
-      pages: [expect.stringMatching(/^data:image\/png;base64,/)],
+      // base64 of "%PDF-"
+      pdfBase64: expect.stringMatching(/^JVBERi/),
     });
     expect(tx.documentBrandQuotaEvent.create).toHaveBeenCalledWith({
       data: { tenant_id: tenantId, user_id: 'user-1', action: 'PREVIEW' },
@@ -396,7 +404,9 @@ describe('DocumentBrandingService', () => {
 
       expect(
         tx.legalEntity.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0]);
+      ).toBeLessThan(
+        tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0],
+      );
       expect(
         tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0],
       ).toBeLessThan(

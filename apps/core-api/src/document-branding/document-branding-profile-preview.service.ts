@@ -6,7 +6,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { toPreviewPages } from '../pdf-typst/typst-preview.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
@@ -62,11 +61,11 @@ export class DocumentBrandingProfilePreviewService {
       tenantId,
       logoPng,
     );
-    const pages = toPreviewPages(
-      await this.renderer.renderPages({ tenantId, ...document }),
-    );
-    assertPreviewResponseWithinLimit(pages);
-    return { pages, warnings, themeHash };
+    const pdfBase64 = (
+      await this.renderer.render({ tenantId, ...document })
+    ).toString('base64');
+    assertPreviewResponseWithinLimit(pdfBase64);
+    return { pdfBase64, warnings, themeHash };
   }
 
   private async consumePreviewQuota(tenantId: string, userId: string) {
@@ -174,9 +173,8 @@ function assertPreviewRequestWithinLimit(
   }
 }
 
-function assertPreviewResponseWithinLimit(pages: string[]) {
-  const bytes = pages.reduce((sum, page) => sum + page.length, 0);
-  if (bytes > MAX_PREVIEW_RESPONSE_BYTES) {
+function assertPreviewResponseWithinLimit(pdfBase64: string) {
+  if (pdfBase64.length > MAX_PREVIEW_RESPONSE_BYTES) {
     throw new UnprocessableEntityException({
       code: 'BRAND_PREVIEW_TOO_LARGE',
       message: 'The generated preview exceeds its size limit.',

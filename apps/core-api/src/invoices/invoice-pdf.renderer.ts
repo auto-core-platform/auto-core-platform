@@ -14,20 +14,11 @@ export class InvoicePdfRenderer {
   async render(
     tenantId: string,
     snapshot: InvoiceSnapshot,
-    assets: { logoPng?: Buffer } = {},
+    assets: Omit<InvoiceDocumentOptions, 'tenantId'> = {},
   ): Promise<Buffer> {
     const document = buildInvoiceDocument(snapshot, { tenantId, ...assets });
     return Sentry.startSpan({ name: 'Render PDF', op: 'pdf.render' }, () =>
       this.typst.render({ tenantId, ...document }),
     );
-  }
-
-  /** The same document as page images for the on-screen preview. */
-  async renderPages(
-    snapshot: InvoiceSnapshot,
-    options: InvoiceDocumentOptions,
-  ): Promise<Buffer[]> {
-    const document = buildInvoiceDocument(snapshot, options);
-    return this.typst.renderPages({ tenantId: options.tenantId, ...document });
   }
 }

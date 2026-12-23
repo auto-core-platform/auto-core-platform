@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/node';
 import { brandRenderInputUnavailable } from '../invoices/invoice-pdf-branding.helpers.js';
-import { toPreviewPages } from '../pdf-typst/typst-preview.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import {
   buildWorkshopEstimateDocument,
@@ -25,12 +24,9 @@ export class WorkshopEstimatePdfRenderer {
     );
   }
 
-  /** The draft as the customer would see it: the same template, as PNG pages with a watermark. */
-  async renderDraftPages(
-    input: WorkshopEstimateRenderInput,
-  ): Promise<string[]> {
-    const job = this.buildJob({ ...input, draft: true });
-    return toPreviewPages(await this.renderer.renderPages(job));
+  /** The draft as the customer would see it: the same template with a watermark. */
+  async renderDraft(input: WorkshopEstimateRenderInput): Promise<Buffer> {
+    return this.renderer.render(this.buildJob({ ...input, draft: true }));
   }
 
   private buildJob(input: WorkshopEstimateDocumentInput) {

@@ -3,16 +3,16 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
-import { previewPage } from './utils/preview-page'
+import { framedPdf } from './utils/preview-frame'
+import { previewPdf } from './utils/preview-pdf'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 
 const ORDER_ID = 'order-est-preview'
 const CUSTOMER_ID = 'cust-123'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
 const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview(\?.*)?$/
-const PREVIEW_PAGES = [previewPage(['Kostenvoranschlag KV-2026-0005', 'Ölwechsel'], 'ENTWURF')]
-const sheets = (page: Page) => page.getByTestId('estimate-preview-frame').getByRole('img')
-const sheetSource = async (page: Page) => decodeURIComponent((await sheets(page).first().getAttribute('src'))!)
+const PREVIEW_PDF = previewPdf([['ENTWURF', 'Kostenvoranschlag KV-2026-0005', 'Oelwechsel'], ['Seite 2']])
+const framedSource = (page: Page) => framedPdf(page.getByTestId('estimate-preview-frame'))
 
 function draftEstimate() {
   return {
@@ -118,7 +118,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     let previewRequests = 0
     await page.route(PREVIEW, async (route) => {
       previewRequests += 1
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pages: PREVIEW_PAGES }) })
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: PREVIEW_PDF })
     })
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -133,10 +133,9 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(dialog.getByRole('heading', { name: 'Vorschau · Version 1' })).toBeInViewport()
     const frame = dialog.getByTestId('estimate-preview-frame')
     await expect(frame).toBeVisible()
-    await expect(sheets(page)).toHaveCount(1)
-    await expect(sheets(page).first()).toBeVisible()
-    expect(await sheetSource(page)).toContain('ENTWURF')
-    expect(await sheetSource(page)).toContain('Ölwechsel')
+    expect(await framedSource(page)).toContain('ENTWURF')
+    expect(await framedSource(page)).toContain('Oelwechsel')
+    await expect(dialog.getByRole('button', { name: 'In neuem Tab öffnen' })).toBeVisible()
     expect(previewRequests).toBe(1)
     await testInfo.attach('estimate-draft-preview-open-de-1280', {
       body: await page.screenshot(),
@@ -157,7 +156,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     const corePage = new AutoCorePage(page, 'Order')
     await mockDraftOrder(page)
     await page.route(PREVIEW, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pages: PREVIEW_PAGES }) })
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: PREVIEW_PDF })
     })
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -168,8 +167,8 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await button.click()
 
     await expect(page.getByTestId('estimate-preview-frame')).toBeVisible()
-    await expect(sheets(page).first()).toBeVisible()
-    expect(await sheetSource(page)).toContain('ENTWURF')
+    expect(await framedSource(page)).toContain('ENTWURF')
+    expect((await page.getByRole('button', { name: 'In neuem Tab öffnen' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await testInfo.attach('estimate-draft-preview-open-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -205,17 +204,16 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     const corePage = new AutoCorePage(page, 'Order')
     const writes = await mockDraftOrder(page)
-    const incomplete = [previewPage(['Jane Doe', '[fehlt]', '[fehlt] Graz'], 'ENTWURF')]
+    const incomplete = previewPdf([['ENTWURF', 'Jane Doe', '[fehlt]', '[fehlt] Graz']])
     await page.route(PREVIEW, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pages: incomplete }) })
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: incomplete })
     })
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
     await page.getByTestId('estimate-version-1').getByRole('button', { name: 'Vorschau' }).click()
 
-    await expect(sheets(page).first()).toBeVisible()
-    expect(await sheetSource(page)).toContain('ENTWURF')
-    expect(await sheetSource(page)).toContain('[fehlt]')
+    expect(await framedSource(page)).toContain('ENTWURF')
+    expect(await framedSource(page)).toContain('[fehlt]')
     await expect(page.getByTestId('estimate-preview-error')).toHaveCount(0)
     await testInfo.attach('aut-2461-estimate-preview-placeholders-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(writes).toEqual([])

@@ -336,14 +336,14 @@ export class WorkshopEstimatePdfService {
   }
 
   /**
-   * The DRAFT as the customer would see it, as page images with the "Entwurf" watermark, rendered by
-   * the PDF template. Nothing is stored: no status, number, snapshot, archive or PDF pointer changes,
+   * The DRAFT as the customer would see it: a PDF with the "Entwurf" watermark, rendered by the PDF
+   * template. Nothing is stored: no status, number, snapshot, archive or PDF pointer changes,
    * and the order rows are only read.
    */
   async renderDraftPreview(
     scope: WorkshopEstimatePdfScope,
     versionId: string,
-  ): Promise<{ pages: string[] }> {
+  ): Promise<Buffer> {
     const row = await this.findVersionInScope(scope, versionId);
     if (row.status !== WorkshopEstimateStatus.DRAFT) {
       throw new ConflictException({
@@ -361,13 +361,11 @@ export class WorkshopEstimatePdfService {
     const logoPng = snapshot.branding.logo
       ? await this.readPreviewLogo(snapshot)
       : undefined;
-    return {
-      pages: await this.renderer.renderDraftPages({
-        tenantId: scope.tenantId,
-        snapshot,
-        logoPng,
-      }),
-    };
+    return this.renderer.renderDraft({
+      tenantId: scope.tenantId,
+      snapshot,
+      logoPng,
+    });
   }
 
   private async readPreviewLogo(

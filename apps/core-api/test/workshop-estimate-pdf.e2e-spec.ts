@@ -18,6 +18,8 @@ import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import { restoreEnv } from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { asBinary } from './support/binary-response.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import {
   cleanupTestUsers,
   createTenantAwarePrisma,
@@ -62,15 +64,11 @@ describe('Workshop estimate PDF (e2e)', () => {
   const adminAuth = () => ({ Authorization: `Bearer ${adminToken}` });
 
   function getPdf(versionId: string, token = adminToken) {
-    return api()
-      .get(`/api/workshop/estimates/${versionId}/pdf`)
-      .set('Authorization', `Bearer ${token}`)
-      .buffer(true)
-      .parse((res, callback) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
-        res.on('end', () => callback(null, Buffer.concat(chunks)));
-      });
+    return asBinary(
+      api()
+        .get(`/api/workshop/estimates/${versionId}/pdf`)
+        .set('Authorization', `Bearer ${token}`),
+    );
   }
 
   function signedTask(
@@ -453,12 +451,16 @@ describe('Workshop estimate PDF (e2e)', () => {
     try {
       const rendersBefore = renderSpy.mock.calls.length;
 
-      const preview = await api()
-        .get(`/api/workshop/estimates/${versionId}/preview`)
-        .set(adminAuth())
-        .expect(200);
-      // Page images; the placeholder wording is asserted in the service spec.
-      expect(preview.body.pages[0]).toMatch(/^data:image\/png;base64,/);
+      const preview = await asBinary(
+        api()
+          .get(`/api/workshop/estimates/${versionId}/preview`)
+          .set(adminAuth()),
+      ).expect(200);
+      expect(preview.headers['content-type']).toBe('application/pdf');
+      expect(preview.headers['cache-control']).toBe('no-store');
+      const { text } = await readPdfText(preview.body as Buffer);
+      expect(text).toContain('ENTWURF');
+      expect(text).toContain('[fehlt]');
 
       const refused = await api()
         .post(`/api/workshop/estimates/${versionId}/send`)

@@ -6177,9 +6177,10 @@
           "200": {
             "description": "",
             "content": {
-              "application/json": {
+              "application/pdf": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoicePreviewDto"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -15012,9 +15013,10 @@
           "200": {
             "description": "",
             "content": {
-              "application/json": {
+              "application/pdf": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopEstimatePreviewDto"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -45369,26 +45371,6 @@
           }
         }
       },
-      "InvoicePreviewDto": {
-        "type": "object",
-        "properties": {
-          "pages": {
-            "description": "Page images of the customer document as data URLs.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "draft": {
-            "type": "boolean",
-            "description": "True for a draft: watermarked, no number."
-          }
-        },
-        "required": [
-          "pages",
-          "draft"
-        ]
-      },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
         "properties": {
@@ -45749,12 +45731,9 @@
       "DocumentBrandPreviewResponseDto": {
         "type": "object",
         "properties": {
-          "pages": {
-            "description": "Rendered sample pages as PNG data URLs.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "pdfBase64": {
+            "type": "string",
+            "description": "The synthetic sample document as a base64 encoded PDF."
           },
           "warnings": {
             "type": "array",
@@ -45768,7 +45747,7 @@
           }
         },
         "required": [
-          "pages",
+          "pdfBase64",
           "warnings",
           "themeHash"
         ]
@@ -59957,21 +59936,6 @@
         "required": [
           "mode",
           "total_gross"
-        ]
-      },
-      "WorkshopEstimatePreviewDto": {
-        "type": "object",
-        "properties": {
-          "pages": {
-            "description": "PNG pages (data URLs) of the unsent draft with the draft watermark.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "pages"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {

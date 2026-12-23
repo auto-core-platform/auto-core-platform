@@ -1,4 +1,3 @@
-import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -11,6 +10,7 @@ import {
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Document branding persistence (e2e)', () => {
@@ -319,7 +319,6 @@ describe('Document branding persistence (e2e)', () => {
       where: { tenant_id: tenantA.tenantId },
     });
     const baseUrl = `/api/legal-entities/${entity.id}/document-branding`;
-    const renderPages = jest.spyOn(app.get(TypstRenderer), 'renderPages');
     const preview = await request(app.getHttpServer())
       .post(`${baseUrl}/preview`)
       .set(
@@ -342,13 +341,12 @@ describe('Document branding persistence (e2e)', () => {
         sample: 'AT_STANDARD',
       })
       .expect(200);
-    expect(preview.body.pages).toEqual([
-      expect.stringMatching(/^data:image\/png;base64,/),
-    ]);
-    const laidOut = JSON.stringify(renderPages.mock.calls.at(-1)?.[0].snapshot);
-    expect(laidOut).toContain('SAMPLE — NOT AN INVOICE');
-    expect(laidOut).toContain('RE-2026-0001');
-    renderPages.mockRestore();
+    const { pageCount, text } = await readPdfText(
+      Buffer.from(preview.body.pdfBase64 as string, 'base64'),
+    );
+    expect(pageCount).toBe(1);
+    expect(text).toContain('SAMPLE');
+    expect(text).toContain('RE-2026-0001');
 
     await tenantPrisma.tenantMember.updateMany({
       where: { tenant_id: tenantA.tenantId },

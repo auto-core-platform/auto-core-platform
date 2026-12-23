@@ -4,6 +4,7 @@ import {
   inspectPdf,
   installTypst,
   logoPng,
+  rasterizeFirstPage,
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import {
@@ -27,8 +28,10 @@ describe('createDocumentBrandPreview', () => {
       TENANT,
       logo,
     );
-  const pages = (built: ReturnType<typeof preview>) =>
-    renderer.renderPages({ tenantId: TENANT, ...built.document });
+  const pixels = async (built: ReturnType<typeof preview>) =>
+    rasterizeFirstPage(
+      await renderer.render({ tenantId: TENANT, ...built.document }),
+    );
   const pdfText = async (built: ReturnType<typeof preview>) => {
     const inspected = await inspectPdf(
       await renderer.render({ tenantId: TENANT, ...built.document }),
@@ -92,13 +95,13 @@ describe('createDocumentBrandPreview', () => {
   it('gives pixel-identical pages for identical input and different pages for another theme', async () => {
     const theme = { headerBand: 'primary', headerText: 'AutoCore Demo' };
 
-    const [first] = await pages(preview(theme, 'AT_STANDARD', logoPng));
-    const [second] = await pages(preview(theme, 'AT_STANDARD', logoPng));
-    const [other] = await pages(
+    const first = await pixels(preview(theme, 'AT_STANDARD', logoPng));
+    const second = await pixels(preview(theme, 'AT_STANDARD', logoPng));
+    const other = await pixels(
       preview({ ...theme, primaryColor: '#7F1D1D' }, 'AT_STANDARD', logoPng),
     );
 
-    expect(first?.equals(second ?? Buffer.alloc(0))).toBe(true);
-    expect(first?.equals(other ?? Buffer.alloc(0))).toBe(false);
+    expect(first.equals(second)).toBe(true);
+    expect(first.equals(other)).toBe(false);
   });
 });

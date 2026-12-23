@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { previewPage } from './utils/preview-page';
+import { framedPdf } from './utils/preview-frame';
+import { previewPdf } from './utils/preview-pdf';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
@@ -996,13 +997,13 @@ test.describe('Legal entities seller settings', () => {
           route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ pages: [previewPage(['Invoice', 'SAMPLE - NOT AN INVOICE'])], warnings: [], themeHash: 'a'.repeat(64) }),
+            body: JSON.stringify({ pdfBase64: previewPdf([['Invoice', 'SAMPLE - NOT AN INVOICE']]).toString('base64'), warnings: [], themeHash: 'a'.repeat(64) }),
           }),
         );
         await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
         await page.getByRole('button', { name: DE_SETTINGS.documentBranding.actions.previewSample }).click();
         const preview = page.getByTestId('document-branding-preview');
-        await expect(preview.getByRole('img')).toBeVisible();
+        expect(await framedPdf(preview)).toContain('SAMPLE - NOT AN INVOICE');
         await preview.scrollIntoViewIfNeeded();
         await testInfo.attach(`document-branding-sample-preview-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
         expect(problems).toEqual([]);

@@ -7,19 +7,12 @@ import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js
 import { resolveInvoiceOwnershipFromSource } from './invoice-ownership.resolver.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
-import { toPreviewPages } from '../pdf-typst/typst-preview.js';
 import { loadBrandLogoBytes } from './invoice-pdf-branding.helpers.js';
 import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import { resolveInvoiceSnapshot } from './invoice-snapshot.resolver.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
-
-export interface InvoicePreview {
-  /** Page images as `data:` URLs, rendered by the same template as the PDF. */
-  pages: string[];
-  draft: boolean;
-}
 
 /**
  * The customer document before and after issuing, rendered by the PDF template. A draft is built from its current
@@ -36,7 +29,7 @@ export class InvoicePreviewService {
     private readonly brandingStorage: DocumentBrandingAssetStorage,
   ) {}
 
-  async getPreview(invoiceId: string): Promise<InvoicePreview> {
+  async getPreview(invoiceId: string): Promise<Buffer> {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.client.invoice.findFirst({
@@ -73,17 +66,15 @@ export class InvoicePreviewService {
     tenantId: string,
     snapshot: InvoiceSnapshot,
     draft: boolean,
-  ): Promise<InvoicePreview> {
+  ): Promise<Buffer> {
     const logoPng = await loadBrandLogoBytes(
       this.brandingStorage,
       snapshot.branding?.logo,
     );
-    const pages = await this.renderer.renderPages(snapshot, {
-      tenantId,
+    return this.renderer.render(tenantId, snapshot, {
       logoPng,
       watermark: draft ? watermarkLabel(snapshot) : undefined,
     });
-    return { pages: toPreviewPages(pages), draft };
   }
 
   private async buildDraftSnapshot(

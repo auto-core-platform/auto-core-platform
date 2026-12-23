@@ -7,7 +7,6 @@ import {
   logoPng,
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
-import { buildWorkshopEstimateDocument } from './workshop-estimate-pdf.document.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import {
   buildEstimateSnapshot,
@@ -74,7 +73,10 @@ describe('WorkshopEstimatePdfRenderer', () => {
   it('prints the frozen version with parties, gross lines, totals, tax table and legal text', async () => {
     const snapshot = buildEstimateSnapshot();
     const { pages } = await render();
-    const text = pages.map((page) => page.text).join(' ').replace(/\s/g, ' ');
+    const text = pages
+      .map((page) => page.text)
+      .join(' ')
+      .replace(/\s/g, ' ');
 
     for (const expected of [
       'Kostenvoranschlag',
@@ -99,7 +101,10 @@ describe('WorkshopEstimatePdfRenderer', () => {
 
   it('uses the net columns for business customers and English wording with the German notice', async () => {
     const { pages } = await render({ customer: COMPANY, documentLocale: 'en' });
-    const text = pages.map((page) => page.text).join(' ').replace(/\s/g, ' ');
+    const text = pages
+      .map((page) => page.text)
+      .join(' ')
+      .replace(/\s/g, ' ');
 
     expect(text).toContain('Flotte Test GmbH');
     expect(text).toContain('90,00 €');
@@ -141,21 +146,18 @@ describe('WorkshopEstimatePdfRenderer', () => {
     ['de', 'ENTWURF'],
     ['en', 'DRAFT'],
   ] as const)(
-    'returns %s draft pages with the %s watermark',
+    'returns a %s draft PDF with the %s watermark',
     async (documentLocale, mark) => {
       const input = {
         tenantId: TENANT,
         snapshot: buildEstimateSnapshot({ documentLocale }),
       };
 
-      const pages = await renderer.renderDraftPages(input);
+      const { pages } = await inspectPdf(await renderer.renderDraft(input));
+      const issued = await inspectPdf(await renderer.render(input));
 
-      expect(pages[0]).toMatch(/^data:image\/png;base64,/);
-      expect(
-        buildWorkshopEstimateDocument({ ...input, draft: true }).snapshot
-          .watermark,
-      ).toBe(mark);
-      expect(buildWorkshopEstimateDocument(input).snapshot.watermark).toBeNull();
+      expect(pages[0]?.text).toContain(mark);
+      expect(issued.pages[0]?.text).not.toContain(mark);
     },
   );
 });

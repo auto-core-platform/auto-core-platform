@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchInvoicePreview } from '@/api/invoices'
-import { PdfPreviewPages } from '@/components/pdf/PdfPreviewPages'
+import { PdfDocumentPreview } from '@/components/pdf/PdfDocumentPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -32,9 +32,10 @@ function PreviewBody({ invoiceId }: { invoiceId: string }) {
     )
   }
   return (
-    <PdfPreviewPages
-      pages={query.data.pages}
+    <PdfDocumentPreview
+      pdf={query.data}
       title={t('invoices.detail.previewTitle')}
+      fileName={`${t('invoices.detail.previewTitle')}.pdf`}
       testId='invoice-preview-frame'
     />
   )

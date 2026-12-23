@@ -1,6 +1,6 @@
 /**
  * Warm p95 of the branding preview document against the 150 ms target of ADR-0055,
- * for both outputs: the preview pages (PNG) and the issued format (PDF/A-3b).
+ * measured on the PDF/A-3b the preview returns.
  * Run after `npm run build` and `node scripts/install-typst.mjs`:
  *
  *   node scripts/typst-preview-benchmark.mjs [runs]
@@ -20,7 +20,7 @@ const logoPng = readFileSync(
 );
 const renderer = new TypstRenderer();
 
-async function measure(sample, format) {
+async function measure(sample) {
   const { document } = createDocumentBrandPreview(
     { ...DEFAULT_DOCUMENT_BRAND_THEME, headerBand: 'primary' },
     sample,
@@ -28,8 +28,7 @@ async function measure(sample, format) {
     logoPng,
   );
   const job = { tenantId: 'benchmark', ...document };
-  const render = () =>
-    format === 'png' ? renderer.renderPages(job) : renderer.render(job);
+  const render = () => renderer.render(job);
   await render();
   const durations = [];
   for (let run = 0; run < runs; run += 1) {
@@ -41,10 +40,10 @@ async function measure(sample, format) {
   const at = (share) =>
     durations[Math.ceil(share * durations.length) - 1].toFixed(0);
   console.log(
-    `${sample} ${format}: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms (${runs} warm runs, target 150 ms)`,
+    `${sample}: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms (${runs} warm runs, target 150 ms)`,
   );
 }
 
 for (const sample of ['AT_STANDARD', 'DE_STANDARD']) {
-  for (const format of ['pdf', 'png']) await measure(sample, format);
+  await measure(sample);
 }

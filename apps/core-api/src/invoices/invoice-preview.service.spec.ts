@@ -144,9 +144,9 @@ function snapshotFor(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en') {
 function fakeRenderer() {
   const inputs: TypstRenderInput[] = [];
   const typst = {
-    renderPages: (input: TypstRenderInput) => {
+    render: (input: TypstRenderInput) => {
       inputs.push(input);
-      return Promise.resolve([Buffer.from('page')]);
+      return Promise.resolve(Buffer.from('pdf'));
     },
   };
   return {
@@ -213,12 +213,7 @@ describe('InvoicePreviewService', () => {
     );
     const preview = await service.getPreview('inv-1');
 
-    expect(preview).toEqual({
-      pages: [
-        `data:image/png;base64,${Buffer.from('page').toString('base64')}`,
-      ],
-      draft: true,
-    });
+    expect(preview).toEqual(Buffer.from('pdf'));
     expect(watermark()).toBe('ENTWURF');
     expect(rendered()).toContain(REMARK);
     expect(rendered()).not.toContain(MARKER);
@@ -345,9 +340,8 @@ describe('InvoicePreviewService', () => {
       noLogoStorage,
     );
 
-    const preview = await service.getPreview('inv-1');
+    await service.getPreview('inv-1');
 
-    expect(preview.draft).toBe(true);
     expect(typst.rendered()).toContain('Brake labor');
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !/\.(find|count)/.test(call))).toEqual([]);
@@ -367,8 +361,7 @@ describe('InvoicePreviewService', () => {
     const { service, prisma, rendered, watermark } = setup(
       invoiceRow(InvoiceStatus.ISSUED, null),
     );
-    const preview = await service.getPreview('inv-1');
-    expect(preview.draft).toBe(false);
+    await service.getPreview('inv-1');
     expect(rendered()).toContain('RE-2026-0001');
     expect(watermark()).toBeNull();
     expect(prisma.$transaction).not.toHaveBeenCalled();

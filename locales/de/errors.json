@@ -788,6 +788,7 @@
     "PART_REQUEST_DESCRIPTION_TOO_LONG": "Beschreibung ist zu lang.",
     "PART_REQUEST_QTY_TOO_LARGE": "Menge zu groß (max. {{max}}).",
     "PART_REQUEST_VALIDATION_FAILED": "Einige Felder sind ungültig.",
+    "PDF_RENDER_BUSY": "Die PDF-Erzeugung ist ausgelastet. Bitte erneut versuchen.",
     "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
     "PICKERL_CONSENT_BLOCKED": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
     "PICKERL_CONTACT_IN_FUTURE": "Der Kontaktzeitpunkt darf nicht in der Zukunft liegen.",

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { loadTypstToolchain, type TypstToolchain } from './typst-assets.js';
 import { compileWithTypst, TYPST_TIMEOUT_MS } from './typst-compile.js';
 import { TypstRenderError } from './typst-render.error.js';
+import { withTypstSlot } from './typst-slot.js';
 import {
   validateTypstSnapshot,
   type TypstSnapshot,
@@ -23,6 +24,8 @@ export type TypstRendererOptions = {
   /** Directory holding `typst` and `typst-sandbox`; defaults to the local install. */
   home?: string;
   timeoutMs?: number;
+  /** How long a render waits for the instance's compile slot before it answers 503. */
+  slotWaitMs?: number;
   workDirectory?: string;
 };
 
@@ -32,7 +35,6 @@ async function stageJob(
   toolchain: TypstToolchain,
   snapshot: TypstSnapshot,
   input: TypstRenderInput,
-  format: 'pdf' | 'png',
 ) {
   const root = join(directory, 'root');
   const packages = join(directory, 'packages');
@@ -56,8 +58,7 @@ async function stageJob(
   return {
     root,
     packages,
-    output: join(directory, format === 'pdf' ? 'output.pdf' : 'page-{0p}.png'),
-    format,
+    output: join(directory, 'output.pdf'),
     creationTimestamp: Date.parse(`${snapshot.issued_on}T00:00:00Z`) / 1000,
   };
 }
@@ -69,24 +70,6 @@ export class TypstRenderer {
   constructor(private readonly options: TypstRendererOptions = {}) {}
 
   async render(input: TypstRenderInput): Promise<Buffer> {
-    return this.compile(input, 'pdf', (_directory, output) => readFile(output));
-  }
-
-  /** The pages of the same document as PNG images, for on-screen previews. */
-  async renderPages(input: TypstRenderInput): Promise<Buffer[]> {
-    return this.compile(input, 'png', async (directory) => {
-      const pages = (await readdir(directory))
-        .filter((name) => /^page-\d+\.png$/.test(name))
-        .sort();
-      return Promise.all(pages.map((name) => readFile(join(directory, name))));
-    });
-  }
-
-  private async compile<T>(
-    input: TypstRenderInput,
-    format: 'pdf' | 'png',
-    collect: (directory: string, output: string) => Promise<T>,
-  ): Promise<T> {
     this.toolchain ??= loadTypstToolchain(
       this.options.home ?? process.env.TYPST_HOME,
     );
@@ -95,11 +78,22 @@ export class TypstRenderer {
       throw error;
     });
     const snapshot = validateTypstSnapshot(input, toolchain.glyphRanges);
+    return withTypstSlot(
+      () => this.compile(toolchain, snapshot, input),
+      this.options.slotWaitMs,
+    );
+  }
+
+  private async compile(
+    toolchain: TypstToolchain,
+    snapshot: TypstSnapshot,
+    input: TypstRenderInput,
+  ): Promise<Buffer> {
     const directory = await mkdtemp(
       join(this.options.workDirectory ?? tmpdir(), 'acp-typst-'),
     );
     try {
-      const job = await stageJob(directory, toolchain, snapshot, input, format);
+      const job = await stageJob(directory, toolchain, snapshot, input);
       const result = await compileWithTypst(
         toolchain,
         job,
@@ -111,7 +105,7 @@ export class TypstRenderer {
       if (result.exitCode !== 0) {
         throw new TypstRenderError('COMPILE_FAILED', 'compiler rejected input');
       }
-      return await collect(directory, job.output);
+      return await readFile(job.output);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

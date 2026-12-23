@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   HttpStatus,
@@ -39,7 +40,7 @@ import {
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
   WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
-import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
+import { toInlinePdf } from '../common/pdf/index.js';
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
@@ -368,11 +369,13 @@ export class WorkshopEstimateController {
     await servePdfDownload(this.estimates, versionId, res);
   }
 
-  /** Watermarked HTML preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
+  /** Watermarked PDF preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
   @Get('estimates/:versionId/preview')
   @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
-  @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
-  getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
-    return this.estimates.getDraftPreview(versionId);
+  @Header('Cache-Control', 'no-store')
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return toInlinePdf(await this.estimates.getDraftPreview(versionId));
   }
 }

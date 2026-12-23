@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createCanvas } from '@napi-rs/canvas';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { TypstBlock, TypstSnapshot } from './typst-document.types.js';
 
@@ -153,6 +154,35 @@ export async function inspectPdf(pdf: Buffer) {
       });
     }
     return { pages, fonts };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** The first page as raw RGBA pixels at a fixed 110 DPI, always by the same rasterizer. */
+export async function rasterizeFirstPage(pdf: Buffer): Promise<Buffer> {
+  const task = getDocument({
+    data: Uint8Array.from(pdf),
+    useSystemFonts: false,
+    verbosity: 0,
+  });
+  const document = await task.promise;
+  try {
+    const page = await document.getPage(1);
+    const viewport = page.getViewport({ scale: 110 / 72 });
+    const canvas = createCanvas(
+      Math.ceil(viewport.width),
+      Math.ceil(viewport.height),
+    );
+    const context = canvas.getContext('2d');
+    await page.render({
+      canvas: null,
+      canvasContext: context as unknown as CanvasRenderingContext2D,
+      viewport,
+    }).promise;
+    return Buffer.from(
+      context.getImageData(0, 0, canvas.width, canvas.height).data,
+    );
   } finally {
     await task.destroy();
   }

@@ -1,5 +1,6 @@
-import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { asBinary } from './support/binary-response.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import {
   countDbStatements,
   runWithFailingAuditLogInserts,
@@ -1007,17 +1008,15 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       expect(dayOf(invoice.due_date) > today).toBe(true);
       expect(dayOf(new Date(snapshot.due_date))).toBe(dayOf(invoice.due_date));
 
-      const renderPages = jest.spyOn(app.get(TypstRenderer), 'renderPages');
-      const preview = await request(app.getHttpServer())
-        .get(`/api/invoices/${id}/preview`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
+      const preview = await asBinary(
+        request(app.getHttpServer())
+          .get(`/api/invoices/${id}/preview`)
+          .set('Authorization', `Bearer ${authToken}`),
+      ).expect(200);
+      expect(preview.headers['content-type']).toBe('application/pdf');
       const [year, month, day] = today.split('-');
-      expect(preview.body.pages[0]).toMatch(/^data:image\/png;base64,/);
-      expect(
-        JSON.stringify(renderPages.mock.calls.at(-1)?.[0].snapshot),
-      ).toContain(`${day}.${month}.${year}`);
-      renderPages.mockRestore();
+      const { text } = await readPdfText(preview.body as Buffer);
+      expect(text).toContain(`${day}.${month}.${year}`);
       return invoice;
     }
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchWorkshopEstimatePreview, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
-import { PdfPreviewPages } from '@/components/pdf/PdfPreviewPages'
+import { PdfDocumentPreview } from '@/components/pdf/PdfDocumentPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -33,9 +33,10 @@ function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
     )
   }
   return (
-    <PdfPreviewPages
-      pages={query.data.pages}
+    <PdfDocumentPreview
+      pdf={query.data}
       title={t('estimateCard.previewFrameTitle', { version: version.version })}
+      fileName={`${t('estimateCard.previewTitle', { version: version.version })}.pdf`}
       testId='estimate-preview-frame'
     />
   )

@@ -200,10 +200,10 @@ export class DocumentBrandProfileResponseDto {
 
 export class DocumentBrandPreviewResponseDto {
   @ApiProperty({
-    type: [String],
-    description: 'Rendered sample pages as PNG data URLs.',
+    type: String,
+    description: 'The synthetic sample document as a base64 encoded PDF.',
   })
-  pages!: string[];
+  pdfBase64!: string;
 
   @ApiProperty({ type: [String] })
   warnings!: string[];

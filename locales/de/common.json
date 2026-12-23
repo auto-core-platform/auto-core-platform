@@ -779,6 +779,6 @@
     "integer": "Bitte eine ganze Zahl eingeben."
   },
   "pdfPreview": {
-    "pageAlt": "{{title}} – Seite {{page}} von {{total}}"
+    "openInNewTab": "In neuem Tab öffnen"
   }
 }

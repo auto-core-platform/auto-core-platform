@@ -185,18 +185,6 @@ describe('TypstRenderer', () => {
     await task.destroy();
   });
 
-  it('renders the preview pages from the same template as PNG images', async () => {
-    const pages = await renderer.renderPages({
-      tenantId: 'tenant-a',
-      snapshot: buildSnapshot({ watermark: 'ENTWURF' }),
-      logoPng,
-    });
-
-    expect(pages).toHaveLength(1);
-    expect(pages[0]?.subarray(1, 4).toString()).toBe('PNG');
-    await expect(readdir(workDirectory)).resolves.toEqual([]);
-  });
-
   it('fails closed when no toolchain is installed', async () => {
     const missing = new TypstRenderer({ home: workDirectory, workDirectory });
 
