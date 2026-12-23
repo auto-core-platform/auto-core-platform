@@ -216,6 +216,36 @@ describe('purchase invoice due filter (AUT-1531)', () => {
     expect(() => assertValidPurchaseInvoiceDue('skonto')).not.toThrow();
   });
 
+  it('WHEN due=pay_week with a search THEN both the union and the search stay applied (AUT-2768)', () => {
+    const where = buildPurchaseInvoiceListWhere(
+      't1',
+      { due: 'pay_week', search: 'ER' },
+      now,
+    );
+    expect(where).toMatchObject({
+      tenant_id: 't1',
+      status: 'POSTED',
+      AND: [
+        {
+          OR: [
+            { due_date: { lt: new Date('2026-12-22T00:00:00.000Z') } },
+            {
+              skonto_deadline: {
+                gte: new Date('2026-12-14T00:00:00.000Z'),
+                lt: new Date('2026-12-22T00:00:00.000Z'),
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(where.OR).toEqual(
+      expect.arrayContaining([
+        { vendor_invoice_number: { contains: 'ER', mode: 'insensitive' } },
+      ]),
+    );
+  });
+
   it('WHEN the due value is unknown THEN it is rejected', () => {
     expect(() => assertValidPurchaseInvoiceDue('later')).toThrow(
       BadRequestException,

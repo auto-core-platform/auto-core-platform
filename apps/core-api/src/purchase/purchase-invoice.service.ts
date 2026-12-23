@@ -19,6 +19,7 @@ import {
   summarizePurchaseInvoices,
   type PurchaseInvoiceDueFilter,
 } from './purchase-invoice-due.js';
+import { fetchPurchaseInvoiceOffsetRows } from './purchase-invoice-offset-rows.js';
 import {
   PURCHASE_INVOICE_CANCEL_ERROR_CODES,
   PurchaseInvoiceLifecycleService,
@@ -27,7 +28,6 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
-  PURCHASE_INVOICE_LIST_LINES,
   toListRowWithPaymentSummary,
   withPaymentSummary,
 } from './purchase-invoice-payment.helpers.js';
@@ -773,20 +773,16 @@ export class PurchaseInvoiceService {
       due,
     });
 
-    const [data, total] = await Promise.all([
-      this.prisma.purchaseInvoice.findMany({
-        where,
-        include: {
-          vendor: true,
-          payments: { where: { cancelled_at: null } },
-          lines: PURCHASE_INVOICE_LIST_LINES,
-        },
-        orderBy,
-        skip,
-        take: pageSize,
-      }),
-      this.prisma.purchaseInvoice.count({ where }),
-    ]);
+    const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
+      tenantId,
+      where,
+      orderBy,
+      due,
+      sortBy,
+      order,
+      skip,
+      take: pageSize,
+    });
 
     const pageCount = Math.ceil(total / pageSize);
 
