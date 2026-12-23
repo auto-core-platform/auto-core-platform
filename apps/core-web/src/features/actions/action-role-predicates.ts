@@ -73,6 +73,11 @@ export function canUpdateCustomer(access: Access | null | undefined): boolean {
   return can(access, 'customer.update')
 }
 
+/** Mirrors backend `CustomerMergeController`: a merge removes one record, so it needs `customer.delete`. */
+export function canMergeCustomers(access: Access | null | undefined): boolean {
+  return can(access, 'customer.delete')
+}
+
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
 export function canCreateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.create')
@@ -94,6 +99,13 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360). */
+export function isSalesOrderCancellable(
+  order: Pick<SalesOrder, 'status' | 'invoice'>,
+): boolean {
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+}
+
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
 export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.update')
@@ -101,7 +113,7 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
@@ -427,6 +439,11 @@ export function canCreateVendor(access: Access | null | undefined): boolean {
 /** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
 export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
+}
+
+/** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */
+export function canManageVendorBank(access: Parameters<typeof canUpdateVendor>[0]) {
+  return can(access, 'vendor.bank.manage')
 }
 
 /** Mirrors backend `vendor.delete`. */

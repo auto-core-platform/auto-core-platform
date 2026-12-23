@@ -1,7 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
 import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
 
 export type AccountingExportSite = {
@@ -62,7 +65,7 @@ export async function listAccountingExportSites(
               site_id: { in: entitySiteIds },
               type: TransactionType.ADJUSTMENT,
               cost_basis: { not: null },
-              createdAt: dateFilter,
+              createdAt: buildExportInstantFilter(dateFrom, dateTo),
             },
             select: { site_id: true },
             distinct: ['site_id'],

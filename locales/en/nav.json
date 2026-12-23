@@ -18,6 +18,8 @@
     "removeAria": "Remove saved view {{name}}"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} open part line",
+    "partsDemandOpenLines_other": "{{count}} open part lines",
     "mainNavigation": "Main navigation",
     "navigatedTo": "Navigated to {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} open step",
@@ -63,6 +65,7 @@
     "iosDismiss": "Got it"
   },
   "modules": {
+    "partsDemand": "Parts demand",
     "dashboard": "Dashboard",
     "platformTenants": "Tenants",
     "agentSupervision": "Agent Supervision",
@@ -109,6 +112,7 @@
     "margin": "Open gross margin report"
   },
   "navKeywords": {
+    "partsDemand": "missing parts shortage",
     "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",

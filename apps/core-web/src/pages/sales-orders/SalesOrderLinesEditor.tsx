@@ -3,7 +3,6 @@ import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
@@ -12,12 +11,12 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
-import { SalesOrderRetrySaveButton } from './SalesOrderRetrySaveButton'
+import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
-/** Order lines stay editable until an invoice exists for the order. */
+/** Order lines stay editable until the order is cancelled or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  return order.status !== 'INVOICED' && !order.invoice
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
 }
 
 /** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */
@@ -63,10 +62,7 @@ export function SalesOrderLinesEditor({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-end gap-2">
-        <DocumentSaveIndicator status={saveStatus} />
-        {saveStatus === 'error' && !conflict && <SalesOrderRetrySaveButton onRetry={() => void flush()} />}
-      </div>
+      <SalesOrderSaveState status={saveStatus} canRetry={!conflict} onRetry={() => void flush()} />
       {leaveDialog}
       {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
       <SalesOrderLinesCard

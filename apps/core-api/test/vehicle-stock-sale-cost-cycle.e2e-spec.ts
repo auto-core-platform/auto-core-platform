@@ -108,17 +108,17 @@ describe('Vehicle sale cost basis per acquisition (e2e)', () => {
     const saleId = await createSale(vehicleId);
 
     expect(await detailCostBasis(vehicleId)).toBe(12400);
-    // Margin VAT of 15000 - 12400 at 20 %, gross method.
-    expect(await preview(saleId)).toEqual({ basis: 12400, vat: 433.33 });
+    // Margin VAT of 15000 - 10000 purchase price at 20 %: the costs do not lower it (AUT-3568).
+    expect(await preview(saleId)).toEqual({ basis: 12400, vat: 833.33 });
 
     const sold = await finalize(saleId);
 
-    expect(sold).toMatchObject({ basis: 12400, invoiceVat: 433.33 });
-    expect(await preview(saleId)).toEqual({ basis: 12400, vat: 433.33 });
+    expect(sold).toMatchObject({ basis: 12400, invoiceVat: 833.33 });
+    expect(await preview(saleId)).toEqual({ basis: 12400, vat: 833.33 });
     const row = await reportRow(saleId);
     expect(Number(row.cost_basis_snapshot)).toBe(12400);
-    // Net proceeds 15000 - 433.33, less the cost basis.
-    expect(Number(row.gross_margin_eur)).toBe(2166.67);
+    // Net proceeds 15000 - 833.33, less the cost basis.
+    expect(Number(row.gross_margin_eur)).toBe(1766.67);
   });
 
   it('leaves out the cost of an earlier acquisition of the same car', async () => {

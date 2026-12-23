@@ -142,6 +142,18 @@ export class MarginSchemeSerializerParamsDto {
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
   vatAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 9,
+    description:
+      'Ledger account for the trade-in line of a margin-scheme sale (1 to 9 digits). Required to export such a sale.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  tradeInAccount?: string | null;
 }
 
 export class DatevPurchaseTaxKeysDto {

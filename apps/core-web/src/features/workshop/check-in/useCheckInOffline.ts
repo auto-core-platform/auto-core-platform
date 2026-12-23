@@ -4,11 +4,12 @@ import { useOnBackOnline } from '@/hooks/useOnlineStatus'
 import type { CheckInSendTurn } from './check-in-send'
 import type { WorkshopCheckIn, WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInDraftSnapshot } from './check-in-draft'
-import { snapshotsEqual } from './check-in-draft'
+import { draftFromCheckIn, snapshotsEqual, withoutMedia } from './check-in-draft'
 import {
   flushPhotoQueueRetries,
   processCheckInPhotoQueue,
 } from './check-in-offline-photo-queue'
+import { downscaleCheckInPhoto } from './check-in-photo-downscale'
 import {
   evaluateCheckInOfflineQuota,
   isQuotaExceededError,
@@ -22,6 +23,7 @@ import {
 import {
   clearQueuedPhotosForScope,
   deleteCheckInOfflineDraft,
+  deleteQueuedPhoto,
   isCheckInOfflineDraftExpired,
   listAllQueuedPhotos,
   listQueuedPhotosForScope,
@@ -59,11 +61,21 @@ type Options = {
   onPhotoUploaded: (media: WorkshopCheckInMedia) => void
   onUploadConflict?: () => void
   sendTurn?: CheckInSendTurn
+  onPhotoRejected?: () => void
 }
 
 /** An unsent draft keeps the revision it was typed on, not the latest one seen. */
 function draftBaseRevision(options: { baseRevision?: number } | undefined, latest: number): number {
   return options?.baseRevision ?? latest
+}
+
+/**
+ * The server already holds the stored draft: our own save arrived, but the page was reloaded before the answer did.
+ * Photos still in the queue are not part of what was sent.
+ */
+async function serverHoldsDraft(scope: CheckInOfflineScope, checkIn: WorkshopCheckIn, draft: CheckInDraftSnapshot) {
+  const queued = (await listQueuedPhotosForScope(scope)).map((photo) => photo.clientUploadId)
+  return snapshotsEqual(draftFromCheckIn(checkIn), withoutMedia(draft, queued))
 }
 
 export function useCheckInOffline({
@@ -79,6 +91,7 @@ export function useCheckInOffline({
   onPhotoUploaded,
   onUploadConflict,
   sendTurn,
+  onPhotoRejected,
 }: Options) {
   const sessionQuery = useAuthSession()
   const [localSaveStatus, setLocalSaveStatus] =
@@ -221,8 +234,12 @@ export function useCheckInOffline({
         setQueuePaused(true)
         onUploadConflictRef.current?.()
       },
+      onRejected: () => {
+        void refreshQueuedPhotos()
+        onPhotoRejected?.()
+      },
     }
-  }, [refreshQueuedPhotos, scope, sendTurn])
+  }, [onPhotoRejected, refreshQueuedPhotos, scope, sendTurn])
 
   useEffect(() => {
     if (!scope) {
@@ -265,6 +282,11 @@ export function useCheckInOffline({
         return
       }
       setDraftExpiryWarning(isCheckInOfflineDraftExpired(stored))
+      if (await serverHoldsDraft(scope, checkIn, stored.draft)) {
+        onApplyLocalDraftRef.current(stored.draft, checkIn.revision)
+        setLocalSaveStatus('savedLocally')
+        return
+      }
       if (checkIn.revision > stored.serverBaseRevision) {
         onHydrateConflictRef.current?.({
           draft: stored.draft,
@@ -339,11 +361,20 @@ export function useCheckInOffline({
     [scope],
   )
 
+  const removePhotos = useCallback(
+    async (clientUploadIds: string[]) => {
+      await Promise.all(clientUploadIds.map(deleteQueuedPhoto))
+      await refreshQueuedPhotos()
+    },
+    [refreshQueuedPhotos],
+  )
+
   const enqueuePhoto = useCallback(
-    async (file: File, clientUploadId: string) => {
+    async (original: File, clientUploadId: string) => {
       if (!scope || readOnly) {
         throw new Error('offline_scope_missing')
       }
+      const file = await downscaleCheckInPhoto(original)
 
       const scopePhotos = await listQueuedPhotosForScope(scope)
       const allPhotos = await listAllQueuedPhotos()
@@ -475,6 +506,7 @@ export function useCheckInOffline({
     markDraftSynced,
     enqueuePhoto,
     pendingPhotoIds,
+    removePhotos,
     queuedPhotos,
     retryFailedUploads,
     discardLocalDraft,

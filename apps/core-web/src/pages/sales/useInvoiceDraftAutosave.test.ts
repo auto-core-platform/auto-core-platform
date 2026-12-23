@@ -369,3 +369,25 @@ describe('useInvoiceDraftAutosave', () => {
     })
   })
 })
+
+describe('useInvoiceDraftAutosave with an invalid date (AUT-3256)', () => {
+  it('saves nothing and reports the draft as not saved', async () => {
+    vi.useFakeTimers()
+    const mutateAsync = vi.fn()
+    const { result } = renderAutosave({
+      mutateAsync,
+      buildPayload: () => ({ customerId: 'cust-1', items: [] }) as unknown as CreateInvoicePayload,
+    })
+    act(() => {
+      result.current.invalidDates.report.dueDate(true)
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 2)
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(result.current.saveStatus).toBe('invalid')
+    vi.useRealTimers()
+  })
+})
