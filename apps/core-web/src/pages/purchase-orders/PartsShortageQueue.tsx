@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePartsShortages } from '@/api/parts-requisitions'
 import { useVendors } from '@/api/vendors'
@@ -6,6 +6,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import type { AlreadyOrderedLine } from './already-ordered'
+import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
 import { groupShortagesByMake, shortageGroupKey } from './shortage-groups'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { ShortageTransferDialog } from './ShortageTransferDialog'
@@ -23,12 +25,14 @@ export default function PartsShortageQueue() {
   const groups = groupShortagesByMake(shortages.data ?? [])
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
   useShortageReservePalette(shortages.data ?? [], startTransfer)
+  const [alreadyOrdered, setAlreadyOrdered] = useState<AlreadyOrderedLine[]>([])
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('shortages.title')}
       />
+      <AlreadyOrderedNotice lines={alreadyOrdered} />
       {shortages.isLoading ? (
         <div role="status" aria-busy="true" className="space-y-3">
           <span className="sr-only">{t('shared.loading')}</span>
@@ -51,6 +55,7 @@ export default function PartsShortageQueue() {
                 vendors={vendors.data?.data ?? []}
                 vendorsLoaded={vendors.isSuccess}
                 onTransfer={startTransfer}
+                onAlreadyOrdered={setAlreadyOrdered}
               />
             ))}
         </>

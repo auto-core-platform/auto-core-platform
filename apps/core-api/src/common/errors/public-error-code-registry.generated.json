@@ -4104,6 +4104,14 @@
       "public": true,
       "params": []
     },
+    "SHORTAGE_ALREADY_ORDERED": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "workshopOrderNumber",
+        "orderNumber"
+      ]
+    },
     "SIGNATURE_CLIENT_REQUIRED": {
       "public": true,
       "params": []

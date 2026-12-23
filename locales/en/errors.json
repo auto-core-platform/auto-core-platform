@@ -979,6 +979,7 @@
     "SETTLEMENT_AMOUNT_MISMATCH": "Settlement amount mismatch.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Nothing is outstanding on this invoice.",
     "SETTLEMENT_NOT_IN_SLICE": "Settlement not in slice.",
+    "SHORTAGE_ALREADY_ORDERED": "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
     "SIGNATURE_CLIENT_REQUIRED": "Choose the tablet the customer signs on.",
     "SIGNATURE_CUSTOMER_ERASED": "The customer is erased. No new signature possible.",
     "SIGNATURE_LINK_EMAIL_INCOMPLETE": "The signing-link email cannot be written for this request.",
