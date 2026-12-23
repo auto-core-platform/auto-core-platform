@@ -115,4 +115,3 @@ test.describe('Gewährleistung sale links (AUT-1778)', () => {
     })
   })
 })
-// burn-in proof

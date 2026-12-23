@@ -491,4 +491,3 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     ])
   })
 })
-// burn-in proof

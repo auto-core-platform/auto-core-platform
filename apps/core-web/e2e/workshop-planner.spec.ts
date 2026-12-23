@@ -3027,4 +3027,3 @@ test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
     }
   })
 })
-// burn-in proof

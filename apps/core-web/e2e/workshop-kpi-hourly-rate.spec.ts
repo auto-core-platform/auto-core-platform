@@ -51,4 +51,3 @@ for (const width of [1280, 375]) {
     })
   })
 }
-// burn-in proof

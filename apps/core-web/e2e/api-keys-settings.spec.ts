@@ -756,4 +756,3 @@ test.describe("Blueprint: API keys settings", () => {
     await testInfo.attach("api-key-requests-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
-// burn-in proof

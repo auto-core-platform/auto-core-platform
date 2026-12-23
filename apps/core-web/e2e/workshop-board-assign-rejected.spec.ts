@@ -92,4 +92,3 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     await testInfo.attach('aut-1871-mechanic-inactive-toast-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
-// burn-in proof
