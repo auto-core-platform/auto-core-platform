@@ -183,38 +183,56 @@ describe('workshop-intake.helpers', () => {
 
   describe('buildWorkshopOrderOrderBy', () => {
     it('defaults to createdAt desc', () => {
-      expect(buildWorkshopOrderOrderBy()).toEqual({ createdAt: 'desc' });
+      expect(buildWorkshopOrderOrderBy()).toEqual([
+        { createdAt: 'desc' },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports status sort', () => {
-      expect(buildWorkshopOrderOrderBy('status', 'asc')).toEqual({
-        status: 'asc',
-      });
+      expect(buildWorkshopOrderOrderBy('status', 'asc')).toEqual([
+        {
+          status: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports orderNo and order_number sort', () => {
-      expect(buildWorkshopOrderOrderBy('orderNo', 'asc')).toEqual({
-        order_number: 'asc',
-      });
-      expect(buildWorkshopOrderOrderBy('order_number', 'desc')).toEqual({
-        order_number: 'desc',
-      });
+      expect(buildWorkshopOrderOrderBy('orderNo', 'asc')).toEqual([
+        {
+          order_number: 'asc',
+        },
+        { id: 'asc' },
+      ]);
+      expect(buildWorkshopOrderOrderBy('order_number', 'desc')).toEqual([
+        {
+          order_number: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports id sort', () => {
-      expect(buildWorkshopOrderOrderBy('id', 'asc')).toEqual({ id: 'asc' });
+      expect(buildWorkshopOrderOrderBy('id', 'asc')).toEqual([{ id: 'asc' }]);
     });
 
     it('supports customer sort', () => {
-      expect(buildWorkshopOrderOrderBy('customer', 'desc')).toEqual({
-        customer: { last_name: 'desc' },
-      });
+      expect(buildWorkshopOrderOrderBy('customer', 'desc')).toEqual([
+        {
+          customer: { last_name: 'desc' },
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('supports vehicle sort', () => {
-      expect(buildWorkshopOrderOrderBy('vehicle', 'asc')).toEqual({
-        vehicle: { make: 'asc' },
-      });
+      expect(buildWorkshopOrderOrderBy('vehicle', 'asc')).toEqual([
+        {
+          vehicle: { make: 'asc' },
+        },
+        { id: 'asc' },
+      ]);
     });
   });
 
@@ -1133,7 +1151,9 @@ describe('workshop-intake.helpers', () => {
         candidateName: 'Max Mustermann',
         candidatePhone: '+43 664 1234567',
       });
-      expect((error as ConflictException).getResponse()).not.toHaveProperty('candidateEmailMatch');
+      expect((error as ConflictException).getResponse()).not.toHaveProperty(
+        'candidateEmailMatch',
+      );
       expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-1',
       });

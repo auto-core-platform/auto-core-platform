@@ -51,6 +51,7 @@ import {
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 
 import Decimal = Prisma.Decimal;
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 /** Skonto deadline is a calendar day: store it as UTC midnight of the sent yyyy-MM-dd. */
 function skontoSnapshot(data: {
@@ -789,7 +790,7 @@ export class PurchaseInvoiceService {
           vendor: true,
           payments: { where: { cancelled_at: null } },
         },
-        orderBy: { [sortBy]: normalizedOrder },
+        orderBy: withIdTieBreak({ [sortBy]: normalizedOrder }),
         skip,
         take: pageSize,
       }),
