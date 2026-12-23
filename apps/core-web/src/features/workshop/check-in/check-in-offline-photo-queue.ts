@@ -14,9 +14,12 @@ import {
   upsertQueuedPhoto,
   type CheckInQueuedPhotoRecord,
 } from './check-in-offline-store'
+import type { CheckInSendTurn } from './check-in-send'
 
 export type PhotoQueueUploadContext = {
   scope: CheckInOfflineScope
+  /** Uploads wait for a running draft save and the other way round. */
+  sendTurn?: CheckInSendTurn
   getExpectedRevision: () => number
   onRevisionChange: (revision: number) => void
   onRefreshRevision: () => Promise<number | undefined>
@@ -156,10 +159,48 @@ export function canScheduleAutomaticCheckInPhotoRetry(
   return attempts <= CHECK_IN_OFFLINE_UPLOAD_RETRY_DELAYS_MS.length
 }
 
+function rememberSentRevision(previous: number | null | undefined, revision: number): number | null {
+  if (previous === undefined) return revision
+  return previous === revision ? previous : null
+}
+
+/**
+ * One upload attempt. The revision is stored on the device first, so a replay after a dropped tab knows whether
+ * an earlier attempt moved it: only then does `replayedFrom` name the revision a 200 stands for.
+ */
+async function recordAndUpload(context: PhotoQueueUploadContext, item: CheckInQueuedPhotoRecord, revision: number) {
+  const earlier = item.sentRevision
+  item.sentRevision = rememberSentRevision(earlier, revision)
+  await upsertQueuedPhoto({ ...item, status: 'uploading' })
+  const uploaded = await uploadWorkshopCheckInMedia(context.scope.orderId, {
+    file: new File([item.blob], item.fileName, { type: item.mimeType }),
+    clientUploadId: item.clientUploadId,
+    expectedRevision: revision,
+    purpose: 'CHECK_IN',
+  })
+  return { ...uploaded, revision, replayedFrom: earlier === revision ? revision : null }
+}
+
+/** A photo overwrites no draft field, so a 409 is retried once from the refetched revision. */
+async function uploadFromLatest(context: PhotoQueueUploadContext, item: CheckInQueuedPhotoRecord, known: number) {
+  const revision = context.sendTurn?.revision(known) ?? known
+  try {
+    return await recordAndUpload(context, item, revision)
+  } catch (error: unknown) {
+    if (!isUploadConflict(error)) throw error
+    const fresh = await context.onRefreshRevision()
+    if (typeof fresh !== 'number' || fresh === revision) throw error
+    // A refused upload moved nothing.
+    item.sentRevision = undefined
+    return recordAndUpload(context, item, fresh)
+  }
+}
+
 export async function processCheckInPhotoQueue(
   context: PhotoQueueUploadContext,
 ): Promise<void> {
-  if (context.isPaused()) {
+  // Offline uploads would only use up the retry attempts.
+  if (context.isPaused() || navigator.onLine === false) {
     return
   }
 
@@ -188,28 +229,27 @@ export async function processCheckInPhotoQueue(
       trackInFlightUpload(scopeKey, item.clientUploadId, true)
 
       try {
-        const file = new File([item.blob], item.fileName, { type: item.mimeType })
-        const { media, httpStatus } = await uploadWorkshopCheckInMedia(
-          context.scope.orderId,
-          {
-            file,
-            clientUploadId: item.clientUploadId,
-            expectedRevision: revision,
-            purpose: 'CHECK_IN',
-          },
-        )
-        await deleteQueuedPhoto(item.clientUploadId)
-        context.onUploaded(media)
+        const send = async () => {
+          const { media, httpStatus, revision: sentFrom, replayedFrom } = await uploadFromLatest(context, item, revision)
+          revision = sentFrom
+          await deleteQueuedPhoto(item.clientUploadId)
 
-        if (httpStatus === 201) {
-          revision += 1
-          context.onRevisionChange(revision)
-        } else {
-          const refreshed = await context.onRefreshRevision()
-          if (typeof refreshed === 'number') {
-            revision = refreshed
+          if (httpStatus === 201) {
+            context.sendTurn?.noteRevision(revision)
+            context.onUploaded(media)
+            revision += 1
+            context.onRevisionChange(revision)
+          } else {
+            // A replayed upload answers 200: an earlier, unanswered attempt had already moved the revision.
+            if (replayedFrom !== null) context.sendTurn?.noteRevision(replayedFrom)
+            context.onUploaded(media)
+            const refreshed = await context.onRefreshRevision()
+            if (typeof refreshed === 'number') {
+              revision = refreshed
+            }
           }
         }
+        await (context.sendTurn ? context.sendTurn.run(send) : send())
       } catch (error: unknown) {
         if (isAuthUploadError(error)) {
           const status = readHttpStatus(error) ?? 401
