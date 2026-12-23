@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { accessForRole } from '@/access/test-access'
 import type { Access } from '@/access/access'
+import { MemoryRouter } from 'react-router-dom'
 import { todayInputValue } from '@/lib/date-utils'
 import { InvoicePaymentsCard } from './InvoicePaymentsCard'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -12,6 +13,10 @@ const recordMutate = vi.hoisted(() => vi.fn())
 const reverseMutate = vi.hoisted(() => vi.fn())
 let currentAccess: Access = accessForRole('OWNER')
 
+let bankEnabled = true
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
 vi.mock('@/api/useCreditMovements', () => ({
   usePayoutCredit: () => ({ mutate: vi.fn(), isPending: false }),
@@ -26,6 +31,7 @@ vi.mock('@/api/useTransferPayments', () => ({
 
 afterEach(() => {
   currentAccess = accessForRole('OWNER')
+  bankEnabled = true
   cleanup()
   vi.clearAllMocks()
 })
@@ -174,5 +180,38 @@ describe('customer credit actions in the payments card (AUT-2945)', () => {
     expect(within(offset).getByText(deFinance.settlement.credit.sourceOffset)).toBeInTheDocument()
     fireEvent.click(within(payout).getByTestId('reverse-transfer'))
     expect(screen.getByText(deFinance.settlement.credit.reverseTitle)).toBeInTheDocument()
+  })
+})
+
+describe('link from a payment to its bank transaction (AUT-2931)', () => {
+  const linked = (status: string): BankPaymentHistoryItem => ({
+    id: 'p1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '40.00', currency: 'EUR', bookingDate: null,
+    reference: 'A02', bankTransactionId: 't1', bankTransactionStatus: status,
+  })
+  const renderLinked = (status: string) =>
+    render(
+      <MemoryRouter>
+        <InvoicePaymentsCard settlement={withPayments([linked(status)])} invoiceId="inv-1" invoiceStatus="PAID" />
+      </MemoryRouter>,
+    )
+  const name = deFinance.settlement.payments.sourceBank
+
+  it('opens the transaction on its tab', () => {
+    renderLinked('MATCHED')
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      '/finance/bank-reconciliation?status=MATCHED&tx=t1',
+    )
+  })
+
+  it('stays plain text without bank access or with the module off', () => {
+    currentAccess = accessForRole('SALES')
+    renderLinked('MATCHED')
+    expect(screen.getByText(name)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    cleanup()
+    currentAccess = accessForRole('OWNER')
+    bankEnabled = false
+    renderLinked('MATCHED')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

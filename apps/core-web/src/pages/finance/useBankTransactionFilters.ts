@@ -6,7 +6,7 @@ import { isCalendarDateInput } from '@/lib/date-utils'
 const SEARCH_DEBOUNCE_MS = 300
 const readDate = (raw: string | null) => (raw && isCalendarDateInput(raw) ? raw : '')
 
-/** Search, booking date and account filters of the bank list, kept in the URL (`q`, `from`, `to`, `iban`). */
+/** Search, booking date and account filters of the bank list, kept in the URL (`q`, `from`, `to`, `iban`). `tx` is the deep link to one transaction. */
 export function useBankTransactionFilters() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlQuery = searchParams.get('q') ?? ''
@@ -17,6 +17,8 @@ export function useBankTransactionFilters() {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev)
+          // Changing any filter leaves the deep link to a single transaction (AUT-2931).
+          next.delete('tx')
           for (const [key, value] of Object.entries(patch)) {
             if (value) next.set(key, value)
             else next.delete(key)
@@ -38,9 +40,10 @@ export function useBankTransactionFilters() {
   const dateFrom = readDate(searchParams.get('from'))
   const dateTo = readDate(searchParams.get('to'))
   const iban = searchParams.get('iban') ?? ''
+  const tx = searchParams.get('tx') ?? ''
   const filters = useMemo<BankTransactionFilters>(
-    () => ({ q: urlQuery, dateFrom, dateTo, iban }),
-    [urlQuery, dateFrom, dateTo, iban],
+    () => ({ q: urlQuery, dateFrom, dateTo, iban, ...(tx ? { tx } : {}) }),
+    [urlQuery, dateFrom, dateTo, iban, tx],
   )
 
   const setPeriod = useCallback(
@@ -63,7 +66,7 @@ export function useBankTransactionFilters() {
     setPeriod,
     setIban,
     clear,
-    hasFilters: Boolean(urlQuery || dateFrom || dateTo || iban),
+    hasFilters: Boolean(urlQuery || dateFrom || dateTo || iban || tx),
   }
 }
 

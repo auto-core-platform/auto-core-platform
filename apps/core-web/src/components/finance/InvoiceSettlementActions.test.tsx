@@ -109,7 +109,8 @@ describe('ACCOUNTING without settlement record permission (AUT-1352, AUT-2633)',
     renderFor('ACCOUNTING', 'ISSUED')
 
     const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })
-    expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation')
+    // AUT-2931: the outstanding amount travels along as the bank search.
+    expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation?q=80%2C00')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -155,7 +156,7 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
     mockOff('80.00')
     renderAdmin('ISSUED')
     expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOff }).getAttribute('href')).toBe(
-      '/finance/bank-reconciliation',
+      '/finance/bank-reconciliation?q=80%2C00',
     )
   })
 })

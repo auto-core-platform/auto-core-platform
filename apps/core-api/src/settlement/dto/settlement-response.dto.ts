@@ -105,6 +105,21 @@ class BankPaymentHistoryItemDto {
   reference!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Bank transaction of this payment, for the deep link.',
+  })
+  bankTransactionId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['UNMATCHED', 'MATCHED', 'IGNORED'],
+    description: 'Current status of that transaction (the list tab it is in).',
+  })
+  bankTransactionStatus!: string | null;
+
+  @ApiProperty({
     description: 'True for a transfer recorded by hand without a statement.',
   })
   manual!: boolean;

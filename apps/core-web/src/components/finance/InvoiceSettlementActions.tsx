@@ -11,8 +11,7 @@ import type { ComponentProps } from 'react'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { useAuthSession } from '@/api/auth-session'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { openBankAmountHref, useCanOpenBank } from '@/lib/bank-transaction-links'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -213,20 +212,21 @@ function CancelReceiptButton({
 const BANK_LINK_CLASS =
   'inline-flex min-h-11 items-center justify-end font-medium text-primary underline-offset-4 hover:underline max-sm:justify-start'
 
-function BankReconciliationLink({ label }: { label: string }) {
+function BankReconciliationLink({ label, outstanding }: { label: string; outstanding: string | undefined }) {
+  const { i18n } = useTranslation()
   return (
-    <Link to={APP_ROUTE_PATHS.bankReconciliation} className={BANK_LINK_CLASS}>
+    <Link to={openBankAmountHref(outstanding, i18n.language)} className={BANK_LINK_CLASS}>
       {label}
     </Link>
   )
 }
 
-function SettlementFiscalOffNotice({ canOpenBank }: { canOpenBank: boolean }) {
+function SettlementFiscalOffNotice({ canOpenBank, outstanding }: { canOpenBank: boolean; outstanding: string | undefined }) {
   const { t } = useTranslation('finance')
   const label = t('settlement.fiscalOff')
   return (
     <div className="flex max-w-sm flex-col items-end gap-1 text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:items-stretch max-sm:text-left">
-      {canOpenBank ? <BankReconciliationLink label={label} /> : <p>{label}</p>}
+      {canOpenBank ? <BankReconciliationLink label={label} outstanding={outstanding} /> : <p>{label}</p>}
     </div>
   )
 }
@@ -346,8 +346,7 @@ function InvoiceSettlementActionsLoaded({
     outstanding,
   )
 
-  const session = useAuthSession().data
-  const canOpenBank = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
+  const canOpenBank = useCanOpenBank(access)
   const visibility = settlementVisibility({
     canManage: can(access, 'invoice.settlement.record'),
     rksvMode,
@@ -361,12 +360,12 @@ function InvoiceSettlementActionsLoaded({
   if (visibility === 'bankLink') {
     return (
       <div className="flex flex-col items-end max-sm:items-stretch">
-        <BankReconciliationLink label={t('settlement.fiscalOffNext')} />
+        <BankReconciliationLink label={t('settlement.fiscalOffNext')} outstanding={outstanding} />
       </div>
     )
   }
   if (visibility === 'fiscalOff') {
-    return <SettlementFiscalOffNotice canOpenBank={canOpenBank} />
+    return <SettlementFiscalOffNotice canOpenBank={canOpenBank} outstanding={outstanding} />
   }
 
   return (
