@@ -67,7 +67,9 @@ function build() {
       updateMany: jest.fn(),
     },
     vehicle: { findFirst: jest.fn() },
-    site: { findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }) },
+    site: {
+      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+    },
     brand: { findFirst: jest.fn() },
   };
   const tenantContext = {
@@ -137,7 +139,9 @@ describe('LaborPackageService', () => {
   it('resolves codes and SKUs regardless of letter case', async () => {
     const { service, tx } = build();
     tx.laborOperation.findMany.mockResolvedValue([{ id: OP, code: 'BRK-003' }]);
-    tx.catalogItem.findMany.mockResolvedValue([{ id: 'cat-1', sku: 'OIL-5W30' }]);
+    tx.catalogItem.findMany.mockResolvedValue([
+      { id: 'cat-1', sku: 'OIL-5W30' },
+    ]);
 
     await service.create({
       code: 'X',
@@ -340,6 +344,67 @@ describe('LaborPackageService', () => {
         fixed_price_net: '149.00',
       },
     ]);
+  });
+
+  const fittingRows = (codes: string[]) =>
+    codes.map((code) => ({
+      id: code,
+      code,
+      name: code,
+      versions: [
+        {
+          id: `v-${code}`,
+          version: 1,
+          valid_from: new Date('2020-01-01T00:00:00Z'),
+          valid_to: null,
+          fixed_price_net: null,
+          fit_make: null,
+          fit_model: null,
+          fit_year_from: null,
+          fit_year_to: null,
+        },
+      ],
+    }));
+  const applicableService = (codes: string[]) => {
+    const built = build();
+    built.prisma.vehicle.findFirst.mockResolvedValue({
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2019,
+      make_brand_id: null,
+    });
+    built.prisma.laborPackage.findMany.mockResolvedValue(fittingRows(codes));
+    return built;
+  };
+
+  it('pages the fitting packages with offset and hasMore', async () => {
+    const codes = Array.from({ length: 101 }, (_, i) => `P${1000 + i}`);
+    const { service, prisma } = applicableService(codes);
+
+    const first = await service.applicable('veh-1');
+    const second = await service.applicable('veh-1', undefined, 100);
+
+    expect(prisma.laborPackage.findMany.mock.calls[0][0].take).toBeUndefined();
+    expect([first.items.length, first.hasMore]).toEqual([100, true]);
+    expect(second.items.map((i) => i.code)).toEqual(['P1100']);
+    expect(second.hasMore).toBe(false);
+  });
+
+  it('requires every search word and puts the exact code first', async () => {
+    const { service, prisma } = applicableService(['AB-1', 'b-2']);
+
+    const result = await service.applicable('veh-1', ' B-2 ');
+    await service.applicable('veh-1', 'oil  filter');
+
+    expect(result.items.map((i) => i.code)).toEqual(['b-2', 'AB-1']);
+    expect(prisma.laborPackage.findMany.mock.calls[1][0].where.AND).toEqual(
+      ['oil', 'filter'].map((word) => ({
+        OR: [
+          { code: { contains: word, mode: 'insensitive' } },
+          { name: { contains: word, mode: 'insensitive' } },
+        ],
+      })),
+    );
   });
 
   it('404s for an unknown vehicle', async () => {

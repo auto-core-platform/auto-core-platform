@@ -985,10 +985,12 @@
         "treadValue": "{{position}}: {{value}} mm",
         "dotReplace": "Replacement advised"
       },
+      "rim": "Rim: {{value}}",
       "rimType": {
-        "NONE": "No rim",
-        "STEEL": "Steel",
-        "ALLOY": "Alloy"
+        "NONE": "Tyres only",
+        "STEEL": "Steel rim",
+        "ALLOY": "Alloy rim",
+        "UNKNOWN": "not stated"
       }
     },
     "printTag": {
@@ -1092,7 +1094,9 @@
       "conflict": "Changed. List refreshed.",
       "failed": "Saving failed.",
       "dotWarning": "Check DOT",
-      "multipleSets": "Several sets",
+      "clarifySet": "Clarify set",
+      "chooseSet": "Choose this set",
+      "setAssigned": "Set assigned",
       "widgetTitle": "Prepare tyres",
       "openOfTotal": "{{open}} / {{total}} open",
       "urgentCount": "{{count}} urgent",
@@ -1217,6 +1221,11 @@
       "confirm": "Use anyway",
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
+    },
+    "otherSet": {
+      "title": "Hand out another set?",
+      "body": "Another set is assigned to this order. The assignment will be removed.",
+      "confirm": "Hand out anyway"
     },
     "outbound": {
       "title": "Set to take out",

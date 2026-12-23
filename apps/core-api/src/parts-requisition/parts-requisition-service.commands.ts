@@ -23,6 +23,7 @@ import {
   executeCreateOnHandReservation,
   executeCreatePurchaseOrderForRequisition,
   executeCreateRequisitionSheet,
+  executeOrderShortages,
   executeReleaseReservation,
   fetchShortages,
 } from './parts-requisition-lifecycle.helpers.js';
@@ -156,49 +157,21 @@ function createPurchaseOrderFromRequisitionCommand(
       tx,
       tenantId,
       siteId,
-      requisitionId,
+      [requisitionId],
       dto,
     ),
   );
 }
 
-/**
- * Raises the requisition and orders it in ONE transaction (AUT-2758): when the order is rejected
- * the requisition is rolled back, so the shortages stay in the queue and remain pickable.
- */
 function orderShortagesCommand(
   deps: PartsRequisitionServiceDeps,
   dto: OrderRequisitionShortagesDto,
 ): Promise<PurchaseOrderWithRelations> {
-  deps.logger.debug(
-    `Ordering ${dto.items.length} shortage lines for brand ${dto.vehicleMakeBrandId ?? 'none'}`,
-  );
+  deps.logger.debug(`Ordering ${dto.items.length} shortage lines`);
   assertUniqueSelections(dto.items.map((item) => item.workshopTaskLineItemId));
-  return runAuthorized(deps, async (tx, tenantId, siteId) => {
-    const sheet = await executeCreateRequisitionSheet(tx, tenantId, siteId, {
-      vehicleMakeBrandId: dto.vehicleMakeBrandId,
-      items: dto.items.map(({ workshopTaskLineItemId, quantity }) => ({
-        workshopTaskLineItemId,
-        quantity,
-      })),
-    });
-    const unitCostByLine = new Map(
-      dto.items.map((item) => [item.workshopTaskLineItemId, item.unitCost]),
-    );
-    return executeCreatePurchaseOrderForRequisition(
-      tx,
-      tenantId,
-      siteId,
-      sheet.id,
-      {
-        vendorId: dto.vendorId,
-        items: sheet.lines.map((line) => ({
-          reservationId: line.reservationId,
-          unitCost: unitCostByLine.get(line.workshopTaskLineItemId) ?? 0,
-        })),
-      },
-    );
-  });
+  return runAuthorized(deps, (tx, tenantId, siteId) =>
+    executeOrderShortages(tx, tenantId, siteId, dto),
+  );
 }
 
 @Injectable()

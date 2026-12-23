@@ -74,6 +74,7 @@ function emptyCell(date: string, capacityHours: number) {
     bookedHours: 0,
     freeHours: capacityHours,
     isOverbooked: false,
+    overloadHours: 0,
     orders: [],
   }
 }
@@ -159,6 +160,7 @@ function buildBays(): WorkshopCapacityBay[] {
     bookedHours: 10,
     freeHours: 0,
     isOverbooked: true,
+    overloadHours: 0.5,
     orders: [
       {
         orderId: 'order-3',
@@ -183,6 +185,7 @@ function buildBays(): WorkshopCapacityBay[] {
     ...emptyCell('2026-10-18', 0),
     bookedHours: 3,
     isOverbooked: true,
+    overloadHours: 3,
     orders: [
       {
         orderId: 'order-4',
@@ -603,7 +606,7 @@ describe('WorkshopCapacityPage', () => {
       expect(cell.textContent).not.toContain('Vergangen')
     })
     // only Bay 1 has bookings on the past Monday
-    expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/belegt$/).length).toBeGreaterThan(0)
     expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
     expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6 + 6)
     expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
@@ -663,12 +666,28 @@ describe('WorkshopCapacityPage', () => {
     ).toHaveAttribute('data-overbooked', 'false')
   })
 
+  it('AUT-3824: WHEN a bay is occupied all day THEN it offers no planning, WHEN only overbooked THEN it keeps its free time', () => {
+    const [bay1, bay2] = buildBays()
+    const [monday, tuesday, ...rest] = bay1.days
+    const occupied = { ...monday, bookedHours: 9.5, freeHours: 0 }
+    const overloaded = { ...tuesday, bookedHours: 2, freeHours: 7.5, isOverbooked: true, overloadHours: 1.5 }
+    mockCapacity({ data: buildWeek([{ ...bay1, days: [occupied, overloaded, ...rest] }, bay2]) })
+    renderPage()
+
+    const cells = screen.getByRole('rowheader', { name: 'Bay 1' }).closest('tr')!.querySelectorAll('td')
+    expect(cells[0]).toHaveTextContent(cap.cell.fullyBooked)
+    expect(within(cells[0]).queryByRole('link', { name: /im Planer planen/ })).not.toBeInTheDocument()
+    expect(cells[1]).toHaveTextContent(cap.cell.overbooked.replace('{{hours}}', formattedHours(1.5)))
+    expect(cells[1]).toHaveTextContent(cap.cell.free.replace('{{hours}}', formattedHours(7.5)))
+    expect(within(cells[1]).getByRole('link', { name: /im Planer planen/ })).toBeInTheDocument()
+  })
+
   // Regression: the meter label and value text were hard-coded English on the German page.
   it('announces the booked hours of a cell in German', () => {
     renderPage()
 
     const meters = screen.getAllByRole('meter', {
-      name: 'Bay 1 gebuchte Stunden',
+      name: 'Bay 1 belegte Stunden',
     })
     expect(meters.map((meter) => meter.getAttribute('aria-valuetext'))).toContain(
       `${formattedHours(6.5)} von ${formattedHours(9.5)}`,
