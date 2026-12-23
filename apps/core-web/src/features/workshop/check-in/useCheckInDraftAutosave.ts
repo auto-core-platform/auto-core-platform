@@ -352,14 +352,13 @@ export function useCheckInDraftAutosave({
 
   const sendUnsent = useResendUnsentDraft({ draft, unsentRef, triggerAutoSave, hasPendingSave })
 
-  /** Shows an edit, keeps it on the device and sends it after the pause. */
-  const editDraft = useCallback(
-    (edit: (current: CheckInDraftSnapshot) => CheckInDraftSnapshot) => {
+  const patchDraft = useCallback(
+    (patch: Partial<CheckInDraftSnapshot>) => {
       setDraft((current) => {
         if (!current) {
           return current
         }
-        const next = edit(current)
+        const next = { ...current, ...patch }
         void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
         triggerAutoSave(next)
         return next
@@ -368,15 +367,22 @@ export function useCheckInDraftAutosave({
     [triggerAutoSave],
   )
 
-  const patchDraft = useCallback(
-    (patch: Partial<CheckInDraftSnapshot>) => editDraft((current) => ({ ...current, ...patch })),
-    [editDraft],
-  )
-
   const patchCondition = useCallback(
-    (patch: Partial<CheckInDraftSnapshot['condition']>) =>
-      editDraft((current) => ({ ...current, condition: { ...current.condition, ...patch } })),
-    [editDraft],
+    (patch: Partial<CheckInDraftSnapshot['condition']>) => {
+      setDraft((current) => {
+        if (!current) {
+          return current
+        }
+        const next = {
+          ...current,
+          condition: { ...current.condition, ...patch },
+        }
+        void persistDraftLocallyRef.current?.(next, true, false, unsentRef.current?.baseRevision)
+        triggerAutoSave(next)
+        return next
+      })
+    },
+    [triggerAutoSave],
   )
 
   const flushBeforeNavigate = useCallback(async () => {
@@ -406,10 +412,10 @@ export function useCheckInDraftAutosave({
    * A conflict nobody could solve yet (no answer from the server): a late record must not replace the draft, and an
    * unsaved one is sent again from its old revision, so the server reports the conflict again.
    */
-  const keepDraftUnsent = useCallback(() => {
+  const keepDraftUnsent = () => {
     hydrateFromServerRef.current = false
     unsentRef.current ??= unsentInput(draftRef.current, lastSavedRef.current, revisionRef.current)
-  }, [])
+  }
 
   /** A draft stored on the device that the server lacks: keep it unsent and send it (AUT-3901). */
   const restoreLocalDraft = useCallback(
