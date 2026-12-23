@@ -62,6 +62,16 @@ function settleBatch(
   }
 }
 
+/** The toast of a bulk approval: an error as soon as one card failed. */
+function announceBatch(settled: ReturnType<typeof settleBatch>, t: TFunction<'agent'>) {
+  const message = t('approvals.batch.result', {
+    applied: settled.appliedIds.length,
+    failed: settled.failures.size,
+  })
+  if (settled.failures.size > 0) toast.error(message)
+  else toast.success(message)
+}
+
 /** Failed cards of the last bulk approval; the server drops them from PENDING, so they are kept until reset. */
 function useBatchFailures(enabled: boolean) {
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
@@ -102,6 +112,55 @@ function useSkippedWithWarning(proposals: AgentProposal[], approvableIds: Readon
     [proposals, ids, approvableIds],
   )
   return { split, skipped, reset }
+}
+
+/** The registry actions of the bulk approval, offered in Cmd+K while there is something to approve. */
+function useBatchActions({
+  access,
+  selection,
+  groups,
+  enabled,
+  approve,
+  clear,
+}: {
+  access: ReturnType<typeof useActionAccess>
+  selection: string[]
+  groups: ProposalGroup[]
+  enabled: boolean
+  approve: AgentProposalBatchContext['approve']
+  clear: () => void
+}) {
+  const { t } = useTranslation('agent')
+  const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])
+  const record = useMemo<AgentProposalBatchRecord>(
+    () => ({
+      selection,
+      groups: enabled
+        ? groups.map((group) => ({
+            key: group.key,
+            label: orderLabel(group),
+            ids: group.proposals.filter(isBatchApprovable).map((proposal) => proposal.id),
+          })).filter((group) => group.ids.length > 0)
+        : [],
+    }),
+    [selection, groups, enabled],
+  )
+  const runContext = useMemo<AgentProposalBatchContext>(
+    () => ({ approve, clearSelection: clear }),
+    [approve, clear],
+  )
+
+  useEffect(() => {
+    const items = mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
+      t('approvals.batch.paletteDescription'),
+    )
+    publishSelectionPaletteSection(
+      items.length > 0 ? { heading: t('approvals.batch.heading'), items } : null,
+    )
+    return () => publishSelectionPaletteSection(null)
+  }, [definitions, access, record, runContext, t])
+
+  return { definitions, record, runContext }
 }
 
 /**
@@ -154,12 +213,7 @@ export function useBatchApproval(
         const settled = settleBatch(results, proposals, t, localize)
         setFailureState(settled)
         setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
-        const message = t('approvals.batch.result', {
-          applied: settled.appliedIds.length,
-          failed: settled.failures.size,
-        })
-        if (settled.failures.size > 0) toast.error(message)
-        else toast.success(message)
+        announceBatch(settled, t)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
@@ -167,34 +221,7 @@ export function useBatchApproval(
     [approvableIds, proposals, mutateAsync, isPending, setFailureState, split, t, localize],
   )
 
-  const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])
-  const record = useMemo<AgentProposalBatchRecord>(
-    () => ({
-      selection,
-      groups: enabled
-        ? groups.map((group) => ({
-            key: group.key,
-            label: orderLabel(group),
-            ids: group.proposals.filter(isBatchApprovable).map((proposal) => proposal.id),
-          })).filter((group) => group.ids.length > 0)
-        : [],
-    }),
-    [selection, groups, enabled],
-  )
-  const runContext = useMemo<AgentProposalBatchContext>(
-    () => ({ approve, clearSelection: clear }),
-    [approve, clear],
-  )
-
-  useEffect(() => {
-    const items = mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
-      t('approvals.batch.paletteDescription'),
-    )
-    publishSelectionPaletteSection(
-      items.length > 0 ? { heading: t('approvals.batch.heading'), items } : null,
-    )
-    return () => publishSelectionPaletteSection(null)
-  }, [definitions, access, record, runContext, t])
+  const { definitions, record, runContext } = useBatchActions({ access, selection, groups, enabled, approve, clear })
 
   return {
     access,
