@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { TypstSnapshot } from './typst-snapshot.js';
+import type { TypstBlock, TypstSnapshot } from './typst-document.types.js';
 
 const appRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -24,29 +24,42 @@ export const logoPng = readFileSync(
   ),
 );
 
+/** Item rows of the sample invoice document. */
+export function itemTable(descriptions: string[]): TypstBlock {
+  return {
+    type: 'table',
+    columns: [
+      { label: 'Beschreibung', width_mm: null, align: 'left' },
+      { label: 'Menge', width_mm: 18, align: 'right' },
+      { label: 'Gesamt', width_mm: 28, align: 'right' },
+    ],
+    rows: descriptions.map((description) => ({
+      cells: [description, '1', '10,00'],
+    })),
+  };
+}
+
 export function buildSnapshot(
   overrides: Partial<TypstSnapshot> = {},
 ): TypstSnapshot {
   return {
-    schema_version: 1,
+    schema_version: 2,
     tenant_id: 'tenant-a',
     locale: 'de',
-    title: 'Rechnung',
-    document_number: 'RE-2026-0042',
+    title: 'RE-2026-0042',
     issued_on: '2026-04-07',
-    recipient: ['Ada Lovelace', 'Kundenstraße 2', '1020 Wien'],
-    items: [
-      {
-        description: 'Bremsenservice vorne',
-        quantity: '1',
-        unit_price: '100.00',
-        total: '100.00',
-      },
+    footer: { label: 'Rechnung RE-2026-0042', page_numbers: true },
+    watermark: null,
+    blocks: [
+      { type: 'title', text: 'Rechnung', aside: 'RE-2026-0042' },
+      { type: 'text', text: 'Ada Lovelace\nKundenstraße 2\n1020 Wien' },
+      itemTable(['Bremsenservice vorne']),
+      { type: 'text', text: 'Zahlbar innerhalb von 14 Tagen.' },
     ],
-    notes: 'Zahlbar innerhalb von 14 Tagen.',
     branding: {
       preset_id: 'standard-v1',
       font_id: 'acp-sans-v1',
+      letterhead: true,
       tokens: {
         primary_color: '#1E3A5F',
         secondary_color: '#E5E7EB',

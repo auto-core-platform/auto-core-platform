@@ -12,6 +12,7 @@ export type TypstJob = {
   packages: string;
   output: string;
   creationTimestamp: number;
+  format?: 'pdf' | 'png';
 };
 
 export type TypstCompileResult = {
@@ -34,8 +35,9 @@ function typstArguments(toolchain: TypstToolchain, job: TypstJob): string[] {
     job.packages,
     '--package-cache-path',
     job.packages,
-    '--pdf-standard',
-    'a-3b',
+    ...(job.format === 'png'
+      ? ['--format', 'png', '--ppi', '110']
+      : ['--pdf-standard', 'a-3b']),
     '--creation-timestamp',
     String(job.creationTimestamp),
     '--jobs',

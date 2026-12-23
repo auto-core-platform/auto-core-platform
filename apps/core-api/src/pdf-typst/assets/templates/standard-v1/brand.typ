@@ -1,5 +1,5 @@
-// standard-v1: logo, colour bands, bounded decorative texts and page counter.
-// Every value from the snapshot is placed as text; nothing is evaluated as markup or code.
+// standard-v1: logo, colour bands, bounded decorative texts, footer label, page counter and
+// watermark. Every value from the snapshot is placed as text; nothing is evaluated as markup or code.
 
 #let band(kind, tokens) = {
   let fill = (
@@ -54,14 +54,18 @@
 
 #let standard-v1(d, body) = {
   let tokens = d.branding.tokens
+  let letterhead = d.branding.letterhead
   set text(font: "Noto Sans", fallback: false, size: 9pt, lang: d.locale)
-  set par(leading: 3pt)
+  set par(leading: 4pt)
   set page(
     paper: "a4",
-    margin: (x: 16mm, top: 34mm, bottom: 28mm),
+    margin: if letterhead { (x: 16mm, top: 34mm, bottom: 28mm) } else { (x: 16mm, top: 16mm, bottom: 22mm) },
     header-ascent: 5mm,
     footer-descent: 5mm,
-    header: {
+    background: if d.watermark != none {
+      rotate(-30deg, text(size: 84pt, weight: "bold", fill: rgb(160, 160, 160, 70), d.watermark))
+    },
+    header: if letterhead {
       band(tokens.header_band, tokens)
       v(1mm)
       grid(
@@ -72,13 +76,19 @@
       )
     },
     footer: {
-      band(tokens.footer_band, tokens)
-      v(1mm)
+      if letterhead {
+        band(tokens.footer_band, tokens)
+        v(1mm)
+      }
+      set text(size: 8pt, fill: rgb("#6b7280"))
       grid(
         columns: (100mm, 1fr),
         align: (left, right),
-        bounded(tokens.footer_text, 100mm, 1),
-        text(size: 8pt)[#d.document_number \ #page-counter(d.locale)],
+        if letterhead { bounded(tokens.footer_text, 100mm, 1) } else { d.footer.label },
+        {
+          if letterhead { d.footer.label; linebreak() }
+          if d.footer.page_numbers { page-counter(d.locale) }
+        },
       )
     },
   )
