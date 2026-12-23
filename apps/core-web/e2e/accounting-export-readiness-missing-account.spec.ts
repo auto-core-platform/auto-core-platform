@@ -80,23 +80,27 @@ async function openMissingAccount(page: Page, url = READINESS_URL, options: Opti
 
 const row = (page: Page) => page.getByRole('row', { name: /RE-2026-0077/ });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Konto nachtragen: RE-2026-0077' });
-const attach = async (page: Page, name: string) =>
-  test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 
 test.describe('Accounting export readiness: add a missing account (AUT-2899)', () => {
-  test('WHEN an invoice line has no account THEN the text names the position and adding the suggestion unblocks it', async ({ page }) => {
+  test('WHEN an invoice line has no account THEN the text names the position and adding the suggestion unblocks it', async ({ page }, testInfo) => {
     const { saved, consoleErrors, failedResponses } = await openMissingAccount(page);
 
     await row(page).getByText('Was tun?').click();
     await expect(row(page).getByText(WHAT_TO_DO)).toBeVisible();
     await row(page).getByRole('button', { name: 'Konto nachtragen' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await attach(page, 'missing-account-what-to-do-de-desktop');
+    await testInfo.attach('missing-account-what-to-do-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
     await row(page).getByRole('button', { name: 'Konto nachtragen' }).click();
     await expect(dialog(page).getByLabel('Erlöskonto')).toHaveValue('8400');
     await expect(dialog(page).getByText('Position 2 „Sonderleistung“')).toBeVisible();
     await expect(page).toHaveURL(/accounting-export-readiness/);
-    await attach(page, 'missing-account-dialog-de-desktop');
+    await testInfo.attach('missing-account-dialog-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
     await dialog(page).getByRole('button', { name: 'Konto nachtragen' }).click();
     await expect(page.getByText('Konto nachgetragen')).toBeVisible();
@@ -104,52 +108,70 @@ test.describe('Accounting export readiness: add a missing account (AUT-2899)', (
     expect(saved).toEqual([{ lines: [{ itemId: 'item-2', revenueAccount: '8400' }] }]);
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
-    await attach(page, 'missing-account-saved-de-desktop');
+    await testInfo.attach('missing-account-saved-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('WHEN the profile suggests nothing and saving is refused THEN the reason and the error show', async ({ page }) => {
+  test('WHEN the profile suggests nothing and saving is refused THEN the reason and the error show', async ({ page }, testInfo) => {
     await openMissingAccount(page, READINESS_URL, { suggestion: null, saveStatus: 409 });
     await row(page).getByRole('button', { name: 'Konto nachtragen' }).click();
 
     const submit = dialog(page).getByRole('button', { name: 'Konto nachtragen' });
     await expect(submit).toBeDisabled();
     await expect(dialog(page).getByText('Erlöskonto je Position eingeben (1–9 Ziffern)')).toBeVisible();
-    await attach(page, 'missing-account-no-suggestion-de-desktop');
+    await testInfo.attach('missing-account-no-suggestion-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
     await dialog(page).getByLabel('Erlöskonto').fill('8401');
     await submit.click();
     await expect(dialog(page).getByRole('alert')).toContainText('Diese Position hat bereits ein Konto.');
-    await attach(page, 'missing-account-refused-de-desktop');
+    await testInfo.attach('missing-account-refused-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('WHEN no line is missing an account any more THEN the dialog says so', async ({ page }) => {
+  test('WHEN no line is missing an account any more THEN the dialog says so', async ({ page }, testInfo) => {
     await openMissingAccount(page, READINESS_URL, { lines: false });
     await row(page).getByRole('button', { name: 'Konto nachtragen' }).click();
     await expect(dialog(page).getByText('Alle Positionen haben bereits ein Konto.')).toBeVisible();
-    await attach(page, 'missing-account-empty-de-desktop');
+    await testInfo.attach('missing-account-empty-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('WHEN opened from the Cmd+K link THEN the dialog of the first such invoice opens', async ({ page }) => {
+  test('WHEN opened from the Cmd+K link THEN the dialog of the first such invoice opens', async ({ page }, testInfo) => {
     await openMissingAccount(page, `${READINESS_URL}?action=accountingExportReadiness.backfillAccount`);
     await expect(dialog(page)).toBeVisible();
     await expect(page).not.toHaveURL(/action=/);
-    await attach(page, 'missing-account-from-link-de-desktop');
+    await testInfo.attach('missing-account-from-link-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('WHEN the UI is English THEN the text names the item in English', async ({ page }) => {
+  test('WHEN the UI is English THEN the text names the item in English', async ({ page }, testInfo) => {
     await openMissingAccount(page, READINESS_URL, { locale: 'en' });
     await row(page).getByText('What to do?').click();
     await expect(
       row(page).getByText('No account: item 2 “Sonderleistung”. Choose “Add account”, check the account and save.'),
     ).toBeVisible();
     await row(page).getByRole('button', { name: 'Add account' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await attach(page, 'missing-account-what-to-do-en-desktop');
+    await testInfo.attach('missing-account-what-to-do-en-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test.describe('phone', () => {
     test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-    test('WHEN opened at 375px THEN button and dialog fit with 44px targets', async ({ page }) => {
+    test('WHEN opened at 375px THEN button and dialog fit with 44px targets', async ({ page }, testInfo) => {
       await openMissingAccount(page);
       const open = page.getByRole('button', { name: 'Konto nachtragen' });
       expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -163,7 +185,10 @@ test.describe('Accounting export readiness: add a missing account (AUT-2899)', (
       const box = (await dialog(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(375);
-      await attach(page, 'missing-account-dialog-de-375');
+      await testInfo.attach('missing-account-dialog-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 });
