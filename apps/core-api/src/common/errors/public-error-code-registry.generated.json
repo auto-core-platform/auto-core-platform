@@ -4195,6 +4195,10 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_NOT_REVERSIBLE": {
+      "public": true,
+      "params": []
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [

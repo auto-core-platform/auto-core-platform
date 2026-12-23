@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { ME_ID, OTHER_ID, addIsoDays, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { ME_ID, OTHER_ID, addIsoDays, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, json, mockHrLeave, openTeamLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { heightOf } from './utils/height-of'
+import { revealSettled } from './utils/reveal'
 
 /**
  * AUT-1416: a booked cell of another employee in the team calendar opens the booking detail;
@@ -25,12 +27,12 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     const state = { cancelled: false, cancelStatus: 200, from: '' }
     await mockHrLeave(page, state, 'team')
     const errors = trackErrors(page)
-    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await openTeamLeave(page, state)
     await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
     if (width < 1024) await showBookedWeek(page, state)
-    await bookedCell(page, state).scrollIntoViewIfNeeded()
     await expect(bookedCell(page, state)).toBeVisible()
+    await revealSettled(bookedCell(page, state))
     expect((await bookedCell(page, state).boundingBox())!.height).toBe(44)
     await bookedCell(page, state).click()
 
@@ -61,7 +63,7 @@ test('AUT-1416: WHEN a role without the right opens a foreign booked cell THEN t
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
   const state = { cancelled: false, cancelStatus: 200, from: '' }
   await mockHrLeave(page, state, 'team')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await openTeamLeave(page, state)
 
   await bookedCell(page, state).click()
   await expect(page.getByTestId('leave-booking-details')).toContainText('Florian Brandl')
@@ -74,7 +76,7 @@ test('AUT-1416: WHEN the detail of a foreign booking is open THEN Cmd+K offers c
   await page.setViewportSize({ width: 1280, height: 800 })
   const state = { cancelled: false, cancelStatus: 200, from: '' }
   await mockHrLeave(page, state, 'team')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await openTeamLeave(page, state)
 
   await bookedCell(page, state).click()
   await expect(page.getByTestId('leave-booking-details')).toBeVisible()
@@ -96,7 +98,7 @@ test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K off
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
   const state = { cancelled: false, cancelStatus: 200, from: '' }
   await mockHrLeave(page, state, 'team')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await openTeamLeave(page, state)
 
   await bookedCell(page, state).click()
   await expect(page.getByTestId('leave-booking-details')).toBeVisible()
@@ -131,7 +133,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await ownRow(page, oldEnd, ownStart).click()
     const edit = page.getByRole('button', { name: 'Bearbeiten' })
     await expect(edit).toBeVisible()
-    expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(width < 640 ? 44 : 30)
+    await expect.poll(heightOf(edit)).toBeGreaterThanOrEqual(width < 640 ? 44 : 30)
     await testInfo.attach(`hr-leave-edit-detail-actions-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     await edit.click()
     await expect(page.getByTestId('leave-booking-edit-form')).toBeVisible()
@@ -155,12 +157,15 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     } else {
       // Below lg the calendar shows one week (AUT-1431): page forward, into the next month when the month's last week is reached.
       const nextWeek = page.getByRole('button', { name: 'Nächste Woche' })
-      for (let i = 0; i < 12 && !(await endCell.count()); i += 1) {
+      const anyOwnCell = page.locator(`[data-testid^="leave-cell-${ME_ID}-"]`).first()
+      for (let i = 0; i < 12; i += 1) {
+        await expect(anyOwnCell).toBeAttached()
+        if (await endCell.count()) break
         if (await nextWeek.isEnabled()) await nextWeek.click()
         else await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
       }
     }
-    await endCell.scrollIntoViewIfNeeded()
+    await revealSettled(endCell)
     await expect(endCell).toHaveAccessibleName(/Urlaub/)
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-edit-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -227,7 +232,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [375, 812]] as const) {
       return route.fulfill(json({ year: Number(years.at(-1)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: REMAINING_BEFORE, bookings: [] }))
     })
     const errors = trackErrors(page)
-    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await openTeamLeave(page, state)
 
     const yearLabel = page.getByTestId('leave-year')
     await expect(yearLabel).toHaveText(/^\d{4}$/)

@@ -3177,6 +3177,7 @@
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Erledigte Buchungsanfragen",
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
     "allSites": "Für alle Standorte",
@@ -3267,7 +3268,19 @@
     "turnedOn": "Online-Buchung eingeschaltet.",
     "turnedOff": "Online-Buchung ausgeschaltet.",
     "turnedOffCancelled_one": "Online-Buchung ausgeschaltet. {{count}} Anfrage abgesagt.",
-    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt."
+    "turnedOffCancelled_other": "Online-Buchung ausgeschaltet. {{count}} Anfragen abgesagt.",
+    "retention": {
+      "title": "Löschfristen",
+      "infoLabel": "Info zu Löschfristen",
+      "info": "Nie bestätigte Anfragen werden {{unverified}} Tage nach Ablauf gelöscht, entschiedene nach {{decided}} Tagen anonymisiert. Ein Sperrvermerk an der Anfrage verhindert das.",
+      "due": "Fällig: {{toDelete}} zu löschen, {{toAnonymize}} zu anonymisieren",
+      "approve": "Löschung freigeben",
+      "approved": "Löschung freigegeben",
+      "confirmTitle": "Löschung freigeben?",
+      "confirmBody": "Gelöschte Daten kommen nicht zurück.",
+      "loadFailed": "Löschfristen nicht geladen",
+      "approveFailed": "Freigabe nicht gespeichert"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",

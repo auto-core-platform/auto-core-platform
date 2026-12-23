@@ -31964,6 +31964,55 @@
         ]
       }
     },
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+      "post": {
+        "operationId": "SettlementController_reverseExternalSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-payouts": {
       "post": {
         "operationId": "SettlementController_recordCreditPayout",
@@ -33078,6 +33127,47 @@
         ]
       }
     },
+    "/api/online-booking/requests/{id}/retention-hold": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_setRetentionHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBookingRetentionHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionHoldResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or lift the Sperrvermerk that keeps a request from retention",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}": {
       "get": {
         "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
@@ -33181,6 +33271,50 @@
         "summary": "Free start times of one appointment type",
         "tags": [
           "public-online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention": {
+      "get": {
+        "operationId": "OnlineBookingRetentionController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retention periods, approval and due requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/retention/approve": {
+      "post": {
+        "operationId": "OnlineBookingRetentionController_approve",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRetentionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve the deletion of due booking requests",
+        "tags": [
+          "online-booking"
         ]
       }
     },
@@ -79819,7 +79953,7 @@
           "reference": {
             "type": "string",
             "nullable": true,
-            "description": "Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN."
+            "description": "Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN."
           },
           "manual": {
             "type": "boolean",
@@ -79828,6 +79962,11 @@
           "reversalReason": {
             "type": "string",
             "nullable": true
+          },
+          "reversedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the user who reversed a cash or card payment."
           }
         },
         "required": [
@@ -79892,7 +80031,7 @@
             ]
           },
           "bankPayments": {
-            "description": "Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
+            "description": "Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankPaymentHistoryItemDto"
@@ -81315,6 +81454,14 @@
               "ONLINE_BOOKING_DISABLED"
             ]
           },
+          "retentionHold": {
+            "type": "boolean",
+            "description": "Sperrvermerk: retention leaves the request"
+          },
+          "anonymized": {
+            "type": "boolean",
+            "description": "Retention removed the personal data"
+          },
           "decidedAt": {
             "type": "string",
             "description": "Decision time; the hold expiry for a lapsed hold."
@@ -81348,6 +81495,8 @@
           "requestedStartAt",
           "status",
           "reason",
+          "retentionHold",
+          "anonymized",
           "decidedAt",
           "orderId",
           "orderNumber",
@@ -81474,6 +81623,47 @@
           "reason"
         ]
       },
+      "SetBookingRetentionHoldDto": {
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hold"
+        ]
+      },
+      "BookingRetentionHoldResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "retentionHold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "retentionHold"
+        ]
+      },
+      "BookingRetentionPeriodsDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -81537,6 +81727,14 @@
             "type": "boolean",
             "description": "False while no email can be sent: the confirmation code would not reach the customer"
           },
+          "retention": {
+            "description": "Retention periods the privacy notice names (ADR-0041 §9.3)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRetentionPeriodsDto"
+              }
+            ]
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -81555,6 +81753,7 @@
           "minLeadHours",
           "holdTtlHours",
           "emailDeliveryAvailable",
+          "retention",
           "appointmentTypes"
         ]
       },
@@ -81593,6 +81792,35 @@
           "timezone",
           "appointmentType",
           "slots"
+        ]
+      },
+      "BookingRetentionStatusDto": {
+        "type": "object",
+        "properties": {
+          "unverifiedDays": {
+            "type": "number"
+          },
+          "decidedDays": {
+            "type": "number"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "toDelete": {
+            "type": "number"
+          },
+          "toAnonymize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unverifiedDays",
+          "decidedDays",
+          "approvedAt",
+          "toDelete",
+          "toAnonymize"
         ]
       },
       "AltchaChallengeResponseDto": {

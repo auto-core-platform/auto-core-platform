@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
 
 /** Shared HR leave mocks for the /hr/leave specs (own bookings in "Mein Urlaub", foreign ones in the team calendar). */
@@ -192,4 +192,13 @@ export async function mockBookablePreview(page: Page, options: { everyDay?: bool
     const workdays = parts.reduce((sum, part) => sum + part.workdays, 0)
     return route.fulfill(json({ workdays, minutesCharged: workdays * 540, bookable: workdays > 0, parts }))
   })
+}
+
+/**
+ * Opens /hr/leave with the team calendar. `state.from` names the booked cell and is empty until the calendar asked for its
+ * month: a cell locator built before that looks for a test id that never exists.
+ */
+export async function openTeamLeave(page: Page, state: HrLeaveMockState) {
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await expect.poll(() => state.from, 'the team calendar asked for its month').not.toBe('')
 }

@@ -403,7 +403,8 @@
       "reversed": "Storniert",
       "sourceTransfer": "Überweisung (manuell)",
       "reverse": "Stornieren",
-      "reversalReason": "Grund: {{reason}}"
+      "reversalReason": "Grund: {{reason}}",
+      "reversedBy": "Storniert von {{name}}"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
@@ -447,6 +448,13 @@
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
       "recorded": "Abrechnung erfasst"
+    },
+    "externalReversal": {
+      "title": "Zahlung stornieren",
+      "hintLabel": "Hinweis zur Registrierkasse",
+      "registerHint": "In der Registrierkasse ebenfalls stornieren.",
+      "reversed": "Zahlung storniert.",
+      "failed": "Die Zahlung konnte nicht storniert werden."
     },
     "transfer": {
       "record": "Überweisung erfassen",
