@@ -92,7 +92,7 @@ export function MyAttendanceSection({ today, timezone }: MyAttendanceSectionProp
     <section className='space-y-3' aria-labelledby='my-attendance-heading'>
       <div className='flex items-center gap-2'>
         <h2 id='my-attendance-heading' className='text-lg font-semibold'>{t('clock.myTimes.days')}</h2>
-        <InfoHint label={t('clock.myTimes.hintLabel')}>{t('clock.myTimes.hint')}</InfoHint>
+        <InfoHint label={t('clock.myTimes.hintLabel')}>{t('clock.myTimes.info')}</InfoHint>
       </div>
       <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
       {error ? (

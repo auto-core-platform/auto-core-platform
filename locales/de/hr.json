@@ -382,7 +382,7 @@
       "total": "Monatssumme",
       "empty": "Keine Zeiten in diesem Monat.",
       "hintLabel": "Hinweis zu meinen Zeiten",
-      "hint": "Nur zum Ansehen. Fehlende oder falsche Stempelungen korrigiert das Büro."
+      "info": "Nur zum Ansehen. Fehlende oder falsche Stempelungen korrigiert das Büro."
     }
   },
   "punchBar": {

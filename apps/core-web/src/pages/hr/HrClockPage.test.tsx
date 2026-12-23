@@ -208,7 +208,8 @@ describe('HrClockPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: deHr.clock.myTimes.days })).toBeTruthy()
-    expect(screen.getByRole('group', { name: deHr.clock.myTimes.total })).toBeTruthy()
+    expect(screen.getByTestId('my-month-work').textContent).toBe(`${deHr.clock.summary.work}0:00 h`)
+    expect(screen.getByText(deHr.clock.myTimes.empty)).toBeTruthy()
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('adds no own-days section for %s, who has the team month view', (role) => {
