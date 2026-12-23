@@ -458,8 +458,15 @@
       "withdraw": "Anfrage zurückziehen",
       "signedPdf": "Nachweis-PDF"
     },
+    "template": {
+      "setUp": "Vorlage einrichten",
+      "askAdmin": "Administrator fragen"
+    },
     "reasons": {
-      "noTemplate": "Keine veröffentlichte Vorlage für diesen Kundentyp",
+      "noTemplate": {
+        "PRIVATE": "Für Privatkunden ist keine Vorlage veröffentlicht",
+        "COMPANY": "Für Firmenkunden ist keine Vorlage veröffentlicht"
+      },
       "noConnection": "Keine autosign-Verbindung für diese Firma",
       "paused": "autosign-Verbindung pausiert",
       "noTablet": "Kein Tablet aktiv",
