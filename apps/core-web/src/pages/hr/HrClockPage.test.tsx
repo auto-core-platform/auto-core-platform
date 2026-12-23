@@ -894,7 +894,7 @@ describe('HrClockPage page states and side effects', () => {
       renderPage()
 
       expect(screen.getByTestId('summary-running')).toHaveTextContent('Läuft seit 08:05')
-      expect(screen.getByTestId('summary-break-missing')).toHaveTextContent(deHr.clock.summary.breakMissing)
+      expect(screen.getByTestId('summary-break-missing')).toHaveTextContent('Pause zu kurz: 0:00 von 0:30 h')
     })
 
     it('shows the selected day totals for a manager and a fallback text when they fail', () => {

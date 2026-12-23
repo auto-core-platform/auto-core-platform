@@ -63,6 +63,15 @@ export function useDaySelection(today: string) {
 
 export type AttendanceView = 'day' | 'month'
 
+/** Search string of one employee's day view; keeps the other params (the month), drops `view`. */
+export function employeeDaySearch(current: URLSearchParams, employeeId: string, day: string): string {
+  const params = new URLSearchParams(current)
+  params.delete('view')
+  params.set('employee', employeeId)
+  params.set('day', day)
+  return `?${params.toString()}`
+}
+
 /** Day or month view (`?view=month`, default day); `openDay` jumps from a month row to that employee's day in ONE navigation. */
 export function useAttendanceView() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -79,13 +88,7 @@ export function useAttendanceView() {
   )
   const openDay = useCallback(
     (employeeId: string, day: string) =>
-      setSearchParams((prev) => {
-        const params = new URLSearchParams(prev)
-        params.delete('view')
-        params.set('employee', employeeId)
-        params.set('day', day)
-        return params
-      }),
+      setSearchParams((prev) => new URLSearchParams(employeeDaySearch(prev, employeeId, day))),
     [setSearchParams],
   )
   return { view, setView, openDay }
