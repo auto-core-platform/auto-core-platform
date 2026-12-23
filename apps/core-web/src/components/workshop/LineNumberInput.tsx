@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { useReportInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { formatNumber } from '@/lib/format'
 import { LINE_ITEM_LIMITS } from './task-line-item-limits'
-import { validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
+import { formatLineNumberText, validateLineNumber, type LineNumberError, type LineNumberKind } from './line-number-input'
 
 interface LineNumberInputProps {
   kind: LineNumberKind
@@ -25,7 +25,7 @@ interface LineNumberInputProps {
 
 function initialText(kind: LineNumberKind, value: number | null): string {
   if (value == null) return ''
-  return kind === 'price' ? value.toFixed(2).replace('.', ',') : String(value).replace('.', ',')
+  return kind === 'price' ? value.toFixed(2).replace('.', ',') : formatLineNumberText(value)
 }
 
 /** The field text: the saved value, or the refused value while its error stands, and back to the saved value when the refusal is dropped. */
