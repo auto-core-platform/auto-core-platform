@@ -1,5 +1,7 @@
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useAccess } from '@/access/use-access'
+import { canUpdateCustomer } from '@/features/actions/action-role-predicates'
 import { formatCountryName } from './customer-country'
 import { useUpdateCustomer } from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
@@ -20,6 +22,7 @@ import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlock
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNeeded'
 import { CustomerBillToField } from './CustomerBillToField'
+import { CustomerEmailConfirmation } from './CustomerEmailConfirmation'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 import { describeAddressFieldError } from './customer-address-error'
@@ -75,6 +78,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
       language: i18n.language,
     }) ?? describeFieldError(field)(error)
   const missingAddress = missingCustomerAddress(customer)
+  // Without `customer.update` every field is plain text, and an empty one is a dash, not an "add" prompt (AUT-2826).
+  const readOnly = !canUpdateCustomer(useAccess())
+  const empty = (prompt: string) => (readOnly ? '—' : prompt)
   const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
 
   return (
@@ -106,8 +112,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 describeSaveError={describeFieldError('company_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
                 placeholder={t('detail.placeholders.companyName')}
-                emptyText={t('detail.empty.companyName')}
+                emptyText={empty(t('detail.empty.companyName'))}
                 ariaLabel={t('detail.aria.companyName')}
+                readOnly={readOnly}
               />
             </div>
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
@@ -119,8 +126,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   describeSaveError={describeFieldError('first_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
-                  emptyText={t('detail.empty.firstName')}
+                  emptyText={empty(t('detail.empty.firstName'))}
                   ariaLabel={t('detail.aria.contactFirstName')}
+                  readOnly={readOnly}
                 />
               </div>
               <div>
@@ -131,8 +139,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   describeSaveError={describeFieldError('last_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
-                  emptyText={t('detail.empty.lastName')}
+                  emptyText={empty(t('detail.empty.lastName'))}
                   ariaLabel={t('detail.aria.contactLastName')}
+                  readOnly={readOnly}
                 />
               </div>
             </div>
@@ -147,8 +156,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 describeSaveError={describeFieldError('first_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                 placeholder={t('detail.placeholders.firstName')}
-                emptyText={t('detail.empty.firstName')}
+                emptyText={empty(t('detail.empty.firstName'))}
                 ariaLabel={t('detail.aria.firstName')}
+                readOnly={readOnly}
               />
             </div>
             <div>
@@ -159,13 +169,14 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 describeSaveError={describeFieldError('last_name')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                 placeholder={t('detail.placeholders.lastName')}
-                emptyText={t('detail.empty.lastName')}
+                emptyText={empty(t('detail.empty.lastName'))}
                 ariaLabel={t('detail.aria.lastName')}
+                readOnly={readOnly}
               />
             </div>
           </div>
         )}
-        <CustomerSalutationSection customer={customer} onSaveText={handleSaveCustomerField} />
+        <CustomerSalutationSection customer={customer} readOnly={readOnly} onSaveText={handleSaveCustomerField} />
         <div className='flex items-center gap-2'>
           <Mail className='h-4 w-4 text-muted-foreground' />
           {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
@@ -179,9 +190,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               describeSaveError={describeFieldError('email')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.email}
               placeholder={t('detail.placeholders.email')}
-              emptyText={t('detail.empty.email')}
+              emptyText={empty(t('detail.empty.email'))}
               ariaLabel={t('detail.aria.email')}
+              readOnly={readOnly}
             />
+            <CustomerEmailConfirmation key={customer.id} customer={customer} />
           </div>
         </div>
         <div className='flex items-center gap-2'>
@@ -194,8 +207,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             onSave={(nextValue) => handleSaveCustomerField('phone', nextValue)}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone}
             placeholder={t('detail.placeholders.phone')}
-            emptyText={t('detail.empty.phone')}
+            emptyText={empty(t('detail.empty.phone'))}
             ariaLabel={t('detail.aria.phone')}
+            readOnly={readOnly}
           />
           </div>
         </div>
@@ -209,8 +223,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               describeSaveError={describeFieldError('address_street')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_street}
               placeholder={t('detail.placeholders.street')}
-              emptyText={t('detail.empty.street')}
+              emptyText={empty(t('detail.empty.street'))}
               ariaLabel={t('detail.aria.street')}
+              readOnly={readOnly}
             />
             <NeededForOrdersHint field='address_street' missing={missingAddress} />
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
@@ -222,8 +237,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   describeSaveError={describeAddressError('address_zip')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
                   placeholder={t('detail.placeholders.zip')}
-                  emptyText={t('detail.empty.zip')}
+                  emptyText={empty(t('detail.empty.zip'))}
                   ariaLabel={t('detail.aria.zip')}
+                  readOnly={readOnly}
                 />
                 <NeededForOrdersHint field='address_zip' missing={missingAddress} />
               </div>
@@ -235,8 +251,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   describeSaveError={describeFieldError('address_city')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
                   placeholder={t('detail.placeholders.city')}
-                  emptyText={t('detail.empty.city')}
+                  emptyText={empty(t('detail.empty.city'))}
                   ariaLabel={t('detail.aria.city')}
+                  readOnly={readOnly}
                 />
                 <NeededForOrdersHint field='address_city' missing={missingAddress} />
               </div>
@@ -249,10 +266,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               describeSaveError={describeAddressError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}
               placeholder={t('detail.placeholders.country')}
-              emptyText={t('detail.empty.country')}
+              emptyText={empty(t('detail.empty.country'))}
               ariaLabel={t('detail.aria.country')}
+              readOnly={readOnly}
             />
-            <CustomerAddressBlockEditor customer={customer} />
+            {readOnly ? null : <CustomerAddressBlockEditor customer={customer} />}
           </div>
         </div>
         <div className='pt-2 border-t'>
@@ -264,8 +282,9 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               describeSaveError={describeFieldError('vat_id')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id}
               placeholder={t('detail.placeholders.vatId')}
-              emptyText={t('detail.empty.vatId')}
+              emptyText={empty(t('detail.empty.vatId'))}
               ariaLabel={t('detail.aria.vatId')}
+              readOnly={readOnly}
             />
           </div>
         </div>
@@ -273,16 +292,19 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           <TyreSetsSummary customerId={customer.id} />
         </LazyNamespaceContentGate>
         <CustomerBillToField customer={customer} />
-        <CustomFieldsSection
-          entity='CUSTOMER'
-          values={customer.custom_fields}
-          onSaveField={(key, value) =>
-            updateCustomer.mutateAsync({
-              id: customer.id,
-              data: { custom_fields: { [key]: value } },
-            })
-          }
-        />
+        {/* A disabled fieldset switches off every control of the custom fields without `customer.update`. */}
+        <fieldset disabled={readOnly} className='min-w-0'>
+          <CustomFieldsSection
+            entity='CUSTOMER'
+            values={customer.custom_fields}
+            onSaveField={(key, value) =>
+              updateCustomer.mutateAsync({
+                id: customer.id,
+                data: { custom_fields: { [key]: value } },
+              })
+            }
+          />
+        </fieldset>
         <CustomerBlockEditorSection
           customerId={customer.id}
           blockLevel={customer.block_level}
@@ -292,6 +314,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           customerId={customer.id}
           days={customer.payment_terms_days}
           text={customer.payment_terms_text}
+          readOnly={readOnly}
         />
       </CardContent>
     </Card>

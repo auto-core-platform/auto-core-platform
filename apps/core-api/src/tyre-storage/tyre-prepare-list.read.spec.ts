@@ -66,6 +66,7 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
       ]),
     },
     tyreSetEvent: { findMany: jest.fn().mockResolvedValue([]) },
+    tyreSetOutboundAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
     tyreMeasurement: {
       groupBy: jest.fn().mockResolvedValue([]),
@@ -107,5 +108,150 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
       orderNumber: 'WO-1',
       setLabel: 'Winter',
     });
+  });
+});
+
+describe('loadPrepareRows outgoing set (AUT-4162)', () => {
+  const set = (id: string, season = 'WINTER') => ({
+    id,
+    vehicle_id: 'veh-1',
+    label: id,
+    season,
+    bin_label: null,
+    location: null,
+  });
+
+  async function load(input: {
+    stored: ReturnType<typeof set>[];
+    assigned?: string;
+    /** Newest status-changing event of a set that left storage. */
+    gone?: {
+      setId: string;
+      event: 'CHECK_OUT' | 'DISPOSED';
+      orderId?: string;
+    };
+    purpose?: string;
+  }) {
+    const prisma = {
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'order-1',
+            order_number: 'WO-1',
+            vehicle_id: 'veh-1',
+            purpose: input.purpose ?? 'CUSTOMER_REPAIR',
+            scheduled_start_at: new Date('2030-12-05T08:00:00Z'),
+            bay: null,
+            customer: null,
+            vehicle: null,
+          },
+        ]),
+      },
+      tyreSet: { findMany: jest.fn().mockResolvedValue(input.stored) },
+      tyreSetOutboundAssignment: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(
+            input.assigned
+              ? [{ workshop_order_id: 'order-1', tyre_set_id: input.assigned }]
+              : [],
+          ),
+      },
+      tyreSetEvent: {
+        findMany: jest.fn(async ({ where }) =>
+          where.event_type && input.gone
+            ? [
+                {
+                  tyre_set_id: input.gone.setId,
+                  event_type: input.gone.event,
+                  workshop_order_id: input.gone.orderId ?? null,
+                },
+              ]
+            : [],
+        ),
+      },
+      tyreSetPreparation: { findMany: jest.fn().mockResolvedValue([]) },
+      tyreMeasurement: {
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    };
+    const rows = await loadPrepareRows(
+      prisma as never,
+      { tenantId: 't1', siteId: 's1' },
+      {
+        targetDate: '2030-12-05',
+        timeZone: 'Europe/Vienna',
+        swap: SWAP,
+        canReadCustomer: false,
+      },
+    );
+    expect(prisma.tyreSetOutboundAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 't1', site_id: 's1' }),
+      }),
+    );
+    return rows.items.map((item) => [
+      item.tyreSetId,
+      item.setSource,
+      item.needsSetChoice,
+    ]);
+  }
+
+  it('lists only the assigned set, also outside the season', async () => {
+    await expect(
+      load({
+        stored: [set('old'), set('new'), set('summer', 'SUMMER')],
+        assigned: 'summer',
+      }),
+    ).resolves.toEqual([['summer', 'ASSIGNED', false]]);
+  });
+
+  it('marks several candidates without an assignment', async () => {
+    await expect(load({ stored: [set('old'), set('new')] })).resolves.toEqual([
+      ['old', 'SEASON', true],
+      ['new', 'SEASON', true],
+    ]);
+  });
+
+  it('does not mark a single candidate', async () => {
+    await expect(load({ stored: [set('old')] })).resolves.toEqual([
+      ['old', 'SEASON', false],
+    ]);
+  });
+
+  it('lists nothing once the assigned set was checked out for the order', async () => {
+    await expect(
+      load({
+        stored: [set('old')],
+        assigned: 'new',
+        gone: { setId: 'new', event: 'CHECK_OUT', orderId: 'order-1' },
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('lists nothing once another set went out for the order (assignment released)', async () => {
+    await expect(
+      load({
+        stored: [set('new')],
+        gone: { setId: 'old', event: 'CHECK_OUT', orderId: 'order-1' },
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('keeps the order when the set was checked out, returned and then disposed of', async () => {
+    await expect(
+      load({
+        stored: [set('old')],
+        assigned: 'new',
+        gone: { setId: 'new', event: 'DISPOSED' },
+      }),
+    ).resolves.toEqual([['old', 'SEASON', true]]);
+  });
+
+  it('asks for clarification when the assigned set left storage otherwise', async () => {
+    await expect(
+      load({ stored: [set('old')], assigned: 'new' }),
+    ).resolves.toEqual([['old', 'SEASON', true]]);
   });
 });

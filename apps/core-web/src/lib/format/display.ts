@@ -300,3 +300,11 @@ export function formatOdometerKm(value: number | null | undefined): string {
   }
   return `${formatWithIntlNumber(value)} km`
 }
+
+/** Mileage with thousands separator and unit: DE "35.120 km", EN "35,120 km". de-DE because de-AT groups with a space. */
+export function formatMileageKm(value: number | string, language: string = 'de'): string {
+  const parsed = parseFiniteNumber(value)
+  if (parsed == null) return String(value)
+  const locale = language.startsWith('en') ? 'en-GB' : 'de-DE'
+  return `${formatWithIntlNumberInLocale(parsed, locale, {})} km`
+}

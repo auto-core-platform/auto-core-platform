@@ -10,6 +10,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   waiting_tasks: 'waitingTasks',
+  pickup_ready: 'readyForPickup',
   match_exact_number: 'matchExactNumber',
 }
 
@@ -23,7 +24,7 @@ export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, toda
   }
 }
 
-export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'ready', 'all'] as const
+export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'pickup', 'ready', 'all'] as const
 export type WorkshopOrderQuickFilter = (typeof WORKSHOP_ORDER_QUICK_FILTERS)[number]
 
 /** The list shows open orders unless the URL says otherwise (`filter_status`). */
@@ -50,6 +51,9 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
         { field: 'statuses', value: OPEN_STATUSES },
         { field: 'waiting_tasks', value: 'true' },
       ]
+    case 'pickup':
+      // The API rule shared with the board: finished or invoiced, car not handed over (AUT-2849).
+      return [{ field: 'pickup_ready', value: 'true' }]
     case 'ready':
       return [{ field: 'statuses', value: 'COMPLETED' }]
     case 'all':
@@ -60,7 +64,7 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
 const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
 
 /** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
-export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks']
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks', 'pickup_ready']
 
 function hasStatusScope(filters: FilterParam[]): boolean {
   return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))

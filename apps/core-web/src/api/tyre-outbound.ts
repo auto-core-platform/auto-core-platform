@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { useAuthSession } from './auth-session'
 import { fetchWithAuth } from './client'
+import { tyrePrepareKeys } from './tyre-prepare'
 import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
 
@@ -27,6 +28,17 @@ export function useTyreOutboundState(orderId: string, enabled: boolean) {
   })
 }
 
+async function changeOutbound(orderId: string, tyreSetId: string | null): Promise<TyreOutboundState> {
+  const response = await fetchWithAuth(
+    orderPath(orderId),
+    tyreSetId === null
+      ? { method: 'DELETE' }
+      : { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tyreSetId }) },
+  )
+  if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.outbound.failed'))
+  return (await response.json()) as TyreOutboundState
+}
+
 /** Assigns the set (`tyreSetId`) or removes the assignment (`null`) of the order. */
 export function useTyreOutboundChange(orderId: string) {
   const queryClient = useQueryClient()
@@ -34,16 +46,23 @@ export function useTyreOutboundChange(orderId: string) {
     mutationKey: ['tyre-outbound', 'change'],
     networkMode: 'always',
     retry: false,
-    mutationFn: async (tyreSetId: string | null) => {
-      const response = await fetchWithAuth(
-        orderPath(orderId),
-        tyreSetId === null
-          ? { method: 'DELETE' }
-          : { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tyreSetId }) },
-      )
-      if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.outbound.failed'))
-      return (await response.json()) as TyreOutboundState
-    },
+    mutationFn: (tyreSetId: string | null) => changeOutbound(orderId, tyreSetId),
     onSettled: () => queryClient.invalidateQueries({ queryKey: tyreOutboundKeys.all }),
+  })
+}
+
+/** Assignment from a list with many orders (Reifen vorbereiten): order and set are named per call. */
+export function useAssignTyreOutboundSet() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-outbound', 'assign'],
+    networkMode: 'always',
+    retry: false,
+    mutationFn: (input: { orderId: string; tyreSetId: string }) => changeOutbound(input.orderId, input.tyreSetId),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: tyreOutboundKeys.all }),
+        queryClient.invalidateQueries({ queryKey: tyrePrepareKeys.all }),
+      ]),
   })
 }

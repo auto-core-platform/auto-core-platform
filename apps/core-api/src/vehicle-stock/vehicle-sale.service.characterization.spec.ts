@@ -893,6 +893,38 @@ describe('VehicleSaleService characterization', () => {
       );
     });
 
+    it('keeps the reservation deposit on the sale and guards it at the stock write (AUT-3575)', async () => {
+      const deposit = new Prisma.Decimal(1000);
+      const sale = saleFixture();
+      const reserved = {
+        ...sale,
+        vehicle: {
+          ...sale.vehicle,
+          reserved_for_customer_id: customerId,
+          reservation_deposit: deposit,
+        },
+      };
+      primeFinalize(reserved as unknown as ReturnType<typeof saleFixture>);
+
+      await finalizer.finalize(saleId);
+
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reservation_deposit_snapshot: deposit,
+          }),
+        }),
+      );
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            reserved_for_customer_id: customerId,
+            reservation_deposit: deposit,
+          }),
+        }),
+      );
+    });
+
     it('refuses to finalize when the vehicle is no longer sellable at the stock guard', async () => {
       primeFinalize(saleFixture(), { stockGuardCount: 0 });
       const error = await rejectionOf(finalizer.finalize(saleId));

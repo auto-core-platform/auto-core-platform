@@ -190,6 +190,7 @@ test.describe('Vehicle edit dialog, extra fields (AUT-1764)', () => {
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
     await dialog.getByLabel(FIELD.typenschein).fill('TS-9')
     await dialog.getByRole('button', { name: DE_COMMON.actions.cancel }).click()
+    await page.getByRole('button', { name: DE_COMMON.discardChanges.confirm, exact: true }).click()
     await expect(dialog).toBeHidden()
 
     let body: Record<string, unknown> | undefined

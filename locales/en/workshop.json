@@ -1098,6 +1098,7 @@
         "open": "Open",
         "today": "Due today",
         "waiting": "Waiting (parts/customer)",
+        "pickup": "Ready for pickup",
         "ready": "Done – not invoiced",
         "all": "All"
       },
@@ -2602,6 +2603,20 @@
     "openDrafts_one": "{{count}} draft still open",
     "openDrafts_other": "{{count}} drafts still open"
   },
+  "billingNotice": {
+    "label": "Invoices of this order",
+    "invoice": "Invoice {{number}}",
+    "credited": "Invoice {{number}} credited",
+    "creditNote": "Credit note {{number}}",
+    "creditNotePending": "Credit note",
+    "onlyNew": "Only new lines are invoiced.",
+    "supplementary": "Bill extras",
+    "supplementaryTitle": "Bill extras on this order?",
+    "supplementaryDescription": "The order goes back to Completed. The new invoice holds only new lines.",
+    "supplementaryConfirm": "Bill extras",
+    "supplementaryCancel": "Cancel",
+    "supplementaryFailed": "Could not reopen the order"
+  },
   "checkout": {
     "discountLeave": {
       "title": "Discount not saved",
@@ -2614,6 +2629,7 @@
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
+    "rebill": "Invoice again",
     "toast": {
       "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
@@ -3019,6 +3035,7 @@
       "pending": "Processing…"
     },
     "complete": {
+      "offline": "Offline: cannot complete check-in",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
@@ -3373,6 +3390,7 @@
       "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
+    "dayFull": "This day is fully booked. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {
       "400": "Check your input and try again.",
@@ -3398,7 +3416,7 @@
     "empty": "No matching package",
     "added": "Package added",
     "addFailed": "Package could not be added",
-    "more": "Narrow further packages with the search"
+    "loadMore": "Load more"
   },
   "bookingRequests": {
     "title": "Booking requests",
