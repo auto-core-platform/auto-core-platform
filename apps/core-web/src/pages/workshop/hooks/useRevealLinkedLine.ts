@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { revealLineRow } from './revealTaskRow'
 
@@ -22,4 +22,11 @@ export function useRevealLinkedLine(expandTask: (taskId: string) => void): void 
       { replace: true },
     )
   }, [taskId, lineId, expandTask, setParams])
+}
+
+/** The expanded task of the order page, which a link to one of its lines opens too. */
+export function useExpandedTaskId() {
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+  useRevealLinkedLine(setExpandedTaskId)
+  return [expandedTaskId, setExpandedTaskId] as const
 }

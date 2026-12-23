@@ -1,8 +1,8 @@
 import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
-import { useRevealLinkedLine } from "./hooks/useRevealLinkedLine";
+import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
@@ -107,8 +107,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = orderCheckInHrefFor(order, access);
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
-  useRevealLinkedLine(setExpandedTaskId);
+  const [expandedTaskId, setExpandedTaskId] = useExpandedTaskId();
 
   const {
     taskLineItemOverrides,

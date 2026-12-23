@@ -12,7 +12,7 @@ export type WorkshopExtraWorkIssued = components['schemas']['WorkshopExtraWorkIs
 /** AUT-4400: the issued parts that limiting the order cannot remove. */
 export function useWorkshopExtraWorkIssued(orderId: string) {
   return useQuery({
-    queryKey: [...workshopKeys.order(orderId), 'extra-work-issued'],
+    queryKey: workshopKeys.extraWorkIssued(orderId),
     queryFn: async (): Promise<WorkshopExtraWorkIssued> => {
       const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/extra-work-resolution`)
       if (!response.ok) await throwApiResponseError(response, 'Failed to load issued extra parts')

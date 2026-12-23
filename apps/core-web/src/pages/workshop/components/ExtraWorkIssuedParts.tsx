@@ -82,7 +82,7 @@ export function ExtraWorkIssuedParts({ orderId, issued, failed, onRetry, choice,
     <section className="space-y-3 rounded-md border p-3 text-sm" data-testid="extra-work-issued">
       <div className="flex items-center gap-1">
         <h3 className="font-medium">{t('extraWork.issued.title')}</h3>
-        <InfoHint label={t('extraWork.issued.hintLabel')}>{t('extraWork.issued.hint')}</InfoHint>
+        <InfoHint label={t('extraWork.issued.hintLabel')}>{t('extraWork.issued.info')}</InfoHint>
       </div>
       <IssuedLines orderId={orderId} issued={issued} onLeave={onLeave} />
       {issued.split_invoicing_enabled ? null : <p className="text-muted-foreground">{t('extraWork.issued.splitOff')}</p>}

@@ -3917,7 +3917,7 @@
     "issued": {
       "title": "Bereits entnommen",
       "hintLabel": "Hinweis zu entnommenen Teilen",
-      "hint": "Kulanz oder Intern: Das Teil bleibt ausgebucht, die Werkstatt trägt die Kosten. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
+      "info": "Kulanz oder Intern: Das Teil bleibt ausgebucht, die Werkstatt trägt die Kosten. Sonst die Entnahme zurücknehmen und das Teil ins Lager zurücklegen.",
       "undo": "Entnahme zurücknehmen",
       "undoAria": "Entnahme zurücknehmen: {{part}}",
       "bearer": "Kosten trägt",

@@ -230,6 +230,16 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       .set(admin())
       .send({ workshopOrderId: orderId, ...body });
 
+  /** Finishes the order and returns the gross total of the invoice draft. */
+  async function finishAndInvoice(orderId: string, taskId: string) {
+    await finish(orderId, taskId).expect(200);
+    await draftInvoice(orderId).expect(201);
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+    });
+    return invoice.total_gross.toFixed(2);
+  }
+
   const resolve = (orderId: string, body: Record<string, unknown>) =>
     api()
       .post(`/api/workshop/orders/${orderId}/extra-work-resolution`)
@@ -697,12 +707,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       expect((await issuedOf(orderId).expect(200)).body.issued_lines).toEqual(
         [],
       );
-      await finish(orderId, taskId).expect(200);
-      await draftInvoice(orderId).expect(201);
-      const invoice = await prisma.invoice.findFirstOrThrow({
-        where: { workshop_order_id: orderId },
-      });
-      expect(invoice.total_gross.toFixed(2)).toBe('323.88');
+      expect(await finishAndInvoice(orderId, taskId)).toBe('323.88');
     });
   });
 
@@ -769,12 +774,7 @@ describe('Workshop estimate extra work (e2e, AUT-3871)', () => {
       removed_lines: ['LAB-EXTRA'],
     });
 
-    await finish(orderId, taskId).expect(200);
-    await draftInvoice(orderId).expect(201);
-    const invoice = await prisma.invoice.findFirstOrThrow({
-      where: { workshop_order_id: orderId },
-    });
-    expect(invoice.total_gross.toFixed(2)).toBe('323.88');
+    expect(await finishAndInvoice(orderId, taskId)).toBe('323.88');
     expect(entry.changed_fields).toEqual([
       'extra_work_answer',
       'total_gross',

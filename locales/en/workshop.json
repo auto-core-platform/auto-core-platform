@@ -3917,7 +3917,7 @@
     "issued": {
       "title": "Already issued",
       "hintLabel": "About issued parts",
-      "hint": "Goodwill or internal: the part stays booked out and the workshop carries the cost. Otherwise undo the issue and return the part to stock.",
+      "info": "Goodwill or internal: the part stays booked out and the workshop carries the cost. Otherwise undo the issue and return the part to stock.",
       "undo": "Undo issue",
       "undoAria": "Undo issue: {{part}}",
       "bearer": "Cost goes to",
