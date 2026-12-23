@@ -1,11 +1,11 @@
 import {
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AgentPolicyTier, Prisma, type AgentProposal } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
@@ -26,8 +26,15 @@ import {
   assertOrderSiteMatchesActiveSite,
   assertSiteMatchesSimulation,
 } from './agent-proposal-decision-site.js';
+import {
+  AGENT_PROPOSAL_REASON_CODES,
+  agentProposalReasonCode,
+} from './agent-proposal-reason-code.js';
+import { resubmitCommandId } from './agent-proposal-successor.js';
 import { sanitizeValidatorError } from './agent-proposal-submit-validation.js';
 import type { AgentProposalResponseDto } from './dto/agent-proposal.dto.js';
+
+const PUBLIC_APPOINTMENT_ACTION = 'workshop.public_appointment';
 
 export const AGENT_PROPOSAL_NOT_EXPIRED = 'AGENT_PROPOSAL_NOT_EXPIRED';
 export const AGENT_PROPOSAL_ALREADY_RESUBMITTED =
@@ -84,7 +91,7 @@ export class AgentProposalResubmitService {
       ) {
         throw alreadyResubmitted();
       }
-      throw sanitizeValidatorError(error);
+      throw withReasonCode(sanitizeValidatorError(error));
     }
   }
 
@@ -109,6 +116,7 @@ export class AgentProposalResubmitService {
       });
     }
     await expirePendingProposal(this.prisma, proposal, tenantId);
+    assertNotPublicRequest(proposal);
     assertRoleMayApprove(role, proposal.action_type);
     if (proposal.tier === AgentPolicyTier.HUMAN_ONLY) {
       throw new UnprocessableEntityException(
@@ -126,6 +134,35 @@ export class AgentProposalResubmitService {
   }
 }
 
+/**
+ * A public API request (ADR-0042) is not submitted again: the partner sees it as
+ * expired and requests anew, and its slot, key and personal data rules belong
+ * to that write path.
+ */
+function assertNotPublicRequest(proposal: AgentProposal): void {
+  if (
+    proposal.action_type === PUBLIC_APPOINTMENT_ACTION ||
+    proposal.api_key_id
+  ) {
+    throw new UnprocessableEntityException({
+      code: AGENT_PROPOSAL_REASON_CODES.ACTION_UNAVAILABLE,
+      message: 'Public API requests cannot be submitted again',
+    });
+  }
+}
+
+/**
+ * The simulation refuses with the same texts as an approval, often without a
+ * code; attach the stable one so the client can name the reason.
+ */
+function withReasonCode(error: unknown): unknown {
+  if (!(error instanceof HttpException)) return error;
+  const code = agentProposalReasonCode(error.message);
+  return code
+    ? new HttpException({ code, message: error.message }, error.getStatus())
+    : error;
+}
+
 function alreadyResubmitted(): ConflictException {
   return new ConflictException({
     code: AGENT_PROPOSAL_ALREADY_RESUBMITTED,
@@ -140,15 +177,4 @@ function withoutPins(payload: Prisma.JsonValue): Record<string, unknown> {
       ([key]) => !key.startsWith('pinned_'),
     ),
   );
-}
-
-/** Deterministic UUID of the successor of one expired proposal. */
-export function resubmitCommandId(
-  tenantId: string,
-  proposalId: string,
-): string {
-  const hex = createHash('sha256')
-    .update(`agent-proposal-resubmit:${tenantId}:${proposalId}`)
-    .digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

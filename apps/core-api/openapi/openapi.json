@@ -63415,6 +63415,33 @@
           "model"
         ]
       },
+      "AgentProposalSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at"
+        ]
+      },
       "AgentProposalEffectiveSummaryDto": {
         "type": "object",
         "properties": {
@@ -63627,6 +63654,16 @@
               "EXPIRED",
               "EXECUTED",
               "FAILED"
+            ]
+          },
+          "resubmitted_as": {
+            "nullable": true,
+            "description": "Set on list and detail reads of an expired proposal that was submitted again: the new proposal. Such a proposal cannot be submitted a second time.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentProposalSuccessorDto"
+              }
             ]
           },
           "payload_json": {

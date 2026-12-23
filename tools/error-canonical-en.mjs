@@ -1,5 +1,10 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  AGENT_PROPOSAL_ACTION_UNAVAILABLE: "This action cannot be run again.",
+  AGENT_PROPOSAL_CUSTOMER_CHANGED: "The customer data changed in the meantime.",
+  AGENT_PROPOSAL_DATA_CHANGED: "The data changed in the meantime.",
+  AGENT_PROPOSAL_EMAIL_TAKEN: "The email address or VAT ID is already taken.",
+  AGENT_PROPOSAL_VEHICLE_EXISTS: "The vehicle already exists.",
   AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN: "Unknown action type. The proposal was not created.",
   AGENT_PROPOSAL_PAYLOAD_INVALID: "The action details are invalid or incomplete.",
   ESTIMATE_ORDER_CLOSED:

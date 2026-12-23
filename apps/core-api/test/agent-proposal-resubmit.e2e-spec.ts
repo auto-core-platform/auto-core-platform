@@ -9,6 +9,7 @@ import {
   createMemberBearer,
   createTenantAwarePrisma,
   createTestTenant,
+  resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -111,6 +112,14 @@ describe('Agent proposal resubmit (e2e)', () => {
     });
     expect(unchanged.last_name).toBe('Beispiel');
 
+    const list = await request(app.getHttpServer())
+      .get('/api/agent-proposals?status=EXPIRED')
+      .set('Authorization', owner)
+      .expect(200);
+    expect(list.body.data).toMatchObject([
+      { id: proposal.id, resubmitted_as: { id: res.body.id, status: 'PENDING' } },
+    ]);
+
     const again = await resubmit(proposal.id, owner).expect(409);
     expect(again.body.code).toBe('AGENT_PROPOSAL_ALREADY_RESUBMITTED');
   });
@@ -129,6 +138,60 @@ describe('Agent proposal resubmit (e2e)', () => {
     await expect(
       prisma.agentProposal.count({ where: { tenant_id: tenant.tenantId } }),
     ).resolves.toBe(1);
+  });
+
+  it('names the reason when the task of a line proposal was deleted', async () => {
+    const owner = await bearerFor('OWNER');
+    const siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    const { customer } = await seed(60 * 60 * 1000);
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        customer_id: customer.id,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2020,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `WO-${randomUUID().slice(0, 8)}`,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+      },
+    });
+    const proposal = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: randomUUID(),
+        action_type: 'workshop_order.add_line',
+        payload_json: {
+          agent_id: 'workshop-agent',
+          workshop_order_id: order.id,
+          // The task the proposal pointed at is gone.
+          workshop_task_id: randomUUID(),
+          line_item: {
+            type: 'PART',
+            item_no: 'ZZ-1',
+            description: 'Brake fluid',
+            quantity: 1,
+            unit_price_cents: 990,
+          },
+        },
+        preview_json: { execution_context: { site_id: siteId } },
+        status: 'PENDING',
+        expires_at: new Date(Date.now() - 60_000),
+      },
+    });
+
+    const res = await resubmit(proposal.id, owner).expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'AGENT_PROPOSAL_TARGET_CHANGED',
+      message: 'Order changed since the proposal was made; please review',
+    });
   });
 
   it('refuses an open proposal', async () => {

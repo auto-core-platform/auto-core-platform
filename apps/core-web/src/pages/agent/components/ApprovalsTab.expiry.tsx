@@ -1,9 +1,12 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 
 import type { AgentProposal } from '@/api/agent-proposals'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -92,6 +95,21 @@ export function ResubmitProposalAction({ proposal }: { proposal: AgentProposal }
           siteName={proposal.workshop_order_summary?.site_name}
           proposalId={proposal.id}
         />
+      ) : null}
+    </div>
+  )
+}
+
+/** An expired proposal that was submitted again: says so, and leads to the open list while the new one waits. */
+export function ResubmittedState({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid={`resubmitted-${proposal.id}`}>
+      <span className="text-sm text-muted-foreground">{t('approvals.resubmitted')}</span>
+      {proposal.resubmitted_as?.status === 'PENDING' ? (
+        <Button asChild variant="outline" size="sm" className="min-h-11 md:min-h-9">
+          <Link to={APP_ROUTE_PATHS.agentSupervision}>{t('approvals.openProposals')}</Link>
+        </Button>
       ) : null}
     </div>
   )

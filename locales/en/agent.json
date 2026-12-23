@@ -73,6 +73,8 @@
     "expiresTomorrow": "Expires tomorrow",
     "resubmit": "Submit again",
     "resubmitProposalAction": "Submit proposal again",
+    "resubmitted": "Already submitted again",
+    "openProposals": "View open proposals",
     "resubmittedFrom": "New from proposal of {{date}}",
     "resubmitTargetGone": "Task or order is gone",
     "resubmitCancelled": "Order is cancelled",

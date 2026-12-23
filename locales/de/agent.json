@@ -73,6 +73,8 @@
     "expiresTomorrow": "Läuft morgen ab",
     "resubmit": "Erneut vorlegen",
     "resubmitProposalAction": "Vorschlag erneut vorlegen",
+    "resubmitted": "Bereits erneut vorgelegt",
+    "openProposals": "Offene Vorschläge ansehen",
     "resubmittedFrom": "Neu aus Vorschlag vom {{date}}",
     "resubmitTargetGone": "Aufgabe oder Auftrag fehlt",
     "resubmitCancelled": "Auftrag ist storniert",

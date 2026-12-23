@@ -44,7 +44,7 @@ import { SwitchSiteButton } from './ApprovalsTab.switchSite'
 import { ProposalSubjectSummary } from './ApprovalsTab.subjectSummary'
 import { buildProposalSubject, type ProposalSubject } from '../agent-proposal-subject'
 import { MechanicFindingEvidence, isMechanicFindingAction } from './ApprovalsTab.mechanicFinding'
-import { ExpiryInfo, ResubmitProposalAction } from './ApprovalsTab.expiry'
+import { ExpiryInfo, ResubmitProposalAction, ResubmittedState } from './ApprovalsTab.expiry'
 import { isResubmittable } from '../proposal-expiry'
 
 type Payload = Record<string, unknown>
@@ -375,6 +375,11 @@ function ApprovalDecisionActions({
   )
 }
 
+function SettledState({ proposal }: { proposal: AgentProposal }) {
+  if (proposal.resubmitted_as) return <ResubmittedState proposal={proposal} />
+  return isResubmittable(proposal) ? <ResubmitProposalAction proposal={proposal} /> : null
+}
+
 function ProposalActions({
   proposal,
   isActionPending,
@@ -382,10 +387,8 @@ function ProposalActions({
   onReject,
   onComplete,
 }: ProposalActionsProps) {
-  // A settled card has no decision left; only an expired one can be submitted again.
-  if (proposal.status !== 'PENDING') {
-    return isResubmittable(proposal) ? <ResubmitProposalAction proposal={proposal} /> : null
-  }
+  // A settled card has no decision left; only an expired one can be submitted again, once.
+  if (proposal.status !== 'PENDING') return <SettledState proposal={proposal} />
 
   return (
     <div className="flex flex-wrap items-center gap-2">

@@ -28,9 +28,16 @@ export function expiringSoonFirst<T extends object>(rows: T[], now: number = Dat
   ]
 }
 
-/** HUMAN_ONLY work was never approvable, so it is not offered again. */
+/** A public API request (ADR-0042) is requested anew by the partner, not submitted again here. */
+const isPublicRequest = (proposal: AgentProposal): boolean =>
+  proposal.action_type === 'workshop.public_appointment' || Boolean(proposal.created_by_agent?.startsWith('api_key:'))
+
+/** HUMAN_ONLY work was never approvable, so it is not offered again; nor is a proposal that already has a successor. */
 export const isResubmittable = (proposal: AgentProposal): boolean =>
-  proposal.status === 'EXPIRED' && proposal.tier !== 'HUMAN_ONLY'
+  proposal.status === 'EXPIRED' &&
+  proposal.tier !== 'HUMAN_ONLY' &&
+  !proposal.resubmitted_as &&
+  !isPublicRequest(proposal)
 
 /** Creation time of the expired proposal this one replaces, if any. */
 export function resubmittedFromDate(proposal: AgentProposal): string | null {

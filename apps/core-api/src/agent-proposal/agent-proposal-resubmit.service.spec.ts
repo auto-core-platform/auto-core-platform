@@ -1,14 +1,15 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   AgentProposalResubmitService,
-  resubmitCommandId,
 } from './agent-proposal-resubmit.service.js';
+import { resubmitCommandId } from './agent-proposal-successor.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -169,6 +170,29 @@ describe('AgentProposalResubmitService', () => {
     );
 
     await expect(service.resubmitProposal('old-1')).rejects.toThrow();
+    expect(submissions.submitPendingAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Order changed since the proposal was made; please review', 409, 'AGENT_PROPOSAL_TARGET_CHANGED'],
+    ['VEHICLE_STALE_PROPOSAL: the vehicle data changed since this proposal was created.', 409, 'AGENT_PROPOSAL_DATA_CHANGED'],
+  ])('names the refusal "%s" with a stable code', async (message, status, code) => {
+    const { service, submissions } = setup(expired());
+    submissions.submitPendingAction.mockRejectedValue(new ConflictException(message));
+
+    const error = (await service.resubmitProposal('old-1').catch((e: unknown) => e)) as HttpException;
+
+    expect(error.getStatus()).toBe(status);
+    expect(error.getResponse()).toEqual({ code, message });
+  });
+
+  it.each([
+    { action_type: 'workshop.public_appointment' },
+    { api_key_id: 'key-1' },
+  ])('does not submit a public API request again (%o)', async (over) => {
+    const { service, submissions } = setup(expired(over));
+
+    await expect(codeOf(service.resubmitProposal('old-1'))).resolves.toBe('AGENT_PROPOSAL_ACTION_UNAVAILABLE');
     expect(submissions.submitPendingAction).not.toHaveBeenCalled();
   });
 });

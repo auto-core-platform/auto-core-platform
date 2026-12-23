@@ -171,7 +171,10 @@ export class AgentProposalSubmissionService {
       actionType,
       tier: AgentPolicyTier.PROPOSE,
       status: 'PROPOSED',
-      inputSummary: { payload },
+      // Personal data never reaches the action log unmasked (ADR-0042 section 4).
+      inputSummary: {
+        payload: executor.maskProposalPayload?.(payload) ?? payload,
+      },
       resultSummary: { would_change: simulation.wouldChange },
     });
 

@@ -60,6 +60,14 @@ describe('proposal expiry (AUT-2799)', () => {
     expect(isResubmittable(proposal(2))).toBe(false)
   })
 
+  it.each([
+    { resubmitted_as: { id: 'new', status: 'PENDING', created_at: NOW.toISOString() } },
+    { action_type: 'workshop.public_appointment' },
+    { created_by_agent: 'api_key:k1' },
+  ] as const)('does not offer %o again', (over) => {
+    expect(isResubmittable(proposal(-1, { status: 'EXPIRED', ...over }))).toBe(false)
+  })
+
   it('reads the reference to the replaced proposal', () => {
     const source = { id: 'old', created_at: NOW.toISOString() }
     expect(resubmittedFromDate(proposal(2, { preview_json: { resubmitted_from: source } }))).toBe(source.created_at)

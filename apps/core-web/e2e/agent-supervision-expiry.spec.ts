@@ -39,6 +39,16 @@ async function openExpired(page: Page, rows: () => ProposalFixture[]) {
 const mockResubmit = (page: Page, respond: () => ReturnType<typeof json>) =>
   page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals/old-prop/resubmit'), (route) => route.fulfill(respond()))
 
+/** Like the API: the list holds only the rows of the asked status, the triage queue only open ones. */
+async function openLikeTheApi(page: Page, rows: () => ProposalFixture[]) {
+  await openSupervision(page, () => rows().filter((row) => row.status === 'PENDING'))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals'), (route) => {
+    const status = new URL(route.request().url()).searchParams.get('status')
+    return route.fulfill(json({ data: rows().filter((row) => !status || row.status === status) }))
+  })
+  await page.goto(EXPIRED_URL)
+}
+
 for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
   test(`WHEN an expired proposal is submitted again THEN a new open proposal refers to the old one at ${label}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
@@ -47,30 +57,44 @@ for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
     let posts = 0
     await mockResubmit(page, () => {
       posts += 1
+      const old = rows[0]!
       const created = {
         ...agentProposal('new-prop', { payload: payload('Bremsflüssigkeit') }),
-        preview_json: { resubmitted_from: { id: 'old-prop', created_at: rows[0]!.created_at } },
+        preview_json: { resubmitted_from: { id: 'old-prop', created_at: old.created_at } },
+        created_at: hoursFromNow(0),
         expires_at: hoursFromNow(7 * 24),
       } as unknown as ProposalFixture
-      rows = [created]
+      rows = [{ ...old, resubmitted_as: { id: 'new-prop', status: 'PENDING', created_at: created.created_at } } as ProposalFixture, created]
       return json(created, 201)
     })
-    await openExpired(page, () => rows)
+    await openLikeTheApi(page, () => rows)
 
     const card = page.getByTestId('proposal-card-old-prop')
     await expect(card.getByTestId('expired-at-old-prop')).toContainText(copy.expiredAt)
     const button = card.getByTestId('resubmit-btn-old-prop')
     await expect(button).toHaveText(copy.resubmit)
     await expectNoPageScroll(page)
-    if (width === 375) expect(await controlsShorterThan44(card.getByTestId('resubmit-btn-old-prop').locator('..'))).toEqual([])
+    if (width === 375) expect(await controlsShorterThan44(button.locator('..'))).toEqual([])
     await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await testInfo.attach(`proposal-expired-resubmit-offered-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await button.click()
 
     await expectToast(page, copy.resubmitSuccess)
-    await expect(page.getByTestId('resubmitted-from-new-prop')).toBeVisible()
+    const handled = card.getByTestId('resubmitted-old-prop')
+    await expect(handled).toContainText(copy.resubmitted)
+    await expect(button).toHaveCount(0)
+    await expect(page.getByTestId('proposal-card-new-prop')).toHaveCount(0)
+    if (width === 375) expect(await controlsShorterThan44(handled)).toEqual([])
+    await testInfo.attach(`proposal-expired-already-resubmitted-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    await handled.getByRole('link', { name: copy.openProposals }).click()
+
+    const created = page.getByTestId('proposal-card-new-prop')
+    await expect(created.getByTestId('resubmitted-from-new-prop')).toBeVisible()
+    await expect(page.getByTestId('proposal-card-old-prop')).toHaveCount(0)
     expect(posts).toBe(1)
+    await created.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await testInfo.attach(`proposal-resubmitted-with-reference-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])
   })
@@ -111,6 +135,9 @@ test('WHEN nothing has expired THEN the expired view is empty', async ({ page },
   await expect(page.getByTestId('approvals-tab')).toBeVisible()
   await expect(page.locator('[data-testid^="resubmit-btn-"]')).toHaveCount(0)
   await expect(page.locator('[data-testid^="proposal-card-"]')).toHaveCount(0)
+  const empty = page.getByTestId('approvals-empty-state')
+  await expect(empty).toBeVisible()
+  await empty.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await testInfo.attach('proposal-expired-view-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })

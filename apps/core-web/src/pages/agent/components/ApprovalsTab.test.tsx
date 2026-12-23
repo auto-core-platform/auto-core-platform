@@ -1656,6 +1656,21 @@ describe('ApprovalsTab expiry (AUT-2799)', () => {
     expect(screen.getByTestId('disabled-reason').textContent).toBe('Auftrag nicht mehr änderbar')
   })
 
+  it.each([
+    ['PENDING', true],
+    ['REJECTED', false],
+  ] as const)('says that a resubmitted proposal is handled (successor %s)', (status, linked) => {
+    renderTab({
+      proposals: [expired({ resubmitted_as: { id: 'new-prop', status, created_at: hoursFromNow(-1) } })],
+      triageItems: [],
+    })
+    fireEvent.click(screen.getByTestId('filter-all-btn'))
+    expect(screen.queryByTestId('resubmit-btn-old-prop')).toBeNull()
+    const state = screen.getByTestId('resubmitted-old-prop')
+    expect(state.textContent).toContain('Bereits erneut vorgelegt')
+    expect(Boolean(state.querySelector('a[href="/agent/supervision"]'))).toBe(linked)
+  })
+
   it('offers nothing on an expired HUMAN_ONLY proposal', () => {
     renderTab({ proposals: [expired({ tier: 'HUMAN_ONLY' })], triageItems: [] })
     fireEvent.click(screen.getByTestId('filter-all-btn'))
