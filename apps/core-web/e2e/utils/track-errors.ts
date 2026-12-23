@@ -11,7 +11,11 @@ export function trackErrors(page: Page, expected?: ExpectedApiError) {
       errors.push(`console: ${message.text()}`);
   });
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`));
+  page.on('requestfailed', (request) => {
+    // Headless Chromium has no PDF viewer, so it aborts a frame that opens a PDF object URL.
+    if (request.url().startsWith('blob:') && request.resourceType() === 'document') return;
+    errors.push(`requestfailed: ${request.url()}`);
+  });
   page.on('response', (response) => {
     const isExpected = expected && response.status() === expected.status && response.url().endsWith(expected.urlSuffix);
     if (response.status() >= 400 && response.url().includes('/api/') && !isExpected)

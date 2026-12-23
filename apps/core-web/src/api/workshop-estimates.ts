@@ -1,3 +1,4 @@
+import { i18n } from '@/lib/i18n'
 import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
@@ -84,7 +85,7 @@ export function workshopEstimatePdfPath(versionId: string): string {
 export async function fetchWorkshopEstimatePreview(versionId: string): Promise<Blob> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
   if (!response.ok) {
-    await throwHttpError(response, 'Vorschau konnte nicht erstellt werden.')
+    await throwHttpError(response, i18n.t('workshop:estimateCard.previewError'))
   }
   return response.blob()
 }

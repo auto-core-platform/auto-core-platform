@@ -97,7 +97,7 @@ for (const width of [1280, 375] as const) {
     const newTab = page.getByRole('button', { name: deCommon.pdfPreview.openInNewTab })
     await expect(newTab).toBeVisible()
     if (width === 375) {
-      expect((await newTab.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await newTab.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     expect(previews).toHaveLength(1)
     expect(problems).toEqual([])

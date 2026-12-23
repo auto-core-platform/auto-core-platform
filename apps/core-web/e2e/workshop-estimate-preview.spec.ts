@@ -168,7 +168,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
 
     await expect(page.getByTestId('estimate-preview-frame')).toBeVisible()
     expect(await framedSource(page)).toContain('ENTWURF')
-    expect((await page.getByRole('button', { name: 'In neuem Tab öffnen' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await page.getByRole('button', { name: 'In neuem Tab öffnen' }).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('estimate-draft-preview-open-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
