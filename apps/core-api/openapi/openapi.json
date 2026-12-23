@@ -12075,6 +12075,24 @@
             }
           },
           {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "readyForPickup",
             "required": false,
             "in": "query",
@@ -12246,6 +12264,24 @@
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "pickupBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pickupFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -33635,6 +33671,31 @@
         ]
       }
     },
+    "/api/agent-supervision/triage/seen": {
+      "post": {
+        "operationId": "AgentSupervisionController_markTriageSeen",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkSupervisionTriageSeenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Mark a triage hint as seen (hides it for the team)",
+        "tags": [
+          "Agent Supervision"
+        ]
+      }
+    },
     "/api/agent-supervision/summary": {
       "get": {
         "description": "Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.",
@@ -35276,6 +35337,52 @@
         "tags": [
           "scanner-integrations"
         ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setInstallationBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
       }
     },
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -35425,6 +35532,52 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      },
+      "patch": {
+        "operationId": "ScannerIntegrationController_setUserLinkBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScannerEntryBlockedDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -35666,6 +35819,175 @@
           },
           "404": {
             "description": "Customer not found."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/paper": {
+      "post": {
+        "operationId": "CustomerPrivacyDeclarationController_recordPaper",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "controllerLegalEntityId",
+                  "templateVersionId",
+                  "signedOn"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "controllerLegalEntityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "templateVersionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "signedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "granted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDeclarationsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer or controller not found."
+          },
+          "409": {
+            "description": "No such published version, or the paper is already recorded."
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/template-pdf": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_templatePdf",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-declarations/receipts/{receiptId}/document": {
+      "get": {
+        "operationId": "CustomerPrivacyDeclarationController_paperDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No paper declaration with this id."
           }
         },
         "tags": [
@@ -41293,7 +41615,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ],
             "nullable": true
           },
@@ -41422,7 +41745,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -41539,7 +41863,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "contact_address": {
@@ -41638,7 +41963,8 @@
               "UNSUBSCRIBE",
               "PROVIDER",
               "SYSTEM",
-              "SIGNATURE"
+              "SIGNATURE",
+              "PAPER"
             ]
           },
           "revoked_at": {
@@ -82535,6 +82861,50 @@
           "intent"
         ]
       },
+      "AgentSupervisionTriageSubjectDto": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plate of the customer's vehicle on the order."
+          },
+          "order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaner_plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the owning site when it is not the active one; its record opens only after switching."
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "vehicle_plate",
+          "order_number",
+          "loaner_name",
+          "loaner_plate",
+          "other_site_name"
+        ]
+      },
       "AgentSupervisionTriageItemDto": {
         "type": "object",
         "properties": {
@@ -82576,6 +82946,16 @@
               "APPROVE_REJECT",
               "OPEN_RECORD"
             ]
+          },
+          "subject": {
+            "nullable": true,
+            "description": "Who and what the hint is about; null for agent proposals.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentSupervisionTriageSubjectDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82585,7 +82965,8 @@
           "reason",
           "created_at",
           "record_link",
-          "allowed_action"
+          "allowed_action",
+          "subject"
         ]
       },
       "AgentSupervisionTriageListResponseDto": {
@@ -82604,6 +82985,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MarkSupervisionTriageSeenDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_WAITING",
+              "CUSTOMER_DECISION",
+              "OVERDUE_LOANER"
+            ]
+          },
+          "entity_id": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
         ]
       },
       "AgentSupervisionTriageSummaryResponseDto": {
@@ -84307,6 +84709,14 @@
             "type": "string",
             "nullable": true
           },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
+          },
           "mappings": {
             "type": "array",
             "items": {
@@ -84318,6 +84728,8 @@
           "id",
           "installationId",
           "name",
+          "blocked",
+          "used",
           "mappings"
         ]
       },
@@ -84338,13 +84750,23 @@
           "userEmail": {
             "type": "string",
             "nullable": true
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "Blocked: its scans are refused."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "Used in a scan: it can only be blocked."
           }
         },
         "required": [
           "id",
           "scannerUserId",
           "userId",
-          "userEmail"
+          "userEmail",
+          "blocked",
+          "used"
         ]
       },
       "ScannerIntegrationResponseDto": {
@@ -84705,6 +85127,18 @@
           "installationId"
         ]
       },
+      "SetScannerEntryBlockedDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean",
+            "description": "True refuses further scans of this entry."
+          }
+        },
+        "required": [
+          "blocked"
+        ]
+      },
       "CreateScannerStorageMappingDto": {
         "type": "object",
         "properties": {
@@ -85029,6 +85463,64 @@
           "noticeTextVersion"
         ]
       },
+      "PrivacyPaperConsentDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The wording of the box in this version."
+          }
+        },
+        "required": [
+          "purpose",
+          "channel",
+          "text"
+        ]
+      },
+      "PrivacyPaperVersionDto": {
+        "type": "object",
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "noticeTextVersion": {
+            "type": "string"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperConsentDto"
+            }
+          }
+        },
+        "required": [
+          "templateVersionId",
+          "noticeTextVersion",
+          "consents"
+        ]
+      },
       "PrivacyDeclarationFieldOutcomeDto": {
         "type": "object",
         "properties": {
@@ -85088,18 +85580,32 @@
             "type": "string",
             "format": "date-time"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SIGNATURE",
+              "PAPER"
+            ]
+          },
           "deliveryChannel": {
             "type": "string",
             "enum": [
               "TABLET",
               "LINK_EMAIL",
               "LINK_HANDOUT"
-            ]
+            ],
+            "nullable": true,
+            "description": "Null for a signature on paper."
           },
           "signatureRequestId": {
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "recordedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who recorded a signature on paper."
           },
           "fields": {
             "type": "array",
@@ -85115,8 +85621,10 @@
           "noticeTextVersion",
           "language",
           "suppliedAt",
+          "source",
           "deliveryChannel",
           "signatureRequestId",
+          "recordedByName",
           "fields"
         ]
       },
@@ -85147,6 +85655,13 @@
               }
             ]
           },
+          "paperVersions": {
+            "description": "Published and retired versions, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrivacyPaperVersionDto"
+            }
+          },
           "newVersionOpen": {
             "type": "boolean",
             "description": "Computed: the latest receipt is older than a published version that requires a new signature."
@@ -85169,6 +85684,7 @@
           "controllerName",
           "customerType",
           "currentVersion",
+          "paperVersions",
           "newVersionOpen",
           "receipts",
           "requests"

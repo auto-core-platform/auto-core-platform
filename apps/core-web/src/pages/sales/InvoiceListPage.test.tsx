@@ -44,6 +44,7 @@ let mockSites: { id: string; name: string }[] = []
 vi.mock('@/api/sites', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/sites')>()),
   useMySites: () => ({ data: mockSites }),
+  useSiteDirectory: () => ({ data: mockSites }),
 }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),

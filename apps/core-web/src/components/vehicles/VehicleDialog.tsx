@@ -45,6 +45,7 @@ import { VehiclePlateField } from './VehiclePlateField'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
+import { guardDateTextSubmit } from '@/components/ui/date-guard'
 import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface VehicleDialogProps {
@@ -229,7 +230,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
+                        onSubmit={guardDateTextSubmit(form.handleSubmit(guardedSubmit, onInvalid))}
                         className="space-y-4"
                     >
                         <VehicleCustomerField

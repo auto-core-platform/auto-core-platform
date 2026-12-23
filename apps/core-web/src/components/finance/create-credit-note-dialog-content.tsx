@@ -46,6 +46,7 @@ import {
   type CreditQuantityValidation,
 } from '@/lib/credit-note-quantity'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type CreateCreditNoteDialogProps = {
   invoice: Invoice
@@ -562,7 +563,7 @@ export function CreateCreditNoteDialog({
           creditContext={creditContext}
           discountReason={amount.blockReason}
           onCancel={() => onOpenChange(false)}
-          onCreate={() => void handleCreate()}
+          onCreate={guardDateSave(handleCreate)}
         />
       </DialogContent>
     </Dialog>
