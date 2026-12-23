@@ -114,3 +114,11 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 ### Amendment 2026-12-20 (review): ignoring and restoring debits
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
+
+## Amendment (2026-12-23) — Statement balances
+
+[AUT-2926](https://linear.app/auto-core-platform/issue/AUT-2926): an import stores the booked opening (`OPBD`, else `PRCD`) and closing (`CLBD`) balance of the file and the difference `closing - (opening + entries)`. A difference or a break between statements is shown with its amount and never blocks the import.
+
+- Only EUR balances. Interim balances (`SubTp` `INTM`) are ignored. A file that holds only some pages of a paginated statement has no difference check.
+- A break is computed when reading: opening balance against the closing balance of the import of the same account that ends latest on or before it starts. A later upload of the missing statement clears it.
+- Files without balances, and imports from before this change, are not checked.

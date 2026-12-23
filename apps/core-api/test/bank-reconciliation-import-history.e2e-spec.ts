@@ -246,6 +246,82 @@ describe('Bank statement import history (e2e)', () => {
     expect(account.gaps).toEqual([]);
   });
 
+  it('stores balances, reports difference and missing statement, per tenant (AUT-2926)', async () => {
+    await seedImports();
+    const withBalances = (
+      stmtId: string,
+      date: string,
+      opening: string,
+      closing: string,
+    ): Buffer => {
+      const bal = (code: string, amount: string) =>
+        `<Bal><Tp><CdOrPrtry><Cd>${code}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>`;
+      return Buffer.from(
+        camt053(ibanA, stmtId, [date])
+          .toString('utf8')
+          .replace('<Ntry>', `${bal('OPBD', opening)}${bal('CLBD', closing)}<Ntry>`),
+        'utf8',
+      );
+    };
+
+    // 1000 + 10 booked, but the statement closes at 5000.
+    const first = await importFile(
+      ownerHeaderA,
+      withBalances('BAL-1', day(14), '1000.00', '5000.00'),
+    );
+    expect(first.body).toMatchObject({
+      balanceDifference: '3990.00',
+      importedCount: 1,
+    });
+    // Opens at 5200 although the previous statement closed at 5000.
+    const second = await importFile(
+      ownerHeaderA,
+      withBalances('BAL-2', day(15), '5200.00', '5210.00'),
+    );
+    expect(second.body.balanceDifference).toBe('0.00');
+
+    const accounts = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(accounts.body.data[0].balance_issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'DIFFERENCE', amount: '3990.00' }),
+        expect.objectContaining({
+          kind: 'MISSING_STATEMENT',
+          amount: '200.00',
+          booking_from: day(15),
+        }),
+      ]),
+    );
+    expect(accounts.body.data[0].balance_issues).toHaveLength(2);
+
+    // The predecessor is found even when it is outside the page.
+    const history = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports')
+      .query({ limit: 1, receiving_iban: ibanA })
+      .set('Authorization', ownerHeaderA)
+      .expect(200);
+    expect(history.body.data[0]).toMatchObject({
+      statement_id: 'BAL-2',
+      opening_balance: '5200.00',
+      closing_balance: '5210.00',
+      balance_difference: '0.00',
+      balance_break: '200.00',
+    });
+
+    const otherTenant = await request(app.getHttpServer())
+      .get('/api/bank-reconciliation/imports/accounts')
+      .set('Authorization', ownerHeaderB)
+      .expect(200);
+    expect(otherTenant.body.data[0].balance_issues).toEqual([]);
+    expect(otherTenant.body.data[0].last_import).toMatchObject({
+      opening_balance: null,
+      closing_balance: null,
+      balance_break: null,
+    });
+  });
+
   it.each([
     ['ACCOUNTING', 200],
     ['SALES', 403],

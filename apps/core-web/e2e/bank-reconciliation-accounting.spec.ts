@@ -100,6 +100,7 @@ async function open(page: Page, handlers: Handlers) {
             },
             booked_until: '2026-11-30',
             gaps: [],
+            balance_issues: [],
           },
         ],
       }),

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   GLOBAL_LIST_LIMIT_MAX,
   LIST_CURSOR_ENDPOINT,
@@ -13,10 +14,12 @@ import {
   userDisplayName,
 } from './bank-user-display-name.js';
 import { toImportWarnings } from './bank-import-screening.js';
+import { balanceBreak } from './bank-statement-balances.js';
 import { findBookingGaps, type BookingPeriod } from './bank-import-gaps.js';
 import type {
   BankImportAccountDto,
   BankImportAccountsResponseDto,
+  BankImportBalanceIssueDto,
   BankStatementImportItemDto,
   ListBankStatementImportsQueryDto,
   ListBankStatementImportsResponseDto,
@@ -41,6 +44,9 @@ type ImportRow = {
   createdAt: Date;
   booking_from: Date | null;
   booking_to: Date | null;
+  opening_balance: Prisma.Decimal | null;
+  closing_balance: Prisma.Decimal | null;
+  balance_difference: Prisma.Decimal | null;
   uploaded_by_user: {
     firstName: string | null;
     lastName: string | null;
@@ -63,6 +69,9 @@ const IMPORT_SELECT = {
   createdAt: true,
   booking_from: true,
   booking_to: true,
+  opening_balance: true,
+  closing_balance: true,
+  balance_difference: true,
   uploaded_by_user: { select: BANK_USER_NAME_SELECT },
 } as const;
 
@@ -70,7 +79,33 @@ function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-function toImportDto(row: ImportRow): BankStatementImportItemDto {
+/** Imports ending on the same day that can precede a statement. */
+const PREDECESSOR_CANDIDATES = 5;
+
+function balanceIssues(rows: ImportRow[]): BankImportBalanceIssueDto[] {
+  return rows.flatMap((row) => {
+    const period = {
+      import_id: row.id,
+      booking_from: row.booking_from ? isoDate(row.booking_from) : null,
+      booking_to: row.booking_to ? isoDate(row.booking_to) : null,
+    };
+    const issues: BankImportBalanceIssueDto[] = [];
+    if (row.balance_difference && !row.balance_difference.isZero()) {
+      const amount = row.balance_difference.toFixed(2);
+      issues.push({ ...period, kind: 'DIFFERENCE', amount });
+    }
+    const missing = balanceBreak(row, rows);
+    if (missing) {
+      issues.push({ ...period, kind: 'MISSING_STATEMENT', amount: missing });
+    }
+    return issues;
+  });
+}
+
+function toImportDto(
+  row: ImportRow,
+  previous: ImportRow[],
+): BankStatementImportItemDto {
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
@@ -86,6 +121,10 @@ function toImportDto(row: ImportRow): BankStatementImportItemDto {
     total_entries: row.total_entries,
     booking_from: row.booking_from ? isoDate(row.booking_from) : null,
     booking_to: row.booking_to ? isoDate(row.booking_to) : null,
+    opening_balance: row.opening_balance?.toFixed(2) ?? null,
+    closing_balance: row.closing_balance?.toFixed(2) ?? null,
+    balance_difference: row.balance_difference?.toFixed(2) ?? null,
+    balance_break: balanceBreak(row, previous),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -141,15 +180,43 @@ export class BankImportHistoryService {
           return {
             legal_entity_id: latest.legal_entity_id,
             receiving_iban,
-            last_import: toImportDto(latest),
+            last_import: toImportDto(latest, recent),
             booked_until: bookedUntil ? isoDate(bookedUntil) : null,
             gaps: findBookingGaps(covered),
+            balance_issues: balanceIssues(recent),
           };
         },
       ),
     );
     data.sort((a, b) => a.receiving_iban.localeCompare(b.receiving_iban));
     return { data };
+  }
+
+  /** The statements just before each row, which may be outside the page. */
+  private withPredecessors(tenantId: string, rows: ImportRow[]) {
+    return Promise.all(
+      rows.map(async (row) => ({
+        ...row,
+        previous:
+          row.opening_balance && row.booking_from
+            ? await this.prisma.bankStatementImport.findMany({
+                where: {
+                  tenant_id: tenantId,
+                  receiving_iban: row.receiving_iban,
+                  id: { not: row.id },
+                  booking_to: { lte: row.booking_from },
+                  NOT: {
+                    booking_from: row.booking_from,
+                    booking_to: row.booking_to,
+                  },
+                },
+                orderBy: [{ booking_to: 'desc' }, { createdAt: 'desc' }],
+                take: PREDECESSOR_CANDIDATES,
+                select: IMPORT_SELECT,
+              })
+            : [],
+      })),
+    );
   }
 
   async listImports(
@@ -186,13 +253,10 @@ export class BankImportHistoryService {
       },
       {
         findMany: (where, orderBy, take) =>
-          this.prisma.bankStatementImport.findMany({
-            where,
-            orderBy,
-            take,
-            select: IMPORT_SELECT,
-          }),
-        mapRow: toImportDto,
+          this.prisma.bankStatementImport
+            .findMany({ where, orderBy, take, select: IMPORT_SELECT })
+            .then((rows) => this.withPredecessors(tenantId, rows)),
+        mapRow: (row) => toImportDto(row, row.previous),
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
       },

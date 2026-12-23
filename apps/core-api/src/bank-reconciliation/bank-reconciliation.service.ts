@@ -60,6 +60,7 @@ import {
   Camt053ContentError,
   Camt053EmptyError,
 } from './camt053.parser.js';
+import { fileBalances, type FileBalances } from './bank-statement-balances.js';
 
 const DEFAULT_LIST_LIMIT = 50;
 
@@ -210,6 +211,7 @@ function toImportRecord(p: {
   duplicateCount: number;
   screened: ReturnType<typeof screenBankEntries>;
   bookingPeriod: { from: Date; to: Date } | null;
+  balances: FileBalances;
 }): Prisma.BankStatementImportUncheckedCreateInput {
   return {
     tenant_id: p.tenantId,
@@ -230,6 +232,9 @@ function toImportRecord(p: {
     warnings: p.screened.warnings,
     booking_from: p.bookingPeriod?.from ?? null,
     booking_to: p.bookingPeriod?.to ?? null,
+    opening_balance: p.balances.opening,
+    closing_balance: p.balances.closing,
+    balance_difference: p.balances.difference,
   };
 }
 
@@ -409,6 +414,7 @@ function existingImportResult(
     skippedZeroCount: existing.skipped_zero_count,
     rejectedFutureCount: existing.rejected_future_count,
     warnings: toImportWarnings(existing.warnings),
+    balanceDifference: existing.balance_difference?.toFixed(2) ?? null,
     deduplicated: true,
   };
 }
@@ -464,6 +470,7 @@ export class BankReconciliationService {
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
     const bookingPeriod = statementBookingPeriod(parsed.statements);
+    const balances = fileBalances(parsed.statements);
     const currentUser = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -508,6 +515,7 @@ export class BankReconciliationService {
           duplicateCount,
           screened,
           bookingPeriod,
+          balances,
         }),
       });
 
@@ -567,6 +575,7 @@ export class BankReconciliationService {
         skippedZeroCount: screened.skippedZeroCount,
         rejectedFutureCount: screened.rejectedFutureCount,
         warnings: screened.warnings,
+        balanceDifference: balances.difference,
         deduplicated: false,
       };
     });

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { BalanceWarning, ImportBalances } from './bank-import-balances'
 
 export function shortIban(iban: string): string {
   return iban.length > 8 ? `${iban.slice(0, 4)}…${iban.slice(-4)}` : iban
@@ -79,6 +80,7 @@ function AccountRow({ account, onOpenHistory }: { account: BankImportAccount; on
         </Button>
       </div>
       <GapWarning account={account} />
+      <BalanceWarning account={account} />
     </li>
   )
 }
@@ -121,6 +123,7 @@ function ImportHistorySheet({ iban, onClose }: { iban: string | null; onClose: (
                     duplicates: item.duplicate_count,
                   })}
                 </p>
+                <ImportBalances item={item} />
                 {item.skipped_zero_count + item.rejected_future_count > 0 ? (
                   <p className="text-muted-foreground">
                     {t('bankReconciliation.imports.skipped', {

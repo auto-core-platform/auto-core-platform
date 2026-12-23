@@ -639,7 +639,7 @@ function useBankReconciliationMutations(params: {
         if (outcome.kind === 'info') {
           toast.info(outcome.message)
         } else {
-          toast.success(
+          toast[outcome.kind](
             outcome.message,
             outcome.showOpen
               ? { action: { label: t('bankReconciliation.showFirstOpen'), onClick: showOpenTransactions } }
