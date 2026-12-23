@@ -1780,6 +1780,8 @@
       "acceptedEmpty": "Nothing accepted yet.",
       "loading": "Loading appointments…",
       "loadError": "Could not load appointments.",
+      "truncated": "Not all appointments without a bay fit in this list.",
+      "allOrders": "All orders",
       "state": {
         "expected": "Expected",
         "overdue": "Overdue",

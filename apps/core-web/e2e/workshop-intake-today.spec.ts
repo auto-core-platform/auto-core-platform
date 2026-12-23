@@ -24,7 +24,15 @@ function booking(id: string, status: string, offsetMs: number, name: string, pla
   }
 }
 
-const PLANNER = (bookings: unknown[]) => ({
+/** A phone appointment (AUT-2836): planned, with a time, but without a bay. */
+function withoutBay(id: string, offsetMs: number, name: string, plate: string) {
+  // JSON drops the undefined fields, as the planner's unassigned orders have neither.
+  return { ...booking(id, 'SCHEDULED', offsetMs, name, plate), bayId: undefined, occupancyKind: undefined }
+}
+
+const PLANNER = (bookings: unknown[], unassignedOrders: unknown[] = []) => ({
+  unassignedOrders,
+  unassignedTotal: unassignedOrders.length,
   timezone: 'Europe/Vienna',
   slotMinutes: 30,
   range: { from: '', to: '' },
@@ -56,6 +64,7 @@ async function open(
   bookings: unknown[],
   viewport = { width: 1280, height: 900 },
   permissions?: string[],
+  unassigned: unknown[] = [],
 ) {
   await page.clock.setFixedTime(NOW)
   await page.setViewportSize(viewport)
@@ -75,7 +84,7 @@ async function open(
       const start = Date.parse((b as { scheduledStartAt: string }).scheduledStartAt)
       return start >= from && start < to
     }
-    return route.fulfill({ json: PLANNER(bookings.filter(inRange)) })
+    return route.fulfill({ json: PLANNER(bookings.filter(inRange), unassigned.filter(inRange)) })
   })
   await page.goto('/workshop/intake')
   return () => plannerRange
@@ -246,5 +255,35 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('radio', { name: 'Termin annehmen' })).toBeChecked()
     await testInfo.attach('aut2626-intake-overdue-accept-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN appointments without a bay exist THEN they are expected today or overdue and open "Fahrzeug annehmen"', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, [], { width: 375, height: 800 }, undefined, [
+      withoutBay('2001', 2 * HOUR, 'Greta Telefon', 'W-2836T'),
+      withoutBay('2002', -26 * HOUR, 'Hans Telefon', 'W-2836Y'),
+    ])
+    await expect(page.getByRole('heading', { name: /Heute erwartet \(1\)/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Greta Telefon/ })).toContainText('12:00')
+    await expect(page.getByRole('heading', { name: /Überfällig \(1\)/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Hans Telefon/ })).toContainText('09.12.2026')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut2836-intake-without-bay-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-2001'), (route) =>
+      route.fulfill({ json: { id: 'veh-2001', year: 0, make: 'Skoda', model: 'Octavia', vin: 'WVW1', plate: 'W-2836T', customer: { id: 'cus-2001', first_name: 'Greta', last_name: 'Telefon', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-2001/notices'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockEmptyLastOdometer(page)
+    const scheduled = createMockWorkshopOrder({ id: '2001', vehicle_id: 'veh-2001', status: 'SCHEDULED', scheduled_start_at: new Date(NOW.getTime() + 2 * HOUR).toISOString() } as never)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: { data: [scheduled], meta: { total: 1, page: 1, limit: 50, pageCount: 1 } } }),
+    )
+    await page.getByRole('button', { name: /Greta Telefon/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Fahrzeug annehmen' })
+    await expect(dialog.getByRole('radio', { name: 'Termin annehmen' })).toBeChecked()
+    await expect(dialog.getByLabel('Kilometerstand (km)', { exact: true })).toHaveAttribute('aria-required', 'true')
+    await testInfo.attach('aut2836-intake-without-bay-accept-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

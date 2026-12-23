@@ -1780,6 +1780,8 @@
       "acceptedEmpty": "Noch nichts angenommen.",
       "loading": "Termine laden…",
       "loadError": "Termine konnten nicht geladen werden.",
+      "truncated": "Nicht alle Termine ohne Bühne passen in diese Liste.",
+      "allOrders": "Alle Aufträge",
       "state": {
         "expected": "Erwartet",
         "overdue": "Überfällig",
