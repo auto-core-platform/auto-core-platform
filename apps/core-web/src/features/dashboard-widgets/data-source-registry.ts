@@ -357,9 +357,9 @@ function aggregateUrlFor(source: WidgetSourceDefinition, apiUrl: string): string
 }
 
 /** One cursor page and the capped count of the same filter, both read under the active scope context. */
-async function fetchScopedWidgetRows(apiUrl: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
+async function fetchScopedWidgetRows(apiUrl: string, sourceKey: string, countPath: string, signal: AbortSignal, scopeDigest?: string): Promise<WidgetRowsResult> {
   const { rows, count } = await fetchCursorPageWithCount<unknown>(apiUrl, `${countPath}?${filterQuery(apiUrl)}`, signal, scopeDigest)
-  return { rows, total: Math.max(count, rows.length) }
+  return { rows: normalizeWidgetRows(sourceKey, rows), total: Math.max(count, rows.length) }
 }
 
 /** Rows of one API URL, unfiltered: widgets with different client-side filters share them. */
@@ -370,7 +370,7 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string, scope?:
     const aggregate = await fetchWidgetAggregate(apiUrl, signal, scope?.digest)
     return { rows: [], total: aggregate.count, aggregate }
   }
-  if (cappedCountPath) return fetchScopedWidgetRows(apiUrl, cappedCountPath, signal, scope?.digest)
+  if (cappedCountPath) return fetchScopedWidgetRows(apiUrl, sourceKey, cappedCountPath, signal, scope?.digest)
   // fetchWithAuth bounds the read and throws REQUEST_TIMEOUT: a timeout is a load failure (error state with retry), never "no data".
   const response = await fetchWithAuth(apiUrl)
   if (!response.ok) {

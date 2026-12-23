@@ -1,5 +1,5 @@
 import type { components } from '@/api/generated/openapi'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { formatCustomerName, type CustomerNameParts } from '@/lib/format-customer-name'
 
 type VehicleRow = components['schemas']['VehicleResponseDto']
 
@@ -22,9 +22,33 @@ function withVehicleLabel(row: unknown): unknown {
   return { ...(row as object), vehicle: { ...vehicle, label: [vehicle.make, vehicle.model].filter(Boolean).join(' ') } }
 }
 
+/**
+ * A company without a contact person has an empty last name (AUT-2994), and the widgets show, group and filter customers
+ * by that field: it takes the company name then. A stored last name stays, so saved filters and groupings keep matching.
+ */
+function withCustomerName<T>(customer: T): T {
+  const parts = customer as CustomerNameParts | null | undefined
+  if (!parts || parts.last_name?.trim()) return customer
+  const name = formatCustomerName(parts)
+  return name ? { ...customer, last_name: name } : customer
+}
+
+function withNestedCustomerName(row: unknown): unknown {
+  const customer = (row as { customer?: unknown } | null)?.customer
+  return customer ? { ...(row as object), customer: withCustomerName(customer) } : row
+}
+
+const ROW_MAPPERS: Record<string, (row: unknown) => unknown> = {
+  'workshop-orders': withNestedCustomerName,
+  invoices: withNestedCustomerName,
+  'sales-orders': withNestedCustomerName,
+  customers: withCustomerName,
+  'pickerl-due': flattenPickerlDueRow,
+  'gewaehrleistung-due': (row) => withNestedCustomerName(withVehicleLabel(row)),
+}
+
 /** Maps the rows of sources whose API shape differs from the fields the widget source reads. */
 export function normalizeWidgetRows(sourceKey: string, rows: unknown[]): unknown[] {
-  if (sourceKey === 'pickerl-due') return rows.map(flattenPickerlDueRow)
-  if (sourceKey === 'gewaehrleistung-due') return rows.map(withVehicleLabel)
-  return rows
+  const mapRow = ROW_MAPPERS[sourceKey]
+  return mapRow ? rows.map((row) => mapRow(row)) : rows
 }
