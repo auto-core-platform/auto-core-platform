@@ -37,6 +37,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.aggregate': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.findOne': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
