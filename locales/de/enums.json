@@ -738,6 +738,9 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "part_quantity": "Teilemenge",
+      "part_returned": "Zurück ins Lager",
+      "part_still_needed": "Teil noch benötigt",
       "order_number": "Auftragsnummer",
       "purpose": "Auftragsart",
       "bill_to_customer_id": "Rechnungsempfänger",

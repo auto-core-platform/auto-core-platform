@@ -33,10 +33,17 @@ export function ReturnStagedLineDialog({ orderId, taskId, line, onClose }: Retur
       line={currentLine}
       isPending={returnStaged.isPending}
       onClose={onClose}
-      onConfirm={async ({ returnLocationId, quantity }) => {
+      onConfirm={async ({ returnLocationId, quantity, stillNeeded = true }) => {
         const returned = await runPartLineAction(
           () =>
-            returnStaged.mutateAsync({ orderId, taskId, lineItemId: line.id, returnLocationId, quantity }),
+            returnStaged.mutateAsync({
+              orderId,
+              taskId,
+              lineItemId: line.id,
+              returnLocationId,
+              quantity,
+              stillNeeded,
+            }),
           t('partBlockers.returned'),
           t('partBlockers.returnFailed'),
         )

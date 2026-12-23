@@ -31,6 +31,7 @@ export interface ReturnStagedLineParams {
   lineStatus: WorkshopPartLineExecutionStatus | null;
   returnLocationId: string;
   quantity?: number;
+  stillNeeded: boolean;
   ledger: LedgerService;
 }
 
@@ -176,8 +177,9 @@ async function updateLineItemAfterReturn(
   tx: Prisma.TransactionClient,
   params: ReturnStagedLineParams,
   requestedReturn: Prisma.Decimal,
-): Promise<void> {
+): Promise<Prisma.Decimal> {
   const { tenantId, taskId, lineItemId, lineQuantity, lineStatus } = params;
+  const { stillNeeded } = params;
   const allReservations = await tx.partsReservation.findMany({
     where: { tenant_id: tenantId, workshop_task_line_item_id: lineItemId },
     select: {
@@ -193,10 +195,13 @@ async function updateLineItemAfterReturn(
     (sum, r) => sum.add(r.quantity_consumed),
     ZERO,
   );
-  const newLineQuantity = Prisma.Decimal.max(
-    consumed,
-    new Prisma.Decimal(lineQuantity).sub(requestedReturn),
-  );
+  // Still needed: the line keeps its quantity, so the returned part is open demand again (AUT-4402).
+  const newLineQuantity = stillNeeded
+    ? new Prisma.Decimal(lineQuantity)
+    : Prisma.Decimal.max(
+        consumed,
+        new Prisma.Decimal(lineQuantity).sub(requestedReturn),
+      );
   const hasActiveSlices = allReservations.some(isActiveSlice);
   const hasStaged = allReservations.some(
     (r) => isActiveSlice(r) && new Prisma.Decimal(r.quantity_staged).gt(ZERO),
@@ -213,7 +218,7 @@ async function updateLineItemAfterReturn(
   ) {
     // Only when the issued quantity covers the line: a raised line still has parts to pick.
     nextLineStatus = WorkshopPartLineExecutionStatus.CONSUMED;
-  } else if (hasStaged) {
+  } else if (hasStaged && !stillNeeded) {
     // Only staged quantity left the line, so a fully staged line stays STAGED and a partial one stays to be picked.
     nextLineStatus = lineStatus ?? WorkshopPartLineExecutionStatus.STAGED;
   }
@@ -230,6 +235,7 @@ async function updateLineItemAfterReturn(
     where: { id: taskId, tenant_id: tenantId },
     data: { line_items_version: { increment: 1 } },
   });
+  return newLineQuantity;
 }
 
 /**
@@ -241,7 +247,11 @@ async function updateLineItemAfterReturn(
 export async function returnStagedLineQuantity(
   tx: Prisma.TransactionClient,
   params: ReturnStagedLineParams,
-): Promise<{ returned: Prisma.Decimal; remainingStaged: Prisma.Decimal }> {
+): Promise<{
+  returned: Prisma.Decimal;
+  remainingStaged: Prisma.Decimal;
+  lineQuantity: Prisma.Decimal;
+}> {
   const {
     tenantId,
     siteId,
@@ -308,9 +318,14 @@ export async function returnStagedLineQuantity(
     await recomputeRequisitionStatus(tx, tenantId, requisitionId);
   }
 
-  await updateLineItemAfterReturn(tx, params, requestedReturn);
+  const lineQuantity = await updateLineItemAfterReturn(
+    tx,
+    params,
+    requestedReturn,
+  );
 
   return {
+    lineQuantity,
     returned: requestedReturn,
     remainingStaged: totalStaged.sub(requestedReturn),
   };
