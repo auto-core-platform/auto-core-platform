@@ -233,8 +233,7 @@ for (const width of [1280, 375]) {
       expect(csv).toContain('Anna Leiter;Summe;;;20:00;0:30;0:00;;2')
 
       const link = hint.getByRole('link').first()
-      const box = await link.boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await link.click()
       await expect(page).toHaveURL(new RegExp(`employee=${ANNA.id}&day=${prevMonth}-03`))
       await expect(page.getByLabel('Anwesenheitstag')).toBeVisible()
