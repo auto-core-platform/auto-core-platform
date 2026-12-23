@@ -31,6 +31,15 @@ function enabledIds(role: FixtureRole | null, rec: ImportJobActionRecord): strin
 }
 
 describe('createImportJobRowActions', () => {
+  it('offers restoring the previous snapshot only on the current open item import, to owner and admin', () => {
+    const current = { ...record('APPLIED'), is_current_snapshot: true }
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      expect(enabledIds(role, current)).toContain(ENTITY_ACTION_IDS.importJobRestorePrevious)
+    }
+    expect(enabledIds('ACCOUNTING', current)).not.toContain(ENTITY_ACTION_IDS.importJobRestorePrevious)
+    expect(enabledIds('OWNER', record('APPLIED'))).not.toContain(ENTITY_ACTION_IDS.importJobRestorePrevious)
+  })
+
   it('offers resume plus cancel and error download for a cancellable background dry run (admin)', () => {
     expect(enabledIds('ADMIN', record('APPLYING', 2, true))).toEqual([
       ENTITY_ACTION_IDS.importJobResume,

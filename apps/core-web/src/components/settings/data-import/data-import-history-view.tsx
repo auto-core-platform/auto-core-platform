@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
+import { DataImportRestoreDialog } from './data-import-restore-dialog'
 import { DataImportUndoDialog } from './data-import-undo-dialog'
 import { useDataImportHistory } from './use-data-import-history'
 
@@ -40,6 +41,8 @@ export function DataImportHistoryView({ onOpenJob }: { onOpenJob: (jobId: string
         enableCsvExport={false}
         emptyState={history.isEmpty ? { message: t('dataImport.history.empty') } : undefined}
       />
+
+      <DataImportRestoreDialog jobId={history.restoreJobId} onClose={() => history.setRestoreJobId(null)} />
 
       <DataImportUndoDialog
         jobId={history.undoJobId}

@@ -96,6 +96,34 @@ export class ImportAuditWriter {
       blockedReasons?: Record<string, string>;
     },
   ): Promise<void> {
+    await this.writeJobUpdate(client, tenantId, actorUserId, jobId, {
+      event: 'import_job.undone',
+      importJobId: jobId,
+      outcome,
+    });
+  }
+
+  async writeSnapshotRestoreAudit(
+    client: Pick<Prisma.TransactionClient, 'auditLog'>,
+    tenantId: string,
+    actorUserId: string,
+    jobId: string,
+    states: { replaced: object; restored: object },
+  ): Promise<void> {
+    await this.writeJobUpdate(client, tenantId, actorUserId, jobId, {
+      event: 'import_job.snapshot_restored',
+      importJobId: jobId,
+      ...states,
+    });
+  }
+
+  private async writeJobUpdate(
+    client: Pick<Prisma.TransactionClient, 'auditLog'>,
+    tenantId: string,
+    actorUserId: string,
+    jobId: string,
+    after: Record<string, unknown>,
+  ): Promise<void> {
     const authUser = this.tenantContext.getAuthenticatedUser();
     await client.auditLog.create({
       data: {
@@ -107,11 +135,7 @@ export class ImportAuditWriter {
         actor_role: authUser?.role ?? null,
         actor_type: AuditActorType.USER,
         source: IMPORT_SOURCE,
-        after: {
-          event: 'import_job.undone',
-          importJobId: jobId,
-          outcome,
-        },
+        after: after as Prisma.InputJsonValue,
       },
     });
   }

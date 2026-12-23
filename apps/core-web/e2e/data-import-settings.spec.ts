@@ -3,6 +3,8 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
@@ -2062,3 +2064,81 @@ test.describe('AUT-3483: columns the import leaves out', () => {
     await attachAt(page, testInfo, 'data-import-missing-required-german-de-375', missing)
   })
 })
+
+for (const locale of ['de', 'en'] as const) {
+  test(`AUT-2968: restoring the previous open item snapshot asks first and names both states (${locale}, 375px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const settings = locale === 'de' ? DE_SETTINGS : (enSettings as unknown as typeof DE_SETTINGS)
+    const common = locale === 'de' ? DE_COMMON : (enCommon as unknown as typeof DE_COMMON)
+    const { history, restore } = settings.dataImport
+    await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const current = { run_id: 'run-2', as_of: '2026-10-02', count: 1, remaining_amount: '5.00' }
+    const previous = { run_id: 'run-1', as_of: '2026-10-01', count: 3, remaining_amount: '88.00' }
+    let mode: 'error' | 'none' | 'previous' = 'error'
+    let confirmed: unknown
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) => {
+      const data = [{
+        ...createMockImportJob({ entity_type: 'LEGACY_OPEN_ITEM', file_name: 'falsch.csv', status: 'APPLIED' }),
+        is_current_snapshot: true,
+        undoable: false,
+        cancellable: false,
+      }]
+      return route.fulfill({ json: { data, meta: { total: 1, page: 1, limit: 20 } } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/import-job-1/restore-previous'), (route) => {
+      if (route.request().method() === 'POST') {
+        confirmed = route.request().postDataJSON()
+        return route.fulfill({ json: { legal_entity_name: 'Muster GmbH', current, previous } })
+      }
+      if (mode === 'error') return route.fulfill({ status: 409, json: { code: 'IMPORT_SNAPSHOT_NOT_CURRENT' } })
+      return route.fulfill({
+        json: { legal_entity_name: 'Muster GmbH', current, previous: mode === 'previous' ? previous : null },
+      })
+    })
+    const dialog = page.getByRole('dialog')
+    const openDialog = async () => {
+      await page.goto('/settings/data-import')
+      await page.getByRole('tab', { name: settings.dataImport.view.history }).click()
+      await page
+        .getByRole('button', { name: common.dataTable.rowActionsFor.replace('{{name}}', history.rowAria.replace('{{file}}', 'falsch.csv')) })
+        .click()
+      await page.getByRole('menuitem', { name: history.actions.restorePrevious }).click()
+      await expect(dialog).toBeVisible()
+    }
+    const attach = async (name: string) =>
+      testInfo.attach(`${name}-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    const submit = page.getByTestId('restore-submit-button')
+
+    await openDialog()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(submit).toBeDisabled()
+    await attach('open-item-restore-error')
+
+    mode = 'none'
+    await openDialog()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(restore.noPrevious)
+    await expect(submit).toBeDisabled()
+    await attach('open-item-restore-no-previous')
+
+    mode = 'previous'
+    await openDialog()
+    for (const [testId, count] of [['restore-current', '1'], ['restore-previous', '3']]) {
+      const card = dialog.getByTestId(testId)
+      await expect(card).toContainText(restore.asOf)
+      await expect(card.locator('dd').nth(1)).toHaveText(count)
+    }
+    await expect(dialog.getByTestId('restore-current')).toContainText(/5[.,]00/)
+    await expect(dialog.getByTestId('restore-previous')).toContainText(/88[.,]00/)
+    expect((await submit.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    expect(confirmed).toBeUndefined()
+    await attach('open-item-restore-confirm')
+
+    await submit.click()
+    await expect(page.getByText(restore.done, { exact: true })).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    expect(confirmed).toEqual({ previousRunId: 'run-1' })
+    await attach('open-item-restore-done')
+  })
+}
