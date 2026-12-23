@@ -246,7 +246,11 @@ describe('invoice-inventory.helpers', () => {
           tenant_id: 'tenant-1',
           site_id: 'site-1',
           type: {
-            notIn: [LocationType.staging_tote, LocationType.in_transit],
+            notIn: [
+              LocationType.staging_tote,
+              LocationType.in_transit,
+              LocationType.blocked,
+            ],
           },
         },
       },

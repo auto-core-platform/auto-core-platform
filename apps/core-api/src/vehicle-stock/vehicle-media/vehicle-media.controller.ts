@@ -3,11 +3,14 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Put,
+  Query,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
   UseGuards,
@@ -19,6 +22,8 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -41,6 +46,25 @@ export class VehicleMediaController {
   @ApiOkResponse({ type: [VehicleMediaDto] })
   list(@Param('vehicleId', ResourceIdPipe) vehicleId: string) {
     return this.photos.list(vehicleId);
+  }
+
+  @Get(':photoId/content')
+  @ApiOperation({ summary: 'Read the image bytes of a vehicle stock photo' })
+  @ApiQuery({ name: 'variant', required: false, enum: ['thumbnail'] })
+  @ApiProduces('image/jpeg')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @Header('Cache-Control', 'private, max-age=3600')
+  async content(
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Param('photoId', ResourceIdPipe) photoId: string,
+    @Query('variant') variant?: string,
+  ) {
+    const photo = await this.photos.readContent(
+      vehicleId,
+      photoId,
+      variant === 'thumbnail' ? 'thumbnail' : 'processed',
+    );
+    return new StreamableFile(photo.bytes, { type: photo.contentType });
   }
 
   @Post()
