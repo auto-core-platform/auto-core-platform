@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { mockCursorList } from './utils/cursor-list-mock'
@@ -85,9 +85,6 @@ async function mockDashboard(page: Page, { saveStatus = 200 } = {}) {
   return server
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 /** The card of one day number: the grid cell that holds the widget title. */
 const dayCard = (page: Page, title: string) =>
   page.locator('.dashboard-widgets-grid > *').filter({ has: page.getByRole('button', { name: title, exact: true }) })
@@ -116,7 +113,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
         }
         await expectOnFirstScreen(page.getByTestId('booking-requests-dashboard-count'), height)
         expect(await page.evaluate(() => window.scrollY)).toBe(0)
-        await attach(page, testInfo, `dashboard-today-first-screen-de-${width}`)
+        await testInfo.attach(`dashboard-today-first-screen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(server.problems).toEqual([])
       })
 
@@ -141,7 +138,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
           expect(new Set(tops).size).toBe(1)
         }
         await page.getByRole('link', { name: /Gewährleistung endet in 90 Tagen/ }).scrollIntoViewIfNeeded()
-        await attach(page, testInfo, `dashboard-due-cards-de-${width}`)
+        await testInfo.attach(`dashboard-due-cards-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(server.problems).toEqual([])
 
         await page.getByRole('link', { name: /Pickerl fällig in 60 Tagen/ }).click()
@@ -167,7 +164,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
         expect(box.x + box.width).toBeLessThanOrEqual(375)
       }
       await retries.last().scrollIntoViewIfNeeded()
-      await attach(page, testInfo, 'dashboard-due-card-error-de-375')
+      await testInfo.attach('dashboard-due-card-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 
@@ -189,12 +186,12 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await item.click()
       await expect(item).toHaveAttribute('aria-checked', 'false')
       await expect.poll(() => server.hidden).toEqual(['pickerl'])
-      await attach(page, testInfo, 'dashboard-cards-menu-pickerl-off-de-390')
+      await testInfo.attach('dashboard-cards-menu-pickerl-off-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.reload()
       await expect(page.getByRole('link', { name: /Gewährleistung endet in 30 Tagen/ })).toBeVisible()
       await expect(pickerl).toHaveCount(0)
-      await attach(page, testInfo, 'dashboard-pickerl-card-hidden-de-390')
+      await testInfo.attach('dashboard-pickerl-card-hidden-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 
       await trigger.click()
       await item.click()
@@ -202,7 +199,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await expect(pickerl).toBeVisible()
       await expect.poll(() => server.hidden).toEqual([])
       await pickerl.scrollIntoViewIfNeeded()
-      await attach(page, testInfo, 'dashboard-pickerl-card-shown-again-de-390')
+      await testInfo.attach('dashboard-pickerl-card-shown-again-de-390', { body: await page.screenshot(), contentType: 'image/png' })
       expect(server.problems).toEqual([])
     })
 
@@ -215,7 +212,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await expect(page.getByRole('button', { name: workshopDe.dashboard.toggleCards })).toBeVisible()
       await expect(page.getByRole('link', { name: /Pickerl|Gewährleistung endet/ })).toHaveCount(0)
       await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveCount(0)
-      await attach(page, testInfo, 'dashboard-all-fixed-cards-hidden-de-390')
+      await testInfo.attach('dashboard-all-fixed-cards-hidden-de-390', { body: await page.screenshot(), contentType: 'image/png' })
       expect(server.problems).toEqual([])
     })
 
@@ -230,7 +227,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
 
       await expect(page.locator('[data-sonner-toast]')).toBeVisible()
       await expect(page.getByRole('menuitemcheckbox', { name: CARDS.pickerl })).toHaveAttribute('aria-checked', 'true')
-      await attach(page, testInfo, 'dashboard-card-hide-save-error-de-390')
+      await testInfo.attach('dashboard-card-hide-save-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
       expect(server.problems.filter((problem) => problem.startsWith('pageerror'))).toEqual([])
     })
   })
@@ -241,7 +238,7 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
 
     await expect(page.getByRole('menuitemcheckbox', { name: CARDS.pickerl })).toBeVisible()
     await expect(page).toHaveURL(/\/dashboard$/)
-    await attach(page, testInfo, 'dashboard-cards-menu-from-action-de-desktop')
+    await testInfo.attach('dashboard-cards-menu-from-action-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(server.problems).toEqual([])
   })
 })
