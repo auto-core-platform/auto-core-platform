@@ -378,6 +378,39 @@ describe('LegacyOpenItemsPage', () => {
     expect(screen.queryByTestId('legacy-open-items-page')).not.toBeInTheDocument()
   })
 
+  describe('age of the snapshot', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-19T12:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+      { asOf: '2026-07-22', age: 'Stand 22. Juli 2026, vor 150 Tagen', stale: 'true' },
+      { asOf: '2026-11-19', age: 'vor 30 Tagen', stale: 'true' },
+      { asOf: '2026-11-20', age: 'vor 29 Tagen', stale: 'false' },
+      { asOf: '2026-12-18', age: 'vor 1 Tag', stale: 'false' },
+      { asOf: '2026-12-19', age: 'heute', stale: 'false' },
+    ])('shows "$age" for $asOf (warning: $stale) with the payments note', async ({ asOf, age, stale }) => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ ...listPage(1, 1), as_of: asOf })))
+      renderPage()
+      const stand = await screen.findByTestId('legacy-open-items-stand')
+      expect(stand).toHaveTextContent(age)
+      expect(stand).toHaveTextContent(deFinance.legacyOpenItems.asOfNote)
+      expect(stand).toHaveAttribute('data-stale', stale)
+    })
+
+    it('shows "view only" and no age without a snapshot', async () => {
+      vi.mocked(fetchWithAuth).mockResolvedValue(
+        new Response(JSON.stringify({ ...listPage(1, 0), as_of: null, items: [] })),
+      )
+      renderPage()
+      expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+      expect(screen.getByText(deFinance.legacyOpenItems.readOnly)).toBeInTheDocument()
+      expect(screen.queryByTestId('legacy-open-items-stand')).not.toBeInTheDocument()
+    })
+  })
+
   it('refuses a role without access', () => {
     session.role = 'SALES'
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1))))

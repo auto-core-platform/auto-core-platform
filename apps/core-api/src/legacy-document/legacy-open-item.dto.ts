@@ -166,4 +166,10 @@ export class LegacyOpenItemCustomerSummaryDto {
 export class LegacyOpenItemOverdueFlagDto {
   @ApiProperty() customer_id!: string;
   @ApiProperty() has_overdue!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Snapshot date, set only when legacy items are overdue',
+  })
+  as_of!: string | null;
 }

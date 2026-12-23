@@ -44,23 +44,9 @@ function readPage(raw: string | null) {
 
 export type LegacyOpenItemsView = 'items' | 'customers'
 
-/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
-export function useLegacyOpenItemFilter() {
+/** The search box and its debounced, URL-synced value (`?search=`); a new value returns to page 1. */
+function useLegacyOpenItemSearch() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const rawCustomer = searchParams.get('customerId')
-  const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
-  const overdueOnly = searchParams.get('overdue') === 'true'
-  const includeSettled = searchParams.get('settled') === 'true'
-  const page = readPage(searchParams.get('page'))
-  const view: LegacyOpenItemsView = searchParams.get('tab') === 'customers' ? 'customers' : 'items'
-  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
-    const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === null) next.delete(key)
-      else next.set(key, value)
-    }
-    setSearchParams(next, options)
-  }
   // A Cmd+K hit opens the list with `?search=<doc no>`; the box shows it and the list is filtered at once.
   const urlSearch = (searchParams.get('search') ?? '').trim()
   const [searchInput, setSearchInput] = useState(urlSearch)
@@ -91,6 +77,27 @@ export function useLegacyOpenItemFilter() {
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [searchInput, search, setSearchParams])
+  return { search, searchInput, setSearchInput }
+}
+
+/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
+export function useLegacyOpenItemFilter() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawCustomer = searchParams.get('customerId')
+  const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
+  const overdueOnly = searchParams.get('overdue') === 'true'
+  const includeSettled = searchParams.get('settled') === 'true'
+  const page = readPage(searchParams.get('page'))
+  const view: LegacyOpenItemsView = searchParams.get('tab') === 'customers' ? 'customers' : 'items'
+  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+    }
+    setSearchParams(next, options)
+  }
+  const { search, searchInput, setSearchInput } = useLegacyOpenItemSearch()
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     includeSettled: includeSettled || undefined,

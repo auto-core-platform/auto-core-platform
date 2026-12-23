@@ -201,9 +201,9 @@ export class LegacyOpenItemService {
     filter: LegacyOpenItemFilter,
     paging: LegacyOpenItemPage,
   ) {
-    const { tenantId, today, where } = await this.scope(filter);
-    const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [groups, sum, overdueSum, asOf] = await Promise.all([
+    const scope = await this.scope(filter);
+    const { today, where } = scope;
+    const [groups, { asOf, totals }] = await Promise.all([
       this.prisma.legacyDocument.groupBy({
         by: ['customer_id'],
         where,
@@ -214,12 +214,7 @@ export class LegacyOpenItemService {
           { customer_id: 'asc' },
         ],
       }),
-      this.prisma.legacyDocument.aggregate({
-        where,
-        _sum: { remaining_amount: true },
-      }),
-      this.overdueTotal(tenantId, filter, today),
-      this.snapshotAsOf(all),
+      this.summary(filter, scope),
     ]);
     const start = (paging.page - 1) * paging.pageSize;
     const shown = groups.slice(start, start + paging.pageSize);
@@ -257,10 +252,7 @@ export class LegacyOpenItemService {
       page: paging.page,
       page_size: paging.pageSize,
       total: groups.length,
-      totals: {
-        remaining_amount: sumToMoney(sum._sum.remaining_amount),
-        overdue_amount: overdueSum,
-      },
+      totals,
     };
   }
 
@@ -325,18 +317,13 @@ export class LegacyOpenItemService {
     );
   }
 
-  async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
-    const { tenantId, today, where } = await this.scope(filter);
+  /** Snapshot date and the sums over all pages of the filtered snapshot, shared by both views. */
+  private async summary(
+    filter: LegacyOpenItemFilter,
+    { tenantId, today, where }: Awaited<ReturnType<typeof this.scope>>,
+  ) {
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
-    const [rows, total, sum, overdueSum, asOf] = await Promise.all([
-      this.prisma.legacyDocument.findMany({
-        where,
-        orderBy: LIST_ORDER_BY,
-        skip: (paging.page - 1) * paging.pageSize,
-        take: paging.pageSize,
-        include: { customer: CUSTOMER_SELECT },
-      }),
-      this.prisma.legacyDocument.count({ where }),
+    const [sum, overdueSum, asOf] = await Promise.all([
       this.prisma.legacyDocument.aggregate({
         where,
         _sum: { remaining_amount: true },
@@ -345,15 +332,35 @@ export class LegacyOpenItemService {
       this.snapshotAsOf(all),
     ]);
     return {
+      asOf,
+      totals: {
+        remaining_amount: sumToMoney(sum._sum.remaining_amount),
+        overdue_amount: overdueSum,
+      },
+    };
+  }
+
+  async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
+    const scope = await this.scope(filter);
+    const { today, where } = scope;
+    const [rows, total, { asOf, totals }] = await Promise.all([
+      this.prisma.legacyDocument.findMany({
+        where,
+        orderBy: LIST_ORDER_BY,
+        skip: (paging.page - 1) * paging.pageSize,
+        take: paging.pageSize,
+        include: { customer: CUSTOMER_SELECT },
+      }),
+      this.prisma.legacyDocument.count({ where }),
+      this.summary(filter, scope),
+    ]);
+    return {
       as_of: asOf,
       items: rows.map((row) => toLegacyOpenItemView(row, today)),
       page: paging.page,
       page_size: paging.pageSize,
       total,
-      totals: {
-        remaining_amount: sumToMoney(sum._sum.remaining_amount),
-        overdue_amount: overdueSum,
-      },
+      totals,
     };
   }
 
@@ -396,7 +403,8 @@ export class LegacyOpenItemService {
 
   /**
    * Whether the customer has anything overdue, in the legacy snapshot or in ACP invoices; one yes/no for
-   * both and no amounts, safe for every role with customer access.
+   * both and no amounts, safe for every role with customer access. `as_of` is the snapshot date of the legacy
+   * balances, set only when legacy items are among the overdue ones (ACP invoices are live).
    */
   async customerOverdueFlag(customerId: string) {
     const { tenantId, today, where } = await this.scope({
@@ -404,10 +412,15 @@ export class LegacyOpenItemService {
       overdue: true,
       includeSettled: true,
     });
+    const hasLegacy = (await this.prisma.legacyDocument.count({ where })) > 0;
     const hasOverdue =
-      (await this.prisma.legacyDocument.count({ where })) > 0 ||
+      hasLegacy ||
       (await hasOverdueInvoice(this.prisma, tenantId, customerId, today));
-    return { customer_id: customerId, has_overdue: hasOverdue };
+    return {
+      customer_id: customerId,
+      has_overdue: hasOverdue,
+      as_of: hasLegacy ? await this.snapshotAsOf(where) : null,
+    };
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */

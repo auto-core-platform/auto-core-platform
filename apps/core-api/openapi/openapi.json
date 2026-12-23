@@ -21163,6 +21163,46 @@
         ]
       }
     },
+    "/api/invoices/{id}/credit-notes/distribution": {
+      "post": {
+        "operationId": "InvoiceCreditNotesController_distribute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistributeCreditDiscountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditDiscountDistributionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "InvoiceCreditNotes"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -50293,11 +50333,17 @@
           },
           "has_overdue": {
             "type": "boolean"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot date, set only when legacy items are overdue"
           }
         },
         "required": [
           "customer_id",
-          "has_overdue"
+          "has_overdue",
+          "as_of"
         ]
       },
       "BankMatchReasonDto": {
@@ -66714,6 +66760,85 @@
           "creditNotes",
           "remainingLines",
           "coverageStatus"
+        ]
+      },
+      "DistributeCreditDiscountDto": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "GROSS",
+              "NET",
+              "PERCENT"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "example": "100.00",
+            "description": "Total discount in euros (gross or net) or in percent."
+          },
+          "quantityLines": {
+            "description": "Lines credited by quantity in the same note; the discount skips them.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNotePartialLineDto"
+            }
+          }
+        },
+        "required": [
+          "unit",
+          "value"
+        ]
+      },
+      "CreditDiscountShareDto": {
+        "type": "object",
+        "properties": {
+          "originalItemId": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "string",
+            "example": "83.33"
+          }
+        },
+        "required": [
+          "originalItemId",
+          "netAmount"
+        ]
+      },
+      "CreditDiscountDistributionResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditDiscountShareDto"
+            }
+          },
+          "discountNet": {
+            "type": "string",
+            "description": "Net the discount adds to the credit note."
+          },
+          "discountGross": {
+            "type": "string",
+            "description": "Gross the discount adds to the credit note."
+          },
+          "eligibleNet": {
+            "type": "string",
+            "description": "Remaining net the discount was spread over."
+          },
+          "totalGross": {
+            "type": "string",
+            "description": "Gross of the whole note, quantity lines included."
+          }
+        },
+        "required": [
+          "lines",
+          "discountNet",
+          "discountGross",
+          "eligibleNet",
+          "totalGross"
         ]
       },
       "CreateCreditNoteDto": {
