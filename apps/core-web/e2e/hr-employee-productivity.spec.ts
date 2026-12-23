@@ -82,7 +82,7 @@ test('WHEN an apprentice is opened THEN 50 percent is preset and a new share wit
   await testInfo.attach('productivity-saved-history-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN a future share is saved THEN the form is clean and cannot apply it from today', async ({ page }) => {
+test('WHEN a future share is saved THEN the form is clean and cannot apply it from today', async ({ page }, testInfo) => {
   const puts = await mockProductivity(page, 200, new Date().toISOString().slice(0, 10))
   await openProductivity(page, 375)
   const section = page.getByTestId('employee-productivity')
@@ -99,6 +99,8 @@ test('WHEN a future share is saved THEN the form is clean and cannot apply it fr
   await expect(save).toBeDisabled()
   await expect(section.getByTestId('disabled-reason')).toHaveText('Noch nichts geändert')
   expect(puts).toEqual([{ effectiveFrom: '2099-02-01', productivePercent: 75 }])
+  await save.scrollIntoViewIfNeeded()
+  await testInfo.attach('productivity-future-share-clean-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN no change was recorded THEN the history says so', async ({ page }, testInfo) => {
