@@ -324,6 +324,77 @@ describe('Stock opening import (e2e)', () => {
     expect(cost.totals).toMatchObject({ error: 1, skip: 1 });
   });
 
+  async function setUnit(partExternalId: string, unit: string) {
+    await suite.prisma.catalogItem.update({
+      where: { id: partIds[partExternalId] },
+      data: { unit },
+    });
+  }
+
+  async function rowsOf(jobId: string) {
+    const response = await request(suite.app.getHttpServer())
+      .get(`/api/imports/${jobId}/rows?limit=10`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    return response.body.data;
+  }
+
+  it('marks a fraction on a piece item in a mixed file and posts the other rows (AUT-4305)', async () => {
+    await setUnit('PART-1', 'Stk');
+    await setUnit('PART-2', 'l');
+    const job = await dryRun([
+      stockRow({ quantity: '4.500' }),
+      stockRow({
+        external_id: 'OPEN-2',
+        part_external_id: 'PART-2',
+        bin_code: 'EXIST-B1',
+        quantity: '4.125',
+      }),
+      stockRow({
+        external_id: 'OPEN-3',
+        bin_code: 'EXIST-B1',
+        quantity: '3.000',
+      }),
+    ]);
+    expect(job.totals).toMatchObject({ create: 2, error: 1 });
+    const [bad] = await rowsOf(job.id);
+    expect(bad.errors).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_QUANTITY_NOT_WHOLE',
+        params: { row: '1', sku: 'SYN-001', unit: 'Stk', quantity: '4.5' },
+      }),
+    ]);
+
+    await apply(job.id);
+
+    expect(await onHand('PART-2', 'EXIST-B1')).toBe(4.125);
+    expect(await onHand('PART-1', 'EXIST-B1')).toBe(3);
+  });
+
+  it('keeps a domain error during apply to its row (AUT-4305)', async () => {
+    await setUnit('PART-2', 'l');
+    const job = await dryRun([
+      stockRow({
+        external_id: 'OPEN-2',
+        part_external_id: 'PART-2',
+        bin_code: 'EXIST-B1',
+        quantity: '4.500',
+      }),
+      stockRow(),
+    ]);
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    // The unit changes between dry run and apply, so only the ledger can reject the row.
+    await setUnit('PART-2', 'Stk');
+
+    await apply(job.id);
+
+    const [failed, posted] = await rowsOf(job.id);
+    expect(failed.errors[0].code).toBe('STOCK_QUANTITY_NOT_WHOLE');
+    expect(posted.errors).toEqual([]);
+    expect(await onHand('PART-2', 'EXIST-B1')).toBeNull();
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
+  });
+
   it('errors on an unknown part and maps missing bins to a default location', async () => {
     const unknown = await dryRun([
       stockRow({ external_id: 'OPEN-X', part_external_id: 'PART-404' }),

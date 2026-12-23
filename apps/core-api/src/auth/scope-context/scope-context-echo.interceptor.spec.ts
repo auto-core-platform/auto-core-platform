@@ -18,6 +18,7 @@ describe('ScopeContext echo routes (AUT-937)', () => {
       '/api/purchase-orders/capped-count',
       '/api/sales/invoices',
       '/api/sales/invoices/capped-count',
+      '/api/sales/invoices/aggregate',
       '/api/sales-orders',
       '/api/sales-orders/capped-count',
       '/api/tyre-sets',

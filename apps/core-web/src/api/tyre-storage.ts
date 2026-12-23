@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
@@ -7,6 +7,8 @@ import { i18n } from '@/lib/i18n'
 import { refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
+import { tyreOutboundKeys } from './tyre-outbound'
+import { tyrePrepareKeys } from './tyre-prepare'
 import { workshopKeys } from './workshop'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -235,6 +237,12 @@ export function useTyreSetsByCustomer(customerId: string | undefined, enabled = 
   })
 }
 
+/** A check-out can release the order's assignment and takes its row off the prepare list (AUT-4162). */
+function invalidateAfterCheckOut(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: tyreOutboundKeys.all })
+  queryClient.invalidateQueries({ queryKey: tyrePrepareKeys.all })
+}
+
 export function useTyreSetAction() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -264,6 +272,7 @@ export function useTyreSetAction() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.detail(variables.id) })
+      if (variables.action === 'check-out') invalidateAfterCheckOut(queryClient)
       if (variables.body.wheels?.length) {
         queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
         queryClient.invalidateQueries({ queryKey: workshopKeys.all })
@@ -294,6 +303,38 @@ export function useBillTyreStorageFee() {
       queryClient.invalidateQueries({ queryKey: workshopKeys.all })
       // Cursor lists never refetch on invalidation: reload page one so the billed set leaves "Gebühr offen".
       void refreshInfiniteLists(queryClient, tyreStorageKeys.cursorLists())
+    },
+  })
+}
+
+/** Räderwechsel: one request books the check-out and the storage of the removed set, or neither. */
+export function useSwapTyreSets() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-sets', 'swap'],
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (input: {
+      body: components['schemas']['TyreSetSwapDto']
+      /** One key per opened dialog: a repeat after a lost answer does not book twice. */
+      idempotencyKey: string
+    }) => {
+      const response = await fetchWithAuth('/api/tyre-sets/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': input.idempotencyKey },
+        body: JSON.stringify(input.body),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to book wheel swap')
+      }
+      return response.json() as Promise<TyreSet>
+    },
+    onSuccess: (_data, { body }) => {
+      queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+      invalidateAfterCheckOut(queryClient)
+      // Wheels write an order measurement, the fee an order line: the order page reads both.
+      if (body.wheels?.length) queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
+      if (body.wheels?.length || body.billStorageFee) queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })
 }

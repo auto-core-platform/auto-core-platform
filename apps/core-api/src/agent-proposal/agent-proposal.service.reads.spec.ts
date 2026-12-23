@@ -135,6 +135,8 @@ describe('AgentProposalService reads', () => {
       status: 'IN_PROGRESS',
       purpose: 'CUSTOMER_REPAIR',
       site: { name: 'Wien' },
+      tasks: [],
+      estimates: [],
       customer: {
         type: CustomerType.PRIVATE,
         company_name: null,

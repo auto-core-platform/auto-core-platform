@@ -26,6 +26,7 @@ function renderGraceCell(row: PickerlDueRow) {
     onCreateOrder: () => {},
     onHide: () => {},
     onUnhide: () => {},
+    getPlanHref: () => null,
   })
   const column = columns.find((c) => 'accessorKey' in c && c.accessorKey === 'latestValidUntil')!
   const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
@@ -99,6 +100,7 @@ describe('Pickerl row actions (AUT-1818)', () => {
       onCreateOrder: () => {},
       onHide: () => {},
       onUnhide: () => {},
+      getPlanHref: () => null,
     })
     const column = columns.find((c) => 'id' in c && c.id === 'actions')!
     const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
@@ -125,6 +127,7 @@ describe('Pickerl status reason (AUT-2361)', () => {
       onCreateOrder: () => {},
       onHide: () => {},
       onUnhide: () => {},
+      getPlanHref: () => null,
     })
     const column = columns.find((c) => 'accessorKey' in c && c.accessorKey === 'status')!
     const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement

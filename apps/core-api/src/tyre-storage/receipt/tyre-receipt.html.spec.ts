@@ -107,6 +107,18 @@ describe('buildTyreReceiptHtmlDocument', () => {
     },
   );
 
+  it.each([
+    ['de', 'ALLOY', 'Felgen Alufelge'],
+    ['de', 'STEEL', 'Felgen Stahlfelge'],
+    ['de', 'NONE', 'Felgen Nur Reifen'],
+    ['de', null, 'Felgen nicht angegeben'],
+    ['en', null, 'Rims not stated'],
+  ] as const)('prints the rim line (%s, %s)', (locale, rimType, line) => {
+    const set = { ...receipt().set, rimType };
+    const html = buildTyreReceiptHtmlDocument(receipt({ set }), locale, escapeHtml);
+    expect(text(html)).toContain(line);
+  });
+
   it('never uses Lagerschein as title and shows no price', () => {
     const html = buildTyreReceiptHtmlDocument(receipt(), 'de', escapeHtml);
     expect(html).not.toMatch(/<h1>[^<]*Lagerschein/);

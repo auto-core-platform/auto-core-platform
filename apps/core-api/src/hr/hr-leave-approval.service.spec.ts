@@ -38,6 +38,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     user: { findFirst: jest.fn() },
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
     tenant: { findUnique: jest.fn(), update: jest.fn() },
     $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
       cb(mockPrisma),

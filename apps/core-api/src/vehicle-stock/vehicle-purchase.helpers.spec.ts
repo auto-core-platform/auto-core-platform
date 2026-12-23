@@ -32,6 +32,8 @@ import {
   assertStockDataOverwriteConfirmed,
   validateRetargetingLot,
 } from './vehicle-purchase.helpers.js';
+import { createGlobalValidationPipe } from '../common/validation.pipe.js';
+import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
 describe('vehicle-purchase.helpers', () => {
   describe('ACTIVE_STOCK_STATUSES', () => {
@@ -107,6 +109,22 @@ describe('vehicle-purchase.helpers', () => {
       };
 
       expect(prepareDraftUpdateData(cleared)).toMatchObject(cleared);
+    });
+
+    it('keeps those nulls through request validation', async () => {
+      const body = {
+        plate: null,
+        mileage: null,
+        first_registration_date: null,
+        power_kw: null,
+      };
+
+      const dto: unknown = await createGlobalValidationPipe().transform(body, {
+        type: 'body',
+        metatype: PatchVehiclePurchaseDto,
+      });
+
+      expect(dto).toMatchObject(body);
     });
 
     it('leaves undefined fields as undefined', () => {

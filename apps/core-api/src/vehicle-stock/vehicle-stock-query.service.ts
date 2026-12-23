@@ -72,6 +72,7 @@ import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const STOCK_SORT_WHITELIST = [
   'make',
@@ -125,6 +126,8 @@ const VEHICLE_LIST_INCLUDE = {
     orderBy: { createdAt: 'desc' },
     take: 1,
   },
+  // Cover photo: the list shows it as a small thumbnail.
+  media: { where: { is_cover: true }, select: { id: true }, take: 1 },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -294,15 +297,18 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
     },
   ];
   return {
-    vehicleOrderBy:
+    vehicleOrderBy: withIdTieBreak(
       sortField === 'stock_days'
         ? standingOrderBy
         : ((QueryBuilder.buildOrderBy(sorting, STOCK_SORT_WHITELIST) ?? [
             DEFAULT_ORDER_BY,
           ]) as Prisma.VehicleOrderByWithRelationInput[]),
-    draftOrderBy: (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
-      DEFAULT_ORDER_BY,
-    ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
+    draftOrderBy: withIdTieBreak(
+      (QueryBuilder.buildOrderBy(sorting, DRAFT_SORT_WHITELIST) ?? [
+        DEFAULT_ORDER_BY,
+      ]) as Prisma.VehiclePurchaseOrderByWithRelationInput[],
+    ),
   };
 }
 
@@ -385,7 +391,7 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, listings, ...row } = vehicle;
+  const { _count, listings, media, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
     listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
@@ -393,6 +399,7 @@ export function mapStockVehicle(
     purchase_number: null,
     created_at: null,
     open_notice_count: _count.notices,
+    cover_photo_id: media[0]?.id ?? null,
   };
 }
 

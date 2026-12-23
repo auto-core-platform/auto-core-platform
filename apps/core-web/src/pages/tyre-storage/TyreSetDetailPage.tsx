@@ -242,6 +242,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
   type DetailFieldKey =
     | 'tyreStorage.detail.bin'
     | 'tyreStorage.detail.location'
+    | 'tyreStorage.detail.rim'
     | 'tyreStorage.detail.storedSince'
     | 'tyreStorage.detail.plannedSwap'
     | 'tyreStorage.detail.checkedOutAt'
@@ -289,6 +290,8 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
             </p>
           ) : null}
           <p>{fieldDate('tyreStorage.detail.plannedSwap', tyreSet.plannedSwapOn)}</p>
+          {/* Without a measurement the recorded data above already shows the rim. */}
+          {tyreSet.latestMeasurement ? <p>{field('tyreStorage.detail.rim', t(`tyreStorage.detail.rimType.${tyreSet.rimType ?? 'UNKNOWN'}`))}</p> : null}
         </CardContent>
       </Card>
       <Card>
@@ -369,7 +372,7 @@ function TyreSetActionDialogHost({
       tyreSetId={tyreSet.id}
       action={action}
       currentLocationId={tyreSet.locationId}
-      currentBinLabel={tyreSet.binLabel}
+      currentSet={tyreSet}
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
