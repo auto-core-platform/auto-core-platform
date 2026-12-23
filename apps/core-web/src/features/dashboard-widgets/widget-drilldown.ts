@@ -7,6 +7,8 @@ export function groupableFields(source: DashboardWidgetTableSource): DashboardWi
 
 /** Whether the source list filters by `field=value`; a segment that it cannot filter is not clickable. */
 export function canDrillDown(source: DashboardWidgetTableSource, fieldKey: string, value: string): boolean {
+  // Lists read an empty filter as no filter: the segment of rows without a value would open everything.
+  if (value === '') return false
   const listFilter = source.fields.find((field) => field.key === fieldKey)?.listFilter
   if (listFilter === undefined) return true
   return listFilter === false ? false : listFilter(value)

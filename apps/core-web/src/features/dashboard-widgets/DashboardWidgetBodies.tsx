@@ -133,7 +133,8 @@ export function WidgetBody(props: WidgetBodyProps) {
     case 'metric':
       return <WidgetMetricBody {...props} />
     case 'donut':
-      return <WidgetDonutBody {...props} />
+      // A new grouping starts over: no hint or open list of the previous one.
+      return <WidgetDonutBody key={props.widget.groupByField} {...props} />
     default:
       return null
   }

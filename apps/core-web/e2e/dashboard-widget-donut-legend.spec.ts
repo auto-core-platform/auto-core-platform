@@ -163,9 +163,9 @@ test.describe('AUT-2864 donut with many values', () => {
 
   test('without rows the card says there is no data and draws no chart', async ({ page }, testInfo) => {
     const errors = await openDashboard(page, widget('vehicles', 'model'), [])
-    await expect(page.getByText('Keine Daten', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toBeVisible()
     await expect(chart(page)).toHaveCount(0)
     expect(errors).toEqual([])
-    await testInfo.attach('dashboard-donut-no-data-de', { body: await shot(page, page.getByText('Keine Daten für dieses Widget.')), contentType: 'image/png' })
+    await testInfo.attach('dashboard-donut-no-data-de', { body: await shot(page, page.getByText(DE_COMMON.dashboard.noWidgetData)), contentType: 'image/png' })
   })
 })

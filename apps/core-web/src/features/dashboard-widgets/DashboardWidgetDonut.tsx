@@ -93,8 +93,8 @@ export function WidgetDonutBody({ widget, source, data }: WidgetDonutBodyProps) 
 
   /** What an entry without a filtered list does: open the other values, or say that this one cannot be filtered. */
   const press = (slice: DonutGroup & Pick<DonutSlice, 'rest'>) => {
+    setUnfilterable(slice.rest ? null : slice.name)
     if (slice.rest) setShowRest((open) => !open)
-    else setUnfilterable(slice.name)
   }
 
   const rest = slices.find((slice) => slice.rest)?.rest
@@ -150,16 +150,17 @@ export function WidgetDonutBody({ widget, source, data }: WidgetDonutBodyProps) 
           ))}
         </ul>
       ) : null}
+      {/* Always present: screen readers often miss a status region that is inserted together with its text. */}
+      <div role="status" className="text-sm text-muted-foreground">
+        {unfilterable ? t('dashboard.donutNoFilter', { name: unfilterable }) : null}
+      </div>
       {unfilterable ? (
-        <div role="status" className="text-sm text-muted-foreground">
-          {t('dashboard.donutNoFilter', { name: unfilterable })}
-          <Link
-            to={widget.href}
-            className="flex min-h-11 items-center rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {t('dashboard.openFullList')}
-          </Link>
-        </div>
+        <Link
+          to={widget.href}
+          className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t('dashboard.openFullList')}
+        </Link>
       ) : null}
     </div>
   )
