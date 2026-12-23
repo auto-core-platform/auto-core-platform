@@ -1096,7 +1096,12 @@
         "ready": "Done – not invoiced",
         "all": "All"
       },
-      "emptyFiltered": "No orders in this view."
+      "emptyFiltered": "No orders in this view.",
+      "emptyOpenElsewhere_one": "No open orders. {{formatted}} match in all orders.",
+      "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
+      "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
+      "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
+      "showAll": "Show all"
     },
     "peek": {
       "mechanic": "Mechanic",
