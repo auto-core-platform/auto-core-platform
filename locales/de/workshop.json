@@ -3017,6 +3017,7 @@
       "pending": "Wird verarbeitet…"
     },
     "complete": {
+      "offline": "Ohne Netz: Abschluss nicht möglich",
       "action": "Annahme abschließen",
       "missing": "Es fehlt noch: {{fields}}",
       "fields": {

@@ -3017,6 +3017,7 @@
       "pending": "Processing…"
     },
     "complete": {
+      "offline": "Offline: cannot complete check-in",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
