@@ -13,6 +13,8 @@ import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { workshopKeys } from './workshop'
+import { estimateSignatureKeys } from './estimate-signature'
+import { CUSTOMER_CONSENT_QUERY_ROOT } from './customer-consent-query-root'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -202,6 +204,14 @@ const updateCustomerOptimistic = optimisticMutationOptions<unknown, UpdateCustom
     ],
 })
 
+/** Views outside the customer keys that carry the address or its confirmation (AUT-2834). */
+const emailConfirmationViews = () => [
+    [CUSTOMER_CONSENT_QUERY_ROOT], // privacy card: send link by e-mail
+    workshopKeys.details(), // "Fertigmelden"
+    workshopKeys.searches(), // planner: send appointment confirmation
+    estimateSignatureKeys.allOptions(), // estimate signature by e-mail
+]
+
 export function useUpdateCustomer() {
     const queryClient = useQueryClient()
 
@@ -220,9 +230,12 @@ export function useUpdateCustomer() {
         onSuccess: (_data, variables) => {
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
-            // "Fertigmelden" reads address and confirmation from the order detail (AUT-2834); the save waits for both.
+            // The save waits for these too, so no view still shows the old confirmation.
             if ('email' in variables.data || 'contact_email_ok' in variables.data) {
-                return Promise.all([refreshed, queryClient.invalidateQueries({ queryKey: workshopKeys.details() })])
+                return Promise.all([
+                    refreshed,
+                    ...emailConfirmationViews().map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+                ])
             }
         },
     })
