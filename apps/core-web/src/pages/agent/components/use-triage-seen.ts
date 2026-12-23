@@ -10,6 +10,8 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { getErrorMessage } from '@/lib/error-utils'
 import { triageHintLabel } from './triage-hint'
 
+const NO_HINTS: readonly AgentSupervisionTriageItem[] = []
+
 /** Definition, record and run context of "seen" for these hints; agent proposals are decided instead. */
 export function useTriageSeen(items: readonly AgentSupervisionTriageItem[]) {
   const { t } = useTranslation('agent')
@@ -38,7 +40,7 @@ export function useTriageSeen(items: readonly AgentSupervisionTriageItem[]) {
 }
 
 /** Cmd+K entries "Mark hint as seen", one child per hint in the open inbox. */
-export function useTriageSeenPalette(items: readonly AgentSupervisionTriageItem[]) {
-  const { definitions, record, runContext, access } = useTriageSeen(items)
+export function useTriageSeenPalette(items: readonly AgentSupervisionTriageItem[], inboxOpen: boolean) {
+  const { definitions, record, runContext, access } = useTriageSeen(inboxOpen ? items : NO_HINTS)
   usePublishPageActions(definitions, record, runContext, access)
 }

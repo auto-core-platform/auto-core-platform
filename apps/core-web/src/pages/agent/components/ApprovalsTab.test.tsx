@@ -521,6 +521,16 @@ describe('ApprovalsTab characterization', () => {
       expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_DECISION', entity_id: 'notice-1' }, expect.anything())
     })
 
+    it('publishes "mark as seen" for Cmd+K and runs it for the chosen hint', () => {
+      renderTab({ triageItems: [triageItem({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1', subject })] })
+
+      const action = getSelectionPaletteSection()?.items.find((item) => item.id === 'agentSupervision.markSeen')
+      expect(action?.children).toHaveLength(1)
+      action!.children![0].onSelect()
+
+      expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' }, expect.anything())
+    })
+
     it('keeps the triage order and drops a pending approval whose proposal is missing', () => {
       renderTab({
         proposals: [proposal({ id: 'p-b' })],

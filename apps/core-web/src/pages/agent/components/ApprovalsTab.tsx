@@ -36,8 +36,6 @@ type DisplayRow =
   | { type: 'proposal'; proposal: AgentProposal }
   | { type: 'triage'; item: AgentSupervisionTriageItem }
 
-const NO_HINTS: AgentSupervisionTriageItem[] = []
-
 export function ApprovalsTab({
   onSelectTraceId,
 }: ApprovalsTabProps) {
@@ -66,7 +64,7 @@ export function ApprovalsTab({
     () => triageData?.data ?? [],
     [triageData?.data],
   )
-  useTriageSeenPalette(pendingOnly ? triageItems : NO_HINTS)
+  useTriageSeenPalette(triageItems, pendingOnly)
   const pendingApprovalIds = useMemo(
     () =>
       triageItems
