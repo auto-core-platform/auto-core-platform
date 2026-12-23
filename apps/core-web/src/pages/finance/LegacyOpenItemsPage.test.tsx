@@ -253,6 +253,25 @@ describe('LegacyOpenItemsPage', () => {
     )
   })
 
+  it('picks the match, not "all customers", on Enter after typing a name', async () => {
+    mockApi(json(listPage(1, 1)))
+    renderPage(`/finance/legacy-open-items?customerId=${C1}`)
+    await screen.findAllByTestId('legacy-open-item-row')
+    await openCustomerFilter()
+    await screen.findByRole('option', { name: 'Beta GmbH' })
+    const input = screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder)
+    fireEvent.change(input, { target: { value: 'eta' } })
+    // Before the server answers there is nothing to pick, so Enter keeps the preselected customer.
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByTestId('location')).toHaveTextContent(`?customerId=${C1}`)
+    await screen.findByRole('option', { name: 'Beta GmbH' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() =>
+      expect(listCalls().at(-1)).toBe(`/api/finance/legacy-open-items?page=1&pageSize=50&customerId=${C2}`),
+    )
+  })
+
   it('shows the empty customer hint when no customer matches', async () => {
     mockApi(json(listPage(1, 1)))
     renderPage()

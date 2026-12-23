@@ -383,7 +383,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }).click()
     await expect(page.getByRole('option')).toHaveCount(3)
     await page.getByPlaceholder(deFinance.legacyOpenItems.customerSearchPlaceholder).fill('bet')
-    await expect(page.getByRole('option')).toHaveCount(2)
+    await expect(page.getByRole('option')).toHaveCount(1)
     expect(optionRequests).toContain('?search=bet')
     await attach(page, testInfo, 'legacy-open-items-customer-filter-search-de-1280')
 

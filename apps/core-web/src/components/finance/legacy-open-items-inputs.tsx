@@ -53,6 +53,9 @@ function CustomerSearchList({ value, onSelect }: CustomerSelectProps) {
     return () => clearTimeout(timer)
   }, [input])
   const query = useLegacyOpenItemCustomerOptions({ search }, true)
+  // Enter picks the highlighted first entry, so only entries that answer the typed text are offered.
+  const typed = input.trim()
+  const data = typed === search ? query.data : undefined
   return (
     <Command shouldFilter={false}>
       <CommandInput
@@ -63,8 +66,10 @@ function CustomerSearchList({ value, onSelect }: CustomerSelectProps) {
       />
       <CommandList>
         <CommandGroup>
-          <CustomerOption value={value} onSelect={onSelect} id={ALL_CUSTOMERS} label={t('legacyOpenItems.allCustomers')} />
-          {query.data?.options.map((customer) => (
+          {typed ? null : (
+            <CustomerOption value={value} onSelect={onSelect} id={ALL_CUSTOMERS} label={t('legacyOpenItems.allCustomers')} />
+          )}
+          {data?.options.map((customer) => (
             <CustomerOption
               key={customer.customer_id}
               value={value}
@@ -75,10 +80,10 @@ function CustomerSearchList({ value, onSelect }: CustomerSelectProps) {
           ))}
         </CommandGroup>
         <CustomerListStatus
-          isPending={query.isPending}
-          isError={query.isError}
-          count={query.data?.options.length}
-          hasMore={query.data?.has_more}
+          isPending={typed !== search || query.isPending}
+          isError={typed === search && query.isError}
+          count={data?.options.length}
+          hasMore={data?.has_more}
         />
       </CommandList>
     </Command>
