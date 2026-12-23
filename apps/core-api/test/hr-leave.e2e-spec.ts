@@ -192,6 +192,9 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
   describe('Hire year and 25 years of service (AUT-4241)', () => {
     let newHireId: string;
+    // Far more than 25 service years before the booking year, whenever the suite runs.
+    const longServiceFrom = () =>
+      `${Number(bookingStart.slice(0, 4)) - 35}-01-01`;
 
     beforeAll(async () => {
       await runWithTenantContext(tenantId, async () => {
@@ -234,7 +237,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/api/employees/${deskEmployeeId}`)
         .set('Authorization', `Bearer ${salesAuthToken}`)
-        .send({ leaveServiceFrom: '1990-01-01' })
+        .send({ leaveServiceFrom: longServiceFrom() })
         .expect(403);
     });
 
@@ -242,9 +245,9 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       const patched = await request(app.getHttpServer())
         .patch(`/api/employees/${newHireId}`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .send({ leaveServiceFrom: '1990-01-01' })
+        .send({ leaveServiceFrom: longServiceFrom() })
         .expect(200);
-      expect(patched.body.leaveServiceFrom).toBe('1990-01-01');
+      expect(patched.body.leaveServiceFrom).toBe(longServiceFrom());
 
       const before = await request(app.getHttpServer())
         .get(`/api/employees/${newHireId}`)
