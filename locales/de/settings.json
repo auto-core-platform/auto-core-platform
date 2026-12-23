@@ -236,6 +236,8 @@
       "exportedHint": "Der Export kann danach veraltet sein.",
       "nothingLocked": "Keine Periode gesperrt.",
       "loading": "Export wird geprüft …",
+      "checkFailed": "Export konnte nicht geprüft werden.",
+      "needCheck": "Export nicht geprüft.",
       "loadFailed": "Sperre konnte nicht geladen werden.",
       "retry": "Erneut laden",
       "confirm": "Entsperren",

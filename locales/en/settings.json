@@ -236,6 +236,8 @@
       "exportedHint": "The export may be outdated afterwards.",
       "nothingLocked": "No period is locked.",
       "loading": "Checking exports …",
+      "checkFailed": "The export check failed.",
+      "needCheck": "Export not checked.",
       "loadFailed": "Could not load the lock.",
       "retry": "Reload",
       "confirm": "Unlock",

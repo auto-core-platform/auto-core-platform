@@ -16,7 +16,7 @@ import { lockFinanceSettings } from './fiscal-lock.helpers.js';
 import {
   ensureLegalEntityFinanceSettings,
   loadExportLockDate,
-  mirrorPrimaryToTenantSettings,
+  mirrorPrimaryUnlockToTenantSettings,
   resolveLegalEntityId,
 } from './legal-entity-finance-settings.helpers.js';
 
@@ -116,9 +116,12 @@ export class FiscalPeriodUnlockService {
         where: { id: current.id, tenant_id: tenantId },
         data: { lock_date: lockDate },
       });
-      await mirrorPrimaryToTenantSettings(tx, tenantId, entityId, {
-        lock_date: lockDate,
-      });
+      await mirrorPrimaryUnlockToTenantSettings(
+        tx,
+        tenantId,
+        entityId,
+        lockDate,
+      );
       await this.recordUnlock(tx, tenantId, entityId, {
         settingsId: tenantSettings.id,
         before: oldLockDate,
@@ -158,6 +161,7 @@ export class FiscalPeriodUnlockService {
         action: AuditLogAction.UPDATE,
         before,
         after,
+        changedFields: Object.keys(after).sort(),
         diff: {
           lock_date: { before: before.lock_date, after: after.lock_date },
           unlock_reason: { before: null, after: after.unlock_reason },

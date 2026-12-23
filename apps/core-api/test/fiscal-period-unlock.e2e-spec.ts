@@ -93,20 +93,18 @@ describe('Fiscal period unlock (e2e)', () => {
       .set('Authorization', bearers[role])
       .send(body);
 
-  const unlockEntries = () =>
+  /** Every history entry of the settings record, so a second one without a reason cannot hide. */
+  const historyEntries = () =>
     suite.prisma.auditLog.findMany({
-      where: {
-        tenant_id: suite.tenantId,
-        entity_type: 'FinanceSettings',
-        after: { path: ['unlock_reason'], not: 'null' },
-      },
-      orderBy: { occurred_at: 'desc' },
+      where: { tenant_id: suite.tenantId, entity_type: 'FinanceSettings' },
+      orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
     });
 
   it.each(['OWNER', 'ADMIN'])(
     'WHEN %s unlocks with a reason THEN the date moves back and the history names person, dates and reason',
     async (role) => {
       await lockAll(day(1));
+      const entriesBefore = (await historyEntries()).length;
 
       const response = await unlock(role, {
         new_lock_date: day(10),
@@ -119,8 +117,11 @@ describe('Fiscal period unlock (e2e)', () => {
         where: { tenant_id: suite.tenantId },
       });
       expect(tenantRow.lock_date?.toISOString().slice(0, 10)).toBe(day(10));
-      const [entry] = await unlockEntries();
+      const entries = await historyEntries();
+      expect(entries).toHaveLength(entriesBefore + 1);
+      const [entry] = entries;
       expect(entry).toMatchObject({
+        changed_fields: ['legal_entity_name', 'lock_date', 'unlock_reason'],
         action: 'UPDATE',
         actor_role: role,
         before: { lock_date: atMidnight(day(1)).toISOString() },
@@ -138,7 +139,7 @@ describe('Fiscal period unlock (e2e)', () => {
     'WHEN %s calls preview or unlock THEN 403 FISCAL_PERIOD_UNLOCK_FORBIDDEN and nothing changes',
     async (role) => {
       await lockAll(day(1));
-      const entriesBefore = (await unlockEntries()).length;
+      const entriesBefore = (await historyEntries()).length;
 
       const preview = await request(http())
         .get('/api/finance/period-unlock')
@@ -152,7 +153,7 @@ describe('Fiscal period unlock (e2e)', () => {
       expect(preview.body.code).toBe('FISCAL_PERIOD_UNLOCK_FORBIDDEN');
       expect(response.body.code).toBe('FISCAL_PERIOD_UNLOCK_FORBIDDEN');
       expect(await lockDateOf(primaryEntityId)).toBe(day(1));
-      expect(await unlockEntries()).toHaveLength(entriesBefore);
+      expect(await historyEntries()).toHaveLength(entriesBefore);
     },
   );
 
@@ -210,6 +211,7 @@ describe('Fiscal period unlock (e2e)', () => {
 
   it('WHEN one legal entity is unlocked THEN the other stays locked, and a foreign entity is not found', async () => {
     await lockAll(day(1));
+    const entriesBefore = (await historyEntries()).length;
 
     await unlock(
       'ADMIN',
@@ -217,6 +219,7 @@ describe('Fiscal period unlock (e2e)', () => {
       secondEntityId,
     ).expect(200);
 
+    expect(await historyEntries()).toHaveLength(entriesBefore + 1);
     expect(await lockDateOf(secondEntityId)).toBeNull();
     expect(await lockDateOf(primaryEntityId)).toBe(day(1));
 

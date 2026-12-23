@@ -3,13 +3,13 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { createMockFinanceSettings } from './utils/mock-factories';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
-import { expectPaletteActions } from './utils/palette';
+import { expectPaletteActions, openPalette } from './utils/palette';
 
 /** AUT-2921: "Periode entsperren" on /settings/finance, OWNER and ADMIN only. */
 const unlock = DE_SETTINGS.finance.unlock;
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-type Options = { lockDate: string | null; exported?: boolean; previewFails?: boolean; unlockFails?: boolean };
+type Options = { lockDate: string | null; exported?: boolean; previewFails?: 'all' | 'dated'; unlockFails?: boolean };
 
 async function openFinanceSettings(page: Page, options: Options, path = '/settings/finance') {
   const state = { lockDate: options.lockDate, posted: [] as unknown[], patched: [] as unknown[] };
@@ -46,7 +46,8 @@ async function openFinanceSettings(page: Page, options: Options, path = '/settin
       state.lockDate = body.new_lock_date;
       return route.fulfill(json({ lockDate: state.lockDate }));
     }
-    if (options.previewFails) return route.fulfill(json({ statusCode: 500 }, 500));
+    const dated = new URL(route.request().url()).searchParams.has('new_lock_date');
+    if (options.previewFails === 'all' || (options.previewFails === 'dated' && dated)) return route.fulfill(json({ statusCode: 500 }, 500));
     return route.fulfill(
       json({
         currentLockDate: state.lockDate,
@@ -152,7 +153,7 @@ test('Strg+K offers the action and opens the dialog; without a lock it says so',
 });
 
 test('a failed load shows the error with a reload button', async ({ page }, testInfo) => {
-  await openFinanceSettings(page, { lockDate: '2026-11-30', previewFails: true });
+  await openFinanceSettings(page, { lockDate: '2026-11-30', previewFails: 'all' });
   await unlockButton(page).click();
   const dialog = page.getByRole('alertdialog');
 
@@ -160,6 +161,40 @@ test('a failed load shows the error with a reload button', async ({ page }, test
   await expect(dialog.getByRole('button', { name: unlock.retry })).toBeVisible();
   await testInfo.attach('period-unlock-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
+
+test('a failed export check blocks unlocking, says so and can be reloaded', async ({ page }, testInfo) => {
+  const options: Options = { lockDate: '2026-11-30', previewFails: 'dated' };
+  await openFinanceSettings(page, options);
+  await unlockButton(page).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByLabel(unlock.reason).fill('Grund');
+  const confirm = dialog.getByRole('button', { name: unlock.confirm, exact: true });
+
+  await expect(dialog.getByRole('alert')).toHaveText(unlock.checkFailed, { timeout: 15_000 });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog.getByTestId('disabled-reason')).toHaveText(unlock.needCheck);
+  await testInfo.attach('period-unlock-check-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+  options.previewFails = undefined;
+  await dialog.getByRole('button', { name: unlock.retry }).click();
+  await expect(confirm).toBeEnabled();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
+for (const subTab of ['fiscal', 'accountingExport'] as const) {
+  test(`picking the action in Strg+K opens the dialog from the ${subTab} tab`, async ({ page }, testInfo) => {
+    await openFinanceSettings(page, { lockDate: '2026-11-30' });
+    await page.getByRole('tab', { name: DE_SETTINGS.finance.subTabs[subTab] }).click();
+    await openPalette(page);
+    await page.getByRole('option', { name: unlock.action, exact: true }).click();
+
+    await expect(page.getByRole('alertdialog').getByLabel(unlock.reason)).toBeVisible();
+    await testInfo.attach(`period-unlock-from-palette-${subTab}-de-1280`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+}
 
 test('ACCOUNTING gets no unlock action, neither in settings nor at the export lock card', async ({ page }, testInfo) => {
   await mockAccountingReadinessPage(page);

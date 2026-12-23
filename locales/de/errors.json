@@ -6,10 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
-    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",
-    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "Das neue Datum muss vor dem Sperrdatum liegen.",
-    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen.",
-    "FISCAL_LOCK_DATE_CANNOT_REWIND": "Ein früheres Datum ist nur über „Periode entsperren“ möglich."
+    "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
   },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",

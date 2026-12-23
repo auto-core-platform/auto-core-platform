@@ -67,6 +67,33 @@ function ReopenedMonths({ draft, currentLockDate }: { draft: UnlockDraft; curren
   )
 }
 
+type ExportCheck = ReturnType<typeof useFiscalPeriodUnlockPreview>
+
+function exportCheckState(preview: ExportCheck): 'checking' | 'failed' | 'done' {
+  if (preview.isError) return 'failed'
+  // A cached answer may miss an export made a moment ago: wait for the fresh one.
+  return !preview.data || preview.isFetching ? 'checking' : 'done'
+}
+
+function ExportCheckFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert" className="text-sm text-destructive">
+        {t('finance.unlock.checkFailed')}
+      </p>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onRetry}>
+        {t('finance.unlock.retry')}
+      </Button>
+    </div>
+  )
+}
+
+function ExportCheckResult({ preview }: { preview: ExportCheck }) {
+  if (preview.isError) return <ExportCheckFailed onRetry={() => void preview.refetch()} />
+  return <ExportWarning exports={preview.data?.exports ?? []} />
+}
+
 function UnlockForm({
   legalEntityId,
   currentLockDate,
@@ -85,7 +112,7 @@ function UnlockForm({
   const newLockDate = draft.removeLock ? null : draft.newLockDate
   const preview = useFiscalPeriodUnlockPreview(legalEntityId, newLockDate)
   const unlock = useUnlockFiscalPeriod(legalEntityId)
-  const blockedKey = unlockBlockedKey(draft, currentLockDate, !preview.data)
+  const blockedKey = unlockBlockedKey(draft, currentLockDate, exportCheckState(preview))
   const blockedReason = blockedKey ? t(`finance.unlock.${blockedKey}`) : null
 
   const submit = async () => {
@@ -129,7 +156,7 @@ function UnlockForm({
         </Label>
       </div>
       <ReopenedMonths draft={draft} currentLockDate={currentLockDate} />
-      {isEarlierDate(draft, currentLockDate) ? <ExportWarning exports={preview.data?.exports ?? []} /> : null}
+      {isEarlierDate(draft, currentLockDate) ? <ExportCheckResult preview={preview} /> : null}
       <div className="grid gap-2">
         <Label htmlFor="unlock_reason">{t('finance.unlock.reason')}</Label>
         <Textarea

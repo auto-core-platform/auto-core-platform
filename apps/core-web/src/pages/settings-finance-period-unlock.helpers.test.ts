@@ -23,11 +23,12 @@ describe('period unlock helpers (AUT-2921)', () => {
   })
 
   it('says why unlocking is not possible yet', () => {
-    expect(unlockBlockedKey(draft, '2026-11-30', false)).toBeNull()
-    expect(unlockBlockedKey({ ...draft, newLockDate: '' }, '2026-11-30', false)).toBe('needDate')
-    expect(unlockBlockedKey({ ...draft, newLockDate: '2026-11-30' }, '2026-11-30', false)).toBe('needDate')
-    expect(unlockBlockedKey({ ...draft, newLockDate: '', removeLock: true }, '2026-11-30', false)).toBeNull()
-    expect(unlockBlockedKey({ ...draft, reason: '  ' }, '2026-11-30', false)).toBe('needReason')
-    expect(unlockBlockedKey(draft, '2026-11-30', true)).toBe('loading')
+    expect(unlockBlockedKey(draft, '2026-11-30', 'done')).toBeNull()
+    expect(unlockBlockedKey({ ...draft, newLockDate: '' }, '2026-11-30', 'done')).toBe('needDate')
+    expect(unlockBlockedKey({ ...draft, newLockDate: '2026-11-30' }, '2026-11-30', 'done')).toBe('needDate')
+    expect(unlockBlockedKey({ ...draft, newLockDate: '', removeLock: true }, '2026-11-30', 'done')).toBeNull()
+    expect(unlockBlockedKey({ ...draft, reason: '  ' }, '2026-11-30', 'done')).toBe('needReason')
+    expect(unlockBlockedKey(draft, '2026-11-30', 'checking')).toBe('loading')
+    expect(unlockBlockedKey(draft, '2026-11-30', 'failed')).toBe('needCheck')
   })
 })

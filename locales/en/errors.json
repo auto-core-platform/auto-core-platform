@@ -6,10 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
-    "FISCAL_PERIOD_UNLOCK_FORBIDDEN": "Only the owner or an admin may unlock a period.",
-    "FISCAL_PERIOD_UNLOCK_NOT_EARLIER": "The new date must be earlier than the lock date.",
-    "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period.",
-    "FISCAL_LOCK_DATE_CANNOT_REWIND": "An earlier date is only possible via “Unlock period”."
+    "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
   },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",

@@ -39,9 +39,10 @@ export function isEarlierDate(draft: UnlockDraft, currentLockDate: string): bool
 export function unlockBlockedKey(
   draft: UnlockDraft,
   currentLockDate: string,
-  checkingExports: boolean,
-): 'needDate' | 'needReason' | 'loading' | null {
+  exportCheck: 'checking' | 'failed' | 'done',
+): 'needDate' | 'needReason' | 'needCheck' | 'loading' | null {
   if (!isEarlierDate(draft, currentLockDate)) return 'needDate'
   if (draft.reason.trim() === '') return 'needReason'
-  return checkingExports ? 'loading' : null
+  if (exportCheck === 'failed') return 'needCheck'
+  return exportCheck === 'checking' ? 'loading' : null
 }
