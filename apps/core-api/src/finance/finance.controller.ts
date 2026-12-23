@@ -23,6 +23,10 @@ import {
 } from './dto/cost-bearer-payer.dto.js';
 import { FinanceSettingsQueryDto } from './dto/finance-settings-query.dto.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
+import {
+  AdvanceLockDateDto,
+  LockDateResponseDto,
+} from './dto/advance-lock-date.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import { UpdateRevenueGroupDto } from './dto/update-revenue-group.dto.js';
 import {
@@ -53,6 +57,18 @@ export class FinanceController {
     @Query() query: FinanceSettingsQueryDto,
   ) {
     return this.financeService.updateSettings(data, query.legal_entity_id);
+  }
+
+  @Patch('settings/lock-date')
+  @ApiOkResponse({ type: LockDateResponseDto })
+  advanceLockDate(
+    @Body() data: AdvanceLockDateDto,
+    @Query() query: FinanceSettingsQueryDto,
+  ) {
+    return this.financeService.advanceLockDate(
+      data.lock_date,
+      query.legal_entity_id,
+    );
   }
 
   @Get('cost-bearer-payers')

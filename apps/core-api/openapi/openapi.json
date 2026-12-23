@@ -8134,6 +8134,47 @@
         ]
       }
     },
+    "/api/finance/settings/lock-date": {
+      "patch": {
+        "operationId": "FinanceController_advanceLockDate",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvanceLockDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockDateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/cost-bearer-payers": {
       "get": {
         "operationId": "FinanceController_listCostBearerPayers",
@@ -46830,6 +46871,34 @@
             "description": "Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it."
           }
         }
+      },
+      "AdvanceLockDateDto": {
+        "type": "object",
+        "properties": {
+          "lock_date": {
+            "type": "string",
+            "description": "New lock date (yyyy-MM-dd): before today and not before the stored one."
+          }
+        },
+        "required": [
+          "lock_date"
+        ]
+      },
+      "LockDateResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "lock_date": {
+            "type": "string",
+            "description": "Lock date as yyyy-MM-dd."
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "lock_date"
+        ]
       },
       "CostBearerPayerResponseDto": {
         "type": "object",
