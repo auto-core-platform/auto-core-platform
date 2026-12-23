@@ -1384,16 +1384,19 @@ describe('Accounting export (e2e)', () => {
   });
 
   it('AUT-2888: names documents changed since a run and marks each exported document', async () => {
+    // A March years ahead of the clock: no other case in this file books there.
+    const march = `${new Date().getUTCFullYear() + 5}-03`;
+    const monthEnd = `${march}-31`;
     await openFinancePeriod();
-    const kept = await finalizeSalesInvoice(1, 10, '2029-03-05');
-    const cancelled = await finalizeSalesInvoice(1, 20, '2029-03-06');
-    const edited = await finalizeSalesInvoice(1, 30, '2029-03-07');
-    await closeFinancePeriod(prisma, tenantA.tenantId, '2029-03-31');
+    const kept = await finalizeSalesInvoice(1, 10, `${march}-05`);
+    const cancelled = await finalizeSalesInvoice(1, 20, `${march}-06`);
+    const edited = await finalizeSalesInvoice(1, 30, `${march}-07`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, monthEnd);
 
     const period = {
       legalEntityId: deEntityId,
-      dateFrom: '2029-03-01',
-      dateTo: '2029-03-31',
+      dateFrom: `${march}-01`,
+      dateTo: monthEnd,
     };
     const preview = await previewExport(period).expect(200);
     const run = await generateExport({
@@ -1432,8 +1435,8 @@ describe('Accounting export (e2e)', () => {
       },
     });
     await openFinancePeriod();
-    const added = await finalizeSalesInvoice(1, 40, '2029-03-08');
-    await closeFinancePeriod(prisma, tenantA.tenantId, '2029-03-31');
+    const added = await finalizeSalesInvoice(1, 40, `${march}-08`);
+    await closeFinancePeriod(prisma, tenantA.tenantId, monthEnd);
 
     const expected = {
       added: [expect.objectContaining({ id: added.id })],
