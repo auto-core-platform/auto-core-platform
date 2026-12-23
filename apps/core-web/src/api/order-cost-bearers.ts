@@ -11,7 +11,7 @@ import type { OrderCostBearerSummary } from './types'
  */
 export function useOrderCostBearers(orderId: string, signature: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...invoiceKeys.all, 'order-cost-bearers', orderId, signature],
+    queryKey: invoiceKeys.orderCostBearers(orderId, signature),
     queryFn: async (): Promise<OrderCostBearerSummary> => {
       const response = await fetchWithAuth(`/api/invoices/workshop-orders/${orderId}/cost-bearers`)
       if (!response.ok) {

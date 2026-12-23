@@ -330,11 +330,6 @@ export function CheckoutSummary({
   groupedCheckoutTasks,
   expandedTaskGroups,
   taskDiscountOverrides,
-  checkoutSubtotal,
-  checkoutDiscountTotal,
-  checkoutNetTotal,
-  checkoutTaxTotal,
-  checkoutGrossTotal,
   onToggleGroup,
   onTaskDiscountValueChange,
   onLineDiscountTypeChange,
@@ -343,9 +338,8 @@ export function CheckoutSummary({
   onIssueInvoice,
   onReopenTask,
   issueBlocked,
-  costBearers,
-  orderInvoices,
   actionBinding,
+  ...totals
 }: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
   const page = { reopenTask: onReopenTask }
@@ -529,15 +523,7 @@ export function CheckoutSummary({
           </Table>
         </div>
 
-        <CheckoutTotals
-          costBearers={costBearers}
-          orderInvoices={orderInvoices}
-          checkoutSubtotal={checkoutSubtotal}
-          checkoutDiscountTotal={checkoutDiscountTotal}
-          checkoutNetTotal={checkoutNetTotal}
-          checkoutTaxTotal={checkoutTaxTotal}
-          checkoutGrossTotal={checkoutGrossTotal}
-        />
+        <CheckoutTotals {...totals} />
       </CardContent>
     </Card>
   )
