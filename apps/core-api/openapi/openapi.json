@@ -42426,6 +42426,9 @@
             "type": "string",
             "nullable": true
           },
+          "is_shop_supplies": {
+            "type": "boolean"
+          },
           "sku": {
             "type": "string",
             "nullable": true

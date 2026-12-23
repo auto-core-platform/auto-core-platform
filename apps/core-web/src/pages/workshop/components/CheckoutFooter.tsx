@@ -107,7 +107,10 @@ function CheckoutPanel({
         onOpenTask={summaryProps.onReopenTask}
         actionBinding={summaryProps.actionBinding}
       />
-      <CheckoutSummary {...summaryProps} />
+      <CheckoutSummary
+        {...summaryProps}
+        issueBlockKind={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : null}
+      />
     </div>
   )
 }

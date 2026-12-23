@@ -16,7 +16,7 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutCapabilities, getDraftBlockReason, getIssueBlockReason } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 
 export interface UseWorkshopCheckoutOptions {
@@ -89,6 +89,7 @@ export function useWorkshopCheckout({
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
+  const issueBlockReason = getIssueBlockReason({ orderStatus: order?.status, invoiceStatus, tasks })
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,
@@ -100,7 +101,7 @@ export function useWorkshopCheckout({
     setIssueMissingFields: issueConfirm.setMissingFields,
     setIssueNumberTaken: issueConfirm.setNumberTaken,
     canCreateDraftInCheckout,
-    canIssueInvoiceInCheckout,
+    canIssueInvoiceInCheckout: canIssueInvoiceInCheckout && !issueBlockReason,
     orderId: order?.id,
     createDraftInvoice,
     estimateGate,
@@ -133,7 +134,7 @@ export function useWorkshopCheckout({
     isInvoiceLoading,
     isLocked,
     canCreateDraftInCheckout,
-    draftBlockReason,
+    draftBlockReason: draftBlockReason ?? issueBlockReason,
     canIssueInvoiceInCheckout,
     createDraftPending: createDraftInvoice.isPending,
     issuePending: issueInvoice.isPending,

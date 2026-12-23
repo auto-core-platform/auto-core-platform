@@ -59,20 +59,39 @@ export interface OpenCheckoutTask {
 }
 
 /** Why "Rechnungsentwurf anlegen" is disabled; null when it is not blocked by the order state. */
-export type DraftBlockReason =
+export type DraftBlockReason = (
   | { kind: 'openTasks'; tasks: OpenCheckoutTask[] }
   | { kind: 'notCompleted' }
+) & {
+  /** Set when it blocks issuing an existing draft instead of creating one. */
+  step?: 'issue'
+}
 
 export function getDraftBlockReason(params: {
   orderStatus?: string
   activeInvoiceId: string | null
   tasks: Array<{ id: string; title: string; status: string }>
 }): DraftBlockReason | null {
-  if (params.activeInvoiceId || !params.orderStatus || params.orderStatus === 'COMPLETED') return null
-  if (params.orderStatus === 'INVOICED' || params.orderStatus === 'CANCELLED') return null
-  const tasks = params.tasks
-    .filter((task) => task.status !== 'DONE')
-    .map(({ id, title }) => ({ id, title }))
+  return params.activeInvoiceId ? null : orderNotCompletedReason(params.orderStatus, params.tasks)
+}
+
+/** AUT-4051: a draft exists but the order was reopened, e.g. by a task added afterwards. */
+export function getIssueBlockReason(params: {
+  orderStatus?: string
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  if (params.invoiceStatus !== 'DRAFT') return null
+  const reason = orderNotCompletedReason(params.orderStatus, params.tasks)
+  return reason && { ...reason, step: 'issue' }
+}
+
+function orderNotCompletedReason(
+  orderStatus: string | undefined,
+  allTasks: Array<{ id: string; title: string; status: string }>,
+): DraftBlockReason | null {
+  if (!orderStatus || ['COMPLETED', 'INVOICED', 'CANCELLED'].includes(orderStatus)) return null
+  const tasks = allTasks.filter((task) => task.status !== 'DONE').map(({ id, title }) => ({ id, title }))
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
 }
 

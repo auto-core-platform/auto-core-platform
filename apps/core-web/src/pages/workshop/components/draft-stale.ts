@@ -29,6 +29,8 @@ export function isDraftStale(
     invoice.items.filter((item) => item.workshop_task_line_item_id).map((item) => [item.workshop_task_line_item_id, item]),
   )
   const orderLines = groups.flatMap((group) => group.lines.map((line) => line.lineItem))
+  // A deleted order line leaves its draft line behind without a link (AUT-4051).
+  if (invoice.items.some((item) => !item.workshop_task_line_item_id && item.is_shop_supplies === false)) return true
   if (orderLines.length !== draftLines.size) return true
   return orderLines.some((line) => {
     const item = draftLines.get(line.id)

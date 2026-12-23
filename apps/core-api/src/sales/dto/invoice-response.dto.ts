@@ -22,6 +22,9 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_task_line_item_id?: string | null;
 
+  @ApiProperty({ type: Boolean, required: false })
+  is_shop_supplies?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
 

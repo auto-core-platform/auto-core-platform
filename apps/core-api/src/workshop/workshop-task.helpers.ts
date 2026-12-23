@@ -11,6 +11,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  InvoiceStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
@@ -89,7 +90,15 @@ export async function findTaskAndAssertEditable(
         select: {
           status: true,
           purpose: true,
-          invoices: { select: { id: true }, take: 1 },
+          // AUT-4051: a draft is not a booked document and locks nothing.
+          invoices: {
+            where: {
+              tenant_id: tenantId,
+              status: { not: InvoiceStatus.DRAFT },
+            },
+            select: { id: true },
+            take: 1,
+          },
         },
       },
     },
@@ -422,6 +431,14 @@ export interface ExecuteTaskDeletionParams {
 
 export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
   const { tx, tenantId, siteId, orderId, taskId } = params;
+  // Issuing locks the task rows first: wait for it, then read the invoice status.
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_tasks',
+    tenantId,
+    ids: [taskId],
+    siteId,
+  });
   const task = await findTaskAndAssertEditable({
     prisma: tx,
     tenantId,
@@ -431,9 +448,10 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
   });
 
   if (task.workshop_order.invoices.length > 0) {
-    throw new BadRequestException(
-      'Workshop order already has an invoice; tasks cannot be deleted',
-    );
+    throw new BadRequestException({
+      code: 'WORKSHOP_TASK_ORDER_INVOICED',
+      message: 'Workshop order has an issued invoice; tasks cannot be deleted.',
+    });
   }
 
   const reservationHistory =

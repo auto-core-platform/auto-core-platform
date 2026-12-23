@@ -2,6 +2,7 @@ import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -65,6 +66,8 @@ export interface CheckoutSummaryProps {
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
   issueBlocked?: boolean
+  /** AUT-4051: why the draft cannot be issued; disables the button and shows the line under it. */
+  issueBlockKind?: 'openTasks' | 'notCompleted' | null
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -84,6 +87,7 @@ type CheckoutInvoiceActionsProps = Pick<
   | 'onCreateDraftInvoice'
   | 'onIssueInvoice'
   | 'issueBlocked'
+  | 'issueBlockKind'
 > &
   CheckoutActionBindingProps
 
@@ -139,6 +143,18 @@ type PrimaryButtonProps = {
   issueDisabled: boolean
   createPending: boolean
   issuePending: boolean
+  issueBlockKind: CheckoutSummaryProps['issueBlockKind']
+}
+
+const ISSUE_REASON_ID = 'checkout-issue-disabled-reason'
+
+/** The line under a disabled "Rechnung ausstellen" (AUT-4051). */
+function useIssueBlockText(kind: CheckoutSummaryProps['issueBlockKind']): string | null {
+  const { t } = useTranslation('workshop')
+  if (!kind) return null
+  return t(
+    kind === 'openTasks' ? 'checkoutSummary.issueDisabledOpenTasks' : 'checkoutSummary.issueDisabledNotCompleted',
+  )
 }
 
 /** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
@@ -151,24 +167,30 @@ function CheckoutPrimaryInvoiceButton({
   issueDisabled,
   createPending,
   issuePending,
+  issueBlockKind,
 }: PrimaryButtonProps) {
   const creating = !activeInvoiceId
+  const reason = useIssueBlockText(creating ? null : issueBlockKind)
   if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
   const pending = creating ? createPending : issuePending
   return (
-    <WorkOrderDetailActionButton
-      binding={binding}
-      actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
-      page={page}
-      whenUnavailable='disable'
-      variant='default'
-      size='sm'
-      showIcon={false}
-      className='max-md:min-h-11'
-      disabled={creating ? createDisabled : issueDisabled}
-      aria-busy={pending}
-      loading={pending}
-    />
+    <div className='flex flex-col items-start gap-1'>
+      <WorkOrderDetailActionButton
+        binding={binding}
+        actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
+        page={page}
+        whenUnavailable='disable'
+        variant='default'
+        size='sm'
+        showIcon={false}
+        className='max-md:min-h-11'
+        disabled={creating ? createDisabled : issueDisabled || Boolean(reason)}
+        aria-describedby={disabledReasonDescribedBy(ISSUE_REASON_ID, reason)}
+        aria-busy={pending}
+        loading={pending}
+      />
+      <DisabledReason id={ISSUE_REASON_ID} reason={reason} />
+    </div>
   )
 }
 
@@ -197,6 +219,7 @@ function CheckoutInvoiceActions({
   onIssueInvoice,
   actionBinding,
   issueBlocked = false,
+  issueBlockKind,
 }: CheckoutInvoiceActionsProps) {
   const page = { createDraftInvoice: onCreateDraftInvoice, issueInvoice: onIssueInvoice }
   const containerRef = useFocusIssueAfterDraft({
@@ -217,6 +240,7 @@ function CheckoutInvoiceActions({
         issueDisabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
         createPending={createDraftPending}
         issuePending={issuePending}
+        issueBlockKind={issueBlockKind}
       />
       <DraftMaintenanceButtons
         actionBinding={actionBinding}
@@ -281,6 +305,7 @@ export function CheckoutSummary({
   onIssueInvoice,
   onReopenTask,
   issueBlocked,
+  issueBlockKind,
   actionBinding,
 }: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -308,6 +333,7 @@ export function CheckoutSummary({
             onIssueInvoice={onIssueInvoice}
             actionBinding={actionBinding}
             issueBlocked={issueBlocked}
+            issueBlockKind={issueBlockKind}
           />
         </div>
       </CardHeader>

@@ -543,6 +543,7 @@
     "INVOICE_DRAFT_STALE": "Order changed since the draft. Regenerate the draft.",
     "INVOICE_DUE_BEFORE_INVOICE_DATE": "Due date is before the invoice date.",
     "INVOICE_DUE_DATE_INVALID": "Due date is not a valid date.",
+    "INVOICE_ISSUE_ORDER_NOT_COMPLETED": "The order is not completed. Finish all tasks, then issue the invoice.",
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Every invoice line needs a description.",
     "INVOICE_ITEM_QUANTITY_INVALID": "Invoice line quantity must be greater than zero.",
     "INVOICE_ITEM_TAX_RATE_NOT_ALLOWED": "Line {{line}}: The VAT rate must be one of {{rates}} percent.",
@@ -1306,6 +1307,7 @@
     "WORKSHOP_TASK_HAS_PARTS_HISTORY": "Task has parts booking history and cannot be deleted.",
     "WORKSHOP_TASK_HAS_STAGED_PARTS": "Return staged or reserved parts to stock first before deleting the task.",
     "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} is working on this task. End the time first.",
+    "WORKSHOP_TASK_ORDER_INVOICED": "The invoice is already issued. The task cannot be deleted.",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
     "WORKSHOP_TIMEZONE_INVALID": "The time zone is invalid.",
     "ZERO_UNIT_PRICE": "Zero unit price."

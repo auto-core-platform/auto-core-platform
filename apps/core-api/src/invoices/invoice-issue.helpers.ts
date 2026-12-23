@@ -83,6 +83,19 @@ export function assertInvoicePayerMatchesOrder(invoice: {
   }
 }
 
+/** AUT-4051: a task added after the draft reopens the order; the draft cannot be issued until it is done. */
+export function assertOrderCompletedForIssue(order: {
+  status: WorkshopOrderStatus;
+}): void {
+  if (order.status !== WorkshopOrderStatus.COMPLETED) {
+    throw new ConflictException({
+      code: 'INVOICE_ISSUE_ORDER_NOT_COMPLETED',
+      message:
+        'The workshop order is not completed. Finish all tasks before issuing the invoice.',
+    });
+  }
+}
+
 export async function executeIssueInvoice(
   tx: Prisma.TransactionClient,
   params: {
@@ -166,6 +179,7 @@ export async function executeIssueInvoice(
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
+  assertOrderCompletedForIssue(lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

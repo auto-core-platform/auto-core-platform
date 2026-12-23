@@ -25,6 +25,12 @@ describe('isDraftStale', () => {
     expect(isDraftStale(group([{ id: 'a', qty: 3, unitPrice: 19.9 }]), d)).toBe(true)
     expect(isDraftStale(group([{ id: 'a', qty: 2, unitPrice: 25 }]), d)).toBe(true)
   })
+  it('is true when a billed line was deleted and left its draft line without a link (AUT-4051)', () => {
+    const d = draft([])
+    const items = [{ ...d.items[0]!, is_shop_supplies: false }]
+    expect(isDraftStale(group([]), { ...d, items })).toBe(true)
+    expect(isDraftStale(group([]), { ...d, items: [{ ...items[0]!, is_shop_supplies: true }] })).toBe(false)
+  })
   it('leaves orders with warranty, goodwill or internal lines to the server', () => {
     const fresh = draft([{ id: 'a', q: '2', p: '19.90' }])
     // The customer draft of a split order omits the warranty line and carries a goodwill share: not stale.
