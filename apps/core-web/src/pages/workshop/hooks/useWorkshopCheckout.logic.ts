@@ -1,7 +1,7 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatInvoiceNumber } from '@/lib/format'
 import type { DiscountType, Invoice } from '@/api/types'
 import { EMPTY_DISCOUNT_STATE, type DiscountState } from './useWorkshopCalculations'
@@ -15,6 +15,16 @@ export interface InvoiceLineDiscountUpdate {
   id: string
   discountType: DiscountType | null
   discountValue: number | null
+}
+
+/**
+ * The discount as the server takes it. Only an empty field or 0 means "no discount". Text that is no number keeps
+ * its type without an amount, so the server refuses it with an error and a stored discount is never removed.
+ */
+export function toDiscountPayload({ type, value }: DiscountState): Omit<InvoiceLineDiscountUpdate, 'id'> {
+  const amount = parseDecimalInput(value)
+  const none = !type || !value.trim() || amount === 0
+  return none ? { discountType: null, discountValue: null } : { discountType: type, discountValue: amount }
 }
 
 export function buildInvoiceLineDiscountUpdates(
@@ -34,13 +44,7 @@ export function buildInvoiceLineDiscountUpdates(
     )
     if (!invoiceItem) continue
 
-    // A type without an amount (field cleared, or 0) means no discount; the server refuses half a pair.
-    const parsed = discount.type ? parseDiscountValue(discount.value) : null
-    lineItemUpdatesById[invoiceItem.id] = {
-      id: invoiceItem.id,
-      discountType: parsed ? discount.type : null,
-      discountValue: parsed || null,
-    }
+    lineItemUpdatesById[invoiceItem.id] = { id: invoiceItem.id, ...toDiscountPayload(discount) }
   }
 
   return Object.values(lineItemUpdatesById)

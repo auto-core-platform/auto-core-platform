@@ -1,6 +1,5 @@
-import { parseDiscountValue } from '@/lib/discount'
 import type { Invoice } from '@/api/types'
-import { buildInvoiceLineDiscountUpdates, type InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
+import { buildInvoiceLineDiscountUpdates, toDiscountPayload, type InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
 import type { DiscountState } from './useWorkshopCalculations'
 
 export type CheckoutRows = Map<string, { lineItem: { id: string } }>
@@ -37,6 +36,6 @@ export function hasUnplacedDiscount(
   return Object.entries(overrides).some(([rowKey, discount]) => {
     const row = rows.get(rowKey)
     if (!row || placed.has(row.lineItem.id)) return false
-    return Boolean(discount.type) && (parseDiscountValue(discount.value) ?? 0) > 0
+    return toDiscountPayload(discount).discountType !== null
   })
 }

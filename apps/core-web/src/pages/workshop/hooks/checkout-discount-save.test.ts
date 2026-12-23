@@ -24,6 +24,32 @@ describe('unsavedDiscountUpdates (AUT-4046)', () => {
   })
 })
 
+describe('typed discount amounts (AUT-4046)', () => {
+  it.each([
+    ['7,5', 7.5],
+    ['7.5', 7.5],
+    [' 7, ', 7],
+  ])('reads "%s" as %d', (typed, amount) => {
+    expect(unsavedDiscountUpdates(percent(typed), rows, itemWith('PERCENTAGE', '10'))).toEqual([
+      { id: 'i1', discountType: 'PERCENTAGE', discountValue: amount },
+    ])
+    expect(hasUnplacedDiscount(percent(typed), rows, [])).toBe(true)
+  })
+
+  it.each(['abc', '7,5,0', '1.000,5'])('never removes a stored discount for unreadable "%s"', (typed) => {
+    // The type without an amount is refused by the server, which shows the error.
+    expect(unsavedDiscountUpdates(percent(typed), rows, itemWith('PERCENTAGE', '10'))).toEqual([
+      { id: 'i1', discountType: 'PERCENTAGE', discountValue: null },
+    ])
+    expect(hasUnplacedDiscount(percent(typed), rows, [])).toBe(true)
+  })
+
+  it('shows a shared percentage typed with a comma', () => {
+    const line = (value: string) => ({ discount: { type: 'PERCENTAGE' as const, value } })
+    expect(sharedTaskPercent([line('7,5'), line('7.50')])).toBe('7,5')
+  })
+})
+
 describe('hasUnplacedDiscount (AUT-4046)', () => {
   it('is true only for a real discount on a line no invoice holds', () => {
     expect(hasUnplacedDiscount(percent('10'), rows, [])).toBe(true)

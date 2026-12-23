@@ -185,6 +185,24 @@ for (const width of [1280, 375]) {
       expect(errors()).toEqual([])
     })
 
+    test('WHEN a decimal comma is typed on a draft THEN that discount replaces the stored one', async ({ page }) => {
+      const world = newWorld({ draft: true, percent: 10 })
+      const errors = flowErrors(page)
+      await mockWorld(page, world)
+      await openCheckout(page)
+
+      const field = page.getByRole('textbox', { name: taskField })
+      await field.fill('7,5')
+      await field.blur()
+
+      await expect.poll(() => world.percent).toBe(7.5)
+      expect(world.patches).toEqual([{ lineItems: [{ id: 'inv-item-1', discountType: 'PERCENTAGE', discountValue: 7.5 }] }])
+      await expect(field).toHaveValue('7,5')
+      await expect(gross(page)).toContainText('555,00')
+      await attach(page, 'aut-4046-discount-decimal-comma')
+      expect(errors()).toEqual([])
+    })
+
     test('WHEN leaving with a discount and no draft THEN the page asks first', async ({ page }) => {
       const world = newWorld()
       const errors = flowErrors(page)
