@@ -38,13 +38,13 @@ export function CustomerBlockOverrideControl({
       <CustomerBlockBadge blockLevel={blockLevel} blockReason={blockReason} />
       {isOwner ? (
         <div className="space-y-2 pt-1">
-          <div className="flex items-center gap-2">
+          <div className="flex min-h-11 items-center gap-2">
             <Checkbox
               id={checkboxId}
               checked={overrideEnabled}
               onCheckedChange={(checked) => onOverrideEnabledChange(checked === true)}
             />
-            <Label htmlFor={checkboxId} className="text-sm font-normal">
+            <Label htmlFor={checkboxId} className="flex min-h-11 items-center text-sm font-normal">
               {t('block.overrideCheckbox')}
             </Label>
           </div>
@@ -59,6 +59,7 @@ export function CustomerBlockOverrideControl({
                 onChange={(e) => onOverrideReasonChange(e.target.value)}
                 placeholder={t('block.overrideReasonPlaceholder')}
                 maxLength={500}
+                className="min-h-11"
               />
             </div>
           ) : null}

@@ -1,4 +1,7 @@
-import { buildImportErrorReportCsv } from './import-job.serializer.js';
+import {
+  buildImportErrorReportCsv,
+  serializeImportJob,
+} from './import-job.serializer.js';
 
 type ReportRow = {
   row_no: number;
@@ -143,5 +146,35 @@ describe('import error CSV', () => {
     expect(csv).toBe(
       '2;;;;Source ID;Die externe Nummer fehlt. Bitte ergänzen Sie die Nummer in dieser Zeile.;IMPORT_EXTERNAL_ID_REQUIRED\r\n',
     );
+  });
+});
+
+describe('serializeImportJob written counts (AUT-3479)', () => {
+  const totals = { rows: 600, create: 500, update: 0, skip: 0, error: 0 };
+  const failedIn = (phase: 'dry_run' | 'apply') =>
+    serializeImportJob(
+      {
+        id: 'job-1',
+        entity_type: 'VEHICLE',
+        source_system: 'legacy-dms',
+        file_name: 'vehicles.csv',
+        file_sha256: 'sha',
+        status: 'FAILED',
+        mapping_json: {},
+        options_json: { worker: { phase, lease_token: 'lease' } },
+        totals_json: totals,
+        created_by: null,
+        createdAt: new Date(),
+        appliedAt: null,
+      },
+      totals,
+    );
+
+  it('reports the written rows of a failed apply', () => {
+    expect(failedIn('apply').written).toEqual({ create: 500, update: 0 });
+  });
+
+  it('reports none for a failed dry run, whose totals are only planned', () => {
+    expect(failedIn('dry_run').written).toBeNull();
   });
 });

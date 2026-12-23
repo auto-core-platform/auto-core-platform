@@ -56,6 +56,41 @@ describe('DataImportDryRunRows labor codes', () => {
   })
 })
 
+describe('DataImportDryRunRows after an aborted import (AUT-3479)', () => {
+  const rows = [
+    { ...row(1, null), entity_id: 'vehicle-1' },
+    row(2, null),
+    { ...row(3, null), action: 'UPDATE', entity_id: 'vehicle-3' },
+  ] as unknown as ImportJobRow[]
+
+  function renderVehicleRows(markCreated: boolean) {
+    render(
+      <DataImportDryRunRows
+        rows={rows}
+        isLoading={false}
+        entityType="VEHICLE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+        markCreated={markCreated}
+      />,
+    )
+  }
+
+  it('marks which planned new records were written', () => {
+    renderVehicleRows(true)
+    expect(screen.getByTestId('import-row-state-1').textContent).toBe('Angelegt')
+    expect(screen.getByTestId('import-row-state-2').textContent).toBe('Nicht angelegt')
+    expect(screen.queryByTestId('import-row-state-3')).toBeNull()
+  })
+
+  it('marks nothing outside an aborted import', () => {
+    renderVehicleRows(false)
+    expect(screen.queryByTestId('import-row-state-1')).toBeNull()
+  })
+})
+
 describe('DataImportDryRunRows shared email (AUT-3476)', () => {
   it('shows old and new name of a renamed customer and no choice', () => {
     renderRows('CUSTOMER', [row(1, { name_change: { from: 'Anna Mayr', to: 'Anne Mayr' } })])

@@ -81,4 +81,18 @@ describe('workshop board search', () => {
       new Set(),
     )
   })
+
+  it('parts waiting matches missing, not picked and paused for parts', () => {
+    const missing = order({ id: 'missing', partsStatus: 'SHORTAGE' })
+    const paused = order({
+      id: 'paused',
+      tasks: [{ id: 't', title: 'x', status: 'PAUSED', pauseReason: 'WAITING_PARTS', mechanicId: null, lineItems: [] }],
+    })
+    const ready = order({ id: 'ready', partsStatus: 'READY' })
+    const filters = { query: '', partsWaiting: true, overdue: false }
+    expect(findMatchingBoardOrderIds([missing, clio, paused, ready], filters, NOW)).toEqual(
+      new Set(['missing', 'clio', 'paused']),
+    )
+    expect(findMatchingBoardOrderIds([ready, other], filters, NOW)).toEqual(new Set())
+  })
 })
