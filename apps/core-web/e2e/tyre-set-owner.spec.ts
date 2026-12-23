@@ -142,32 +142,36 @@ function prepareItem(id: string, patch: Record<string, unknown>) {
   }
 }
 
-test.describe('AUT-4161 Räder des Vorbesitzers', () => {
-  for (const [role, expected, name] of [
-    ['ADMIN', belongsToSeller, 'tyre-owner-prepare-list-de-375'],
-    ['TECH', owner.previousUnnamed, 'tyre-owner-prepare-mechanic-de-375'],
-  ] as const) {
-    test(`WHEN ${role} opens Reifen vorbereiten THEN only the set of the previous owner is marked`, async ({ page }, testInfo) => {
-      const errors = collectErrors(page)
-      await page.setViewportSize({ width: 375, height: 812 })
-      const named = role === 'ADMIN'
-      await mockApi(page, {
-        role,
-        prepareItems: [
-          prepareItem('1', { ...(named ? { customerName: 'Peter Neu' } : {}), otherOwner: { previousOwner: true, ...(named ? { name: 'Josef Muster' } : {}) } }),
-          prepareItem('2', named ? { customerName: 'Peter Neu' } : {}),
-        ],
-      })
-      await page.goto('/workshop/tyre-storage/prepare')
+async function openPrepareList(page: Page, role: 'ADMIN' | 'TECH', expected: string) {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  const named = role === 'ADMIN'
+  await mockApi(page, {
+    role,
+    prepareItems: [
+      prepareItem('1', { ...(named ? { customerName: 'Peter Neu' } : {}), otherOwner: { previousOwner: true, ...(named ? { name: 'Josef Muster' } : {}) } }),
+      prepareItem('2', named ? { customerName: 'Peter Neu' } : {}),
+    ],
+  })
+  await page.goto('/workshop/tyre-storage/prepare')
 
-      await expect(page.getByTestId('tyre-owner-warning')).toHaveText([expected])
-      await expect(page.getByTestId('prepare-row-order-1:set-1').getByRole('alert')).toHaveText(expected)
-      await expect(page.locator('a[href^="tel:"], a[href^="mailto:"]')).toHaveCount(0)
-      await expectNoPageScroll(page)
-      expect(errors).toEqual([])
-      await attach(page, testInfo, name)
-    })
-  }
+  await expect(page.getByTestId('tyre-owner-warning')).toHaveText([expected])
+  await expect(page.getByTestId('prepare-row-order-1:set-1').getByRole('alert')).toHaveText(expected)
+  await expect(page.locator('a[href^="tel:"], a[href^="mailto:"]')).toHaveCount(0)
+  await expectNoPageScroll(page)
+  expect(errors).toEqual([])
+}
+
+test.describe('AUT-4161 Räder des Vorbesitzers', () => {
+  test('WHEN ADMIN opens Reifen vorbereiten THEN only the set of the previous owner is marked', async ({ page }, testInfo) => {
+    await openPrepareList(page, 'ADMIN', belongsToSeller)
+    await attach(page, testInfo, 'tyre-owner-prepare-list-de-375')
+  })
+
+  test('WHEN TECH opens Reifen vorbereiten THEN only the set of the previous owner is marked', async ({ page }, testInfo) => {
+    await openPrepareList(page, 'TECH', owner.previousUnnamed)
+    await attach(page, testInfo, 'tyre-owner-prepare-mechanic-de-375')
+  })
 
   test('WHEN Auslagern is opened for a sold car THEN it needs an explicit confirmation', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
