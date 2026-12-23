@@ -379,15 +379,17 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const invoice = await issueInvoiceFor(orderId);
     const booked = await stockBookings();
 
-    // INVOICED, then COMPLETED, then reopened: the same answer in every status.
-    await expectUndoRefused(order, partLineId);
+    // The ticket's steps come first: before the fix this undo answered 200 on the reopened order.
     await auth(
       api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
     ).expect(200);
-    await expectUndoRefused(order, partLineId);
     await setTaskStatus(order, 'IN_PROGRESS');
     expect((await orderDetail(orderId)).status).toBe('IN_PROGRESS');
     await expectUndoRefused(order, partLineId);
+    await setTaskStatus(order, 'DONE');
+    expect((await orderDetail(orderId)).status).toBe('COMPLETED');
+    await expectUndoRefused(order, partLineId);
+    await setTaskStatus(order, 'IN_PROGRESS');
 
     const returned = await auth(
       api().post(lineUrl(order, partLineId, 'return-staged')),
@@ -461,6 +463,8 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const order = await createPickedAndFinishedOrder();
     const { orderId, taskId, catalogItem, sourceId, stagingId } = order;
     await issueInvoiceFor(orderId);
+    // The same answer while the order is still INVOICED.
+    await expectUndoRefused(order, order.partLineId);
     await auth(
       api().post(`/api/workshop/orders/${orderId}/supplementary-billing`),
     ).expect(200);
