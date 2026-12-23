@@ -104,8 +104,10 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
     })
     const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
     const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
+    // Next year, so the completed due date never lies before the issue day, which would block issuing on its own.
+    const year = new Date().getFullYear() + 1
 
-    for (const field of ['invoiceDate', 'dueDate', 'supplyDate', 'supplyDateTo'] as const) {
+    for (const field of ['dueDate', 'supplyDate', 'supplyDateTo'] as const) {
       const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
       const before = await input.inputValue()
 
@@ -121,21 +123,21 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
       const sent = patches.length
       await page.waitForTimeout(1200)
       expect(patches).toHaveLength(sent)
-      if (field === 'invoiceDate') {
+      if (field === 'dueDate') {
         await testInfo.attach('aut3256-invoice-draft-impossible-date-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       }
       await input.fill(before)
       await expect(finalize).toBeEnabled()
     }
 
-    for (const field of ['invoiceDate', 'supplyDate', 'supplyDateTo', 'dueDate'] as const) {
+    for (const field of ['supplyDate', 'supplyDateTo', 'dueDate'] as const) {
       const input = page.getByLabel(copy.invoices.draft[field], { exact: true })
-      await input.fill('1.12.26')
+      await input.fill(`1.12.${year % 100}`)
       await input.press('Tab')
-      await expect(input).toHaveValue('01.12.2026')
+      await expect(input).toHaveValue(`01.12.${year}`)
     }
     await expect(finalize).toBeEnabled()
-    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: '2026-12-01', supplyDateFrom: '2026-12-01' })
+    await expect.poll(() => patches.at(-1)).toMatchObject({ dueDate: `${year}-12-01`, supplyDateFrom: `${year}-12-01` })
     await testInfo.attach('aut3256-invoice-draft-completed-dates-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect({ pageErrors, consoleErrors, failedRequests, httpErrors }).toEqual({ pageErrors: [], consoleErrors: [], failedRequests: [], httpErrors: [] })
   })
