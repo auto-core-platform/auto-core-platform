@@ -23,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const HISTORY_DAYS = 30
 const PARALLEL_DOWNLOADS = 6
 const WORKFLOW = 'flaky-report.yaml'
-const STATE_BRANCH = 'main'
+const STATE_BRANCH = 'ci/flaky-test-report'
 const STATE_ARTIFACT = 'flaky-report-state'
 const STATE_FILE = /^state\.json$/
 // Only the whole log of a job, at the top level of the archive: "4_Frontend UI Smoke (shard 3_6).txt".
@@ -128,7 +128,7 @@ async function readStateArtifact(request, runId) {
 export async function restoreState(request) {
   const response = await request(`actions/workflows/${WORKFLOW}/runs?branch=${STATE_BRANCH}&status=completed&per_page=10`)
   const { workflow_runs: runs } = await response.json()
-  const own = runs.filter((run) => run.head_branch === STATE_BRANCH && ['schedule', 'workflow_dispatch'].includes(run.event))
+  const own = runs.filter((run) => run.head_branch === STATE_BRANCH && ['schedule', 'workflow_dispatch', 'pull_request'].includes(run.event))
   for (const run of own) {
     const state = await readStateArtifact(request, run.id)
     if (!state) continue
