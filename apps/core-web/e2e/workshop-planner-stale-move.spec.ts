@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
@@ -120,13 +120,12 @@ async function expectCardAtColleagueSlot(page: Page, change = COLLEAGUE) {
     .toBe(true)
 }
 
-async function attachToast(page: Page, testInfo: TestInfo, text: string | RegExp, name: string) {
+async function expectToast(page: Page, text: string | RegExp) {
   const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: text })
   await expect(toast).toBeVisible()
   // On a narrow screen the grid scrolls sideways: show the card at its current slot.
   await page.getByTestId('planner-booking-0011').scrollIntoViewIfNeeded()
   await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
 const MOVED_BY_COLLEAGUE = /Inzwischen auf Stale Bay 02, .*17\. Aug\. 2026 12:30–14:30 verschoben/
@@ -144,7 +143,8 @@ test.describe('AUT-4121: a move from an outdated planner view does not overwrite
     await dragTo(page, BAY.id, at('08:30'))
 
     await expectCardAtColleagueSlot(page)
-    await attachToast(page, testInfo, MOVED_BY_COLLEAGUE, 'aut-4121-stale-drag-current-slot-de-1280')
+    await expectToast(page, MOVED_BY_COLLEAGUE)
+    await testInfo.attach('aut-4121-stale-drag-current-slot-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -165,7 +165,8 @@ test.describe('AUT-4121: a move from an outdated planner view does not overwrite
 
     await expectCardAtColleagueSlot(page, COLLEAGUE_LATER)
     await expect(page.getByText(P.page.rescheduleUndone)).toHaveCount(0)
-    await attachToast(page, testInfo, /Inzwischen auf Stale Bay 01, .*17\. Aug\. 2026 14:30–16:30 verschoben/, 'aut-4121-stale-undo-keeps-colleague-de-1280')
+    await expectToast(page, /Inzwischen auf Stale Bay 01, .*17\. Aug\. 2026 14:30–16:30 verschoben/)
+    await testInfo.attach('aut-4121-stale-undo-keeps-colleague-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -179,7 +180,8 @@ test.describe('AUT-4121: a move from an outdated planner view does not overwrite
     await page.getByRole('menuitem', { name: '+1 Std' }).click()
 
     await expectCardAtColleagueSlot(page)
-    await attachToast(page, testInfo, MOVED_BY_COLLEAGUE, 'aut-4121-stale-extend-current-slot-de-375')
+    await expectToast(page, MOVED_BY_COLLEAGUE)
+    await testInfo.attach('aut-4121-stale-extend-current-slot-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })
