@@ -31,11 +31,11 @@ export function ApprovalsTab({
 
   const inbox = useApprovalInbox(pendingOnly, history.filters)
   const { proposals, flatRows, isLoading, isError, proposalsError } = inbox
-  const { approveMutation, handleApprove } = useApproveProposal()
+  const { approveMutation, handleApprove, handleComplete, completingId } = useApproveProposal()
   const confirmation = useWarningConfirmation(handleApprove)
   const { rejectingProposal, setRejectingProposal, rejectMutation, handleConfirmReject } = useRejectProposal()
 
-  useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal)
+  useProposalDecisionPalette(proposals, confirmation.requestApprove, setRejectingProposal, handleComplete)
 
   const refetch = () => {
     batch.resetFailures()
@@ -82,6 +82,8 @@ export function ApprovalsTab({
             onExpandedChange={setExpandedId}
             onApprove={confirmation.requestApprove}
             onReject={setRejectingProposal}
+            completingId={completingId}
+            onComplete={handleComplete}
             onSelectTraceId={onSelectTraceId}
           />
         </div>

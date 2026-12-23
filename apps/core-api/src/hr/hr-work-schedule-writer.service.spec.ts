@@ -42,7 +42,7 @@ describe('HrWorkScheduleWriter', () => {
     employeeWorkSchedule: { findFirst: jest.Mock; deleteMany: jest.Mock };
     $transaction: jest.Mock;
   };
-  let settingsService: { getOrCreateSettings: jest.Mock };
+  let settingsService: { readSettings: jest.Mock };
   let identityService: { assertOwnerAdmin: jest.Mock };
   let tenantContext: { getTenantId: jest.Mock };
   let siteContext: { listAuthorizedSiteIds: jest.Mock };
@@ -70,7 +70,7 @@ describe('HrWorkScheduleWriter', () => {
       ],
     });
     settingsService = {
-      getOrCreateSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+      readSettings: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
     };
     transaction = createTransactionClient();
     prisma = {

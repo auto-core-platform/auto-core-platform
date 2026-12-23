@@ -12,7 +12,7 @@ import {
 
 const set = (patch: Partial<TyreSet>) => ({ id: 's', season: 'WINTER', status: 'IN_STORAGE', ...patch }) as TyreSet
 const draft: SwapDraft = {
-  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', odometer: '88.000',
+  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', rimType: '', odometer: '88.000',
 }
 const ctx = { workshopOrderId: 'wo', customerId: 'c', vehicleId: 'v' }
 
@@ -57,5 +57,11 @@ describe('tyre swap model', () => {
       newSet: { customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4 },
     })
     expect(buildSwapBody({ ...draft, incomingId: 'in' }, ctx)).toEqual({ ...shared, incomingId: 'in' })
+  })
+
+  it('sends a picked rim type with the swap and nothing without a pick', () => {
+    expect(buildSwapBody({ ...draft, rimType: 'STEEL', incomingId: 'in' }, ctx).rimType).toBe('STEEL')
+    expect(buildSwapBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
+    expect(buildSwapBody(draft, ctx).rimType).toBeUndefined()
   })
 })

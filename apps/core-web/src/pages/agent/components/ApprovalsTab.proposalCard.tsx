@@ -7,10 +7,15 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  HandMetal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ApproveProposalButton, RejectProposalButton } from './ApprovalsTab.decisionButtons'
+import {
+  ApproveProposalButton,
+  CompleteProposalButton,
+  RejectProposalButton,
+} from './ApprovalsTab.decisionButtons'
+import { ManualTargetLink } from './ApprovalsTab.manualActions'
+import { isManuallyCompleted } from '../proposal-manual'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
@@ -220,6 +225,29 @@ function ProposalTarget({
   )
 }
 
+/** Who decided; a manual completion also says when. */
+function DecidedBy({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  if (!proposal.decided_by) return null
+  const name = resolveDecidedByLabel(
+    { name: proposal.decided_by_name, email: proposal.decided_by_email },
+    t('common.unknownUser'),
+  )
+  if (isManuallyCompleted(proposal) && proposal.decided_at) {
+    return (
+      <strong className="text-foreground" data-testid={`completed-by-${proposal.id}`}>
+        {t('approvals.completedBy', { name, date: formatDateTime(proposal.decided_at) })}
+      </strong>
+    )
+  }
+  return (
+    <span data-testid={`decided-by-${proposal.id}`}>
+      {t('approvals.decidedBy')}:{' '}
+      <strong className="text-foreground">{name}</strong>
+    </span>
+  )
+}
+
 function ProposalSummary({
   proposal,
   payload,
@@ -253,20 +281,7 @@ function ProposalSummary({
             {resolveProposalAgentName(proposal.created_by_agent, payload)}
           </strong>
         </span>
-        {proposal.decided_by ? (
-          <span data-testid={`decided-by-${proposal.id}`}>
-            {t('approvals.decidedBy')}:{' '}
-            <strong className="text-foreground">
-              {resolveDecidedByLabel(
-                {
-                  name: proposal.decided_by_name,
-                  email: proposal.decided_by_email,
-                },
-                t('common.unknownUser'),
-              )}
-            </strong>
-          </span>
-        ) : null}
+        <DecidedBy proposal={proposal} />
         {proposal.status === 'REJECTED' && proposal.reason ? (
           <span className="line-clamp-2 break-words" data-testid={`rejection-reason-${proposal.id}`}>
             {t('approvals.history.rejectionReason')}:{' '}
@@ -287,16 +302,6 @@ function ProposalSummary({
           </span>
         )}
       </div>
-    </div>
-  )
-}
-
-function ManualHint() {
-  const { t } = useTranslation('agent')
-  return (
-    <div className="flex items-center gap-1.5 rounded-md border border-info/30 bg-info/10 px-3 py-1.5 text-xs font-semibold text-info">
-      <HandMetal className="h-4 w-4" aria-hidden="true" />
-      <span>{t('approvals.doManually')}</span>
     </div>
   )
 }
@@ -322,48 +327,74 @@ function ApprovalBlockHint({ proposal }: { proposal: AgentProposal }) {
   )
 }
 
-function ProposalActions({
-  proposal,
-  isActionPending,
-  onApprove,
-  onReject,
-}: {
+type ProposalActionsProps = {
   proposal: AgentProposal
   isActionPending: boolean
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
-}) {
-  const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
+  onComplete: (proposal: AgentProposal) => void
+}
 
-  if (proposal.status !== 'PENDING') {
-    return (
-      <div className="flex items-center gap-2">
-        {isHumanOnly ? <ManualHint /> : null}
-      </div>
-    )
-  }
-
+/** CRITICAL SAFETY GUARD: a manual-only (HUMAN_ONLY) proposal NEVER gets an Approve button. */
+function ManualDecisionActions({
+  proposal,
+  isActionPending,
+  onComplete,
+}: Pick<ProposalActionsProps, 'proposal' | 'isActionPending' | 'onComplete'>) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* CRITICAL SAFETY GUARD: If HUMAN_ONLY, NEVER render Approve button! */}
-      {isHumanOnly ? (
-        <ManualHint />
-      ) : (
-        <ApproveProposalButton
-          proposal={proposal}
-          pending={isActionPending}
-          disabled={isActionPending || isApprovalBlocked(proposal)}
-          onDecide={onApprove}
-          className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
-        />
-      )}
-      {isHumanOnly ? null : <ApprovalBlockHint proposal={proposal} />}
-      {isHumanOnly || !isOtherSiteProposal(proposal) ? null : (
+    <>
+      <ManualTargetLink proposal={proposal} />
+      <CompleteProposalButton
+        proposal={proposal}
+        disabled={isActionPending}
+        onDecide={onComplete}
+        className="pointer-coarse:min-h-11 max-sm:min-h-11"
+      />
+    </>
+  )
+}
+
+function ApprovalDecisionActions({
+  proposal,
+  isActionPending,
+  onApprove,
+}: Pick<ProposalActionsProps, 'proposal' | 'isActionPending' | 'onApprove'>) {
+  return (
+    <>
+      <ApproveProposalButton
+        proposal={proposal}
+        pending={isActionPending}
+        disabled={isActionPending || isApprovalBlocked(proposal)}
+        onDecide={onApprove}
+        className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
+      />
+      <ApprovalBlockHint proposal={proposal} />
+      {isOtherSiteProposal(proposal) ? (
         <SwitchSiteButton
           siteId={proposal.workshop_order_summary?.site_id}
           siteName={proposal.workshop_order_summary?.site_name}
           proposalId={proposal.id}
         />
+      ) : null}
+    </>
+  )
+}
+
+function ProposalActions({
+  proposal,
+  isActionPending,
+  onApprove,
+  onReject,
+  onComplete,
+}: ProposalActionsProps) {
+  if (proposal.status !== 'PENDING') return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {proposal.tier === 'HUMAN_ONLY' ? (
+        <ManualDecisionActions proposal={proposal} isActionPending={isActionPending} onComplete={onComplete} />
+      ) : (
+        <ApprovalDecisionActions proposal={proposal} isActionPending={isActionPending} onApprove={onApprove} />
       )}
       <RejectProposalButton
         proposal={proposal}
@@ -627,6 +658,7 @@ interface ProposalCardProps {
   onExpandedChange: (id: string | null) => void
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
+  onComplete: (proposal: AgentProposal) => void
   onSelectTraceId?: (traceId: string) => void
   selection?: ProposalCardSelection
   /** Why the last bulk approval of this card failed. */
@@ -663,6 +695,17 @@ function ReasonNotices({ proposal, failureReason }: { proposal: AgentProposal; f
   ) : null
 }
 
+/** Advisory banner of a manual-only proposal; gone once the work is marked done. */
+function HumanOnlyNotice({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  if (proposal.tier !== 'HUMAN_ONLY' || isManuallyCompleted(proposal)) return null
+  return (
+    <div className="rounded-md border border-info/30 bg-info/10 p-3 text-xs text-info">
+      <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
+    </div>
+  )
+}
+
 /**
  * The subject block of a card and the generic change list. Field changes of
  * customers and vehicles are named in the subject block (old → new), so the
@@ -690,6 +733,7 @@ export function ProposalCard({
   onExpandedChange,
   onApprove,
   onReject,
+  onComplete,
   onSelectTraceId,
   selection,
   failureReason,
@@ -723,17 +767,13 @@ export function ProposalCard({
           isActionPending={isActionPending}
           onApprove={onApprove}
           onReject={onReject}
+          onComplete={onComplete}
         />
       </div>
 
       <ReasonNotices proposal={proposal} failureReason={failureReason} />
 
-      {/* Human-only advisory banner */}
-      {proposal.tier === 'HUMAN_ONLY' && (
-        <div className="rounded-md border border-info/30 bg-info/10 p-3 text-xs text-info">
-          <p className="leading-relaxed">{t('approvals.humanOnlyNotice')}</p>
-        </div>
-      )}
+      <HumanOnlyNotice proposal={proposal} />
 
       <ProposalSubjectSummary proposal={proposal} subject={subject} />
 
