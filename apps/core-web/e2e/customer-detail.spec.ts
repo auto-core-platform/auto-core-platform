@@ -14,6 +14,8 @@ import { trackErrors } from './utils/track-errors';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+import { heightOf } from './utils/height-of';
+import { trackRequests } from './utils/settled-requests';
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page); });
 
@@ -62,7 +64,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
-      expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(editor)).toBeGreaterThanOrEqual(44);
     });
   }
 });
@@ -237,11 +239,11 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
       await page.goto(`/customers/${CUSTOMER_ID}`);
       const invoicesChip = page.getByRole('button', { name: DE_CUSTOMERS.activity.filters.invoices });
       await expect(invoicesChip).toBeVisible();
-      expect((await invoicesChip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(invoicesChip)).toBeGreaterThanOrEqual(44);
 
       await expect(page.getByText('Eintrag öffnen')).toHaveCount(0);
       const openLink = page.getByRole('link', { name: 'RE-2026-0042' }).first();
-      expect((await openLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(heightOf(openLink)).toBeGreaterThanOrEqual(44);
 
       const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(hasHorizontalOverflow).toBe(false);
@@ -1018,6 +1020,7 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   }
 
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
+    const requestsSettled = trackRequests(page);
     await mockCustomerDetailForPhone(page);
 
     await test.step('Kontaktpräferenzen at 375, 390 and 1280: Aktueller Stand is visible without inner scroll or page overflow', async () => {
@@ -1060,8 +1063,12 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
         );
       }
       await ensureDefaultScopeContextHandshake(page);
+      // The page of the step before must not report into this one.
+      await requestsSettled();
       const errors = trackErrors(page);
       for (const width of PHONE_WIDTHS) {
+        // Opening the page again cancels what the previous one still loads.
+        await requestsSettled();
         await page.setViewportSize({ width, height: 812 });
         await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
 
@@ -1152,7 +1159,7 @@ test.describe('Customer contact links (AUT-1766)', () => {
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
 
       const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
-      if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (width === 375) await expect.poll(heightOf(pencil)).toBeGreaterThanOrEqual(44);
 
       await testInfo.attach(`customer-contact-links-de-${width}`, {
         body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),
