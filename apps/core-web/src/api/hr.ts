@@ -72,6 +72,8 @@ export const hrKeys = {
   pendingLeave: () => [...hrKeys.all, 'leave-pending'] as const,
   managerLeaveNotices: () => [...hrKeys.all, 'leave-notices'] as const,
   leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
+  attendanceHints: (params: object) => [...hrKeys.all, 'attendance-hints', params] as const,
+  attendanceRules: () => [...hrKeys.all, 'attendance-rules'] as const,
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,

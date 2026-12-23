@@ -22,14 +22,14 @@ function hintsUrl({ from, to, employeeId, own }: AttendanceHintsParams): string 
 /** Working time hints and week totals (AUT-3010); refetched with every punch or correction (`hrKeys.all`). */
 export function useAttendanceHints(params: AttendanceHintsParams) {
   return useQuery<AttendanceEmployeeHints[], HrApiError>({
-    queryKey: [...hrKeys.all, 'attendance-hints', params],
+    queryKey: hrKeys.attendanceHints(params),
     queryFn: async () => parseHrResponse<AttendanceEmployeeHints[]>(await fetchWithAuth(hintsUrl(params))),
   })
 }
 
 export function useAttendanceRules() {
   return useQuery<AttendanceRules, HrApiError>({
-    queryKey: [...hrKeys.all, 'attendance-rules'],
+    queryKey: hrKeys.attendanceRules(),
     queryFn: async () => parseHrResponse<AttendanceRules>(await fetchWithAuth(RULES_URL)),
   })
 }
