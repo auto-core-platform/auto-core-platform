@@ -6,6 +6,7 @@ import type { TyrePrepareItem } from '@/api/tyre-prepare'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { TyreOwnerWarning } from '@/features/tyre-storage/TyreOwnerWarning'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -78,6 +79,7 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
         {item.setLabel}
         {multipleSets ? <span className="ml-2 text-muted-foreground">{t('tyreStorage.prepare.multipleSets')}</span> : null}
       </p>
+      <TyreOwnerWarning notice={item.otherOwner ? { name: item.otherOwner.name, previous: item.otherOwner.previousOwner } : null} />
       <div className="flex flex-wrap items-center gap-2">
         <TyrePrepareCondition item={item} />
       </div>

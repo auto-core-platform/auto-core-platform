@@ -1,3 +1,4 @@
+import type { TyreSetTransfer } from '@/features/tyre-storage/TransferTyreSetsPrompt'
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -65,6 +66,11 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
   return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date })
 }
 
+/** Only a hand-over from one customer to another can take the stored wheels along. */
+function tyreSetTransfer(from: Customer | null | undefined, to: Customer | null): TyreSetTransfer | null {
+  return from && to ? { fromId: from.id, fromName: getCustomerName(from), toId: to.id } : null
+}
+
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
@@ -74,6 +80,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const [selected, setSelected] = useState<Customer | null>(null)
   const [validFrom, setValidFrom] = useState('')
   const [dateError, setDateError] = useState<string | null>(null)
+  const [transfer, setTransfer] = useState<TyreSetTransfer | null>(null)
 
   const owner = findActiveOwner(parties)
   const ownerStart = owner?.valid_from ?? null
@@ -111,6 +118,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
           data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom },
         })
         toast.success(t('detail.customerUpdated'))
+        setTransfer(tyreSetTransfer(vehicle.customer, selected))
       }
       setOpen(false)
     } catch (error: unknown) {
@@ -120,6 +128,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
 
   return {
     openDialog,
+    transferProps: { vehicleId: vehicle.id, transfer, onClose: () => setTransfer(null) },
     dialogProps: {
       open,
       onOpenChange: setOpen,

@@ -17,6 +17,8 @@ import {
   pickOutgoingSet,
   type SwapDraft,
 } from './tyre-swap-model'
+import { tyreOwnerNotice } from './tyre-owner'
+import { useOwnerConfirm } from './use-owner-confirm'
 
 export type SwapOrder = {
   id: string
@@ -70,6 +72,9 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
   const idempotencyKey = useRef(newIdempotencyKey())
   const patch = (p: Partial<SwapDraft>) => setDraft((current) => ({ ...current, ...p }))
   usePrefill(sets, draft, patch)
+  const setById = (id: string) => sets.find((set) => set.id === id)
+  const outgoingOwner = useOwnerConfirm(checkedOut ? null : tyreOwnerNotice(setById(draft.outgoingId), order.customerId), draft.outgoingId)
+  const incomingOwner = tyreOwnerNotice(setById(draft.incomingId), order.customerId)
 
   const suggested = draft.season ? suggestLabel(t(seasonLabelKey(draft.season)), order.plate) : ''
   useEffect(() => {
@@ -81,10 +86,10 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
 
   /** Two requests, in order. A failed second one keeps the done first one: a retry only repeats the rest. */
   const submit = async () => {
-    if (pending || !isSwapValid(draft)) return
+    if (pending || outgoingOwner.required || !isSwapValid(draft)) return
     try {
       if (!checkedOut) {
-        await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx) })
+        await action.mutateAsync({ id: draft.outgoingId, action: 'check-out', body: buildCheckOutBody(draft, ctx, outgoingOwner.confirmed) })
         setCheckedOut(true)
       }
       if (draft.incomingId === NEW_SET) {
@@ -96,12 +101,13 @@ export function useTyreSwap(order: SwapOrder, onClose: () => void) {
       toast.success(t('tyreStorage.swap.success'))
       onClose()
     } catch (error: unknown) {
+      outgoingOwner.noteRefusal(error)
       toast.error(getErrorMessage(error, t('tyreStorage.swap.failed')))
     }
   }
 
   return {
-    draft, patch, sets, racks, pending, checkedOut, submit,
+    draft, patch, sets, racks, pending, checkedOut, submit, outgoingOwner, incomingOwner,
     valid: isSwapValid(draft),
     editLabel: (label: string) => { setLabelEdited(true); patch({ label }) },
   }

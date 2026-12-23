@@ -17,6 +17,7 @@ import {
   loadLatestTyreMeasurements,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
+import { hasOtherHolder, tyreOwnerName } from './tyre-set-owner.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 
 /** Rows above this cap are not listed; the client shows TYRE_PREPARE_TOO_MANY. */
@@ -32,6 +33,7 @@ type PrepareReader = Pick<
   | 'tyreSetEvent'
   | 'tyreSetPreparation'
   | 'tyreMeasurement'
+  | 'customer'
 >;
 
 type Scope = { tenantId: string; siteId: string };
@@ -66,10 +68,11 @@ const ORDER_SELECT = {
   vehicle_id: true,
   scheduled_start_at: true,
   bay: { select: { name: true } },
+  customer_id: true,
   customer: {
     select: { first_name: true, last_name: true, company_name: true },
   },
-  vehicle: { select: { plate: true } },
+  vehicle: { select: { plate: true, customer_id: true } },
 } satisfies Prisma.WorkshopOrderSelect;
 
 type PrepareSet = Prisma.TyreSetGetPayload<{ select: typeof SET_SELECT }>;
@@ -81,14 +84,8 @@ const SET_SELECT = {
   season: true,
   bin_label: true,
   location: { select: { code: true } },
+  customer_id: true,
 } satisfies Prisma.TyreSetSelect;
-
-function customerName(order: PrepareOrder): string {
-  const c = order.customer;
-  if (!c) return '';
-  const person = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-  return person || c.company_name || '';
-}
 
 /** Booked orders of the target day, one more than the cap to detect overflow. */
 async function loadOrders(
@@ -106,6 +103,71 @@ async function loadOrders(
     select: ORDER_SELECT,
     orderBy: [{ scheduled_start_at: 'asc' }, { id: 'asc' }],
     take: TYRE_PREPARE_MAX_ROWS + 1,
+  });
+}
+
+type SetOwner = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  company_name: string | null;
+};
+
+/** Names of the owners that differ from their order's customer; empty without `customer.read`. */
+async function loadOtherOwners(
+  prisma: Pick<PrismaService, 'customer'>,
+  tenantId: string,
+  ownerIds: string[],
+): Promise<Map<string, SetOwner>> {
+  if (ownerIds.length === 0) return new Map();
+  const owners = await prisma.customer.findMany({
+    where: { tenant_id: tenantId, id: { in: ownerIds } },
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+    },
+  });
+  return new Map(owners.map((owner) => [owner.id, owner]));
+}
+
+function otherOwnerOf(
+  order: PrepareOrder,
+  set: PrepareSet,
+  names: Map<string, SetOwner>,
+): TyrePrepareItemDto['otherOwner'] {
+  if (set.customer_id === order.customer_id) return undefined;
+  const owner = names.get(set.customer_id);
+  return {
+    previousOwner: hasOtherHolder(set.customer_id, order.vehicle?.customer_id),
+    ...(owner ? { name: tyreOwnerName(owner) } : {}),
+  };
+}
+
+/** Adds the warning of a set that belongs to another customer than its order (AUT-4161). */
+async function markOtherOwners(
+  prisma: Pick<PrismaService, 'customer'>,
+  input: { tenantId: string; canReadCustomer: boolean },
+  rows: Array<{
+    order: PrepareOrder;
+    set: PrepareSet;
+    item: TyrePrepareItemDto;
+  }>,
+): Promise<TyrePrepareItemDto[]> {
+  const foreign = rows.filter(
+    (row) => row.set.customer_id !== row.order.customer_id,
+  );
+  const names = await loadOtherOwners(
+    prisma,
+    input.tenantId,
+    input.canReadCustomer
+      ? [...new Set(foreign.map((row) => row.set.customer_id))]
+      : [],
+  );
+  return rows.map(({ order, set, item }) => {
+    const otherOwner = otherOwnerOf(order, set, names);
+    return otherOwner ? { ...item, otherOwner } : item;
   });
 }
 
@@ -241,7 +303,7 @@ export async function loadPrepareRows(
   );
   const season = mountedSeasonOn(input.targetDate, input.swap);
 
-  const items: TyrePrepareItemDto[] = [];
+  const rows: Parameters<typeof markOtherOwners>[2] = [];
   for (const order of orders) {
     const stored = storedByVehicle.get(order.vehicle_id) ?? [];
     const { sets, source } = chooseSets(
@@ -251,19 +313,23 @@ export async function loadPrepareRows(
     );
     for (const set of sets) {
       const mark = prepared.get(`${order.id}:${set.id}`);
-      items.push(
-        toItem(
-          order,
-          set,
-          source,
-          latest.get(set.id),
-          mark,
-          input.canReadCustomer,
-        ),
+      const item = toItem(
+        order,
+        set,
+        source,
+        latest.get(set.id),
+        mark,
+        input.canReadCustomer,
       );
+      rows.push({ order, set, item });
     }
   }
-  if (items.length > TYRE_PREPARE_MAX_ROWS) return { tooMany: true, items: [] };
+  if (rows.length > TYRE_PREPARE_MAX_ROWS) return { tooMany: true, items: [] };
+  const items = await markOtherOwners(
+    prisma,
+    { tenantId: scope.tenantId, canReadCustomer: input.canReadCustomer },
+    rows,
+  );
   return { tooMany: false, items };
 }
 
@@ -281,7 +347,7 @@ function toItem(
     scheduledStartAt: (order.scheduled_start_at as Date).toISOString(),
     bayName: order.bay?.name ?? null,
     plate: order.vehicle?.plate ?? null,
-    ...(canReadCustomer ? { customerName: customerName(order) } : {}),
+    ...(canReadCustomer ? { customerName: tyreOwnerName(order.customer) } : {}),
     tyreSetId: set.id,
     setLabel: set.label,
     season: set.season,

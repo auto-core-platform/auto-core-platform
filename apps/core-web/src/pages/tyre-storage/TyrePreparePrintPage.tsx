@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Check, Printer } from 'lucide-react'
 
+import { TyreOwnerWarning } from '@/features/tyre-storage/TyreOwnerWarning'
 import { useTyrePrepareList, type TyrePrepareItem } from '@/api/tyre-prepare'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -35,7 +36,10 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
       <td className={CELL}>{item.customerName ?? emDash}</td>
-      <td className={CELL}>{item.setLabel}</td>
+      <td className={CELL}>
+        {item.setLabel}
+        <TyreOwnerWarning notice={item.otherOwner ? { name: item.otherOwner.name, previous: item.otherOwner.previousOwner } : null} />
+      </td>
       <td className={`${CELL} text-lg font-bold`}>{formatPrepareBin(item, emDash)}</td>
       <td className={CELL}>{conditionText(item, t) ?? emDash}</td>
       <td className={CELL}>

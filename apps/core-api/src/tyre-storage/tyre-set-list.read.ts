@@ -19,7 +19,7 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
         email: true;
       };
     };
-    vehicle: { select: { plate: true } };
+    vehicle: { select: { plate: true; customer_id: true } };
     location: { select: { code: true } };
   };
 }>;
@@ -42,7 +42,7 @@ export function tyreSetCustomerSelect(canReadCustomer: boolean) {
 export function tyreSetListInclude(canReadCustomer: boolean) {
   return {
     customer: { select: tyreSetCustomerSelect(canReadCustomer) },
-    vehicle: { select: { plate: true } },
+    vehicle: { select: { plate: true, customer_id: true } },
     location: { select: { code: true } },
   } satisfies Prisma.TyreSetInclude;
 }

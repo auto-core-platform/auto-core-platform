@@ -4640,6 +4640,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_OTHER_OWNER": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_STATE_CHANGED": {
       "public": true,
       "params": []

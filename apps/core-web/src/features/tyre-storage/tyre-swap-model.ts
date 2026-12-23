@@ -51,8 +51,8 @@ function sharedFields(draft: SwapDraft, ctx: BodyContext) {
   return { workshopOrderId: ctx.workshopOrderId, odometer: parseOdometer(draft.odometer).value }
 }
 
-export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return sharedFields(draft, ctx)
+export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext, confirmOtherOwner = false): ActionBody {
+  return { ...sharedFields(draft, ctx), ...(confirmOtherOwner ? { confirmOtherOwner } : {}) }
 }
 
 export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext): ActionBody {

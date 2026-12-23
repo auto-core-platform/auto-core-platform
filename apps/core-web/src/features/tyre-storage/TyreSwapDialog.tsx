@@ -9,6 +9,8 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import type { TyreSet } from '@/api/tyre-storage'
 import { NoRackHint } from './NoRackHint'
+import { TyreOwnerWarning } from './TyreOwnerWarning'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { parseOdometer } from './odometer-input'
 import { seasonLabelKey } from './tyre-einlagern-model'
 import { NEW_SET } from './tyre-swap-model'
@@ -48,11 +50,13 @@ function SetSection({ swap }: { swap: SwapState }) {
         onChange={(outgoingId) => patch({ outgoingId })} disabled={pending || checkedOut}>
         {(checkedOut ? sets : stored).map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
+      <TyreOwnerWarning notice={swap.outgoingOwner.notice} confirmed={swap.outgoingOwner.confirmed} onConfirmedChange={swap.outgoingOwner.setConfirmed} disabled={pending} />
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
         onChange={(incomingId) => patch({ incomingId })} disabled={pending}>
         <SelectItem value={NEW_SET}>{t('tyreStorage.swap.newSet')}</SelectItem>
         {onVehicle.map((set) => <SelectItem key={set.id} value={set.id}>{set.label}</SelectItem>)}
       </SelectField>
+      <TyreOwnerWarning notice={swap.incomingOwner} />
       {draft.incomingId === NEW_SET ? (
         <>
           <SelectField id="tyre-swap-season" label={t('tyreStorage.swap.season')} value={draft.season}
@@ -113,7 +117,11 @@ function SwapDialog({ onOpenChange, order }: Omit<Props, 'open'>) {
             <StorageSection swap={swap} />
           </div>
           <DialogFooter>
-            <Button type="submit" className="min-h-11" disabled={swap.pending || !swap.valid}>{t('tyreStorage.swap.submit')}</Button>
+            <div className="flex flex-col gap-1 sm:items-end">
+              <Button type="submit" className="min-h-11" disabled={swap.pending || !swap.valid || swap.outgoingOwner.required}
+                aria-describedby={disabledReasonDescribedBy('tyre-swap-owner-reason', swap.outgoingOwner.reason)}>{t('tyreStorage.swap.submit')}</Button>
+              <DisabledReason id="tyre-swap-owner-reason" reason={swap.outgoingOwner.reason} />
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

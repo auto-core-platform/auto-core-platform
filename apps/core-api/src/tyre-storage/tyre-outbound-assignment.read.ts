@@ -108,7 +108,7 @@ async function lastCheckOutOrderId(
     where: {
       tenant_id: scope.tenantId,
       tyre_set_id: tyreSetId,
-      event_type: { not: 'INSPECTED' },
+      event_type: { notIn: ['INSPECTED', 'OWNER_CHANGED'] },
     },
     orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
     select: { event_type: true, workshop_order_id: true },
