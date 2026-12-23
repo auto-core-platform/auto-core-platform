@@ -345,7 +345,8 @@
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
-    "mechanicLeave": "Mein Urlaub"
+    "mechanicLeave": "Mein Urlaub",
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

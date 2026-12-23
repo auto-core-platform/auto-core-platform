@@ -36311,7 +36311,7 @@ export interface operations {
             query?: {
                 /** @description nextCursor of the previous page. */
                 cursor?: string;
-                /** @description Only bookings that end at or after this time. */
+                /** @description Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over. */
                 from?: string;
                 /** @description Page size; without it the whole matching list is returned. */
                 limit?: number;
@@ -36319,7 +36319,7 @@ export interface operations {
                 loanerVehicleId?: string;
                 /** @description Comma separated statuses. */
                 status?: ("RESERVED" | "HANDED_OVER" | "RETURNED" | "CANCELLED" | "NO_SHOW")[];
-                /** @description Only bookings that start at or before this time. */
+                /** @description Only bookings out at or before this time: real hand-over, planned start if never handed over. */
                 to?: string;
             };
             header?: never;
