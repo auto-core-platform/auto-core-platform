@@ -140,6 +140,7 @@ export function toWorkshopEstimateDto(params: {
   overrun: WorkshopEstimateOverrunView | null;
   sendEnabled: boolean;
   thresholdPct: string;
+  liveTotalGross: string;
   customerSendBlockers: EstimateCustomerSendBlocker[];
   deviation?: Pick<
     EstimateListDeviation,
@@ -156,6 +157,7 @@ export function toWorkshopEstimateDto(params: {
     overrun_warning: toWorkshopEstimateOverrunDto(params.overrun),
     send_enabled: params.sendEnabled,
     overrun_threshold_pct: params.thresholdPct,
+    live_total_gross: params.liveTotalGross,
     customer_send_blockers: params.customerSendBlockers,
     current_total_gross: params.deviation?.current_total_gross ?? null,
     deviation_pct: params.deviation?.deviation_pct ?? null,

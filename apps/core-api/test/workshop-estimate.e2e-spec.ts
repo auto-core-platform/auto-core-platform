@@ -390,6 +390,70 @@ describe('Workshop estimates (e2e)', () => {
     expect(after.body.total_gross).toBe('192.00');
   });
 
+  it('sends only when the expected gross total matches the stored lines, and names the live total (AUT-3874)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(1, 100);
+    const created = await createEstimate(orderId);
+    const versionId = created.body.versions[0].id as string;
+    // The price change the sender's screen may not have saved yet.
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set(adminAuth())
+      .send({
+        expectedLineItemsVersion: 1,
+        items: [
+          {
+            type: 'LABOR',
+            itemNo: 'LAB-OIL',
+            description: 'Ölwechsel',
+            qty: 1,
+            unitPrice: 250,
+          },
+        ],
+      })
+      .expect(200);
+
+    const list = await api()
+      .get(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(list.body.data[0].live_total_gross).toBe('300.00');
+
+    const refused = await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: '120.00' })
+      .expect(409);
+    expect(refused.body.code).toBe('ESTIMATE_TOTAL_CHANGED');
+    const untouched = await api()
+      .get(`/api/workshop/estimates/${versionId}`)
+      .set(adminAuth())
+      .expect(200);
+    expect(untouched.body.status).toBe('DRAFT');
+
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: 'abc' })
+      .expect(400);
+
+    // Another tenant learns nothing from a matching total.
+    const otherTenant = await createTestTenant(basePrisma);
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set({
+        Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), otherTenant)}`,
+      })
+      .send({ expectedTotalGross: '300.00' })
+      .expect(404);
+
+    const sent = await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ expectedTotalGross: '300.00' })
+      .expect(200);
+    expect(sent.body).toMatchObject({ status: 'SENT', total_gross: '300.00' });
+  });
+
   async function setCustomerEmailConfirmation(contactEmailOk: boolean) {
     await api()
       .patch(`/api/customers/${customerId}`)
