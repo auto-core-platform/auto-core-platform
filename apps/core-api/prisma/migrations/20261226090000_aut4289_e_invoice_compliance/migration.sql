@@ -83,6 +83,3 @@ ALTER TABLE "e_invoice_recipient_requirements" ADD CONSTRAINT "e_invoice_recipie
 
 -- AddForeignKey
 ALTER TABLE "e_invoice_recipient_requirements" ADD CONSTRAINT "e_invoice_recipient_requirements_tenant_id_customer_id_fkey" FOREIGN KEY ("tenant_id", "customer_id") REFERENCES "customers"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- RenameIndex
-ALTER INDEX "purchase_invoices_tenant_id_vendor_id_vendor_invoice_number_nor" RENAME TO "purchase_invoices_tenant_id_vendor_id_vendor_invoice_number_idx";

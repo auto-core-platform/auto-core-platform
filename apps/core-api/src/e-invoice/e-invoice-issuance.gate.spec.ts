@@ -148,6 +148,25 @@ describe('assertEInvoiceIssuanceAllowed', () => {
       { supply: '2024-12-31' },
     ],
     [
+      'a supply before 2025 under a mandatory approval',
+      { eInvoiceApprovals: mandatory },
+      { supply: '2024-12-15' },
+    ],
+    [
+      'the current version while a newer one has not started',
+      {
+        eInvoiceApprovals: [
+          approval(),
+          approval({
+            version: 2,
+            classification: 'MANDATORY_EN16931',
+            valid_from: date('2027-07-01'),
+          }),
+        ],
+      },
+      {},
+    ],
+    [
       'the 2025-2026 window on its last day',
       { eInvoiceApprovals: [approval({ valid_from: date('2025-01-01') })] },
       { supply: '2025-05-01', now: '2026-12-31T12:00:00.000Z' },
@@ -185,6 +204,17 @@ describe('assertEInvoiceIssuanceAllowed', () => {
       },
       {},
       E_INVOICE_PROFILE_INACTIVE_CODE,
+    ],
+    [
+      'a newer, expired version over an older one that is still running',
+      {
+        eInvoiceApprovals: [
+          approval(),
+          approval({ version: 2, valid_until: date('2027-02-28') }),
+        ],
+      },
+      {},
+      E_INVOICE_REVIEW_REQUIRED_CODE,
     ],
     [
       'activation without any approval',

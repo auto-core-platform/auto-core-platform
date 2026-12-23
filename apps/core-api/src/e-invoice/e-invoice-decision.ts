@@ -67,14 +67,18 @@ const review = (reason: EInvoiceReviewReason): EInvoiceDecision => ({
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
-/** The newest version whose validity covers the day. */
+/**
+ * The newest version that has started on the day, unless it has run out: an older version it
+ * replaced never comes back.
+ */
 function approvalOn(
   approvals: EInvoiceApprovalFacts[],
   onDay: string,
 ): EInvoiceApprovalFacts | undefined {
-  return approvals
-    .filter((a) => day(a.valid_from) <= onDay && onDay <= day(a.valid_until))
-    .sort((a, b) => b.version - a.version)[0];
+  const [latest] = approvals
+    .filter((a) => day(a.valid_from) <= onDay)
+    .sort((a, b) => b.version - a.version);
+  return latest && onDay <= day(latest.valid_until) ? latest : undefined;
 }
 
 /** A CRM private customer without a record is a consumer; a CRM company stays unclassified. */
@@ -120,7 +124,6 @@ function transitionalDecision(
   approval: EInvoiceApprovalFacts,
 ): EInvoiceDecision {
   const supplyYear = Number(facts.supplyDay.slice(0, 4));
-  if (supplyYear < 2025) return ordinary;
   const lastDay = supplyYear === 2027 ? '2027-12-31' : '2026-12-31';
   if (supplyYear > 2027 || facts.transmissionDay > lastDay) return structured();
   const bar = turnoverBar(supplyYear, approval);
@@ -145,6 +148,8 @@ export function decideEInvoiceRoute(facts: EInvoiceFacts): EInvoiceDecision {
     return facts.active ? review('APPROVAL_MISSING') : ordinary;
   }
   if (approval.classification === 'OUT_OF_SCOPE') return ordinary;
+  // § 27(38) UStG: a supply before 2025 is under no obligation, whatever the classification.
+  if (facts.supplyDay < '2025-01-01') return ordinary;
   const outside = outsideDomesticB2b(facts);
   if (outside) return outside;
   return approval.classification === 'MANDATORY_EN16931'
