@@ -1,3 +1,4 @@
+import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -50,6 +51,10 @@ export interface WorkshopIntakeServices {
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
   defaultLocations?: DefaultLocationsLookup;
+  bookingNotifications?: Pick<
+    OnlineBookingNotificationService,
+    'enqueueCancelledInTx' | 'wakeUp'
+  >;
 }
 
 export interface ExecuteBasicOrderUpdateParams {

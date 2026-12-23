@@ -12,6 +12,8 @@ import {
 } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
 import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
+import { usePlannerBaySelection } from '@/features/workshop/planner/usePlannerBaySelection'
 import { PlannerSubmitButton } from '@/components/workshop/planner/PlannerSubmitButton'
 import { PlannerVehicleSearch } from '@/components/workshop/planner/PlannerVehicleSearch'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
@@ -67,6 +69,8 @@ type PlannerCreateSheetProps = {
   onOpenChange: (open: boolean) => void
   prefill: PlannerCreatePrefill | null
   bays: PlannerBayLike[]
+  /** The planner is still loading its bays: none can be called unknown yet. */
+  baysLoading?: boolean
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
@@ -79,6 +83,7 @@ export function PlannerCreateSheet({
   onOpenChange,
   prefill,
   bays,
+  baysLoading = false,
   timezone,
   openings,
   holidays,
@@ -95,7 +100,7 @@ export function PlannerCreateSheet({
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
-  const [bayId, setBayId] = useState('')
+  const { bayId, setBayId, unknownBay } = usePlannerBaySelection(bays, baysLoading)
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
@@ -113,7 +118,7 @@ export function PlannerCreateSheet({
   useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
-  }, [open, prefill])
+  }, [open, prefill, setBayId])
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
     setMechanicId,
@@ -220,6 +225,8 @@ export function PlannerCreateSheet({
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
+          {unknownBay && <PlannerUnknownBayAlert />}
+
           {!scheduledOrderId && (
           <PlannerVehicleSearch
             search={search}

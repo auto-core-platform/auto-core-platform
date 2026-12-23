@@ -286,6 +286,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -510,6 +511,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
     'A value is invalid. Check the values and their format in this row.',
+  CUSTOM_FIELD_NUMBER_INVALID: 'The custom field needs a number, such as 1,200 or 12.5.',
   IMPORT_INVALID_SOURCE_KEY:
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
