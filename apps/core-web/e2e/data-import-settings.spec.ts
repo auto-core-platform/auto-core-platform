@@ -1559,9 +1559,7 @@ for (const { lng, settings, errors } of [
   { lng: 'en', settings: enSettings, errors: enErrors },
 ]) {
   for (const repeated of [true, false]) {
-    const name = repeated
-      ? `open-item-possible-duplicate-warning-${lng}-375`
-      : `open-item-partial-items-no-warning-${lng}-375`
+    const state = repeated ? 'possible-duplicate-warning' : 'partial-items-no-warning'
     test(`AUT-2976: open-item dry run ${repeated ? 'warns on a repeated document' : 'has no warning for partial items'} and stays applicable (${lng}, 375px)`, async ({
       page,
     }, testInfo) => {
@@ -1608,7 +1606,10 @@ for (const { lng, settings, errors } of [
       await expect(repeatedRow).toBeVisible()
       await expect(page.getByText(warning, { exact: true })).toHaveCount(repeated ? 1 : 0)
       await repeatedRow.getByRole('cell').last().scrollIntoViewIfNeeded()
-      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`open-item-${state}-${lng}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
 
       const apply = page.getByRole('button', { name: settings.dataImport.dryRun.applyImport })
       await expect(apply).toBeEnabled()
