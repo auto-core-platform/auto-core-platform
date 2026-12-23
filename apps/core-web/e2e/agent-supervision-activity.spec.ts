@@ -50,7 +50,7 @@ const detail = {
       entityLabel: null,
       action: 'CREATE',
       actorUserId: USER_ID,
-      actorName: null,
+      actorName: 'Franz Gruber',
       actorType: 'USER',
       occurredAt: '2026-10-04T12:05:01.000Z',
     },
@@ -131,6 +131,8 @@ for (const width of [375, 1280]) {
     await expect(dialog.getByText('Werkstattaufgabe')).toBeVisible()
     await expect(dialog.getByText(DE_AGENT.actionTypes.workshop_booking_package.label)).toHaveCount(2)
     await expect(dialog.getByText('Erika Huber')).toBeVisible()
+    await expect(dialog.getByText('Benutzer: Franz Gruber')).toBeVisible()
+    await expect(dialog).not.toContainText(DE_AGENT.common.unknownUser)
     await expect(dialog).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}|23c36e82|ADR-|WorkshopTask|workshop[._]|mcp\./)
     await testInfo.attach(`aut-2805-activity-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors, 'console or network errors').toEqual([])

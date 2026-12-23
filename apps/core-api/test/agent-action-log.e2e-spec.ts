@@ -162,6 +162,43 @@ describe('Agent action log (e2e)', () => {
     expect(upperDetail.body.auditEntries[0].entityId).toBe(customer.id);
   });
 
+  it('names the member who made a change in the trace detail', async () => {
+    const traceId = '00000000-0000-4000-8000-00000000d002';
+    await prisma.user.update({
+      where: { id: tenantAUserId },
+      data: { firstName: 'Erika', lastName: 'Huber' },
+    });
+    await prismaA.agentActionLog.create({
+      data: {
+        tenant_id: tenantA,
+        trace_id: traceId,
+        actor_type: 'AGENT',
+        agent_id: 'mcp:test',
+        action_type: 'noop',
+        tier: 'AUTO',
+        status: 'EXECUTED',
+      },
+    });
+    await prismaA.auditLog.create({
+      data: {
+        tenant_id: tenantA,
+        entity_type: 'WorkshopTask',
+        entity_id: 'task-2805',
+        action: AuditLogAction.CREATE,
+        actor_type: 'USER',
+        actor_user_id: tenantAUserId,
+        request_id: traceId,
+      },
+    });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/agent-actions/${traceId}`)
+      .set('Authorization', adminHeaderA)
+      .expect(200);
+
+    expect(detail.body.auditEntries[0].actorName).toBe('Erika Huber');
+  });
+
   it('denies non-admin tenant users', async () => {
     await runWithTenantContext(tenantA, async () => {
       await prisma.tenantMember.update({
