@@ -15,6 +15,11 @@
     "open": "Open",
     "retry": "Try again"
   },
+  "discardChanges": {
+    "title": "Discard input?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
   "peek": {
     "openInFull": "Open",
     "moreActions": "More actions"

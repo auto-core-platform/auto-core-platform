@@ -15,6 +15,11 @@
     "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
+  "discardChanges": {
+    "title": "Eingaben verwerfen?",
+    "keep": "Weiter bearbeiten",
+    "confirm": "Verwerfen"
+  },
   "peek": {
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
