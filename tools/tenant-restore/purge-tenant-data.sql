@@ -60,6 +60,7 @@ VALUES
   ('saved_view_imports'),
   ('saved_views'),
   ('scanner_integrations'),
+  ('supervision_triage_acks'),
   ('tenant_api_keys'),
   ('tenant_members'),
   ('tenant_roles'),
@@ -775,6 +776,7 @@ VALUES
   ('storage_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'storage_locations', 'tenant_id,site_id,parent_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supervision_triage_acks', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('tenant_api_keys', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tenant_api_keys', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('tenant_api_keys', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1570,6 +1572,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_api_keys"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supervision_triage_acks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_integrations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

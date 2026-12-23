@@ -319,6 +319,10 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_UNSUPPORTED_ENCODING": {
+      "public": true,
+      "params": []
+    },
     "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
       "public": true,
       "params": []
@@ -1926,6 +1930,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
+      "public": true,
+      "params": [
+        "row"
+      ]
+    },
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": {
       "public": true,
       "params": []
@@ -3428,6 +3438,22 @@
       "public": true,
       "params": []
     },
+    "PRIVACY_PAPER_ALREADY_RECORDED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PRIVACY_PAPER_UNKNOWN_CONSENT": {
+      "public": true,
+      "params": []
+    },
     "PRIVACY_RECIPIENT_EMAIL_REQUIRED": {
       "public": true,
       "params": []
@@ -4103,6 +4129,14 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ENTRY_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INSTALLATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
       "public": true,
       "params": []
@@ -4128,6 +4162,10 @@
       "params": []
     },
     "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_BLOCKED": {
       "public": true,
       "params": []
     },
@@ -5219,6 +5257,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
       "public": true,
       "params": [
@@ -5855,6 +5897,12 @@
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "description"
+      ]
     },
     "ZERO_UNIT_PRICE": {
       "public": false,

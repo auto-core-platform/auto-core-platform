@@ -8,6 +8,7 @@ import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/
 import { OpenOrdersByStatusBars } from '@/features/dashboard-widgets/OpenOrdersByStatusBars'
 import { isOpenOrdersByStatusWidget } from '@/features/dashboard-widgets/open-orders-by-status'
 import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
+import { aggregateSum } from '@/features/dashboard-widgets/widget-aggregate'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatNumber, normalizeForSearch } from '@/lib/format'
 
@@ -89,6 +90,30 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   )
 }
 
+function sumOfRows(rows: unknown[], field: string): number {
+  return rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, field)), 0)
+}
+
+function sumValue(widget: DashboardWidget, data: WidgetData): number {
+  return data.aggregate ? aggregateSum(data.aggregate, widget.metricField) : sumOfRows(data.rows, widget.metricField ?? '')
+}
+
+type DonutSegment = { raw: string; name: string; value: number }
+
+/** Grouped by wire value; the label is for display only, the click filters with the wire value. */
+function donutSegments(data: WidgetData, source: DashboardWidgetTableSource, field: string, unknownLabel: string): DonutSegment[] {
+  const counts = new Map<string, number>()
+  if (data.aggregate) {
+    for (const group of data.aggregate.groups) counts.set(group.status, group.count)
+  } else {
+    for (const row of data.rows) {
+      const raw = stringifyValue(getValueByPath(row, field))
+      counts.set(raw, (counts.get(raw) ?? 0) + 1)
+    }
+  }
+  return Array.from(counts, ([raw, value]) => ({ raw, value, name: formatFieldValue(raw, source, field) || unknownLabel }))
+}
+
 function formatMetric(widget: DashboardWidget, value: number, fieldType: string | undefined): string {
   if (widget.metricCalculation !== 'sum') return `${value}`
   if (fieldType !== 'currency') return formatNumber(value)
@@ -101,9 +126,7 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   const navigate = useNavigate()
   const isSum = widget.metricCalculation === 'sum' && Boolean(widget.metricField)
   const count = widgetCount(data)
-  const value = isSum
-    ? data.rows.reduce<number>((sum, row) => sum + toNumber(getValueByPath(row, widget.metricField ?? '')), 0)
-    : count.value
+  const value = isSum ? sumValue(widget, data) : count.value
   const fieldType = source.fields.find((field) => field.key === widget.metricField)?.type
   // The stored label is a snapshot (source key or English name): always show the translated source name.
   const sourceLabel = t(source.labelKey)
@@ -131,21 +154,10 @@ function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
   const { t } = useTranslation('common')
   useTranslation('enums')
   const navigate = useNavigate()
-  const donutData = useMemo(() => {
-    if (!widget.groupByField) return []
-    // Grouped by wire value; the label is for display only, the click filters with the wire value.
-    const groups = new Map<string, { name: string; value: number }>()
-    for (const row of data.rows) {
-      const raw = stringifyValue(getValueByPath(row, widget.groupByField))
-      const group = groups.get(raw) ?? {
-        name: formatFieldValue(raw, source, widget.groupByField) || t('dashboard.unknownGroup'),
-        value: 0,
-      }
-      group.value += 1
-      groups.set(raw, group)
-    }
-    return Array.from(groups.entries()).map(([raw, group]) => ({ raw, ...group }))
-  }, [data.rows, t, source, widget.groupByField])
+  const donutData = useMemo(
+    () => (widget.groupByField ? donutSegments(data, source, widget.groupByField, t('dashboard.unknownGroup')) : []),
+    [data, t, source, widget.groupByField],
+  )
 
   return (
     <div className="h-[280px]">
@@ -186,6 +198,25 @@ export function WidgetEmptyMessage({ data }: { data: WidgetData | undefined }) {
         ? t('dashboard.noWidgetDataPartial', { count: data.fetchedCount, total: data.total })
         : t('dashboard.noWidgetData')}
     </p>
+  )
+}
+
+/** Instead of a partial sum or diagram: how much was loaded, and the list that has everything. */
+export function WidgetWithheldMessage({ widget, data }: { widget: DashboardWidget; data: WidgetData }) {
+  const { t } = useTranslation('common')
+  const key = widget.displayType === 'donut' ? 'dashboard.partialChartWithheld' : 'dashboard.partialSumWithheld'
+  return (
+    <>
+      <p className="text-sm font-medium text-foreground" data-testid="widget-partial-withheld">
+        {t(key, { count: data.fetchedCount, total: data.total })}
+      </p>
+      <Link
+        to={widget.href}
+        className="flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t('dashboard.openFullList')}
+      </Link>
+    </>
   )
 }
 

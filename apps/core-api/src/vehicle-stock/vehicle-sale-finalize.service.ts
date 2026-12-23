@@ -51,6 +51,7 @@ import {
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 
@@ -201,7 +202,11 @@ export class VehicleSaleFinalizeService {
       sale,
       persistedSiteId,
     );
-    const figures = buildFinalizeFigures(sale, entries);
+    const figures = buildFinalizeFigures(
+      sale,
+      entries,
+      await loadSiteVatRate(tx, tenantId, commitmentContext.ownership.siteId),
+    );
 
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
       id,
@@ -324,6 +329,7 @@ export class VehicleSaleFinalizeService {
       where: { id: posted.id },
       data: {
         cost_basis_snapshot: figures.basis,
+        purchase_price_snapshot: figures.purchasePrice,
         inventory_role_snapshot: sale.vehicle.inventory_role,
         margin_vat_snapshot: figures.vat,
         days_to_sell_snapshot: daysInStock(
