@@ -387,6 +387,7 @@
     },
     "requests": {
       "cardTitle": "Credit note requests",
+      "palette": "Credit note request",
       "queueTitle": "Requested ({{total}})",
       "convert": "Create draft",
       "reject": "Reject",

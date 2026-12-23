@@ -117,12 +117,17 @@ export class CreditNoteRequestsService {
         message: 'A credit note requires a reason.',
       });
     }
+    // Site access comes first, so a foreign site gets 403 and not a business error.
+    const target = await this.prisma.invoice.findFirst({
+      where: { id: invoiceId, tenant_id: tenantId },
+      select: { site_id: true },
+    });
+    if (target?.site_id) await this.assertSite(tenantId, target.site_id);
     const { invoice, totals } = await this.creditNotes.previewDraft(
       tenantId,
       invoiceId,
       dto,
     );
-    await this.assertSite(tenantId, invoice.site_id!);
     const descriptions = new Map(
       invoice.items.map((item) => [item.id, item.description]),
     );

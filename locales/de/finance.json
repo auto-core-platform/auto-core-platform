@@ -387,6 +387,7 @@
     },
     "requests": {
       "cardTitle": "Gutschrift-Anforderungen",
+      "palette": "Gutschriftanfrage",
       "queueTitle": "Angefordert ({{total}})",
       "convert": "Entwurf erstellen",
       "reject": "Ablehnen",

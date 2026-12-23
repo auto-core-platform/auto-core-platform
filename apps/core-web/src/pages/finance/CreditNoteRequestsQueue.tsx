@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
+import { CREDIT_NOTE_REQUEST_ROW_PREFIX } from '@/components/global-search/global-search-record-route'
 import {
   useConvertCreditNoteRequest,
   useOpenCreditNoteRequests,
@@ -12,6 +13,7 @@ import { CreditNoteRequestSummary } from '@/components/finance/credit-note-reque
 import { Button } from '@/components/ui/button'
 import { createCreditNoteRequestActions } from '@/features/actions/credit-note-request-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canReadCreditNotes } from '@/lib/credit-note-quantity'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -23,15 +25,16 @@ function useConvert() {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const mutation = useConvertCreditNoteRequest()
-  const convert = async (request: CreditNoteRequest) => {
+  const { mutateAsync } = mutation
+  const convert = useCallback(async (request: CreditNoteRequest) => {
     try {
-      const creditNote = await mutation.mutateAsync(request.id)
+      const creditNote = await mutateAsync(request.id)
       toast.success(t('creditNotes.createDialog.toast.created'))
       navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNote.id))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
     }
-  }
+  }, [mutateAsync, navigate, t])
   return { convert, pendingId: mutation.isPending ? mutation.variables : null }
 }
 
@@ -51,7 +54,11 @@ function QueueRow({
   const actions = useMemo(() => createCreditNoteRequestActions(t), [t])
   const context = { onConvert, onReject }
   return (
-    <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+    <li
+      data-table-row="true"
+      data-row-id={`${CREDIT_NOTE_REQUEST_ROW_PREFIX}${request.id}`}
+      className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3">
           <Link
@@ -73,6 +80,21 @@ function QueueRow({
   )
 }
 
+const NO_REQUESTS: CreditNoteRequest[] = []
+
+/** Offers each visible request's decisions in Cmd+K while its row is focused; same definitions as the row buttons. */
+function usePublishRequestDecisions(
+  requests: CreditNoteRequest[],
+  onConvert: (request: CreditNoteRequest) => void,
+  onReject: (request: CreditNoteRequest) => void,
+) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const definitions = useMemo(() => Object.values(createCreditNoteRequestActions(t)), [t])
+  const context = useMemo(() => ({ onConvert, onReject }), [onConvert, onReject])
+  usePublishMountedRecordActions('credit_note_request', requests, definitions, context, access, t('creditNotes.requests.palette'))
+}
+
 /** AUT-2952: open credit note requests, above the credit note list. Hidden while there are none. */
 export function CreditNoteRequestsQueue() {
   const { t } = useTranslation('finance')
@@ -80,10 +102,12 @@ export function CreditNoteRequestsQueue() {
   const query = useOpenCreditNoteRequests(canReadCreditNotes(access))
   const { convert, pendingId } = useConvert()
   const [rejecting, setRejecting] = useState<CreditNoteRequest | null>(null)
+  const onConvert = useCallback((request: CreditNoteRequest) => void convert(request), [convert])
+  usePublishRequestDecisions(query.data?.data ?? NO_REQUESTS, onConvert, setRejecting)
 
   if (query.isError) {
     return (
-      <div role="alert" className={`flex flex-wrap items-center gap-3 rounded-md border px-4 py-3 text-sm ${PHONE_TOUCH_CONTROLS}`}>
+      <div role="alert" className={`mb-4 flex flex-wrap items-center gap-3 rounded-md border px-4 py-3 text-sm ${PHONE_TOUCH_CONTROLS}`}>
         <span>{t('creditNotes.requests.loadFailed')}</span>
         <Button variant="outline" size="sm" data-action-exempt="ui-state" onClick={() => void query.refetch()}>
           {t('creditNotes.requests.retry')}
@@ -94,7 +118,7 @@ export function CreditNoteRequestsQueue() {
   if (!query.data?.total) return null
 
   return (
-    <section aria-labelledby="credit-note-requests-heading" className={`rounded-md border ${PHONE_TOUCH_CONTROLS}`}>
+    <section aria-labelledby="credit-note-requests-heading" className={`mb-4 rounded-md border ${PHONE_TOUCH_CONTROLS}`}>
       <h2 id="credit-note-requests-heading" className="border-b px-4 py-3 text-base font-semibold">
         {t('creditNotes.requests.queueTitle', { total: query.data.total })}
       </h2>
@@ -104,7 +128,7 @@ export function CreditNoteRequestsQueue() {
             key={request.id}
             request={request}
             converting={pendingId === request.id}
-            onConvert={(target) => void convert(target)}
+            onConvert={onConvert}
             onReject={setRejecting}
           />
         ))}

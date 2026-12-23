@@ -162,6 +162,11 @@ for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
 
     await expect(page).toHaveURL(new RegExp(`/finance/credit-notes/${DRAFT_ID}$`))
     expect(conversions).toBe(1)
+    // A tall viewport, so the screenshot holds the loaded draft down to its position.
+    await page.setViewportSize({ width, height: 1600 })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('main').getByLabel(finance.columns.reason)).toHaveValue('Filter returned')
+    await expect(page.getByRole('main').getByText('Oil Filter').filter({ visible: true }).first()).toBeInViewport()
     expect(problems).toEqual([])
     await attach(page, testInfo, `credit-note-request-converted-draft-${lang}-${width}`)
   })

@@ -218,6 +218,9 @@ describe('Credit note requests (e2e)', () => {
       .expect(201);
     const url = `/api/credit-note-requests/${created.body.id}`;
     await http(accounting).post(`${url}/reject`, { reason: '' }).expect(400);
+    await http(accounting)
+      .post(`${url}/reject`, { reason: '   ' })
+      .expect(400);
     const rejected = await http(accounting)
       .post(`${url}/reject`, { reason: 'Already settled' })
       .expect(201);

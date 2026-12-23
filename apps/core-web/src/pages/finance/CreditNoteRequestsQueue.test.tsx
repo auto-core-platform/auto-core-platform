@@ -1,9 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as requestsApi from '@/api/credit-note-requests'
 import { useAccess } from '@/access/use-access'
 import { accessForRole } from '@/access/test-access'
+import { parseGlobalSearchRecordRef } from '@/components/global-search/global-search-record-route'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { getPaletteDataTableRowId, noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CreditNoteRequestsQueue } from './CreditNoteRequestsQueue'
@@ -65,6 +68,19 @@ describe('CreditNoteRequestsQueue (AUT-2952)', () => {
     expect(convert).toHaveBeenCalledWith('req-1')
   })
 
+  it('offers the focused request its decisions in Strg+K', () => {
+    window.history.pushState({}, '', '/finance/credit-notes')
+    renderQueue()
+    noteDataTableRowFromElement(screen.getByRole('button', { name: texts.reject }))
+    const ref = parseGlobalSearchRecordRef('/finance/credit-notes', getPaletteDataTableRowId('/finance/credit-notes'))
+    expect(ref).toEqual({ entity: 'credit_note_request', id: 'req-1' })
+    const palette = renderHook(() => useCurrentRecordActions(ref))
+    expect(palette.result.current.map((item) => item.label)).toEqual([texts.convert, texts.reject])
+
+    act(() => palette.result.current[1].onSelect())
+    expect(screen.getByRole('dialog', { name: texts.rejectDialog.title })).toBeInTheDocument()
+  })
+
   it('offers SALES no decision', () => {
     asMock(useAccess).mockReturnValue(accessForRole('SALES'))
     renderQueue()
@@ -88,6 +104,6 @@ describe('CreditNoteRequestsQueue (AUT-2952)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(texts.loadFailed)
     fireEvent.click(screen.getByRole('button', { name: texts.retry }))
-    expect(refetch).toHaveBeenCalled()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
