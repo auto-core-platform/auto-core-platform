@@ -419,6 +419,8 @@ export class WorkshopBoardService {
         stockMap,
       );
 
+      const openOnDay = plannedLaborHoursOnDay(order, week, day);
+
       return {
         id: order.id,
         orderNumber: order.order_number,
@@ -446,7 +448,8 @@ export class WorkshopBoardService {
         partsAffectedLineItemIds,
         estimateState: orderEstimateState(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
-        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
+        plannedLaborHoursOnDay: openOnDay.hours,
+        mechanicHoursOnDay: openOnDay.byMechanic,
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,
@@ -509,7 +512,7 @@ export class WorkshopBoardService {
         status: true,
         invoices: {
           where: { tenant_id: tenantId },
-          select: { status: true },
+          select: { status: true, fully_credited_at: true },
         },
         updatedAt: true,
         pickup_promised_at: true,

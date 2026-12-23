@@ -40,4 +40,6 @@ export {
   incrementTaskVersions,
 } from './parts-requisition-lifecycle.create.js';
 
+export { executeOrderShortages } from './parts-requisition-lifecycle.order.js';
+
 export { fetchShortages } from './parts-requisition-lifecycle.shortages.js';

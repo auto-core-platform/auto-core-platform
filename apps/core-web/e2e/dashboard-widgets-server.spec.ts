@@ -20,6 +20,8 @@ type WidgetServer = {
   widgets: StoredWidget[]
   requests: Array<{ method: string; path: string; body: unknown }>
   failLists: number
+  /** When set, every create is refused with this answer. */
+  createError?: { status: number; body: unknown }
 }
 
 function json(body: unknown, status = 200) {
@@ -36,7 +38,9 @@ async function attachServer(context: BrowserContext, server: WidgetServer) {
     const path = new URL(request.url()).pathname
     const body = request.postData() ? request.postDataJSON() : undefined
     server.requests.push({ method: request.method(), path, body })
-    if (request.method() === 'POST') {
+    if (request.method() === 'POST' && server.createError) {
+      await route.fulfill(json(server.createError.body, server.createError.status))
+    } else if (request.method() === 'POST') {
       const created = { ...body, createdAt: '2026-12-01T10:00:00.000Z' } as StoredWidget
       server.widgets = [created, ...server.widgets]
       await route.fulfill(json(created, 201))
@@ -134,7 +138,12 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
       await pc.page.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
       const dialog = pc.page.getByRole('dialog')
       await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill(WIDGET_NAME)
+      // The accepted widget refreshes the list: leaving the page before that would abort the request.
+      const refreshed = pc.page.waitForResponse(
+        (response) => response.request().method() === 'GET' && response.url().endsWith('/api/dashboard-widgets') && server.widgets.length > 0,
+      )
       await dialog.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
+      await (await refreshed).finished()
       await expect.poll(() => server.widgets.map((widget) => widget.name)).toEqual([WIDGET_NAME])
 
       await pc.page.goto('/dashboard')
@@ -169,4 +178,66 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     await pc.context.close()
     await tablet.context.close()
   })
+})
+
+const LIMIT = 30
+const LIMIT_REASON = DE_COMMON.dashboard.widgetLimitReached.replace('{{current}}', `${LIMIT}`).replace('{{max}}', `${LIMIT}`)
+
+function storedWidgets(count: number): StoredWidget[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `w${index}`,
+    name: `Widget ${index + 1}`,
+    sourceKey: 'customers',
+    sourceLabel: 'Kunden',
+    href: '/customers',
+    displayType: 'list',
+    createdAt: '2026-12-01T10:00:00.000Z',
+  }))
+}
+
+async function openAddDialog(page: Page) {
+  await page.goto('/customers?search=klaus')
+  await page.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
+  return page.getByRole('dialog')
+}
+
+test.describe('Widget limit and refused saves (AUT-2856)', () => {
+  test('WHEN the dashboard holds 30 widgets THEN the dialog names the limit and links to the dashboard', async ({ browser }, testInfo) => {
+    for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+      const server = createServer(storedWidgets(LIMIT))
+      const { context, page, errors } = await openContext(browser, testInfo, server, width, height)
+      const dialog = await openAddDialog(page)
+
+      await expect(dialog.getByText(LIMIT_REASON)).toBeVisible()
+      await expect(dialog.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true })).toBeDisabled()
+      await expect(dialog.getByRole('link', { name: DE_COMMON.dashboard.widgetDuplicateLink })).toHaveAttribute('href', '/dashboard')
+      expect(errors).toEqual([])
+      await attachScreenshot(page, testInfo, `aut-2856-widget-limit-dialog-de-${width}`)
+      await context.close()
+    }
+  })
+
+  const refusals = [
+    { status: 422, body: { statusCode: 422, code: 'DASHBOARD_WIDGET_LIMIT' }, message: 'Maximale Anzahl an Dashboard-Widgets erreicht.' },
+    { status: 500, body: { statusCode: 500 }, message: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
+  ]
+  for (const { status, body, message } of refusals) {
+    test(`WHEN the server refuses the widget with ${status} THEN only the error shows and the dialog keeps its input`, async ({ browser }, testInfo) => {
+      const server = createServer(storedWidgets(LIMIT - 1))
+      server.createError = { status, body }
+      const { context, page } = await openContext(browser, testInfo, server, 375, 812)
+      const dialog = await openAddDialog(page)
+      await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill(WIDGET_NAME)
+      await dialog.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
+
+      await expect(page.getByText(message)).toBeVisible()
+      await expect(page.getByText(DE_COMMON.dashboard.widgetAdded)).toHaveCount(0)
+      await expect(dialog.getByLabel(DE_COMMON.dashboard.widgetName)).toHaveValue(WIDGET_NAME)
+      // The toast slides in: capture it once fully shown.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+      await expect(page.locator('[data-sonner-toast]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+      await attachScreenshot(page, testInfo, `aut-2856-widget-refused-${status}-de-375`)
+      await context.close()
+    })
+  }
 })

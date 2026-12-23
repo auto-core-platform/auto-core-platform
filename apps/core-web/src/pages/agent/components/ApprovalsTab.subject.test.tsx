@@ -58,7 +58,7 @@ function renderCard(value: AgentProposal) {
         isActionPending={false}
         onExpandedChange={vi.fn()}
         onApprove={vi.fn()}
-        onReject={vi.fn()}
+        onReject={vi.fn()} onComplete={vi.fn()}
       />
     </MemoryRouter>,
   )
@@ -178,7 +178,7 @@ describe('ProposalCard subject (AUT-2790)', () => {
       }),
     )
     expect(view.getByTestId('subject-link-vehicle-prop-1')).toHaveTextContent('Audi A4 · W 123 AB')
-    expect(view.getByTestId('subject-change-mileage_km-prop-1')).toHaveTextContent('118000 → 120500')
+    expect(view.getByTestId('subject-change-mileage_km-prop-1')).toHaveTextContent('118.000 km → 120.500 km')
   })
 
   it('shows vehicle, title and text of a vehicle notice', () => {

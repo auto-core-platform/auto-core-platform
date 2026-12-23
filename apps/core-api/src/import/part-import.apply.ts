@@ -22,6 +22,7 @@ import {
   recordImportRowEntityId,
 } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
+import { isSameImportUnit } from './import-german-values.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
 import type { ImportJobOptions } from './import.types.js';
 
@@ -242,6 +243,14 @@ async function updatePart(
     ],
     options,
   );
+
+  // The stored spelling of the same unit stays, so it never meets the unit lock.
+  if (
+    typeof data.unit === 'string' &&
+    isSameImportUnit(existing.unit, data.unit)
+  ) {
+    delete data.unit;
+  }
 
   // Only a unit the import would really write counts (fill_empty_only keeps a filled unit).
   await assertUnitChangeAllowed(

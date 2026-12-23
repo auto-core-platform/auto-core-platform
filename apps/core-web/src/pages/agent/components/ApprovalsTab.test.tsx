@@ -16,6 +16,7 @@ import {
   useApproveAgentProposal,
   useBatchApplyAgentProposals,
   useRejectAgentProposal,
+  useCompleteAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
@@ -50,6 +51,7 @@ vi.mock('@/api/agent-proposals', () => ({
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
   useRejectAgentProposal: vi.fn(),
+  useCompleteAgentProposal: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
 vi.mock('@/access/use-access', async () => {
@@ -601,19 +603,75 @@ describe('ApprovalsTab characterization', () => {
       expect(c.getByTestId('approve-btn-prop-1')).toBeEnabled()
       expect(c.getByTestId('reject-btn-prop-1')).toHaveTextContent(deAgent.approvals.reject)
       expect(c.getByTestId('reject-btn-prop-1')).toBeEnabled()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
-    it('shows only the manual hint and notice, never approve or reject, for a decided HUMAN_ONLY proposal', () => {
+    it('shows only the manual notice, never approve, reject or mark done, for a decided HUMAN_ONLY proposal', () => {
       renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY', status: 'APPROVED' })] })
       showAll()
 
       const c = card('prop-1')
-      expect(c.getByText(deAgent.approvals.doManually)).toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.getByText(deAgent.approvals.humanOnlyNotice)).toBeInTheDocument()
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
+    })
+
+    it('marks a manual-only proposal as done, with a link to its record and no approve button', async () => {
+      const mutateComplete = vi.fn().mockResolvedValue({})
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: mutateComplete,
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({
+        proposals: [proposal({ tier: 'HUMAN_ONLY', subject_context: { customer: { id: 'cu-1', label: 'Moser Karl' } } })],
+      })
+
+      const c = card('prop-1')
+      const link = c.getByTestId('manual-target-prop-1')
+      expect(link).toHaveAttribute('href', '/customers/cu-1')
+      expect(link).toHaveTextContent(deAgent.approvals.manualTarget.customer)
+      expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
+      fireEvent.click(c.getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(mutateComplete).toHaveBeenCalledWith('prop-1'))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.completeSuccess))
+    })
+
+    it('shows an error toast when marking as done is refused', async () => {
+      vi.mocked(useCompleteAgentProposal).mockReturnValue({
+        mutateAsync: vi.fn().mockRejectedValue(new Error('nope')),
+        isPending: false,
+      } as unknown as ReturnType<typeof useCompleteAgentProposal>)
+      renderTab({ proposals: [proposal({ tier: 'HUMAN_ONLY' })] })
+
+      fireEvent.click(card('prop-1').getByTestId('complete-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('names who did a manual-only proposal and when in the history', () => {
+      renderTab({
+        proposals: [
+          proposal({
+            tier: 'HUMAN_ONLY',
+            status: 'EXECUTED',
+            decided_by: 'u-1',
+            decided_by_name: 'Sam Supervisor',
+            decided_at: '2026-10-05T09:30:00.000Z',
+          }),
+        ],
+      })
+      showAll()
+
+      expect(card('prop-1').getByTestId('completed-by-prop-1')).toHaveTextContent(
+        `Manuell erledigt von Sam Supervisor am ${formatDateTime('2026-10-05T09:30:00.000Z')}`,
+      )
+      expect(card('prop-1').queryByTestId('decided-by-prop-1')).not.toBeInTheDocument()
+      // Done work must not still ask to be done.
+      expect(card('prop-1').queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
     it('shows no actions for a decided PROPOSE proposal', () => {
@@ -623,7 +681,7 @@ describe('ApprovalsTab characterization', () => {
       const c = card('prop-1')
       expect(c.queryByTestId('approve-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByTestId('reject-btn-prop-1')).not.toBeInTheDocument()
-      expect(c.queryByText(deAgent.approvals.doManually)).not.toBeInTheDocument()
+      expect(c.queryByTestId('complete-btn-prop-1')).not.toBeInTheDocument()
       expect(c.queryByText(deAgent.approvals.humanOnlyNotice)).not.toBeInTheDocument()
     })
 
@@ -1151,6 +1209,98 @@ describe('ApprovalsTab characterization', () => {
       expect(mutateReject).not.toHaveBeenCalled()
     })
 
+    const reasonInput = () => screen.getByLabelText(deAgent.rejectDialog.reasonLabel)
+
+    it.each([
+      ['cancel', () => fireEvent.click(screen.getByRole('button', { name: deAgent.rejectDialog.cancel }))],
+      ['Escape', () => fireEvent.keyDown(reasonInput(), { key: 'Escape' })],
+      [
+        'the close button',
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /schließen|close/i })),
+      ],
+    ])('starts with an empty reason after closing with %s, for the same and another proposal', (_label, close) => {
+      renderTab({ proposals: [proposal(), proposal({ id: 'prop-2' })] })
+
+      for (const next of ['prop-1', 'prop-2']) {
+        fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+        fireEvent.change(reasonInput(), { target: { value: 'Preis zu niedrig bei Vorschlag A' } })
+        close()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId(`reject-btn-${next}`))
+        expect(reasonInput()).toHaveValue('')
+        close()
+      }
+    })
+
+    it('names title, order and amount of the proposal being rejected', () => {
+      renderTab({
+        proposals: [
+          lineProposal(
+            { line_item: { type: 'PART', description: 'Wischerblatt', quantity: 1, unit_price_cents: 990 } },
+            {
+              effective_summary: { target_type: 'WorkshopOrder', target_id: 'order-1', amount_eur: 9.9 },
+              workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0052' },
+            },
+          ),
+        ],
+      })
+
+      fireEvent.click(screen.getByTestId('reject-btn-line-prop'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent('Wischerblatt')
+      expect(subject).toHaveTextContent('WO-2026-0052')
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(9.9))
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Nutzlast')
+    })
+
+    const noContext = { customer: null, holder: null, vehicle: null, order: null, invoice: null, bay_name: null, customer_current: null }
+
+    it.each([
+      {
+        type: 'an invoice draft',
+        overrides: {
+          action_type: 'invoice.create_draft_from_workshop_order',
+          payload_json: { workshop_order_id: 'order-1' },
+          effective_summary: null,
+          subject_context: { ...noContext, order: { id: 'order-1', label: 'WO-2026-0101' } },
+          preview_json: { preview: { totals: { gross: '200.52' } } },
+        },
+        record: 'WO-2026-0101',
+        amount: 200.52,
+      },
+      {
+        type: 'a customer refund',
+        overrides: {
+          action_type: 'payment.refund_customer',
+          payload_json: { customer_id: 'cust-1', amount_cents: 4500 },
+          effective_summary: null,
+          subject_context: { ...noContext, customer: { id: 'cust-1', label: 'Erika Muster' } },
+        },
+        record: 'Erika Muster',
+        amount: 45,
+      },
+    ])('names record and amount from the subject context for $type', ({ overrides, record, amount }) => {
+      renderTab({ proposals: [proposal(overrides)] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).toHaveTextContent(record)
+      expect(subject).toHaveTextContent(formattedCurrencyPattern(amount))
+    })
+
+    it('leaves out order and amount when the proposal has neither', () => {
+      renderTab({ proposals: [proposal({ payload_json: {}, effective_summary: null })] })
+
+      fireEvent.click(screen.getByTestId('reject-btn-prop-1'))
+
+      const subject = screen.getByTestId('reject-proposal-subject')
+      expect(subject).not.toHaveTextContent(deAgent.approvals.orderNumber)
+      expect(subject).not.toHaveTextContent(deAgent.approvals.amount)
+    })
+
     it('shows the rejecting state and disables the dialog while a rejection is pending', () => {
       renderTab({ proposals: [proposal()], reject: { isPending: true } })
 
@@ -1534,5 +1684,85 @@ describe('ApprovalsTab failure reasons and locked orders (AUT-2323)', () => {
     expect(screen.queryByTestId('approve-group-order-1')).not.toBeInTheDocument()
     expect(screen.getByTestId('approve-btn-line-a')).toBeDisabled()
     expect(screen.getByTestId('reject-btn-line-a')).toBeEnabled()
+  })
+})
+
+describe('ApprovalsTab proposals with a warning (AUT-2806)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mutateApprove.mockResolvedValue({})
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  const lowerMileage = () =>
+    proposal({
+      id: 'warned',
+      action_type: 'vehicle.update',
+      payload_json: { changes: { mileage_km: 55 } },
+      preview_json: {
+        preview: {
+          diff: [{ field: 'mileage_km', before: '35120', after: '55', warning: 'Mileage decreased compared to current recorded value' }],
+          warnings: ['Mileage decreased compared to current recorded value'],
+        },
+      },
+    })
+
+  it('shows the warning box above the buttons and formats the mileage', () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    const box = screen.getByTestId('proposal-warnings-warned')
+    expect(box).toHaveTextContent('35.120 km → 55 km: Kilometerstand ist niedriger')
+    expect(box.compareDocumentPosition(screen.getByTestId('approve-btn-warned')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('subject-change-mileage_km-warned')).toHaveTextContent('35.120 km → 55 km')
+    expect(screen.getByTestId('approve-btn-warned')).toHaveTextContent('Trotzdem übernehmen')
+  })
+
+  it('asks before approving and approves only after the confirmation', async () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    fireEvent.click(screen.getByTestId('approve-btn-warned'))
+    expect(screen.getByTestId('confirm-warning-dialog')).toHaveTextContent('35.120 km → 55 km')
+    expect(mutateApprove).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Abbrechen'))
+    expect(screen.queryByTestId('confirm-warning-dialog')).not.toBeInTheDocument()
+    expect(mutateApprove).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('approve-btn-warned'))
+    fireEvent.click(screen.getByTestId('confirm-warning-btn'))
+    await waitFor(() => expect(mutateApprove).toHaveBeenCalledWith('warned'))
+  })
+
+  it('approves a proposal without a warning directly', async () => {
+    renderTab({ proposals: [proposal({ id: 'clean' })] })
+
+    expect(screen.queryByTestId('proposal-warnings-clean')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('approve-btn-clean'))
+    expect(screen.queryByTestId('confirm-warning-dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(mutateApprove).toHaveBeenCalledWith('clean'))
+  })
+
+  it('skips the warned proposal in a bulk approval and names it', async () => {
+    mutateBatch.mockResolvedValue([{ id: 'clean', status: 'applied' }])
+    renderTab({ proposals: [lowerMileage(), proposal({ id: 'clean' })] })
+
+    fireEvent.click(screen.getByTestId('select-warned'))
+    fireEvent.click(screen.getByTestId('select-clean'))
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['clean']))
+    expect(screen.getByTestId('batch-skipped-notice')).toHaveTextContent('Fahrzeug')
+    expect(screen.queryByTestId('batch-selection-bar')).not.toBeInTheDocument()
+  })
+
+  it('sends no request when only warned proposals are selected', () => {
+    renderTab({ proposals: [lowerMileage()] })
+
+    fireEvent.click(screen.getByTestId('select-warned'))
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+
+    expect(mutateBatch).not.toHaveBeenCalled()
+    expect(screen.getByTestId('batch-skipped-notice')).toHaveTextContent('Mit Warnung übersprungen')
   })
 })

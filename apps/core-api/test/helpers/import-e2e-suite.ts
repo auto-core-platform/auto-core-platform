@@ -78,11 +78,13 @@ export function createImportTestClient(
     sourceSystem: string;
     headers: string[];
     auditEntityTypes: string[];
+    /** Field key to CSV header; the headers map to themselves when omitted. */
+    mapping?: Record<string, string>;
   },
 ) {
-  const mapping = Object.fromEntries(
-    config.headers.map((header) => [header, header]),
-  );
+  const mapping =
+    config.mapping ??
+    Object.fromEntries(config.headers.map((header) => [header, header]));
 
   function upload(
     rows: Record<string, string>[] | Buffer,

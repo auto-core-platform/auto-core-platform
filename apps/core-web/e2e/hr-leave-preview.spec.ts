@@ -143,4 +143,22 @@ test.describe('Urlaub buchen: Vorschau (AUT-1421)', () => {
     await attach(page, testInfo, 'leave-preview-no-model-de-375')
     expect(errors, 'console and network errors').toEqual([])
   })
+
+  for (const width of [375, 1280]) {
+    test(`AUT-4241: WHEN a booking exceeds the leave earned in the first six months THEN only a hint shows at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      const body = previewBody({})
+      const preview = previewMock((route) => route.fulfill(json({ ...body, parts: [{ ...body.parts[0], accruedMinutes: 2040 }] })))
+      await mockLeave(page, preview)
+      await openSheet(page, width)
+
+      const dialog = page.getByRole('dialog')
+      const hint = dialog.getByTestId('leave-preview-accrued')
+      await expect(hint).toContainText('Erst 4 Tage erworben – Buchung möglich')
+      await expect(dialog.getByRole('button', { name: 'Buchen', exact: true })).toBeEnabled()
+      await hint.scrollIntoViewIfNeeded()
+      await attach(page, testInfo, `leave-preview-accrued-hint-de-${width}`)
+      expect(errors, 'console and network errors').toEqual([])
+    })
+  }
 })

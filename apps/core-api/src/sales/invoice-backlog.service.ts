@@ -64,7 +64,7 @@ export class InvoiceBacklogService {
       site_id: siteId,
       status: WorkshopOrderStatus.COMPLETED,
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
-      invoices: { none: {} },
+      invoices: { none: { fully_credited_at: null } },
     };
 
     const [salesTotal, workshopTotal, salesRows, workshopRows] =

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   recordSeenTriage,
@@ -26,6 +27,7 @@ import type {
   AgentSupervisionTriageListResponseDto,
   AgentSupervisionTriageSubjectDto,
   MarkSupervisionTriageSeenDto,
+  AgentSupervisionTriageSummaryResponseDto,
   QueryAgentSupervisionTriageDto,
 } from './dto/agent-supervision-triage.dto.js';
 
@@ -109,6 +111,37 @@ export class AgentSupervisionTriageService {
         toTriageItemDto(item, subjects.get(item.entity_id) ?? null),
       ),
       next_cursor,
+    };
+  }
+
+  /**
+   * Open inbox entries of the active site (tenant-wide ones included) for the menu
+   * badge and the dashboard card. Without an authorized active site both counts are 0.
+   */
+  async getSummary(
+    now: Date = new Date(),
+  ): Promise<AgentSupervisionTriageSummaryResponseDto> {
+    assertSupervisorAccess(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const activeSiteId = await this.siteContext.resolveSiteId();
+    const siteIds = (await this.siteContext.listAuthorizedSiteIds()).filter(
+      (id) => id === activeSiteId,
+    );
+    if (siteIds.length === 0) {
+      return { count: 0, expires_today_count: 0 };
+    }
+
+    const items = await this.loadAuthorizedTriageCandidates(tenantId, siteIds);
+    const today = toViennaDayString(now);
+    return {
+      count: items.length,
+      // Only proposals expire; an overdue loaner has a past due date but stays open.
+      expires_today_count: items.filter(
+        (item) =>
+          item.kind === 'PENDING_APPROVAL' &&
+          item.due_at !== null &&
+          toViennaDayString(item.due_at) === today,
+      ).length,
     };
   }
 

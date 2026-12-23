@@ -6,7 +6,7 @@ import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
-import { createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
+import { createPartsShortageOrderAction, createPartsShortageReserveAction, createPartsShortageTransferAction } from './parts-shortage-actions'
 import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelAction, createWorkshopPartLineIssueAction, createWorkshopPartLineReturnStagedAction, createWorkshopPartLineTakeFromStockAction, createWorkshopPartLineUndoIssueAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
@@ -114,6 +114,7 @@ import {
 import {
   createHrEmployeeActions,
   createHrEmployeeDeactivateAction,
+  createHrEmployeeLeaveActions,
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
@@ -147,6 +148,7 @@ import {
   createSalesOrderFinishAction,
   createSalesOrderSaveOwnChangesAction,
   createSalesOrderRemoveLineAction,
+  createSalesOrderRetrySaveAction,
   createSaveCurrentViewAction,
   createWorkOrderCreateAction,
 } from './page-control-actions'
@@ -296,6 +298,7 @@ describe('entity action registry helpers', () => {
       createSalesOrderFinishAction(passthroughT as TFunction<'sales'>),
       createSalesOrderSaveOwnChangesAction(passthroughT as TFunction<'sales'>),
       createSalesOrderRemoveLineAction(passthroughT as TFunction<'sales'>),
+      createSalesOrderRetrySaveAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createAgentProposalDecisionActions(passthroughT as TFunction<'agent'>)),
       createAddCurrentListToDashboardAction(passthroughT as TFunction<'common'>),
       createDashboardWidgetRemoveAction(passthroughT as TFunction<'common'>),
@@ -327,6 +330,7 @@ describe('entity action registry helpers', () => {
       createHrLeaveRejectAction(passthroughT as TFunction<'hr'>),
       createHrLeaveNoticeDismissAction(passthroughT as TFunction<'hr'>),
       createHrEmployeeDeactivateAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createHrEmployeeLeaveActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
@@ -384,6 +388,7 @@ describe('entity action registry helpers', () => {
       createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),
       createWorkshopPartLineReturnStagedAction({ label: 'Return to stock', entries: [] }),
       createWorkshopPartLineUndoIssueAction({ label: 'Undo issue', entries: [] }),
+      createPartsShortageOrderAction({ label: 'Order', entries: [] }),
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),

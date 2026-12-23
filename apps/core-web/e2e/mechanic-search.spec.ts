@@ -128,7 +128,8 @@ test.describe('AUT-2609: mechanic type-ahead', () => {
           await testInfo.attach(`mechanic-type-ahead-${name}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         })
       }
-      expect(queries).toContain('Bremse')
+      // The search starts a moment after the last key.
+      await expect.poll(() => queries).toContain('Bremse')
       expect(problems).toEqual([])
     })
   }

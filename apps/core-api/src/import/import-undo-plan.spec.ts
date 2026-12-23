@@ -40,6 +40,7 @@ describe('planUndoRows', () => {
         createMockClient(),
         {
           tenantId,
+          jobId: 'job-1',
           entityType: 'CUSTOMER',
           appliedAt,
           confirmedEntityIds: new Set(),

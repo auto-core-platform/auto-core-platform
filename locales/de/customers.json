@@ -1,8 +1,6 @@
 {
   "consent": {
     "noEffect": "Ohne Wirkung: keine Adresse hinterlegt",
-    "noEmail": "Keine E-Mail-Adresse hinterlegt",
-    "goToEmail": "Zum E-Mail-Feld",
     "tab": "Kontaktpräferenzen",
     "title": "Kontaktpräferenzen",
     "description": "Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).",
@@ -33,13 +31,22 @@
       "NO_CONTACT_POINT": "Kein Kontaktweg",
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
-    "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
     "confirmGrant": "Bestätigen und speichern",
     "confirmRevoke": "Widerruf bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "noContact": "Keine E-Mail-Adresse oder Telefonnummer",
+    "lockedNoEmail": "{{channels}} gesperrt: keine E-Mail-Adresse",
+    "lockedNoPhone": "{{channels}} gesperrt: keine Telefonnummer",
+    "lockedNoText": "Ohne Vorlagentext nicht wählbar",
+    "textWithVersion": "Einwilligungstext · Fassung {{version}}",
+    "noTemplate": "Keine veröffentlichte Datenschutzerklärung mit Einwilligungstexten.",
+    "noTemplateShort": "Keine Vorlage veröffentlicht",
+    "openTemplateSettings": "Vorlage veröffentlichen",
+    "textsNotLoaded": "Einwilligungstext noch nicht geladen",
+    "grantNoneSelected": "Mindestens ein Feld ankreuzen",
+    "goToContact": "Zu den Kontaktdaten"
   },
   "search": {
     "selectPlaceholder": "Kunde wählen…",
@@ -126,7 +133,10 @@
       "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
       "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
       "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
-      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "format": {
+        "AT": "4 Ziffern",
+        "DE": "5 Ziffern"
+      },
       "editBlock": "Adresse zusammen ändern",
       "blockTitle": "Adresse ändern",
       "save": "Adresse speichern",
@@ -275,9 +285,10 @@
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
-    "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
+    "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
+    "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "dialog": {
@@ -458,8 +469,15 @@
       "withdraw": "Anfrage zurückziehen",
       "signedPdf": "Nachweis-PDF"
     },
+    "template": {
+      "setUp": "Vorlage einrichten",
+      "askAdmin": "Administrator fragen"
+    },
     "reasons": {
-      "noTemplate": "Keine veröffentlichte Vorlage für diesen Kundentyp",
+      "noTemplate": {
+        "PRIVATE": "Für Privatkunden ist keine Vorlage veröffentlicht",
+        "COMPANY": "Für Firmenkunden ist keine Vorlage veröffentlicht"
+      },
       "noConnection": "Keine autosign-Verbindung für diese Firma",
       "paused": "autosign-Verbindung pausiert",
       "noTablet": "Kein Tablet aktiv",

@@ -18,6 +18,7 @@ import { AgentSupervisionTriageService } from './agent-supervision-triage.servic
 import {
   AgentSupervisionTriageListResponseDto,
   MarkSupervisionTriageSeenDto,
+  AgentSupervisionTriageSummaryResponseDto,
   QueryAgentSupervisionTriageDto,
 } from './dto/agent-supervision-triage.dto.js';
 
@@ -52,5 +53,17 @@ export class AgentSupervisionController {
   markTriageSeen(@Body() dto: MarkSupervisionTriageSeenDto): Promise<void> {
     this.authorization.assertSupervisor();
     return this.triageService.markSeen(dto);
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Open supervision entries of the active site',
+    description:
+      'Number of open inbox entries and how many proposals expire today, for the menu badge and dashboard.',
+  })
+  @ApiOkResponse({ type: AgentSupervisionTriageSummaryResponseDto })
+  getSummary(): Promise<AgentSupervisionTriageSummaryResponseDto> {
+    this.authorization.assertSupervisor();
+    return this.triageService.getSummary();
   }
 }

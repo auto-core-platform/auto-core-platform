@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TFunction } from 'i18next'
 import { accessForRole } from '@/access/test-access'
 import type { Vehicle } from '@/api/types'
+import { createCustomerRowActions } from './customer-row-actions'
 import { createCustomerPageActions, createVehicleInspectionActions, createVehiclePageActions, customerServiceVehicleChoices } from './customer-vehicle-page-actions'
 import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -68,12 +69,26 @@ describe('customer and vehicle action parity', () => {
     ['OWNER', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
     ['ADMIN', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
     ['SALES', ['customer.startService', 'customer.newSalesOrder', 'customer.newEstimate']],
-    ['TECH', ['customer.startService', 'customer.newSalesOrder']],
-    ['ACCOUNTING', ['customer.startService', 'customer.newSalesOrder']],
-    ['DEMO', ['customer.startService', 'customer.newSalesOrder']],
+    ['TECH', []],
+    ['ACCOUNTING', []],
+    ['DEMO', ['customer.startService']],
   ] as const)('AUT-2482 keeps the customer header actions and their gating for %s', (role, expected) => {
     const { startService, salesOrder, newEstimate } = createCustomerPageActions(customerT)
     expect(filterEntityActions([startService, salesOrder, newEstimate], accessForRole(role), record).map((action) => action.id)).toEqual(expected)
+  })
+
+  it.each([
+    ['OWNER', ['customer.create', 'customer.delete']],
+    ['ADMIN', ['customer.create', 'customer.delete']],
+    ['SALES', ['customer.create', 'customer.delete']],
+    ['DEMO', ['customer.create']],
+    ['TECH', []],
+    ['ACCOUNTING', []],
+  ] as const)('AUT-2826 gates create and delete on the backend permission for %s', (role, expected) => {
+    const { create } = createCustomerPageActions(customerT)
+    const remove = createCustomerRowActions(customerT).find((action) => action.id === 'customer.delete')!
+    const access = accessForRole(role)
+    expect([create, remove].filter((action) => action.isAllowed(access)).map((action) => action.id)).toEqual(expected)
   })
 
   it('opens the vehicle tab and targets the add vehicle dialog', () => {
