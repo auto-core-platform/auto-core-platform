@@ -11,9 +11,10 @@ import { extractCustomFieldMappings } from './import-custom-fields.util.js';
 import type { ImportJobOptions } from './import.types.js';
 import { parseGermanNumber } from './number-parse.util.js';
 
-/** The columns of each import type that are read with `parseGermanNumber`. */
+/** The number columns of each import type, read as German numbers. */
 const NUMBER_FIELDS: Partial<Record<ImportEntityType, readonly string[]>> = {
   SUPPLIER_PRICE_LIST: ['cost_price', 'rrp'],
+  PART: ['cost_price', 'retail_price', 'core_charge_net'],
   LABOR_OPERATION: ['standard_aw', 'hourly_rate', 'internal_cost'],
   LABOR_STANDARD_TIME: ['standard_aw'],
   LABOR_PRICE_GROUP: ['hourly_rate'],

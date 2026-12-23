@@ -1869,6 +1869,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getOrderCostBearers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/drafts": {
         parameters: {
             query?: never;
@@ -13683,6 +13699,26 @@ export interface components {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        OrderCostBearerGroupDto: {
+            cost_bearer: components["schemas"]["CostBearer"];
+            /**
+             * @description Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now.
+             * @example 100.00
+             */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+            /** @description No payer is configured for a draft yet. */
+            payer_missing: boolean;
+        };
+        OrderCostBearerSummaryDto: {
+            split_invoicing: boolean;
+            groups: components["schemas"]["OrderCostBearerGroupDto"][];
+            /** @description Net value of internal work: no invoice. */
+            internal_net: string | null;
+        };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
@@ -16794,6 +16830,8 @@ export interface components {
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @example RE-D-1042 */
+            draft_number?: string;
             /** @enum {string} */
             status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
             /** @enum {string} */
@@ -29342,6 +29380,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getOrderCostBearers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCostBearerSummaryDto"];
                 };
             };
         };
