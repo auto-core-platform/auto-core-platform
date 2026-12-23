@@ -58,6 +58,7 @@ export function useUpdateFinanceSettings(legalEntityId?: string) {
 export function useAdvanceLockDate(legalEntityId: string) {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: ['finance', 'lock-date', 'advance'],
         mutationFn: async (lockDate: string) => {
             const response = await fetchWithAuth(
                 `/api/finance/settings/lock-date?legal_entity_id=${encodeURIComponent(legalEntityId)}`,
