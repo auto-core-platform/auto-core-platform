@@ -259,8 +259,8 @@ test.describe('AUT-2858 list widgets name customers like the lists (390px)', () 
     await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
     await expect(page.getByText('Johanna Huber')).toBeVisible()
     await expect(page.getByText('Karl Huber')).toBeVisible()
-    // The pie grows from a sliver: wait until the two halves fill the circle (radius 85) before the screenshot.
-    await expect.poll(async () => (await page.locator('.recharts-pie-sector').first().boundingBox())?.height ?? 0).toBeGreaterThan(160)
+    // The pie grows from a sliver: wait until the two halves fill the circle (each 170 wide at radius 85) before the screenshot.
+    await expect.poll(async () => (await page.locator('.recharts-pie-sector').first().boundingBox())?.width ?? 0).toBeGreaterThan(160)
     expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0)
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-customer-donut-same-last-name-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
