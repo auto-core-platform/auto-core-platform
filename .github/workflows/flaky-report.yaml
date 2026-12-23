@@ -1,6 +1,6 @@
 name: Flaky UI Test Report
 
-# Ranks the UI tests that failed and then passed on the same commit in the merge queue and full UI runs of the last days. CI
+# Ranks the UI and frontend unit tests that failed and then passed on the same commit in the merge queue and full UI runs of the last days. CI
 # retries hide them otherwise. Result: job summary and one issue (label flaky-tests) that is rewritten in place.
 # Never on pull requests: it says nothing about a single change.
 on:

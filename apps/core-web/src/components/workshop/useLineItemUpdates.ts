@@ -1,3 +1,4 @@
+import type { LineVat } from './LineVatField'
 import { patchLineItem } from './task-line-item-edits'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
@@ -29,6 +30,11 @@ export function useLineItemUpdates({
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
 
+  function updateLineItemVat(lineItemId: string, vat: LineVat) {
+    if (readOnly) return
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, vat))
+  }
+
   function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
     if (readOnly) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
@@ -43,5 +49,5 @@ export function useLineItemUpdates({
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
-  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem }
+  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem }
 }

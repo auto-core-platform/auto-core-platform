@@ -37,6 +37,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.aggregate': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.findOne': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -297,6 +302,13 @@ export const SALES_OPERATIONS: OperationTable = {
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,
+    'tenant',
+    ['fiscal_lock'],
+  ),
+  // AUT-2891: forward only; every other finance setting stays with `finance.settings.update`.
+  'FinanceController.advanceLockDate': op(
+    'finance.lock_date.advance',
+    ADMINS_ACCOUNTING,
     'tenant',
     ['fiscal_lock'],
   ),

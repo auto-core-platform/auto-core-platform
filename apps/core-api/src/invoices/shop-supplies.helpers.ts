@@ -13,8 +13,9 @@ type BaseLine = {
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
   unitPrice?: Prisma.Decimal | number | string;
-  tax_rate?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string | null;
   taxRate?: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
   cost_bearer?: CostBearer | null;
   is_shop_supplies?: boolean;
 };
@@ -31,6 +32,10 @@ function lineNet(line: BaseLine): Prisma.Decimal {
   return new Prisma.Decimal(line.quantity).mul(
     new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
   );
+}
+
+function rateOf(line: BaseLine): number {
+  return Number(line.tax_rate ?? line.taxRate ?? Number.MAX_SAFE_INTEGER);
 }
 
 function inBase(line: BaseLine, base: ShopSuppliesBase): boolean {
@@ -83,7 +88,14 @@ export function withShopSupplies<T extends BaseLine & { description?: string }>(
   if (net.lte(0)) {
     return lines;
   }
-  const chargeable = lines.find((line) => inBase(line, settings.base));
+  // AUT-4368: lines may differ in rate; the surcharge takes the highest of its base, never less VAT.
+  const chargeable = lines
+    .filter((line) => inBase(line, settings.base))
+    .sort(
+      (a, b) =>
+        rateOf(b) - rateOf(a) ||
+        Number(Boolean(b.tax_reason)) - Number(Boolean(a.tax_reason)),
+    )[0];
   return [
     ...lines,
     {
@@ -92,6 +104,7 @@ export function withShopSupplies<T extends BaseLine & { description?: string }>(
       quantity: new Prisma.Decimal(1),
       unit_price: net,
       tax_rate: chargeable?.tax_rate ?? chargeable?.taxRate,
+      tax_reason: chargeable?.tax_reason,
       revenue_group_name: settings.revenue_group,
       is_shop_supplies: true,
     },

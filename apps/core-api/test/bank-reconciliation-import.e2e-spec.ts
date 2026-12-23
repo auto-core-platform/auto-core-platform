@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -686,6 +687,138 @@ describe('Bank Reconciliation Import (e2e)', () => {
       skippedZeroCount: 1,
       rejectedFutureCount: 1,
     });
+  });
+
+  it('recovers skipped bookings on a re-upload, without doubles, and counts pending entries (AUT-2927)', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerHeaderA)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
+    const today = viennaToday();
+    const dayOffset = (days: number) =>
+      new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const credit = (bankRef: string, bookingDate: string) => ({
+      amount: '30.00',
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate,
+      bankRef,
+      referenceText: bankRef,
+    });
+    const booked = buildCamt053Fixture({
+      receivingIban: receivingIbanA,
+      statementId: 'STMT-A-AUT2927',
+      entries: [
+        credit('AUT2927-YESTERDAY', dayOffset(-1)),
+        credit('AUT2927-FUTURE', dayOffset(2)),
+      ],
+    });
+    const fixture = Buffer.from(
+      booked.toString('utf8').replace(
+        '</Stmt>',
+        `<Ntry>
+          <Amt Ccy="EUR">5.00</Amt>
+          <CdtDbtInd>CRDT</CdtDbtInd>
+          <Sts>PDNG</Sts>
+          <BookgDt><Dt>${today}</Dt></BookgDt>
+          <AcctSvcrRef>AUT2927-PENDING</AcctSvcrRef>
+        </Ntry></Stmt>`,
+      ),
+      'utf8',
+    );
+    const upload = () =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach('file', fixture, 'camt053-aut2927.xml')
+        .expect(200);
+    const historyRow = async (importId: string) => {
+      const history = await request(app.getHttpServer())
+        .get('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .expect(200);
+      return history.body.data.find((i: { id: string }) => i.id === importId);
+    };
+    const storedRefs = async () =>
+      (
+        await runWithTenantContext(tenantAId, () =>
+          prismaA.bankTransaction.findMany({
+            where: {
+              tenant_id: tenantAId,
+              bank_ref: { startsWith: 'AUT2927-' },
+            },
+            select: { bank_ref: true },
+          }),
+        )
+      )
+        .map((t) => t.bank_ref)
+        .sort();
+
+    const first = await upload();
+    const importId = first.body.importId as string;
+    expect(first.body).toMatchObject({
+      importedCount: 1,
+      rejectedFutureCount: 1,
+      skippedPendingCount: 1,
+    });
+    expect(await historyRow(importId)).toMatchObject({
+      skipped_pending_count: 1,
+      booking_to: dayOffset(-1),
+    });
+
+    // Same day: still future-dated, nothing to recover.
+    expect((await upload()).body).toMatchObject({
+      deduplicated: true,
+      importedCount: 0,
+      rejectedFutureCount: 1,
+      skippedPendingCount: 1,
+    });
+
+    // The next day the booking is within today + 1 day.
+    jest.useFakeTimers({
+      now: Date.now() + 86_400_000,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'hrtime',
+        'performance',
+      ],
+    });
+    try {
+      const recovered = await upload();
+      expect(recovered.body).toMatchObject({
+        importId,
+        deduplicated: false,
+        importedCount: 1,
+        importedCreditCount: 1,
+        duplicateCount: 0,
+        rejectedFutureCount: 0,
+        warnings: [],
+        skippedPendingCount: 1,
+      });
+      expect(await historyRow(importId)).toMatchObject({
+        imported_count: 2,
+        duplicate_count: 0,
+        rejected_future_count: 0,
+        warnings: [],
+        booking_to: dayOffset(2),
+      });
+      expect((await upload()).body).toMatchObject({
+        deduplicated: true,
+        importedCount: 0,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await storedRefs()).toEqual(['AUT2927-FUTURE', 'AUT2927-YESTERDAY']);
   });
 
   it('rejects statements whose receiving IBAN does not match any active legal entity in the tenant', async () => {

@@ -96,6 +96,8 @@ export class LegacyOpenItemCustomerTotalDto {
 
 export class LegacyOpenItemTotalsDto {
   @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ description: 'Past due part; future instalments excluded' })
+  overdue_amount!: string;
   @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
   by_customer!: LegacyOpenItemCustomerTotalDto[];
 }
