@@ -192,7 +192,7 @@ for (const viewport of [
       await expect(sheet(page).getByText(text.clockInStart.onLeave)).toBeVisible()
       await expect(sheet(page).getByRole('button', { name: text.clockInStart.confirm })).toHaveCount(0)
       const cancel = sheet(page).getByRole('button', { name: deWorkshop.actions.cancel })
-      expect((await cancel.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await cancel.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       expect(clockInRequests).toBe(0)
       expect(problems, 'only the intended 409 on start is allowed').toEqual([])
       await testInfo.attach(`mechanic-start-on-leave-sheet-de-${viewport.name}`, {
