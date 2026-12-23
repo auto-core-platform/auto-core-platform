@@ -23,6 +23,7 @@ import { ReceivablesBadge } from '@/components/customers/ReceivablesBadge'
 import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadge'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
+import { CustomerGdprCard } from './gdpr/CustomerGdprCard'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
@@ -139,6 +140,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
         <div className='lg:col-span-1 space-y-6'>
           <CustomerContactCard customer={customer} />
           {showNotes ? <CustomerNotesCard customerId={customer.id} /> : null}
+          <CustomerGdprCard customer={customer} />
         </div>
         <div className='lg:col-span-2'>
           <CustomerDetailTabs customer={customer} />

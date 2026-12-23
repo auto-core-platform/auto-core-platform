@@ -1,0 +1,50 @@
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { useEraseCustomer } from '@/api/customer-gdpr'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { matchesCustomerName } from './erase-confirmation'
+
+/** Name confirmation, the request and the API's refusals (loaner out, open reservations). */
+export function useCustomerEraseForm(customerId: string, name: string, onErased: () => void) {
+  const { t } = useTranslation('customers')
+  const erase = useEraseCustomer(customerId)
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [reservationsOpen, setReservationsOpen] = useState(false)
+  const [cancelReservations, setCancelReservations] = useState(false)
+
+  const blockedReason = () => {
+    if (!matchesCustomerName(typed, name)) return t('gdpr.dialog.typeNameReason')
+    if (reservationsOpen && !cancelReservations) return t('gdpr.dialog.confirmReservationsReason')
+    return null
+  }
+  const reason = blockedReason()
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (reason !== null || erase.isPending) return
+    setError(null)
+    try {
+      const result = await erase.mutateAsync(cancelReservations ? { confirmOpenReservations: true } : {})
+      toast.success(t(result.already_erased ? 'gdpr.alreadyErased' : 'gdpr.erased'))
+      onErased()
+    } catch (failure: unknown) {
+      if (getErrorCode(failure) === 'CUSTOMER_ERASE_OPEN_RESERVATIONS') setReservationsOpen(true)
+      setError(getErrorMessage(failure, t('gdpr.eraseFailed')))
+    }
+  }
+
+  return {
+    typed,
+    setTyped,
+    error,
+    reason,
+    pending: erase.isPending,
+    reservationsOpen,
+    cancelReservations,
+    setCancelReservations,
+    submit,
+  }
+}
