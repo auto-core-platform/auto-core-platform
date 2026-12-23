@@ -832,6 +832,8 @@
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a inspection",
+      "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved.",
       "unknownBayTitle": "Bay not available",
       "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
       "unknownBayDescriptionNoSite": "Not at this site. Choose another bay.",

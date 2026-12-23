@@ -148,6 +148,8 @@
       "save": "Save address",
       "cancel": "Cancel"
     },
+    "contactMore": "More",
+    "contactLess": "Less",
     "contactInformation": "Contact Information",
     "neededForOrders": "Needed for orders",
     "addressIncomplete": "Incomplete",
