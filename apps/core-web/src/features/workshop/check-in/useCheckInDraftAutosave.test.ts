@@ -224,7 +224,7 @@ describe('useCheckInDraftAutosave', () => {
       }),
     )
     await waitFor(() => expect(result.current.draft).not.toBeNull())
-    const marker = { id: 'm', zone_id: 'ROOF', type: 'DENT' as const, note: '', media_ids: ['photo'] }
+    const marker = { id: 'm', zone_id: 'ROOF' as const, type: 'DENT' as const, note: '', media_ids: ['photo'] }
 
     // The queue row is still there when the save reads it, although the upload has finished.
     listUnsentPhotoIds.mockResolvedValueOnce(['photo'])
