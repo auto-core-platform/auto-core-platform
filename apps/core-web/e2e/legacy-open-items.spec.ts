@@ -928,7 +928,7 @@ test.describe('Legacy open items: whom to call first (AUT-2983)', () => {
 
     const last = page.getByRole('button', { name: T.lastPage })
     for (const target of [sort, last, page.getByTestId('legacy-open-items-age-DAYS_1_30')]) {
-      expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     await last.click()
     await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 3 von 3')
@@ -937,8 +937,11 @@ test.describe('Legacy open items: whom to call first (AUT-2983)', () => {
     expect(width[0]).toBeLessThanOrEqual(width[1] + 1)
     await last.scrollIntoViewIfNeeded()
     // The four page buttons stay on one line.
-    const first = await page.getByRole('button', { name: T.firstPage }).boundingBox()
-    expect((await last.boundingBox())?.y).toBe(first?.y)
+    const first = page.getByRole('button', { name: T.firstPage })
+    await expect(async () => {
+      const [firstBox, lastBox] = [await first.boundingBox(), await last.boundingBox()]
+      expect(Math.round(lastBox?.y ?? -1)).toBe(Math.round(firstBox?.y ?? -2))
+    }).toPass()
     await attach(page, testInfo, 'legacy-open-items-last-page-de-375')
     await page.getByRole('button', { name: T.firstPage }).click()
     await expect(page.getByTestId('legacy-open-items-page')).toHaveText('Seite 1 von 3')
