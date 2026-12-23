@@ -14,7 +14,7 @@ type Props = {
 }
 
 /**
- * Server sums above the payables list: one tile per due filter and, once anything narrows the list, the sum of the
+ * Server sums above the payables list: a tile per due figure and, once anything narrows the list, the sum of the
  * matches. Nothing is added up here (AUT-2587).
  */
 export function PayablesSummary({ query, onSelectDue }: Props) {
@@ -23,10 +23,11 @@ export function PayablesSummary({ query, onSelectDue }: Props) {
   const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim() || undefined
   const due = purchaseInvoiceDueFilter(query)
   const summary = usePurchaseInvoiceSummary({ vendorId, search })
-  const active = due ?? 'open'
+  // "Pay this week" has a server sum but no tile.
+  const active = due === 'pay_week' ? undefined : (due ?? 'open')
   const narrowed = Boolean(due || vendorId || search)
   // While another vendor or search loads, the kept sums belong to the previous one.
-  const matches = summary.isPlaceholderData || summary.isError ? undefined : summary.data?.[active]
+  const matches = summary.isPlaceholderData || summary.isError ? undefined : summary.data?.[due ?? 'open']
   return (
     <>
       <PurchaseBillSummaryBar

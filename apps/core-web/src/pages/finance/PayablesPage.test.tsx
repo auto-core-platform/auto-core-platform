@@ -15,7 +15,11 @@ registerGermanUiForTests()
 
 vi.mock('@/api/purchase-invoice-list')
 vi.mock('@/api/purchase-invoice-summary')
-vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({ VendorCombobox: () => <div data-testid='vendor-filter' /> }))
+vi.mock('@/components/purchase-invoices/VendorCombobox', () => ({
+  VendorCombobox: ({ onChange }: { onChange: (vendorId: string) => void }) => (
+    <button type='button' data-testid='vendor-filter' onClick={() => onChange('vendor-1')}>vendor</button>
+  ),
+}))
 
 const listState = vi.mocked(purchaseListApi.usePurchaseInvoiceListState)
 const vendor = { id: 'vendor-1', name: 'Teile GmbH' }
@@ -45,6 +49,7 @@ const SUMMARY = {
   overdue: { count: 1, amount: '763.20' },
   due_soon: { count: 1, amount: '200.00' },
   skonto: { count: 1, amount: '116.80' },
+  pay_week: { count: 2, amount: '963.20' },
 }
 const summary = vi.mocked(summaryApi.usePurchaseInvoiceSummary)
 
@@ -52,10 +57,10 @@ function mockSummary(state: Record<string, unknown> = { data: SUMMARY, isError: 
   summary.mockReturnValue(state as unknown as ReturnType<typeof summaryApi.usePurchaseInvoiceSummary>)
 }
 
-function mockList(bills: PurchaseInvoice[]) {
+function mockList(bills: PurchaseInvoice[], pageCount = 1) {
   listState.mockReturnValue({
     bills,
-    tableProps: { pageCount: 1, isLoading: false },
+    tableProps: { pageCount, isLoading: false, hasUsableData: true },
   } as unknown as ReturnType<typeof purchaseListApi.usePurchaseInvoiceListState>)
 }
 
@@ -148,8 +153,28 @@ describe('PayablesPage (AUT-2587)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/purchase-bills/bill-1')
   })
 
+  it('WHEN "pay this week" is tapped THEN the URL carries it, sorted by date again', async () => {
+    mockList([bill()])
+    renderPage('/finance/payables?sortField=vendor_invoice_number&sortDirection=desc')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.payables.filter.payWeek }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_due=pay_week'))
+    expect(screen.getByTestId('location')).toHaveTextContent('sortField=due_date&sortDirection=asc')
+  })
+
+  it('WHEN "pay this week" is active THEN each row states its reason', () => {
+    mockList([bill({ due_date: '2001-01-31' })])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payable-reason')).toHaveTextContent(deFinance.payables.reason.overdue)
+  })
+
+  it('WHEN another due filter is active THEN there is no reason column', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=overdue')
+    expect(screen.queryByTestId('payable-reason')).not.toBeInTheDocument()
+  })
+
   it('WHEN a row of page 2 is clicked THEN the bill carries filter, search, page and list order (AUT-2769)', () => {
-    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })])
+    mockList([bill(), bill({ id: 'bill-2', vendor_invoice_number: 'ER-200' })], 2)
     renderPage('/finance/payables?filter_due=skonto&search=ER&page=2')
     fireEvent.click(screen.getByText('ER-100'))
     const { listOrigin } = JSON.parse(screen.getByTestId('location-state').textContent!)
@@ -158,6 +183,27 @@ describe('PayablesPage (AUT-2587)', () => {
       filter_due: 'skonto', search: 'ER', page: '2',
     })
     expect(listOrigin.ids).toEqual(['bill-1', 'bill-2'])
+  })
+
+  it('WHEN page 2 no longer exists (its only bill was paid) THEN the last page is requested', async () => {
+    mockList([bill()], 1)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('page=')
+  })
+
+  it.each([
+    ['the due filter', () => fireEvent.click(screen.getByTestId('payables-filter-overdue'))],
+    ['the vendor', () => fireEvent.click(screen.getByTestId('vendor-filter'))],
+    ['the search', () => fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ER' } })],
+  ])('WHEN %s changes on page 2 THEN page 1 is requested', async (_name, change) => {
+    mockList([bill()], 2)
+    renderPage('/finance/payables?filter_due=pay_week&page=2')
+    expect(listState.mock.lastCall![0].page).toBe(2)
+    change()
+    await waitFor(() => expect(listState.mock.lastCall![0].page).toBe(1))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('page='))
   })
 })
 
@@ -183,6 +229,13 @@ describe('PayablesPage sums (AUT-2767)', () => {
     await waitFor(() => expect(screen.getByTestId('payables-matches')).toHaveTextContent(/116,80.*1 Rechnung/))
     fireEvent.click(tile('open'))
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_due'))
+  })
+
+  it('WHEN "pay this week" is filtered THEN its own server sum is shown and no tile is pressed', () => {
+    mockList([bill()])
+    renderPage('/finance/payables?filter_due=pay_week')
+    expect(screen.getByTestId('payables-matches')).toHaveTextContent(/963,20.*2 Rechnungen/)
+    for (const key of ['open', 'overdue', 'due_soon', 'skonto']) expect(tile(key)).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('WHEN the active tile is clicked again THEN the filter is cleared', async () => {

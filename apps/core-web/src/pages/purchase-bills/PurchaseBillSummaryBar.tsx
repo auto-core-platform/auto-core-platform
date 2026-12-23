@@ -12,7 +12,7 @@ export function activeSummaryTile(
     status: string | undefined,
     due: PurchaseInvoiceDueFilter | undefined,
 ): PurchaseBillSummaryKey | undefined {
-    if (due) return due === 'skonto' ? undefined : due
+    if (due) return due === 'overdue' || due === 'due_soon' ? due : undefined
     return status === 'POSTED' ? 'open' : undefined
 }
 

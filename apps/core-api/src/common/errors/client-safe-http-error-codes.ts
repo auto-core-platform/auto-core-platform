@@ -15,6 +15,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
+  'WORKSHOP_ORDER_NOT_INVOICED',
   // AUT-3909: intake values are changed on the order; the field shows both.
   'WORKSHOP_ORDER_ODOMETER_LOWER',
   'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
@@ -103,6 +105,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN',
   'ONLINE_BOOKING_CAPTCHA_INVALID',
   'ONLINE_BOOKING_CONTACT_WORKSHOP',
+  'ONLINE_BOOKING_DAY_FULL',
   'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
   'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT',
   'ONLINE_BOOKING_OTP_EXPIRED',
@@ -610,6 +613,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
+  'SCHEDULED_ORDER_TEXT_CHANGED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
@@ -1118,6 +1122,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_MEASUREMENT_PARENT_NOT_FOUND',
   'TYRE_MEASUREMENT_VEHICLE_REQUIRED',
   'TYRE_OUTBOUND_ORDER_NOT_BOOKED',
+  'TYRE_OUTBOUND_OTHER_SET_ASSIGNED',
   'TYRE_OUTBOUND_VEHICLE_MISMATCH',
   'TYRE_PREPARATION_CHANGED',
   'TYRE_PREPARE_NO_WORKING_DAY',

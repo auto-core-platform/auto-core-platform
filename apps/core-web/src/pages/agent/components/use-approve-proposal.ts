@@ -9,6 +9,7 @@ import { proposalTitle } from '../proposal-label'
 import { useReasonLocalizer } from '../proposal-reason'
 import { loadSettledProposalMessage } from '../settled-proposal'
 import { useCompleteProposal } from './use-complete-proposal'
+import { useEstimateFollowUp } from './use-estimate-follow-up'
 
 const serverMessageOf = (err: unknown): string | undefined => {
   const message = getApiErrorBody(err)?.message
@@ -19,18 +20,20 @@ const serverMessageOf = (err: unknown): string | undefined => {
  * The decisions that close a card: single approval (the toast names the localized reason when the
  * server refuses it) and "mark as done" of a manual-only proposal.
  */
-export function useApproveProposal() {
+export function useApproveProposal(proposals: readonly AgentProposal[]) {
   const { t } = useTranslation('agent')
   const localize = useReasonLocalizer()
   const approveMutation = useApproveAgentProposal()
+  const followUp = useEstimateFollowUp()
   const handleApprove = async (proposal: AgentProposal) => {
     try {
       await approveMutation.mutateAsync(proposal.id)
-      toast.success(
-        isLineProposal(proposal)
-          ? t('approvals.approveSuccessNamed', { title: proposalTitle(t, proposal) })
-          : t('approvals.approveSuccess'),
-      )
+      const message = isLineProposal(proposal)
+        ? t('approvals.approveSuccessNamed', { title: proposalTitle(t, proposal) })
+        : t('approvals.approveSuccess')
+      const options = followUp.forProposal(proposal, proposals)
+      if (options) toast.success(message, options)
+      else toast.success(message)
     } catch (err: unknown) {
       const settled = await loadSettledProposalMessage(proposal.id, t, localize)
       toast.error(

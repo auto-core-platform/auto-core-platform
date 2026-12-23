@@ -3119,6 +3119,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_DAY_FULL": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []
@@ -4101,6 +4105,10 @@
         "scheduledStartAt"
       ]
     },
+    "SCHEDULED_ORDER_TEXT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "SCHEDULE_START_IN_PAST": {
       "public": true,
       "params": []
@@ -4671,6 +4679,10 @@
       "params": []
     },
     "TYRE_OUTBOUND_ORDER_NOT_BOOKED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
       "public": true,
       "params": []
     },
@@ -5538,6 +5550,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_CANCELLABLE": {
       "public": true,
       "params": []
@@ -5547,6 +5563,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NOT_INVOICED": {
       "public": true,
       "params": []
     },

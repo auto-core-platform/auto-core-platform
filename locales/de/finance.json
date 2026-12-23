@@ -1564,14 +1564,21 @@
       "billNumber": "Rechnungsnr.",
       "dueDate": "Fällig",
       "openAmount": "Offen",
-      "skontoDeadline": "Skonto-Frist"
+      "skontoDeadline": "Skonto-Frist",
+      "reason": "Grund"
     },
     "matches_one": "Treffer: {{amount}} ({{count}} Rechnung)",
     "matches_other": "Treffer: {{amount}} ({{count}} Rechnungen)",
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
-      "skonto": "Skonto läuft ab"
+      "skonto": "Skonto läuft ab",
+      "payWeek": "Diese Woche zahlen"
+    },
+    "reason": {
+      "overdue": "Überfällig",
+      "due": "Fällig {{date}}",
+      "skonto": "Skonto bis {{date}}"
     }
   },
   "receivables": {
@@ -1670,6 +1677,15 @@
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"
     },
+    "groupBy": "Gruppierung",
+    "byVendor": "Nach Lieferant",
+    "byMake": "Nach Marke",
+    "noVendorGroup": "Ohne Lieferant",
+    "draftLabel": "Bestellung",
+    "draftNew": "Neue Bestellung",
+    "draftAppend": "{{orderNumber}} ergänzen",
+    "appendDraft": "Entwurf ergänzen",
+    "appended": "Bestellung {{orderNumber}} ergänzt",
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
     "ownOrderNotCreated": "Eigene Bestellung nicht angelegt.",

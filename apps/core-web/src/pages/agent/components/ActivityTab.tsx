@@ -22,9 +22,12 @@ import { resolveActionLabel } from '../agent-action-label'
 import {
   resolveActivityAgentName,
   resolveDecidedByLabel,
-  resolveUserId,
+  resolveDeciderId,
 } from '../agent-labels'
 import { parseActivityActionOrTraceSearch } from '../activity-search'
+import { buildActivityActionOptions, resolveActivityActionParams } from '../activity-action-filter'
+import { ActivityActionSelect } from './ActivityTab.actionSelect'
+import { ActivitySubject } from './ActivityTab.subject'
 
 interface ActivityTabProps {
   onSelectTraceId: (traceId: string) => void
@@ -49,6 +52,7 @@ export function ActivityTab({
   const [actionOrTraceSearch, setActionOrTraceSearch] = useState<string>('')
   const [startDate, setStartDate] = useState<string>('')
   const [endDate, setEndDate] = useState<string>('')
+  const [actionFilter, setActionFilter] = useState<string>('ALL')
 
   const actionOrTraceFilter = parseActivityActionOrTraceSearch(actionOrTraceSearch)
 
@@ -56,6 +60,7 @@ export function ActivityTab({
 
   useEffect(() => { void ensureNamespaceLoaded('agent') }, [])
 
+  const actionOptions = buildActivityActionOptions(t)
 
   const {
     data: logsData,
@@ -72,6 +77,7 @@ export function ActivityTab({
     agentId: agentSearch.trim() || undefined,
     traceId: actionOrTraceFilter.traceId,
     actionType: actionOrTraceFilter.actionType,
+    ...resolveActivityActionParams(actionFilter, actionOptions),
     startDate: startDate ? toLocalStartOfDayIso(startDate) : undefined,
     endDate: endDate ? toLocalEndOfDayIso(endDate) : undefined,
     limit: 50,
@@ -124,6 +130,12 @@ export function ActivityTab({
             />
           </div>
 
+          <ActivityActionSelect
+            value={actionFilter}
+            options={actionOptions}
+            onChange={setActionFilter}
+          />
+
           {/* Status selector */}
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-1.5">
             <label
@@ -142,6 +154,7 @@ export function ActivityTab({
               <option value="ALL">
                 {t('activity.filters.allStatuses')}
               </option>
+              <option value="PROPOSED">{formatStatusLabel('PROPOSED')}</option>
               <option value="EXECUTED">{formatStatusLabel('EXECUTED')}</option>
               <option value="FAILED">{formatStatusLabel('FAILED')}</option>
               <option value="REJECTED">{formatStatusLabel('REJECTED')}</option>
@@ -222,6 +235,7 @@ export function ActivityTab({
                 <TableHead>{t('activity.columns.time')}</TableHead>
                 <TableHead>{t('activity.columns.agent')}</TableHead>
                 <TableHead>{t('activity.columns.action')}</TableHead>
+                <TableHead>{t('activity.columns.subject')}</TableHead>
                 <TableHead>{t('activity.columns.tier')}</TableHead>
                 <TableHead>{t('activity.columns.status')}</TableHead>
                 <TableHead>{t('activity.columns.approver')}</TableHead>
@@ -231,7 +245,7 @@ export function ActivityTab({
             <TableBody>
               {logs.map((log) => {
                 const agentName = resolveActivityAgentName(log.agentId)
-                const approverId = resolveUserId(log.onBehalfOfUserId)
+                const approverId = resolveDeciderId(log)
 
                 return (
                   <TableRow key={log.id} data-testid={`activity-row-${log.id}`}>
@@ -243,6 +257,9 @@ export function ActivityTab({
                     </TableCell>
                     <TableCell className="text-xs text-foreground">
                       {resolveActionLabel(t, log.actionType)}
+                    </TableCell>
+                    <TableCell className="min-w-36 text-xs">
+                      <ActivitySubject log={log} />
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={log.tier} />

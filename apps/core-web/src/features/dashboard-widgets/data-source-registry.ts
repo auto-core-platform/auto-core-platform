@@ -109,7 +109,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     key: 'purchase-bills',
     pathPrefix: '/purchase-bills',
     widgetHref: billListHref,
-    // The list's status, due (`overdue`, `due_soon`, `skonto`) and vendor filters, sent as the list sends them.
+    // The list's status, due (`overdue`, `due_soon`, `skonto`, `pay_week`) and vendor filters, sent as the list sends them.
     serverFilterFields: ['status', 'due', 'vendorId'],
     clientFilterFields: ['vendor_invoice_number', 'vendor.name'],
     buildApiUrl: (queryParams) => {
