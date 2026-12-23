@@ -229,6 +229,12 @@ export class WarrantyClaimResponseDto {
   @ApiProperty({ nullable: true, type: String, example: '2026-10-10' })
   decisionDate!: string | null;
   @ApiProperty({ nullable: true, type: String }) decisionNote!: string | null;
+  @ApiProperty({
+    nullable: true,
+    enum: ['APPROVED', 'REJECTED'],
+    description: 'The OEM decision; stays set after the claim is closed',
+  })
+  decisionOutcome!: WarrantyClaimStatus | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   submittedAt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

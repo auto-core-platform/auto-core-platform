@@ -11,6 +11,7 @@ import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
   WarrantyClaimStatus,
+  WorkshopOrder,
   WorkshopTask,
 } from "@/api/types";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -55,12 +56,16 @@ import {
   type WarrantyClaimDecisionValues,
 } from "./WarrantyClaimDecisionDialog";
 import { Textarea } from '@/components/ui/textarea'
+import { ClaimPayerPanel } from "./ClaimPayerPanel";
+import { useClaimPayer } from "./use-claim-payer";
 
 type WarrantyClaimEditorProps = {
   orderId: string;
   orderNumber: string;
   claim: WarrantyClaim;
   tasks: WorkshopTask[];
+  /** The order's invoices: billed lines cannot change their payer any more. */
+  invoices?: WorkshopOrder["invoices"];
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** The member's access: the claim actions are gated like their Cmd+K entries. */
@@ -72,6 +77,7 @@ export function WarrantyClaimEditor({
   orderNumber,
   claim,
   tasks,
+  invoices,
   lineClaimedElsewhere,
   access,
 }: WarrantyClaimEditorProps) {
@@ -237,6 +243,8 @@ export function WarrantyClaimEditor({
     }
   };
 
+  const payer = useClaimPayer({ orderId, claim, tasks, invoices });
+
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,
     claim,
@@ -251,6 +259,7 @@ export function WarrantyClaimEditor({
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
+      ...payer.handlers,
     },
   });
 
@@ -291,6 +300,8 @@ export function WarrantyClaimEditor({
           <WarrantyClaimSubmitReason claim={claim} reason={submitBlockedReason} />
         </div>
       </div>
+
+      <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 

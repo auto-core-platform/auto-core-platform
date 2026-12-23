@@ -20,6 +20,7 @@ function claimFixture(overrides: Partial<WarrantyClaimResponse> = {}): WarrantyC
     externalReference: 'REF-2026-0042',
     decisionDate: null,
     decisionNote: null,
+    decisionOutcome: null,
     submittedAt: '2026-10-10T08:30:00.000Z',
     closedAt: null,
     createdAt: '2026-10-09T10:00:00.000Z',

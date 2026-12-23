@@ -48,6 +48,7 @@ describe('toMcpWarrantyClaimListRow', () => {
       externalReference: null,
       decisionDate: null,
       decisionNote: 'secret note',
+      decisionOutcome: null,
       submittedAt: null,
       closedAt: null,
       createdAt: '2026-10-01T08:00:00.000Z',

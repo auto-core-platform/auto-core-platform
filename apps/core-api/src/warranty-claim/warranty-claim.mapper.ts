@@ -32,6 +32,7 @@ export type WarrantyClaimResponse = {
   externalReference: string | null;
   decisionDate: string | null;
   decisionNote: string | null;
+  decisionOutcome: WarrantyClaimStatus | null;
   submittedAt: string | null;
   closedAt: string | null;
   pdfGenerationError: string | null;
@@ -68,6 +69,7 @@ export function toWarrantyClaimResponse(
     externalReference: row.external_reference,
     decisionDate: row.decision_date ? toIsoDay(row.decision_date) : null,
     decisionNote: row.decision_note,
+    decisionOutcome: row.decision_outcome ?? null,
     submittedAt: row.submitted_at?.toISOString() ?? null,
     closedAt: row.closed_at?.toISOString() ?? null,
     pdfGenerationError: row.pdf_generation_error ?? null,

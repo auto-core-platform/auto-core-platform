@@ -199,6 +199,7 @@ export function buildWarrantyClaimInjectionHtml(): string {
       externalReference: PDF_XML_INJECTION_PAYLOAD,
       decisionDate: null,
       decisionNote: PDF_SCRIPT_INJECTION_PAYLOAD,
+      decisionOutcome: null,
       submittedAt: null,
       closedAt: null,
       createdAt: '2026-11-11T12:00:00.000Z',

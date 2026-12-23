@@ -61201,6 +61201,15 @@
             "type": "string",
             "nullable": true
           },
+          "decisionOutcome": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "description": "The OEM decision; stays set after the claim is closed"
+          },
           "submittedAt": {
             "type": "string",
             "nullable": true,
@@ -61243,6 +61252,7 @@
           "externalReference",
           "decisionDate",
           "decisionNote",
+          "decisionOutcome",
           "submittedAt",
           "closedAt",
           "pdfGenerationError",

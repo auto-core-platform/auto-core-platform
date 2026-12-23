@@ -37,6 +37,7 @@ import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
@@ -212,7 +213,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           checkInHref={footerCheckInHref(order, checkInHref)}
           acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
-          invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
+          invoiceWarning={
+            <>
+              <ClaimBillingWarning order={order} />
+              <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
+            </>
+          }
         />
       </div>
 

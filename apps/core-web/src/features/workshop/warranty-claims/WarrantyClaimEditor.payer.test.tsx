@@ -1,0 +1,98 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { WorkshopOrder } from "@/api/types";
+import deEnums from "../../../../../../locales/de/enums.json";
+import { deWorkshop } from "@/test/de-workshop";
+import {
+  claimFixture,
+  fetchMock,
+  jsonResponse,
+  payloadOf,
+  renderEditor,
+  toastMock,
+  useEditorMocks,
+} from "./WarrantyClaimEditor.testUtils";
+
+vi.mock("@/api/client", () => ({
+  fetchWithAuth: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+  toast: { error: vi.fn(), message: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
+}));
+
+const billing = deWorkshop.warranty.billing;
+const bearer = deEnums.costBearer;
+const switchTo = (name: string) => billing.switchTo.replace("{{payer}}", name);
+
+function mockApi(options: { split?: boolean; taskFails?: boolean } = {}) {
+  fetchMock.mockImplementation(async (input) => {
+    if (String(input).includes("/api/finance/settings")) {
+      return jsonResponse({ split_invoicing_enabled: options.split ?? true });
+    }
+    if (options.taskFails) return jsonResponse({ message: "Task is locked" }, 409);
+    return jsonResponse({ id: "order-1", tasks: [] });
+  });
+}
+
+const taskPatches = () => fetchMock.mock.calls.filter(([input]) => String(input).includes("/tasks/"));
+
+const approved = () => claimFixture({ status: "APPROVED", decisionOutcome: "APPROVED" });
+
+describe("WarrantyClaimEditor: who pays after the decision (AUT-4204)", () => {
+  useEditorMocks();
+
+  it("switches the claimed task to warranty with one click and links the claim", async () => {
+    mockApi();
+    renderEditor(approved());
+
+    fireEvent.click(await screen.findByRole("button", { name: switchTo(bearer.WARRANTY) }));
+
+    await waitFor(() => expect(taskPatches()).toHaveLength(1));
+    expect(String(taskPatches()[0][0])).toContain("/orders/order-1/tasks/task-1");
+    expect(payloadOf(taskPatches()[0])).toEqual({ costBearer: "WARRANTY", warrantyClaimId: "claim-1" });
+    expect(toastMock.success).toHaveBeenCalled();
+  });
+
+  it("asks who pays after a rejection and keeps the customer without a write", async () => {
+    mockApi();
+    renderEditor(claimFixture({ status: "REJECTED", decisionOutcome: "REJECTED" }));
+
+    expect(await screen.findByRole("heading", { name: billing.rejectedTitle })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: bearer.CUSTOMER })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: bearer.CUSTOMER }));
+    expect(taskPatches()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: bearer.INTERNAL }));
+    await waitFor(() => expect(taskPatches()).toHaveLength(1));
+    expect(payloadOf(taskPatches()[0])).toEqual({ costBearer: "INTERNAL" });
+  });
+
+  it("offers no switch once the lines are on an issued invoice", async () => {
+    mockApi();
+    renderEditor(approved(), {
+      invoices: [{ id: "inv-1", status: "ISSUED", cost_bearer: "CUSTOMER" }] as WorkshopOrder["invoices"],
+    });
+
+    expect(await screen.findByText(billing.billed)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
+  it("says that the customer pays while split invoicing is off", async () => {
+    mockApi({ split: false });
+    renderEditor(approved());
+
+    expect(await screen.findByText(billing.splitOff)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: switchTo(bearer.WARRANTY) })).not.toBeInTheDocument();
+  });
+
+  it("shows the server's reason when the task cannot be changed", async () => {
+    mockApi({ taskFails: true });
+    renderEditor(approved());
+
+    fireEvent.click(await screen.findByRole("button", { name: switchTo(bearer.WARRANTY) }));
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled());
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+});

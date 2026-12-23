@@ -7,6 +7,7 @@ import {
   assertWarrantyClaimSubmittable,
   assertWarrantyClaimTransition,
   computeLineNetAmount,
+  decisionOutcomeData,
   diffWarrantyClaimSnapshots,
   isWarrantyClaimContentEditable,
   missingSubmissionFields,
@@ -149,5 +150,14 @@ describe('warranty claim rules', () => {
       const snapshot = { lines: [{ id: 'l1', netAmount: '10.00' }] };
       expect(diffWarrantyClaimSnapshots(snapshot, { lines: [{ id: 'l1', netAmount: '10.00' }] })).toEqual({});
     });
+  });
+});
+
+describe('decisionOutcomeData (AUT-4204)', () => {
+  it('records an approval and a rejection, and nothing for other status changes', () => {
+    expect(decisionOutcomeData('APPROVED')).toEqual({ decision_outcome: 'APPROVED' });
+    expect(decisionOutcomeData('REJECTED')).toEqual({ decision_outcome: 'REJECTED' });
+    expect(decisionOutcomeData('CLOSED')).toEqual({});
+    expect(decisionOutcomeData('SUBMITTED_EXTERNALLY')).toEqual({});
   });
 });

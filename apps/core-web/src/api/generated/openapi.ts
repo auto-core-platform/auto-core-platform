@@ -18807,6 +18807,11 @@ export interface components {
             /** @example 2026-10-10 */
             decisionDate: string | null;
             decisionNote: string | null;
+            /**
+             * @description The OEM decision; stays set after the claim is closed
+             * @enum {string|null}
+             */
+            decisionOutcome: "APPROVED" | "REJECTED" | null;
             /** Format: date-time */
             submittedAt: string | null;
             /** Format: date-time */

@@ -130,6 +130,16 @@ export function assertWarrantyClaimDecisionDate(
   }
 }
 
+/** The decision is kept in its own field, because closing a claim overwrites its status. */
+export function decisionOutcomeData(status: WarrantyClaimStatus): {
+  decision_outcome?: WarrantyClaimStatus;
+} {
+  return status === WarrantyClaimStatus.APPROVED ||
+    status === WarrantyClaimStatus.REJECTED
+    ? { decision_outcome: status }
+    : {};
+}
+
 /** Net amount of an order line: quantity times unit price, rounded to cents (half up). */
 export function computeLineNetAmount(
   quantity: Prisma.Decimal,
