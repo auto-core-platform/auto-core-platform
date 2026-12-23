@@ -15599,6 +15599,8 @@ export interface components {
         };
         LegacyOpenItemTotalsDto: {
             remaining_amount: string;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
         LegacyOpenItemListResponseDto: {

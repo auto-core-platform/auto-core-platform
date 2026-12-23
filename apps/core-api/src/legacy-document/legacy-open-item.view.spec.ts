@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   isOpenItemOverdue,
   sumToMoney,
+  overdueCentsOf,
   toLegacyOpenItemView,
   type LegacyOpenItemRow,
 } from './legacy-open-item.view.js';
@@ -263,5 +264,34 @@ describe('legacy open item view', () => {
         },
       }),
     ).toBe('"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein;;0;0,00');
+  });
+});
+
+describe('overdueCentsOf', () => {
+  const row = (amount: string, instalments?: unknown) => ({
+    remaining_amount: new Prisma.Decimal(amount),
+    payload_json: instalments ? { instalments } : {},
+  });
+  const part = (due_date: string, remaining_amount = '300.00') => ({
+    due_date,
+    remaining_amount,
+  });
+
+  it('counts only past instalments, not the ones due today or later', () => {
+    const instalments = [
+      part('2026-05-31'),
+      part('2026-06-01'),
+      part('2026-07-01'),
+    ];
+    expect(overdueCentsOf(row('900.00', instalments), '2026-06-01')).toBe(
+      30000n,
+    );
+  });
+
+  it('counts the whole remaining amount without open instalments', () => {
+    expect(overdueCentsOf(row('450.00'), '2026-06-01')).toBe(45000n);
+    expect(
+      overdueCentsOf(row('450.00', [part('2026-07-01', '0.00')]), '2026-06-01'),
+    ).toBe(45000n);
   });
 });

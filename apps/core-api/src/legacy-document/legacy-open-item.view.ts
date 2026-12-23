@@ -196,6 +196,26 @@ export function toLegacyOpenItemView(
   };
 }
 
+/**
+ * Overdue part of an item the SQL overdue filter matched, in cents: its past instalments, or the whole
+ * remaining amount when it has no open instalments.
+ */
+export function overdueCentsOf(
+  row: Pick<LegacyOpenItemRow, 'remaining_amount' | 'payload_json'>,
+  today: string,
+): bigint {
+  const open = readInstalments(
+    (row.payload_json ?? {}) as { instalments?: unknown },
+  ).filter((entry) => parseMoneyToCents(entry.remaining_amount) > 0n);
+  const due = open.length
+    ? open.filter((entry) => entry.due_date < today)
+    : [{ remaining_amount: money(row.remaining_amount) }];
+  return due.reduce(
+    (total, entry) => total + parseMoneyToCents(entry.remaining_amount),
+    0n,
+  );
+}
+
 /** Decimal sum from the database as a two-decimal string; no rows sum to zero. */
 export function sumToMoney(value: Prisma.Decimal | null): string {
   return value ? value.toFixed(2) : '0.00';
