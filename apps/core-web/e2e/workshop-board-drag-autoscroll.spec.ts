@@ -95,7 +95,7 @@ test.describe('AUT-3737: Workshop board drag auto-scroll', () => {
 
       const request = page.waitForRequest((r) => r.url().includes('/api/workshop/board/assign') && r.method() === 'PATCH')
       await page.mouse.up()
-      expect((await request).postDataJSON()).toEqual({ orderId: 'o1', mechanicId: target.id })
+      expect((await request).postDataJSON()).toEqual({ orderId: 'o1', mechanicId: target.id, expectedMechanicId: null })
       await expect(column.getByTestId('workshop-order-card-o1')).toBeVisible()
       await expect(page.locator('[data-sonner-toast]').filter({ hasText: `WO-1 → ${NAMES[Number(target.id.slice(4))]}` })).toHaveCSS('opacity', '1')
       expect(assigned).toHaveLength(1)
@@ -127,7 +127,7 @@ test.describe('AUT-3737: Workshop board drag auto-scroll', () => {
     await expect(target).toHaveClass(/border-muted-foreground\/60/)
     const request = page.waitForRequest((r) => r.url().includes('/api/workshop/board/assign') && r.method() === 'PATCH')
     await page.mouse.up()
-    expect((await request).postDataJSON()).toEqual({ orderId: 'o1', mechanicId: 'emp-4' })
+    expect((await request).postDataJSON()).toEqual({ orderId: 'o1', mechanicId: 'emp-4', expectedMechanicId: null })
     await expect(target.getByTestId('workshop-order-card-o1')).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-3737-offscreen-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
