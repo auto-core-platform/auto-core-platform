@@ -1,9 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockCustomerDetailResponse } from './utils/mock-factories';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { DE_CUSTOMERS } from './helpers/de-customers';
-import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents';
+import { mockDetailPageSections } from './utils/detail-page-defaults';
 
 /** AUT-2994: a company without a contact person is named once, and the record offers to add the person. */
 
@@ -18,18 +18,8 @@ async function mockCompany(page: Page) {
   const names = { type: 'COMPANY' as const, company_name: COMPANY, first_name: '', last_name: '' };
   let detail: Record<string, unknown> = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID }), ...names };
   const patches: Record<string, unknown>[] = [];
-  await mockNoLegacyDocuments(page);
+  await mockDetailPageSections(page, `/customers/${CUSTOMER_ID}`);
   await mockCursorList(page, { path: '/api/customers', rows: [createMockCustomer({ id: CUSTOMER_ID, ...names })] });
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-    }),
-  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as Record<string, unknown>;
