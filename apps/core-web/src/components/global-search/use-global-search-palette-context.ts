@@ -296,14 +296,15 @@ function useTyreLabelScanPaletteItems(
 function usePalettePageItems(
   enabled: boolean,
   query: string,
-  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT' | 'settingsT'>,
+  base: Omit<PageActionsCtx, 'scanItems' | 'reportsT' | 'settingsT' | 'canToggleDashboardCards'>,
 ): PaletteItems {
   const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
   const { t: reportsT } = useTranslation('reports')
   const { t: settingsT } = useTranslation('settings')
   const mountedItems = useMountedPageActions()
+  const canToggleDashboardCards = useCanToggleDashboardCards()
   return enabled
-    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT, settingsT }), ...mountedItems], query)
+    ? filterPaletteContextActions([...listPageActions({ ...base, scanItems, reportsT, settingsT, canToggleDashboardCards }), ...mountedItems], query)
     : []
 }
 
@@ -318,7 +319,6 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
   const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
-  const canToggleDashboardCards = useCanToggleDashboardCards()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const contextEnabled = open && !entityPrefixFilter
@@ -337,7 +337,6 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
     translations,
     inventoryT,
     dueCount,
-    canToggleDashboardCards,
     reportsRecord,
   })
   const contextSection = combinePageAndRecordActions(
