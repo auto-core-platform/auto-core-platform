@@ -229,17 +229,97 @@ describe('computePickerlDue', () => {
     );
   });
 
-  it('includes Austausch month in warning after KFG42 effective date', () => {
-    const result = computePickerlDue(
-      { first_registration_date: '2020-04-01' },
-      [],
-      new Date('2027-06-01T12:00:00.000Z'),
-    );
+  describe('Austauschplakette hint (AUT-4238)', () => {
+    const inspected = (on: string, year: number, month: number) => [
+      {
+        inspected_on: on,
+        plaketten_valid_until_year: year,
+        plaketten_valid_until_month: month,
+      },
+    ];
+    const hint = (
+      firstRegistration: string | null,
+      records: ReturnType<typeof inspected>,
+      on: string,
+    ) =>
+      computePickerlDue(
+        { first_registration_date: firstRegistration },
+        records,
+        new Date(`${on}T12:00:00.000Z`),
+      ).warnings.find(
+        (warning) => warning.code === 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
+      )?.message;
 
-    const austausch = result.warnings.find(
-      (warning) => warning.code === 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
-    );
-    expect(austausch?.message).toContain('2024-04');
+    it('names two years after the last inspection when that is longer', () => {
+      expect(
+        hint('2019-09-10', inspected('2026-09-15', 2027, 9), '2027-06-01'),
+      ).toContain('2028-09');
+    });
+
+    it('stops at the tenth year after first registration', () => {
+      expect(
+        hint('2018-09-10', inspected('2026-12-15', 2027, 9), '2027-06-01'),
+      ).toContain('2028-09');
+    });
+
+    it('is not shown for a car older than ten years (due month stays yearly)', () => {
+      const result = computePickerlDue(
+        { first_registration_date: '2010-10-05' },
+        inspected('2026-10-10', 2027, 10),
+        new Date('2027-06-01T12:00:00.000Z'),
+      );
+
+      expect(result.due_month).toBe('2027-10');
+      expect(result.warnings.map((warning) => warning.code)).not.toContain(
+        'AUSTAUSCHPLAKETTE_NOT_TRACKED',
+      );
+    });
+
+    it('is not shown when the old plaque already runs as long', () => {
+      expect(
+        hint('2019-09-10', inspected('2026-09-15', 2028, 9), '2027-06-01'),
+      ).toBeUndefined();
+    });
+
+    it('is not shown for a plaque issued from 19.05.2027', () => {
+      expect(
+        hint('2019-09-10', inspected('2027-05-19', 2028, 5), '2027-06-01'),
+      ).toBeUndefined();
+      expect(
+        hint('2019-09-10', inspected('2027-05-18', 2028, 5), '2027-06-01'),
+      ).toContain('2029-05');
+    });
+
+    it('is not shown before 19.05.2027', () => {
+      const records = inspected('2026-09-15', 2027, 9);
+      expect(hint('2019-09-10', records, '2027-05-18')).toBeUndefined();
+      expect(hint('2019-09-10', records, '2027-05-19')).toContain('2028-09');
+    });
+
+    it('names the 4 year plaque without a record only while it is not over', () => {
+      expect(hint('2024-04-01', [], '2027-06-01')).toContain('2028-04');
+      expect(hint('2020-04-01', [], '2027-06-01')).toBeUndefined();
+      expect(hint('2027-06-01', [], '2027-07-01')).toBeUndefined();
+      expect(hint(null, [], '2027-06-01')).toBeUndefined();
+    });
+
+    it('keeps the two years when the Erstzulassung is unknown', () => {
+      expect(
+        hint(null, inspected('2026-09-15', 2027, 9), '2027-06-01'),
+      ).toContain('2028-09');
+    });
+
+    it('does not move the due month on either side of 19.05.2027', () => {
+      for (const day of ['2027-05-18', '2027-05-19']) {
+        expect(
+          computePickerlDue(
+            { first_registration_date: '2019-09-10' },
+            inspected('2026-09-15', 2027, 9),
+            new Date(`${day}T12:00:00.000Z`),
+          ).due_month,
+        ).toBe('2027-09');
+      }
+    });
   });
 
   it('computes the due month from the latest inspection without Erstzulassung', () => {

@@ -190,3 +190,82 @@ describe('computePickerlNextSuggestion', () => {
       });
   });
 });
+
+describe('computePickerlNextSuggestion for inspected vehicles from 19.05.2027 (AUT-4238)', () => {
+  const suggest = (
+    reg: string,
+    records: ReturnType<typeof plaque>[],
+    on: string,
+  ) => computePickerlNextSuggestion(utc(reg), records, utc(on));
+  const fourRecords = [
+    plaque(2024, 9),
+    plaque(2025, 9),
+    plaque(2026, 9),
+    plaque(2027, 9),
+  ];
+
+  it('example 1: four inspections give 09/2029, not 09/2028', () => {
+    expect(suggest('2019-09-10', fourRecords, '2027-09-15')).toMatchObject({
+      year: 2029,
+      month: 9,
+      interval_years: 2,
+    });
+  });
+
+  it('example 2: one inspection gives 09/2029, not 09/2030', () => {
+    expect(
+      suggest('2019-09-10', [plaque(2028, 9)], '2028-09-15'),
+    ).toMatchObject({
+      year: 2029,
+      month: 9,
+      reason: 'CAPPED_AT_TENTH_YEAR',
+      annual_from_age_years: 10,
+    });
+  });
+
+  it.each(['2027-09-15', '2028-09-15', '2029-09-15', '2032-09-15'])(
+    'does not depend on the number of recorded inspections (%s)',
+    (on) => {
+      const latest = plaque(Number(on.slice(0, 4)), 9);
+      const one = suggest('2019-09-10', [latest], on);
+      const five = suggest('2019-09-10', [...fourRecords, latest], on);
+
+      expect(five).toEqual(one);
+      expect(suggest('2019-09-10', [], on)).toMatchObject({
+        year: one?.year,
+        month: one?.month,
+      });
+    },
+  );
+
+  it('is yearly from the tenth year on', () => {
+    expect(
+      suggest('2019-09-10', [plaque(2029, 9)], '2029-09-15'),
+    ).toMatchObject({ year: 2030, month: 9, interval_years: 1 });
+  });
+
+  it('keeps 3-2-1 on 18.05.2027 and uses two years on 19.05.2027', () => {
+    const records = [plaque(2027, 5)];
+
+    expect(suggest('2021-05-10', records, '2027-05-18')).toMatchObject({
+      year: 2028,
+      interval_years: 1,
+    });
+    expect(suggest('2021-05-10', records, '2027-05-19')).toMatchObject({
+      year: 2029,
+      interval_years: 2,
+    });
+  });
+
+  it('leaves annual vehicles yearly', () => {
+    expect(
+      computePickerlNextSuggestion(
+        utc('2024-09-10'),
+        [plaque(2027, 9)],
+        utc('2027-09-15'),
+        null,
+        true,
+      ),
+    ).toMatchObject({ year: 2028, month: 9, interval_years: 1 });
+  });
+});
