@@ -155,5 +155,17 @@ export function useWaitingSave<TSnapshot>(
     [clearPendingSave, enabled, send, stateRef],
   )
 
-  return { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave }
+  /**
+   * Part of the input is not saveable while the rest still saves: warn on leave like `markInvalid`, but keep the
+   * waiting save. Every `triggerAutoSave` resets it, so call it again after each change.
+   */
+  const setUnsaveableInput = useCallback(
+    (unsaveable: boolean) => {
+      stateRef.current.invalid = unsaveable
+      stateRef.current.returnPath = currentPath()
+    },
+    [stateRef],
+  )
+
+  return { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave, setUnsaveableInput }
 }
