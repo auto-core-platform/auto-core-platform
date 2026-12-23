@@ -91,6 +91,41 @@ function ErrorNote({ message }: { message: string }) {
   )
 }
 
+type ConfirmFooterProps = {
+  preview: TyreSwapReminderPreview | undefined
+  sending: boolean
+  onCancel: () => void
+  onConfirm: (tyreSetIds: string[]) => void
+}
+
+/** Cancel and "Senden (n)" before anything was sent; says why when the preview has nobody to mail. */
+function ConfirmFooter({ preview, sending, onCancel, onConfirm }: ConfirmFooterProps) {
+  const { t } = useTranslation('inventory')
+  const sendableIds = preview?.sendableIds ?? []
+  const mailCount = preview?.mailCount ?? 0
+  const nobodyReason = preview && mailCount === 0 ? t('tyreStorage.list.due.reminder.nobody') : null
+  return (
+    <DialogFooter className="gap-2">
+      <Button variant="outline" className="min-h-11" onClick={onCancel}>
+        {t('tyreStorage.list.due.reminder.cancel')}
+      </Button>
+      <div className="flex flex-col gap-1">
+        <Button
+          className="min-h-11"
+          disabled={sendableIds.length === 0 || sending}
+          aria-describedby={disabledReasonDescribedBy(NOBODY_REASON_ID, nobodyReason)}
+          onClick={() => onConfirm(sendableIds)}
+        >
+          {sending
+            ? t('tyreStorage.list.due.reminder.sending')
+            : t('tyreStorage.list.due.reminder.confirm', { count: mailCount })}
+        </Button>
+        <DisabledReason id={NOBODY_REASON_ID} reason={nobodyReason} className="text-center sm:text-right" />
+      </div>
+    </DialogFooter>
+  )
+}
+
 type Props = {
   /** The selection the reminder is for, frozen when the dialog opens. */
   tyreSetIds: string[]
@@ -110,11 +145,6 @@ export function TyreSwapReminderDialog({ tyreSetIds, onClose, rows, onSent }: Pr
     loadPreview(tyreSetIds)
     return () => resetPreview()
   }, [tyreSetIds, loadPreview, resetPreview])
-
-  const sendableIds = preview.data?.sendableIds ?? []
-  const mailCount = preview.data?.mailCount ?? 0
-  const nobodyReason =
-    preview.data && !send.data && mailCount === 0 ? t('tyreStorage.list.due.reminder.nobody') : null
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -139,32 +169,20 @@ export function TyreSwapReminderDialog({ tyreSetIds, onClose, rows, onSent }: Pr
         {send.data ? <ResultBody rows={rows} result={send.data} /> : null}
         {preview.data && !send.data ? <PreviewBody rows={rows} preview={preview.data} /> : null}
 
-        <DialogFooter className="gap-2">
-          {send.data ? (
+        {send.data ? (
+          <DialogFooter className="gap-2">
             <Button className="min-h-11" onClick={onClose}>
               {t('tyreStorage.list.due.reminder.close')}
             </Button>
-          ) : (
-            <>
-              <Button variant="outline" className="min-h-11" onClick={onClose}>
-                {t('tyreStorage.list.due.reminder.cancel')}
-              </Button>
-              <div className="flex flex-col gap-1">
-                <Button
-                  className="min-h-11"
-                  disabled={sendableIds.length === 0 || send.isPending}
-                  aria-describedby={disabledReasonDescribedBy(NOBODY_REASON_ID, nobodyReason)}
-                  onClick={() => send.mutate(sendableIds, { onSuccess: onSent })}
-                >
-                  {send.isPending
-                    ? t('tyreStorage.list.due.reminder.sending')
-                    : t('tyreStorage.list.due.reminder.confirm', { count: mailCount })}
-                </Button>
-                <DisabledReason id={NOBODY_REASON_ID} reason={nobodyReason} className="text-center sm:text-right" />
-              </div>
-            </>
-          )}
-        </DialogFooter>
+          </DialogFooter>
+        ) : (
+          <ConfirmFooter
+            preview={preview.data}
+            sending={send.isPending}
+            onCancel={onClose}
+            onConfirm={(ids) => send.mutate(ids, { onSuccess: onSent })}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )
