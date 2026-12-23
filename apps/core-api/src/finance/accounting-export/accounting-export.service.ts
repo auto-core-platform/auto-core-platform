@@ -9,6 +9,10 @@ import { randomUUID } from 'node:crypto';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
+import {
+  loadAccountingExportChanges,
+  withOverlapChanges,
+} from './accounting-export-changes.js';
 import { computeSignedTotals } from './accounting-export-candidates.js';
 import { buildValidatedExportContext } from './accounting-export-context.js';
 import { hashAccountingExportRequest } from './accounting-export-hash.js';
@@ -97,7 +101,7 @@ export class AccountingExportService {
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,
-      overlaps: context.overlaps,
+      overlaps: await this.describeOverlaps(context.overlaps),
       canGenerate:
         blockers.length === 0 &&
         bookingRows.length > 0 &&
@@ -189,12 +193,37 @@ export class AccountingExportService {
     return listAccountingExports(this.prisma, tenantId, currentUser.id, query);
   }
 
+  private async describeOverlaps<T extends { id: string }>(
+    overlaps: readonly T[],
+  ) {
+    const { tenantId, userId } = await this.currentActor();
+    return withOverlapChanges(this.prisma, tenantId, userId, overlaps);
+  }
+
+  private async currentActor() {
+    const tenantId = await this.tenantContext.getTenantId();
+    const currentUser = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    return { tenantId, userId: currentUser.id };
+  }
+
   async findOne(id: string): Promise<AccountingExportDetailDto> {
     const exportRun = await this.loadAuthorizedExport(id);
+    const { tenantId, userId } = await this.currentActor();
+    const changes = await loadAccountingExportChanges(
+      this.prisma,
+      tenantId,
+      userId,
+      [exportRun],
+    );
     const siteIds = readExportSiteIds(exportRun.site_ids);
 
     return {
       ...serializeExportSummary(exportRun),
+      changesSinceRun: changes.get(exportRun.id) ?? null,
       profileSnapshot: exportRun.profile_snapshot as Record<string, unknown>,
       documentManifest: exportRun.document_manifest as Record<string, unknown>,
       leftOutDocuments: readLeftOut(exportRun.left_out).documents,

@@ -14944,6 +14944,19 @@ export interface components {
             documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
             documentNumber?: string | null;
         };
+        AccountingExportDocumentRefDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+            number: string | null;
+            /** @example 2026-01-15 */
+            date: string;
+        };
+        AccountingExportChangesDto: {
+            added: components["schemas"]["AccountingExportDocumentRefDto"][];
+            changed: components["schemas"]["AccountingExportDocumentRefDto"][];
+            cancelled: components["schemas"]["AccountingExportDocumentRefDto"][];
+        };
         AccountingExportOverlapSummaryDto: {
             id: string;
             dateFrom: string;
@@ -14951,6 +14964,8 @@ export interface components {
             createdAt: string;
             fileSha256: string;
             documentCount: number;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun?: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportPreviewResponseDto: {
             legalEntityId: string;
@@ -15017,6 +15032,8 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
         };
         AccountingExportDetailDto: {
             id: string;
@@ -15033,6 +15050,8 @@ export interface components {
             leftOutGross: string;
             createdAt: string;
             createdByUserId: string | null;
+            /** @description Differences since this run; null without access to all its sites. */
+            changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
@@ -15117,6 +15136,10 @@ export interface components {
              * @example /sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d
              */
             href: string;
+            /** @description Time of the latest export run that wrote this document; null if none did. */
+            exportedAt: string | null;
+            /** @description The document content differs from what that run wrote. */
+            changedSinceExport: boolean;
         };
         AccountingExportReadinessMetaDto: {
             total: number;
@@ -31504,6 +31527,7 @@ export interface operations {
                 dateFrom: string;
                 dateTo: string;
                 documentKind?: "INVOICE" | "CREDIT_NOTE" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE";
+                exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;

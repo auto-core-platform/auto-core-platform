@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
+  AccountingExportStatusFilter,
 } from '@/api/useAccountingExportReadiness'
 import { useLegalEntities } from '@/api/site-admin'
-import { DOCUMENT_KINDS, FILTERABLE_REASON_CODES } from './accounting-export-readiness-parts'
+import { DOCUMENT_KINDS, EXPORT_STATUS_FILTERS, FILTERABLE_REASON_CODES } from './accounting-export-readiness-parts'
 
 const formatIsoDate = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -30,9 +31,9 @@ const oneOf = <T extends string>(options: readonly T[], value: string | null) =>
   options.find((option) => option === value)
 
 /** Filter keys in the URL, so back, reload and shared links show the same list. */
-type FilterKey = 'legalEntityId' | 'dateFrom' | 'dateTo' | 'reason' | 'documentKind'
+type FilterKey = 'legalEntityId' | 'dateFrom' | 'dateTo' | 'reason' | 'documentKind' | 'exportStatus'
 
-/** Entity, period, reason and document kind of the readiness page, kept in the URL. */
+/** Entity, period, reason, document kind and export status of the readiness page, kept in the URL. */
 export function useReadinessUrlFilters() {
   const legalEntitiesQuery = useLegalEntities()
   const legalEntities = legalEntitiesQuery.data ?? []
@@ -73,7 +74,9 @@ export function useReadinessUrlFilters() {
   const setReason = (next: AccountingExportBlockerCode | '') => setFilterParams({ reason: next })
   const documentKind: AccountingExportDocumentKind | '' = oneOf(DOCUMENT_KINDS, searchParams.get('documentKind')) ?? ''
   const setDocumentKind = (next: AccountingExportDocumentKind | '') => setFilterParams({ documentKind: next })
-  const clearReasonAndKind = () => setFilterParams({ reason: '', documentKind: '' })
+  const exportStatus: AccountingExportStatusFilter | '' = oneOf(EXPORT_STATUS_FILTERS, searchParams.get('exportStatus')) ?? ''
+  const setExportStatus = (next: AccountingExportStatusFilter | '') => setFilterParams({ exportStatus: next })
+  const clearListFilters = () => setFilterParams({ reason: '', documentKind: '', exportStatus: '' })
 
   return {
     legalEntitiesQuery,
@@ -84,8 +87,10 @@ export function useReadinessUrlFilters() {
     setPeriod,
     reason,
     setReason,
-    clearReasonAndKind,
+    clearListFilters,
     documentKind,
     setDocumentKind,
+    exportStatus,
+    setExportStatus,
   }
 }

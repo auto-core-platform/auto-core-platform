@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -8,6 +9,12 @@ import { formatCurrency, formatDateShort } from '@/lib/format'
 import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
+
+function exportedText(row: AccountingExportReadinessDocument, t: TFunction<'finance'>): string {
+  return row.exportedAt
+    ? t('accountingExportReadiness.exportStatus.exportedAt', { date: formatDateShort(row.exportedAt) })
+    : t('accountingExportReadiness.exportStatus.NOT_EXPORTED')
+}
 
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
 export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
@@ -69,6 +76,21 @@ export function useReadinessColumns(legalEntityId: string): ColumnDef<Accounting
         meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.status')} />,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        id: 'exported',
+        meta: { mobile: 'additional' },
+        enableSorting: false,
+        accessorFn: (row) => exportedText(row, t),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('accountingExportReadiness.exportStatus.column')} />,
+        cell: ({ row }) => (
+          <div>
+            <div>{exportedText(row.original, t)}</div>
+            {row.original.changedSinceExport ? (
+              <div className="text-xs font-medium text-warning">{t('accountingExportReadiness.exportStatus.changed')}</div>
+            ) : null}
+          </div>
+        ),
       },
       {
         accessorKey: 'date',

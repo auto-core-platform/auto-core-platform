@@ -1382,4 +1382,115 @@ describe('Accounting export (e2e)', () => {
       ['"H"', '238,00'],
     ]);
   });
+
+  it('AUT-2888: names documents changed since a run and marks each exported document', async () => {
+    await openFinancePeriod();
+    const kept = await finalizeSalesInvoice(1, 10, '2029-03-05');
+    const cancelled = await finalizeSalesInvoice(1, 20, '2029-03-06');
+    const edited = await finalizeSalesInvoice(1, 30, '2029-03-07');
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2029-03-31');
+
+    const period = {
+      legalEntityId: deEntityId,
+      dateFrom: '2029-03-01',
+      dateTo: '2029-03-31',
+    };
+    const preview = await previewExport(period).expect(200);
+    const run = await generateExport({
+      ...period,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `changes-${randomUUID()}`,
+    }).expect(201);
+
+    const get = (path: string, token = authTokenA) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
+    const detailPath = `/api/finance/accounting-exports/${run.body.id}`;
+    const unchanged = await get(detailPath).expect(200);
+    expect(unchanged.body.changesSinceRun).toEqual({
+      added: [],
+      changed: [],
+      cancelled: [],
+    });
+
+    await tenantPrisma.invoice.updateMany({
+      where: { id: cancelled.id },
+      data: { status: 'CANCELLED' },
+    });
+    const stored = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: edited.id },
+    });
+    await tenantPrisma.invoice.updateMany({
+      where: { id: edited.id },
+      data: {
+        snapshot: {
+          ...(stored.snapshot as Record<string, unknown>),
+          footer_note: 'corrected',
+        },
+      },
+    });
+    await openFinancePeriod();
+    const added = await finalizeSalesInvoice(1, 40, '2029-03-08');
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2029-03-31');
+
+    const expected = {
+      added: [expect.objectContaining({ id: added.id })],
+      changed: [expect.objectContaining({ id: edited.id })],
+      cancelled: [expect.objectContaining({ id: cancelled.id })],
+    };
+    const detail = await get(detailPath).expect(200);
+    expect(detail.body.changesSinceRun).toEqual(expected);
+
+    const list = await get('/api/finance/accounting-exports')
+      .query({ legalEntityId: deEntityId })
+      .expect(200);
+    expect(
+      list.body.data.find((row: { id: string }) => row.id === run.body.id)
+        .changesSinceRun,
+    ).toEqual(expected);
+
+    const second = await previewExport(period).expect(200);
+    expect(second.body.overlaps).toEqual([
+      expect.objectContaining({
+        id: run.body.id,
+        changesSinceRun: expected,
+      }),
+    ]);
+
+    const readiness = (query: Record<string, string> = {}) =>
+      get('/api/finance/accounting-export-readiness')
+        .query({ ...period, ...query })
+        .expect(200);
+    const rows: Array<{
+      id: string;
+      exportedAt: string | null;
+      changedSinceExport: boolean;
+    }> = (await readiness()).body.data;
+    const state = new Map(
+      rows.map((row) => [
+        row.id,
+        [row.exportedAt, row.changedSinceExport] as const,
+      ]),
+    );
+    expect(state.get(kept.id)).toEqual([run.body.createdAt, false]);
+    expect(state.get(edited.id)).toEqual([run.body.createdAt, true]);
+    expect(state.get(added.id)).toEqual([null, false]);
+
+    const open = await readiness({ exportStatus: 'NOT_EXPORTED' });
+    expect(open.body.data.map((row: { id: string }) => row.id)).toEqual([
+      added.id,
+    ]);
+    const done = await readiness({ exportStatus: 'EXPORTED' });
+    expect(done.body.meta.total).toBe(3);
+
+    // Another tenant can neither read the run nor learn which documents changed.
+    await get(detailPath, authTokenB).expect(404);
+    const foreignList = await get(
+      '/api/finance/accounting-exports',
+      authTokenB,
+    ).expect(200);
+    expect(foreignList.body.data).toEqual([]);
+  });
 });

@@ -9181,6 +9181,18 @@
             }
           },
           {
+            "name": "exportStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EXPORTED",
+                "NOT_EXPORTED"
+              ]
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": true,
             "in": "query",
@@ -47886,6 +47898,65 @@
           "message"
         ]
       },
+      "AccountingExportDocumentRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE",
+              "STOCK_ADJUSTMENT",
+              "PURCHASE_INVOICE"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date"
+        ]
+      },
+      "AccountingExportChangesDto": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          },
+          "cancelled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportDocumentRefDto"
+            }
+          }
+        },
+        "required": [
+          "added",
+          "changed",
+          "cancelled"
+        ]
+      },
       "AccountingExportOverlapSummaryDto": {
         "type": "object",
         "properties": {
@@ -47906,6 +47977,16 @@
           },
           "documentCount": {
             "type": "number"
+          },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -48125,6 +48206,16 @@
           "createdByUserId": {
             "type": "string",
             "nullable": true
+          },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
           }
         },
         "required": [
@@ -48140,7 +48231,8 @@
           "leftOutCount",
           "leftOutGross",
           "createdAt",
-          "createdByUserId"
+          "createdByUserId",
+          "changesSinceRun"
         ]
       },
       "AccountingExportDetailDto": {
@@ -48187,6 +48279,16 @@
             "type": "string",
             "nullable": true
           },
+          "changesSinceRun": {
+            "nullable": true,
+            "description": "Differences since this run; null without access to all its sites.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountingExportChangesDto"
+              }
+            ]
+          },
           "profileSnapshot": {
             "type": "object"
           },
@@ -48220,6 +48322,7 @@
           "leftOutGross",
           "createdAt",
           "createdByUserId",
+          "changesSinceRun",
           "profileSnapshot",
           "documentManifest",
           "leftOutDocuments",
@@ -48499,6 +48602,15 @@
             "type": "string",
             "description": "In-app path of the document, where its blockers can be reviewed and fixed.",
             "example": "/sales/invoices/0b6f0c4e-2f1a-4d8e-9a57-6c1f2a3b4c5d"
+          },
+          "exportedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Time of the latest export run that wrote this document; null if none did."
+          },
+          "changedSinceExport": {
+            "type": "boolean",
+            "description": "The document content differs from what that run wrote."
           }
         },
         "required": [
@@ -48511,7 +48623,9 @@
           "grossTotal",
           "status",
           "blockers",
-          "href"
+          "href",
+          "exportedAt",
+          "changedSinceExport"
         ]
       },
       "AccountingExportReadinessMetaDto": {

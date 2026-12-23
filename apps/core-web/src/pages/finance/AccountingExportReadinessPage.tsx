@@ -76,6 +76,7 @@ export default function AccountingExportReadinessPage() {
             fiscalYearStartMonth={state.fiscalYearStartMonth}
             reason={state.reason}
             documentKind={state.documentKind}
+            exportStatus={state.exportStatus}
             periodReversed={state.periodReversed}
             onEntityChange={(id) => {
               state.setSelectedEntityId(id)
@@ -91,6 +92,10 @@ export default function AccountingExportReadinessPage() {
             }}
             onDocumentKindChange={(next) => {
               state.setDocumentKind(next)
+              resetToFirstPage()
+            }}
+            onExportStatusChange={(next) => {
+              state.setExportStatus(next)
               resetToFirstPage()
             }}
           />

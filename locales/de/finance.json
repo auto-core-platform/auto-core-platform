@@ -223,7 +223,16 @@
     "lockExportRuleHint": "Ein Export ist nur möglich, wenn das Bis-Datum am oder vor dem Sperrdatum liegt. Das Sperrdatum legen Sie in den Finanz-Einstellungen fest.",
     "lockSettingsLink": "Sperrdatum einstellen",
     "pageHintLabel": "Hinweis zur Seite",
-    "lockDateOnly": "Sperrdatum: {{date}}"
+    "lockDateOnly": "Sperrdatum: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Exportstatus",
+      "all": "Alle",
+      "NOT_EXPORTED": "Noch nicht exportiert",
+      "EXPORTED": "Exportiert",
+      "exportedAt": "Exportiert am {{date}}",
+      "changed": "Seitdem geändert"
+    }
   },
   "creditNotes": {
     "list": {

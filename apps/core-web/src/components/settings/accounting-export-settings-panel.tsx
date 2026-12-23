@@ -17,6 +17,7 @@ import { AssumedTaxRateNotice } from './accounting-export-assumed-tax-rate-notic
 import { AutoPreview } from './auto-preview'
 import { RzlDraftFormatNotice } from './rzl-draft-format-notice'
 import { LeftOutNotice, LeftOutRunDetail, generatedToastDescription } from './accounting-export-left-out'
+import { ChangesDetail, OverlapDialogChanges, changesColumn } from './accounting-export-changes'
 import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
 import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
@@ -541,6 +542,7 @@ export function AccountingExportSettingsPanel({
         header: t('accountingExport.history.columns.leftOut'),
         cell: ({ row }) => formatNumber(row.original.leftOutCount),
       },
+      changesColumn(t),
       {
         accessorKey: 'createdAt',
         enableSorting: false,
@@ -940,6 +942,7 @@ export function AccountingExportSettingsPanel({
                   {formatDateTime(detailQuery.data.createdAt)}
                 </p>
               </div>
+              <ChangesDetail changes={detailQuery.data.changesSinceRun} />
               <LeftOutRunDetail
                 count={detailQuery.data.leftOutCount}
                 gross={detailQuery.data.leftOutGross}
@@ -979,6 +982,7 @@ export function AccountingExportSettingsPanel({
               {t('accountingExport.overlap.dialogDescription', { system: exportSystem })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <OverlapDialogChanges preview={preview} />
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void runGenerate(true)}>

@@ -223,7 +223,16 @@
     "lockExportRuleHint": "An export is only possible when the To date is on or before the lock date. Set the lock date in the finance settings.",
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
-    "lockDateOnly": "Lock date: {{date}}"
+    "lockDateOnly": "Lock date: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    }
   },
   "creditNotes": {
     "list": {

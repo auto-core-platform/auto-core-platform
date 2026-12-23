@@ -6,6 +6,7 @@ import type {
   AccountingExportBlockerCode,
   AccountingExportDocumentKind,
   AccountingExportReadinessResponse,
+  AccountingExportStatusFilter,
 } from '@/api/useAccountingExportReadiness'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -45,6 +46,8 @@ export const FILTERABLE_REASON_CODES = (
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
 export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT', 'PURCHASE_INVOICE']
+
+export const EXPORT_STATUS_FILTERS: AccountingExportStatusFilter[] = ['NOT_EXPORTED', 'EXPORTED']
 
 type Period = { dateFrom: string; dateTo: string }
 
@@ -96,11 +99,13 @@ export function ReadinessFilters({
   fiscalYearStartMonth,
   reason,
   documentKind,
+  exportStatus,
   periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
   onDocumentKindChange,
+  onExportStatusChange,
 }: {
   legalEntities: Array<{ id: string; name: string }>
   legalEntityId: string
@@ -108,18 +113,20 @@ export function ReadinessFilters({
   fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  exportStatus: AccountingExportStatusFilter | ''
   periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
   onDocumentKindChange: (kind: AccountingExportDocumentKind | '') => void
+  onExportStatusChange: (status: AccountingExportStatusFilter | '') => void
 }) {
   const { t } = useTranslation('finance')
 
   return (
     <>
       <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-6">
         <div className="space-y-1.5">
           <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
@@ -170,6 +177,15 @@ export function ReadinessFilters({
           options={DOCUMENT_KINDS}
           optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
           onChange={onDocumentKindChange}
+        />
+        <AllOptionSelect
+          id="readiness-export-status"
+          label={t('accountingExportReadiness.exportStatus.label')}
+          allLabel={t('accountingExportReadiness.exportStatus.all')}
+          value={exportStatus}
+          options={EXPORT_STATUS_FILTERS}
+          optionLabel={(status) => t(`accountingExportReadiness.exportStatus.${status}`)}
+          onChange={onExportStatusChange}
         />
       </div>
     </>

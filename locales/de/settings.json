@@ -2383,7 +2383,8 @@
         "created": "Erstellt",
         "generatedBy": "Erstellt von",
         "checksum": "Prüfsumme",
-        "leftOut": "Ausgelassen"
+        "leftOut": "Ausgelassen",
+        "changes": "Seit dem Lauf"
       }
     },
     "detail": {
@@ -2444,6 +2445,16 @@
         "CREDIT_NOTE": "Gutschrift",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung"
+      }
+    },
+    "changes": {
+      "none": "Unverändert",
+      "summary": "Seitdem geändert: {{cancelled}} storniert, {{changed}} geändert, {{added}} neu",
+      "run": "Lauf vom {{createdAt}}",
+      "groups": {
+        "cancelled": "Storniert",
+        "changed": "Geändert",
+        "added": "Neu"
       }
     }
   },

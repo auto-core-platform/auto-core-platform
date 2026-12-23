@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { loadAccountingExportChanges } from './accounting-export-changes.js';
 import {
   ACCOUNTING_EXPORT_SUMMARY_SELECT,
   readExportSiteIds,
@@ -105,8 +106,18 @@ export async function listAccountingExports(
   const total = authorized.length;
   const pageRows = authorized.slice((page - 1) * limit, page * limit);
 
+  const changes = await loadAccountingExportChanges(
+    prisma,
+    tenantId,
+    userId,
+    pageRows,
+  );
+
   return {
-    data: pageRows.map((row) => serializeExportSummary(row)),
+    data: pageRows.map((row) => ({
+      ...serializeExportSummary(row),
+      changesSinceRun: changes.get(row.id) ?? null,
+    })),
     meta: {
       total,
       page,
