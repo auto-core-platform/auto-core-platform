@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -201,4 +202,30 @@ export class ImportDashboardWidgetsResponseDto {
 
   @ApiProperty()
   skipped!: number;
+}
+
+/** The fixed dashboard cards a user may hide (AUT-2851). */
+export const DASHBOARD_FIXED_CARDS = [
+  'pickerl',
+  'gewaehrleistung',
+  'agedStock',
+  'bookingRequests',
+  'leaveRequests',
+  'tyrePrepare',
+  'workshopKpi',
+] as const;
+
+export class SetDashboardCardHiddenDto {
+  @ApiProperty({ enum: DASHBOARD_FIXED_CARDS })
+  @IsIn(DASHBOARD_FIXED_CARDS)
+  card!: (typeof DASHBOARD_FIXED_CARDS)[number];
+
+  @ApiProperty()
+  @IsBoolean()
+  hidden!: boolean;
+}
+
+export class DashboardHiddenCardsResponseDto {
+  @ApiProperty({ type: [String], enum: DASHBOARD_FIXED_CARDS })
+  hidden!: string[];
 }

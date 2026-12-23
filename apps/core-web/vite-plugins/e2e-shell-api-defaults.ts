@@ -9,6 +9,7 @@ import type { Plugin } from 'vite'
  * A `page.route` mock in a spec still wins, because the browser answers it before the request reaches this server.
  */
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
+  '/api/dashboard-widgets/hidden-cards': { hidden: [] },
   '/api/hr/leave/pending': [],
 }
 

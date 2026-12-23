@@ -140,13 +140,13 @@ test('WHEN the card endpoints never answer THEN the dashboard cards show the err
   const stockCard = page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Standzeit/ }) })
   const pickerlCard = page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: 'Pickerl fällig in 30 Tagen' }) })
   await expect(stockCard.getByTestId('dashboard-card-error')).toBeVisible({ timeout: 30_000 })
-  await expect(pickerlCard.getByTestId('dashboard-card-error')).toBeVisible()
+  await expect(pickerlCard.getByTestId('dashboard-card-error')).toHaveCount(3)
   await expect(stockCard.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
   await attachInView(page, testInfo, 'aut2238-dashboard-cards-timeout-de-1280', stockCard)
 
   hang.on = false
   await stockCard.getByRole('button', { name: 'Erneut versuchen' }).click()
-  await pickerlCard.getByRole('button', { name: 'Erneut versuchen' }).click()
+  await pickerlCard.getByRole('button', { name: 'Erneut versuchen' }).first().click()
   await expect(stockCard.getByText('7', { exact: true })).toBeVisible()
   await expect(pickerlCard.getByText('5', { exact: true })).toBeVisible()
   await expect(stockCard.getByTestId('dashboard-card-error')).toHaveCount(0)

@@ -1,34 +1,44 @@
 import { useTranslation } from 'react-i18next'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
-import { DashboardLinkCard } from '@/components/dashboard/DashboardLinkCard'
-import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useGewaehrleistungDueList, type GewaehrleistungDueWindow } from '@/api/vehicle-stock'
+import { useGewaehrleistungDueList } from '@/api/vehicle-stock'
+import {
+  DashboardDueWindowsCard,
+  DashboardDueWindowTile,
+  DUE_CARD_WINDOWS,
+} from '@/components/dashboard/DashboardDueWindowsCard'
 
-export type GewaehrleistungDueCardWindow = Exclude<GewaehrleistungDueWindow, 'expired'>
-
-function GewaehrleistungDueDashboardWidgetContent({ window }: { window: GewaehrleistungDueCardWindow }) {
+function GewaehrleistungDueTile({ window }: { window: (typeof DUE_CARD_WINDOWS)[number] }) {
   const { t } = useTranslation('vehicles')
   const { data, isLoading, isError, refetch } = useGewaehrleistungDueList(window, 'ACTIVE', { cardTimeout: true })
 
   return (
-    <DashboardLinkCard
+    <DashboardDueWindowTile
       to={`/vehicles/gewaehrleistung-due?days=${window}`}
-      title={t('dashboardWidgets.gewaehrleistungDueTitle', { count: window })}
-    >
-      {isError ? (
-        <DashboardCardError onRetry={() => void refetch()} />
-      ) : (
-        <div className="text-3xl font-bold">{isLoading ? <Skeleton className="h-9 w-12" /> : data?.meta?.total ?? data?.data.length ?? 0}</div>
-      )}
-    </DashboardLinkCard>
+      name={t('dashboardWidgets.gewaehrleistungDueTitle', { count: window })}
+      days={window}
+      count={data?.meta?.total ?? data?.data.length ?? 0}
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
+    />
   )
 }
 
-export function GewaehrleistungDueDashboardWidget({ window }: { window: GewaehrleistungDueCardWindow }) {
+function GewaehrleistungDueDashboardWidgetContent() {
+  const { t } = useTranslation('vehicles')
+  return (
+    <DashboardDueWindowsCard title={t('dashboardWidgets.gewaehrleistungDueCardTitle')}>
+      {DUE_CARD_WINDOWS.map((window) => (
+        <GewaehrleistungDueTile key={window} window={window} />
+      ))}
+    </DashboardDueWindowsCard>
+  )
+}
+
+export function GewaehrleistungDueDashboardWidget() {
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['vehicles'])
   if (bundleStatus !== 'ready') {
     return null
   }
-  return <GewaehrleistungDueDashboardWidgetContent window={window} />
+  return <GewaehrleistungDueDashboardWidgetContent />
 }

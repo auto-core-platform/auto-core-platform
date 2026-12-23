@@ -12,7 +12,7 @@ import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } 
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
-import { createDashboardAddWidgetAction } from './dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardToggleCardsAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -373,6 +373,7 @@ describe('entity action registry helpers', () => {
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
+      createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       createMechanicFindingAdoptAction('Adopt'),

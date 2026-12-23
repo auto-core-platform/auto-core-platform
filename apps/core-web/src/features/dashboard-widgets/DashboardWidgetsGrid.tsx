@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -45,6 +45,8 @@ const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
 type DashboardWidgetsGridProps = {
   sourcesByKey: Record<string, DashboardWidgetTableSource>
+  /** A fixed card that belongs to today's work: shown after the day widgets, first when there are none. */
+  dayCard?: ReactNode
 }
 
 const NO_ROWS: WidgetRowsResult = { rows: [], total: 0 }
@@ -236,7 +238,7 @@ function DashboardWidgetCard({
 
   return (
     <Card className="h-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2 max-sm:p-4 max-sm:pb-1">
         <div className="min-w-0">
           <button
             type="button"
@@ -252,7 +254,7 @@ function DashboardWidgetCard({
           <WidgetRemoveButton removal={removal} widgetId={widget.id} displayName={displayName} className="size-11" />
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-3">
         <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
       </CardContent>
     </Card>
@@ -266,6 +268,13 @@ function useVisibleWidgets(widgets: DashboardWidget[]) {
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
   const hiddenCount = capabilities ? widgets.length - visibleWidgets.length : 0
   return { visibleWidgets, hiddenCount, sessionPending: sessionQuery.isPending }
+}
+
+const DAY_TEMPLATE_KEYS = new Set(['workshopToday', 'workshopReady', 'workshopOverdue'])
+
+function withDayCard(widgets: DashboardWidget[], dayCard: ReactNode, cards: ReactNode[]): ReactNode[] {
+  const slot = widgets.reduce((after, widget, index) => (DAY_TEMPLATE_KEYS.has(widget.templateKey ?? '') ? index + 1 : after), 0)
+  return [...cards.slice(0, slot), dayCard, ...cards.slice(slot)]
 }
 
 function HiddenWidgetsNote({ count }: { count: number }) {
@@ -299,7 +308,7 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
   )
 }
 
-export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
+export function DashboardWidgetsGrid({ sourcesByKey, dayCard }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, addWidget, storageKey, isLoading, isError, reload, defaultsOffered, offerDefaults } = useDashboardWidgets()
@@ -313,34 +322,41 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   if (isLoading || sessionPending) {
     return (
-      <Card>
-        <CardContent className="pt-6">
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('dashboard.loadingWidgets')}
-          </p>
-        </CardContent>
-      </Card>
+      <>
+        {dayCard}
+        <Card>
+          <CardContent className="pt-6">
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('dashboard.loadingWidgets')}
+            </p>
+          </CardContent>
+        </Card>
+      </>
     )
   }
 
   if (isError && widgets.length === 0) {
     return (
-      <Card>
-        <CardContent className="pt-6">
-          <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
-        </CardContent>
-      </Card>
+      <>
+        {dayCard}
+        <Card>
+          <CardContent className="pt-6">
+            <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
+          </CardContent>
+        </Card>
+      </>
     )
   }
 
   // The default widget titles live in the lazy workshop bundle.
-  if (bundleStatus !== 'ready') return null
+  if (bundleStatus !== 'ready') return <>{dayCard}</>
 
   const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
 
   if (visibleWidgets.length === 0) {
     return (
       <>
+        {dayCard}
         <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
         {picker}
       </>
@@ -349,8 +365,8 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   return (
     <>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-      {visibleWidgets.map((widget, index) => {
+    <div className="grid gap-4 max-sm:gap-3 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
+      {withDayCard(visibleWidgets, dayCard, visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
         const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
         if (!source) {
@@ -375,7 +391,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             removal={removal}
           />
         )
-      })}
+      }))}
     </div>
     <HiddenWidgetsNote count={hiddenCount} />
     {picker}

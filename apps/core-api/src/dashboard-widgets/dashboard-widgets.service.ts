@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateDashboardWidgetDto,
   DASHBOARD_WIDGET_LIMIT,
+  DashboardHiddenCardsResponseDto,
   DashboardWidgetDto,
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetItemDto,
@@ -18,6 +19,7 @@ import {
   ImportDashboardWidgetsResponseDto,
   OfferDashboardWidgetDefaultsDto,
   OfferDashboardWidgetDefaultsResponseDto,
+  SetDashboardCardHiddenDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
   type DashboardWidgetDisplayType,
@@ -147,6 +149,40 @@ export class DashboardWidgetsService {
       select: { id: true },
     });
     return { data: rows.map(mapWidget), defaultsOffered: Boolean(offer) };
+  }
+
+  async hiddenCards(): Promise<DashboardHiddenCardsResponseDto> {
+    const { tenantId, userId } = await this.resolveCallerContext();
+    const row = await this.prisma.dashboardHiddenCards.findFirst({
+      where: { tenant_id: tenantId, user_id: userId },
+      select: { card_keys: true },
+    });
+    return { hidden: row?.card_keys ?? [] };
+  }
+
+  /** Hides or shows one card; the lock keeps two quick toggles (or two tabs) from overwriting each other. */
+  async setCardHidden({
+    card,
+    hidden,
+  }: SetDashboardCardHiddenDto): Promise<DashboardHiddenCardsResponseDto> {
+    const { tenantId, userId } = await this.resolveCallerContext();
+    const owner = { tenant_id: tenantId, user_id: userId };
+
+    return this.prisma.$transaction(async (tx) => {
+      await acquireWidgetLock(tx, tenantId, userId);
+      const row = await tx.dashboardHiddenCards.findFirst({
+        where: owner,
+        select: { card_keys: true },
+      });
+      const others = (row?.card_keys ?? []).filter((key) => key !== card);
+      const cardKeys = hidden ? [...others, card] : others;
+      await tx.dashboardHiddenCards.upsert({
+        where: { tenant_id_user_id: owner },
+        create: { ...owner, card_keys: cardKeys },
+        update: { card_keys: cardKeys },
+      });
+      return { hidden: cardKeys };
+    });
   }
 
   /**

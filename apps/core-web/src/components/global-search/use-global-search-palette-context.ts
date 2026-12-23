@@ -8,7 +8,7 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { createAutosignPageActions } from '@/features/actions/autosign-connection-actions'
 import { createAutosignPrivacyPageActions } from '@/features/actions/autosign-privacy-actions'
-import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
+import { createDashboardAddWidgetAction, createDashboardToggleCardsAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createInvoiceListActions } from '@/features/actions/invoice-actions'
@@ -114,7 +114,14 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
   [APP_ROUTE_PATHS.dashboard]: (c) => {
     const action = createDashboardAddWidgetAction(c.translations.workshop)
-    return mapRegistryActionsToPalette([action], c.access, {}, { openSourcePicker: () => openDialog(c, action.id) }, () => '')
+    const cards = createDashboardToggleCardsAction(c.translations.workshop)
+    return mapRegistryActionsToPalette(
+      [action, cards],
+      c.access,
+      {},
+      { openSourcePicker: () => openDialog(c, action.id), openCardsMenu: () => openDialog(c, cards.id) },
+      () => '',
+    )
   },
   '/settings/autosign': (c) => {
     const [create] = createAutosignPageActions(c.settingsT)

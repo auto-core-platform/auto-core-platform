@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
@@ -18,12 +19,14 @@ import {
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CreateDashboardWidgetDto,
+  DashboardHiddenCardsResponseDto,
   DashboardWidgetDto,
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetsDto,
   ImportDashboardWidgetsResponseDto,
   OfferDashboardWidgetDefaultsDto,
   OfferDashboardWidgetDefaultsResponseDto,
+  SetDashboardCardHiddenDto,
   SwapDashboardWidgetsDto,
   UpdateDashboardWidgetDto,
 } from './dto/dashboard-widgets.dto.js';
@@ -39,6 +42,20 @@ export class DashboardWidgetsController {
   @ApiOkResponse({ type: DashboardWidgetsListResponseDto })
   list(): Promise<DashboardWidgetsListResponseDto> {
     return this.widgetsService.list();
+  }
+
+  @Get('hidden-cards')
+  @ApiOkResponse({ type: DashboardHiddenCardsResponseDto })
+  hiddenCards(): Promise<DashboardHiddenCardsResponseDto> {
+    return this.widgetsService.hiddenCards();
+  }
+
+  @Put('hidden-cards')
+  @ApiOkResponse({ type: DashboardHiddenCardsResponseDto })
+  setCardHidden(
+    @Body() dto: SetDashboardCardHiddenDto,
+  ): Promise<DashboardHiddenCardsResponseDto> {
+    return this.widgetsService.setCardHidden(dto);
   }
 
   @Post('import')

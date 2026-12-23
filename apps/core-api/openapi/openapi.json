@@ -32151,6 +32151,56 @@
         ]
       }
     },
+    "/api/dashboard-widgets/hidden-cards": {
+      "get": {
+        "operationId": "DashboardWidgetsController_hiddenCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "put": {
+        "operationId": "DashboardWidgetsController_setCardHidden",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDashboardCardHiddenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardHiddenCardsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/dashboard-widgets/import": {
       "post": {
         "operationId": "DashboardWidgetsController_importWidgets",
@@ -79207,6 +79257,53 @@
         "required": [
           "data",
           "defaultsOffered"
+        ]
+      },
+      "DashboardHiddenCardsResponseDto": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pickerl",
+                "gewaehrleistung",
+                "agedStock",
+                "bookingRequests",
+                "leaveRequests",
+                "tyrePrepare",
+                "workshopKpi"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hidden"
+        ]
+      },
+      "SetDashboardCardHiddenDto": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string",
+            "enum": [
+              "pickerl",
+              "gewaehrleistung",
+              "agedStock",
+              "bookingRequests",
+              "leaveRequests",
+              "tyrePrepare",
+              "workshopKpi"
+            ]
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "card",
+          "hidden"
         ]
       },
       "ImportDashboardWidgetItemDto": {

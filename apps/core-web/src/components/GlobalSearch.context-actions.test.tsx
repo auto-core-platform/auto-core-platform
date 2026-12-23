@@ -869,6 +869,12 @@ describe('GlobalSearch context actions', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
   })
 
+  it('offers showing and hiding the dashboard cards and opens the menu through ?action= (AUT-2851)', () => {
+    renderOnRoute('/dashboard')
+    fireEvent.click(screen.getByRole('option', { name: /Show or hide cards/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.toggleCards', { replace: true })
+  })
+
   it('offers "New invoice" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
     renderOnRoute('/sales/invoices')
     fireEvent.click(screen.getByRole('option', { name: /New invoice/ }))

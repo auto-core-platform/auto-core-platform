@@ -13,11 +13,11 @@ function LocationProbe() {
 
 function renderWidget() {
   return render(
-    <MemoryRouter><PickerlDueDashboardWidget window={30} /></MemoryRouter>,
+    <MemoryRouter><PickerlDueDashboardWidget /></MemoryRouter>,
   )
 }
 
-describe('PickerlDueDashboardWidget', () => {
+describe('PickerlDueDashboardWidget (one card, 30/60/90)', () => {
   // Regression: the count was replaced by a rotating spinner while loading.
   it('WHEN the Pickerl due count is loading THEN a Skeleton is shown instead of a spinner', async () => {
     vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
@@ -26,7 +26,7 @@ describe('PickerlDueDashboardWidget', () => {
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
     const { container, findByText } = renderWidget()
 
-    await findByText(/Pickerl/)
+    await findByText(/Pickerl fällig$|Pickerl due$/)
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
     expect(container.querySelector('.animate-spin')).toBeNull()
   })
@@ -36,9 +36,9 @@ describe('PickerlDueDashboardWidget', () => {
       data: { meta: { total: 7 } },
       isLoading: false,
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
-    const { container, findByText } = renderWidget()
+    const { container, findAllByText } = renderWidget()
 
-    expect(await findByText('7')).toBeInTheDocument()
+    expect(await findAllByText('7')).toHaveLength(3)
     expect(container.querySelector('.animate-pulse')).toBeNull()
   })
 
@@ -50,12 +50,12 @@ describe('PickerlDueDashboardWidget', () => {
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
-        <PickerlDueDashboardWidget window={30} />
+        <PickerlDueDashboardWidget />
         <LocationProbe />
       </MemoryRouter>,
     )
 
-    const link = await screen.findByRole('link', { name: /Pickerl/ })
+    const link = await screen.findByRole('link', { name: /30/ })
     expect(link).toHaveAttribute('href', '/vehicles/pickerl-due?filter_window=30')
     link.focus()
     expect(link).toHaveFocus()
@@ -74,7 +74,8 @@ describe('PickerlDueDashboardWidget', () => {
     } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>)
     renderWidget()
 
-    const retry = await screen.findByRole('button')
+    const [retry, ...others] = await screen.findAllByRole('button')
+    expect(others).toHaveLength(2)
     expect(retry.closest('a')).toBeNull()
     expect(screen.queryByText('0')).toBeNull()
     fireEvent.click(retry)

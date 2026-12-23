@@ -3563,6 +3563,17 @@
       "invoicesOpen": "Open invoices",
       "purchaseBillsOpen": "Open vendor bills",
       "gewaehrleistungDue": "Warranty ending soon"
+    },
+    "cardsButton": "Cards",
+    "toggleCards": "Show or hide cards",
+    "cards": {
+      "bookingRequests": "Online requests",
+      "pickerl": "Pickerl",
+      "gewaehrleistung": "Warranty",
+      "agedStock": "Aged stock",
+      "leaveRequests": "Leave requests",
+      "tyrePrepare": "Tyre preparation",
+      "workshopKpi": "Workshop KPIs"
     }
   },
   "estimateQuote": {

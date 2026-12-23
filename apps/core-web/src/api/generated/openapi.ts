@@ -9996,6 +9996,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets/hidden-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardWidgetsController_hiddenCards"];
+        put: operations["DashboardWidgetsController_setCardHidden"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard-widgets/import": {
         parameters: {
             query?: never;
@@ -24622,6 +24638,14 @@ export interface components {
             data: components["schemas"]["DashboardWidgetDto"][];
             /** @description True once the role templates were offered to this user in this tenant (on any device). */
             defaultsOffered: boolean;
+        };
+        DashboardHiddenCardsResponseDto: {
+            hidden: ("pickerl" | "gewaehrleistung" | "agedStock" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi")[];
+        };
+        SetDashboardCardHiddenDto: {
+            /** @enum {string} */
+            card: "pickerl" | "gewaehrleistung" | "agedStock" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi";
+            hidden: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -44819,6 +44843,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_hiddenCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHiddenCardsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_setCardHidden: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDashboardCardHiddenDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHiddenCardsResponseDto"];
                 };
             };
         };

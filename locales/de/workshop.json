@@ -3563,6 +3563,17 @@
       "invoicesOpen": "Offene Rechnungen",
       "purchaseBillsOpen": "Offene Eingangsrechnungen",
       "gewaehrleistungDue": "Gewährleistung endet bald"
+    },
+    "cardsButton": "Karten",
+    "toggleCards": "Karten ein- und ausblenden",
+    "cards": {
+      "bookingRequests": "Online-Anfragen",
+      "pickerl": "Pickerl",
+      "gewaehrleistung": "Gewährleistung",
+      "agedStock": "Standzeit",
+      "leaveRequests": "Urlaubsanträge",
+      "tyrePrepare": "Reifen vorbereiten",
+      "workshopKpi": "Werkstatt-Kennzahlen"
     }
   },
   "estimateQuote": {

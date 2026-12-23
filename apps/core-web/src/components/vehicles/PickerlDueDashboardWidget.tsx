@@ -1,32 +1,44 @@
 import { useTranslation } from 'react-i18next'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
-import { DashboardLinkCard } from '@/components/dashboard/DashboardLinkCard'
 import { usePickerlDueList } from '@/api/vehicles'
-import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
-import { Skeleton } from '@/components/ui/skeleton'
+import {
+  DashboardDueWindowsCard,
+  DashboardDueWindowTile,
+  DUE_CARD_WINDOWS,
+} from '@/components/dashboard/DashboardDueWindowsCard'
 
-function PickerlDueDashboardWidgetContent({ window }: { window: 30 | 60 | 90 }) {
+function PickerlDueTile({ window }: { window: (typeof DUE_CARD_WINDOWS)[number] }) {
   const { t } = useTranslation('vehicles')
   const { data, isLoading, isError, refetch } = usePickerlDueList({ window, exclude_unknown: 'true', page: 1, pageSize: 1 }, { cardTimeout: true })
 
   return (
-    <DashboardLinkCard
+    <DashboardDueWindowTile
       to={`/vehicles/pickerl-due?filter_window=${window}`}
-      title={t('dashboardWidgets.pickerlDueTitle', { count: window })}
-    >
-      {isError ? (
-        <DashboardCardError onRetry={() => void refetch()} />
-      ) : (
-        <div className="text-3xl font-bold">{isLoading ? <Skeleton className="h-9 w-12" /> : data?.meta?.total ?? 0}</div>
-      )}
-    </DashboardLinkCard>
+      name={t('dashboardWidgets.pickerlDueTitle', { count: window })}
+      days={window}
+      count={data?.meta?.total ?? 0}
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => void refetch()}
+    />
   )
 }
 
-export function PickerlDueDashboardWidget({ window }: { window: 30 | 60 | 90 }) {
+function PickerlDueDashboardWidgetContent() {
+  const { t } = useTranslation('vehicles')
+  return (
+    <DashboardDueWindowsCard title={t('dashboardWidgets.pickerlDueCardTitle')}>
+      {DUE_CARD_WINDOWS.map((window) => (
+        <PickerlDueTile key={window} window={window} />
+      ))}
+    </DashboardDueWindowsCard>
+  )
+}
+
+export function PickerlDueDashboardWidget() {
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['vehicles'])
   if (bundleStatus !== 'ready') {
     return null
   }
-  return <PickerlDueDashboardWidgetContent window={window} />
+  return <PickerlDueDashboardWidgetContent />
 }
