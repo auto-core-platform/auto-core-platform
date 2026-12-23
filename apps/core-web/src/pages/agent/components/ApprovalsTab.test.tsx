@@ -1,4 +1,4 @@
-import {
+import { renderHook,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +17,7 @@ import {
   useRejectAgentProposal,
 } from '@/api/agent-proposals'
 import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { accessForRole } from '@/access/test-access'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
@@ -524,9 +525,10 @@ describe('ApprovalsTab characterization', () => {
     it('publishes "mark as seen" for Cmd+K and runs it for the chosen hint', () => {
       renderTab({ triageItems: [triageItem({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1', subject })] })
 
-      const action = getSelectionPaletteSection()?.items.find((item) => item.id === 'agentSupervision.markSeen')
+      const palette = renderHook(() => useMountedPageActions())
+      const action = palette.result.current.find((item) => item.id === 'agentSupervision.markSeen')
       expect(action?.children).toHaveLength(1)
-      action!.children![0].onSelect()
+      action!.children![0]!.onSelect()
 
       expect(mutateSeen).toHaveBeenCalledWith({ kind: 'CUSTOMER_WAITING', entity_id: 'task-1' }, expect.anything())
     })
