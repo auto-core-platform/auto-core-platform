@@ -76,6 +76,7 @@ export async function checkEntitiesUndoEligibility(
   entityType: string,
   entityIds: string[],
   appliedAt: Date,
+  options: { skipReferences?: boolean } = {},
 ): Promise<Map<string, ImportUndoEligibility>> {
   const ids = [...new Set(entityIds.filter(Boolean))];
   if (ids.length === 0) {
@@ -92,12 +93,10 @@ export async function checkEntitiesUndoEligibility(
   }
 
   const entities = await fetchEntities(client, tenantId, entityType, ids);
-  const blockedBy = await collectReferenceBlocks(
-    client,
-    tenantId,
-    entityType,
-    ids,
-  );
+  // References only forbid removing an entity; restoring prices keeps every document intact.
+  const blockedBy = options.skipReferences
+    ? new Map<string, ImportUndoEligibility>()
+    : await collectReferenceBlocks(client, tenantId, entityType, ids);
   const audits = await findModificationAudits(
     client,
     tenantId,
@@ -495,11 +494,30 @@ function catalogItemRefChecks(
     catalog_item_id: { in: ids },
   });
   return [
-    byCatalogItem(
+    refCheck(
       'inventoryTransaction',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_STOCK_MOVEMENT,
+      ['item_id'],
       (ids) =>
         client.inventoryTransaction.findMany({
+          where: { tenant_id: tenantId, item_id: { in: ids } },
+          select: { id: true, item_id: true },
+        }),
+    ),
+    byCatalogItem(
+      'salesOrderItem',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
+      (ids) =>
+        client.salesOrderItem.findMany({
+          where: catalogItemWhere(ids),
+          select,
+        }),
+    ),
+    byCatalogItem(
+      'workshopTaskLineItem',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_WORK_ORDER,
+      (ids) =>
+        client.workshopTaskLineItem.findMany({
           where: catalogItemWhere(ids),
           select,
         }),

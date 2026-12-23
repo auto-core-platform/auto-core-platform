@@ -25,6 +25,8 @@ const { InvoicesController } = await import('./invoices.controller.js');
 const { InvoicesService } = await import('./invoices.service.js');
 const { InvoicePdfService } = await import('./invoice-pdf.service.js');
 const { InvoicePreviewService } = await import('./invoice-preview.service.js');
+const { OrderCostBearerSummaryService } =
+  await import('./order-cost-bearer-summary.service.js');
 const { TenantContextService } = await import(
   '../common/services/tenant-context.service.js'
 );
@@ -70,6 +72,10 @@ describe('InvoicesController', () => {
         { provide: InvoicesService, useValue: invoicesService },
         { provide: InvoicePdfService, useValue: invoicePdfService },
         { provide: InvoicePreviewService, useValue: { getPreview: jest.fn() } },
+        {
+          provide: OrderCostBearerSummaryService,
+          useValue: { getSummary: jest.fn() },
+        },
         {
           provide: TenantContextService,
           useValue: { setTenantIdForWorker: jest.fn() },

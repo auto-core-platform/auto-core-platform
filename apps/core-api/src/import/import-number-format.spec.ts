@@ -6,6 +6,7 @@ import {
   resolveImportNumberFormat,
 } from './import-number-format.js';
 import type { ImportJobOptions } from './import.types.js';
+import { normalizePartRow } from './part-import.logic.js';
 import { normalizeSupplierPriceListRow } from './supplier-price-list-import.logic.js';
 
 const findMany = jest.fn();
@@ -181,4 +182,62 @@ describe('import number format (AUT-3475)', () => {
       expect(parsed.rows[0].slice(-2)).toEqual(['1,50', '1200']);
     },
   );
+});
+
+describe('import number format for parts (AUT-3481)', () => {
+  const headers = ['external_id', 'sku', 'name', 'unit', 'retail_price'];
+  const mapping = Object.fromEntries(headers.map((h) => [h, h]));
+
+  async function retailPrices(prices: string[], options: ImportJobOptions = {}) {
+    const rows = prices.map((price, i) => [`P${i}`, `S${i}`, 'Teil', 'pcs', price]);
+    const parsed = { headers, rows, delimiter: ';' as const, sha256: '' };
+    await resolveImportNumberFormat({
+      prisma,
+      tenantId: 't1',
+      entityType: ImportEntityType.PART,
+      mapping,
+      headers,
+      rows,
+      options,
+    });
+    return applyImportNumberFormat(parsed, mapping, options).rows.map((row) => {
+      const record = Object.fromEntries(headers.map((h, i) => [h, row[i]]));
+      return normalizePartRow(record, mapping, 'test', {
+        brandByName: new Map(),
+        revenueGroupByCode: new Map(),
+        vendorIdByExternalId: new Map(),
+      }).row?.retail_price;
+    });
+  }
+
+  it('reads "1.200" as 1200 next to a decimal comma', async () => {
+    await expect(retailPrices(['12,50', '1.200'])).resolves.toEqual([
+      12.5, 1200,
+    ]);
+  });
+
+  it('never reads "1.250" or "12.345" as thousands in a dot-decimal file', async () => {
+    await expect(
+      retailPrices(['12.50', '1.250', '12.345']),
+    ).resolves.toEqual([12.5, 1.25, undefined]);
+  });
+
+  it('asks about "1.200" on its own', async () => {
+    const error = await retailPrices(['1.200']).catch((e: unknown) => e);
+    expect((error as UnprocessableEntityException).getResponse()).toEqual(
+      expect.objectContaining({
+        code: 'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
+        column: 'retail_price',
+      }),
+    );
+  });
+
+  it.each([
+    ['thousands', 1200],
+    ['decimal', 1.2],
+  ] as const)('applies the choice "%s"', async (reading, expected) => {
+    await expect(
+      retailPrices(['1.200'], { ambiguous_number_reading: reading }),
+    ).resolves.toEqual([expected]);
+  });
 });
