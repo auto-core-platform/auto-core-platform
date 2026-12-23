@@ -11222,7 +11222,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopHolidayDto"
+                  "$ref": "#/components/schemas/CreateWorkshopHolidayResponseDto"
                 }
               }
             }
@@ -11303,7 +11303,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -11335,7 +11335,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -49156,6 +49156,13 @@
       "CreateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -49462,6 +49469,13 @@
       "UpdateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -49948,6 +49962,18 @@
       "CopyHolidaysFromSiteResponseDto": {
         "type": "object",
         "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          },
           "copied": {
             "type": "number"
           },
@@ -49956,6 +49982,9 @@
           }
         },
         "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves",
           "copied",
           "skipped"
         ]
@@ -50058,6 +50087,51 @@
           "slotMinutes",
           "holidayCountryIso",
           "openingHours"
+        ]
+      },
+      "SaveWorkshopSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "number",
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "holidayCountryIso": {
+            "type": "string",
+            "example": "AT"
+          },
+          "holidaySubdivisionCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          },
+          "leaveRecalc": {
+            "description": "Vacation re-charged because a closed weekday changed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "timezone",
+          "slotMinutes",
+          "holidayCountryIso",
+          "openingHours",
+          "leaveRecalc"
         ]
       },
       "PlannerRangeDto": {
@@ -78047,12 +78121,17 @@
           "scheduledStartAt": {
             "type": "string",
             "nullable": true
+          },
+          "separateAllowed": {
+            "type": "boolean",
+            "description": "True when the requested days are free of the live orders of this plate, so a separate appointment can be booked."
           }
         },
         "required": [
           "id",
           "orderNumber",
-          "scheduledStartAt"
+          "scheduledStartAt",
+          "separateAllowed"
         ]
       },
       "BookingRequestListItemDto": {
