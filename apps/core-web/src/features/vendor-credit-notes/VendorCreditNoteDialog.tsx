@@ -10,9 +10,10 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { PURCHASE_DOCUMENT_ACCEPT, validatePurchaseDocumentFile } from '@/features/purchase-bills/document-file'
+import { validatePurchaseDocumentFile } from '@/features/purchase-bills/document-file'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseCreditAmount } from './credit-amount'
+import { VendorCreditDocumentField } from './VendorCreditDocumentField'
 import { VendorCreditTaxFields } from './VendorCreditTaxFields'
 import { useCreditTaxRate, type CreditTax } from './use-credit-tax-rate'
 
@@ -36,8 +37,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
 
     const { taxCode, taxRate } = useCreditTaxRate(tax)
     const amount = parseCreditAmount(amountText)
-    const fileProblem = file ? validatePurchaseDocumentFile(file) : null
-    const complete = creditNumber.trim() !== '' && creditDate !== '' && amount !== null && file !== null && !fileProblem
+    const complete = creditNumber.trim() !== '' && creditDate !== '' && amount !== null && file !== null && !validatePurchaseDocumentFile(file)
     const reason = complete ? null : t('vendorCredit.form.incomplete')
 
     const handleSubmit = async (event: React.FormEvent) => {
@@ -84,15 +84,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                         <Input id="credit-amount" aria-required inputMode="decimal" className="min-h-11" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
                     </div>
                     <VendorCreditTaxFields value={tax} onChange={setTax} />
-                    <div className="space-y-1.5">
-                        <Label htmlFor="credit-file" className={REQUIRED_LABEL_CLASS}>{t('vendorCredit.form.document')}</Label>
-                        <Input id="credit-file" aria-required type="file" accept={PURCHASE_DOCUMENT_ACCEPT} className="min-h-11" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                        {fileProblem && (
-                            <p role="alert" className="text-sm text-destructive">
-                                {t(fileProblem === 'tooLarge' ? 'purchaseBills.document.toast.tooLarge' : 'purchaseBills.document.toast.invalidType')}
-                            </p>
-                        )}
-                    </div>
+                    <VendorCreditDocumentField file={file} onChange={setFile} />
                     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
