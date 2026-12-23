@@ -11,7 +11,7 @@ import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
-import { costBasis, marginVatGross } from './vehicle-cost.js';
+import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
 import {
   SALE_STATE_CHANGED_MESSAGE,
   assertFinalizableTradeIn,
@@ -78,7 +78,7 @@ export async function findLockedDraftForFinalize(
   return lockedSale;
 }
 
-/** Ledger rows for the vehicle's cost basis, from the day it entered stock. */
+/** The vehicle's ledger rows; `buildFinalizeFigures` picks those of the current stock cycle. */
 export function findFinalizeLedgerEntries(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -90,9 +90,6 @@ export function findFinalizeLedgerEntries(
       tenant_id: tenantId,
       vehicle_id: sale.vehicle_id,
       vehicle: { is: { tenant_id: tenantId, site_id: persistedSiteId } },
-      ...(sale.vehicle.stock_received_at
-        ? { posting_date: { gte: sale.vehicle.stock_received_at } }
-        : {}),
     },
   });
 }
@@ -149,7 +146,7 @@ export function buildFinalizeFigures(
   sale: FinalizeSale,
   entries: LedgerEntries,
 ) {
-  const basis = costBasis(entries);
+  const basis = costBasisOfCurrentCycle(entries);
   const vat = marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
   return {
     basis,

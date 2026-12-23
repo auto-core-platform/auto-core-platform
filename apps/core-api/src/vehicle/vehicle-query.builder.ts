@@ -1,6 +1,7 @@
 import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { normalizePlate } from './vehicle-plate.util.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export interface VehiclePaginationParams {
   page: number;
@@ -171,6 +172,15 @@ export class VehicleQueryBuilder {
   static computeOrderBy(
     sortField?: string,
     sortDirection: 'asc' | 'desc' = VehicleQueryBuilder.DEFAULT_SORT_DIRECTION,
+  ): Prisma.VehicleOrderByWithRelationInput[] {
+    return withIdTieBreak(
+      VehicleQueryBuilder.primaryOrderBy(sortField, sortDirection),
+    );
+  }
+
+  private static primaryOrderBy(
+    sortField: string | undefined,
+    sortDirection: 'asc' | 'desc',
   ): Prisma.VehicleOrderByWithRelationInput {
     switch (sortField) {
       case 'make':

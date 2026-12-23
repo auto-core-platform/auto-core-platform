@@ -209,7 +209,7 @@ function ExportProfileSection({
   onSaveStatusChange: (status: DocumentSaveStatus) => void
 }) {
   if (hidden) return null
-  return <LegalEntityAccountingProfileForm entity={entity} onSaveStatusChange={onSaveStatusChange} />
+  return <LegalEntityAccountingProfileForm key={entity.id} entity={entity} onSaveStatusChange={onSaveStatusChange} />
 }
 
 /** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */

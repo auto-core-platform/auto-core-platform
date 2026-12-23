@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -32,8 +32,11 @@ import { isSentPurchaseOrder } from "@/features/actions/purchasing-vendor-action
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import {
   allRemaining,
+  hasInvalidQuantity,
   hasReceiveQuantity,
-  type ReceiveQuantities,
+  quantityTexts,
+  readReceiveQuantities,
+  type ReceiveTexts,
 } from "./receive-quantities";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
@@ -77,12 +80,15 @@ function receiveBlockedReason(
   state: {
     needsWarehouse: boolean;
     warehouseId: string;
+    invalid: boolean;
     hasQuantity: boolean;
     undecided: boolean;
   },
 ) {
   if (state.needsWarehouse && !state.warehouseId)
     return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
+  if (state.invalid)
+    return t("purchaseOrders.detail.receiveDialog.quantityCheck");
   if (!state.hasQuantity)
     return t("purchaseOrders.detail.receiveDialog.quantityRequired");
   return state.undecided
@@ -193,12 +199,34 @@ async function markPurchaseOrderSent(
   t: TFunction<"finance">,
 ) {
   const pendingSave = lineEditing.flushPendingEdit();
-  if (pendingSave) await pendingSave;
+  if (pendingSave && !(await pendingSave)) return;
   toast.promise(markAsSent.mutateAsync(orderId), {
     loading: t("purchaseOrders.detail.toast.markingSent"),
     success: t("purchaseOrders.detail.toast.markedSent"),
     error: t("purchaseOrders.detail.toast.markSentFailed"),
   });
+}
+
+/** "Mark as sent" counts as pending from the click on, including the wait for a quantity save. */
+function useMarkAsSent(
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
+  t: TFunction<"finance">,
+) {
+  const markAsSent = useMarkPOSent();
+  const [isWaiting, setWaiting] = useState(false);
+  const busyRef = useRef(false);
+  const run = async (orderId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setWaiting(true);
+    try {
+      await markPurchaseOrderSent(orderId, lineEditing, markAsSent, t);
+    } finally {
+      busyRef.current = false;
+      setWaiting(false);
+    }
+  };
+  return { run, isPending: isWaiting || markAsSent.isPending };
 }
 
 function PurchaseOrderCancelledNote({ po }: { po: PurchaseOrder }) {
@@ -221,7 +249,6 @@ export default function PurchaseOrderDetail() {
   }, []);
 
   const { id } = useParams<{ id: string }>();
-  const markAsSent = useMarkPOSent();
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
@@ -234,6 +261,7 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
+  const markAsSent = useMarkAsSent(lineEditing, t);
   const editAccess = usePurchaseOrderActionParams(
     po,
     setIsReceiveDialogOpen,
@@ -251,8 +279,7 @@ export default function PurchaseOrderDetail() {
   });
   if (loadState || !po) return loadState;
 
-  const handleMarkAsSent = () =>
-    markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
+  const handleMarkAsSent = () => void markAsSent.run(po.id);
 
   return (
     <div className="space-y-8">
@@ -357,9 +384,7 @@ function ReceiveGoodsDialog({
   po: PurchaseOrder;
 }) {
   const { t } = useTranslation("finance");
-  const [receiveQuantities, setReceiveQuantities] = useState<ReceiveQuantities>(
-    {},
-  );
+  const [receiveTexts, setReceiveTexts] = useState<ReceiveTexts>({});
   const [decisions, setDecisions] = useState<
     Record<string, OverDeliveryDecision>
   >({});
@@ -372,15 +397,18 @@ function ReceiveGoodsDialog({
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
 
-  const handleQuantityChange = (itemId: string, qty: number) => {
-    setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
+  const handleQuantityChange = (itemId: string, text: string) => {
+    setReceiveTexts((prev) => ({ ...prev, [itemId]: text }));
   };
+
+  const receiveQuantities = readReceiveQuantities(po.items, receiveTexts);
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
   const blockedReason = receiveBlockedReason(t, {
     needsWarehouse,
     warehouseId,
+    invalid: hasInvalidQuantity(receiveQuantities),
     hasQuantity,
     undecided,
   });
@@ -404,8 +432,7 @@ function ReceiveGoodsDialog({
         };
       });
 
-    if (itemsToReceive.length === 0 || undecided) return;
-    if (needsWarehouse && !warehouseId) return;
+    if (blockedReason) return;
 
     receiveGoods.mutate(
       {
@@ -426,7 +453,7 @@ function ReceiveGoodsDialog({
             },
           });
           onOpenChange(false);
-          setReceiveQuantities({});
+          setReceiveTexts({});
           receiveDocument.reset();
           setDecisions({});
         },
@@ -462,7 +489,7 @@ function ReceiveGoodsDialog({
         <div className="flex justify-end pt-4">
           <ReceiveQuantityButton
             variant="secondary"
-            onClick={() => setReceiveQuantities(allRemaining(po.items))}
+            onClick={() => setReceiveTexts(quantityTexts(allRemaining(po.items)))}
           >
             {t("purchaseOrders.detail.receiveDialog.receiveAll")}
           </ReceiveQuantityButton>
@@ -471,6 +498,7 @@ function ReceiveGoodsDialog({
         <div className="py-4">
           <ReceiveLines
             items={po.items}
+            texts={receiveTexts}
             quantities={receiveQuantities}
             decisions={decisions}
             warehouseName={targetWarehouse?.name ?? null}
@@ -504,12 +532,7 @@ function ReceiveGoodsDialog({
               pending={receiveGoods.isPending}
               label={t("actions.confirmReceipt")}
               onClick={guardDateSave(handleSubmit)}
-              disabled={
-                locations.isLoading ||
-                (needsWarehouse && !warehouseId) ||
-                !hasQuantity ||
-                undecided
-              }
+              disabled={locations.isLoading || blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",
                 blockedReason,

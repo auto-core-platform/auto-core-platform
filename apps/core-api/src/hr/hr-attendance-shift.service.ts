@@ -145,7 +145,7 @@ export class HrAttendanceShiftService {
           if (violation) {
             throw sequenceInvalid(
               violation,
-              await loadAttendanceTimezone(tx, tenantId),
+              await loadAttendanceTimezone(tx, tenantId, dto.employeeId),
             );
           }
           const ids: string[] = [];

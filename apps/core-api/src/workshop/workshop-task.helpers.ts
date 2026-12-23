@@ -32,6 +32,7 @@ import {
   assertOrderEditable,
   deriveOrderStatus,
 } from './workshop-order.helpers.js';
+import { lockOrderForTaskCompletion } from './workshop-order-completion-lock.js';
 import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
@@ -879,6 +880,8 @@ export async function executeTaskUpdateTransaction(params: {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
     if (task.status !== WorkshopTaskStatus.DONE) {
       await assertPickerlChecklistComplete(tx, tenantId, taskId);
+      // The task lock above also holds the order row: a re-sent DONE must not wait for this lock.
+      await lockOrderForTaskCompletion(tx, tenantId, orderId);
     }
     await assertEstimateGateWhenLastTaskDone(tx, {
       tenantId,

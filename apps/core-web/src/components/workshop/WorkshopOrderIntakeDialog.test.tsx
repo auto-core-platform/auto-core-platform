@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
@@ -414,6 +414,50 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(fuel, { target: { value: '50' } })
     expect(create).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it.each(['cancel', 'escape'])('leaves the fuel level empty when reopened after %s (AUT-3920)', async (how) => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    if (how === 'cancel') fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    else fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    // The parent keeps the dialog mounted, so what is shown now is what the next open shows.
+    await waitFor(() => expect(document.getElementById('order-intake-fuel')).toHaveValue(null))
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
+  })
+
+  it('leaves the fuel level empty after a successful create (AUT-3920)', async () => {
+    const onOpenChange = vi.fn()
+    const createOrder = vi.fn().mockResolvedValue({ id: 'order-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} listCreateMode />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(document.getElementById('order-intake-fuel')).toHaveValue(null)
+  })
+
+  it('sets the fuel level with one tap on the quick pick (AUT-3920)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    const quickPick = await screen.findByRole('radiogroup', { name: oi.fuelQuickPick })
+
+    for (const [key, percent] of [['empty', 0], ['quarter', 25], ['half', 50], ['threeQuarters', 75], ['full', 100]] as const) {
+      fireEvent.click(within(quickPick).getByRole('radio', { name: deWorkshop.loaner.fuelStep[key] }))
+      expect(fuel).toHaveValue(percent)
+    }
+    // Tapping the chosen step again keeps the value.
+    fireEvent.click(within(quickPick).getByRole('radio', { name: deWorkshop.loaner.fuelStep.full }))
+    expect(fuel).toHaveValue(100)
   })
 
   it('asks for first and last name of a new private customer and names the missing field', async () => {
@@ -1000,7 +1044,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       mockScheduledOrders([{ ...scheduledOrder(2 * DAY_MS), vehicle_id: 'vehicle-other' }])
       create()
       pickVehicle()
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: oi.scheduled.take })).not.toBeInTheDocument()
     })
 
     it('pre-selects the appointment of today', () => {
@@ -1013,7 +1057,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     it('shows no choice without an appointment', () => {
       create()
       pickVehicle()
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: oi.scheduled.take })).not.toBeInTheDocument()
     })
   })
 

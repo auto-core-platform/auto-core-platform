@@ -137,10 +137,14 @@
         "outstanding": "Outstanding"
       },
       "vehicle": "Vehicle",
-      "workshopOrder": "Workshop order",
       "salesOrder": "Sales order"
     },
     "draft": {
+      "discard": "Discard draft",
+      "discardTitle": "Discard draft?",
+      "discardDescription": "The draft is deleted. The order is free again.",
+      "discarded": "Draft discarded",
+      "discardFailed": "Could not discard the draft",
       "notFound": "Invoice not found",
       "loading": "Loading invoice draft...",
       "loadFailed": "Failed to load invoice",
@@ -163,12 +167,14 @@
       "noStreet": "No street provided",
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
+      "setOnIssue": "Set when issued",
       "dueDate": "Due Date",
+      "dueDateHintLabel": "About the due date",
+      "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
       "supplyRangeInvalid": "End before start",
-      "dueBeforeInvoiceDate": "Due date not before invoice date",
-      "dateRequired": "Date required",
+      "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
       "total": "Total",
@@ -192,15 +198,19 @@
         "noLines": "At least one line is required",
         "description": "Description in line {{position}} is missing",
         "quantity": "Quantity in line {{position}} must be above 0",
+        "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
         "totalNegative": "Total below 0 – use a credit note",
-        "date": "Invoice date is missing",
-        "dueDate": "Due date is missing",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
-        "dueBeforeDate": "Due date before invoice date"
+        "dueBeforeDate": "Due date before issue date"
       }
     }
+  },
+  "lineNumber": {
+    "required": "Value missing",
+    "format": "Invalid number (e.g. 1.200,50)",
+    "tooLarge": "Number too large"
   },
   "orders": {
     "list": {
@@ -234,6 +244,7 @@
       "breadcrumbFallback": "Sales order",
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
+      "site": "Site {{name}}",
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",
@@ -284,7 +295,39 @@
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
-      "discountTotal": "Total discount"
+      "discountTotal": "Total discount",
+      "retrySave": "Save again",
+      "createInvoiceBlocked": "Customer block: issuing will be refused",
+      "conflict": {
+        "title": "Order was changed",
+        "titleBy": "Order was changed by {{name}}",
+        "body": "New version loaded, your entries are kept.",
+        "save": "Save my changes",
+        "changed": "{{line}}: theirs {{values}}",
+        "removed": "{{line}}: removed by them",
+        "kept": "{{line}}: changed by them, kept",
+        "otherArticle": "different",
+        "noDiscount": "none",
+        "fields": {
+          "description": "Text",
+          "article": "Article",
+          "quantity": "Quantity",
+          "price": "Price",
+          "tax": "VAT",
+          "discount": "Discount"
+        }
+      },
+      "leave": {
+        "title": "Changes not saved",
+        "message": "Your lines are not saved yet.",
+        "stay": "Stay here",
+        "discard": "Discard and leave",
+        "line": "Line {{line}}, {{reason}}",
+        "quantityMissing": "Quantity missing",
+        "priceMissing": "Price missing",
+        "field": "{{field}}: {{reason}}",
+        "saveFailed": "Saving failed"
+      }
     },
     "create": {
       "backAria": "Go back",
@@ -317,7 +360,11 @@
       "total": "Total",
       "internalNotes": "Internal Notes",
       "addItem": "Add Item",
-      "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
+      "stock": {
+        "available": "{{count}} available",
+        "none": "out of stock",
+        "location": "Bin {{location}}"
+      },
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
@@ -353,6 +400,11 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross"
+    },
+    "block": {
+      "noNewOrder": "Full block: no new order",
+      "invoiceRefused": "The invoice cannot be issued",
+      "overrideNeeded": "Override the block and give a reason first"
     }
   },
   "invoiceEditor": {

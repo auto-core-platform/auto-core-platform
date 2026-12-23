@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { collectPickerlBrowserErrors } from './utils/pickerl-browser-errors'
+import { clickPickerlRowAction } from './helpers/pickerl-card-action'
 
 /** AUT-1808: "Neue Plakette eintragen" in the due list names the open §57a order and can complete its task. */
 const OPEN_ORDER = {
@@ -80,7 +81,7 @@ for (const viewport of [
     const { created, taskPatches } = await mockPickerlList(page, OPEN_ORDER)
 
     await page.goto('/vehicles/pickerl-due')
-    await page.getByRole('button', { name: 'Neue Plakette eintragen' }).first().click()
+    await clickPickerlRowAction(page, 'Neue Plakette eintragen')
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('link', { name: 'WO-2026-0010' })).toHaveAttribute('href', '/workshop/orders/order-57a')

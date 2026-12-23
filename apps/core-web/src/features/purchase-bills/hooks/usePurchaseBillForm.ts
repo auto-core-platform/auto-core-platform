@@ -3,6 +3,8 @@ import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
@@ -437,6 +439,8 @@ export async function executePostPurchaseBill(params: {
   }
   /** Saves a waiting or running autosave first; the post below then sends the final state. */
   flush: () => Promise<boolean>
+  /** The save before posting stores everything, so an earlier failed autosave is obsolete. */
+  clearPendingSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
   onInvalid?: () => void
@@ -460,6 +464,7 @@ export async function executePostPurchaseBill(params: {
         params.savedSkonto,
       ),
     })
+    params.clearPendingSave()
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
@@ -498,7 +503,8 @@ export function usePurchaseBillVendorData(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
   )
-  const shouldSearchInventory = debouncedSearchQuery.length > 0
+  // Without stock.read (ACCOUNTING) there is no part search: every line is a free text line (AUT-3257).
+  const shouldSearchInventory = can(useAccess(), 'stock.read') && debouncedSearchQuery.length > 0
   const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
@@ -795,6 +801,7 @@ type SubmitParams = {
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
 }
@@ -833,6 +840,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       updateMutation,
       postMutation,
       flush: params.flush,
+      clearPendingSave: params.clearPendingSave,
       onSuccess: params.onSuccess,
       setIsPosting,
       onInvalid: params.onInvalid,
@@ -958,6 +966,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     acknowledgeTotalDifference: Boolean(totalDifference),
     mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
     flush,
+    clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
   })

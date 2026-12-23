@@ -34,7 +34,11 @@ export function useFinanceSettings(legalEntityId?: string) {
 export function useUpdateFinanceSettings(legalEntityId?: string) {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async (data: Partial<FinanceSettings>) => {
+        mutationFn: async (
+            data: Omit<Partial<FinanceSettings>, 'estimate_overrun_threshold_pct'> & {
+                estimate_overrun_threshold_pct?: number | string
+            },
+        ) => {
             const response = await fetchWithAuth(financeSettingsUrl(legalEntityId), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -99,6 +103,7 @@ export type UpdateRevenueGroupPayload = {
     name?: string
     account_number?: string
     is_active?: boolean
+    is_default?: true
 }
 
 export function useUpdateRevenueGroup() {

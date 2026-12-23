@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Customer } from '@/api/types'
 import { RecordTransferDialog } from '@/components/finance/TransferPaymentDialogs'
@@ -89,7 +90,11 @@ const cases: Case[] = [
 
 describe('an invalid date sends nothing (AUT-3256)', () => {
   it.each(cases)('$name', async ({ dialog, fill, button }) => {
-    render(<QueryClientProvider client={new QueryClient()}>{dialog}</QueryClientProvider>)
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>{dialog}</QueryClientProvider>
+      </MemoryRouter>,
+    )
     fill?.()
     const date = document.querySelector<HTMLInputElement>('input[data-date-field]')!
 

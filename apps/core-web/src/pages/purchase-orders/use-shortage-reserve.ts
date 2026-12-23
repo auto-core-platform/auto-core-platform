@@ -5,11 +5,12 @@ import { useAccess } from '@/access/use-access'
 import { useReserveShortage } from '@/api/parts-requisitions'
 import type { PartsShortage } from '@/api/types'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
-import { canCreatePartsReservation } from '@/features/actions/action-role-predicates'
-import { createPartsShortageReserveAction } from '@/features/actions/parts-shortage-actions'
+import { canCreatePartsReservation, canCreateStockTransfer } from '@/features/actions/action-role-predicates'
+import { createPartsShortageReserveAction, createPartsShortageTransferAction } from '@/features/actions/parts-shortage-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { getErrorMessage } from '@/lib/error-utils'
 import { canReserveFromStock } from './shortage-groups'
+import { transferTargets, type StartShortageTransfer } from './use-shortage-transfer'
 
 /** Reserves the whole shortage of a line from the bin the server named, with a toast for the outcome. */
 export function useReserveShortageLine() {
@@ -35,13 +36,20 @@ export function useReserveShortageLine() {
   return { reserve, isPending }
 }
 
-/** Cmd+K on the shortage queue: "Reservieren" for every line the free stock covers (AUT-2763). */
-export function useShortageReservePalette(shortages: PartsShortage[]) {
+/**
+ * Cmd+K on the shortage queue: "Reservieren" for every line the free stock covers (AUT-2763) and
+ * "Umlagern" for every line another site has stock for (AUT-3545).
+ */
+export function useShortageReservePalette(shortages: PartsShortage[], startTransfer: StartShortageTransfer) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const { reserve } = useReserveShortageLine()
   const reservable = useMemo(
     () => (canCreatePartsReservation(access) ? shortages.filter(canReserveFromStock) : []),
+    [access, shortages],
+  )
+  const transferable = useMemo(
+    () => (canCreateStockTransfer(access) ? transferTargets(shortages) : []),
     [access, shortages],
   )
 
@@ -54,6 +62,13 @@ export function useShortageReservePalette(shortages: PartsShortage[]) {
           label: t('shortages.reserveLine', { item: `${shortage.itemNo} ${shortage.description}` }),
         })),
       }),
+      createPartsShortageTransferAction({
+        label: t('shortages.transfer'),
+        entries: transferable.map(({ key, shortage, site }) => ({
+          key,
+          label: t('shortages.transferLine', { item: `${shortage.itemNo} ${shortage.description}`, site: site.siteName }),
+        })),
+      }),
     ]
     const items = mapRegistryActionsToPalette(
       actions,
@@ -64,10 +79,14 @@ export function useShortageReservePalette(shortages: PartsShortage[]) {
           const shortage = reservable.find((candidate) => candidate.workshopTaskLineItemId === lineItemId)
           if (shortage) reserve(shortage)
         },
+        transfer: (key: string) => {
+          const target = transferable.find((candidate) => candidate.key === key)
+          if (target) startTransfer(target.shortage, target.site)
+        },
       },
       () => '',
     )
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('shortages.title'), items } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [access, reservable, reserve, t])
+  }, [access, reservable, reserve, startTransfer, transferable, t])
 }

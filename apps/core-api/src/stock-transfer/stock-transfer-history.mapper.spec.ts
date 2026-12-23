@@ -54,6 +54,7 @@ describe('buildStockTransferHistory', () => {
   it('lists every step with name and time, partial receipts and returns one by one', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer,
       audit: [
         {
@@ -120,7 +121,7 @@ describe('buildStockTransferHistory', () => {
       ['RETURNED', 'Anna Huber', '2026-12-04T10:00:00.000Z'],
     ]);
     expect(events[3].lines).toEqual([
-      { sku: 'OF-1', name: 'Oil Filter', quantity: '2' },
+      { sku: 'OF-1', name: 'Oil Filter', quantity: '2', binCode: null },
     ]);
     expect(JSON.stringify(events)).not.toContain('u-anna');
   });
@@ -128,6 +129,7 @@ describe('buildStockTransferHistory', () => {
   it('keeps legacy steps without time and shows reject reason', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: {
         ...transfer,
         status: 'REJECTED',
@@ -150,6 +152,7 @@ describe('buildStockTransferHistory', () => {
   it('shows only the requested step for a fresh transfer', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: {
         ...transfer,
         status: 'REQUESTED',
@@ -168,6 +171,7 @@ describe('buildStockTransferHistory name fallbacks (AUT-1681)', () => {
   it('uses the stored user when a receipt row or an audit email has no match', () => {
     const events = buildStockTransferHistory({
       tenantId: 'tenant-1',
+      includeSourceBin: true,
       transfer: { ...transfer, received_by_user_id: 'u-ben' },
       audit: [
         {

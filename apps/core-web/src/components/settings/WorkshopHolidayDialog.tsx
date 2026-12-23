@@ -147,8 +147,9 @@ export function WorkshopHolidayDialog({
     const save = async () => {
       try {
         if (isEditing && holiday) {
-          await updateMutation.mutateAsync({ id: holiday.id, payload })
+          const updated = await updateMutation.mutateAsync({ id: holiday.id, payload })
           toast.success(t('workshopHours.holidayDialog.toast.updated'))
+          toastLeaveRecalc(t, updated.leaveRecalc)
         } else {
           const created = await createMutation.mutateAsync(payload)
           toast.success(t('workshopHours.holidayDialog.toast.created'))

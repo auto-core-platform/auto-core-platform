@@ -24,6 +24,11 @@ function buildTx(options: {
   const tx = {
     workshopEstimate: { findFirst: estimateFind },
     auditLog: { findFirst: auditFind, create: auditCreate },
+    // AUT-3871: an approved version without a snapshot has nothing to compare the order with.
+    workshopEstimateVersion: {
+      findFirst: jest.fn().mockResolvedValue({ snapshot: null }),
+    },
+    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
   } as unknown as Prisma.TransactionClient;
   return { tx, estimateFind, auditFind, auditCreate };
 }
