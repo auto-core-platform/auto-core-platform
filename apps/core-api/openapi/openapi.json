@@ -75919,6 +75919,10 @@
           },
           "apply_failure_code": {
             "type": "string"
+          },
+          "undo_open": {
+            "type": "number",
+            "description": "Partially undone imports only: records the last undo run left in place."
           }
         },
         "required": [

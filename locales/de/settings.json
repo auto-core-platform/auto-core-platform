@@ -2738,6 +2738,7 @@
       "loadFailed": "Importverlauf konnte nicht geladen werden.",
       "notApplied": "Nicht übernommen",
       "currentSnapshot": "Aktueller Stand",
+      "partiallyUndone": "Teilweise rückgängig ({{open}} offen)",
       "anonymousUser": "Unbekannt",
       "rowAria": "Import {{file}}",
       "totals": "Neu {{create}} · Aktualisiert {{update}} · Übersprungen {{skip}} · Fehler {{error}}",
