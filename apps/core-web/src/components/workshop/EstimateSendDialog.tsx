@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -29,6 +29,11 @@ import {
 } from '@/components/workshop/EstimatePrivacyAlongside'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
+import { focusInvalidLineField } from '@/features/workshop/invalid-line-fields'
+import { useEstimateSendGate } from '@/features/workshop/useEstimateSendGate'
+import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
+import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   getMissingCustomerFields,
   isAddressField,
@@ -96,6 +101,10 @@ interface EstimateSendDialogProps {
   /** The order of the estimate; only context for the privacy declaration sent along (AUT-2736). */
   workshopOrderId?: string
   isSending: boolean
+  /** Gross total of what would be sent now (AUT-3874). */
+  totalGross?: string | null
+  /** The total is being read again. */
+  totalRefreshing?: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
   onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
   onClose: () => void
@@ -189,6 +198,12 @@ function useSendRecipient(customer: BodyProps['customer']) {
   return { email, needsConfirmation, isLoading: customerQuery.isLoading }
 }
 
+/** The link can be mailed to a known address that the customer confirmed, now or earlier. */
+function canSendByEmail(recipient: ReturnType<typeof useSendRecipient>, emailConfirmed: boolean): boolean {
+  if (recipient.isLoading || recipient.email.length === 0) return false
+  return !recipient.needsConfirmation || emailConfirmed
+}
+
 /** One send button; it reads "Wird gesendet…" while its own channel is working. */
 function SendChannelButton({
   channel,
@@ -196,8 +211,10 @@ function SendChannelButton({
   label,
   variant,
   disabled,
+  describedBy,
   onSend,
 }: {
+  describedBy?: string
   channel: EstimateSendChannel
   working: EstimateSendChannel | null
   label: string
@@ -207,7 +224,7 @@ function SendChannelButton({
 }) {
   const { t } = useTranslation('workshop')
   return (
-    <Button variant={variant} className='min-h-11' onClick={() => onSend(channel)} disabled={disabled}>
+    <Button variant={variant} className='min-h-11' onClick={() => onSend(channel)} disabled={disabled} aria-describedby={describedBy}>
       {working === channel ? t('estimateSend.sending') : label}
     </Button>
   )
@@ -218,9 +235,12 @@ function SendFooter({
   working,
   busy,
   canEmail,
+  blockedReasonId,
   onSend,
   onClose,
 }: {
+  /** Set while nothing can be sent; the id of the line that says why. */
+  blockedReasonId?: string
   autosign: ReturnType<typeof useEstimateAutosignOptions>
   working: EstimateSendChannel | null
   busy: boolean
@@ -239,47 +259,104 @@ function SendFooter({
         working={working}
         label={t('estimateSend.sendEmail')}
         variant='outline'
-        disabled={!canEmail}
+        disabled={!canEmail || blockedReasonId !== undefined}
+        describedBy={blockedReasonId}
         onSend={(channel) => void onSend(channel)}
       />
       <SendChannelButton
         channel='IN_PERSON'
         working={working}
         label={t('estimateSend.printHandOver')}
-        disabled={busy}
+        disabled={busy || blockedReasonId !== undefined}
+        describedBy={blockedReasonId}
         onSend={(channel) => void onSend(channel)}
       />
-      <AutosignSendButtons autosign={autosign} busy={busy} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
+      <AutosignSendButtons autosign={autosign} busy={busy || blockedReasonId !== undefined} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
     </DialogFooter>
   )
 }
 
-function EstimateSendDialogBody({ version, customer, workshopOrderId, isSending, onSend, onClose }: BodyProps) {
+const SEND_BLOCKED_REASON_ID = 'estimate-send-blocked-reason'
+
+/** The amount the customer will see, e.g. "Version 1 · € 300,00 brutto"; hidden while it may be outdated. */
+function SendAmount({ version, totalGross }: { version: number; totalGross: string | null }) {
+  const { t } = useTranslation('workshop')
+  if (!totalGross) return null
+  return (
+    <p className='font-medium tabular-nums' data-testid='estimate-send-amount'>
+      {t('estimateSend.amount', { version, amount: formatEstimateMoney(totalGross) })}
+    </p>
+  )
+}
+
+/** Blocks sending while the lines are invalid or unsaved; "Go to field" closes the dialog and focuses the field. */
+function useDialogSendGate({
+  totalGross = null,
+  totalRefreshing = false,
+  busy,
+  onClose,
+}: Pick<BodyProps, 'totalGross' | 'totalRefreshing' | 'onClose'> & { busy: boolean }) {
+  const gate = useEstimateSendGate(totalRefreshing)
+  // While a send runs, the buttons read "Wird gesendet…" and need no second reason.
+  const reason = busy ? null : gate.reason
+  const jumpRequested = useRef(false)
+  const jump = () => {
+    jumpRequested.current = true
+    onClose()
+  }
+  const onCloseAutoFocus = (event: Event) => {
+    if (!jumpRequested.current) return
+    event.preventDefault()
+    focusInvalidLineField()
+  }
+  return {
+    reason,
+    shownTotal: gate.saving ? null : totalGross,
+    jump: gate.invalid ? jump : undefined,
+    onCloseAutoFocus,
+    reasonId: disabledReasonDescribedBy(SEND_BLOCKED_REASON_ID, reason),
+  }
+}
+
+function EstimateSendDialogBody({
+  version,
+  customer,
+  workshopOrderId,
+  isSending,
+  totalGross,
+  totalRefreshing,
+  onSend,
+  onClose,
+}: BodyProps) {
   const { t } = useTranslation('workshop')
   const [emailConfirmed, setEmailConfirmed] = useState(false)
-  const { email, needsConfirmation, isLoading } = useSendRecipient(customer)
+  const recipient = useSendRecipient(customer)
+  const { email, needsConfirmation } = recipient
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
   const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
   const busy = working !== null || isSending
-  const canEmail = !busy && email.length > 0 && !isLoading && (!needsConfirmation || emailConfirmed)
+  const canEmail = !busy && canSendByEmail(recipient, emailConfirmed)
+  const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, onClose })
 
   return (
-    <DialogContent>
+    <DialogContent onCloseAutoFocus={gate.onCloseAutoFocus}>
       <DialogHeader>
         <DialogTitle>{t('estimateSend.title', { version: version.version })}</DialogTitle>
         <DialogDescription>{t('estimateSend.description')}</DialogDescription>
       </DialogHeader>
 
       <div className='space-y-4 text-sm'>
+        <SendAmount version={version.version} totalGross={gate.shownTotal} />
         <SendRecipientSummary email={email} />
         {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
         <AutosignTabletChoice autosign={autosign} disabled={busy} />
         <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
         {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
+        <EstimateSendBlockedReason id={SEND_BLOCKED_REASON_ID} reason={gate.reason} onJump={gate.jump} />
       </div>
 
-      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} onSend={handleSend} onClose={onClose} />
+      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} blockedReasonId={gate.reasonId} onSend={handleSend} onClose={onClose} />
     </DialogContent>
   )
 }

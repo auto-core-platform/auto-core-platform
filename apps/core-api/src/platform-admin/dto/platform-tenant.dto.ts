@@ -264,6 +264,14 @@ export class PlatformTenantMemberResponseDto {
   @ApiProperty()
   isActive!: boolean;
 
+  @ApiProperty({
+    enum: ['INVITED', 'ACCEPTED'],
+    nullable: true,
+    description:
+      'INVITED until the first sign-in; null when the status is unknown.',
+  })
+  invitationStatus!: 'INVITED' | 'ACCEPTED' | null;
+
   @ApiProperty()
   createdAt!: Date;
 }

@@ -11222,7 +11222,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopHolidayDto"
+                  "$ref": "#/components/schemas/CreateWorkshopHolidayResponseDto"
                 }
               }
             }
@@ -11303,7 +11303,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -11335,7 +11335,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopSettingsResponseDto"
+                  "$ref": "#/components/schemas/SaveWorkshopSettingsResponseDto"
                 }
               }
             }
@@ -16323,6 +16323,76 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/reversal": {
+      "get": {
+        "operationId": "VehiclePurchaseController_getReversalStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/reverse": {
+      "post": {
+        "operationId": "VehiclePurchaseController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseVehiclePurchaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePurchaseReversalStatusDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -27088,6 +27158,44 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/members/{memberId}/resend-invite": {
+      "post": {
+        "operationId": "PlatformAdminController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/tenants/{id}": {
       "patch": {
         "operationId": "PlatformAdminController_update",
@@ -32918,6 +33026,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateWebhookSecretDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -46038,6 +46156,13 @@
           },
           "is_active": {
             "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Makes this active group the only default; a default is only replaced, never cleared."
           }
         }
       },
@@ -49101,6 +49226,13 @@
       "CreateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -49407,6 +49539,13 @@
       "UpdateSalesOrderDto": {
         "type": "object",
         "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
           "customer_id": {
             "type": "string",
             "format": "uuid"
@@ -49893,6 +50032,18 @@
       "CopyHolidaysFromSiteResponseDto": {
         "type": "object",
         "properties": {
+          "recalculatedLeaves": {
+            "type": "number",
+            "description": "Active vacation bookings re-charged after the change"
+          },
+          "refundedMinutes": {
+            "type": "number",
+            "description": "Net minutes given back to leave balances (negative: charged)"
+          },
+          "skippedLeaves": {
+            "type": "number",
+            "description": "Bookings that could not be re-charged"
+          },
           "copied": {
             "type": "number"
           },
@@ -49901,6 +50052,9 @@
           }
         },
         "required": [
+          "recalculatedLeaves",
+          "refundedMinutes",
+          "skippedLeaves",
           "copied",
           "skipped"
         ]
@@ -50003,6 +50157,51 @@
           "slotMinutes",
           "holidayCountryIso",
           "openingHours"
+        ]
+      },
+      "SaveWorkshopSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "slotMinutes": {
+            "type": "number",
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "holidayCountryIso": {
+            "type": "string",
+            "example": "AT"
+          },
+          "holidaySubdivisionCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          },
+          "leaveRecalc": {
+            "description": "Vacation re-charged because a closed weekday changed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HolidayLeaveRecalcDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "timezone",
+          "slotMinutes",
+          "holidayCountryIso",
+          "openingHours",
+          "leaveRecalc"
         ]
       },
       "PlannerRangeDto": {
@@ -52622,6 +52821,15 @@
           "updatedAt"
         ]
       },
+      "BoardInvoiceState": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "DRAFT",
+          "OPEN",
+          "PAID"
+        ]
+      },
       "BoardCompletedOrderDto": {
         "type": "object",
         "properties": {
@@ -52643,6 +52851,24 @@
           "vehicle": {
             "$ref": "#/components/schemas/BoardVehicleDto"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "invoiceState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardInvoiceState"
+              }
+            ]
+          },
           "completedAt": {
             "format": "date-time",
             "type": "string",
@@ -52659,6 +52885,8 @@
           "id",
           "orderNumber",
           "vehicle",
+          "status",
+          "invoiceState",
           "completedAt"
         ]
       },
@@ -52672,7 +52900,7 @@
             }
           },
           "completed": {
-            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "description": "Finished orders not handed over yet (ready for pickup); not assignable.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BoardCompletedOrderDto"
@@ -53932,6 +54160,18 @@
           "resolutionSource"
         ]
       },
+      "CancelWorkshopOrderCustomerNoticeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Address the confirmation was sent to."
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
@@ -53940,10 +54180,21 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
             }
+          },
+          "customerNotice": {
+            "nullable": true,
+            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderCustomerNoticeDto"
+              }
+            ]
           }
         },
         "required": [
-          "stagedParts"
+          "stagedParts",
+          "customerNotice"
         ]
       },
       "CancelWorkshopOrderReturnLocationDto": {
@@ -53977,6 +54228,15 @@
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
             }
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+          },
+          "customerMessage": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Staff message added to the cancellation email."
           }
         }
       },
@@ -56004,6 +56264,10 @@
           "overrun_threshold_pct": {
             "type": "string"
           },
+          "live_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874)."
+          },
           "current_total_gross": {
             "type": "string",
             "nullable": true,
@@ -56036,6 +56300,7 @@
           "overrun_warning",
           "send_enabled",
           "overrun_threshold_pct",
+          "live_total_gross",
           "current_total_gross",
           "deviation_pct",
           "deviates",
@@ -56892,6 +57157,10 @@
           "notifyCustomerByEmail": {
             "type": "boolean",
             "default": false
+          },
+          "expectedTotalGross": {
+            "type": "string",
+            "example": "300.00"
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
@@ -59256,6 +59525,56 @@
           }
         }
       },
+      "VehiclePurchaseReversalStatusDto": {
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "blockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED",
+              "VEHICLE_PURCHASE_REVERSAL_TRADE_IN",
+              "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
+              "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
+              "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "FISCAL_PERIOD_LOCKED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "purchaseId",
+          "status",
+          "eligible",
+          "blockedCode"
+        ]
+      },
+      "ReverseVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the purchase is cancelled."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "CreateVehicleSaleDto": {
         "type": "object",
         "properties": {
@@ -60332,6 +60651,16 @@
           "reserved_for_customer_id": {
             "type": "object",
             "nullable": true
+          },
+          "expected_reserved_for_customer_id": {
+            "type": "object",
+            "nullable": true,
+            "description": "Customer of the reservation the client saw; null or omitted = it saw none. A reservation write that no longer matches is refused with 409 VEHICLE_RESERVATION_CHANGED."
+          },
+          "expected_reserved_at": {
+            "type": "object",
+            "nullable": true,
+            "description": "`reserved_at` of the reservation the client saw; detects a newer reservation for the same customer."
           },
           "reserved_until": {
             "type": "object",
@@ -65665,6 +65994,64 @@
           "result"
         ]
       },
+      "VehicleExpectedValuesDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "engine_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "co2_wltp_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "co2_nedc_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "typenschein_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "nova_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "emission_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
       "UpdateVehicleDto": {
         "type": "object",
         "properties": {
@@ -65743,6 +66130,9 @@
             "type": "string",
             "format": "date",
             "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
+          },
+          "expected_values": {
+            "$ref": "#/components/schemas/VehicleExpectedValuesDto"
           },
           "custom_fields": {
             "type": "object",
@@ -71656,6 +72046,15 @@
           "isActive": {
             "type": "boolean"
           },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -71668,6 +72067,7 @@
           "displayName",
           "role",
           "isActive",
+          "invitationStatus",
           "createdAt"
         ]
       },
@@ -73165,6 +73565,21 @@
           "error"
         ]
       },
+      "ImportWrittenCountsDto": {
+        "type": "object",
+        "properties": {
+          "create": {
+            "type": "number"
+          },
+          "update": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "create",
+          "update"
+        ]
+      },
       "ImportJobProgressDto": {
         "type": "object",
         "properties": {
@@ -73236,6 +73651,20 @@
           },
           "totals": {
             "$ref": "#/components/schemas/ImportJobTotalsDto"
+          },
+          "written": {
+            "nullable": true,
+            "description": "Rows written by an apply that failed; null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportWrittenCountsDto"
+              }
+            ]
+          },
+          "undoable": {
+            "type": "boolean",
+            "description": "Only on a failed job: whether its written rows can be undone."
           },
           "progress": {
             "nullable": true,
@@ -77851,12 +78280,17 @@
           "scheduledStartAt": {
             "type": "string",
             "nullable": true
+          },
+          "separateAllowed": {
+            "type": "boolean",
+            "description": "True when the requested days are free of the live orders of this plate, so a separate appointment can be booked."
           }
         },
         "required": [
           "id",
           "orderNumber",
-          "scheduledStartAt"
+          "scheduledStartAt",
+          "separateAllowed"
         ]
       },
       "BookingRequestListItemDto": {
@@ -79721,6 +80155,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -79778,6 +80218,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -79869,6 +80310,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -79916,6 +80363,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
@@ -79924,6 +80372,15 @@
           "disabledAt",
           "secret"
         ]
+      },
+      "RotateWebhookSecretDto": {
+        "type": "object",
+        "properties": {
+          "invalidatePreviousSecret": {
+            "type": "boolean",
+            "description": "Required while the previous secret is still accepted: confirms that it stops working now. Without it the rotation is refused with `WEBHOOK_SECRET_LIMIT_REACHED`."
+          }
+        }
       },
       "WebhookTestPingResponseDto": {
         "type": "object",
@@ -79994,6 +80451,12 @@
             "type": "boolean",
             "description": "True while the previous secret is still accepted after a rotation."
           },
+          "previousSecretExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the previous secret is still accepted. Null when only one secret is active."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -80037,6 +80500,7 @@
           "enabled",
           "status",
           "previousSecretActive",
+          "previousSecretExpiresAt",
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",

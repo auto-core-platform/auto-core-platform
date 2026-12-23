@@ -93,6 +93,8 @@ export const CANONICAL_EN_MESSAGES = {
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
   TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  SITE_MEMBERSHIP_OWNER_ONLY: "Only an owner can remove sites from an owner.",
+  SITE_MEMBERSHIP_OWN_LAST_SITE: "You cannot remove your own last site.",
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_IDP_UNAVAILABLE: "The sign-in service is unreachable. Send the invitation again later.",
@@ -239,6 +241,16 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
+    "Only a received vehicle purchase can be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_TRADE_IN:
+    "A trade-in purchase belongs to its vehicle sale and is changed there.",
+  VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD:
+    "The vehicle was sold or has left stock. The purchase can no longer be cancelled.",
+  VEHICLE_PURCHASE_REVERSAL_IN_PREP:
+    "Please finish the stock preparation of the vehicle first.",
+  VEHICLE_PURCHASE_REVERSAL_RESERVED:
+    "Please release the reservation of the vehicle first.",
   VEHICLE_SALE_REVERSAL_NOT_INVOICED:
     "Only an invoiced vehicle sale can be taken back.",
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
@@ -251,6 +263,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The vehicle no longer belongs to the buyer or was sold again.",
   VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK:
     'New and demo vehicles cannot be sold yet. Only used vehicles (margin scheme) can be sold.',
+  VEHICLE_RESERVATION_CHANGED:
+    'The reservation was changed in the meantime. Check it and try again.',
   VEHICLE_SALE_CUSTOMER_BLOCKED:
     'The customer is blocked. No vehicle invoice can be issued.',
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
@@ -286,6 +300,7 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EMPLOYEE_NOT_FOUND: 'Employee not found.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_FIELD_CONFLICT: 'Changed by someone else in the meantime.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
   VENDOR_ACCOUNT_NUMBER_TAKEN:
     'This account number belongs to {{existingVendorName}}.',
@@ -425,6 +440,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation description is missing. Enter a description for this row.',
   IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED:
     'The fitment make or model is missing. Enter both values.',
+  IMPORT_MILEAGE_INVALID:
+    'The mileage is implausible. Enter a value from 0 to 5,000,000 km.',
   IMPORT_MAKE_REQUIRED:
     'The vehicle make is missing. Enter the make for this row.',
   IMPORT_MAPPING_PROFILE_EXISTS:
@@ -676,6 +693,8 @@ export const CANONICAL_EN_MESSAGES = {
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  WEBHOOK_SECRET_LIMIT_REACHED:
+    'The old secret is still valid. Confirm that it may stop working now.',
   EMPLOYEE_USER_ALREADY_LINKED:
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:

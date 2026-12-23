@@ -180,6 +180,29 @@
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
     "missingHint": "Zum Speichern fehlen: {{fields}}",
+    "reversal": {
+      "action": "Ankauf stornieren",
+      "title": "Ankauf stornieren?",
+      "reason": "Grund",
+      "reasonMissing": "Grund angeben",
+      "keep": "Abbrechen",
+      "confirm": "Stornieren",
+      "confirmCorrect": "Stornieren & korrigieren",
+      "hintLabel": "Folgen des Stornos",
+      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
+      "done": "Ankauf storniert",
+      "failed": "Storno fehlgeschlagen",
+      "draftFailed": "Storniert, aber kein neuer Entwurf angelegt",
+      "draftIncomplete": "Angaben unvollständig, Korrektur nicht möglich",
+      "statusFailed": "Status nicht geladen. Seite neu laden.",
+      "blocked": {
+        "tradeIn": "Inzahlungnahme: im Fahrzeugverkauf ändern",
+        "sold": "Fahrzeug verkauft oder nicht mehr im Bestand",
+        "inPrep": "Zuerst die Aufbereitung abschließen",
+        "reserved": "Zuerst die Reservierung aufheben",
+        "periodLocked": "Die Periode ist gesperrt"
+      }
+    },
     "leave": {
       "title": "Seite verlassen?",
       "body": "Die Eingaben sind nicht gespeichert und gehen verloren.",
@@ -670,6 +693,13 @@
     "by": "(von {{name}})",
     "untilShort": "bis {{date}}",
     "depositLine": "Anzahlung {{amount}}",
+    "previousDeposit": "vorher {{amount}}",
+    "conflict": {
+      "taken": "Inzwischen für {{name}} reserviert.",
+      "takenBy": "Inzwischen für {{name}} reserviert (von {{seller}}).",
+      "released": "Reservierung inzwischen aufgehoben.",
+      "continue": "Weiter"
+    },
     "history": "Verlauf",
     "events": {
       "RESERVED": "Reserviert für {{name}}",
