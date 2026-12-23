@@ -189,6 +189,7 @@ describe('Bank reconciliation: match quality overview (AUT-2924, e2e)', () => {
         vendor_invoice_number_normalized: 'v-over-1',
         status: 'POSTED',
         invoice_date: day,
+        due_date: day,
         total_amount: 88,
       },
     });
