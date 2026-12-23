@@ -79,14 +79,56 @@ export type AttendanceShiftSlice = {
 const toMinute = (at: Date): Date =>
   new Date(Math.floor(at.getTime() / 60000) * 60000);
 
-/** Same interval rule as `summarizeAttendanceDay`, grouped per shift. `sorted` and `now` are whole minutes. */
+type ShiftPart = { from: Date; to: Date; open: boolean };
+
+const isWithin = (at: Date, start: Date, end: Date) => at >= start && at < end;
+
+/** An interval without a next event counts to `now` today; on another day it is listed, uncounted, only where it started. */
+function clipOpenInterval(
+  startedAt: Date,
+  from: Date,
+  now: Date,
+  start: Date,
+  end: Date,
+): ShiftPart | null {
+  if (isWithin(now, start, end)) {
+    return { from, to: now > from ? now : from, open: true };
+  }
+  return startedAt < start ? null : { from, to: from, open: true };
+}
+
+/** The part of the interval `event` to `next` inside the day, or null when it has none (same rule as `summarizeAttendanceDay`). */
+function clipInterval(
+  event: SummaryEvent,
+  next: SummaryEvent | undefined,
+  now: Date,
+  start: Date,
+  end: Date,
+): ShiftPart | null {
+  const from = event.occurredAt < start ? start : event.occurredAt;
+  if (from >= end) return null;
+  if (!next) return clipOpenInterval(event.occurredAt, from, now, start, end);
+  if (next.occurredAt <= start) return null;
+  const to = next.occurredAt < end ? next.occurredAt : end;
+  return { from, to, open: false };
+}
+
+const emptyShift = (startAt: Date): AttendanceShiftSlice => ({
+  startAt,
+  endAt: null,
+  workMinutes: 0,
+  pauseMinutes: 0,
+  doctorMinutes: 0,
+  running: false,
+});
+
+/** Intervals grouped per shift. `sorted` and `now` are whole minutes. */
 function sliceShifts(
   sorted: readonly SummaryEvent[],
   now: Date,
   start: Date,
   end: Date,
 ): AttendanceShiftSlice[] {
-  const nowInDay = now >= start && now < end;
   const shifts: AttendanceShiftSlice[] = [];
   let current: AttendanceShiftSlice | null = null;
   sorted.forEach((event, index) => {
@@ -96,27 +138,14 @@ function sliceShifts(
       current = null;
       return;
     }
-    const next = sorted[index + 1];
-    const from = new Date(
-      Math.max(event.occurredAt.getTime(), start.getTime()),
+    const part = clipInterval(event, sorted[index + 1], now, start, end);
+    if (!part) return;
+    current ??= emptyShift(part.from);
+    current[`${bucket}Minutes`] += wholeMinutes(
+      part.to.getTime() - part.from.getTime(),
     );
-    if (from >= end || (next && next.occurredAt <= start)) return;
-    if (!next && !nowInDay && event.occurredAt < start) return;
-    const openEnd = nowInDay ? now : from;
-    const to = new Date(
-      Math.min((next?.occurredAt ?? openEnd).getTime(), end.getTime()),
-    );
-    current ??= {
-      startAt: from,
-      endAt: null,
-      workMinutes: 0,
-      pauseMinutes: 0,
-      doctorMinutes: 0,
-      running: false,
-    };
-    current[`${bucket}Minutes`] += wholeMinutes(to.getTime() - from.getTime());
-    current.endAt = next ? to : null;
-    current.running = !next && nowInDay;
+    current.endAt = part.open ? null : part.to;
+    current.running = part.open && isWithin(now, start, end);
   });
   if (current) shifts.push(current);
   return shifts;
