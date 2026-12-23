@@ -22,6 +22,9 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/api/sales')
 vi.mock('@/api/invoices')
+vi.mock('@/api/workshop-billing-preview', () => ({
+  useWorkshopBillingPreview: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),

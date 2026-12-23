@@ -246,6 +246,9 @@ export function buildWorkshopCheckoutChrome(params: {
   checkoutDiscountTotal: number
   checkoutNetTotal: number
   checkoutTaxTotal: number
+  shopSupplies?: CheckoutFooterProps['shopSupplies']
+  shopSuppliesError?: boolean
+  onRetryShopSupplies?: () => void
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
@@ -274,6 +277,9 @@ export function buildWorkshopCheckoutChrome(params: {
     checkoutNetTotal: params.checkoutNetTotal,
     checkoutTaxTotal: params.checkoutTaxTotal,
     checkoutGrossTotal: params.checkoutGrossTotal,
+    shopSupplies: params.shopSupplies,
+    shopSuppliesError: params.shopSuppliesError,
+    onRetryShopSupplies: params.onRetryShopSupplies,
     onToggleGroup: params.handlers.handleToggleGroup,
     onTaskDiscountValueChange: params.handlers.handleTaskDiscountValueChange,
     onLineDiscountTypeChange: params.handlers.handleLineDiscountTypeChange,

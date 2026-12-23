@@ -3728,6 +3728,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/billing-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop supplies surcharge the invoice of this order would carry (AUT-4048) */
+        get: operations["WorkshopController_getBillingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel-preview": {
         parameters: {
             query?: never;
@@ -13259,6 +13276,8 @@ export interface components {
              */
             net_amount?: string;
             revenue_group_name?: string | null;
+            /** @description The automatic shop supplies surcharge line. */
+            is_shop_supplies?: boolean;
         };
         InvoiceResponseDto: {
             customer_id: string;
@@ -16699,6 +16718,18 @@ export interface components {
             previousNotes?: string | null;
             /** @description ISO timestamp of updatedAt immediately after the committed notes edit. */
             expectedUpdatedAt: string;
+        };
+        WorkshopShopSuppliesPreviewDto: {
+            /** @example 3 */
+            percent: string;
+            /** @example 6.00 */
+            net: string;
+            /** @example 20.00 */
+            tax_rate: string;
+        };
+        WorkshopBillingPreviewDto: {
+            /** @description Shop supplies line the invoice of this order would carry (cap applied); null when there is none. */
+            shop_supplies: components["schemas"]["WorkshopShopSuppliesPreviewDto"] | null;
         };
         CancelWorkshopOrderPreviewLocationDto: {
             id: string;
@@ -32457,6 +32488,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getBillingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopBillingPreviewDto"];
                 };
             };
         };

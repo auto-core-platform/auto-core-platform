@@ -26,6 +26,8 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
+import { CheckoutShopSuppliesRow } from './CheckoutShopSupplies'
+import type { CheckoutShopSupplies } from './checkout-billing'
 import type { Invoice } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -57,6 +59,7 @@ export interface CheckoutSummaryProps {
   checkoutNetTotal: number
   checkoutTaxTotal: number
   checkoutGrossTotal: number
+  shopSupplies?: CheckoutShopSupplies | null
   onToggleGroup: (taskId: string) => void
   onTaskDiscountValueChange: (taskId: string, value: string) => void
   onLineDiscountTypeChange: (rowKey: string, value: string) => void
@@ -273,6 +276,7 @@ export function CheckoutSummary({
   checkoutNetTotal,
   checkoutTaxTotal,
   checkoutGrossTotal,
+  shopSupplies,
   onToggleGroup,
   onTaskDiscountValueChange,
   onLineDiscountTypeChange,
@@ -461,6 +465,7 @@ export function CheckoutSummary({
                   </Fragment>
                 )
               })}
+              <CheckoutShopSuppliesRow shopSupplies={shopSupplies} />
             </TableBody>
           </Table>
         </div>

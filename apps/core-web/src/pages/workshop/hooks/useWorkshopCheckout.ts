@@ -18,6 +18,7 @@ import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useCheckoutBilling } from './useCheckoutBilling'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -62,13 +63,23 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     groupedCheckoutTasks,
     discountSeedFromInvoice,
-    checkoutSubtotal,
-    checkoutDiscountTotal,
-    checkoutNetTotal,
-    checkoutTaxTotal,
-    checkoutGrossTotal,
     orderGrandTotal,
   } = calculations
+
+  const billing = useCheckoutBilling({
+    order,
+    taskLineItemOverrides,
+    calculations,
+    invoice: fetchedInvoice,
+    hasUnsavedDiscounts: Object.keys(discounts.lineDiscountOverrides).length > 0,
+  })
+  const {
+    subtotal: checkoutSubtotal,
+    discountTotal: checkoutDiscountTotal,
+    net: checkoutNetTotal,
+    tax: checkoutTaxTotal,
+    gross: checkoutGrossTotal,
+  } = billing
 
   const isLocked = order?.status === 'INVOICED'
   const hasLinkedInvoice = !!activeInvoiceId
@@ -144,6 +155,9 @@ export function useWorkshopCheckout({
     checkoutDiscountTotal,
     checkoutNetTotal,
     checkoutTaxTotal,
+    shopSupplies: billing.shopSupplies,
+    shopSuppliesError: billing.previewError,
+    onRetryShopSupplies: billing.retryPreview,
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,

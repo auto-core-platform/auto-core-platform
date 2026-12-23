@@ -237,4 +237,62 @@ describe('Workshop invoice draft staleness (e2e, AUT-2422)', () => {
       sequenceOf(number) + 1,
     );
   });
+
+  it('AUT-4048 previews the shop supplies before the draft exists with the amounts the draft then carries', async () => {
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenantId },
+      data: {
+        shop_supplies_enabled: true,
+        shop_supplies_percent: 3,
+        shop_supplies_cap_net: 15,
+      },
+    });
+    try {
+      const vehicleId = await createWorkshopVehicle(prisma, customerId);
+      const order = await auth(api().post('/api/workshop/orders'))
+        .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
+        .expect(201);
+      const orderId = order.body.id as string;
+      const task = await auth(
+        api().post(`/api/workshop/orders/${orderId}/tasks`),
+      )
+        .send({ title: 'Service' })
+        .expect(201);
+      const taskId = task.body.id as string;
+      await saveLines(orderId, taskId, 0, [
+        { description: 'Inspection', unitPrice: 200 },
+      ]);
+
+      const preview = await auth(
+        api().get(`/api/workshop/orders/${orderId}/billing-preview`),
+      ).expect(200);
+      expect(preview.body.shop_supplies).toEqual({
+        percent: '3',
+        net: '6.00',
+        tax_rate: '20.00',
+      });
+
+      await auth(api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`))
+        .send({ status: 'DONE' })
+        .expect(200);
+      const draft = await auth(api().post('/api/invoices/drafts'))
+        .send({ workshopOrderId: orderId })
+        .expect(201);
+      const surcharge = draft.body.items.find(
+        (item: { is_shop_supplies?: boolean }) => item.is_shop_supplies,
+      );
+      expect(Number(surcharge.unit_price)).toBe(6);
+      expect(Number(draft.body.total_gross)).toBeCloseTo(247.2);
+
+      // Another tenant's order id answers like an unknown one.
+      await auth(
+        api().get(`/api/workshop/orders/unknown-order/billing-preview`),
+      ).expect(404);
+    } finally {
+      await prisma.legalEntity.updateMany({
+        where: { tenant_id: tenantId },
+        data: { shop_supplies_enabled: false },
+      });
+    }
+  });
 });

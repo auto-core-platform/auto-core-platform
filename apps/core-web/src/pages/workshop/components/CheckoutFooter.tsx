@@ -14,6 +14,7 @@ import {
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
+import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
 import { checkoutVatBuckets, type CheckoutFixedTotals } from "./checkout-vat";
@@ -33,6 +34,9 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
+  /** AUT-4048: the shop supplies preview could not be loaded. */
+  shopSuppliesError?: boolean;
+  onRetryShopSupplies?: () => void;
 }
 
 type FooterSummaryProps = CheckoutSummaryProps & CheckoutActionBindingProps
@@ -46,7 +50,7 @@ function footerTotalLines(
   const netTotal = fixedTotals?.net ?? summaryProps.checkoutNetTotal
   const taxTotal = fixedTotals?.tax ?? summaryProps.checkoutTaxTotal
   const grossTotal = fixedTotals?.gross ?? summaryProps.checkoutGrossTotal
-  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal)
+  const vatBuckets = fixedTotals ? fixedTotals.vat : checkoutVatBuckets(summaryProps.groupedCheckoutTasks, taxTotal, summaryProps.shopSupplies)
   const vat: DocumentTotalLine[] = vatBuckets
     ? vatBuckets.map((bucket) => ({
         id: String(bucket.rate),
@@ -127,6 +131,8 @@ export function CheckoutFooter({
   overrideKey,
   draftBlockReason,
   fixedTotals,
+  shopSuppliesError,
+  onRetryShopSupplies,
   checkInHref,
   acceptAction,
   ...summaryProps
@@ -144,7 +150,12 @@ export function CheckoutFooter({
       net={totals.net}
       vat={totals.vat}
       gross={totals.gross}
-      hint={<CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      hint={
+        <>
+          <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
+          <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
+        </>
+      }
       primaryAction={
         acceptAction ?? <OrderPrimaryAction
           orderId={record.id}
