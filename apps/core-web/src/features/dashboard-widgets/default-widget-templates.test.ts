@@ -48,7 +48,7 @@ describe('defaultWidgetsForAccess', () => {
     expect(keys(accessForRole('ACCOUNTING'))).not.toContain('gewaehrleistungDue')
   })
 
-  it('WHEN the capacity permission is held too THEN the status donut is added', () => {
+  it('WHEN the capacity permission is held too THEN the open-orders status widget is added', () => {
     const access = toAccess({
       permissions: ['workshop.order.read', 'workshop.capacity.read'],
       uiProfile: 'STANDARD',
@@ -95,6 +95,13 @@ describe('workshop default widget requests', () => {
     const url = new URL(resolveWidgetRequest(overdue?.href ?? '', '2026-12-20')?.apiUrl ?? '', 'http://localhost')
     expect(url.searchParams.get('scheduledFrom')).toBeNull()
     expect(url.searchParams.get('scheduledBefore')).toBe('2026-12-19T23:00:00.000Z')
+  })
+
+  it('WHEN the status widget loads THEN the API gets only the open statuses, no invoiced or cancelled orders (AUT-2863)', () => {
+    const byStatus = workshopTemplates.find((template) => template.templateKey === 'workshopByStatus')
+    const request = resolveWidgetRequest(byStatus?.href ?? '')
+    expect(new URL(request?.apiUrl ?? '', 'http://localhost').searchParams.get('statuses')).toBe('SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED')
+    expect(request?.queryParams.filters).toEqual([])
   })
 
   it('WHEN the ready widget loads THEN it asks for completed orders', () => {

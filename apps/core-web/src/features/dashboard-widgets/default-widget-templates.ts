@@ -1,4 +1,5 @@
 import { can, type Access, type PermissionId } from '@/access/access'
+import { OPEN_ORDERS_BY_STATUS_HREF } from '@/features/dashboard-widgets/open-orders-by-status'
 import type { DashboardWidget, DashboardWidgetTemplateKey } from '@/features/dashboard-widgets/types'
 
 export type DashboardWidgetTemplate = Pick<
@@ -50,7 +51,7 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     templateKey: 'workshopByStatus',
     permission: 'workshop.capacity.read',
     sourceKey: 'workshop-orders',
-    href: '/workshop/orders',
+    href: OPEN_ORDERS_BY_STATUS_HREF,
     displayType: 'donut',
     groupByField: 'status',
   },
