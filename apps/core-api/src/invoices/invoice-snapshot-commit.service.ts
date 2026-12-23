@@ -114,12 +114,12 @@ export async function loadOrderingCustomer(
   });
 }
 
-/** The draft date moves to the issue day; the supply date keeps the old draft day and the due date follows the new day. */
+/**
+ * AUT-3315: the invoice date is the issue day. The supply date keeps the old draft day; a due date set by
+ * hand stays, the default one is computed from the issue day.
+ */
 function redateInvoiceToIssueDay<
-  T extends Pick<
-    Invoice,
-    'date' | 'supply_date_from' | 'supply_date_to' | 'due_date_manual'
-  >,
+  T extends Pick<Invoice, 'date' | 'supply_date_from' | 'supply_date_to'>,
 >(invoice: T, issueDate: Date, timeZone: string): T {
   // Same default as computeInvoiceDates: the draft's calendar day in the site time zone, as noon UTC.
   const draftDay = new Date(
@@ -131,7 +131,6 @@ function redateInvoiceToIssueDay<
     date: issueDate,
     supply_date_from: supplyFrom,
     supply_date_to: invoice.supply_date_to ?? supplyFrom,
-    due_date_manual: false,
   };
 }
 
@@ -143,8 +142,8 @@ export class InvoiceSnapshotCommitService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     sourceIdentity: InvoiceSourceIdentity,
-    date: Date,
-    options?: { fallbackDate?: Date },
+    /** `null`: the invoice is being issued now; the context then carries `issueDate`. */
+    date: Date | null,
   ): Promise<InvoiceCommitmentContext> {
     assertBrandingWriterEnabled();
 
@@ -168,7 +167,6 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       date,
       sourceOwnership.legalEntityId,
-      options?.fallbackDate,
     );
     await lockInvoiceSource(tx, tenantId, authorizedSiteIds, sourceIdentity);
 
@@ -185,7 +183,7 @@ export class InvoiceSnapshotCommitService {
       sourceIdentity,
       authorizedSiteIds: [...authorizedSiteIds],
       ownership,
-      ...(effectiveDate !== date ? { issueDate: effectiveDate } : {}),
+      ...(date === null ? { issueDate: effectiveDate } : {}),
     };
   }
 
@@ -204,8 +202,8 @@ export class InvoiceSnapshotCommitService {
       inKindCredit?: Prisma.Decimal;
       /** False for read-only callers (the preview): the brand logo row is read, not locked. */
       lockLogo?: boolean;
-      /** AUT-3314: a draft date inside the fiscal lock is replaced by today (supply dates stay), if today is open. */
-      redateIfLocked?: boolean;
+      /** AUT-3315: issue the draft with today's date; ignored when `commitmentContext` is passed. */
+      issueNow?: boolean;
     },
   ): Promise<PreparedInvoiceSnapshot> {
     const { tx, tenantId, margin, inKindCredit } = input;
@@ -218,8 +216,7 @@ export class InvoiceSnapshotCommitService {
         tx,
         tenantId,
         invoice,
-        invoice.date,
-        input.redateIfLocked ? { fallbackDate: new Date() } : undefined,
+        input.issueNow ? null : invoice.date,
       ));
     assertCommitmentContextMatches(tenantId, invoice, commitmentContext);
     const { ownership } = commitmentContext;

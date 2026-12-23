@@ -117,11 +117,50 @@ describe("WorkshopOrderWarrantyClaims: create", () => {
     expect(mutateAsync).toHaveBeenCalledWith({
       orderId: "order-1",
       payload: { type: "GARANTIE", complaint: "Kupplung rutscht" },
+      idempotencyKey: expect.any(String),
     });
     const updater = setSearchParams.mock.calls[0][0] as (previous: URLSearchParams) => URLSearchParams;
     const next = updater(new URLSearchParams("status=CLOSED&claim=old"));
     expect(next.get("claim")).toBe("claim-new");
     expect(next.has("status")).toBe(false);
+  });
+
+  async function fillDialog(complaint: string) {
+    fireEvent.click(screen.getByRole("button", { name: createClaimLabel }));
+    const dialog = await screen.findByRole("dialog", { name: D.title });
+    fireEvent.change(within(dialog).getByLabelText(D.complaint), { target: { value: complaint } });
+    return within(dialog).getByRole("button", { name: D.save });
+  }
+
+  it("sends one create for a double click, even before the pending state has rendered", async () => {
+    const mutateAsync = vi.fn(() => new Promise<{ id: string }>(() => undefined));
+    givenCreate(mutateAsync);
+    render(pageTree());
+    const save = await fillDialog("Defekt");
+
+    fireEvent.click(save);
+    fireEvent.click(save);
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("repeats a failed create with the same key, and takes a new key for a changed entry", async () => {
+    const mutateAsync = vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => {
+      throw new Error("offline");
+    });
+    givenCreate(mutateAsync);
+    render(pageTree());
+    const save = await fillDialog("Defekt");
+    const keyOfCall = (index: number) => (mutateAsync.mock.calls[index][0] as { idempotencyKey: string }).idempotencyKey;
+
+    await act(async () => void fireEvent.click(save));
+    await act(async () => void fireEvent.click(save));
+    fireEvent.change(screen.getByLabelText(D.complaint, { exact: false }), { target: { value: "Anderer Defekt" } });
+    await act(async () => void fireEvent.click(save));
+
+    expect(mutateAsync).toHaveBeenCalledTimes(3);
+    expect(keyOfCall(1)).toBe(keyOfCall(0));
+    expect(keyOfCall(2)).not.toBe(keyOfCall(0));
   });
 
   it("does not move the advisor back to the claims tab when the create finishes after they left it", async () => {

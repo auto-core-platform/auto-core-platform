@@ -169,11 +169,11 @@ test.describe("AUT-2586 PDF ansehen", () => {
     await page.getByTestId("po-more-menu").click();
     await expect(page.getByRole("menuitem", { name: detail.viewPdf })).toBeVisible();
     await testInfo.attach("purchase-order-view-pdf-menu-open-de-1280", { body: await page.screenshot(), contentType: "image/png" });
-    const popupEvent = context.waitForEvent("page");
+    // Headless Chromium has no PDF viewer: the blob navigation of the new tab becomes a download. It can start before the
+    // click returns, so the listener is attached the moment the tab opens.
+    const downloadEvent = context.waitForEvent("page").then((popup) => popup.waitForEvent("download"));
     await page.getByRole("menuitem", { name: detail.viewPdf }).click();
-    const popup = await popupEvent;
-    // Headless Chromium has no PDF viewer: the blob navigation of the new tab becomes a download.
-    const download = await popup.waitForEvent("download");
+    const download = await downloadEvent;
     await expect.poll(() => pdfRequests.length).toBe(1);
     expect(pdfRequests[0]).toContain("language=de");
     expect(download.url()).toMatch(/^blob:/);
@@ -203,7 +203,7 @@ test.describe("AUT-2586 quantity field", () => {
       await openOrder(page, { status: "DRAFT" });
 
       await page.getByRole("button", { name: "10", exact: true }).click();
-      const input = page.getByRole("spinbutton", { name: "Menge BP-2586" });
+      const input = page.getByRole("textbox", { name: "Menge BP-2586" });
       await input.fill(invalid);
       await expect(page.getByRole("alert").filter({ hasText: detail.quantityInvalid })).toBeVisible();
       await expect(input).toHaveAttribute("aria-invalid", "true");

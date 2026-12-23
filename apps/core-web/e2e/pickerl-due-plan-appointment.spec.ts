@@ -127,6 +127,21 @@ async function openList(page: Page) {
 /** The actions of the row that is planned (table row on desktop, card on phones). */
 const plannedRow = (page: Page) => page.locator('[data-pickerl-row="v-plan-10"]').filter({ visible: true })
 
+/** Phone cards show one button only (AUT-3660), so there "Termin planen" is in the card's menu. */
+async function planFromRow(page: Page, width: number, beforeClick: () => Promise<void>) {
+  let plan = plannedRow(page).getByRole('link', { name: PLAN })
+  if (width < 768) {
+    await page.getByRole('listitem').filter({ hasText: 'W-PL10' }).getByRole('button', { name: /Aktionen für/ }).click()
+    plan = page.getByRole('menuitem', { name: PLAN })
+    await expect(plan).toBeVisible()
+    expect((await plan.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  } else {
+    await plan.scrollIntoViewIfNeeded()
+  }
+  await beforeClick()
+  await plan.click()
+}
+
 async function expectPrefilledPlanner(page: Page) {
   await expect(page).toHaveURL(/\/workshop\/planner/)
   const sheet = page.getByRole('dialog')
@@ -167,11 +182,7 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
       const { errors, state } = await setup(page)
       await openList(page)
 
-      const plan = plannedRow(page).getByRole('link', { name: PLAN })
-      await plan.scrollIntoViewIfNeeded()
-      if (width < 768) expect((await plan.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      await attach(testInfo, `pickerl-due-plan-row-de-${width}`, page)
-      await plan.click()
+      await planFromRow(page, width, () => attach(testInfo, `pickerl-due-plan-row-de-${width}`, page))
 
       await expectPrefilledPlanner(page)
       await attach(testInfo, `pickerl-plan-planner-prefilled-de-${width}`, page)
@@ -187,8 +198,8 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
         scheduledStartAt: '2027-01-08T08:00:00.000Z',
       })
       expect(state.createBodies[0]).not.toHaveProperty('appointmentTypeId')
-      const openOrder = plannedRow(page).getByRole('button', { name: OPEN_ORDER })
-      await expect(openOrder).toBeInViewport()
+      await expect(plannedRow(page)).toBeInViewport()
+      if (width >= 768) await expect(plannedRow(page).getByRole('button', { name: OPEN_ORDER })).toBeVisible()
       await expect(plannedRow(page).getByRole('link', { name: PLAN })).toHaveCount(0)
       expect(errors).toEqual([])
       await attach(testInfo, `pickerl-plan-booked-back-on-list-de-${width}`, page)
@@ -266,7 +277,8 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
       expect(state.scheduleBodies).toHaveLength(1)
       expect(state.scheduleBodies[0]).toMatchObject({ bayId: 'bay-plan', scheduledStartAt: BOOKED_START })
       expect(state.createBodies).toHaveLength(0)
-      await expect(plannedRow(page).getByRole('button', { name: OPEN_ORDER })).toBeInViewport()
+      await expect(plannedRow(page)).toBeInViewport()
+      if (width >= 768) await expect(plannedRow(page).getByRole('button', { name: OPEN_ORDER })).toBeVisible()
       await expect(plannedRow(page).getByRole('link', { name: PLAN })).toHaveCount(0)
       expect(errors).toEqual([])
       await attach(testInfo, `pickerl-plan-open-order-booked-de-${width}`, page)

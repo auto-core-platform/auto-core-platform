@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calculator, CheckCircle2, Lock, Printer, Send, XCircle } from 'lucide-react'
+import { Calculator, CheckCircle2, Lock, Printer, Send, Trash2, XCircle } from 'lucide-react'
 
 import type { WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
 import { formatDate } from '@/lib/format'
@@ -36,6 +36,8 @@ export type WarrantyClaimPageHandlers = {
   reject?: () => void
   /** Opens the close confirmation of the editor. */
   close?: () => void
+  /** Opens the delete confirmation of a draft. */
+  delete?: () => void
   /** Sets the claimed amount to the net total of the selected lines (autosaved like a typed amount). */
   useLinesTotal?: () => void
 }
@@ -149,6 +151,14 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       icon: Lock,
       handler: 'close',
       isAvailable: canChangeTo('CLOSED'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimDelete,
+      kind: 'dialog',
+      label: t('registryActions.warrantyDelete'),
+      icon: Trash2,
+      handler: 'delete',
+      isAvailable: (claim) => claim.status === 'DRAFT',
     }),
     claimAction(t, {
       id: ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal,

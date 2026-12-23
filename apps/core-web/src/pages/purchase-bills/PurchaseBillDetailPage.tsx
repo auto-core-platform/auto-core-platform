@@ -1,17 +1,16 @@
 import { useEffect } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { usePurchaseInvoice } from '@/api/usePurchaseInvoices'
-import { Button } from '@/components/ui/button'
-import { ArrowLeft } from 'lucide-react'
 import { PurchaseBillForm } from '@/components/purchase-bills/PurchaseBillForm'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { PurchaseBillDetailView } from './PurchaseBillDetailView'
+import { PurchaseBillBackLink } from './PurchaseBillBackLink'
 
 export default function PurchaseBillDetailPage() {
     const { t } = useTranslation('finance')
@@ -31,12 +30,7 @@ export default function PurchaseBillDetailPage() {
     if (error || !invoice) {
         return (
             <div className="p-6">
-                <Button variant="outline" asChild>
-                    <Link to="/purchase-bills">
-                        <ArrowLeft className="h-4 w-4 mr-2" />
-                        {t('actions.backToBills')}
-                    </Link>
-                </Button>
+                <PurchaseBillBackLink />
                 <Empty className="mt-4">
                     <EmptyDescription className="text-destructive">{t('purchaseBills.detail.loadFailed')}</EmptyDescription>
                 </Empty>
@@ -54,5 +48,5 @@ export default function PurchaseBillDetailPage() {
         )
     }
 
-    return <PurchaseBillDetailView invoice={invoice} />
+    return <PurchaseBillDetailView key={invoice.id} invoice={invoice} />
 }

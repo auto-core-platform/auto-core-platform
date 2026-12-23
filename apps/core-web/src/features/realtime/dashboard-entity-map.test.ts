@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { consentKeys } from "@/api/customer-consent";
@@ -67,6 +68,37 @@ describe("dashboard realtime entity mapping", () => {
       "purchase-bills",
       "purchase-invoices",
     ]);
+  });
+
+  it("AUT-3829: a capacity signal reloads every shown capacity week and the free-slot search", () => {
+    const keys = getQueryKeysToInvalidateForEntity({ type: "WORKSHOP_CAPACITY" });
+
+    expect(keys).toEqual([
+      [...workshopKeys.all, "capacity"],
+      [...workshopKeys.all, "free-slots"],
+      workshopKeys.holidaysAll(),
+    ]);
+    const client = new QueryClient();
+    const week = workshopKeys.capacity("2027-01-04", "site-a");
+    const slots = workshopKeys.freeSlots({ hours: 3 });
+    client.setQueryData(week, {});
+    client.setQueryData(slots, {});
+    const holidays = workshopKeys.holidays("2027-01-01", "2027-12-31");
+    client.setQueryData(holidays, {});
+    client.setQueryData(workshopKeys.settings(), {});
+    for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+    expect(client.getQueryState(week)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(slots)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(holidays)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(workshopKeys.settings())?.isInvalidated).toBe(false);
+    expect(
+      isEntityUpdatedPayload({
+        type: "WORKSHOP_CAPACITY",
+        action: "UPDATED",
+        bulk: true,
+        timestamp: new Date().toISOString(),
+      }),
+    ).toBe(true);
   });
 
   it("maps WORKSHOP_ORDER to workshop domain query keys", () => {

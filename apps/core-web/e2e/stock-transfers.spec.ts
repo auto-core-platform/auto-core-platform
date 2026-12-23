@@ -1495,7 +1495,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    const qtyInput = dialog.getByRole('spinbutton')
+    const qtyInput = dialog.getByRole('textbox', { name: /^Received quantity/ })
     expect((await qtyInput.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await qtyInput.fill('3')
 

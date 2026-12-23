@@ -18,6 +18,7 @@ import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -32,7 +33,6 @@ export function useWorkshopCheckout({
 }: UseWorkshopCheckoutOptions) {
   const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
-  const createDraftInvoice = useCreateDraftInvoice()
   const issueInvoice = useIssueInvoice()
   const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
@@ -72,6 +72,15 @@ export function useWorkshopCheckout({
 
   const isLocked = order?.status === 'INVOICED'
   const hasLinkedInvoice = !!activeInvoiceId
+  const discountSave = useCheckoutDiscountPersistence(updateInvoiceDiscount.mutateAsync, {
+    invoiceId: activeInvoiceId,
+    fetchedInvoice,
+    isLocked,
+    overrides: discounts.lineDiscountOverrides,
+    rows: checkoutLineRowByRowKey,
+    groups: groupedCheckoutTasks,
+  })
+  const createDraftInvoice = useCreateDraftInvoice(discountSave.saveToNewDrafts)
   const invoiceStatus = fetchedInvoice?.status ?? null
 
   const {
@@ -98,6 +107,7 @@ export function useWorkshopCheckout({
     setIsIssueConfirmOpen: issueConfirm.setIsOpen,
     setIsIssueConfirming: issueConfirm.setIsConfirming,
     setIssueMissingFields: issueConfirm.setMissingFields,
+    setIssueNumberTaken: issueConfirm.setNumberTaken,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -109,16 +119,18 @@ export function useWorkshopCheckout({
     checkoutLineRowByRowKey,
     checkoutLineRows,
     discountSeedFromInvoice,
-    updateInvoiceDiscount,
+    updateInvoiceDiscount: { mutateAsync: discountSave.saveForIssue },
     beginIssueRequest: issueConfirm.beginRequest,
     endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
     issueOverride: issueBlock.override,
     clearIssueOverride: issueBlock.clearOverride,
+    regenerateDraft: draftMaintenance.handleRegenerateDraft,
     setExpandedTaskGroups: discounts.setExpandedTaskGroups,
     setTaskDiscountOverrides: discounts.setTaskDiscountOverrides,
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
+    requestDiscountSave: discountSave.requestSave,
   })
 
   const customerBlock = customerBlockOf(order?.customer)
@@ -148,6 +160,7 @@ export function useWorkshopCheckout({
     onIssueOverrideChange: issueBlock.setOverride,
     issueBlocked: issueNeedsOverride(customerBlock.blockLevel, issueBlock.override),
     overrideKey: checkoutCustomerKey(order),
+    onCommitDiscounts: discountSave.requestSave,
   })
 
   return {
@@ -182,11 +195,14 @@ export function useWorkshopCheckout({
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
     ...draftMaintenance,
+    handleRegenerateDraft: () => discountSave.saveAround(draftMaintenance.handleRegenerateDraft),
+    discountLeaveDialogProps: discountSave.leaveDialogProps,
     issueDialogProps: buildIssueDialogProps({
       isOpen: issueConfirm.isOpen,
       isConfirming: issueConfirm.isConfirming,
       issuePending: issueInvoice.isPending,
       missingFields: issueConfirm.missingFields,
+      numberTaken: issueConfirm.numberTaken,
       invoice: fetchedInvoice,
       totals: resolveIssueDialogTotals(fetchedInvoice, {
         discount: checkoutDiscountTotal,

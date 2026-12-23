@@ -58,6 +58,7 @@ function ColumnOrderCards({
   assignmentHintKind,
   pendingMoves,
   mechanicNameById,
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
 }: {
@@ -69,6 +70,7 @@ function ColumnOrderCards({
   assignmentHintKind?: BoardAssignmentTarget['kind'] | null
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
+  showWaitingReason: boolean
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
 }) {
@@ -86,6 +88,7 @@ function ColumnOrderCards({
           quickAssignTargets={quickAssignTargets}
           assignmentHintKind={assignmentHintKind}
           taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
+          showWaitingReason={showWaitingReason}
           onQuickAssign={(target) => onQuickAssign(order.id, target)}
           onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
         />
@@ -139,6 +142,21 @@ function WorkshopBoardColumnHeader({
   )
 }
 
+/** Body of a column without shown cards: a drop slot while a card is dragged over it, else the empty hint. */
+function EmptyColumnBody({ isDropTarget }: { isDropTarget: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (isDropTarget) {
+    return (
+      <div
+        data-testid="board-drop-slot"
+        aria-hidden="true"
+        className="h-20 rounded-md border-2 border-dashed border-muted-foreground/40"
+      />
+    )
+  }
+  return <p className="text-xs text-muted-foreground text-center mt-4">{t('board.emptyColumn')}</p>
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
@@ -154,6 +172,7 @@ export function WorkshopBoardColumn({
   onQuickUnassign,
   canAssign,
   targetHours,
+  loadOrders,
 }: {
   id: string
   label: string
@@ -171,8 +190,9 @@ export function WorkshopBoardColumn({
   canAssign: boolean
   /** Mechanic columns only (undefined = no meter): target hours today, null when unknown. */
   targetHours?: number | null
+  /** The hours this mechanic owns, also on other mechanics' cards. */
+  loadOrders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[]
 }) {
-  const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
     id,
     disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -201,7 +221,7 @@ export function WorkshopBoardColumn({
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
-      <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={orders} targetHours={targetHours} />
+      <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={loadOrders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         <ColumnOrderCards
@@ -213,19 +233,11 @@ export function WorkshopBoardColumn({
           assignmentHintKind={assignmentHintKind}
           pendingMoves={pendingMoves}
           mechanicNameById={mechanicNameById}
+          showWaitingReason={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />
-        {shownCount === 0 && isDragging && isOver && (
-          <div
-            data-testid="board-drop-slot"
-            aria-hidden="true"
-            className="h-20 rounded-md border-2 border-dashed border-muted-foreground/40"
-          />
-        )}
-        {shownCount === 0 && !(isDragging && isOver) && (
-          <p className="text-xs text-muted-foreground text-center mt-4">{t('board.emptyColumn')}</p>
-        )}
+        {shownCount === 0 && <EmptyColumnBody isDropTarget={isDragging && isOver} />}
       </div>
     </div>
   )

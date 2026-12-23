@@ -1,0 +1,339 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleInventoryRole,
+  VehicleLedgerEntryType,
+  VehiclePurchaseStatus,
+  VehicleRecordSource,
+  VehicleSaleStatus,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { RequestContextService } from '../common/services/request-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  assertPersistedSiteId,
+  lockSitesAndAssertActive,
+} from '../site/document-retarget.helpers.js';
+import { AuditService } from '../audit/audit.service.js';
+import { FinanceService } from '../finance/finance.service.js';
+import {
+  partyWriteContext,
+  setOwnerInTx,
+} from '../vehicle/vehicle-party.writer.js';
+import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
+import { deactivateVehicleListingsOnSale } from '../vehicle/listing/vehicle-listing-sale-deactivate.js';
+import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-listing-push.service.js';
+import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
+import {
+  VEHICLE_PURCHASE_REVERSAL_BLOCKED,
+  findPurchaseReversalBlock,
+  type VehiclePurchaseReversalRuleCode,
+} from './vehicle-purchase.reversal.js';
+import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
+
+const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
+  VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
+    'Only a received vehicle purchase can be cancelled.',
+  VEHICLE_PURCHASE_REVERSAL_TRADE_IN:
+    'A trade-in purchase belongs to its vehicle sale.',
+  VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD:
+    'The vehicle was sold or has left stock.',
+  VEHICLE_PURCHASE_REVERSAL_IN_PREP:
+    'Finish the stock preparation of the vehicle first.',
+  VEHICLE_PURCHASE_REVERSAL_RESERVED: 'Release the reservation first.',
+};
+
+type Db = Prisma.TransactionClient | PrismaService;
+type LoadedPurchase = Prisma.VehiclePurchaseGetPayload<{
+  include: { vehicle: true };
+}>;
+
+/** Cancels a received purchase with a counter booking and takes the vehicle out of stock (AUT-3576). */
+@Injectable()
+export class VehiclePurchaseReversalService {
+  private readonly prisma: PrismaService;
+  private readonly tenantContext: TenantContextService;
+  private readonly siteContext: SiteContextService;
+  private readonly ledger: VehicleLedgerService;
+  private readonly finance: FinanceService;
+  private readonly auditService: AuditService;
+  private readonly requestContext: RequestContextService;
+  private readonly autoscout24DmsPush: Autoscout24DmsListingPushService;
+
+  // Fields are assigned in the body: cohesion analysis counts parameter-property constructors separately.
+  constructor(
+    prisma: PrismaService,
+    tenantContext: TenantContextService,
+    siteContext: SiteContextService,
+    ledger: VehicleLedgerService,
+    finance: FinanceService,
+    auditService: AuditService,
+    requestContext: RequestContextService,
+    autoscout24DmsPush: Autoscout24DmsListingPushService,
+  ) {
+    this.prisma = prisma;
+    this.tenantContext = tenantContext;
+    this.siteContext = siteContext;
+    this.ledger = ledger;
+    this.finance = finance;
+    this.auditService = auditService;
+    this.requestContext = requestContext;
+    this.autoscout24DmsPush = autoscout24DmsPush;
+  }
+
+  async getStatus(id: string): Promise<VehiclePurchaseReversalStatusDto> {
+    const { tenantId, siteId } = await this.scope();
+    const purchase = await this.load(this.prisma, id, tenantId, siteId);
+    const blockedCode =
+      (await this.findRuleBlock(this.prisma, purchase, tenantId)) ??
+      (await this.findPeriodBlock(purchase));
+    return {
+      purchaseId: purchase.id,
+      status: purchase.status,
+      eligible: blockedCode === null,
+      blockedCode,
+    };
+  }
+
+  async reverse(
+    id: string,
+    reason: string,
+  ): Promise<VehiclePurchaseReversalStatusDto> {
+    const { tenantId, siteId } = await this.scope();
+    const stockCycle = await this.prisma.$transaction(async (tx) => {
+      const found = await this.load(tx, id, tenantId, siteId);
+      const persistedSiteId = assertPersistedSiteId(
+        found.site_id,
+        'Vehicle purchase site ownership is required',
+      );
+      await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+      const purchase = await this.load(tx, id, tenantId, siteId);
+      const blocked = await this.findRuleBlock(tx, purchase, tenantId);
+      if (blocked) {
+        throw blockedException(blocked);
+      }
+      // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
+      await this.finance.validateTransactionDate(purchase.received_at!, tx);
+      await this.applyReversal(tx, purchase, tenantId, persistedSiteId, reason);
+      return { siteId: persistedSiteId, vehicleId: purchase.vehicle!.id };
+    });
+    await this.autoscout24DmsPush
+      .deactivateAfterVehicleSale({
+        tenantId,
+        siteId: stockCycle.siteId,
+        vehicleId: stockCycle.vehicleId,
+        stockPurchaseId: id,
+      })
+      .catch(() => undefined);
+    return this.getStatus(id);
+  }
+
+  private async scope() {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    return { tenantId, siteId };
+  }
+
+  private async load(
+    db: Db,
+    id: string,
+    tenantId: string,
+    siteId: string,
+  ): Promise<LoadedPurchase> {
+    const purchase = await db.vehiclePurchase.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      include: { vehicle: true },
+    });
+    if (!purchase) {
+      throw new NotFoundException(`Vehicle purchase ${id} not found`);
+    }
+    return purchase;
+  }
+
+  private async findRuleBlock(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ): Promise<VehiclePurchaseReversalRuleCode | null> {
+    // A moved vehicle can have been sold at another of the caller's sites.
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const vehicleId = purchase.vehicle_id ?? '';
+    const salesSinceReceipt = await db.vehicleSale.count({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        vehicle_id: vehicleId,
+        status: {
+          in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
+        },
+        createdAt: { gte: purchase.received_at ?? purchase.createdAt },
+      },
+    });
+    return findPurchaseReversalBlock({
+      status: purchase.status,
+      acquisition_kind: purchase.acquisition_kind,
+      received_at: purchase.received_at,
+      vehicle: purchase.vehicle,
+      salesSinceReceipt,
+    });
+  }
+
+  private async findPeriodBlock(
+    purchase: LoadedPurchase,
+  ): Promise<'FISCAL_PERIOD_LOCKED' | null> {
+    try {
+      await this.finance.validateTransactionDate(purchase.received_at!);
+      await this.finance.validateTransactionDate(new Date());
+      return null;
+    } catch (error) {
+      if (error instanceof UnprocessableEntityException) {
+        return 'FISCAL_PERIOD_LOCKED';
+      }
+      throw error;
+    }
+  }
+
+  private async applyReversal(
+    tx: Prisma.TransactionClient,
+    purchase: LoadedPurchase,
+    tenantId: string,
+    siteId: string,
+    reason: string,
+  ): Promise<void> {
+    const vehicle = purchase.vehicle!;
+    const guarded = await tx.vehiclePurchase.updateMany({
+      where: {
+        id: purchase.id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: VehiclePurchaseStatus.RECEIVED,
+      },
+      data: { status: VehiclePurchaseStatus.CANCELLED },
+    });
+    if (guarded.count === 0) {
+      throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived);
+    }
+    // Before the vehicle leaves stock: the listing lookup needs its lot.
+    await deactivateVehicleListingsOnSale(tx, {
+      tenantId,
+      siteId,
+      vehicleId: vehicle.id,
+      stockPurchaseId: purchase.id,
+    });
+    const removed = await tx.vehicle.updateMany({
+      where: {
+        id: vehicle.id,
+        tenant_id: tenantId,
+        inventory_role: vehicle.inventory_role,
+        stock_status: vehicle.stock_status,
+      },
+      data: withPlateNormalized({
+        inventory_role: VehicleInventoryRole.CUSTOMER,
+        stock_status: null,
+        stock_received_at: null,
+        stock_cost_basis: null,
+        tax_scheme: null,
+        location_id: null,
+        plate: null,
+        // Removing a plate resets the identity derived from it, as every plate change does.
+        ...(vehicle.plate
+          ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
+          : {}),
+      }),
+    });
+    if (removed.count === 0) {
+      throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.vehicleSold);
+    }
+    await this.restoreOwner(
+      tx,
+      tenantId,
+      vehicle.id,
+      purchase.previous_owner_customer_id,
+    );
+    await this.postCounterEntry(tx, tenantId, purchase, reason);
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'VehiclePurchase',
+        entityId: purchase.id,
+        action: AuditLogAction.UPDATE,
+        actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        source: this.requestContext.getSource() ?? 'API',
+        before: {
+          status: VehiclePurchaseStatus.RECEIVED,
+          plate: vehicle.plate,
+        },
+        after: { status: VehiclePurchaseStatus.CANCELLED, reason },
+        diff: { status: VehiclePurchaseStatus.CANCELLED },
+      },
+      tx,
+    );
+  }
+
+  /** The owner the stock intake cleared gets the vehicle back; otherwise it has none. */
+  private async restoreOwner(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+    previousOwnerId: string | null,
+  ): Promise<void> {
+    // The customer can have been deleted since the intake.
+    const customer = previousOwnerId
+      ? await tx.customer.findFirst({
+          where: { id: previousOwnerId, tenant_id: tenantId },
+          select: { id: true },
+        })
+      : null;
+    await setOwnerInTx(
+      tx,
+      partyWriteContext(tenantId),
+      vehicleId,
+      customer?.id ?? null,
+      VehicleRecordSource.MANUAL,
+    );
+  }
+
+  private async postCounterEntry(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    purchase: LoadedPurchase,
+    reason: string,
+  ): Promise<void> {
+    const original = await tx.vehicleLedgerEntry.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vehicle_purchase_id: purchase.id,
+        entry_type: VehicleLedgerEntryType.PURCHASE,
+        reversal_of_id: null,
+      },
+      select: { id: true, amount: true },
+    });
+    await this.ledger.append(
+      {
+        vehicleId: purchase.vehicle!.id,
+        entryType: VehicleLedgerEntryType.PURCHASE,
+        amount: (original?.amount ?? purchase.purchase_price).negated(),
+        vehiclePurchaseId: purchase.id,
+        reversalOfId: original?.id,
+        notes: reason,
+      },
+      tx,
+    );
+  }
+}
+
+function blockedException(
+  code: VehiclePurchaseReversalRuleCode,
+): ConflictException {
+  return new ConflictException({ code, message: BLOCKED_MESSAGES[code] });
+}

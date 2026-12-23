@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2, Undo2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -40,6 +40,8 @@ export type PurchaseOrderActionContext = {
   onSend: (po: PurchaseOrderDetailActionRecord) => void
   onCancel: (po: PurchaseOrderDetailActionRecord) => void
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
+  onReverseReceipt: (po: PurchaseOrderDetailActionRecord) => void
+  onCorrectReceipt: (po: PurchaseOrderDetailActionRecord) => void
   onViewPdf: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
@@ -125,6 +127,9 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
   return { create, remove, filterOverdue }
 }
 
+const hasReceivedQuantity = (po: PurchaseOrderDetailActionRecord): boolean =>
+  po.items.some((item) => Number(item.quantity_received) > 0)
+
 export function createPurchaseOrderDetailActions(
   t: TFunction<'finance'>,
   unbilledCount = 0,
@@ -209,6 +214,27 @@ export function createPurchaseOrderDetailActions(
     run: (po, { onReceive }) => onReceive(po),
   }
 
+  /** AUT-3287: the dialog of the receipts card lets the member pick the receipt. */
+  const reverseReceipt: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderReverseReceipt,
+    kind: 'dialog',
+    label: t('purchaseOrders.detail.receipts.reverseTitle'),
+    icon: Undo2,
+    isAllowed: canReceivePurchaseOrder,
+    isEnabled: (po) => po.status !== 'CANCELLED' && hasReceivedQuantity(po),
+    run: (po, { onReverseReceipt }) => onReverseReceipt(po),
+  }
+
+  const correctReceipt: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderCorrectReceipt,
+    kind: 'dialog',
+    label: t('purchaseOrders.detail.receipts.correctTitle'),
+    icon: Pencil,
+    isAllowed: canReceivePurchaseOrder,
+    isEnabled: hasReceivedQuantity,
+    run: (po, { onCorrectReceipt }) => onCorrectReceipt(po),
+  }
+
   const quickAdd: EntityActionDefinition<
     PurchaseOrderDetailActionRecord,
     PurchaseOrderActionContext
@@ -287,7 +313,20 @@ export function createPurchaseOrderDetailActions(
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, send, cancel, viewPdf, createBill, receive, quickAdd, edit, deleteItem, remove }
+  return {
+    markAsSent,
+    send,
+    cancel,
+    viewPdf,
+    createBill,
+    receive,
+    reverseReceipt,
+    correctReceipt,
+    quickAdd,
+    edit,
+    deleteItem,
+    remove,
+  }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {

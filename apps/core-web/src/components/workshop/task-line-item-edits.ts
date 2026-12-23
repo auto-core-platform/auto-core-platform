@@ -1,5 +1,6 @@
 import { lineGrossAmount, roundMoney } from '@/lib/money';
 import type { WorkshopLineItemType } from "@/api/types";
+import type { LaborStandardTimeSource } from "./labor-resolution";
 
 interface EditableLineItem {
   id: string;
@@ -8,6 +9,7 @@ interface EditableLineItem {
   qty: number;
   unitPrice: number;
   partExecutionStatus?: string | null;
+  standardTimeSource?: string | null;
 }
 
 /** Adds a line, or adds its quantity to the line with the same type and item number. */
@@ -15,8 +17,11 @@ export function mergeLineItem<T extends EditableLineItem>(
   lineItems: T[],
   next: T,
 ): { items: T[]; mergedId: string | null } {
+  // A chosen time stays on its own line: its source and audit belong to it.
   const existing = lineItems.find(
     (item) =>
+      next.standardTimeSource !== "CHOSEN" &&
+      item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
       item.type === next.type &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
@@ -61,6 +66,8 @@ export function buildLaborMetadata(
     type: WorkshopLineItemType;
     laborOperationId?: string;
     standardAw?: number | null;
+    standardTimeSource?: LaborStandardTimeSource;
+    standardTimeFitmentId?: string;
   },
   qty: number,
   internalCostRate: number | null,
@@ -69,6 +76,8 @@ export function buildLaborMetadata(
   return {
     laborOperationId: staged.laborOperationId,
     standardAw: staged.standardAw ?? qty,
+    standardTimeSource: staged.standardTimeSource,
+    standardTimeFitmentId: staged.standardTimeFitmentId,
     actualHours: null,
     internalCostRate,
   };

@@ -99,7 +99,7 @@ describe('PlannerBookingMenu', () => {
 
     fireEvent.click(screen.getByTestId('planner-mechanic-option-m-free'))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free', expectedMechanicId: 'm-away' }))
     expect(screen.queryByText('order page')).toBeNull()
   })
 
@@ -121,7 +121,7 @@ describe('PlannerBookingMenu', () => {
 
     fireEvent.click(await screen.findByText(/Zuweisung entfernen|Remove assignment/))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: null }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: null, expectedMechanicId: 'm-away' }))
   })
 
   it('reports a failed assignment', async () => {
