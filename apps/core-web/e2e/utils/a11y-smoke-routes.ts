@@ -30,6 +30,7 @@ import {
   createMockVendor,
   createMockWorkshopOrder,
 } from './mock-factories';
+import { REVENUE_STATEMENT } from './revenue-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -643,6 +644,18 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.receivables.title)(page);
       await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'revenue',
+    path: A11Y_SMOKE_PATHS_BY_NAME['revenue'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/revenue-report', REVENUE_STATEMENT);
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.revenue.title)(page);
+      await expect(page.getByRole('link', { name: 'RE-2026-0002' })).toBeVisible();
     },
   },
   {

@@ -8190,6 +8190,56 @@
         ]
       }
     },
+    "/api/finance/revenue-report": {
+      "get": {
+        "operationId": "FinanceController_getRevenueStatement",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day (YYYY-MM-DD); default: today at the site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "site_id",
+            "required": false,
+            "in": "query",
+            "description": "A site of the signed-in user (default: the active site).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (YYYY-MM-DD); default: today at the site.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueStatementDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/settings": {
       "get": {
         "operationId": "FinanceController_getSettings",
@@ -47939,6 +47989,224 @@
         },
         "required": [
           "url"
+        ]
+      },
+      "RevenueStatementPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "RevenueAmountsDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "RevenueSourceRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "vehicle_sales",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "source"
+        ]
+      },
+      "RevenueGroupRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "revenue_group_id",
+          "name"
+        ]
+      },
+      "RevenueDocumentRowDto": {
+        "type": "object",
+        "properties": {
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "vat": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Document day (YYYY-MM-DD)."
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "vehicle_sales",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "net",
+          "vat",
+          "gross",
+          "id",
+          "kind",
+          "number",
+          "date",
+          "customer_name",
+          "source"
+        ]
+      },
+      "RevenueStatementDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/RevenueStatementPeriodDto"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "totals": {
+            "description": "Invoices minus credit notes (same as the weekly report).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "invoiced": {
+            "description": "Invoices only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "credited": {
+            "description": "Credit notes only (negative).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RevenueAmountsDto"
+              }
+            ]
+          },
+          "by_source": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueSourceRowDto"
+            }
+          },
+          "by_revenue_group": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueGroupRowDto"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevenueDocumentRowDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "site_id",
+          "totals",
+          "invoiced",
+          "credited",
+          "by_source",
+          "by_revenue_group",
+          "documents"
         ]
       },
       "FinanceLegalEntityOptionDto": {

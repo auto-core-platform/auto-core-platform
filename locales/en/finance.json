@@ -1759,5 +1759,47 @@
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
     "transferFailed": "Transfer could not be requested."
+  },
+  "revenue": {
+    "title": "Revenue",
+    "from": "From",
+    "to": "To",
+    "site": "Site",
+    "export": "Export CSV",
+    "fileName": "revenue",
+    "totals": "Totals",
+    "invoiced": "Invoices",
+    "credited": "Credit notes",
+    "revenue": "Revenue",
+    "bySource": "By area",
+    "byGroup": "By revenue group",
+    "documents": "Documents",
+    "sum": "Total ({{count}})",
+    "showMore": "Show more",
+    "noGroup": "No revenue group",
+    "empty": "No documents in this period.",
+    "reversedPeriod": "From is after To.",
+    "loadFailed": "Could not load the revenue.",
+    "hintLabel": "How this is calculated",
+    "hint": "Issued invoices by invoice date, minus finalized credit notes. For margin-scheme sales, VAT is the margin VAT.",
+    "columns": {
+      "date": "Date",
+      "kind": "Type",
+      "number": "Number",
+      "customer": "Customer",
+      "source": "Area",
+      "net": "Net",
+      "vat": "VAT",
+      "gross": "Gross"
+    },
+    "source": {
+      "workshop": "Workshop",
+      "vehicle_sales": "Car sales",
+      "other": "Counter & other"
+    },
+    "kind": {
+      "invoice": "Invoice",
+      "credit_note": "Credit note"
+    }
   }
 }
