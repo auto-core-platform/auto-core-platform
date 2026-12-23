@@ -5,23 +5,28 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
 
 export class ConfirmedTradeInDto {
   @ApiProperty({ description: 'VIN of the confirmed trade-in vehicle.' })
   @IsString()
+  @MaxLength(17)
   vin!: string;
 
   @ApiProperty({ description: 'Confirmed trade-in value.' })
   @IsNumber()
+  @MaxVehiclePrice()
   allowance!: number;
 }
 
 export class ConfirmedVehicleSaleDto {
   @ApiProperty()
   @IsNumber()
+  @MaxVehiclePrice()
   sale_price!: number;
 
   @ApiProperty()
