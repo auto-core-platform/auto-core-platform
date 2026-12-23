@@ -5,7 +5,10 @@ import {
   WorkshopEstimateStatus,
   type AgentProposal,
 } from '@prisma/client';
-import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
+import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from '../invoices/shop-supplies.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildCurrentEstimateForBaseline,
@@ -185,38 +188,79 @@ function customerVersion(order: OrderImpactSource, now: Date) {
   );
 }
 
-async function estimateImpact(
-  prisma: PrismaService,
-  tenantId: string,
+type CustomerVersion = NonNullable<ReturnType<typeof customerVersion>>;
+
+function estimateImpact(
   order: OrderImpactSource,
   lines: readonly ProposedLine[],
-): Promise<AgentProposalEstimateImpactDto | null> {
-  const version = customerVersion(order, new Date());
-  if (!version?.snapshot || !order.site_id) return null;
+  version: CustomerVersion,
+  shopSupplies: ShopSuppliesSettings | null,
+  thresholdPct: string | null,
+): AgentProposalEstimateImpactDto {
   const snapshot = version.snapshot as unknown as WorkshopEstimateSnapshot;
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(tasksWithProposedLines(order, lines)),
     snapshot,
-    await loadShopSuppliesSettings(prisma, tenantId, order.site_id),
+    shopSupplies,
   );
   const approved = version.status === WorkshopEstimateStatus.APPROVED;
-  const overrun = approved
-    ? computeWorkshopEstimateOverrun({
-        approved: {
-          total_gross: snapshot.totals.total_gross,
-          lines: snapshot.lines,
-        },
-        currentLines: current.lines,
-        currentTotalGross: current.totalGross,
-        thresholdPct: await readOverrunThresholdPct(prisma, tenantId),
-      })
-    : null;
+  const overrun =
+    approved && thresholdPct !== null
+      ? computeWorkshopEstimateOverrun({
+          approved: {
+            total_gross: snapshot.totals.total_gross,
+            lines: snapshot.lines,
+          },
+          currentLines: current.lines,
+          currentTotalGross: current.totalGross,
+          thresholdPct,
+        })
+      : null;
   return {
     status: approved ? 'APPROVED' : 'SENT',
     estimate_gross: snapshot.totals.total_gross,
     new_gross: current.totalGross,
     over_threshold: overrun?.total_over_threshold ?? false,
   };
+}
+
+type ImpactCandidate = {
+  order: OrderImpactSource;
+  lines: ProposedLine[];
+  version: CustomerVersion;
+  siteId: string;
+};
+
+/** The tenant threshold is read once, the shop supplies settings once per site, however many orders there are. */
+async function estimateImpacts(
+  prisma: PrismaService,
+  tenantId: string,
+  candidates: readonly ImpactCandidate[],
+): Promise<Map<string, AgentProposalEstimateImpactDto>> {
+  const thresholdPct = candidates.some(
+    ({ version }) => version.status === WorkshopEstimateStatus.APPROVED,
+  )
+    ? await readOverrunThresholdPct(prisma, tenantId)
+    : null;
+  const suppliesBySite = new Map<string, ShopSuppliesSettings | null>();
+  for (const siteId of new Set(candidates.map(({ siteId }) => siteId))) {
+    suppliesBySite.set(
+      siteId,
+      await loadShopSuppliesSettings(prisma, tenantId, siteId),
+    );
+  }
+  return new Map(
+    candidates.map(({ order, lines, version, siteId }) => [
+      order.id,
+      estimateImpact(
+        order,
+        lines,
+        version,
+        suppliesBySite.get(siteId) ?? null,
+        thresholdPct,
+      ),
+    ]),
+  );
 }
 
 /**
@@ -232,15 +276,19 @@ export async function loadOrderImpacts(
   estimates: Map<string, AgentProposalEstimateImpactDto>;
   duplicates: Set<string>;
 }> {
-  const estimates = new Map<string, AgentProposalEstimateImpactDto>();
   const duplicates = new Set<string>();
+  const candidates: ImpactCandidate[] = [];
   const pending = pendingLinesByOrder(proposals);
+  const now = new Date();
   for (const order of orders) {
     const lines = pending.get(order.id);
     if (!lines) continue;
     for (const id of duplicateProposalIds(order, lines)) duplicates.add(id);
-    const impact = await estimateImpact(prisma, tenantId, order, lines);
-    if (impact) estimates.set(order.id, impact);
+    const version = customerVersion(order, now);
+    if (version?.snapshot && order.site_id) {
+      candidates.push({ order, lines, version, siteId: order.site_id });
+    }
   }
+  const estimates = await estimateImpacts(prisma, tenantId, candidates);
   return { estimates, duplicates };
 }

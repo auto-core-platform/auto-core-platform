@@ -194,6 +194,43 @@ describe('loadOrderImpacts (AUT-2802)', () => {
     }
   });
 
+  it('WHEN several orders of one site are listed THEN each setting is read once', async () => {
+    const findSite = jest.fn(async () => null);
+    const findSettings = jest.fn(async () => null);
+    const counting = {
+      site: { findFirst: findSite },
+      financeSettings: { findFirst: findSettings },
+    } as unknown as PrismaService;
+    const orderIds = ['wo-1', 'wo-2', 'wo-3'];
+
+    const { estimates } = await loadOrderImpacts(
+      counting,
+      tenantId,
+      orderIds.map((id) => ({
+        ...order([version(WorkshopEstimateStatus.APPROVED)]),
+        id,
+      })),
+      orderIds.map(
+        (id) =>
+          createMockProposal({
+            id: `p-${id}`,
+            payload_json: {
+              workshop_order_id: id,
+              line_item: {
+                description: 'Bremsscheiben',
+                quantity: 1,
+                unit_price_cents: 17980,
+              },
+            },
+          }) as AgentProposal,
+      ),
+    );
+
+    expect([...estimates.keys()]).toEqual(orderIds);
+    expect(findSite).toHaveBeenCalledTimes(1);
+    expect(findSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('WHEN no proposal is pending THEN nothing is reported', async () => {
     const result = await loadOrderImpacts(
       prisma,

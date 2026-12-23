@@ -43,7 +43,45 @@ async function open(page: Page, initial: ProposalFixture[]) {
   await openSupervision(page, () => pending)
 }
 
-async function mockOrderPage(page: Page) {
+const version = (status: 'SENT' | 'APPROVED') => ({
+  id: 'v1',
+  version: 1,
+  status,
+  sent_at: '2026-10-10T08:05:00.000Z',
+  valid_from: '2026-10-10T08:05:00.000Z',
+  valid_until: null,
+  total_net: '418.40',
+  total_tax: '83.68',
+  total_gross: '502.08',
+  snapshot_sha256: 'b'.repeat(64),
+  legal_text_version: 'kv-legal-de-v1',
+  retain_until: null,
+  legal_hold: false,
+  pdf_generated_at: null,
+  pdf_generation_error: null,
+  approval: null,
+})
+
+const OVERRUN = {
+  total_over_threshold: true,
+  new_work_lines: true,
+  approved_total_gross: '502.08',
+  current_total_gross: '723.24',
+  threshold_pct: '10.00',
+  new_line_count: 2,
+  detected_at: '2026-10-12T08:00:00.000Z',
+  notified_at: null,
+  notified_channel: null,
+  notified_amount_gross: null,
+  customer_reaction: null,
+  note: null,
+  requires_customer_notice: true,
+}
+
+type EstimateState = { versions: ReturnType<typeof version>[]; overrun_warning: typeof OVERRUN | null }
+const AWAITING = (): EstimateState => ({ versions: [version('SENT')], overrun_warning: null })
+
+async function mockOrderPage(page: Page, estimate: () => EstimateState = AWAITING) {
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0063', status: 'IN_PROGRESS' })
   const customer = createMockCustomer()
   const revisions: string[] = []
@@ -59,27 +97,7 @@ async function mockOrderPage(page: Page) {
             estimate_number: 'KV-2026-0063',
             year: 2026,
             created_at: '2026-10-10T08:00:00.000Z',
-            versions: [
-              {
-                id: 'v1',
-                version: 1,
-                status: 'SENT',
-                sent_at: '2026-10-10T08:05:00.000Z',
-                valid_from: '2026-10-10T08:05:00.000Z',
-                valid_until: null,
-                total_net: '418.40',
-                total_tax: '83.68',
-                total_gross: '502.08',
-                snapshot_sha256: 'b'.repeat(64),
-                legal_text_version: 'kv-legal-de-v1',
-                retain_until: null,
-                legal_hold: false,
-                pdf_generated_at: null,
-                pdf_generation_error: null,
-                approval: null,
-              },
-            ],
-            overrun_warning: null,
+            ...estimate(),
             send_enabled: true,
             customer_send_blockers: [],
             overrun_threshold_pct: '10.00',
@@ -142,19 +160,38 @@ test.describe('Agent supervision shows what an approval does to the estimate (AU
     })
   }
 
-  test('WHEN the approved estimate is exceeded THEN the group says so and the toast offers to inform the customer', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 900 })
+  test('WHEN the approved estimate is exceeded THEN the group says so and the toast opens the customer notice', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
     const errors = watchErrors(page)
+    let approved = false
     await open(page, lines(APPROVED))
+    page.on('request', (request) => {
+      if (request.url().includes('/api/agent-proposals/batch-apply')) approved = true
+    })
+    // The advisor looks at the order first: its estimate, still without overrun, is then cached.
+    await mockOrderPage(page, () => ({ versions: [version('APPROVED')], overrun_warning: approved ? OVERRUN : null }))
+    await new AutoCorePage(page, 'WO-2026-0063').navigate(`/workshop/orders/${ORDER_ID}`)
+    await expect(page.getByTestId('estimate-version-1')).toBeVisible()
+    await expect(page.getByTestId('estimate-overrun-banner')).toHaveCount(0)
+    await page.getByRole('link', { name: 'Agentenüberwachung' }).first().click()
+    await page.setViewportSize({ width: 375, height: 900 })
 
     await expect(notice(page)).toContainText(/KVA €\s502,08 bestätigt · neu €\s723,24/)
     await expect(notice(page)).toContainText('Überschreitung: Kunden informieren')
     await testInfo.attach('estimate-impact-approved-overrun-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     await page.getByTestId(`approve-group-${ORDER_ID}`).click()
-    await expect(page.getByRole('button', { name: 'Kunden informieren' })).toBeVisible()
+    const inform = page.getByRole('button', { name: 'Kunden informieren' })
+    await expect(inform).toBeVisible()
     await testInfo.attach('estimate-follow-up-inform-customer-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
-    expect(errors).toEqual([])
+    // The order page loads more than this flow mocks: only script errors and supervision calls count.
+    expect(errors.filter((error) => error.startsWith('pageerror') || error.includes('/api/agent-'))).toEqual([])
+
+    await inform.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Kunden über Mehrbedarf informiert' })).toBeVisible()
+    await expect(dialog).toContainText('723,24')
+    await testInfo.attach('estimate-follow-up-notice-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 
   test('WHEN the order has no sent or approved estimate THEN there is no notice and no follow-up', async ({ page }, testInfo) => {

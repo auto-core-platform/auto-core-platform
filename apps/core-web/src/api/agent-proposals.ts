@@ -48,7 +48,9 @@ function invalidateProposalQueries(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: agentProposalKeys.all })
   queryClient.invalidateQueries({ queryKey: agentActionKeys.all })
   queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all })
-  // An approved line changes the order's estimate state (overrun, AUT-2802).
+  // An approved line changes the order's estimate state (overrun, AUT-2802). A cached estimate from before is dropped,
+  // not only marked stale: the order page would check a follow-up link (?action=) against it and ignore the link.
+  queryClient.removeQueries({ queryKey: estimateQueryRoots.estimates, type: 'inactive' })
   queryClient.invalidateQueries({ queryKey: estimateQueryRoots.estimates })
 }
 
