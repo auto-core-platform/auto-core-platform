@@ -130,18 +130,16 @@ async function findOnlineBookings(
   now: Date,
   days: { firstDay: string; lastDay: string; timeZone: string },
 ): Promise<DayBooking[]> {
-  const scope = {
-    tenant_id: site.tenantId,
-    site_id: site.siteId,
-    scheduled_start_at: {
-      gte: localMidnight(days.firstDay, days.timeZone),
-      lt: localMidnight(addIsoDays(days.lastDay, 1), days.timeZone),
-    },
+  const startsInRange = {
+    gte: localMidnight(days.firstDay, days.timeZone),
+    lt: localMidnight(addIsoDays(days.lastDay, 1), days.timeZone),
   };
   const select = { scheduled_start_at: true, scheduled_end_at: true } as const;
   const holds = await db.workshopBookingRequest.findMany({
     where: {
-      ...scope,
+      tenant_id: site.tenantId,
+      site_id: site.siteId,
+      scheduled_start_at: startsInRange,
       status: WorkshopBookingRequestStatus.HELD,
       hold_expires_at: { gt: now },
     },
@@ -149,7 +147,9 @@ async function findOnlineBookings(
   });
   const orders = await db.workshopOrder.findMany({
     where: {
-      ...scope,
+      tenant_id: site.tenantId,
+      site_id: site.siteId,
+      scheduled_start_at: startsInRange,
       online_booking_request_id: { not: null },
       status: { not: WorkshopOrderStatus.CANCELLED },
     },
