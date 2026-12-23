@@ -1355,7 +1355,13 @@ describe('HrLeaveService', () => {
     });
 
     it.each([
-      ['below the booked minutes', 2000, 5000, -2000, ['LEAVE_BALANCE_NEGATIVE']],
+      [
+        'below the booked minutes',
+        2000,
+        5000,
+        -2000,
+        ['LEAVE_BALANCE_NEGATIVE'],
+      ],
       ['above the booked minutes', 15450, 5000, 11450, []],
       ['exactly the booked minutes', 4000, 5000, 0, []],
     ])(
@@ -1928,7 +1934,7 @@ describe('HrLeaveService', () => {
         const realWorkday = new HrWorkdayService(
           realPrisma as never,
           {
-            getOrCreateSettings: jest.fn().mockResolvedValue({
+            readSettings: jest.fn().mockResolvedValue({
               timezone: 'Europe/Vienna',
               openingHours: wienHours,
             }),
