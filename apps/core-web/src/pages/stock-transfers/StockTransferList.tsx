@@ -61,6 +61,14 @@ function TransferNumberCell({
   )
 }
 
+/**
+ * Stable renderer: DataTable mounts `cell` as a component, so an inline function in `columns` remounts the cell whenever
+ * `t` changes. That happens each time a lazy locale bundle arrives after the page load, and closed an open parts popover.
+ */
+function LinesCell({ row }: { row: { original: StockTransfer } }) {
+  return isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />
+}
+
 export default function StockTransferList() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -174,8 +182,7 @@ export default function StockTransferList() {
         header: t('stockTransfers.list.columns.lines'),
         enableSorting: false,
         meta: { mobile: 'details' as const },
-        cell: ({ row }) =>
-          isDataTablePendingRow(row.original) ? null : <StockTransferLinesSummary lines={row.original.lines} />,
+        cell: LinesCell,
       },
     ],
     [pending.dismiss, pending.edit, t],

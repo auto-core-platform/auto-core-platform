@@ -11802,6 +11802,18 @@
             }
           },
           {
+            "name": "matchExactNumber",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -11982,6 +11994,18 @@
             "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "matchExactNumber",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -24188,6 +24212,74 @@
         ]
       }
     },
+    "/api/employees/{id}/productivity": {
+      "get": {
+        "operationId": "EmployeeProductivityController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProductivityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      },
+      "put": {
+        "operationId": "EmployeeProductivityController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEmployeeProductivityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProductivityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      }
+    },
     "/api/hr/me": {
       "get": {
         "operationId": "HrController_me",
@@ -29843,6 +29935,48 @@
             "description": ""
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/swap": {
+      "post": {
+        "operationId": "TyreStorageController_swap",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Repeats of a booked swap return the stored set without booking again.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreSetSwapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Räderwechsel: hand out the stored set and store the removed one, both or nothing",
         "tags": [
           "tyre-sets"
         ]
@@ -53511,34 +53645,34 @@
           },
           "pickedQty": {
             "type": "number",
-            "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
+            "description": "Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty."
           },
           "stagedQty": {
             "type": "number",
-            "description": "Quantity currently staged in the job tote (order detail only)."
+            "description": "Quantity currently staged in the job tote (order detail and pick list)."
           },
           "consumedQty": {
             "type": "number",
-            "description": "Quantity already consumed/issued from the job tote (order detail only)."
+            "description": "Quantity already consumed/issued from the job tote (order detail and pick list)."
           },
           "returnLocationId": {
             "type": "string",
             "nullable": true,
-            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail only)."
+            "description": "Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list)."
           },
           "returnLocationLabel": {
             "type": "string",
             "nullable": true,
-            "description": "Display label of the return storage bin (order detail only)."
+            "description": "Display label of the return storage bin (order detail and pick list)."
           },
           "onOrderQty": {
             "type": "number",
-            "description": "Quantity still on order for this line, only when above zero (order detail only)."
+            "description": "Quantity still on order for this line, only when above zero (order detail and pick list)."
           },
           "ean": {
             "type": "string",
             "nullable": true,
-            "description": "EAN of the linked catalog item (order detail only); used to match scanner input."
+            "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
           },
           "unitPrice": {
             "type": "number"
@@ -53553,7 +53687,7 @@
           },
           "unit": {
             "type": "string",
-            "description": "Unit of the catalog item (order detail only); decides whether fractional quantities can be picked."
+            "description": "Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked."
           },
           "partExecutionStatus": {
             "type": "string",
@@ -53568,7 +53702,7 @@
           },
           "blocksCompletion": {
             "type": "boolean",
-            "description": "Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate."
+            "description": "Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate."
           },
           "laborOperationId": {
             "type": "string",
@@ -55552,6 +55686,19 @@
           "mechanic_inactive": {
             "type": "boolean"
           },
+          "mechanic_apprentice": {
+            "type": "boolean",
+            "description": "Apprentice at the end of the row period (effective-dated)."
+          },
+          "mechanic_productive_percent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Productive share at the end of the row period; null for rows without a person."
+          },
+          "utilisation_clocked_hours": {
+            "type": "string",
+            "description": "Clocked hours of days with a productive share: the basis of utilisation_percent."
+          },
           "period": {
             "type": "string"
           },
@@ -55635,6 +55782,9 @@
           "mechanic_id",
           "mechanic_name",
           "mechanic_inactive",
+          "mechanic_apprentice",
+          "mechanic_productive_percent",
+          "utilisation_clocked_hours",
           "period",
           "period_start",
           "period_end",
@@ -55730,7 +55880,7 @@
             "type": "number"
           },
           "unassigned_mechanics": {
-            "description": "Active mechanics without a site in their work schedule: their hours are missing from available hours.",
+            "description": "Productive employees without a site in their work schedule: their hours are missing from available hours.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopKpiUnassignedMechanicDto"
@@ -69186,6 +69336,69 @@
           "id"
         ]
       },
+      "EmployeeProductivityEntryDto": {
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Null for the initial value that applies from the start."
+          },
+          "productivePercent": {
+            "type": "number"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "effectiveFrom",
+          "productivePercent",
+          "role"
+        ]
+      },
+      "EmployeeProductivityResponseDto": {
+        "type": "object",
+        "properties": {
+          "currentPercent": {
+            "type": "number",
+            "description": "Share in effect today."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeProductivityEntryDto"
+            }
+          }
+        },
+        "required": [
+          "currentPercent",
+          "entries"
+        ]
+      },
+      "SetEmployeeProductivityDto": {
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "productivePercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "effectiveFrom",
+          "productivePercent"
+        ]
+      },
       "HrMeEmployeeDto": {
         "type": "object",
         "properties": {
@@ -76095,8 +76308,16 @@
               "NO_EMAIL",
               "NO_CONSENT",
               "NOT_AVAILABLE",
-              "SELLER_INCOMPLETE"
+              "SELLER_INCOMPLETE",
+              "CUSTOMER_BLOCKED",
+              "HAS_APPOINTMENT",
+              "RECENTLY_REMINDED"
             ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The appointment (HAS_APPOINTMENT) or the last reminder (RECENTLY_REMINDED)."
           }
         },
         "required": [
@@ -76129,6 +76350,10 @@
               "format": "uuid"
             }
           },
+          "mailCount": {
+            "type": "number",
+            "description": "One mail per customer of the sendable sets."
+          },
           "skipped": {
             "type": "array",
             "items": {
@@ -76137,7 +76362,7 @@
           },
           "sample": {
             "nullable": true,
-            "description": "The message of the first sendable set; null when none is.",
+            "description": "The first message to be sent; null when none is.",
             "type": "object",
             "allOf": [
               {
@@ -76148,6 +76373,7 @@
         },
         "required": [
           "sendableIds",
+          "mailCount",
           "skipped",
           "sample"
         ]
@@ -76162,6 +76388,10 @@
               "format": "uuid"
             }
           },
+          "sentCount": {
+            "type": "number",
+            "description": "Mails written by this request."
+          },
           "skipped": {
             "type": "array",
             "items": {
@@ -76171,6 +76401,7 @@
         },
         "required": [
           "sentIds",
+          "sentCount",
           "skipped"
         ]
       },
@@ -76598,6 +76829,74 @@
           "customerId",
           "label",
           "season"
+        ]
+      },
+      "TyreSwapNewSetDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number",
+            "default": 4
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId",
+          "label",
+          "season"
+        ]
+      },
+      "TyreSetSwapDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "outgoingId": {
+            "type": "string",
+            "description": "Stored set that is handed out."
+          },
+          "locationId": {
+            "type": "string",
+            "description": "Rack of the removed set."
+          },
+          "binLabel": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "odometer": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "incomingId": {
+            "type": "string"
+          },
+          "newSet": {
+            "$ref": "#/components/schemas/TyreSwapNewSetDto"
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "outgoingId",
+          "locationId"
         ]
       },
       "UpdateTyreSetDto": {

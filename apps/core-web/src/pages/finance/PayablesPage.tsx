@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnFiltersState } from '@tanstack/react-table'
@@ -9,14 +9,18 @@ import { purchaseInvoiceDueFilter, purchaseInvoiceVendorFilter } from '@/api/pur
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTable } from '@/components/data-table/DataTable'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
-import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { buildUpdatedSearchParams, useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { listOriginState } from '@/lib/list-origin'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PayablesDueFilter } from '@/components/finance/payables-due-filter'
 import { usePayablesColumns } from './payables-columns'
 import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
+
+const DEFAULT_PAGE_SIZE = 10
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
   const rest = previous.filter((filter) => filter.id !== id)
@@ -30,10 +34,11 @@ export default function PayablesPage() {
     void ensureNamespaceLoaded('finance')
   }, [])
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const columns = usePayablesColumns()
   const { queryParams, ...tableState } = useDataTableQuery({
-    defaultPageSize: 10,
+    defaultPageSize: DEFAULT_PAGE_SIZE,
     initialSorting: [{ id: 'due_date', desc: false }],
   })
   const list = usePurchaseInvoiceListState({
@@ -42,6 +47,20 @@ export default function PayablesPage() {
   })
   const setFilter = (id: string, value: string | undefined) =>
     tableState.setColumnFilters((previous) => withColumnFilter(previous, id, value))
+  // Built from the table state: the address bar follows it only after a delay.
+  const openBill = (bill: PurchaseInvoice) => {
+    const search = buildUpdatedSearchParams(new URLSearchParams(location.search), {
+      ...tableState,
+      defaultPageSize: DEFAULT_PAGE_SIZE,
+    }).toString()
+    navigate(`/purchase-bills/${bill.id}`, {
+      state: listOriginState({
+        path: APP_ROUTE_PATHS.payables,
+        search: search ? `?${search}` : '',
+        ids: list.bills.map((row) => row.id),
+      }),
+    })
+  }
 
   return (
     <>
@@ -68,7 +87,7 @@ export default function PayablesPage() {
           </div>
         }
         rowBehaviour={{
-          onRowClick: (bill: PurchaseInvoice) => navigate(`/purchase-bills/${bill.id}`),
+          onRowClick: openBill,
           onRowPrefetch: (bill: PurchaseInvoice) => scheduleDetailPrefetch(queryClient, purchaseInvoiceDetailQueryOptions(bill.id)),
         }}
         {...tableState}
