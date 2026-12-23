@@ -14,7 +14,7 @@ const missingAllocationsUrl = (invoiceId: string) =>
 /** Invoice lines without a frozen account, with the account the export profile suggests (AUT-2899). */
 export function useMissingAllocations(invoiceId: string) {
   return useQuery<MissingAllocations>({
-    queryKey: [...accountingExportKeys.all, 'missing-allocations', invoiceId],
+    queryKey: accountingExportKeys.missingAllocations(invoiceId),
     queryFn: async () => {
       const response = await fetchWithAuth(missingAllocationsUrl(invoiceId))
       if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.accounting.readinessLoadFailed'))

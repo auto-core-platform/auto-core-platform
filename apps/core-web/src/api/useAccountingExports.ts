@@ -25,6 +25,7 @@ export const accountingExportKeys = {
   list: (params: AccountingExportsListParams = {}) =>
     [...accountingExportKeys.all, 'list', params] as const,
   detail: (id: string) => [...accountingExportKeys.all, 'detail', id] as const,
+  missingAllocations: (invoiceId: string) => [...accountingExportKeys.all, 'missing-allocations', invoiceId] as const,
 }
 
 export interface AccountingExportsListParams {
