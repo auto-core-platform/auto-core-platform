@@ -395,10 +395,6 @@ function ReceiveGoodsDialog({
   const targetWarehouse =
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
-  const receipt = useReceiveSubmit(
-    open,
-    JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
-  );
 
   const handleQuantityChange = (itemId: string, text: string) => {
     setReceiveTexts((prev) => ({ ...prev, [itemId]: text }));
@@ -408,21 +404,18 @@ function ReceiveGoodsDialog({
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
-  // A repeat of a lost request is not checked again: the refreshed order may already include it.
-  const blockedReason = receipt.retryRequest
-    ? null
-    : receiveBlockedReason(t, {
-        needsWarehouse,
-        warehouseId,
-        invalid: hasInvalidQuantity(receiveQuantities),
-        hasQuantity,
-        undecided,
-      });
-  const reasonLine =
-    blockedReason ??
-    (receipt.isWaitingForNetwork
-      ? t("purchaseOrders.detail.receiveDialog.offlineQueued")
-      : null);
+  const receipt = useReceiveSubmit({
+    open,
+    input: JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
+    invalidReason: receiveBlockedReason(t, {
+      needsWarehouse,
+      warehouseId,
+      invalid: hasInvalidQuantity(receiveQuantities),
+      hasQuantity,
+      undecided,
+    }),
+    offlineHint: t("purchaseOrders.detail.receiveDialog.offlineQueued"),
+  });
   const hasExcess = po.items.some(
     (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
   );
@@ -443,10 +436,8 @@ function ReceiveGoodsDialog({
         };
       });
 
-    if (blockedReason) return;
-
     receipt.submit(
-      receipt.retryRequest ?? {
+      {
         orderId: po.id,
         items: itemsToReceive,
         ...receiveDocument.payload,
@@ -521,7 +512,7 @@ function ReceiveGoodsDialog({
           />
         </div>
 
-        {hasExcess && !receipt.retryRequest && (
+        {hasExcess && !receipt.isRetry && (
           <OverDeliveryHint undecided={undecided} />
         )}
 
@@ -545,16 +536,16 @@ function ReceiveGoodsDialog({
               pending={receipt.isPending}
               label={t("actions.confirmReceipt")}
               onClick={guardDateSave(handleSubmit)}
-              disabled={locations.isLoading || blockedReason !== null}
+              disabled={locations.isLoading || receipt.blockedReason !== null}
               describedBy={disabledReasonDescribedBy(
                 "receive-confirm-reason",
-                reasonLine,
+                receipt.reasonLine,
               )}
               className="min-h-11"
             />
             <DisabledReason
               id="receive-confirm-reason"
-              reason={reasonLine}
+              reason={receipt.reasonLine}
             />
           </div>
         </DialogFooter>

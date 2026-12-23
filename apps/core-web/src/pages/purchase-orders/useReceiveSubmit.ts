@@ -17,9 +17,19 @@ function mayHaveBooked(error: unknown): boolean {
 /**
  * Sends the receipt of one dialog (AUT-3289): one key per opened dialog and one request at a time. After a
  * lost answer the same input repeats the sent request, even when a refresh already shows it as booked.
- * `input` is a fingerprint of everything the member entered.
+ * `input` is a fingerprint of everything the member entered, `invalidReason` why it cannot be sent.
  */
-export function useReceiveSubmit(open: boolean, input: string) {
+export function useReceiveSubmit({
+  open,
+  input,
+  invalidReason,
+  offlineHint,
+}: {
+  open: boolean;
+  input: string;
+  invalidReason: string | null;
+  offlineHint: string;
+}) {
   const receiveGoods = useReceiveGoods();
   const busyRef = useRef(false);
   const [dialog, setDialog] = useState(() => ({ open, key: generateId() }));
@@ -33,16 +43,19 @@ export function useReceiveSubmit(open: boolean, input: string) {
   } | null>(null);
   const retryRequest =
     lost?.key === dialog.key && lost.input === input ? lost.request : null;
+  // A repeat of a lost request is not checked again: the refreshed order may already include it.
+  const blockedReason = retryRequest ? null : invalidReason;
 
   const submit = (
     request: ReceiveRequest,
     callbacks: { onSuccess: () => void; onError: (error: unknown) => void },
   ) => {
-    if (busyRef.current) return;
+    if (blockedReason || busyRef.current) return;
     busyRef.current = true;
     const { key } = dialog;
+    const sent = retryRequest ?? request;
     receiveGoods.mutate(
-      { ...request, idempotencyKey: key },
+      { ...sent, idempotencyKey: key },
       {
         onSuccess: () => {
           busyRef.current = false;
@@ -51,7 +64,7 @@ export function useReceiveSubmit(open: boolean, input: string) {
         },
         onError: (error) => {
           busyRef.current = false;
-          if (mayHaveBooked(error)) setLost({ key, input, request });
+          if (mayHaveBooked(error)) setLost({ key, input, request: sent });
           callbacks.onError(error);
         },
       },
@@ -60,9 +73,11 @@ export function useReceiveSubmit(open: boolean, input: string) {
 
   return {
     submit,
-    retryRequest,
+    isRetry: retryRequest !== null,
+    blockedReason,
+    /** Line under the button: why it is blocked, or that the request waits for the network. */
+    reasonLine:
+      blockedReason ?? (receiveGoods.isPaused ? offlineHint : null),
     isPending: receiveGoods.isPending,
-    /** Offline: the request waits and is sent once the network is back. */
-    isWaitingForNetwork: receiveGoods.isPaused,
   };
 }
