@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
@@ -69,6 +70,13 @@ const ITEMS = [
   },
 ]
 
+/** Like the API: past instalments only, or the whole remaining amount of an overdue item without instalments. */
+function overdueSum(items: typeof ITEMS) {
+  return items
+    .filter((item) => item.overdue)
+    .reduce((total, item) => total + Number(item.instalments.length ? item.overdue_amount : item.remaining_amount), 0)
+}
+
 /** The list API: filters apply to rows and totals, the customer options always cover the whole snapshot. */
 function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
   const items = all.filter(
@@ -89,7 +97,7 @@ function list(all: typeof ITEMS, params: URLSearchParams, pageSize = 50) {
     page: pageNumber,
     page_size: pageSize,
     total: items.length,
-    totals: { remaining_amount: sum.toFixed(2), by_customer: [] },
+    totals: { remaining_amount: sum.toFixed(2), overdue_amount: overdueSum(items).toFixed(2), by_customer: [] },
     customers: customers.map(([customer_id, customer_name]) => ({ customer_id, customer_name })),
   }
 }
@@ -210,6 +218,53 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-instalments-expanded-de-375')
     expect(problems).toEqual([])
   })
+
+  for (const locale of ['de', 'en'] as const) {
+    test(`AUT-2973: open and overdue sums stand side by side, without the future instalment (${locale})`, async ({ page }, testInfo) => {
+      const labels = locale === 'de' ? deFinance.legacyOpenItems : enFinance.legacyOpenItems
+      // Amounts keep the Austrian format in both languages (formatCurrency).
+      const [open, overdue] = ['1.050,00', '750,00']
+      const due = { ...ITEMS[0], doc_no: 'RE-A-1001', original_amount: '450.00', remaining_amount: '450.00' }
+      const rates = {
+        ...ITEMS[0],
+        id: 'oi-5',
+        doc_no: 'RE-A-2001',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        instalments: [
+          { due_date: '2026-11-15', remaining_amount: '300.00', overdue: true },
+          { due_date: '2026-12-25', remaining_amount: '300.00', overdue: false },
+        ],
+        overdue_instalment_count: 1,
+        overdue_amount: '300.00',
+      }
+      const problems = watchErrors(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+      await mockOpenItems(page, [due, rates])
+      await page.goto('/finance/legacy-open-items')
+      const openTotal = page.getByTestId('legacy-open-items-total')
+      const overdueTotal = page.getByTestId('legacy-open-items-overdue-total')
+      const expectBoth = async () => {
+        await expect(openTotal).toContainText(labels.total.split('{{')[0])
+        await expect(openTotal).toContainText(open)
+        await expect(overdueTotal).toContainText(labels.overdueTotal.split('{{')[0])
+        await expect(overdueTotal).toContainText(overdue)
+      }
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-unfiltered-${locale}-1280`)
+
+      await page.getByRole('button', { name: labels.overdueOnly }).click()
+      await expect(page).toHaveURL(/overdue=true/)
+      await expectBoth()
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-1280`)
+
+      await page.setViewportSize({ width: 375, height: 812 })
+      await expect(overdueTotal).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      await attach(page, testInfo, `legacy-open-items-totals-overdue-filter-${locale}-375`)
+      expect(problems).toEqual([])
+    })
+  }
 
   test('WHEN overdue items load THEN no DOM nesting error and no div inside a paragraph (AUT-1365)', async ({ page }, testInfo) => {
     const problems = watchErrors(page)
