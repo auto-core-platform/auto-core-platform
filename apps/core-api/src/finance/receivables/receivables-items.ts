@@ -13,6 +13,7 @@ import {
   type ReceivableBucket,
 } from './receivables-bucket.js';
 import type { ReceivablesFilter } from './receivables-filter.js';
+import { receivableSearchMatcher } from './receivables-search.js';
 
 const RECEIVABLES_TIME_ZONE = 'Europe/Vienna';
 
@@ -178,11 +179,13 @@ export async function loadOpenBalances(
       due_date: true,
       currency: true,
       customer_id: true,
+      invoice_number: true,
       ...invoiceBalanceSelect(context.tenantId),
     },
   });
   const checks = balanceChecks(context.filter, context.today);
   const balances: OpenBalance[] = [];
+  const numbers = new Map<string, string | null>();
   for (const invoice of invoices) {
     const balance = computeInvoiceBalance(invoice);
     const dueDay = viennaDay(invoice.due_date);
@@ -197,9 +200,60 @@ export async function loadOpenBalances(
       daysOverdue: overdueDays,
       bucket: bucketForDaysOverdue(overdueDays),
     };
-    if (checks.every((check) => check(item))) balances.push(item);
+    if (checks.every((check) => check(item))) {
+      balances.push(item);
+      numbers.set(item.id, invoice.invoice_number);
+    }
   }
-  return balances;
+  const { search } = context.filter;
+  return search
+    ? searchBalances(prisma, context.tenantId, balances, numbers, search)
+    : balances;
+}
+
+/** Narrows the balances to the search hits; the customer names are only loaded when searching. */
+async function searchBalances(
+  prisma: PrismaService,
+  tenantId: string,
+  balances: readonly OpenBalance[],
+  numbers: ReadonlyMap<string, string | null>,
+  search: string,
+): Promise<OpenBalance[]> {
+  const customers = await loadCustomerLabels(prisma, tenantId, [
+    ...new Set(balances.map((balance) => balance.customerId)),
+  ]);
+  const matches = receivableSearchMatcher(search);
+  return balances.filter((balance) =>
+    matches({
+      invoiceNumber: numbers.get(balance.id) ?? null,
+      customerName: customers.get(balance.customerId)?.name ?? '',
+      outstanding: balance.outstanding,
+    }),
+  );
+}
+
+/**
+ * Yes/no only, for roles without finance access: an open invoice of the customer that fell due before
+ * `today`, on any site of the tenant (the counter is asked about the customer, not about its own site).
+ */
+export async function hasOverdueInvoice(
+  prisma: PrismaService,
+  tenantId: string,
+  customerId: string,
+  today: string,
+): Promise<boolean> {
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      status: { in: OPEN_INVOICE_STATUSES },
+      due_date: { lt: viennaMidnightUtc(today) },
+    },
+    select: invoiceBalanceSelect(tenantId),
+  });
+  return invoices.some((invoice) =>
+    computeInvoiceBalance(invoice).outstanding.gt(0),
+  );
 }
 
 function chunks<T>(values: readonly T[]): T[][] {

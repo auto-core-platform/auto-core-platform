@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { toAccess } from '@/access/access'
 import CustomerDetail from './CustomerDetail'
 import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
@@ -29,9 +30,16 @@ vi.mock('@/api/client', () => ({
 }))
 // The legacy open items badge has its own spec; here it must not add a request.
 vi.mock('@/components/customers/LegacyOpenItemsBadge', () => ({ LegacyOpenItemsBadge: () => null }))
-vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemCustomerSummary: () => ({ data: undefined }) }))
+vi.mock('@/api/useLegacyOpenItems', () => ({
+  useLegacyOpenItemCustomerSummary: () => ({ data: undefined }),
+  useLegacyOpenItemOverdueFlag: () => ({ data: undefined }),
+}))
 vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/components/finance/CustomerCreditNotice', () => ({ CustomerReceivablesCredit: () => null }))
+// The open amounts have their own spec (CustomerInvoicesTab.test.tsx).
+vi.mock('./useCustomerOpenInvoices', () => ({
+  useCustomerOpenInvoices: () => ({ state: 'hidden', items: [], totals: null, retry: () => {} }),
+}))
 vi.mock('@/api/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/customers')>()
   return {
@@ -59,7 +67,13 @@ vi.mock('@/api/customers', async (importOriginal) => {
   }
 })
 let mockRole: Parameters<typeof accessForRole>[0] = 'ADMIN'
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockRole) }))
+let mockPermissions: string[] | null = null
+vi.mock('@/access/use-access', () => ({
+  useAccess: () =>
+    mockPermissions
+      ? toAccess({ permissions: mockPermissions, uiProfile: 'STANDARD', permissionsVersion: 'test-custom' })
+      : accessForRole(mockRole),
+}))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -80,7 +94,7 @@ vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
   TyreSetsSummary: ({ customerId }: { customerId: string }) => <div data-testid='tyre-sets'>{customerId}</div>,
 }))
 vi.mock('./CustomerConsentPanel', () => ({
-  CustomerConsentPanel: (props: { customerId: string; contactEmail: string | null }) => (
+  CustomerConsentPanel: (props: { customerId: string; contactEmail: string | null; contactPhone: string | null }) => (
     <div data-testid='consent-panel'>{JSON.stringify(props)}</div>
   ),
 }))
@@ -361,6 +375,7 @@ type TestCustomer = Omit<typeof mockCustomer, 'type' | 'company_name' | 'email' 
   email: string | null
   phone: string | null
   vat_id?: string | null
+  payment_terms_days?: number | null
   legacy_ids?: Array<{ source_system: string; external_id: string }>
   sales_orders: unknown[]
   workshop_orders: unknown[]
@@ -382,11 +397,11 @@ const baseCustomer = (overrides: Partial<TestCustomer> = {}): TestCustomer => ({
   ...overrides,
 })
 
-function renderDetail(customer: TestCustomer | null) {
+function renderDetail(customer: TestCustomer | null, search = '') {
   asMock(customersApi.useCustomer).mockReturnValue({ data: customer, isLoading: false, error: null })
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/customers/12345678-aaaa-bbbb']}>
+      <MemoryRouter initialEntries={[`/customers/12345678-aaaa-bbbb${search}`]}>
         <PageBreadcrumbsProvider>
           <PageContainerWithBreadcrumbs>
             <Routes>
@@ -429,6 +444,7 @@ describe('CustomerDetail characterization', () => {
 
   afterEach(() => {
     mockRole = 'ADMIN'
+    mockPermissions = null
     cleanup()
   })
 
@@ -508,21 +524,53 @@ describe('CustomerDetail characterization', () => {
     })
   })
 
-  describe('header actions per role (AUT-2482)', () => {
+  describe('header actions per role (AUT-2482, AUT-2826)', () => {
     it.each([
-      ['OWNER', true],
-      ['ADMIN', true],
-      ['SALES', true],
-      ['TECH', false],
-      ['ACCOUNTING', false],
-      ['DEMO', false],
-    ] as const)('%s sees Werkstattauftrag (primary) and Kundenauftrag; Neuer Kostenvoranschlag: %s', (role, hasEstimate) => {
+      ['OWNER', true, true, true],
+      ['ADMIN', true, true, true],
+      ['SALES', true, true, true],
+      ['TECH', false, false, false],
+      ['ACCOUNTING', false, false, false],
+      ['DEMO', true, false, false],
+    ] as const)('%s: Werkstattauftrag %s, Kundenauftrag %s, Neuer Kostenvoranschlag %s', (role, hasService, hasSalesOrder, hasEstimate) => {
       mockRole = role
       renderDetail(baseCustomer())
 
-      expect(screen.getByRole('button', { name: detail.startService })).toHaveClass('bg-primary')
-      expect(screen.getByRole('link', { name: detail.newSalesOrder })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.startService }) !== null).toBe(hasService)
+      expect(screen.queryByRole('link', { name: detail.newSalesOrder }) !== null).toBe(hasSalesOrder)
       expect(screen.queryByRole('button', { name: detail.newEstimate }) !== null).toBe(hasEstimate)
+    })
+  })
+
+  describe('read-only file without customer.update (AUT-2826)', () => {
+    it('shows ACCOUNTING the fields as text, without add prompts or the consent tab; payment terms stay editable (AUT-2827)', () => {
+      mockRole = 'ACCOUNTING'
+      renderDetail(baseCustomer({ email: null, vat_id: null, payment_terms_days: 30 }))
+
+      expect(screen.queryByText(detail.empty.email)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.empty.vatId)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.addressBlock.editBlock })).not.toBeInTheDocument()
+      expect(screen.getByLabelText(deCustomers.dialog.paymentTerms.days)).toHaveValue(30)
+      expect(screen.getByRole('button', { name: deCustomers.dialog.paymentTerms.save })).toBeInTheDocument()
+      expect(screen.queryByText('John')?.closest('button') ?? null).toBeNull()
+      expect(screen.queryByRole('tab', { name: deCustomers.consent.tab })).not.toBeInTheDocument()
+    })
+
+    it('falls back to the activity tab and mounts no consent panel on ?tab=consent', () => {
+      mockRole = 'ACCOUNTING'
+      renderDetail(baseCustomer(), '?tab=consent')
+
+      expect(screen.queryByTestId('consent-panel')).not.toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: detail.tabs.activity })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it.each(['ADMIN', 'SALES'] as const)('keeps the editors and the consent tab for %s', (role) => {
+      mockRole = role
+      renderDetail(baseCustomer())
+
+      expect(screen.queryByRole('button', { name: deCustomers.dialog.paymentTerms.save }) !== null).toBe(role === 'ADMIN')
+      expect(screen.getByRole('button', { name: detail.addressBlock.editBlock })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: deCustomers.consent.tab })).toBeInTheDocument()
     })
   })
 
@@ -890,20 +938,21 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('consent tab', () => {
-    it('passes the customer id and email to the consent panel', () => {
+    it('passes the customer id, email and phone to the consent panel', () => {
       renderDetail(baseCustomer())
       openTab(deCustomers.consent.tab)
 
       expect(JSON.parse(screen.getByTestId('consent-panel').textContent ?? '')).toEqual({
         customerId: '12345678-aaaa-bbbb',
         contactEmail: 'john.doe@example.com',
+        contactPhone: baseCustomer().phone,
       })
     })
   })
 
   describe('start service', () => {
-    it.each(['TECH', 'ACCOUNTING'] as const)('shows a message and no vehicle dialog for %s without vehicle.create', (role) => {
-      mockRole = role
+    it('shows a message and no vehicle dialog for a member with orders but without vehicle.create', () => {
+      mockPermissions = ['customer.read', 'workshop.order.create']
       renderDetail(baseCustomer())
 
       fireEvent.click(screen.getByRole('button', { name: detail.startService }))

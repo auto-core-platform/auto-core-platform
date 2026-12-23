@@ -1,0 +1,39 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { CostBearer } from '@prisma/client';
+
+export class OrderCostBearerGroupDto {
+  @ApiProperty({ enum: CostBearer, enumName: 'CostBearer' })
+  cost_bearer!: CostBearer;
+
+  @ApiProperty({
+    type: String,
+    example: '100.00',
+    description:
+      'Sum of the invoices of this cost bearer that are not cancelled, else what its draft would be now.',
+  })
+  total_net!: string;
+
+  @ApiProperty({ type: String, example: '20.00' })
+  total_tax!: string;
+
+  @ApiProperty({ type: String, example: '120.00' })
+  total_gross!: string;
+
+  @ApiProperty({ description: 'No payer is configured for a draft yet.' })
+  payer_missing!: boolean;
+}
+
+export class OrderCostBearerSummaryDto {
+  @ApiProperty()
+  split_invoicing!: boolean;
+
+  @ApiProperty({ type: () => [OrderCostBearerGroupDto] })
+  groups!: OrderCostBearerGroupDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Net value of internal work: no invoice.',
+  })
+  internal_net!: string | null;
+}

@@ -75,6 +75,12 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({ type: Number })
   flagged_jumps?: number;
 
+  @ApiPropertyOptional({ type: Number })
+  price_below_cost?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  price_no_markup?: number;
+
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
 

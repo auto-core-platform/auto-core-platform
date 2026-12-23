@@ -19,6 +19,7 @@ import {
   type ImportUndoPreviewResponse,
   type ImportUndoRowPreview,
 } from "@/api/imports";
+import { UndoPriceLine, UndoPriceSection } from "./data-import-undo-prices";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -295,8 +296,11 @@ function UndoConflictsSection({
                     { name: recordName },
                   )}
                 />
-                <span className="text-xs truncate flex-1 font-medium">
-                  {recordName}
+                <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+                  <span className="text-xs truncate font-medium">
+                    {recordName}
+                  </span>
+                  <UndoPriceLine row={row} />
                 </span>
                 <span className="text-xs text-muted-foreground shrink-0">
                   {t("dataImport.undo.conflictsSection.overwriteCheckbox")}
@@ -457,6 +461,7 @@ export function DataImportUndoDialog({
           ) : preview ? (
             <div className="space-y-4">
               <UndoSummaryCards counts={preview.counts} />
+              <UndoPriceSection preview={preview} />
               <UndoBlockedSection
                 blocked={preview.blocked}
                 totalCount={preview.counts.blocked}

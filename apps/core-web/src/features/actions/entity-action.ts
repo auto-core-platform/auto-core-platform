@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -22,6 +23,7 @@ export const ENTITY_ACTION_IDS = {
   customerEditNote: 'customer.editNote',
   customerPinNote: 'customer.pinNote',
   customerDeleteNote: 'customer.deleteNote',
+  customerMerge: 'customer.merge',
   customerCreate: 'customer.create',
   customerNewSalesOrder: 'customer.newSalesOrder',
   customerStartService: 'customer.startService',
@@ -80,6 +82,7 @@ export const ENTITY_ACTION_IDS = {
   workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',
   workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',
   workshopPartLineTakeFromStock: 'workshopPartLine.takeFromStock',
+  partsShortageOrder: 'partsShortage.order',
   partsShortageReserve: 'partsShortage.reserve',
   partsShortageTransfer: 'partsShortage.transfer',
   workOrderReschedule: 'workOrder.reschedule',
@@ -89,6 +92,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderCancel: 'workOrder.cancel',
   workOrderOpenInvoice: 'workOrder.openInvoice',
   workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',
+  workOrderSupplementaryBilling: 'workOrder.supplementaryBilling',
   workOrderIssueInvoice: 'workOrder.issueInvoice',
   workOrderRegenerateDraftInvoice: 'workOrder.regenerateDraftInvoice',
   workOrderDiscardDraftInvoice: 'workOrder.discardDraftInvoice',
@@ -143,10 +147,12 @@ export const ENTITY_ACTION_IDS = {
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
+  agentSupervisionMarkSeen: 'agentSupervision.markSeen',
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestAcceptSeparate: 'bookingRequest.acceptSeparate',
   bookingRequestReschedule: 'bookingRequest.reschedule',
   bookingRequestReject: 'bookingRequest.reject',
+  bookingRequestRetentionHold: 'bookingRequest.retentionHold',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   gewaehrleistungFollowUp: 'gewaehrleistung.followUp',
@@ -193,6 +199,7 @@ export const ENTITY_ACTION_IDS = {
   stockTransferShip: 'stockTransfer.ship',
   stockTransferReceive: 'stockTransfer.receive',
   stockTransferReturn: 'stockTransfer.return',
+  stockTransferAcceptReturn: 'stockTransfer.acceptReturn',
   stockTransferPrintPackingSlip: 'stockTransfer.printPackingSlip',
   stockTransferPrintDeliveryNote: 'stockTransfer.printDeliveryNote',
   stockTransferSwitchSite: 'stockTransfer.switchSite',
@@ -220,6 +227,9 @@ export const ENTITY_ACTION_IDS = {
   customerPrivacyRefresh: 'customerPrivacy.refresh',
   customerPrivacyWithdraw: 'customerPrivacy.withdraw',
   customerPrivacySignedPdf: 'customerPrivacy.signedPdf',
+  customerPrivacyPrintTemplate: 'customerPrivacy.printTemplate',
+  customerPrivacyPaper: 'customerPrivacy.paper',
+  customerPrivacyPaperProof: 'customerPrivacy.paperProof',
   estimateSignatureTablet: 'estimateSignature.tablet',
   estimateSignatureLinkEmail: 'estimateSignature.linkEmail',
   estimateSignatureLinkHandout: 'estimateSignature.linkHandout',
@@ -232,6 +242,7 @@ export const ENTITY_ACTION_IDS = {
   estimateSignatureEvidence: 'estimateSignature.evidence',
   accountingExportReadinessCurrentMonth: 'accountingExportReadiness.currentMonth',
   accountingExportReadinessResetFilters: 'accountingExportReadiness.resetFilters',
+  accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -267,6 +278,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceFinalize: 'invoice.finalize',
   invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',
+  invoiceReverseSettlement: 'invoice.reverseSettlement',
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
   invoiceOffsetCredit: 'invoice.offsetCredit',
@@ -294,6 +306,7 @@ export const ENTITY_ACTION_IDS = {
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
   salesOrderReleasePicks: 'salesOrder.releasePicks',
   salesOrderAdvanceStatus: 'salesOrder.advanceStatus',
+  salesOrderCancel: 'salesOrder.cancel',
   invoiceBacklogCreateSales: 'invoiceBacklog.createSales',
   invoiceBacklogCreateWorkshop: 'invoiceBacklog.createWorkshop',
   invoiceBacklogRetry: 'invoiceBacklog.retry',
@@ -320,6 +333,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveApprove: 'hrLeave.approve',
   hrLeaveReject: 'hrLeave.reject',
   hrLeaveNoticeDismiss: 'hrLeave.noticeDismiss',
+  hrAttendanceConfirmReview: 'hrAttendance.confirmReview',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -335,6 +349,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStockCostReverse: 'vehicleStock.costReverse',
   vehicleStockReportsStock: 'vehicleStockReports.stock',
   vehicleStockReportsExportCsv: 'vehicleStockReports.exportCsv',
+  vehicleStockReportsVatCorrections: 'vehicleStockReports.vatCorrections',
   vehicleStockReportsShowAge: 'vehicleStockReports.showAge',
   vehicleStockReportsShowMargin: 'vehicleStockReports.showMargin',
   vehicleStockReportsPreviousPage: 'vehicleStockReports.previousPage',
@@ -354,6 +369,12 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleBack: 'vehicleSale.back',
   vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
   vehicleSaleFinalize: 'vehicleSale.finalize',
+  vehiclePhotoUpload: 'vehiclePhoto.upload',
+  vehiclePhotoCamera: 'vehiclePhoto.camera',
+  vehiclePhotoSetCover: 'vehiclePhoto.setCover',
+  vehiclePhotoMoveEarlier: 'vehiclePhoto.moveEarlier',
+  vehiclePhotoMoveLater: 'vehiclePhoto.moveLater',
+  vehiclePhotoDelete: 'vehiclePhoto.delete',
   vehicleListingBack: 'vehicleListing.back',
   vehicleListingRefresh: 'vehicleListing.refresh',
   vehicleListingRetryLoad: 'vehicleListing.retryLoad',
@@ -400,6 +421,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderRetryCheckInCreate: 'workOrder.retryCheckInCreate',
   workOrderConfirmCheckInOdometer: 'workOrder.confirmCheckInOdometer',
   workOrderRetryCheckInUploads: 'workOrder.retryCheckInUploads',
+  workOrderRemoveRejectedCheckInPhotos: 'workOrder.removeRejectedCheckInPhotos',
   purchaseBillCreateDraft: 'purchaseBill.createDraft',
   purchaseBillAddLine: 'purchaseBill.addLine',
   purchaseBillRemoveLine: 'purchaseBill.removeLine',
@@ -442,6 +464,8 @@ export type EntityActionConfirmPrompt = {
   title: string
   description: string
   reason?: EntityActionConfirmReason
+  /** Extra content under the description, e.g. a hint with links. */
+  details?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
 }

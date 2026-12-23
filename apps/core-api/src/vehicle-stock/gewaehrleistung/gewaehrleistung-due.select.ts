@@ -1,8 +1,4 @@
 import type { Prisma } from '@prisma/client';
-import {
-  followUpStandWhere,
-  type FollowUpStandFilter,
-} from '../../follow-up/follow-up.status.js';
 
 /**
  * The one select of the Gewährleistung-due list (REST and MCP): sale, vehicle and the customer fields the list shows.
@@ -51,10 +47,10 @@ export function gewaehrleistungDueWhere(
   tenantId: string,
   siteIds: readonly string[],
   window: { windowStart: Date; windowEnd: Date },
-  followUpStand?: FollowUpStandFilter,
+  standWhere?: Prisma.VehicleSaleWhereInput,
 ): Prisma.VehicleSaleWhereInput {
   return {
-    ...followUpStandWhere(followUpStand),
+    ...(standWhere ? { AND: [standWhere] } : {}),
     tenant_id: tenantId,
     site_id: { in: [...siteIds] },
     vehicle: { is: { tenant_id: tenantId } },

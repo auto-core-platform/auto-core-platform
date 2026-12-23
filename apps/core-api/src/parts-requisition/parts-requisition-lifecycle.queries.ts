@@ -146,3 +146,33 @@ export async function findRequisitionCandidateLines(
     },
   });
 }
+
+/** All reservations of the lines, for the allocation checks. */
+export function findReservationsOfLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lineIds: readonly string[],
+) {
+  return tx.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_line_item_id: { in: [...lineIds] },
+    },
+    select: {
+      id: true,
+      tenant_id: true,
+      workshop_task_line_item_id: true,
+      quantity: true,
+      quantity_received: true,
+      quantity_consumed: true,
+      quantity_staged: true,
+      quantity_returned: true,
+      kind: true,
+      status: true,
+      location_id: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+    orderBy: { id: 'asc' },
+  });
+}

@@ -279,10 +279,11 @@ describe('EmployeeService', () => {
       },
       _sum: { minutes_charged: true },
     });
-    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', code: 'MAIN', is_active: true },
-      select: { timezone: true },
-    });
+    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', is_active: true },
+      }),
+    );
   });
 
   it.each([

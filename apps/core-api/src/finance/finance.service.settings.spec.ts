@@ -265,6 +265,55 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
     });
   });
 
+  describe('advanceLockDate (AUT-2891)', () => {
+    it('moves the lock date of the requested entity without an admin role', async () => {
+      const { service, row } = build({ role: 'ACCOUNTING' });
+      await expect(
+        service.advanceLockDate('2026-11-30', LE_WORKSHOP),
+      ).resolves.toEqual({
+        legal_entity_id: LE_WORKSHOP,
+        lock_date: '2026-11-30',
+      });
+      expect(row(LE_WORKSHOP)?.lock_date).toEqual(
+        new Date('2026-11-30T00:00:00.000Z'),
+      );
+      expect(row(LE_SALES)?.lock_date).toBeNull();
+    });
+
+    it.each([
+      { next: '2026-09-30', code: 'FISCAL_LOCK_DATE_CANNOT_REWIND' },
+      { next: '2026-12-07', code: 'FISCAL_LOCK_DATE_MUST_BE_PAST' },
+    ])('rejects $next with 422 $code', async ({ next, code }) => {
+      const { service, row } = build({
+        role: 'ACCOUNTING',
+        salesLock: OPEN_LOCK,
+      });
+      await expect(service.advanceLockDate(next)).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code }),
+      });
+      expect(row(LE_SALES)?.lock_date).toEqual(OPEN_LOCK);
+    });
+
+    it('rejects a legal entity of another tenant with 404', async () => {
+      const { service } = build({ role: 'ACCOUNTING' });
+      await expect(
+        service.advanceLockDate('2026-11-30', 'le-foreign'),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('rejects a tenant without legal entity with 404', async () => {
+      const { service } = build({
+        role: 'ACCOUNTING',
+        entities: [],
+        activeSite: null,
+      });
+      await expect(
+        service.advanceLockDate('2026-11-30'),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
   describe('invoice number series', () => {
     const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');
 

@@ -4,6 +4,7 @@ import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockAccountingProfile, createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
+import { trackRequests } from './utils/settled-requests';
 
 const DOCUMENT_BRANDING = {
   revision: 1,
@@ -76,6 +77,80 @@ async function mockShopSuppliesEntity(page: Page) {
   return patches;
 }
 
+/** An intake order with one task; `addPackageLine` makes the next read return the package line. */
+async function mockPickerOrder(page: Page) {
+  const order = {
+    ...createMockWorkshopOrder({ id: 'wo-pkg', order_number: 'WO-PKG-1', status: 'INTAKE' }),
+    vehicle_id: 'veh-pkg',
+  };
+  const packageLine = {
+    id: 'line-pkg-1',
+    type: 'LABOR',
+    itemNo: 'SVC-BASIC',
+    description: 'Basisservice Arbeit',
+    qty: 1,
+    unitPrice: 199,
+    packageVersionId: 'ver-1',
+    packageGroupId: 'grp-1',
+  };
+  let added = false;
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ...order,
+        tasks: order.tasks.map((task) => ({
+          ...task,
+          lineItems: added ? [...task.lineItems, packageLine] : task.lineItems,
+        })),
+      }),
+    }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg/estimates'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  return {
+    addPackageLine: () => {
+      added = true;
+    },
+  };
+}
+
+async function openPackagePicker(page: Page) {
+  await new AutoCorePage(page, 'Order').navigate('/workshop/orders/wo-pkg');
+  await page.getByRole('button', { name: /General Inspection/ }).click({ position: { x: 20, y: 10 } });
+  const trigger = page.getByTestId('task-package-trigger-TASK-1');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+}
+
+const applicableItem = (code: string, name: string) => ({
+  package_id: code,
+  code,
+  name,
+  version_id: `ver-${code}`,
+  version: 1,
+  fixed_price_net: '199.00',
+});
+
+/** Two pages for no search, one hit for the two-word search, nothing otherwise. Returns the query strings. */
+async function mockPagedPackages(page: Page) {
+  const queries: string[] = [];
+  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages/applicable'), (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const search = params.get('search');
+    queries.push(params.toString());
+    let body = { hasMore: true, items: [applicableItem('SVC-1', 'Ölservice')] };
+    if (params.get('offset') === '1') body = { hasMore: false, items: [applicableItem('SVC-2', 'Inspektion groß')] };
+    if (search) {
+      body = { hasMore: false, items: search === 'vorne brems' ? [applicableItem('BRK-1', 'Bremsen vorne')] : [] };
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  return queries;
+}
+
 test.describe('Labor packages and shop supplies settings', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
@@ -117,6 +192,7 @@ test.describe('Labor packages and shop supplies settings', () => {
       page.on('requestfailed', (request) => {
         if (request.url().includes('/api/legal-entities')) problems.push(request.url());
       });
+      const requestsSettled = trackRequests(page);
       const patches = await mockShopSuppliesEntity(page);
       await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language);
       const copy = language === 'en' ? EN_SETTINGS : DE_SETTINGS;
@@ -128,6 +204,8 @@ test.describe('Labor packages and shop supplies settings', () => {
       await expect(page.getByText(copy.legalEntities.shopSupplies.saved)).toBeVisible();
       expect(patches).toEqual([expect.objectContaining({ shopSuppliesPercent: 3.5, shopSuppliesCapNet: saved })]);
 
+      // The save loads the list of legal entities again; a reload would cancel it.
+      await requestsSettled();
       await page.reload();
       await expect(page.locator('#shop-supplies-cap')).toHaveValue(shown);
       await expect(page.locator('#shop-supplies-percent')).toHaveValue(percent);
@@ -154,37 +232,7 @@ test.describe('Labor packages and shop supplies settings', () => {
   });
 
   test('package picker adds the package lines to a task (happy)', async ({ page }, testInfo) => {
-    const order = {
-      ...createMockWorkshopOrder({ id: 'wo-pkg', order_number: 'WO-PKG-1', status: 'INTAKE' }),
-      vehicle_id: 'veh-pkg',
-    };
-    const packageLine = {
-      id: 'line-pkg-1',
-      type: 'LABOR',
-      itemNo: 'SVC-BASIC',
-      description: 'Basisservice Arbeit',
-      qty: 1,
-      unitPrice: 199,
-      packageVersionId: 'ver-1',
-      packageGroupId: 'grp-1',
-    };
-    let added = false;
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ...order,
-          tasks: order.tasks.map((task) => ({
-            ...task,
-            lineItems: added ? [...task.lineItems, packageLine] : task.lineItems,
-          })),
-        }),
-      }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg/estimates'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
+    const order = await mockPickerOrder(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages/applicable'), (route) =>
       route.fulfill({
         status: 200,
@@ -200,15 +248,11 @@ test.describe('Labor packages and shop supplies settings', () => {
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg/tasks/TASK-1/package-lines'),
       (route) => {
-        added = true;
+        order.addPackageLine();
         return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
       },
     );
-    await new AutoCorePage(page, 'Order').navigate('/workshop/orders/wo-pkg');
-    await page.getByRole('button', { name: /General Inspection/ }).click({ position: { x: 20, y: 10 } });
-    const trigger = page.getByTestId('task-package-trigger-TASK-1');
-    await trigger.scrollIntoViewIfNeeded();
-    await trigger.click();
+    await openPackagePicker(page);
     await expect(page.getByText('Basisservice')).toBeVisible();
     await testInfo.attach('task-package-picker-de-375', {
       body: await page.screenshot(),
@@ -220,5 +264,34 @@ test.describe('Labor packages and shop supplies settings', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('AUT-4356 WHEN more fitting packages exist THEN they can be loaded', async ({ page }, testInfo) => {
+    await mockPickerOrder(page);
+    const queries = await mockPagedPackages(page);
+    await openPackagePicker(page);
+    await expect(page.getByText('Ölservice')).toBeVisible();
+    await page.getByRole('option', { name: 'Mehr laden' }).click();
+    await expect(page.getByText('Inspektion groß')).toBeVisible();
+    await expect(page.getByText('Ölservice')).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Mehr laden' })).toHaveCount(0);
+    expect(queries.at(-1)).toContain('offset=1');
+    await testInfo.attach('task-package-picker-loaded-more-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-4356 WHEN several words are searched THEN the hit shows, and no hit shows the empty state', async ({
+    page,
+  }, testInfo) => {
+    await mockPickerOrder(page);
+    await mockPagedPackages(page);
+    await openPackagePicker(page);
+    const input = page.getByPlaceholder('Paket suchen');
+    await input.fill('vorne brems');
+    await expect(page.getByText('Bremsen vorne')).toBeVisible();
+    await testInfo.attach('task-package-picker-word-search-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await input.fill('gibtsnicht');
+    await expect(page.getByText('Kein passendes Paket')).toBeVisible();
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await testInfo.attach('task-package-picker-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

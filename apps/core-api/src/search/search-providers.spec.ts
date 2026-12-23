@@ -1754,7 +1754,7 @@ describe('invoice and part providers', () => {
       expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-a',
         site_id: 'site-a',
-        location: { type: { notIn: ['staging_tote', 'in_transit'] } },
+        location: { type: { notIn: ['staging_tote', 'in_transit', 'blocked'] } },
       });
     });
 

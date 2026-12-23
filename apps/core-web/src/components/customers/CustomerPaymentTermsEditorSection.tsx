@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateCustomerPaymentTerms } from '@/api/customers'
 import { Button } from '@/components/ui/button'
+import { ValueOrDash } from '@/components/ui/empty-value'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -28,6 +29,7 @@ export function CustomerPaymentTermsEditorSection(props: PaymentTermsProps) {
   return canEdit ? <PaymentTermsEditor {...props} /> : <PaymentTermsReadOnly days={props.days} text={props.text} />
 }
 
+/** For members without the payment-terms permission (AUT-2827), whatever else they may change on the customer. */
 function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | 'text'>) {
   const { t } = useTranslation('customers')
   return (
@@ -40,7 +42,9 @@ function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | '
         <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.days')}</dt>
         <dd>{days ?? t('dialog.paymentTerms.daysPlaceholder')}</dd>
         <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.text')}</dt>
-        <dd className="break-words">{text || '—'}</dd>
+        <dd className="break-words">
+          <ValueOrDash value={text} />
+        </dd>
       </dl>
     </div>
   )

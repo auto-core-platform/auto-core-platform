@@ -141,6 +141,40 @@ describe('Customer payment terms permission (e2e)', () => {
       .expect(201);
   });
 
+  it('refuses SALES a merge that would take over other payment terms', async () => {
+    const createRecord = (days: number) =>
+      suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          first_name: 'Merge',
+          last_name: `Terms ${days}`,
+          payment_terms_days: days,
+        },
+      });
+    const source = await createRecord(90);
+    const target = await createRecord(14);
+    const merge = (side: 'source' | 'target') =>
+      http()
+        .post(`/api/customers/${source.id}/merge`)
+        .set('Authorization', bearers.SALES)
+        .send({
+          targetCustomerId: target.id,
+          fieldSources: { paymentTerms: side },
+        });
+    const storedDays = async () =>
+      (
+        await suite.prisma.customer.findFirstOrThrow({
+          where: { id: target.id, tenant_id: suite.tenantId },
+        })
+      ).payment_terms_days;
+
+    const res = await merge('source').expect(403);
+    expect(res.body.code).toBe(FORBIDDEN_TERMS);
+    expect(await storedDays()).toBe(14);
+    await merge('target').expect(200);
+    expect(await storedDays()).toBe(14);
+  });
+
   it('gives ACCOUNTING no other customer write', async () => {
     const before = await storedBuyer();
     await patchCustomer('ACCOUNTING', { phone: '+43 1 999' }).expect(403);

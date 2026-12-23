@@ -123,6 +123,8 @@ async function invoiceRowCreatedFromOrder(
     date_day: new Date('2026-09-20T00:00:00.000Z'),
     due_date: new Date('2026-10-04T10:00:00.000Z'),
     due_date_manual: false,
+    billing_round: 0,
+    fully_credited_at: null,
     supply_date_from: null,
     supply_date_to: null,
     currency: 'EUR',

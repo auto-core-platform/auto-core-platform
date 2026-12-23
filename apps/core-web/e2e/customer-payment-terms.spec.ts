@@ -4,6 +4,7 @@ import { createMockCustomer, createMockCustomerDetailResponse, createMockListRes
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
 import DE_ERRORS from '../../../locales/de/errors.json' with { type: 'json' };
+import { openContactMore } from './utils/open-contact-more';
 
 async function fillRequiredAddress(page: Page) {
   await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
@@ -108,6 +109,7 @@ for (const viewport of [
       const CUSTOMER_ID = 'cust-terms-detail';
       await mockDetail(page, CUSTOMER_ID, { days: null, text: null });
       await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       await expect(days).toBeVisible();
@@ -173,6 +175,7 @@ for (const viewport of [
       await signInAs(page, 'SALES');
       await mockDetail(page, ID, { days: 30, text: 'Netto 30 Tage' });
       await page.goto(`/customers/${ID}`);
+      await openContactMore(page);
       const section = page.getByTestId('customer-payment-terms-readonly');
       await section.scrollIntoViewIfNeeded();
       await expect(section.getByText('30', { exact: true })).toBeVisible();
@@ -206,6 +209,7 @@ for (const viewport of [
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: ID }) });
       });
       await page.goto(`/customers/${ID}`);
+      await openContactMore(page);
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       await days.fill('30');
@@ -234,6 +238,7 @@ for (const viewport of [
         }),
       );
       await page.goto(`/customers/${ID}`);
+      await openContactMore(page);
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       await days.fill('90');
