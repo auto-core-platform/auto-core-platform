@@ -27,7 +27,6 @@ import { OrderTopBar, OrderFactsBar, CustomerVehicleInfo } from "./components/Or
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
-import { useSupplementaryBilling } from "./hooks/useSupplementaryBilling";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { InternalNotesCard, TaskList } from "./components/TaskList";
@@ -141,9 +140,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     pickerl,
   });
 
-  const supplementary = useSupplementaryBilling(order.id);
-
-  const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -154,7 +151,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
-    requestSupplementaryBilling: supplementary.request,
   });
 
   return (

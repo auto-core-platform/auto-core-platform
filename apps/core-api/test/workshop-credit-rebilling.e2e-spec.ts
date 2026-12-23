@@ -1,25 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resolveTestMainSiteId } from './tenant-test-utils.js';
 import {
   createWorkshopInvoicingSuite,
-  createWorkshopVehicle,
+  createWorkshopOrderWithTask,
   disposeWorkshopInvoicingSuite,
+  type WorkshopInvoicingSuite,
 } from './helpers/workshop-invoicing-suite.js';
 
 describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
-  let app: INestApplication;
-  let basePrisma: PrismaService;
+  let suite: WorkshopInvoicingSuite;
   let prisma: PrismaService;
-  let tenantId: string;
-  let authToken: string;
-  let customerId: string;
 
   beforeAll(async () => {
-    ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
-      await createWorkshopInvoicingSuite());
+    suite = await createWorkshopInvoicingSuite();
+    ({ prisma } = suite);
   });
 
   afterAll(async () => {
@@ -29,19 +25,22 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     await prisma.$executeRawUnsafe(
       'TRUNCATE TABLE "inventory_transactions" CASCADE;',
     );
-    await disposeWorkshopInvoicingSuite({ app, basePrisma, prisma, tenantId });
+    await disposeWorkshopInvoicingSuite(suite);
   });
 
   const auth = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${authToken}`);
-  const api = () => request(app.getHttpServer());
+    req.set('Authorization', `Bearer ${suite.authToken}`);
+  const api = () => request(suite.app.getHttpServer());
 
   async function createPickedAndFinishedOrder() {
-    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const siteId = await resolveTestMainSiteId(
+      suite.basePrisma,
+      suite.tenantId,
+    );
     const suffix = randomUUID().slice(0, 8);
     const catalogItem = await prisma.catalogItem.create({
       data: {
-        tenant_id: tenantId,
+        tenant_id: suite.tenantId,
         sku: `AUT4049-${suffix}`,
         name: 'Brake pad',
         cost_price: 12,
@@ -51,7 +50,7 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const bin = (code: string, type: 'bin' | 'staging_tote' = 'bin') =>
       prisma.storageLocation.create({
         data: {
-          tenant_id: tenantId,
+          tenant_id: suite.tenantId,
           site_id: siteId,
           code: `${code}-${suffix}`,
           name: code,
@@ -62,7 +61,7 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const staging = await bin('STG', 'staging_tote');
     await prisma.inventoryStock.create({
       data: {
-        tenant_id: tenantId,
+        tenant_id: suite.tenantId,
         catalog_item_id: catalogItem.id,
         site_id: siteId,
         location_id: source.id,
@@ -70,15 +69,10 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
       },
     });
 
-    const vehicleId = await createWorkshopVehicle(prisma, customerId);
-    const order = await auth(api().post('/api/workshop/orders'))
-      .send({ customerId, vehicleId, odometer: 1000, fuelLevel: 50 })
-      .expect(201);
-    const orderId = order.body.id as string;
-    const task = await auth(api().post(`/api/workshop/orders/${orderId}/tasks`))
-      .send({ title: 'Brakes' })
-      .expect(201);
-    const taskId = task.body.id as string;
+    const { orderId, taskId } = await createWorkshopOrderWithTask(
+      suite,
+      'Brakes',
+    );
     await auth(
       api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
     )

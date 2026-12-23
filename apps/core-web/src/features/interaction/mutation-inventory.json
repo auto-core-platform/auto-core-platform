@@ -556,6 +556,13 @@
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
     },
     {
+      "operationId": "workshop.order.supplementary-billing",
+      "owningHook": "useStartSupplementaryBilling",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
+    },
+    {
       "operationId": "invoice.discount.update",
       "owningHook": "useUpdateInvoiceDiscount",
       "sourceFile": "api/invoices.ts",
