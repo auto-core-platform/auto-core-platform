@@ -71,6 +71,13 @@ export function importJobNotUndoable(details?: {
   });
 }
 
+export function importJobUndoFailed(): ConflictException {
+  return new ConflictException({
+    code: IMPORT_ERROR_CODES.JOB_UNDO_FAILED,
+    message: 'The import could not be undone; nothing was changed',
+  });
+}
+
 export function importJobBusy(): ConflictException {
   return new ConflictException({
     code: IMPORT_ERROR_CODES.JOB_BUSY,

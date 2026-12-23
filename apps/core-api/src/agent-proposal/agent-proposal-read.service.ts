@@ -36,6 +36,7 @@ import {
   buildOrderSearchWhere,
   buildProposalFilterWhere,
 } from './agent-proposal-list-filter.js';
+import { findSubjectSearchWhere } from './agent-proposal-subject-search.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { loadSubjectContexts } from './agent-proposal-subject-context.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
@@ -128,9 +129,17 @@ export class AgentProposalReadService {
       },
     });
 
-    const matchedOrderIds = query.q
-      ? await this.findOrderIdsMatching(tenantId, query.q)
-      : [];
+    const [matchedOrderIds, subjectMatches] = query.q
+      ? await Promise.all([
+          this.findOrderIdsMatching(tenantId, query.q),
+          findSubjectSearchWhere(
+            this.prisma,
+            tenantId,
+            query.q,
+            buildProposalFilterWhere({ ...query, q: undefined }, []),
+          ),
+        ])
+      : [[], []];
 
     const limit = query.ids?.length
       ? Math.min(query.ids.length, query.limit ?? query.ids.length)
@@ -138,7 +147,7 @@ export class AgentProposalReadService {
     const scoped = isSiteScopedSupervisor(role);
     const where = {
       tenant_id: tenantId,
-      ...buildProposalFilterWhere(query, matchedOrderIds),
+      ...buildProposalFilterWhere(query, matchedOrderIds, subjectMatches),
     };
     const proposals = scoped
       ? await this.listInScope(tenantId, where, limit)

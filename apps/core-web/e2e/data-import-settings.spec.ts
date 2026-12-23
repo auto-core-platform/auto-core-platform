@@ -436,6 +436,81 @@ async function installImportMocks(
   return { getApplyCount: () => applyCount, getUploadBody: () => uploadBody }
 }
 
+const AUT3481_TEMPLATES = {
+  PART: 'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis',
+  VENDOR: 'Lieferanten-Nr;Name;Kontonummer;Land;Unterstützte Marken',
+  TYRE_SET:
+    'Reifensatz-Nr;Kunden-Nr;Standort-Code;Bezeichnung;Saison;Anzahl;Felgentyp;Profiltiefe VL;DOT VL;Lagerstatus;Eingelagert seit',
+} as const
+
+test('AUT-3481: the source step lists the allowed German values per data type and maps a German tyre file (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const flowErrors = trackFlowErrors(page)
+  const failedImportCalls: string[] = []
+  page.on('response', (res) => {
+    if (res.url().includes('/api/imports') && res.status() >= 400) failedImportCalls.push(`${res.status()} ${res.url()}`)
+  })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+    route.fulfill({
+      json: { data: Object.keys(AUT3481_TEMPLATES).map((entity_type) => ({ entity_type, wizard: true, required_fields: [] })) },
+    }),
+  )
+  for (const [entity, header] of Object.entries(AUT3481_TEMPLATES)) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/templates/${entity}`), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: entity,
+          fields: header.split(';').map((label) => ({ key: label, label_de: label, required: false })),
+          csv: `${header}\n`,
+        },
+      }),
+    )
+  }
+
+  await page.route(/\/api\/imports\/mapping-profiles\?/, (route) => route.fulfill({ json: { data: [] } }))
+
+  const source = DE_SETTINGS.dataImport.source
+  const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+  await corePage.navigate('/settings/data-import')
+  const entitySelect = page.getByRole('combobox', { name: source.entityLabel })
+  const hint = page.getByRole('button', { name: source.templateFieldsInfo })
+  const names = { PART: 'part', VENDOR: 'vendor', TYRE_SET: 'tyre-set' } as const
+
+  for (const entity of ['PART', 'VENDOR', 'TYRE_SET'] as const) {
+    await entitySelect.click()
+    await page.getByRole('option', { name: deEnums.importEntityType[entity] }).click()
+    await hint.click()
+    const allowed = page.getByText(source.allowedValues[entity], { exact: true })
+    await expect(allowed).toBeInViewport({ ratio: 1 })
+    await testInfo.attach(`import-source-allowed-values-${names[entity]}-de-375`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(allowed).toBeHidden()
+  }
+
+  await page.getByRole('button', { name: source.continue }).first().click()
+  await page.setInputFiles('#import-file', {
+    name: 'reifen.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`${AUT3481_TEMPLATES.TYRE_SET}\nR-1;K-1;MAIN;Winterräder;Winter;4;Alu;6,5;1024;Eingelagert;10.04.2026\n`, 'utf8'),
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+  const treadColumn = page.getByText('Profiltiefe VL', { exact: true }).first()
+  await treadColumn.scrollIntoViewIfNeeded()
+  await expect(treadColumn).toBeVisible()
+  await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun })).toBeEnabled()
+  await testInfo.attach('import-mapping-german-tyre-file-de-375', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  })
+  expect(flowErrors.consoleErrors).toEqual([])
+  expect(failedImportCalls).toEqual([])
+})
+
 test.describe('Data import settings wizard', () => {
   test('happy path: dry-run and apply (mocked API)', async ({ page }) => {
     await installSettingsShellMocks(page)
@@ -1145,6 +1220,141 @@ test.describe('Data import settings wizard', () => {
     await page.screenshot({
       path: 'test-results/aut-846-undo-dialog-375.png',
       fullPage: true,
+    })
+  })
+})
+
+test.describe('AUT-3478: undo of a supplier price list', () => {
+  async function openPriceListUndo(page: Page, undo: { status: number; body: unknown }) {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await installSettingsShellMocks(page)
+    await installImportMocks(page, {})
+    const job = {
+      ...createMockImportJob({ id: 'job-spl-1', status: 'APPLIED' }),
+      entity_type: 'SUPPLIER_PRICE_LIST',
+      file_name: 'preisliste.csv',
+      undoable: true,
+      cancellable: false,
+    }
+    let undone = false
+    const row = (rowNumber: number, action: 'CREATE' | 'UPDATE', name: string, prices: (number | null)[]) => ({
+      rowNumber,
+      entityType: 'CATALOG_ITEM',
+      entityId: `item-${rowNumber}`,
+      action,
+      status: 'ELIGIBLE',
+      displayName: name,
+      priceChange: {
+        currentCost: prices[0],
+        currentRetail: prices[1],
+        previousCost: prices[2],
+        previousRetail: prices[3],
+      },
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      // Like the server, the history reports the job as undone once the undo succeeded.
+      const listed = undone ? { ...job, status: 'UNDONE', undoable: false } : job
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [listed], meta: { total: 1, page: 1, limit: 20 } }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/imports\/mapping-profiles(\?.*)?$/), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}/undo/preview`), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          jobId: job.id,
+          status: 'ELIGIBLE',
+          canUndo: true,
+          counts: { total: 2, toDelete: 1, toRestore: 1, conflicts: 0, blocked: 0 },
+          restorations: [row(1, 'UPDATE', 'BR-100 - Bremsbelag', [11, 16.5, 10, 15])],
+          deletions: [row(2, 'CREATE', 'LF-200 - Luftfilter', [12.5, 18.75, null, null])],
+          conflicts: [],
+          blocked: [],
+        }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${job.id}/undo`), async (route) => {
+      undone = undo.status === 200
+      await route.fulfill({
+        status: undo.status,
+        contentType: 'application/json',
+        body: JSON.stringify(undo.body),
+      })
+    })
+
+    const corePage = new AutoCorePage(page, DE_SETTINGS.page.title)
+    await corePage.navigate('/settings/data-import')
+    await page.getByRole('tab', { name: DE_SETTINGS.dataImport.view.history }).click()
+    await page.getByRole('button', { name: /Aktionen für Zeile|Aktionen/i }).first().click()
+    await page.getByRole('menuitem', { name: DE_SETTINGS.dataImport.history.actions.undo }).click()
+    await expect(page.getByTestId('undo-price-section')).toBeVisible()
+    return job
+  }
+
+  async function confirmUndo(page: Page) {
+    await page.getByTestId('undo-confirm-input').fill(DE_SETTINGS.dataImport.undo.confirmation.keyword)
+    await page.getByTestId('undo-submit-button').click()
+  }
+
+  test('AUT-3478: preview shows old and new prices and the undo succeeds (375px)', async ({ page }, testInfo) => {
+    // Unmocked shell endpoints answer 502 without a backend; only app errors and import calls count.
+    const flow = trackFlowErrors(page)
+    const failedImportCalls: string[] = []
+    page.on('response', (res) => {
+      if (res.url().includes('/api/imports') && res.status() >= 400) {
+        failedImportCalls.push(`${res.status()} ${res.url()}`)
+      }
+    })
+    await openPriceListUndo(page, {
+      status: 200,
+      body: { ...createMockImportJob({ id: 'job-spl-1' }), status: 'UNDONE', options: { undo: { blocked: 0 } } },
+    })
+
+    const section = page.getByTestId('undo-price-section')
+    await expect(section).toContainText('BR-100 - Bremsbelag')
+    await expect(section).toContainText(/EK €\s11,00 → €\s10,00/)
+    await expect(section).toContainText(/VK €\s16,50 → €\s15,00/)
+    await expect(section).toContainText(DE_SETTINGS.dataImport.undo.prices.removed)
+    expect(await page.getByRole('dialog').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
+    await testInfo.attach('price-list-undo-preview-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await confirmUndo(page)
+    await expect(page.getByText(DE_SETTINGS.dataImport.undo.toast.success)).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+    await testInfo.attach('price-list-undo-success-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flow.consoleErrors).toEqual([])
+    expect(failedImportCalls).toEqual([])
+  })
+
+  test('AUT-3478: a failed undo shows an error and no success (375px)', async ({ page }, testInfo) => {
+    await openPriceListUndo(page, {
+      status: 409,
+      body: { statusCode: 409, code: 'IMPORT_JOB_UNDO_FAILED', message: 'The import could not be undone' },
+    })
+
+    await confirmUndo(page)
+
+    await expect(page.getByText(deErrors.codes.IMPORT_JOB_UNDO_FAILED)).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+    await expect(page.getByText(DE_SETTINGS.dataImport.undo.toast.success)).toHaveCount(0)
+    await testInfo.attach('price-list-undo-failed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     })
   })
 })

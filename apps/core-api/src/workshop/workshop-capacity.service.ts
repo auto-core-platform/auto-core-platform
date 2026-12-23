@@ -19,6 +19,7 @@ import {
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
+  splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import { loadCompletionDays } from './workshop-capacity.finished.js';
@@ -26,6 +27,7 @@ import {
   buildCapacityMechanics,
   buildCapacityStaffing,
 } from './workshop-capacity.mechanics.js';
+import { withBayOccupancy } from './workshop-capacity.occupancy.js';
 import {
   capacityOrderFilter,
   loadCapacityMechanics,
@@ -92,7 +94,8 @@ export class WorkshopCapacityService {
       siteId,
     );
     const timezone = settings.timezone;
-    const today = formatLocalDate(new Date(), timezone);
+    const now = new Date();
+    const today = formatLocalDate(now, timezone);
     if (
       query.weekStart !== undefined &&
       !isWithinWorkshopDateRange(query.weekStart, today)
@@ -164,6 +167,8 @@ export class WorkshopCapacityService {
             orderBy: { createdAt: 'asc' },
             select: {
               title: true,
+              mechanic_id: true,
+              mechanic: { select: { name: true } },
               line_items: {
                 where: {
                   tenant_id: tenantId,
@@ -179,7 +184,7 @@ export class WorkshopCapacityService {
       findOccupyingHolds(this.prisma, {
         tenantId,
         siteId,
-        now: new Date(),
+        now,
         overlapping: { from, to },
       }),
     ]);
@@ -209,7 +214,9 @@ export class WorkshopCapacityService {
           customerName: mayReadNames ? hold.customerName : null,
         }),
       ),
-    ].flatMap((order) => toCapacityOrderRows(order, week));
+    ].flatMap((order) =>
+      withBayOccupancy(toCapacityOrderRows(order, week), order, week, now),
+    );
     // Orders on a deactivated bay keep their own (inactive) row: never lost.
     const knownBayIds = new Set(bays.map((bay) => bay.id));
     const retiredBayIds = [
@@ -239,13 +246,15 @@ export class WorkshopCapacityService {
       (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
     );
 
+    // Mechanic figures follow the task's mechanic; bays and days stay per order.
+    const mechanicRows = splitRowsByMechanic(orderRows);
     const mechanics = await loadCapacityMechanics(this.prisma, {
       tenantId,
       siteId,
       dates,
       orderMechanicIds: [
         ...new Set(
-          orderRows
+          mechanicRows
             .map((row) => row.mechanicId)
             .filter((id): id is string => id !== null),
         ),
@@ -285,12 +294,12 @@ export class WorkshopCapacityService {
       mechanics: buildCapacityMechanics({
         mechanics,
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         siteId,
       }),
       unassignedMechanic: buildUnassignedCells({
         days: dayInputs,
-        orders: orderRows,
+        orders: mechanicRows,
         by: 'mechanic',
       }),
     };

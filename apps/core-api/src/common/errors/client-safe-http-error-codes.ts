@@ -21,6 +21,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
+  'SHORTAGE_ALREADY_ORDERED',
   'BANK_ALLOCATION_INVALID_AMOUNT',
   'BANK_ALLOCATION_EXCEEDS_BALANCE',
   'BANK_ALLOCATION_EXCEEDS_TRANSFER',
@@ -443,8 +444,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'SALES_ORDER_INVOICED_LOCKED',
+  'SALES_ORDER_INVOICED_MEANWHILE',
   'SALES_ORDER_STALE',
   'WARRANTY_CLAIM_CLOSED',
+  'WARRANTY_CLAIM_IN_USE',
+  'WARRANTY_CLAIM_NOT_DELETABLE',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
   'WARRANTY_CLAIM_SUBMISSION_INCOMPLETE',
@@ -606,6 +610,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
+  'SCHEDULED_ORDER_TEXT_CHANGED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
@@ -1052,6 +1057,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
   'IMPORT_POSSIBLE_DUPLICATE',
   'IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE',
+  'IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE',
+  'IMPORT_PRICE_BELOW_COST',
+  'IMPORT_PRICE_NO_MARKUP',
+  'IMPORT_ZERO_COST',
+  'IMPORT_RRP_UNREADABLE',
+  'IMPORT_EAN_EXCEL_NOTATION',
   'IMPORT_ROW_LIMIT_EXCEEDED',
   'IMPORT_ROW_STALE',
   'IMPORT_SKU_REQUIRED',
@@ -1284,6 +1295,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_EXPIRED',
   'IMPORT_JOB_NOT_UNDOABLE',
   'IMPORT_JOB_PURGED',
+  'IMPORT_JOB_UNDO_FAILED',
   'IMPORT_LABOR_CODE_CONFLICT',
   'IMPORT_LABOR_CODE_OTHER_MAKE',
   'IMPORT_LABOR_FITMENT_OVERLAP',
@@ -1435,6 +1447,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  SHORTAGE_ALREADY_ORDERED: ['alreadyOrdered'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH: ['vehicle'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
@@ -1719,6 +1732,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   BANK_PERIOD_LOCKED: ['lockDay'],
   // AUT-2757: vendor, article brand and article number of the refused purchase-order line.
   VENDOR_BRAND_NOT_SUPPORTED: ['vendorName', 'brandName', 'itemNo'],
+  // AUT-2784: part, job and purchase order number of the first line someone else already ordered.
+  SHORTAGE_ALREADY_ORDERED: ['itemNo', 'workshopOrderNumber', 'orderNumber'],
   // Names the 1-based package position and the code/SKU that matched nothing.
   LABOR_PACKAGE_OPERATION_NOT_FOUND: ['position', 'reference'],
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
@@ -1864,10 +1879,36 @@ function stringOrNullDetailValue(value: unknown): string | null | undefined {
   return undefined;
 }
 
+const ALREADY_ORDERED_KEYS = [
+  'itemNo',
+  'workshopOrderNumber',
+  'purchaseOrderId',
+  'orderNumber',
+] as const;
+
+/** Lines someone else already ordered (AUT-2784): only complete rows with the listed text fields. */
+function sanitizeClientSafeAlreadyOrdered(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value.filter(isRecord).flatMap((row) => {
+    const picked = ALREADY_ORDERED_KEYS.flatMap((key) =>
+      typeof row[key] === 'string' ? [[key, row[key]] as const] : [],
+    );
+    return picked.length === ALREADY_ORDERED_KEYS.length
+      ? [Object.fromEntries(picked)]
+      : [];
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
 > = {
+  alreadyOrdered: sanitizeClientSafeAlreadyOrdered,
   field_issues: sanitizeClientSafeFieldIssues,
   missingFields: sanitizeClientSafeFieldKeys,
   candidates: sanitizeClientSafeCustomerCandidates,

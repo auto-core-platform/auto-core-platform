@@ -2,7 +2,7 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
@@ -56,17 +56,21 @@ type SplitParams = {
 };
 
 /** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
-function planSplit(
-  order: WorkshopOrderForDraftInvoice,
-  goodwillLaborRate: Prisma.Decimal | null,
-) {
-  const taggedLines = sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
+function taggedBillableLines(order: WorkshopOrderForDraftInvoice) {
+  return sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
     sortedBillableLinesOfTask(task).map((line) => ({
       ...line,
       cost_bearer: effectiveLineCostBearer(task, line),
       _warrantyClaimId: task.warranty_claim_id ?? null,
     })),
   );
+}
+
+function planSplit(
+  order: WorkshopOrderForDraftInvoice,
+  goodwillLaborRate: Prisma.Decimal | null,
+) {
+  const taggedLines = taggedBillableLines(order);
   if (taggedLines.length === 0) {
     throw new BadRequestException(
       'Cannot create invoice because no billable workshop lines exist on tasks',
@@ -334,4 +338,50 @@ export async function findUninvoicedBearers(
   return groups
     .map((group) => group.costBearer)
     .filter((bearer) => !invoiced.has(bearer));
+}
+
+/** A payer that is not configured blocks the draft, not the preview: it is reported instead. */
+async function unlessPayerUnresolved<T>(
+  resolve: () => Promise<T>,
+): Promise<T | null> {
+  try {
+    return await resolve();
+  } catch (error) {
+    if (error instanceof ConflictException) return null;
+    throw error;
+  }
+}
+
+/**
+ * AUT-4047: what each cost bearer would be invoiced if the drafts were created now, priced on the
+ * same path as the drafts (payer labor rate, goodwill share, shop supplies). Writes nothing.
+ */
+export async function previewCostBearerTotals(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+) {
+  const goodwillPayer = await unlessPayerUnresolved(() =>
+    resolveGoodwillPayer(tx, params, new Set()),
+  );
+  const { groups, internalLines } = splitLinesByCostBearer(
+    taggedBillableLines(params.order),
+    { goodwillLaborRate: goodwillPayer?.laborHourlyRate ?? null },
+  );
+  const planned = [];
+  for (const group of groups) {
+    const resolved = await unlessPayerUnresolved(() =>
+      groupLinesAndPayer(tx, params, group, goodwillPayer),
+    );
+    planned.push({
+      costBearer: group.costBearer,
+      payerMissing: resolved === null,
+      totals: calculateInvoiceTotals(
+        resolved?.lines ?? billableLinesOf(group, params.shopSupplies),
+      ),
+    });
+  }
+  return {
+    groups: planned,
+    internal: buildInternalSettlementSummary(internalLines),
+  };
 }

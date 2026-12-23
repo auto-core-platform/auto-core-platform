@@ -104,12 +104,12 @@ export function buildGewaehrleistungDueCursorWhere(
   siteIds: readonly string[],
   range: GewaehrleistungDueRange,
   now: Date = new Date(),
-  followUpStand?: FollowUpStandFilter,
+  standWhere?: Prisma.VehicleSaleWhereInput,
 ): Prisma.VehicleSaleWhereInput {
   return gewaehrleistungDueWhere(
     tenantId,
     siteIds,
     resolveGewaehrleistungDueWindow(viennaIsoDay(now), range),
-    followUpStand,
+    standWhere,
   );
 }

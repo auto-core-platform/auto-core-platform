@@ -194,3 +194,46 @@ describe('loadSubjectContexts', () => {
     expect(contexts.has('p-1')).toBe(false);
   });
 });
+
+describe('loadSubjectContexts for invoice.finalize', () => {
+  const finalize = proposal('p-f', 'invoice.finalize', {
+    workshop_order_id: 'wo-1',
+  });
+  const draft = (id: string, number: string) => ({
+    id,
+    draft_number: number,
+    workshop_order_id: 'wo-1',
+  });
+  const load = async (drafts: ReturnType<typeof draft>[]) => {
+    const prisma = buildPrisma();
+    prisma.invoice.findMany.mockResolvedValue(drafts);
+    const contexts = await loadSubjectContexts(
+      prisma as unknown as PrismaService,
+      TENANT,
+      SITES,
+      [finalize],
+    );
+    return { prisma, invoice: contexts.get('p-f')?.invoice ?? null };
+  };
+
+  it('WHEN the order has one draft invoice THEN the card links to it', async () => {
+    const { prisma, invoice } = await load([draft('in-9', 'RE-D-9')]);
+    expect(invoice).toEqual({ id: 'in-9', label: 'RE-D-9' });
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT,
+          workshop_order_id: { in: ['wo-1'] },
+          status: 'DRAFT',
+        },
+      }),
+    );
+  });
+
+  it('WHEN the order has several drafts or none THEN no invoice is guessed', async () => {
+    expect((await load([])).invoice).toBeNull();
+    expect(
+      (await load([draft('in-1', 'RE-D-1'), draft('in-2', 'RE-D-2')])).invoice,
+    ).toBeNull();
+  });
+});

@@ -29,7 +29,10 @@ vi.mock('@/api/client', () => ({
 }))
 // The legacy open items badge has its own spec; here it must not add a request.
 vi.mock('@/components/customers/LegacyOpenItemsBadge', () => ({ LegacyOpenItemsBadge: () => null }))
-vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemCustomerSummary: () => ({ data: undefined }) }))
+vi.mock('@/api/useLegacyOpenItems', () => ({
+  useLegacyOpenItemCustomerSummary: () => ({ data: undefined }),
+  useLegacyOpenItemOverdueFlag: () => ({ data: undefined }),
+}))
 vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/components/finance/CustomerCreditNotice', () => ({ CustomerReceivablesCredit: () => null }))
 vi.mock('@/api/customers', async (importOriginal) => {

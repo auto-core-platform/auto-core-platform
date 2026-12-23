@@ -75,7 +75,18 @@
     "approving": "Wird genehmigt...",
     "reject": "Ablehnen",
     "rejecting": "Wird abgelehnt...",
-    "doManually": "Manuell durchführen",
+    "complete": "Als erledigt markieren",
+    "completeProposalAction": "Vorschlag als erledigt markieren",
+    "completeSuccess": "Als erledigt markiert",
+    "completeError": "Konnte nicht als erledigt markiert werden",
+    "completedBy": "Manuell erledigt von {{name}} am {{date}}",
+    "manualTarget": {
+      "invoice": "Zur Rechnung",
+      "order": "Zum Auftrag",
+      "salesOrder": "Zum Verkaufsauftrag",
+      "vehicle": "Zum Fahrzeug",
+      "customer": "Zum Kunden"
+    },
     "humanOnlyNotice": "Diese Aktion ist als „Nur manuell“ eingestuft und kann nicht automatisiert ausgeführt werden. Bitte führen Sie diesen Vorgang manuell durch.",
     "emptyState": "Keine Vorschläge in der Warteschlange",
     "emptyStateDesc": "Neue Agenten-Vorschläge erscheinen hier, sobald sie zur Freigabe eingereicht werden.",
@@ -112,7 +123,9 @@
       "approvedBy": "Bereits genehmigt von {{name}}",
       "reasonSuffix": " – Grund: {{reason}}",
       "expired": "Abgelaufen am {{date}}",
-      "failed": "Ausführung fehlgeschlagen"
+      "failed": "Ausführung fehlgeschlagen",
+      "completed": "Bereits manuell erledigt",
+      "completedBy": "Bereits manuell erledigt von {{name}}"
     },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
@@ -187,7 +200,7 @@
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
-    "description": "Sind Sie sicher, dass Sie diese vorgeschlagene Aktion ablehnen möchten? Der Agent wird diese Nutzlast nicht ausführen.",
+    "description": "Der Agent führt diesen Vorschlag nicht aus.",
     "reasonLabel": "Begründung (optional)",
     "reasonPlaceholder": "z.B. Preis zu niedrig, Kunde bereits informiert, manuelle Prüfung erforderlich...",
     "cancel": "Abbrechen",
@@ -200,14 +213,17 @@
       "tierLabel": "Stufe",
       "allTiers": "Alle Stufen",
       "agentPlaceholder": "Nach Agenten filtern...",
-      "actionOrTracePlaceholder": "Nach Aktion oder Trace-ID filtern...",
+      "actionOrTracePlaceholder": "Nach Trace-ID filtern...",
       "startDateLabel": "Von",
-      "endDateLabel": "Bis"
+      "endDateLabel": "Bis",
+      "actionLabel": "Aktion",
+      "allActions": "Alle Aktionen"
     },
     "columns": {
       "time": "Zeitpunkt",
       "agent": "Agent",
       "action": "Aktion",
+      "subject": "Bezug",
       "tier": "Stufe",
       "status": "Status",
       "approver": "Entschieden von",
@@ -253,17 +269,18 @@
     "infoAria": "Hinweis zum Schattenmodus anzeigen"
   },
   "traceDialog": {
-    "title": "Trace-Audit & Korrelation",
-    "description": "Übersicht aller Aktionen und ADR-0015-Audit-Einträge für Trace-ID:",
-    "actionHistory": "Aktionsprotokoll-Einträge",
-    "correlatedAudit": "Korrelierte System-Audit-Logs (ADR-0015)",
-    "noAudit": "Keine korrelierten ADR-0015-Audit-Einträge für diesen Trace gefunden.",
+    "title": "Vorgangsdetails",
+    "description": "Alle Aktionen und Änderungen dieses Vorgangs.",
+    "actionHistory": "Aktionsverlauf",
+    "correlatedAudit": "Änderungsprotokoll",
+    "noAudit": "Keine Änderungen protokolliert.",
     "close": "Schließen",
     "agentLabel": "Agent",
     "onBehalfOf": "Im Auftrag von",
     "time": "Zeit",
     "user": "Benutzer",
-    "systemActor": "System / Agent"
+    "systemActor": "System / Agent",
+    "record": "Datensatz"
   },
   "common": {
     "unknownUser": "Unbekannter Benutzer",

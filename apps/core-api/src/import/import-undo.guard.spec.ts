@@ -338,7 +338,7 @@ describe('import-undo.guard', () => {
         'VEHICLE',
         ['veh-1'],
         APPLIED_AT,
-        new Map([['veh-1', 'cust-1']]),
+        { importOwners: new Map([['veh-1', 'cust-1']]) },
       );
 
       expect(results.get('veh-1')?.status).toBe(status);
