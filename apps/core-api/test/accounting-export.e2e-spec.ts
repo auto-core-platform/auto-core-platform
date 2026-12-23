@@ -1080,6 +1080,65 @@ describe('Accounting export (e2e)', () => {
     expect(csv2).not.toContain(bvNumber(unvaluedTx));
   });
 
+  it('AUT-2893: ACCOUNTING sees creator name, file name, profile, documents and sum; other tenants see nothing', async () => {
+    await openFinancePeriod();
+    const invoice = await finalizeSalesInvoice(1, 100, '2027-10-10');
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2027-10-31');
+    const period = {
+      legalEntityId: deEntityId,
+      dateFrom: '2027-10-01',
+      dateTo: '2027-10-31',
+    };
+    const preview = await previewExport(period).expect(200);
+    const generated = await generateExport({
+      ...period,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `aut2893-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    const creator = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { firstName: true, lastName: true, email: true },
+    });
+    const creatorName =
+      [creator.firstName, creator.lastName].filter(Boolean).join(' ') ||
+      creator.email;
+    const token = await seedAccountingMemberToken();
+    const get = (path: string, bearer = token) =>
+      request(app.getHttpServer())
+        .get(`/api/finance/accounting-exports${path}`)
+        .set('Authorization', `Bearer ${bearer}`);
+
+    const list = await get('')
+      .query({ search: generated.body.filename })
+      .expect(200);
+    expect(list.body.data).toEqual([
+      expect.objectContaining({
+        id: generated.body.id,
+        filename: generated.body.filename,
+        createdByName: creatorName,
+        profileCode: 'ACP-DATEV-DE-EUR-1',
+      }),
+    ]);
+
+    const detail = await get(`/${generated.body.id}`).expect(200);
+    const stored = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+      select: { total_gross: true },
+    });
+    const gross = stored.total_gross.toFixed(2);
+    expect(detail.body.createdByName).toBe(creatorName);
+    expect(detail.body.documents).toEqual([
+      expect.objectContaining({ id: invoice.id, grossTotal: gross }),
+    ]);
+    expect(detail.body.grossTotal).toBe(gross);
+
+    await get(`/${generated.body.id}`, authTokenB).expect(404);
+    const foreign = await get('', authTokenB).expect(200);
+    expect(foreign.body.data).toEqual([]);
+  });
+
   it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2027-05-10');

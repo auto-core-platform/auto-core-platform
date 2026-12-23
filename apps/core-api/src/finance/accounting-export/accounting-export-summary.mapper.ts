@@ -97,21 +97,24 @@ export function serializeCreatedExport(exportRun: {
   };
 }
 
-export function serializeExportSummary(exportRun: {
-  id: string;
-  legal_entity_id: string;
-  date_from: Date;
-  date_to: Date;
-  file_sha256: string;
-  document_count: number;
-  row_count: number;
-  byte_length: number;
-  createdAt: Date;
-  created_by_user_id: string | null;
-  profile_snapshot: unknown;
-  left_out?: unknown;
-  file_name?: string | null;
-}) {
+export function serializeExportSummary(
+  exportRun: {
+    id: string;
+    legal_entity_id: string;
+    date_from: Date;
+    date_to: Date;
+    file_sha256: string;
+    document_count: number;
+    row_count: number;
+    byte_length: number;
+    createdAt: Date;
+    created_by_user_id: string | null;
+    profile_snapshot: unknown;
+    left_out?: unknown;
+    file_name?: string | null;
+  },
+  creatorNames: ReadonlyMap<string, string>,
+) {
   const leftOut = readLeftOut(exportRun.left_out);
   return {
     id: exportRun.id,
@@ -127,5 +130,8 @@ export function serializeExportSummary(exportRun: {
     leftOutGross: leftOut.grossTotal,
     createdAt: exportRun.createdAt.toISOString(),
     createdByUserId: exportRun.created_by_user_id,
+    createdByName: creatorNames.get(exportRun.created_by_user_id ?? '') ?? null,
+    profileCode: (exportRun.profile_snapshot as AccountingExportProfileSnapshot)
+      .profileCode,
   };
 }
