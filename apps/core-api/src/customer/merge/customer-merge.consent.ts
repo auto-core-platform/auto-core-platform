@@ -27,80 +27,66 @@ function latestOf(
     .sort((a, b) => b.sequence - a.sequence)[0];
 }
 
-/**
- * Moves one (controller, channel, purpose) chain onto the target in the order the events were recorded. When the
- * newest state of either record is a withdrawal, the merged chain ends withdrawn.
- */
-async function mergeChain(
+type ChainContext = {
+  contactPoints: ContactPointMap;
+  takenKeys: Set<string>;
+};
+
+/** A source event also changes its contact point, and its idempotency key where the target already used it. */
+function sourceEventRewrite(
+  event: CustomerConsent,
+  sourceId: string,
+  { contactPoints, takenKeys }: ChainContext,
+): Prisma.CustomerConsentUncheckedUpdateManyInput {
+  if (event.customer_id !== sourceId) return {};
+  const data: Prisma.CustomerConsentUncheckedUpdateManyInput = {};
+  const contactPoint = event.contact_point_id;
+  if (contactPoint) {
+    data.contact_point_id = contactPoints.get(contactPoint) ?? contactPoint;
+  }
+  const key = event.idempotency_key;
+  if (key && takenKeys.has(`${event.controller_legal_entity_id}|${key}`)) {
+    data.idempotency_key = `merge:${sourceId}:${key}`;
+  }
+  return data;
+}
+
+/** Appends a system revocation after `last`, unless the chain already ends with one. */
+async function appendWithdrawal(
   tx: Prisma.TransactionClient,
-  pair: CustomerMergePair,
-  events: CustomerConsent[],
-  context: { contactPoints: ContactPointMap; takenKeys: Set<string> },
+  { tenantId, targetId, now }: CustomerMergePair,
+  last: CustomerConsent,
+  { sequence, contactPoints }: { sequence: number } & ChainContext,
 ): Promise<void> {
-  const { tenantId, sourceId, targetId, now } = pair;
-  const withdrawn = [
-    latestOf(events, sourceId),
-    latestOf(events, targetId),
-  ].some((event) => event?.status === CustomerConsentStatus.REVOKED);
-  const ordered = [...events].sort(
-    (a, b) =>
-      a.recorded_at.getTime() - b.recorded_at.getTime() ||
-      a.sequence - b.sequence,
-  );
-
-  for (const [index, event] of ordered.entries()) {
-    const fromSource = event.customer_id === sourceId;
-    const key = event.idempotency_key;
-    const contactPoint = event.contact_point_id;
-    await tx.customerConsent.updateMany({
-      where: { tenant_id: tenantId, id: event.id },
-      data: {
-        customer_id: targetId,
-        sequence: SEQUENCE_PARKING + index + 1,
-        ...(fromSource && contactPoint
-          ? {
-              contact_point_id:
-                context.contactPoints.get(contactPoint) ?? contactPoint,
-            }
-          : {}),
-        ...(fromSource &&
-        key &&
-        context.takenKeys.has(`${event.controller_legal_entity_id}|${key}`)
-          ? { idempotency_key: `merge:${sourceId}:${key}` }
-          : {}),
-      },
-    });
-  }
-  await tx.customerConsent.updateMany({
-    where: { tenant_id: tenantId, id: { in: ordered.map((e) => e.id) } },
-    data: { sequence: { decrement: SEQUENCE_PARKING } },
+  if (last.status === CustomerConsentStatus.REVOKED) return;
+  const contactPoint = last.contact_point_id;
+  await tx.customerConsent.create({
+    data: {
+      id: randomUUID(),
+      tenant_id: tenantId,
+      controller_legal_entity_id: last.controller_legal_entity_id,
+      customer_id: targetId,
+      contact_point_id: contactPoint
+        ? (contactPoints.get(contactPoint) ?? contactPoint)
+        : null,
+      channel: last.channel,
+      purpose: last.purpose,
+      status: CustomerConsentStatus.REVOKED,
+      basis: last.basis,
+      sequence,
+      occurred_at: now,
+      revoked_at: now,
+      source: CustomerConsentSource.SYSTEM,
+      supersedes_event_id: last.id,
+    },
   });
+}
 
-  if (!withdrawn) return;
-  const last = ordered[ordered.length - 1];
-  if (last.status !== CustomerConsentStatus.REVOKED) {
-    await tx.customerConsent.create({
-      data: {
-        id: randomUUID(),
-        tenant_id: tenantId,
-        controller_legal_entity_id: last.controller_legal_entity_id,
-        customer_id: targetId,
-        contact_point_id: last.contact_point_id
-          ? (context.contactPoints.get(last.contact_point_id) ??
-            last.contact_point_id)
-          : null,
-        channel: last.channel,
-        purpose: last.purpose,
-        status: CustomerConsentStatus.REVOKED,
-        basis: last.basis,
-        sequence: ordered.length + 1,
-        occurred_at: now,
-        revoked_at: now,
-        source: CustomerConsentSource.SYSTEM,
-        supersedes_event_id: last.id,
-      },
-    });
-  }
+async function stampWithdrawnChain(
+  tx: Prisma.TransactionClient,
+  { tenantId, targetId, now }: CustomerMergePair,
+  last: CustomerConsent,
+): Promise<void> {
   const controller = await tx.legalEntity.findFirst({
     where: { tenant_id: tenantId, id: last.controller_legal_entity_id },
     select: { country_iso: true },
@@ -114,6 +100,51 @@ async function mergeChain(
     cessationAt: now,
     countryIso: controller?.country_iso,
   });
+}
+
+/**
+ * Moves one (controller, channel, purpose) chain onto the target in the order the events were recorded. When the
+ * newest state of either record is a withdrawal, the merged chain ends withdrawn.
+ */
+async function mergeChain(
+  tx: Prisma.TransactionClient,
+  pair: CustomerMergePair,
+  events: CustomerConsent[],
+  context: ChainContext,
+): Promise<void> {
+  const { tenantId, sourceId, targetId } = pair;
+  const withdrawn = [
+    latestOf(events, sourceId),
+    latestOf(events, targetId),
+  ].some((event) => event?.status === CustomerConsentStatus.REVOKED);
+  const ordered = [...events].sort(
+    (a, b) =>
+      a.recorded_at.getTime() - b.recorded_at.getTime() ||
+      a.sequence - b.sequence,
+  );
+
+  for (const [index, event] of ordered.entries()) {
+    await tx.customerConsent.updateMany({
+      where: { tenant_id: tenantId, id: event.id },
+      data: {
+        customer_id: targetId,
+        sequence: SEQUENCE_PARKING + index + 1,
+        ...sourceEventRewrite(event, sourceId, context),
+      },
+    });
+  }
+  await tx.customerConsent.updateMany({
+    where: { tenant_id: tenantId, id: { in: ordered.map((e) => e.id) } },
+    data: { sequence: { decrement: SEQUENCE_PARKING } },
+  });
+
+  if (!withdrawn) return;
+  const last = ordered[ordered.length - 1];
+  await appendWithdrawal(tx, pair, last, {
+    ...context,
+    sequence: ordered.length + 1,
+  });
+  await stampWithdrawnChain(tx, pair, last);
 }
 
 async function mergeConsentEvents(

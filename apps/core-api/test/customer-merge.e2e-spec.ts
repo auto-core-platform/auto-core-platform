@@ -239,15 +239,17 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     });
   }
 
-  async function createPrivacyReceipt(customerId: string) {
+  async function createPrivacyTemplateVersion(
+    customerType: 'PRIVATE' | 'COMPANY',
+  ) {
     const template = await prisma.privacyDeclarationTemplate.create({
       data: {
         tenant_id: tenant.tenantId,
         legal_entity_id: controllerId,
-        customer_type: 'PRIVATE',
+        customer_type: customerType,
       },
     });
-    const version = await prisma.privacyDeclarationTemplateVersion.create({
+    return prisma.privacyDeclarationTemplateVersion.create({
       data: {
         tenant_id: tenant.tenantId,
         template_id: template.id,
@@ -260,6 +262,10 @@ describe('Customer merge (AUT-2821, e2e)', () => {
         pdf_bytes: Buffer.from('%PDF'),
       },
     });
+  }
+
+  async function createPrivacyReceipt(customerId: string) {
+    const version = await createPrivacyTemplateVersion('PRIVATE');
     return prisma.customerPrivacyNoticeReceipt.create({
       data: {
         tenant_id: tenant.tenantId,
@@ -544,26 +550,7 @@ describe('Customer merge (AUT-2821, e2e)', () => {
   it('refuses when both have an open privacy signature request', async () => {
     const source = await createCustomer();
     const target = await createCustomer();
-    const template = await prisma.privacyDeclarationTemplate.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        legal_entity_id: controllerId,
-        customer_type: 'COMPANY',
-      },
-    });
-    const version = await prisma.privacyDeclarationTemplateVersion.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        template_id: template.id,
-        version_number: 1,
-        notice_text_version: '1',
-        consent_text_version: '1',
-        pdf_file_name: 'dse.pdf',
-        pdf_size_bytes: 4,
-        pdf_sha256: 'a'.repeat(64),
-        pdf_bytes: Buffer.from('%PDF'),
-      },
-    });
+    const version = await createPrivacyTemplateVersion('COMPANY');
     const connection = await prisma.autosignConnection.create({
       data: {
         tenant_id: tenant.tenantId,

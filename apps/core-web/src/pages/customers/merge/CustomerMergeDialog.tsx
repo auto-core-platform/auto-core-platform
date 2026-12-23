@@ -12,6 +12,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { InfoHint } from '@/components/ui/info-hint'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { CustomerMergePreviewPanel } from './CustomerMergePreviewPanel'
+import { describeMergeState } from './customer-merge-state'
 
 const REASON_ID = 'customer-merge-reason'
 
@@ -47,19 +48,8 @@ function CustomerMergeForm({ sourceId, onClose }: { sourceId: string; onClose: (
   const preview = useCustomerMergePreview(sourceId, target?.id)
   const merge = useMergeCustomer(sourceId)
 
-  const blockedBy = preview.data?.blockedBy
-  const reason = !target
-    ? t('merge.reasonTarget')
-    : blockedBy || preview.isError
-      ? t('merge.reasonBlocked')
-      : preview.data
-        ? null
-        : t('merge.reasonPreview')
-  const error = blockedBy
-    ? getErrorMessage({ status: 409, data: { code: blockedBy } })
-    : preview.isError
-      ? getErrorMessage(preview.error)
-      : null
+  const { reasonKey, error } = describeMergeState(!!target, preview)
+  const reason = reasonKey ? t(reasonKey) : null
 
   async function submit(event: FormEvent) {
     event.preventDefault()
