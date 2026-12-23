@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openContactMore } from './utils/open-contact-more'
 
 /**
  * AUT-2614 (R25): after an action removes or replaces the focused control, focus must land on the
@@ -88,6 +89,7 @@ for (const width of [1280, 375]) {
         return route.fulfill(json(detail))
       })
       await page.goto(`/customers/${id}`)
+      await openContactMore(page)
       await page.getByText(DE_CUSTOMERS.salutation.title, { exact: true }).locator('xpath=..').getByRole('button').click()
       const input = page.getByRole('textbox', { name: DE_CUSTOMERS.salutation.aria.title })
       await expect(input).toBeFocused()

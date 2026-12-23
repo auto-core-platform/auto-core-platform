@@ -18,6 +18,8 @@
     "removeAria": "Gespeicherte Ansicht {{name}} entfernen"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} offene Teilezeile",
+    "partsDemandOpenLines_other": "{{count}} offene Teilezeilen",
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
@@ -63,6 +65,7 @@
     "iosDismiss": "Verstanden"
   },
   "modules": {
+    "partsDemand": "Teilebedarf",
     "dashboard": "Dashboard",
     "platformTenants": "Mandanten",
     "agentSupervision": "Agentenüberwachung",
@@ -109,6 +112,7 @@
     "margin": "Rohertrag-Bericht öffnen"
   },
   "navKeywords": {
+    "partsDemand": "Fehlteile Fehlmenge",
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
     "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DashboardWidgetNameField, DuplicateWidgetHint } from '@/features/dashboard-widgets/DashboardWidgetNameField'
+import { DashboardWidgetSubmit } from '@/features/dashboard-widgets/DashboardWidgetSubmit'
 import {
   describeWidgetFilters,
   hasIdenticalWidget,
@@ -46,9 +47,11 @@ type DashboardWidgetDialogProps = {
   /** Create mode: widgets already on the dashboard, to warn about an identical one. */
   existingWidgets?: readonly DashboardWidget[]
   onSubmit: (values: DashboardWidgetFormValues) => void
+  /** True while the server has not answered the submit yet. */
+  pending?: boolean
 }
 
-export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit }: DashboardWidgetDialogProps) {
+export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href, existingWidgets, onSubmit, pending = false }: DashboardWidgetDialogProps) {
   const { t } = useTranslation('common')
   const isEdit = Boolean(widget)
 
@@ -229,38 +232,43 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, href
         <DuplicateWidgetHint visible={isDuplicate} />
       </div>
 
-      <DialogFooter>
+      <DialogFooter className="sm:items-start">
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           {t('actions.cancel')}
         </Button>
-        <Button
-          onClick={() => {
-            const trimmedName = name.trim()
-            if (!trimmedName) {
-              setNameInvalid(true)
-              nameInputRef.current?.focus()
-              return
-            }
-            if (displayType === 'donut' && !groupByField) {
-              toast.error(t('dashboard.groupByRequired'))
-              return
-            }
-            if (displayType === 'metric' && metricCalculation === 'sum' && !metricField) {
-              toast.error(t('dashboard.sumColumnRequired'))
-              return
-            }
+        <DashboardWidgetSubmit widgetCount={isEdit ? 0 : (existingWidgets?.length ?? 0)} pending={pending}>
+          {(blocked) => (
+            <Button
+              {...blocked}
+              onClick={() => {
+                const trimmedName = name.trim()
+                if (!trimmedName) {
+                  setNameInvalid(true)
+                  nameInputRef.current?.focus()
+                  return
+                }
+                if (displayType === 'donut' && !groupByField) {
+                  toast.error(t('dashboard.groupByRequired'))
+                  return
+                }
+                if (displayType === 'metric' && metricCalculation === 'sum' && !metricField) {
+                  toast.error(t('dashboard.sumColumnRequired'))
+                  return
+                }
 
-            onSubmit({
-              name: trimmedName,
-              displayType,
-              groupByField: displayType === 'donut' ? groupByField : undefined,
-              metricCalculation: displayType === 'metric' ? metricCalculation : undefined,
-              metricField: displayType === 'metric' && metricCalculation === 'sum' ? metricField : undefined,
-            })
-          }}
-        >
-          {t(isEdit ? 'dashboard.saveWidget' : 'dashboard.addToDashboard')}
-        </Button>
+                onSubmit({
+                  name: trimmedName,
+                  displayType,
+                  groupByField: displayType === 'donut' ? groupByField : undefined,
+                  metricCalculation: displayType === 'metric' ? metricCalculation : undefined,
+                  metricField: displayType === 'metric' && metricCalculation === 'sum' ? metricField : undefined,
+                })
+              }}
+            >
+              {t(isEdit ? 'dashboard.saveWidget' : 'dashboard.addToDashboard')}
+            </Button>
+          )}
+        </DashboardWidgetSubmit>
       </DialogFooter>
     </DialogContent>
   </Dialog>

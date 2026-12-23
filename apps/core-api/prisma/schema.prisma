@@ -199,6 +199,7 @@ model Tenant {
   auditLogs                        AuditLog[]
   auditIntegrityCheck              AuditIntegrityCheck?
   customerNotes                    CustomerNote[]
+  customerMerges                   CustomerMerge[]
   invoiceDunningStates             InvoiceDunningState[]
   customerDunningBlocks            CustomerDunningBlock[]
   agentActionLogs                  AgentActionLog[]
@@ -2818,6 +2819,7 @@ model Customer {
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
   dunning_block              CustomerDunningBlock?
+  merged_sources             CustomerMerge[]
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -2836,6 +2838,24 @@ model Customer {
   @@index([tenant_id, phone_digits])
   @@index([tenant_id, createdAt, id])
   @@map("customers")
+}
+
+/// AUT-2821: remembers which customer record was merged into which, so old links lead to the target.
+model CustomerMerge {
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant   @relation(fields: [tenant_id], references: [id])
+  /// The merged record no longer exists, so this is no foreign key.
+  source_customer_id String
+  target_customer_id String
+  target_customer    Customer @relation(fields: [tenant_id, target_customer_id], references: [tenant_id, id], onDelete: Cascade)
+  merged_by_user_id  String?
+  created_at         DateTime @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, source_customer_id])
+  @@index([tenant_id, target_customer_id])
+  @@map("customer_merges")
 }
 
 enum CustomerNoteRetentionClass {
