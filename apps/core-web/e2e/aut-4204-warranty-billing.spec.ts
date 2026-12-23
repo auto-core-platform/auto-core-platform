@@ -140,6 +140,17 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
   await page.route(route('/api/finance/settings'), (r) =>
     r.fulfill(json({ ...createMockFinanceSettings(), split_invoicing_enabled: true })),
   )
+  await page.route(route(`/api/invoices/workshop-orders/${ORDER_ID}/cost-bearers`), (r) => {
+    const group = (cost_bearer: string, net: number) => ({
+      cost_bearer,
+      total_net: net.toFixed(2),
+      total_tax: (net * 0.2).toFixed(2),
+      total_gross: (net * 1.2).toFixed(2),
+      payer_missing: false,
+    })
+    const groups = state.bearer === 'CUSTOMER' ? [group('CUSTOMER', 480)] : [group('CUSTOMER', 120), group(state.bearer, 360)]
+    return r.fulfill(json({ split_invoicing: true, groups, internal_net: null }))
+  })
   await page.route(route('/api/invoices/drafts'), async (r) => {
     state.drafts.push(r.request().postDataJSON())
     await r.fulfill(json({ id: 'inv-draft-1', status: 'DRAFT', invoices: [] }, 201))

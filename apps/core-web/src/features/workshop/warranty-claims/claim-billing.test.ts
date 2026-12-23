@@ -4,6 +4,7 @@ import {
   claimedTasks,
   claimOutcome,
   findClaimBillingIssues,
+  isAlreadyBilled,
   payerBlock,
   payerOptions,
   tasksToSwitch,
@@ -98,6 +99,23 @@ describe('findClaimBillingIssues (AUT-4204)', () => {
     expect(issues([pumpTask('CUSTOMER')], [claim({})], { invoices: invoice('DRAFT') })).toHaveLength(1)
     const cancelled = task('t1', 'CUSTOMER', [{ id: 'pump', unitPrice: 360, partExecutionStatus: 'CANCELLED' }])
     expect(issues([cancelled], [claim({})])).toEqual([])
+  })
+})
+
+describe('billing again after a full credit note (AUT-4049)', () => {
+  const credited = [
+    { id: 'inv', status: 'ISSUED', cost_bearer: 'CUSTOMER', fully_credited_at: '2026-12-20T08:00:00.000Z' },
+  ] as WorkshopOrder['invoices']
+
+  it('warns again, because the credited lines go on the next invoice', () => {
+    expect(issues([pumpTask('CUSTOMER')], [claim({})], { invoices: credited })).toHaveLength(1)
+  })
+
+  it('offers the payer of the credited invoice and lets the lines move', () => {
+    const onCustomer = claimedTasks(claim({}), [pumpTask('CUSTOMER')], true)
+    const onGoodwill = claimedTasks(claim({}), [pumpTask('GOODWILL')], true)
+    expect(isAlreadyBilled(credited, onCustomer)).toBe(false)
+    expect(payerBlock(credited, onGoodwill, 'CUSTOMER')).toBeNull()
   })
 })
 

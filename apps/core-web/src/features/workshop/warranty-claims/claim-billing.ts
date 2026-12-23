@@ -86,11 +86,11 @@ function billableLines(task: WorkshopTask) {
   return (task.lineItems ?? []).filter((line) => line.partExecutionStatus !== 'CANCELLED')
 }
 
-/** Bearers whose invoice has left the draft state: those lines can no longer change. */
+/** Bearers whose invoice has left the draft state. A fully credited one no longer counts: it is billed again (AUT-4049). */
 function invoicedBearers(invoices: BillingInvoices): ReadonlySet<CostBearer> {
   return new Set(
     (invoices ?? [])
-      .filter((invoice) => invoice.status !== 'DRAFT')
+      .filter((invoice) => invoice.status !== 'DRAFT' && !invoice.fully_credited_at)
       .map((invoice) => invoice.cost_bearer ?? 'CUSTOMER'),
   )
 }
