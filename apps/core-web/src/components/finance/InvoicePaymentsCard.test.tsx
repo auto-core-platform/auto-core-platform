@@ -1,17 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { accessForRole } from '@/access/test-access'
 import type { Access } from '@/access/access'
+import { MemoryRouter } from 'react-router-dom'
 import { todayInputValue } from '@/lib/date-utils'
 import { InvoicePaymentsCard } from './InvoicePaymentsCard'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../locales/de/finance.json'
 
 import type { BankPaymentHistoryItem, SettlementResponse } from '@/api/useInvoiceSettlement'
 
 const recordMutate = vi.hoisted(() => vi.fn())
 const reverseMutate = vi.hoisted(() => vi.fn())
+const reverseExternalMutate = vi.hoisted(() => vi.fn())
 let currentAccess: Access = accessForRole('OWNER')
 
+let bankEnabled = true
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),
+}))
 vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
 vi.mock('@/api/useCreditMovements', () => ({
   usePayoutCredit: () => ({ mutate: vi.fn(), isPending: false }),
@@ -22,10 +30,12 @@ vi.mock('@/api/useCreditMovements', () => ({
 vi.mock('@/api/useTransferPayments', () => ({
   useRecordTransferPayment: () => ({ mutate: recordMutate, isPending: false }),
   useReverseTransferPayment: () => ({ mutate: reverseMutate, isPending: false }),
+  useReverseExternalSettlement: () => ({ mutate: reverseExternalMutate, isPending: false }),
 }))
 
 afterEach(() => {
   currentAccess = accessForRole('OWNER')
+  bankEnabled = true
   cleanup()
   vi.clearAllMocks()
 })
@@ -174,5 +184,95 @@ describe('customer credit actions in the payments card (AUT-2945)', () => {
     expect(within(offset).getByText(deFinance.settlement.credit.sourceOffset)).toBeInTheDocument()
     fireEvent.click(within(payout).getByTestId('reverse-transfer'))
     expect(screen.getByText(deFinance.settlement.credit.reverseTitle)).toBeInTheDocument()
+  })
+})
+
+describe('link from a payment to its bank transaction (AUT-2931)', () => {
+  const linked = (status: string): BankPaymentHistoryItem => ({
+    id: 'p1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '40.00', currency: 'EUR', bookingDate: null,
+    reference: 'A02', bankTransactionId: 't1', bankTransactionStatus: status,
+  })
+  const renderLinked = (status: string) =>
+    render(
+      <MemoryRouter>
+        <InvoicePaymentsCard settlement={withPayments([linked(status)])} invoiceId="inv-1" invoiceStatus="PAID" />
+      </MemoryRouter>,
+    )
+  const name = deFinance.settlement.payments.sourceBank
+
+  it('opens the transaction on its tab', () => {
+    renderLinked('MATCHED')
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      '/finance/bank-reconciliation?status=MATCHED&tx=t1',
+    )
+  })
+
+  it('stays plain text without bank access or with the module off', () => {
+    currentAccess = accessForRole('SALES')
+    renderLinked('MATCHED')
+    expect(screen.getByText(name)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    cleanup()
+    currentAccess = accessForRole('OWNER')
+    bankEnabled = false
+    renderLinked('MATCHED')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
+describe('Storno of external cash and card payments (AUT-3319)', () => {
+  const cash = (over: Partial<BankPaymentHistoryItem> = {}): BankPaymentHistoryItem =>
+    manual({ id: 'c1', method: 'CASH', status: 'SETTLED_EXTERNAL', manual: false, reference: 'KB-1', ...over })
+
+  it('reverses with the trimmed reason and shows the cash register hint', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments([cash()]))
+    fireEvent.click(screen.getByTestId('reverse-settlement'))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText(deFinance.settlement.externalReversal.hintLabel)).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: ' Falsche Rechnung ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
+    expect(reverseExternalMutate).toHaveBeenCalledWith({ paymentId: 'c1', reason: 'Falsche Rechnung' }, expect.anything())
+  })
+
+  const paletteIds = () =>
+    renderHook(() => useCurrentRecordActions({ entity: 'invoice', id: 'inv-1' })).result.current.map((action) => action.id)
+  const split = () => [cash({ amount: '200.00', reference: 'K-1' }), cash({ id: 'c2', method: 'CARD', amount: '1000.00', reference: 'K-2' })]
+
+  it('offers the Storno in Strg+K for a single external payment', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments([cash()]))
+    expect(paletteIds()).toContain(ENTITY_ACTION_IDS.invoiceReverseSettlement)
+  })
+
+  it('leaves Strg+K out with two external payments; the row names and reverses the chosen one', () => {
+    currentAccess = accessForRole('ADMIN')
+    card(withPayments(split()))
+    expect(paletteIds()).not.toContain(ENTITY_ACTION_IDS.invoiceReverseSettlement)
+    fireEvent.click(screen.getAllByTestId('reverse-settlement')[1])
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/K-2 · .*1\.000,00.* · Karte/)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Falsche Karte' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
+    expect(reverseExternalMutate).toHaveBeenCalledWith({ paymentId: 'c2', reason: 'Falsche Karte' }, expect.anything())
+  })
+
+  it('offers no Storno without the cash right', () => {
+    currentAccess = accessForRole('ACCOUNTING')
+    card(withPayments([cash()]))
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
+  })
+
+  it('offers a sales member with the payment right no Storno', () => {
+    currentAccess = accessForRole('SALES')
+    currentAccess = { ...currentAccess, permissions: new Set([...currentAccess.permissions, 'invoice.settlement.record' as const]) }
+    card(withPayments([cash()]))
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
+  })
+
+  it('keeps reason and person on the reversed row', () => {
+    card(withPayments([cash({ status: 'REVERSED', reversalReason: 'Falsche Rechnung', reversedByName: 'Anna Admin' })]))
+    expect(screen.getByText('Grund: Falsche Rechnung · Storniert von Anna Admin')).toBeInTheDocument()
+    expect(screen.queryByTestId('reverse-settlement')).not.toBeInTheDocument()
   })
 })

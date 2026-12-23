@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { DE_COMMON } from './helpers/de-common'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -30,8 +30,11 @@ const ORDERS = [order(1, '2000-01-01'), order(2, '2000-01-02'), order(3, '2999-0
 
 const pickOrders = [1, 2, 3].map((n) => createMockWorkshopOrder({ id: `pick-${n}`, order_number: `WA-10${n}`, status: 'IN_PROGRESS' }))
 
-const transfer = (n: number, status: string, fromSiteId: string, toSiteId: string) =>
-  createMockStockTransfer({ id: `st-${n}`, transferNumber: `TR-000${n}`, status, fromSiteId, toSiteId } as never)
+const transfer = (n: number, status: string, fromSiteId: string, toSiteId: string) => {
+  const mock = createMockStockTransfer({ id: `st-${n}`, transferNumber: `TR-000${n}`, status, fromSiteId, toSiteId } as never)
+  // A shipped transfer is a step for its destination only while something is still to be received.
+  return status === 'SHIPPED' ? { ...mock, lines: mock.lines.map((line) => ({ ...line, shippedQty: '2.000' })) } : mock
+}
 const TRANSFERS = [
   transfer(1, 'APPROVED', SITE, 'site-b'),
   transfer(2, 'SHIPPED', 'site-b', SITE),

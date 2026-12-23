@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
+import { isTableRow } from './utils/list-row'
 
 /**
  * AUT-1391: link / remove the login (Benutzerkonto) of an employee in the detail sheet, by name + e-mail.
@@ -67,7 +68,7 @@ async function openDetail(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 })
   await new AutoCorePage(page, '').navigate('/hr/employees')
   const rowTable = page.getByRole('row', { name: /Markus Huber/ })
-  if (await rowTable.count()) {
+  if (await isTableRow(page, 'Markus Huber')) {
     await rowTable.first().click({ position: { x: 4, y: 4 } })
   } else {
     // Card list: the card's own button is the row target; the edge avoids the inline controls.

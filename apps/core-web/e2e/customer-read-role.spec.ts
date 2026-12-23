@@ -36,7 +36,9 @@ async function openAs(page: Page, role: Role, path: string) {
     await page.route(AutoCorePage.apiRouteMatcher(endpoint), (route) => route.fulfill({ json: [] }))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${ID}/summary`), (route) => route.fulfill({ json: { count: 0 } }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => route.fulfill({ json: { invoiceCount: 0 } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => route.fulfill({ json: { invoiceCount: 0, totalOutstanding: '0.00', totalOverdue: '0.00' } }))
+  // The invoice tab reads the open items too (AUT-2824); the accounting role may.
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/receivables(\?.*)?$/), (route) => route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 50 } } }))
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) => route.fulfill({ json: { count: 1, isCapped: false } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => route.fulfill({ json: createMockListResponse([CUSTOMER]) }))

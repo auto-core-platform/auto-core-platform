@@ -21,6 +21,7 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
   let basePrisma: PrismaService;
   let tenantId: string;
   let mechanicToken: string;
+  let advisorToken: string;
   let orderId: string;
   let optedInAdvisorUserId: string;
   const taskIds: string[] = [];
@@ -131,6 +132,17 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
     optedInAdvisorUserId = await addAdvisor('opted-in', true, siteId);
     await addAdvisor('not-opted-in', false, siteId);
     await addAdvisor('other-site', true, null);
+    // Updating a task from the office needs an active site on the session.
+    const advisor = await db().user.update({
+      where: { id: optedInAdvisorUserId },
+      data: { active_site_id: siteId },
+    });
+    advisorToken = app.get(AuthService).createTestToken({
+      sub: advisor.firebaseUid as string,
+      email: advisor.email,
+      tenantId,
+      role: 'SALES',
+    });
 
     const customer = await db().customer.create({
       data: {
@@ -226,5 +238,37 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
       .expect(200);
 
     expect(await pushRows()).toHaveLength(1);
+  });
+
+  it('AUT-2796: a seen waiting hint returns when the office sets the task to waiting again', async () => {
+    const headers = { Authorization: `Bearer ${advisorToken}` };
+    const waitingHints = async () => {
+      const response = await api()
+        .get('/api/agent-supervision/triage')
+        .set(headers)
+        .expect(200);
+      return (response.body.data as { kind: string; entity_id: string }[])
+        .filter((item) => item.kind === 'CUSTOMER_WAITING')
+        .map((item) => item.entity_id);
+    };
+    const setStatus = (status: 'PAUSED' | 'WAITING_CUSTOMER') =>
+      api()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskIds[0]}`)
+        .set(headers)
+        .send({ status })
+        .expect(200);
+
+    expect(await waitingHints()).toEqual([taskIds[0]]);
+    await api()
+      .post('/api/agent-supervision/triage/seen')
+      .set(headers)
+      .send({ kind: 'CUSTOMER_WAITING', entity_id: taskIds[0] })
+      .expect(204);
+    expect(await waitingHints()).toEqual([]);
+
+    await setStatus('PAUSED');
+    await setStatus('WAITING_CUSTOMER');
+
+    expect(await waitingHints()).toEqual([taskIds[0]]);
   });
 });

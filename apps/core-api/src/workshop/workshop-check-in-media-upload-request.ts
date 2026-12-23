@@ -6,7 +6,10 @@ import { WorkshopMediaPurpose } from '@prisma/client';
 import { processUploadImage } from '../common/media/image-processing.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 import { assertMcpWorkshopMediaUploadDeclared } from './workshop-check-in-media-validation.js';
-import { CHECK_IN_PHOTO_MAIN_LIMITS } from './workshop-check-in-photo-limits.js';
+import {
+  CHECK_IN_PHOTO_LIMIT_INPUT_PIXELS,
+  CHECK_IN_PHOTO_MAIN_LIMITS,
+} from './workshop-check-in-photo-limits.js';
 import { CHECK_IN_SIGNATURE_MAX_BYTES } from './workshop-check-in-signature-limits.js';
 import { reencodeCheckInSignaturePng } from './workshop-check-in-signature-upload.js';
 
@@ -110,6 +113,7 @@ async function processPhoto(
   try {
     const processed = await processUploadImage(request.file.buffer, {
       main: CHECK_IN_PHOTO_MAIN_LIMITS,
+      limitInputPixels: CHECK_IN_PHOTO_LIMIT_INPUT_PIXELS,
     });
     return { bytes: processed.main.bytes, mimeType: 'image/jpeg' };
   } catch {

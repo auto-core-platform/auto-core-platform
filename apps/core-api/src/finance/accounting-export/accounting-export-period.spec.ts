@@ -2,6 +2,7 @@ import {
   assertClosedExportPeriod,
   assertValidExportDateRange,
   buildExportDocumentDateFilter,
+  buildExportInstantFilter,
   exclusiveUtcEndOfDateOnly,
   isExportPeriodClosed,
   resolveFiscalYearStartMonth,
@@ -112,5 +113,45 @@ describe('accounting-export-period', () => {
     expect(
       isExportPeriodClosed(new Date('2026-02-01T00:00:00.000Z'), lockDate),
     ).toBe(false);
+  });
+});
+
+describe('AUT-2895: buildExportInstantFilter uses Europe/Vienna days', () => {
+  it.each([
+    [
+      'winter month',
+      '2026-12-01',
+      '2026-12-31',
+      '2026-11-30T23:00:00.000Z',
+      '2026-12-31T23:00:00.000Z',
+    ],
+    [
+      'summer month',
+      '2026-07-01',
+      '2026-07-31',
+      '2026-06-30T22:00:00.000Z',
+      '2026-07-31T22:00:00.000Z',
+    ],
+    [
+      'spring clock change',
+      '2026-03-29',
+      '2026-03-29',
+      '2026-03-28T23:00:00.000Z',
+      '2026-03-29T22:00:00.000Z',
+    ],
+    [
+      'autumn clock change',
+      '2026-10-25',
+      '2026-10-25',
+      '2026-10-24T22:00:00.000Z',
+      '2026-10-25T23:00:00.000Z',
+    ],
+  ])('%s', (_label, from, to, gte, lt) => {
+    const { dateFrom, dateTo } = assertValidExportDateRange(from, to);
+
+    expect(buildExportInstantFilter(dateFrom, dateTo)).toEqual({
+      gte: new Date(gte),
+      lt: new Date(lt),
+    });
   });
 });

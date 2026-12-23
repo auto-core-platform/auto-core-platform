@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useManagerLeaveNotices, usePendingLeave } from '@/api/hr'
@@ -16,7 +17,11 @@ function LeaveRequestsDashboardWidgetContent() {
   const cancelledCount = notices.data?.length ?? 0
 
   return (
-    <DashboardLinkCard to={APP_ROUTE_PATHS.hrLeave} title={t('leave.dashboard.title')}>
+    <DashboardLinkCard
+      to={APP_ROUTE_PATHS.hrLeave}
+      title={t('leave.dashboard.title')}
+      note={<SiteScopeNote href={APP_ROUTE_PATHS.hrLeave} />}
+    >
       {pending.isLoading ? (
         <Skeleton className="h-9 w-12" />
       ) : pending.isError ? (
