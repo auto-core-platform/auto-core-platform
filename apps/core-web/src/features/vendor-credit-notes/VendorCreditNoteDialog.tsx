@@ -74,7 +74,8 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                         <Label htmlFor="credit-number" className={REQUIRED_LABEL_CLASS}>{t('vendorCredit.form.number')}</Label>
                         <Input id="credit-number" aria-required maxLength={100} className="min-h-11" value={creditNumber} onChange={(e) => setCreditNumber(e.target.value)} />
                     </div>
-                    <div className="space-y-1.5">
+                    {/* The calendar button is 36px on a mouse screen by default. */}
+                    <div className="space-y-1.5 [&_button]:min-h-11 [&_button]:min-w-11">
                         <Label htmlFor="credit-date" className={REQUIRED_LABEL_CLASS}>{t('vendorCredit.form.date')}</Label>
                         <DateField id="credit-date" required className="min-h-11" value={creditDate} onChange={setCreditDate} />
                     </div>
