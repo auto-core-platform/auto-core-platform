@@ -177,17 +177,16 @@ describe('recordUnmockedApi', () => {
 })
 
 describe('e2eMarkUnmockedApiPlugin', () => {
-  function markedHeaders(enabled: boolean, url: string) {
+  function markedHeaders(url: string) {
     const setHeader = vi.fn()
     const use = (handler: (req: object, res: object, next: () => void) => void) => handler({ url }, { setHeader }, () => {})
-    const hook = e2eMarkUnmockedApiPlugin(enabled).configurePreviewServer as unknown as (server: object) => void
+    const hook = e2eMarkUnmockedApiPlugin().configurePreviewServer as unknown as (server: object) => void
     hook({ middlewares: { use } })
     return setHeader.mock.calls
   }
 
-  it('marks only /api responses, and only when enabled', () => {
-    expect(markedHeaders(true, '/api/x?y=1')).toEqual([[UNMOCKED_API_HEADER, 'true']])
-    expect(markedHeaders(true, '/assets/api.js')).toEqual([])
-    expect(markedHeaders(false, '/api/x')).toEqual([])
+  it('marks only /api responses', () => {
+    expect(markedHeaders('/api/x?y=1')).toEqual([[UNMOCKED_API_HEADER, 'true']])
+    expect(markedHeaders('/assets/api.js')).toEqual([])
   })
 })
