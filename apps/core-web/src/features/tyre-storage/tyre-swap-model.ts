@@ -37,6 +37,8 @@ export type SwapDraft = {
   label: string
   locationId: string
   binLabel: string
+  /** Picked in this dialog; `''` keeps what the incoming set already has. */
+  rimType: components['schemas']['TyreRimType'] | ''
   odometer: string
 }
 
@@ -56,7 +58,12 @@ export function buildCheckOutBody(draft: SwapDraft, ctx: BodyContext): ActionBod
 }
 
 export function buildCheckInBody(draft: SwapDraft, ctx: BodyContext): ActionBody {
-  return { ...sharedFields(draft, ctx), locationId: draft.locationId, binLabel: draft.binLabel.trim() || undefined }
+  return {
+    ...sharedFields(draft, ctx),
+    locationId: draft.locationId,
+    binLabel: draft.binLabel.trim() || undefined,
+    rimType: draft.rimType || undefined,
+  }
 }
 
 export function buildCreateBody(draft: SwapDraft, ctx: BodyContext): CreateBody {
@@ -64,6 +71,7 @@ export function buildCreateBody(draft: SwapDraft, ctx: BodyContext): CreateBody 
     ...sharedFields(draft, ctx),
     locationId: draft.locationId,
     binLabel: draft.binLabel.trim() || undefined,
+    rimType: draft.rimType || undefined,
     customerId: ctx.customerId,
     vehicleId: ctx.vehicleId,
     label: draft.label.trim(),

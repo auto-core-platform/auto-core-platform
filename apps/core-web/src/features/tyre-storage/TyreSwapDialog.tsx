@@ -10,6 +10,7 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import type { TyreSet } from '@/api/tyre-storage'
 import { NoRackHint } from './NoRackHint'
 import { parseOdometer } from './odometer-input'
+import { RimTypeChoice } from './RimTypeChoice'
 import { seasonLabelKey } from './tyre-einlagern-model'
 import { NEW_SET } from './tyre-swap-model'
 import { useTyreSwap, type SwapOrder } from './use-tyre-swap'
@@ -49,7 +50,7 @@ function SetSection({ swap }: { swap: SwapState }) {
         {(checkedOut ? sets : stored).map((set) => <SelectItem key={set.id} value={set.id}>{setLabel(set)}</SelectItem>)}
       </SelectField>
       <SelectField id="tyre-swap-in" label={t('tyreStorage.swap.incoming')} value={draft.incomingId}
-        onChange={(incomingId) => patch({ incomingId })} disabled={pending}>
+        onChange={(incomingId) => patch({ incomingId, rimType: '' })} disabled={pending}>
         <SelectItem value={NEW_SET}>{t('tyreStorage.swap.newSet')}</SelectItem>
         {onVehicle.map((set) => <SelectItem key={set.id} value={set.id}>{set.label}</SelectItem>)}
       </SelectField>
@@ -66,6 +67,9 @@ function SetSection({ swap }: { swap: SwapState }) {
           </div>
         </>
       ) : null}
+      <RimTypeChoice id="tyre-swap-rim" disabled={pending}
+        value={draft.rimType || sets.find((set) => set.id === draft.incomingId)?.rimType}
+        onChange={(rimType) => patch({ rimType })} />
     </>
   )
 }

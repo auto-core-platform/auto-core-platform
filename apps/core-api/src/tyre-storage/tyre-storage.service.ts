@@ -951,7 +951,7 @@ export class TyreStorageService {
           : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
-          ? summarizeTyreSetWheels(draft.wheels)
+          ? { ...summarizeTyreSetWheels(draft.wheels), rim_type: dto.rimType }
           : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
@@ -1317,7 +1317,7 @@ function buildTyreSetCreateData(
     label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
     tyre_count: dto.tyreCount ?? 4,
-    rim_type: dto.rimType ?? 'NONE',
+    rim_type: dto.rimType ?? null,
     brand: dto.brand ?? null,
     model: dto.model ?? null,
     dimension: dto.dimension ?? null,

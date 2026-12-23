@@ -135,6 +135,25 @@ test.describe('AUT-2097 Räderwechsel am Auftrag', () => {
     ])
   })
 
+  test('AUT-4164: WHEN a known set comes in THEN its rim type is preselected and a failed save keeps the new pick (375px)', async ({ page }, testInfo) => {
+    const state = await mockSwapOrder(page, { sets: [storedWinter, summerOnVehicle], failCheckIn: true })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const dialog = await openSwap(page)
+    const rim = dialog.getByRole('group', { name: deInventory.tyreStorage.detail.recorded.rim })
+    await expect(rim.getByRole('radio', { name: deInventory.tyreStorage.detail.rimType.ALLOY })).toBeChecked()
+    await rim.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4164-swap-known-rim-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await rim.getByText(deInventory.tyreStorage.detail.rimType.STEEL).click()
+    await dialog.getByRole('button', { name: swap.submit, exact: true }).click()
+    await expect(dialog.getByText(swap.partial)).toBeVisible()
+    await expect(rim.getByRole('radio', { name: deInventory.tyreStorage.detail.rimType.STEEL })).toBeChecked()
+    await rim.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4164-swap-failed-save-keeps-rim-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(state.calls[0].body).not.toHaveProperty('rimType')
+    expect(state.calls[1].body).toMatchObject({ rimType: 'STEEL' })
+  })
+
   test('WHEN no set is in storage THEN the order offers no Räderwechsel', async ({ page }, testInfo) => {
     await mockSwapOrder(page, { sets: [summerOnVehicle] })
     await page.setViewportSize({ width: 1280, height: 900 })

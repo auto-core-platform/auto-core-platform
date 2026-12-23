@@ -6212,7 +6212,8 @@ model TyreSet {
   label                String
   season               TyreSeason
   tyre_count           Int                         @default(4)
-  rim_type             TyreRimType                 @default(NONE)
+  /// Null: nobody said (AUT-4164). NONE means tyres only.
+  rim_type             TyreRimType?
   brand                String?
   model                String?
   dimension            String?

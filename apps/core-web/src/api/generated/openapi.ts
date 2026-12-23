@@ -23073,7 +23073,10 @@ export interface components {
             /** @description Text of the fee position on the order. */
             storageFeeDescription?: string | null;
         };
-        /** @enum {string} */
+        /**
+         * @description Null: nobody said. NONE: tyres only.
+         * @enum {string}
+         */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
@@ -23207,7 +23210,8 @@ export interface components {
             label: string;
             season: components["schemas"]["TyreSeason"];
             tyreCount: number;
-            rimType: components["schemas"]["TyreRimType"];
+            /** @description Null: nobody said. NONE: tyres only. */
+            rimType: components["schemas"]["TyreRimType"] | null;
             brand?: string | null;
             model?: string | null;
             dimension?: string | null;
@@ -23415,6 +23419,8 @@ export interface components {
             locationId?: string;
             binLabel?: string | null;
             odometer?: number;
+            /** @description Applied with a check-in; omitted keeps the stored value. */
+            rimType?: components["schemas"]["TyreRimType"];
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];

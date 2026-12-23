@@ -74618,7 +74618,8 @@
           "NONE",
           "STEEL",
           "ALLOY"
-        ]
+        ],
+        "description": "Null: nobody said. NONE: tyres only."
       },
       "TyreSetStatus": {
         "type": "string",
@@ -75155,6 +75156,8 @@
             "type": "number"
           },
           "rimType": {
+            "nullable": true,
+            "description": "Null: nobody said. NONE: tyres only.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/TyreRimType"
@@ -75896,6 +75899,14 @@
           },
           "odometer": {
             "type": "number"
+          },
+          "rimType": {
+            "description": "Applied with a check-in; omitted keeps the stored value.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
           },
           "treadDepthMm": {
             "$ref": "#/components/schemas/TreadDepthDto"

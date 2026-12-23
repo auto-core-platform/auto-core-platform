@@ -125,6 +125,22 @@ describe('TyreSetActionDialog', () => {
     expect(Boolean(screen.queryByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))).toBe(enabled)
   })
 
+  it('preselects the known rim type on Einlagern and sends only a changed one', async () => {
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" currentRimType="STEEL" />)
+    expect(await screen.findByRole('radio', { name: 'Stahlfelge' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Nur Reifen' }))
+    fireEvent.click(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Rack 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-in', body: expect.objectContaining({ rimType: 'NONE' }) }))
+  })
+
+  it.each(['check-out', 'move', 'dispose', 'inspect'] as const)('asks for no rim type on %s', async (action) => {
+    renderDialog(action)
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('radio', { name: 'Alufelge' })).toBeNull()
+  })
+
   it('renders no free UUID textbox for the workshop order', async () => {
     renderDialog('check-in')
     await screen.findByRole('dialog')

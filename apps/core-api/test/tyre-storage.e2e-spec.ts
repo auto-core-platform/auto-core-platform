@@ -430,6 +430,38 @@ describe('Tyre storage (e2e)', () => {
     expect(checkOutRes.body.locationId).toBeNull();
   });
 
+  it('AUT-4164: rim type stays null until someone says, then follows edit and check-in', async () => {
+    const server = app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const created = await request(server)
+      .post('/api/tyre-sets')
+      .set('Authorization', auth)
+      .send({ customerId, vehicleId, label: 'Rim set', season: 'WINTER' })
+      .expect(201);
+    expect(created.body.rimType).toBeNull();
+    const path = `/api/tyre-sets/${created.body.id}`;
+
+    const checkedIn = await request(server)
+      .post(`${path}/check-in`)
+      .set('Authorization', auth)
+      .send({ locationId: storageLocationId, rimType: 'ALLOY' })
+      .expect(200);
+    expect(checkedIn.body.rimType).toBe('ALLOY');
+
+    const edited = await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'NONE' })
+      .expect(200);
+    expect(edited.body.rimType).toBe('NONE');
+
+    await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'CHROME' })
+      .expect(400);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')

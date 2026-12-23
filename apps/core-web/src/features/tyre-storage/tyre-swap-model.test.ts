@@ -14,7 +14,7 @@ import {
 
 const set = (patch: Partial<TyreSet>) => ({ id: 's', season: 'WINTER', status: 'IN_STORAGE', ...patch }) as TyreSet
 const draft: SwapDraft = {
-  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', odometer: '88.000',
+  outgoingId: 'out', incomingId: NEW_SET, season: 'SUMMER', label: ' Sommer W-1 ', locationId: 'rack', binLabel: ' A3 ', rimType: '', odometer: '88.000',
 }
 const ctx = { workshopOrderId: 'wo', customerId: 'c', vehicleId: 'v' }
 
@@ -59,5 +59,13 @@ describe('tyre swap model', () => {
       workshopOrderId: 'wo', odometer: 88000, locationId: 'rack', binLabel: 'A3',
       customerId: 'c', vehicleId: 'v', label: 'Sommer W-1', season: 'SUMMER', tyreCount: 4,
     })
+  })
+
+  it('sends a picked rim type with the incoming set and nothing without a pick', () => {
+    expect(buildCheckInBody({ ...draft, rimType: 'STEEL' }, ctx).rimType).toBe('STEEL')
+    expect(buildCreateBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')
+    expect(buildCheckInBody(draft, ctx).rimType).toBeUndefined()
+    expect(buildCreateBody(draft, ctx).rimType).toBeUndefined()
+    expect(buildCheckOutBody({ ...draft, rimType: 'ALLOY' }, ctx)).not.toHaveProperty('rimType')
   })
 })
