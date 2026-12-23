@@ -402,6 +402,8 @@ export const ENTITY_ACTION_IDS = {
   purchaseBillQuickCostFreight: 'purchaseBill.quickCostFreight',
   purchaseBillQuickCostPackaging: 'purchaseBill.quickCostPackaging',
   purchaseBillQuickCostDeposit: 'purchaseBill.quickCostDeposit',
+  purchaseBillQuickCostDepositReturn: 'purchaseBill.quickCostDepositReturn',
+  purchaseBillQuickCostDiscount: 'purchaseBill.quickCostDiscount',
   vendorCreate: 'vendor.create',
   vendorDelete: 'vendor.delete',
   vendorImportPriceList: 'vendor.importPriceList',
