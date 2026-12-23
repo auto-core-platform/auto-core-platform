@@ -86,49 +86,57 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     return withComparison;
   }
 
-  /**
-   * An older file replaces a newer current snapshot only with an explicit confirmation. The check
-   * runs against the snapshot that is current now, not the one the dry-run saw.
-   */
+  /** Refuses error rows, then every replacement the apply request has not confirmed. */
   async prepareApply(input?: {
     tenantId: string;
     job: ImportApplyJob;
     effectiveOptions: ImportJobOptions;
   }): Promise<ImportApplyPreparation> {
     if (input) {
-      await this.assertNoErrorRows(input.tenantId, input.job.id);
-    }
-    if (input && input.effectiveOptions.accept_older_snapshot !== true) {
-      const row = await this.prisma.importJobRow.findFirst({
-        where: {
-          tenant_id: input.tenantId,
-          import_job_id: input.job.id,
-          action: ImportRowAction.CREATE,
-        },
-        orderBy: { row_no: 'asc' },
-        select: { normalized_json: true },
-      });
-      const item = row?.normalized_json as Pick<
-        NormalizedOpenItemRow,
-        'balance_as_of' | 'legal_entity_id'
-      > | null;
-      const current = item?.legal_entity_id
-        ? (await loadCurrentSnapshotDays(this.prisma, input.tenantId)).get(
-            item.legal_entity_id,
-          )
-        : undefined;
-      if (item && current && item.balance_as_of < current) {
-        throw new BadRequestException({
-          code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
-          message:
-            'An older snapshot replaces the current one only if confirmed',
-        });
+      const { tenantId, job, effectiveOptions } = input;
+      await this.assertNoErrorRows(tenantId, job.id);
+      if (effectiveOptions.accept_older_snapshot !== true) {
+        await this.assertNotOlderThanCurrent(tenantId, job.id);
+      }
+      if (effectiveOptions.accept_snapshot_replacement !== true) {
+        await this.assertReplacementConfirmed(tenantId, job);
       }
     }
-    if (input && input.effectiveOptions.accept_snapshot_replacement !== true) {
-      await this.assertReplacementConfirmed(input.tenantId, input.job);
-    }
     return super.prepareApply();
+  }
+
+  /**
+   * An older file replaces a newer current snapshot only with an explicit confirmation. The check
+   * runs against the snapshot that is current now, not the one the dry-run saw.
+   */
+  private async assertNotOlderThanCurrent(
+    tenantId: string,
+    jobId: string,
+  ): Promise<void> {
+    const row = await this.prisma.importJobRow.findFirst({
+      where: {
+        tenant_id: tenantId,
+        import_job_id: jobId,
+        action: ImportRowAction.CREATE,
+      },
+      orderBy: { row_no: 'asc' },
+      select: { normalized_json: true },
+    });
+    const item = row?.normalized_json as Pick<
+      NormalizedOpenItemRow,
+      'balance_as_of' | 'legal_entity_id'
+    > | null;
+    const current = item?.legal_entity_id
+      ? (await loadCurrentSnapshotDays(this.prisma, tenantId)).get(
+          item.legal_entity_id,
+        )
+      : undefined;
+    if (item && current && item.balance_as_of < current) {
+      throw new BadRequestException({
+        code: IMPORT_ERROR_CODES.OLDER_SNAPSHOT_REQUIRES_CONFIRMATION,
+        message: 'An older snapshot replaces the current one only if confirmed',
+      });
+    }
   }
 
   /** Checked against the snapshot that is current now, not the one the dry-run saw. */
