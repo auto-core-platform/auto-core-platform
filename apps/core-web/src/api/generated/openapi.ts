@@ -23875,7 +23875,11 @@ export interface components {
             worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
             dotWarning: boolean;
             /** @enum {string} */
-            setSource: "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            setSource: "ASSIGNED" | "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            /** @description Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified. */
+            needsSetChoice: boolean;
+            /** @description The order accepts an outgoing set assignment (customer job). */
+            setAssignable: boolean;
             prepared: boolean;
             /** @description Send back as expectedPreparedAt when unticking. */
             preparedAt?: string | null;
@@ -24002,6 +24006,8 @@ export interface components {
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
             rimType?: components["schemas"]["TyreRimType"];
+            /** @description Hands out outgoingId although another set is assigned to workshopOrderId. */
+            confirmOtherSet?: boolean;
         };
         UpdateTyreSetDto: {
             vehicleId?: Record<string, never>;
@@ -24035,6 +24041,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             note?: string;
             workshopOrderId?: string;
+            /** @description Check-out only: hands out this set although another one is assigned to workshopOrderId. */
+            confirmOtherSet?: boolean;
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;

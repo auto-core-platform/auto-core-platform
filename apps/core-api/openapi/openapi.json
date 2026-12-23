@@ -77089,10 +77089,19 @@
           "setSource": {
             "type": "string",
             "enum": [
+              "ASSIGNED",
               "ORDER_LINK",
               "SEASON",
               "ALL_STORED"
             ]
+          },
+          "needsSetChoice": {
+            "type": "boolean",
+            "description": "Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified."
+          },
+          "setAssignable": {
+            "type": "boolean",
+            "description": "The order accepts an outgoing set assignment (customer job)."
           },
           "prepared": {
             "type": "boolean"
@@ -77112,6 +77121,8 @@
           "season",
           "dotWarning",
           "setSource",
+          "needsSetChoice",
+          "setAssignable",
           "prepared"
         ]
       },
@@ -77522,6 +77533,10 @@
                 "$ref": "#/components/schemas/TyreRimType"
               }
             ]
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Hands out outgoingId although another set is assigned to workshopOrderId."
           }
         },
         "required": [
@@ -77630,6 +77645,10 @@
           },
           "workshopOrderId": {
             "type": "string"
+          },
+          "confirmOtherSet": {
+            "type": "boolean",
+            "description": "Check-out only: hands out this set although another one is assigned to workshopOrderId."
           },
           "employeeId": {
             "type": "string"
