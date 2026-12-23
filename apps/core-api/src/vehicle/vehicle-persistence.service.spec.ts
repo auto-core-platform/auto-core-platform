@@ -270,7 +270,7 @@ describe('VehiclePersistenceService', () => {
 
   it('lists a page of vehicles with the same where clause used for counting', async () => {
     const where = { tenant_id: tenantId };
-    const orderBy = { make: 'asc' as const };
+    const orderBy = [{ make: 'asc' as const }];
     prisma.vehicle.findMany.mockResolvedValue([{ id: 'vehicle-1' }]);
     prisma.vehicle.count.mockResolvedValue(1);
 

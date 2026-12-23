@@ -224,62 +224,92 @@ describe('VehicleQueryBuilder', () => {
 
   describe('computeOrderBy', () => {
     it('defaults to createdAt desc when no sortField or direction is provided', () => {
-      expect(VehicleQueryBuilder.computeOrderBy()).toEqual({
-        createdAt: 'desc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy()).toEqual([
+        {
+          createdAt: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('uses the provided direction with default sortField', () => {
-      expect(VehicleQueryBuilder.computeOrderBy(undefined, 'asc')).toEqual({
-        createdAt: 'asc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy(undefined, 'asc')).toEqual([
+        {
+          createdAt: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by make', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('make', 'asc')).toEqual({
-        make: 'asc',
-      });
-      expect(VehicleQueryBuilder.computeOrderBy('make', 'desc')).toEqual({
-        make: 'desc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('make', 'asc')).toEqual([
+        {
+          make: 'asc',
+        },
+        { id: 'asc' },
+      ]);
+      expect(VehicleQueryBuilder.computeOrderBy('make', 'desc')).toEqual([
+        {
+          make: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by model', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('model', 'asc')).toEqual({
-        model: 'asc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('model', 'asc')).toEqual([
+        {
+          model: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by year', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('year', 'desc')).toEqual({
-        year: 'desc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('year', 'desc')).toEqual([
+        {
+          year: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by plate', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('plate', 'asc')).toEqual({
-        plate: 'asc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('plate', 'asc')).toEqual([
+        {
+          plate: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by vin', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('vin', 'desc')).toEqual({
-        vin: 'desc',
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('vin', 'desc')).toEqual([
+        {
+          vin: 'desc',
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('sorts by customer last name', () => {
-      expect(VehicleQueryBuilder.computeOrderBy('customer', 'asc')).toEqual({
-        customer: { last_name: 'asc' },
-      });
+      expect(VehicleQueryBuilder.computeOrderBy('customer', 'asc')).toEqual([
+        {
+          customer: { last_name: 'asc' },
+        },
+        { id: 'asc' },
+      ]);
     });
 
     it('falls back to createdAt for unknown sortField', () => {
       expect(
         VehicleQueryBuilder.computeOrderBy('unknown_field', 'asc'),
-      ).toEqual({
-        createdAt: 'asc',
-      });
+      ).toEqual([
+        {
+          createdAt: 'asc',
+        },
+        { id: 'asc' },
+      ]);
     });
   });
 

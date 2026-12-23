@@ -99,6 +99,10 @@
         "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist derzeit nicht verfügbar."
       }
     },
+    "cancelled": {
+      "subject": "Termin abgesagt: {{when}}",
+      "intro": "Ihr Termin bei {{workshop}} wurde abgesagt."
+    },
     "otp": {
       "subject": "Ihr Bestätigungscode für {{workshop}}",
       "intro": "Ihr Bestätigungscode für die Terminanfrage bei {{workshop}} lautet:",

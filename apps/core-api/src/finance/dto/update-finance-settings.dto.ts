@@ -7,6 +7,7 @@ import {
   Min,
   Max,
   ValidateIf,
+  IsNumber,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
@@ -54,6 +55,22 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   split_invoicing_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 10,
+    description:
+      'AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.estimate_overrun_threshold_pct !== undefined,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10)
+  estimate_overrun_threshold_pct?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsOptional, IsUUID, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 
 export class CancelWorkshopOrderReturnLocationDto {
   @ApiProperty({ format: 'uuid' })
@@ -31,6 +39,23 @@ export class CancelWorkshopOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CancelWorkshopOrderReturnLocationDto)
   returnLocations?: CancelWorkshopOrderReturnLocationDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  notifyCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Staff message added to the cancellation email.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  customerMessage?: string;
 }
 
 export class CancelWorkshopOrderPreviewLocationDto {
@@ -85,7 +110,20 @@ export class CancelWorkshopOrderPreviewItemDto {
   resolutionSource!: 'origin' | 'default' | 'none';
 }
 
+export class CancelWorkshopOrderCustomerNoticeDto {
+  @ApiProperty({ description: 'Address the confirmation was sent to.' })
+  email!: string;
+}
+
 export class CancelWorkshopOrderPreviewResponseDto {
   @ApiProperty({ type: [CancelWorkshopOrderPreviewItemDto] })
   stagedParts!: CancelWorkshopOrderPreviewItemDto[];
+
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderCustomerNoticeDto,
+    description:
+      'Set when the order has a confirmed online booking and a future appointment.',
+  })
+  customerNotice!: CancelWorkshopOrderCustomerNoticeDto | null;
 }

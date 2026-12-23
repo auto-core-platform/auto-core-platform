@@ -187,13 +187,14 @@ Cap and share count only online bookings; staff bookings are affected only by ru
 
 ### 8. Email (no SMS in v1)
 
-Three transactional templates through `NotificationOutbox` with `message_class = TRANSACTIONAL`, de and en, language from the page language at submit:
+Transactional templates through `NotificationOutbox` with `message_class = TRANSACTIONAL`, de and en, language from the page language at submit:
 
 | Event | When | Content |
 |---|---|---|
 | `ONLINE_BOOKING_OTP` | submit, resend | code, validity, workshop name; nothing else |
 | `ONLINE_BOOKING_ACCEPTED` | accept | date, time, appointment type, workshop address and phone, how to cancel (call or reply), privacy-notice link |
 | `ONLINE_BOOKING_REJECTED` | reject, hold expiry, flag off, site unpublished or deactivated | neutral text per reason, workshop phone, privacy-notice link |
+| `WORKSHOP_APPOINTMENT_CANCELLED` | staff cancel the order before its appointment and keep "email the customer" ticked (AUT-3784); also with the flag off | date, time, appointment type, optional staff message, workshop phone |
 
 Reason enum `WorkshopBookingRequestReason`, one de/en text each: `NO_CAPACITY`, `SERVICE_NOT_OFFERED`, `CONTACT_US`, `OTHER` (staff choose these), `EXPIRED` (hold TTL), `ONLINE_BOOKING_DISABLED` (flag off, site unpublished or deactivated).
 

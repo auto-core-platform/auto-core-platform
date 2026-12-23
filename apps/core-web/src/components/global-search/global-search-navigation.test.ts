@@ -156,10 +156,10 @@ describe('palette create entries (shared with the phone Create button)', () => {
   it.each([
     ['OWNER', true],
     ['SALES', true],
-    ['ACCOUNTING', false],
+    ['ACCOUNTING', true],
     ['DEMO', false],
     ['TECH', false],
-  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521)', (role, offered) => {
+  ] as const)('offers "Eingangsrechnung anlegen" to %s: %s (AUT-1521, AUT-3257)', (role, offered) => {
     const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
     expect(items.includes('/purchase-bills/new')).toBe(offered)
   })

@@ -84,6 +84,7 @@ import type {
   VoidCreditNoteDto,
 } from './dto/credit-note.dto.js';
 import { creditNoteStale } from '../common/errors/invoice-state-errors.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 type CreditNoteWithItems = CreditNote & { items: CreditNoteItem[] };
 
@@ -296,7 +297,7 @@ export class CreditNotesService {
       this.prisma.creditNote.findMany({
         where,
         include: { items: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: withIdTieBreak({ createdAt: 'desc' }),
         skip: (page - 1) * limit,
         take: limit,
       }),

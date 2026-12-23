@@ -25,6 +25,7 @@ import {
   handleEmployeeConflict,
   toDateOnly,
 } from './employee.helpers.js';
+import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
 
@@ -61,7 +62,7 @@ export class EmployeeService {
     const [employees, total] = await Promise.all([
       this.prisma.employee.findMany({
         where,
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+        orderBy: withIdTieBreak([{ sort_order: 'asc' }, { name: 'asc' }]),
         skip,
         take: limit,
       }),

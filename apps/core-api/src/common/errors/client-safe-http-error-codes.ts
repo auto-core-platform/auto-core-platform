@@ -15,6 +15,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_ALLOCATION_INVALID',
   'CREDIT_QUANTITY_NOT_POSITIVE',
   'WORKSHOP_ORDER_ALREADY_INVOICED',
+  // AUT-3909: intake values are changed on the order; the field shows both.
+  'WORKSHOP_ORDER_ODOMETER_LOWER',
+  'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
   'INVOICE_NOT_DRAFT',
   'CREDIT_NOTE_STALE',
   'VENDOR_BRAND_NOT_SUPPORTED',
@@ -175,6 +178,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_STOCK_MISSING',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
   'WORKSHOP_ORDER_NOT_CANCELLABLE',
+  'WORKSHOP_CANCEL_NOTICE_UNAVAILABLE',
   'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
   'PARTS_RETURN_LOCATION_UNAVAILABLE',
   'WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE',
@@ -209,6 +213,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_OVERDUE',
   'LOANER_ORDER_CUSTOMER_MISMATCH',
   'LOANER_ORDER_NOT_OPEN',
+  'CUSTOMER_ERASE_LOANER_OUT',
+  'CUSTOMER_ERASE_OPEN_RESERVATIONS',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
@@ -418,6 +424,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
   'PURCHASE_ORDER_NOT_RECEIVABLE',
   'WEBHOOK_ENDPOINT_REVOKED',
+  'WEBHOOK_SECRET_LIMIT_REACHED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_NOT_FOUND',
   'EMPLOYEE_HAS_WORKSHOP_ORDERS',
@@ -430,6 +437,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TENANT_MEMBER_OWNER_ONLY',
   'TENANT_MEMBER_LAST_ADMIN',
   'TENANT_MEMBER_LAST_OWNER',
+  'SITE_MEMBERSHIP_OWNER_ONLY',
+  'SITE_MEMBERSHIP_OWN_LAST_SITE',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'SALES_ORDER_INVOICED_LOCKED',
@@ -582,8 +591,15 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
+  'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
+  'VEHICLE_PURCHASE_REVERSAL_TRADE_IN',
+  'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+  'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
+  'VEHICLE_PURCHASE_REVERSAL_RESERVED',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  // Someone else reserved or released the vehicle first; the reservation dialog names them.
+  'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
   'VEHICLE_SALE_CUSTOMER_BLOCKED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
@@ -663,6 +679,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-3042: work schedule version date conflicts.
   'HR_WORK_SCHEDULE_VERSION_CONFLICT',
   'HR_WORK_SCHEDULE_VERSION_STARTED',
+  'VEHICLE_FIELD_CONFLICT',
   'VEHICLE_VIN_DUPLICATE',
   'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'VENDOR_CHANGED_CONFLICT',
@@ -678,6 +695,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_APPROVAL_EXPIRED',
   'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
+  'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
   // Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes.
@@ -691,6 +709,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_TOTAL_CHANGED',
   'ESTIMATE_FOLLOW_UP_NOT_SENT',
   'ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED',
   'ESTIMATE_NO_CUSTOMER',
@@ -704,6 +723,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
   'WORKSHOP_ESTIMATE_NOT_APPROVED',
+  'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED',
+  'WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE',
+  'WORKSHOP_ESTIMATE_CONSENT_TIME',
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
@@ -1020,6 +1042,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_JOB_NOT_FOUND',
   'IMPORT_JOB_STALE',
   'IMPORT_MAKE_REQUIRED',
+  'IMPORT_MILEAGE_INVALID',
   'IMPORT_MAPPING_PROFILE_EXISTS',
   'IMPORT_NATURAL_KEY_CONFLICT',
   'IMPORT_PART_NAME_REQUIRED',
@@ -1461,6 +1484,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
+  VEHICLE_RESERVATION_CHANGED: [
+    'customerId',
+    'customerName',
+    'reservedByName',
+    'reservedAt',
+  ],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
@@ -1647,12 +1676,16 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-3220: the tenant the user works in now; the web notice names it.
   TENANT_CONTEXT_MISMATCH: ['activeTenantId'],
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo', 'bookedBy'],
+  WORKSHOP_ORDER_ODOMETER_LOWER: ['lastOdometer'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED: ['plannedFrom'],
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
+  // AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled.
+  CUSTOMER_ERASE_LOANER_OUT: ['plates', 'reservations'],
+  CUSTOMER_ERASE_OPEN_RESERVATIONS: ['reservations'],
   // Names the existing fleet row that already holds the vehicle.
   LOANER_VEHICLE_ALREADY_IN_FLEET: ['displayName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
@@ -1685,6 +1718,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   LABOR_PACKAGE_PART_NOT_FOUND: ['position', 'reference'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
+  // AUT-3871: the amounts of the dialog that resolves declined or unconfirmed extra work.
+  WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED: [
+    'estimateNumber',
+    'approvedGross',
+    'currentGross',
+    'declined',
+  ],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Count-mode correction: names the bin and its current on-hand quantity.
