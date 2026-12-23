@@ -4,6 +4,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { getApiErrorBody } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
+import { refreshReceivables } from '@/api/receivables'
 import { generateId } from '@/lib/id'
 import { createHttpError, getErrorMessage } from '@/lib/error-utils'
 import { invoiceKeys } from '@/api/sales'
@@ -192,6 +193,7 @@ export function useRecordSettlement(invoiceId: string) {
       idempotencyKeyRef.current = generateId()
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
       return result
     },
   })
@@ -220,6 +222,7 @@ export function useReconcileSettlement(invoiceId: string, idempotencyKey: string
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
     },
   })
 }
@@ -247,6 +250,7 @@ export function useCancelFiscalReceipt(invoiceId: string) {
       cancelKeyRef.current = generateId()
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+      refreshReceivables(queryClient)
     },
   })
 }

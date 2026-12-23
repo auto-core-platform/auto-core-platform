@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { fetchWithAuth } from '@/api/client'
+import { refreshReceivables } from '@/api/receivables'
 import { invoiceKeys } from '@/api/sales'
 import {
   invoiceSettlementKeys,
@@ -28,6 +29,7 @@ function useRefreshInvoice(invoiceId: string) {
   return () => {
     void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
     void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
+    refreshReceivables(queryClient)
   }
 }
 

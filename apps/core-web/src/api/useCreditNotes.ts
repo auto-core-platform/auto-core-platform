@@ -5,6 +5,7 @@ import {
   generateAndDownloadPdfBlob,
 } from '@/lib/async-pdf'
 import { fetchWithAuth } from './client'
+import { refreshReceivables } from '@/api/receivables'
 import { invoiceKeys } from './sales'
 import { throwHttpError } from '@/lib/error-utils'
 import type { CursorListQueryParams } from './cursor-list'
@@ -220,6 +221,7 @@ export function useFinalizeCreditNote() {
       queryClient.invalidateQueries({
         queryKey: creditNoteKeys.invoiceContext(creditNote.originalInvoiceId),
       })
+      refreshReceivables(queryClient)
     },
   })
 }

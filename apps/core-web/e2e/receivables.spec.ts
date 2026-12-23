@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import {
@@ -433,4 +434,112 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(badge).toBeVisible()
     await attach(page, testInfo, 'receivables-customer-badge-de-390')
   })
+})
+
+test.describe('Receivables are current after a booking (AUT-4203)', () => {
+  /** Invoice detail of RE-1001 plus the transfer POSTs; every POST moves the figures the receivables mocks answer with. */
+  async function mockBooking(page: Page) {
+    const item: Row = { ...ROWS[0] }
+    await mockReceivables(page, { rows: [item, { ...ROWS[2] }] })
+    let payments: unknown[] = []
+    const settlement = () => ({
+      invoiceId: item.id,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'OFF',
+      outstanding: item.outstanding,
+      payment: null,
+      bankPayments: payments,
+    })
+    const payment = (status: string, reversalReason: string | null) => ({
+      id: 'mt1', method: 'BANK_TRANSFER', status, amount: '600.00', currency: 'EUR', bookingDate: '2026-10-02',
+      reference: 'Teilzahlung', manual: true, reversalReason,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${item.id}`), (route) =>
+      route.fulfill({
+        json: {
+          id: item.id, status: 'ISSUED', invoice_number: item.invoiceNumber, date: '2026-10-01T00:00:00.000Z',
+          due_date: '2026-11-01T00:00:00.000Z', total_net: '583.33', total_tax: '116.67', total_gross: '700.00',
+          tax_mode: 'STANDARD', workshop_order_id: null, items: [],
+          customer: { id: CUSTOMER_A, type: 'BUSINESS', first_name: null, last_name: null, company_name: 'Muster GmbH', email: null, phone: null },
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${item.id}/settlement`), (route) => route.fulfill({ json: settlement() }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${item.id}/credit-notes`), (route) =>
+      route.fulfill({ json: { originalInvoiceId: item.id, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '700.00', creditNotes: [] } }),
+    )
+    await page.route(new RegExp(`/api/invoices/${item.id}/transfer-payments(/mt1/reverse)?$`), (route) => {
+      const reversed = route.request().url().endsWith('/reverse')
+      item.outstanding = reversed ? '700.00' : '100.00'
+      payments = [reversed ? payment('REVERSED', 'Falscher Betrag') : payment('SETTLED', null)]
+      return route.fulfill({ status: 201, json: settlement() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_A, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+  }
+
+  /** The list row of RE-1001, the header sum, the customers tab and back to the invoices tab. */
+  async function expectListShows(page: Page, open: string, total: string, shot: (name: string) => Promise<void>, state: string) {
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText(total)
+    await expect(page.getByText(open).first()).toBeVisible()
+    await shot(`aut-4203-list-after-${state}`)
+    await page.getByRole('tab', { name: t.tabs.customers }).click()
+    await expect(page.getByText('Muster GmbH').first()).toBeVisible()
+    await expect(page.getByText(open).first()).toBeVisible()
+    await shot(`aut-4203-customers-tab-after-${state}`)
+    await page.getByRole('tab', { name: t.tabs.invoices }).click()
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN a transfer is recorded and reversed THEN badge, row, sum and customers tab are current without reload at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+      const errors = collectFlowErrors(page)
+      await mockBooking(page)
+      const shot = (name: string) => attach(page, testInfo, `${name}-de-${width}`)
+
+      // Everything is read once before the booking, so a stale cache would show the old figures.
+      await page.goto(`/customers/${CUSTOMER_A}`)
+      await expect(page.getByTestId('receivables-badge')).toContainText('700,00')
+      await page.evaluate((path) => {
+        Object.assign(window, { noReload: true })
+        window.history.pushState({}, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }, '/finance/receivables?tab=customers')
+      await expect(page.getByText('€ 700,00').first()).toBeVisible()
+      await page.getByRole('tab', { name: t.tabs.invoices }).click()
+      await expect(page.getByTestId('receivables-total-outstanding')).toContainText('1.700,00')
+
+      await page.getByText('RE-1001').first().click()
+      await page.getByRole('button', { name: deFinance.settlement.transfer.record }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel(deFinance.settlement.transfer.amount).fill('600,00')
+      await dialog.getByLabel(deFinance.settlement.transfer.reference, { exact: true }).fill('Teilzahlung')
+      await dialog.getByRole('button', { name: deFinance.settlement.transfer.submit }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toBeVisible()
+      await page.goBack()
+      await expectListShows(page, '€ 100,00', '1.100,00', shot, 'transfer')
+
+      await page.getByText('RE-1001').first().click()
+      await page.getByTestId('reverse-transfer').click()
+      await page.getByRole('dialog').getByLabel(deFinance.settlement.transfer.reason).fill('Falscher Betrag')
+      await page.getByRole('dialog').getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }).click()
+      await expect(page.getByTestId('invoice-payment-row')).toContainText('Storniert')
+      await page.goBack()
+      await expectListShows(page, '€ 700,00', '1.700,00', shot, 'reversal')
+
+      await page.evaluate((path) => {
+        window.history.pushState({}, '', path)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      }, `/customers/${CUSTOMER_A}`)
+      await expect(page.getByTestId('receivables-badge')).toContainText('700,00')
+      await shot('aut-4203-customer-badge-after-reversal')
+      expect(await page.evaluate(() => 'noReload' in window)).toBe(true)
+      // The customer page also reads history endpoints that are not part of this flow and stay unmocked.
+      const unmocked = /legacy-documents|legacy-open-items|\/activity|Failed to load resource/
+      expect(errors.filter((entry) => !unmocked.test(entry)), 'console errors and failed API responses').toEqual([])
+    })
+  }
 })
