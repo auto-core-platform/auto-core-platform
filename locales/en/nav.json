@@ -51,6 +51,8 @@
     "more": "More",
     "createTitle": "Create new",
     "punchTitle": "Time clock",
+    "punchTitleFor": "Time clock – {{name}}",
+    "punchNotYou": "Not you?",
     "punchUnavailable": "Time clock is not available.",
     "punchLoading": "Loading time clock …",
     "tyrePrepare": "Tyres"

@@ -36,6 +36,7 @@ const taskDetail = {
 };
 
 async function mockMechanicApis(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) => route.fulfill(json({ employee: { name: 'Lukas Hofer' } })));
   await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [queueItem] })));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(taskDetail)));
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
@@ -130,6 +131,28 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       });
       expect(errors).toEqual([]);
     });
+    });
+  }
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`WHEN the punch sheet opens at ${viewport.width}px THEN it names the person and offers sign-out (AUT-3023)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await mockMechanicApis(page);
+      await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+      await page.getByRole('button', { name: 'Stempeln' }).click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByRole('heading', { name: 'Zeiterfassung – Lukas Hofer' })).toBeVisible();
+      const signOut = sheet.getByRole('button', { name: 'Abmelden' });
+      await expect(signOut).toBeInViewport();
+      expect((await signOut.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+      await testInfo.attach(`mechanic-punch-sheet-person-de-${viewport.width}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      });
     });
   }
 

@@ -51,6 +51,8 @@
     "more": "Mehr",
     "createTitle": "Neu anlegen",
     "punchTitle": "Zeiterfassung",
+    "punchTitleFor": "Zeiterfassung – {{name}}",
+    "punchNotYou": "Nicht Sie?",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
     "tyrePrepare": "Reifen"
