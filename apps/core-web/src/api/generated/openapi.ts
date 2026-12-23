@@ -9898,6 +9898,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/settlement/{paymentId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a cash or card payment of an external cash register with a reason (OWNER/ADMIN) */
+        post: operations["SettlementController_reverseExternalSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-payouts": {
         parameters: {
             query?: never;
@@ -10347,6 +10364,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/requests/{id}/retention-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or lift the Sperrvermerk that keeps a request from retention */
+        post: operations["OnlineBookingRequestsController_setRetentionHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/online-booking/{slug}": {
         parameters: {
             query?: never;
@@ -10381,6 +10415,40 @@ export interface paths {
         get: operations["PublicOnlineBookingController_listSlots"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retention periods, approval and due requests */
+        get: operations["OnlineBookingRetentionController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/retention/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the deletion of due booking requests */
+        post: operations["OnlineBookingRetentionController_approve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24788,7 +24856,7 @@ export interface components {
              * @example 2026-12-14
              */
             bookingDate: string | null;
-            /** @description Internal bank reference of the transaction. Never the payment purpose, payer name or counter-account IBAN. */
+            /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
             /** @description Bank transaction of this payment, for the deep link. */
             bankTransactionId: string | null;
@@ -24800,6 +24868,8 @@ export interface components {
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
+            /** @description Display name of the user who reversed a cash or card payment. */
+            reversedByName?: string | null;
         };
         SettlementResponseDto: {
             invoiceId: string;
@@ -24819,7 +24889,7 @@ export interface components {
             invoiceCredit?: string;
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
-            /** @description Payment history: all bank allocations plus reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
+            /** @description Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
             bankPayments?: components["schemas"]["BankPaymentHistoryItemDto"][];
         };
         RecordSettlementDto: {
@@ -25252,6 +25322,10 @@ export interface components {
             status: "ACCEPTED" | "REJECTED" | "EXPIRED";
             /** @enum {string|null} */
             reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER" | "EXPIRED" | "ONLINE_BOOKING_DISABLED" | null;
+            /** @description Sperrvermerk: retention leaves the request */
+            retentionHold: boolean;
+            /** @description Retention removed the personal data */
+            anonymized: boolean;
             /** @description Decision time; the hold expiry for a lapsed hold. */
             decidedAt: string;
             orderId: string | null;
@@ -25309,6 +25383,17 @@ export interface components {
             /** @description Message to the customer, trimmed. Required when reason is OTHER. */
             note?: string;
         };
+        SetBookingRetentionHoldDto: {
+            hold: boolean;
+        };
+        BookingRetentionHoldResponseDto: {
+            requestId: string;
+            retentionHold: boolean;
+        };
+        BookingRetentionPeriodsDto: {
+            unverifiedDays: number;
+            decidedDays: number;
+        };
         PublicAppointmentTypeDto: {
             /** Format: uuid */
             id: string;
@@ -25332,6 +25417,8 @@ export interface components {
             holdTtlHours: number;
             /** @description False while no email can be sent: the confirmation code would not reach the customer */
             emailDeliveryAvailable: boolean;
+            /** @description Retention periods the privacy notice names (ADR-0041 §9.3) */
+            retention: components["schemas"]["BookingRetentionPeriodsDto"];
             appointmentTypes: components["schemas"]["PublicAppointmentTypeDto"][];
         };
         PublicSlotDto: {
@@ -25342,6 +25429,14 @@ export interface components {
             timezone: string;
             appointmentType: components["schemas"]["PublicAppointmentTypeDto"];
             slots: components["schemas"]["PublicSlotDto"][];
+        };
+        BookingRetentionStatusDto: {
+            unverifiedDays: number;
+            decidedDays: number;
+            /** Format: date-time */
+            approvedAt: string | null;
+            toDelete: number;
+            toAnonymize: number;
         };
         AltchaChallengeResponseDto: {
             /** @example SHA-256 */
@@ -45050,6 +45145,32 @@ export interface operations {
             };
         };
     };
+    SettlementController_reverseExternalSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
     SettlementController_recordCreditPayout: {
         parameters: {
             query?: never;
@@ -45800,6 +45921,31 @@ export interface operations {
             };
         };
     };
+    OnlineBookingRequestsController_setRetentionHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBookingRetentionHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRetentionHoldResponseDto"];
+                };
+            };
+        };
+    };
     PublicOnlineBookingController_getProfile: {
         parameters: {
             query?: never;
@@ -45880,6 +46026,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    OnlineBookingRetentionController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRetentionStatusDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRetentionController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRetentionStatusDto"];
+                };
             };
         };
     };

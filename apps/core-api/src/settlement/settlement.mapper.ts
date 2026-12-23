@@ -96,7 +96,7 @@ export function mapFiscalReceiptSummary(
   };
 }
 
-function userDisplayName(
+export function userDisplayName(
   user: Pick<User, 'firstName' | 'lastName' | 'email'> | null,
 ): string | null {
   if (!user) return null;
@@ -203,7 +203,10 @@ function historyReference(row: PaymentHistoryRow): string | null {
   );
 }
 
-export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
+export function mapPaymentHistoryItem(
+  row: PaymentHistoryRow,
+  reversedByName?: string,
+) {
   const manual = isManualEntry(row);
   return {
     id: row.id,
@@ -216,6 +219,9 @@ export function mapPaymentHistoryItem(row: PaymentHistoryRow) {
     reference: historyReference(row),
     bankTransactionId: row.bank_transaction_id,
     bankTransactionStatus: row.bank_transaction?.status ?? null,
-    reversalReason: manual ? row.reversal_reason : null,
+    // Hand-recorded rows, including external cash/card payments (AUT-3319).
+    reversalReason:
+      manual || row.bank_transaction_id === null ? row.reversal_reason : null,
+    ...(reversedByName ? { reversedByName } : {}),
   };
 }

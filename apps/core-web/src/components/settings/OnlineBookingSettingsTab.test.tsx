@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -68,7 +69,9 @@ function renderTab() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <OnlineBookingSettingsTab />
+      <MemoryRouter>
+        <OnlineBookingSettingsTab />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -90,6 +93,11 @@ describe('OnlineBookingSettingsTab', () => {
     expect(toggle).not.toBeChecked()
     expect(screen.queryByTestId('online-booking-link')).not.toBeInTheDocument()
     expect(screen.queryByTestId('online-booking-types')).not.toBeInTheDocument()
+    // AUT-3782: the way to the Sperrvermerk while the navigation entry is gone.
+    expect(screen.getByRole('link', { name: 'Erledigte Buchungsanfragen' })).toHaveAttribute(
+      'href',
+      '/workshop/booking-requests?tab=done',
+    )
   })
 
   it('warns before activation while no email can be sent', async () => {
