@@ -198,8 +198,9 @@ describe('import apply_seq fill (e2e)', () => {
    * Stops a stalled fill on the server. A jest timeout would leave the UPDATE running and
    * holding its locks, so the test (and its retry) could not fail cleanly.
    */
-  const cancelSequenceFill = () =>
-    prisma.$executeRawUnsafe(
+  // `async`: a Prisma query runs only once something calls `then` on it.
+  const cancelSequenceFill = async () =>
+    await prisma.$executeRawUnsafe(
       `SELECT pg_cancel_backend(pid) FROM pg_stat_activity
        WHERE datname = current_database() AND pid <> pg_backend_pid() AND query LIKE $1`,
       '%SET apply_seq = %',
