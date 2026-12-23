@@ -192,6 +192,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",

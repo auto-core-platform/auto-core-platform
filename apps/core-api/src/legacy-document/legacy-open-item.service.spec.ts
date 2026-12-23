@@ -196,9 +196,12 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   function build(legacyCount: number, invoices: unknown[] = []) {
     const countMock = jest.fn(() => Promise.resolve(legacyCount));
     const findMany = jest.fn(() => Promise.resolve(invoices));
+    const findFirst = jest.fn(() =>
+      Promise.resolve({ payload_json: { balance_as_of: '2026-07-22' } }),
+    );
     const service = new LegacyOpenItemService(
       {
-        legacyDocument: { count: countMock },
+        legacyDocument: { count: countMock, findFirst },
         invoice: { findMany },
       } as never,
       { getTenantId: () => Promise.resolve('t1') } as never,
@@ -206,12 +209,16 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     return { service, countMock, findMany };
   }
 
-  const flag = (has_overdue: boolean) => ({ customer_id: 'c1', has_overdue });
+  const flag = (has_overdue: boolean, as_of: string | null = null) => ({
+    customer_id: 'c1',
+    has_overdue,
+    as_of,
+  });
 
   it('flags a customer with overdue legacy items without exposing amounts, scoped to the tenant', async () => {
     const { service, countMock } = build(2);
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
-      flag(true),
+      flag(true, '2026-07-22'),
     );
     const [args] = countMock.mock.calls[0] as unknown as [
       { where: { tenant_id: string; customer_id: string } },
@@ -236,7 +243,7 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
   it('gives one yes when legacy items and ACP invoices are both overdue', async () => {
     const { service } = build(1, [invoice()]);
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
-      flag(true),
+      flag(true, '2026-07-22'),
     );
   });
 
@@ -245,5 +252,36 @@ describe('LegacyOpenItemService.customerOverdueFlag', () => {
     await expect(service.customerOverdueFlag('c1')).resolves.toEqual(
       flag(false),
     );
+  });
+});
+
+describe('LegacyOpenItemService.list', () => {
+  it('sums the overdue amount over the same typo hits as the list', async () => {
+    const findMany = jest.fn((_args: { where: object }) => Promise.resolve([]));
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: {
+          findMany,
+          findFirst: () => Promise.resolve(null),
+          count: () => Promise.resolve(0),
+          aggregate: () => Promise.resolve({ _sum: {} }),
+          groupBy: () => Promise.resolve([]),
+        },
+        customer: {
+          findMany: () =>
+            Promise.resolve([{ id: 'c1', company_name: 'Taxi Pölzl KG' }]),
+        },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+
+    await service.list({ search: 'Pölzll' }, { page: 1, pageSize: 50 });
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls) {
+      expect(JSON.stringify(args.where)).toContain(
+        '{"customer_id":{"in":["c1"]}}',
+      );
+    }
   });
 });
