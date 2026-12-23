@@ -29,7 +29,6 @@ import {
   discountedUnitPrice,
   netIssue,
   roundingIssue,
-  taxRateWarnings,
 } from './open-workshop-order-import.price.js';
 import type { NormalizedRow } from './open-workshop-order-import.rows.js';
 import type { ParentState } from './open-workshop-order-import.parents.js';
@@ -38,6 +37,7 @@ import {
   shareIssue,
   splitIssue,
 } from './open-workshop-order-import.split.js';
+import { lineTax } from './open-workshop-order-import.tax.js';
 import { refuseIncompleteOrders } from './open-workshop-order-import.whole-order.js';
 import {
   lineMappingKey,
@@ -77,6 +77,7 @@ type Candidate = {
   row: OpenOrderLineRow;
   bearer: CostBearer;
   order: ImportedOrder;
+  taxRate: string | null;
   errors: ImportRowIssue[];
   warnings: ImportRowIssue[];
 };
@@ -240,7 +241,10 @@ function toCandidate(
 ): Candidate {
   const bearer = row.cost_bearer ?? task.cost_bearer;
   const base = { rowNo, row, bearer, order: task.order };
-  if (row.line_kind === 'TEXT') return { ...base, errors: [], warnings: [] };
+  if (row.line_kind === 'TEXT') {
+    return { ...base, taxRate: null, errors: [], warnings: [] };
+  }
+  const tax = lineTax(row, bearer, task.order.tax_country, ctx.options);
   const payer = checkPayer(
     {
       bearer,
@@ -261,12 +265,13 @@ function toCandidate(
     : [];
   return {
     ...base,
-    errors: [...checkSplitInvoicing(bearer, ctx), ...payer.errors],
-    warnings: [
-      ...payer.warnings,
-      ...references,
-      ...(bearer === CostBearer.INTERNAL ? [] : taxRateWarnings(row.vat_code)),
+    taxRate: tax.rate,
+    errors: [
+      ...checkSplitInvoicing(bearer, ctx),
+      ...payer.errors,
+      ...tax.errors,
     ],
+    warnings: [...payer.warnings, ...references, ...tax.warnings],
   };
 }
 
@@ -294,7 +299,7 @@ function createRow(
   position: number,
   ctx: LinePlanContext,
 ): DryRunRowResult {
-  const [{ rowNo, row }] = members;
+  const [{ rowNo, row, taxRate }] = members;
   const catalog = resolveCatalog(row, ctx);
   const price = priceOf(members, ctx);
   const share = mergedShare(members);
@@ -304,6 +309,7 @@ function createRow(
     external_id: lineMappingKey(row.external_id),
     position,
     unit_price: price.unitPrice,
+    tax_rate: taxRate,
     labor_operation_id: catalog.laborOperationId,
     catalog_item_id: catalog.catalogItemId,
     issued: catalog.issued,

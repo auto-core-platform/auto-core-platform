@@ -1,4 +1,4 @@
-import type { CostBearer } from '@prisma/client';
+import type { CostBearer, LegalEntityCountry } from '@prisma/client';
 
 /** The three canonical files of one import type. */
 export type OpenOrderFileKind = 'ORDER' | 'TASK' | 'LINE';
@@ -89,7 +89,10 @@ export const OPEN_ORDER_ISSUES = {
   LINE_ROUNDING: 'IMPORT_ORDER_LINE_ROUNDING',
   LINE_ROUNDING_TOO_LARGE: 'IMPORT_ORDER_LINE_ROUNDING_TOO_LARGE',
   LINE_PAYER_RATE: 'IMPORT_ORDER_LINE_PAYER_RATE',
-  LINE_TAX_RATE: 'IMPORT_ORDER_LINE_TAX_RATE',
+  LINE_TAX_CODE_UNKNOWN: 'IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN',
+  LINE_TAX_RATE_NOT_ALLOWED: 'IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED',
+  LINE_ZERO_RATE: 'IMPORT_ORDER_LINE_ZERO_RATE',
+  LINE_CORE_TAX: 'IMPORT_ORDER_LINE_CORE_TAX',
   LINE_FREE_TEXT: 'IMPORT_ORDER_LINE_FREE_TEXT',
   LINE_RESERVATION_DROPPED: 'IMPORT_ORDER_LINE_RESERVATION_DROPPED',
   LINE_UNIT_MISMATCH: 'IMPORT_ORDER_LINE_UNIT_MISMATCH',
@@ -193,6 +196,8 @@ export type OpenOrderLinePayload = OpenOrderLineRow & {
   position: number;
   /** Net price per unit after every discount, as the ACP line stores it. */
   unit_price: string;
+  /** VAT rate from the tax code; null leaves it to ACP. */
+  tax_rate: string | null;
   labor_operation_id: string | null;
   catalog_item_id: string | null;
   issued: string | null;
@@ -218,6 +223,8 @@ export type ImportedOrder = {
   /** Customer the CUSTOMER share is billed to. */
   payer_id: string | null;
   vehicle_brand_id: number | null;
+  /** Country of the company the site belongs to; it decides which VAT rates exist. */
+  tax_country: LegalEntityCountry | null;
 };
 
 /** An imported task as its lines see it. */

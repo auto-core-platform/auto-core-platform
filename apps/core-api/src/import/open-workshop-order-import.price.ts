@@ -1,5 +1,4 @@
 import { Prisma } from '@prisma/client';
-import { resolveDefaultVatRate } from '../config/default-vat-rate.js';
 import type { ImportRowIssue } from './import.types.js';
 import {
   OPEN_ORDER_ISSUES,
@@ -10,8 +9,6 @@ const { Decimal } = Prisma;
 const FULL_SHARE = 10_000;
 /** A folded discount may change a line by at most this much (EUR net). */
 const MAX_ROUNDING_DIFFERENCE = '0.10';
-/** Codes for the standard rate: VAT20, or with the country in front AT_VAT20. */
-const PLAIN_RATE_CODE = /^(?:[A-Z]{2}_)?VAT(\d{1,2}(?:\.\d{1,2})?)$/;
 
 const toCents = (value: Prisma.Decimal) =>
   value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
@@ -117,23 +114,4 @@ export function discountedUnitPrice(row: OpenOrderLineRow): {
           },
         ],
   };
-}
-
-/**
- * ACP bills workshop lines at the standard rate. Only a code that says nothing but this rate passes: another code can
- * end in the same digits and still be taxed differently, for example an exchange part.
- */
-export function taxRateWarnings(vatCode: string | null): ImportRowIssue[] {
-  const rate = PLAIN_RATE_CODE.exec(vatCode ?? '')?.[1];
-  const standard = resolveDefaultVatRate(process.env.DEFAULT_VAT_RATE);
-  return rate !== undefined && Number(rate) === Number(standard)
-    ? []
-    : [
-        {
-          code: OPEN_ORDER_ISSUES.LINE_TAX_RATE,
-          message: `Tax code ${vatCode} is not the plain standard rate; ACP bills the line at ${standard} %`,
-          field: 'vat_code',
-          params: { taxCode: vatCode ?? '', standardRate: standard },
-        },
-      ];
 }

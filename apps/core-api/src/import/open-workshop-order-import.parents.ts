@@ -36,6 +36,7 @@ const ORDER_SELECT = {
   customer_id: true,
   bill_to_customer_id: true,
   vehicle: { select: { make_brand_id: true } },
+  site: { select: { legal_entity: { select: { country_iso: true } } } },
   _count: { select: { invoices: true } },
 } satisfies Prisma.WorkshopOrderSelect;
 
@@ -60,6 +61,7 @@ function toImportedOrder(order: StoredOrder): ImportedOrder {
     cancelled: order.status === WorkshopOrderStatus.CANCELLED,
     payer_id: order.bill_to_customer_id ?? order.customer_id,
     vehicle_brand_id: order.vehicle.make_brand_id,
+    tax_country: order.site?.legal_entity?.country_iso ?? null,
   };
 }
 

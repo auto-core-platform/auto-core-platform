@@ -87,7 +87,7 @@ At least one task per non-skipped order, at least one non-TEXT line per applied 
 | unit_price_net | R money | Net price per unit/hour; TEXT 0.00. |
 | discount_pct | R pct | Whole-line percentage before VAT; TEXT 0.00. |
 | net_amount | R money | Exact allocated post-discount net; TEXT 0.00. |
-| vat_code | O code | Required for financial line; approved tax-profile mapping for the legal entity, never source numeric VAT enum. |
+| vat_code | O code | Required for financial line; approved tax-profile mapping for the legal entity, never source numeric VAT enum. The codes ACP reads are listed under [VAT rate of a line](#implemented-behaviour-aut-631). |
 | cost_bearer | O enum | Same four values; blank inherits task. |
 | payer_customer_external_id | O id | Required resolved allocated payer for every non-INTERNAL financial row; INTERNAL/TEXT blank. No importer inference. |
 | allocation_group_external_id | O id | Shared original line identity when several allocated rows split one original line. |
@@ -184,7 +184,23 @@ Entity type `OPEN_WORKSHOP_ORDER`, API only (no wizard tile). No schema change: 
 
 **Rows refused in the preview.** No (`IMPORT_ORDER_CUSTOMER_MISSING`, `IMPORT_ORDER_VEHICLE_MISSING`) or unknown customer or vehicle, blocked customer, VIN that differs from the vehicle, unknown or closed site, negative line (`IMPORT_ORDER_LINE_NEGATIVE`; ACP order lines cannot be negative), net amount that does not follow from quantity, price and discounts, and a second live order for one vehicle at one site: `IMPORT_ORDER_SECOND_FOR_VEHICLE` when both are in the file, `VEHICLE_HAS_ACTIVE_ORDER` when ACP has one, or `IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER` when that one was imported and has no lines. All three name the order. Orders are planned before quotes of the same vehicle, wherever they are in the file, so a quote never keeps an order out. The rules are those of a new order: a job in the workshop ignores later appointments, and two appointments only clash on the same day.
 
-**Warnings about later invoicing.** Incomplete name or address of customer or bill-to, a bill-to blocked for invoicing, and every tax code that is not a plain code for the standard rate, such as `VAT20` or `AT_VAT20` (`IMPORT_ORDER_LINE_TAX_RATE`). A code like `AT_CORE_VAT20` warns although it ends in the same digits, because ACP bills workshop lines at the standard rate only.
+**Warnings about later invoicing.** Incomplete name or address of customer or bill-to, a bill-to blocked for invoicing, and the tax warnings below.
+
+**VAT rate of a line.** The import sets the rate of each line (AUT-4368) from `vat_code`. It never changes an amount: prices, `net_amount` and `expected_net_total` are net.
+
+| `vat_code` | Rate | Preview |
+|---|---|---|
+| `VAT<rate>` or `<country>_VAT<rate>`, for example `VAT20`, `DE_VAT7` | The number in the code. The country in front is not compared; the rate is. | – |
+| `CORE_VAT<rate>` or `<country>_CORE_VAT<rate>` (exchange part) | The number in the code | `IMPORT_ORDER_LINE_CORE_TAX`: ACP does not add the VAT on the value of the old part (AUT-644) |
+| A code named in the option `open_order_tax_codes` | The rate from the option | – |
+| Anything else | ACP chooses the rate as for a new line: revenue group, else the standard rate | `IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN` |
+
+- Option `open_order_tax_codes: {"EXEMPT": 0, "REDUCED": 7}` gives a code its rate in percent. It wins over the codes ACP reads itself. An entry without a usable rate (a number from 0 to 100 with at most two decimals) is ignored.
+- A rate the country of the site's company does not have (AT 20, 13, 10, 0; DE 19, 7, 0) refuses the line with `IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED`, and with it the order. Decide which rate applies today and name it in the option. Apply checks this again.
+- A line with 0 % and an amount warns with `IMPORT_ORDER_LINE_ZERO_RATE`. The file has no column for the reason and the import never makes one up. Until somebody enters it on the line, ACP does not invoice the order (`WORKSHOP_ZERO_RATE_REASON_REQUIRED`).
+- The accounting profile of the company needs a mapping rule for every rate in the file, 0 % included. Without one the invoice stays a draft (`ACCOUNTING_MAPPING_INCOMPLETE`).
+- Internal lines are never invoiced; their code is not used. Both rows of a split need the same code.
+- A second import does not change the rate of a line that is already there.
 
 **Appointments.** SCHEDULED keeps start and end, without bay and mechanic, so the planner lists it as unassigned. A missing end becomes one hour after the start, with a warning.
 

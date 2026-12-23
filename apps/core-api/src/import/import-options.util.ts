@@ -28,9 +28,29 @@ export function isIncadeaSource(sourceSystem?: string): boolean {
 
 /** A cut-off that is no day keeps every quote out, so a typing error never lets old quotes in. */
 function openOrderOptions(options: ImportJobOptions): ImportJobOptions {
-  return options.open_order_reimport_cancelled === true
-    ? { ...openOrderQuoteOptions(options), open_order_reimport_cancelled: true }
-    : openOrderQuoteOptions(options);
+  const taxCodes = openOrderTaxCodes(options.open_order_tax_codes);
+  return {
+    ...openOrderQuoteOptions(options),
+    ...(options.open_order_reimport_cancelled === true
+      ? { open_order_reimport_cancelled: true }
+      : {}),
+    ...(taxCodes ? { open_order_tax_codes: taxCodes } : {}),
+  };
+}
+
+const isPercentage = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  value >= 0 &&
+  value <= 100 &&
+  Number(value.toFixed(2)) === value;
+
+/** An entry without a usable rate is dropped, so the preview still reports its code. */
+function openOrderTaxCodes(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const entries = Object.entries(raw).flatMap(([code, rate]) =>
+    code.trim() && isPercentage(rate) ? [[code.trim(), rate] as const] : [],
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function openOrderQuoteOptions(options: ImportJobOptions): ImportJobOptions {

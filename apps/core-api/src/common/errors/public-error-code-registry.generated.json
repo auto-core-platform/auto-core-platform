@@ -1971,6 +1971,12 @@
         "unit"
       ]
     },
+    "IMPORT_ORDER_LINE_CORE_TAX": {
+      "public": true,
+      "params": [
+        "taxCode"
+      ]
+    },
     "IMPORT_ORDER_LINE_FRACTION_NOT_PICKABLE": {
       "public": true,
       "params": [
@@ -2030,11 +2036,18 @@
         "expected"
       ]
     },
-    "IMPORT_ORDER_LINE_TAX_RATE": {
+    "IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN": {
+      "public": true,
+      "params": [
+        "taxCode"
+      ]
+    },
+    "IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": [
         "taxCode",
-        "standardRate"
+        "rate",
+        "allowedRates"
       ]
     },
     "IMPORT_ORDER_LINE_UNIT_MISMATCH": {
@@ -2042,6 +2055,12 @@
       "params": [
         "unit",
         "partUnit"
+      ]
+    },
+    "IMPORT_ORDER_LINE_ZERO_RATE": {
+      "public": true,
+      "params": [
+        "taxCode"
       ]
     },
     "IMPORT_ORDER_NOT_OPEN": {

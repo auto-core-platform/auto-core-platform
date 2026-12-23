@@ -18,6 +18,7 @@ const order = {
   cancelled: false,
   payer_id: 'c-1',
   vehicle_brand_id: null,
+  tax_country: 'AT' as const,
 };
 
 function context(overrides: Partial<LinePlanContext> = {}): LinePlanContext {
@@ -161,12 +162,12 @@ describe('planOpenOrderLineRows', () => {
     expect(rows[2].codes).toEqual(['IMPORT_ORDER_LINE_FREE_TEXT']);
   });
 
-  it('warns about a dropped reservation, another unit, other tax rates and payer references', () => {
+  it('warns about a dropped reservation, another unit, an unknown tax code and payer references', () => {
     const [row] = plan([
       partCells({
         stock_state: 'RESERVED_NOT_ISSUED',
         unit: 'l',
-        vat_code: 'VAT10',
+        vat_code: 'REDUCED',
         payer_metadata_json: '{"cost_centre":"K1"}',
       }),
     ]);
@@ -174,7 +175,7 @@ describe('planOpenOrderLineRows', () => {
     expect(row.codes.sort()).toEqual([
       'IMPORT_ORDER_LINE_REFERENCES_NOT_KEPT',
       'IMPORT_ORDER_LINE_RESERVATION_DROPPED',
-      'IMPORT_ORDER_LINE_TAX_RATE',
+      'IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN',
       'IMPORT_ORDER_LINE_UNIT_MISMATCH',
     ]);
   });
@@ -518,15 +519,128 @@ describe('planOpenOrderLineRows', () => {
     }
   });
 
-  it.each([
-    ['VAT20', []],
-    ['AT_VAT20', []],
-    ['AT_CORE_VAT20', ['IMPORT_ORDER_LINE_TAX_RATE']],
-    ['VAT120', ['IMPORT_ORDER_LINE_TAX_RATE']],
-    ['VAT19', ['IMPORT_ORDER_LINE_TAX_RATE']],
-    ['REVERSE20', ['IMPORT_ORDER_LINE_TAX_RATE']],
-  ])('reads tax code %s as %j', (vat_code, codes) => {
-    expect(plan([laborCells({ vat_code })])[0].codes).toEqual(codes);
+  describe('tax code', () => {
+    const inCountry = (tax_country: 'AT' | 'DE', options = {}) =>
+      context({
+        options,
+        tasks: new Map([
+          [
+            'T001',
+            {
+              id: 't-1',
+              cost_bearer: CostBearer.CUSTOMER,
+              order: { ...order, tax_country },
+            },
+          ],
+        ]),
+      });
+    const read = (
+      vat_code: string,
+      country: 'AT' | 'DE',
+      options = {},
+      cells: Record<string, string> = {},
+    ) =>
+      plan(
+        [laborCells({ vat_code, ...cells })],
+        inCountry(country, options),
+      )[0];
+
+    const UNKNOWN = ['IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN'];
+    const ZERO = ['IMPORT_ORDER_LINE_ZERO_RATE'];
+    const CORE = ['IMPORT_ORDER_LINE_CORE_TAX'];
+
+    it.each([
+      ['VAT20', 'AT', '20.00', []],
+      ['AT_VAT20', 'AT', '20.00', []],
+      ['VAT13', 'AT', '13.00', []],
+      ['VAT10', 'AT', '10.00', []],
+      ['VAT0', 'AT', '0.00', ZERO],
+      ['VAT19', 'DE', '19.00', []],
+      ['DE_VAT7.00', 'DE', '7.00', []],
+      ['DE_VAT0', 'DE', '0.00', ZERO],
+      ['DE_CORE_VAT19', 'DE', '19.00', CORE],
+      ['VAT120', 'AT', null, UNKNOWN],
+      ['REVERSE20', 'AT', null, UNKNOWN],
+      ['constructor', 'AT', null, UNKNOWN],
+    ] as const)(
+      'takes %s in %s over with the rate %s',
+      (vatCode, country, tax_rate, codes) => {
+        expect(read(vatCode, country)).toMatchObject({
+          action: 'CREATE',
+          codes,
+          line: { tax_rate },
+        });
+      },
+    );
+
+    it.each([
+      ['VAT19', 'AT', '20, 13, 10, 0'],
+      ['AT_VAT20', 'DE', '19, 7, 0'],
+      ['DE_VAT16', 'DE', '19, 7, 0'],
+      ['CORE_VAT16', 'DE', '19, 7, 0'],
+    ] as const)(
+      'refuses %s in %s, because the country does not have the rate',
+      (taxCode, country, allowedRates) => {
+        const rate = String(Number(/\d+$/.exec(taxCode)?.[0]));
+        expect(read(taxCode, country)).toMatchObject({
+          action: 'ERROR',
+          codes: ['IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED'],
+          params: [{ taxCode, rate, allowedRates }],
+        });
+      },
+    );
+
+    it('lets the option name the rate of a code, also of one ACP reads itself', () => {
+      const options = {
+        open_order_tax_codes: { EXEMPT: 0, DE_VAT16: 19, X21: 21 },
+      };
+      expect(read('EXEMPT', 'DE', options)).toMatchObject({
+        codes: ZERO,
+        line: { tax_rate: '0.00' },
+      });
+      expect(read('DE_VAT16', 'DE', options)).toMatchObject({
+        codes: [],
+        line: { tax_rate: '19.00' },
+      });
+      expect(read('X21', 'DE', options).codes).toEqual([
+        'IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED',
+      ]);
+    });
+
+    it('needs no reason for 0 % on a line without an amount', () => {
+      const free = { unit_price_net: '0.00', net_amount: '0.00' };
+      expect(read('VAT0', 'DE', {}, free)).toMatchObject({
+        codes: [],
+        line: { tax_rate: '0.00' },
+      });
+    });
+
+    it('leaves the rate of internal work to ACP, because it is never invoiced', () => {
+      const internal = {
+        cost_bearer: 'INTERNAL',
+        payer_customer_external_id: '',
+      };
+      expect(read('DE_VAT16', 'DE', {}, internal)).toMatchObject({
+        action: 'CREATE',
+        codes: [],
+        line: { tax_rate: null },
+      });
+    });
+
+    it('gives a split line one rate and refuses it when its rows name two', () => {
+      const ids = { customer: 'L001', goodwill: 'L002' };
+      const nets = { customer: '50.00', goodwill: '50.00' };
+      const rows = splitRows('100.00', ids, nets, { vat_code: 'VAT10' });
+      expect(plan(rows)).toMatchObject([
+        { action: 'CREATE', line: { tax_rate: '10.00' } },
+        { action: 'SKIP' },
+      ]);
+      rows[1].vat_code = 'VAT20';
+      expect(plan(rows).map(({ action, codes }) => [action, codes])).toEqual([
+        ['ERROR', ['IMPORT_ORDER_SPLIT_UNSUPPORTED']],
+        ['ERROR', ['IMPORT_ORDER_SPLIT_UNSUPPORTED']],
+      ]);
+    });
   });
 
   it('warns about a fraction the pick list will refuse, for the part that is still to be picked', () => {

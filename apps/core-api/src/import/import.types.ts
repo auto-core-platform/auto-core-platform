@@ -40,6 +40,8 @@ export type ImportJobOptions = {
   open_order_quotes_from?: string;
   /** Open orders: an imported order that was cancelled in ACP is imported again as a new order. */
   open_order_reimport_cancelled?: boolean;
+  /** Open orders: VAT rate in percent per tax code of the file, for codes ACP does not read itself. */
+  open_order_tax_codes?: Record<string, number>;
   /** GDPR activity filter (on by default for incadea sources). */
   gdpr_activity_filter?: boolean;
   apply_failure_reason?:

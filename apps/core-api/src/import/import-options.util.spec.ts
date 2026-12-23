@@ -39,6 +39,18 @@ describe('normalizeImportOptions for open orders', () => {
     },
   );
 
+  it('keeps tax codes with a percentage and drops the rest', () => {
+    const read = (value: unknown) =>
+      normalizeImportOptions({ open_order_tax_codes: value } as object)
+        .open_order_tax_codes;
+    expect(
+      read({ ' EXEMPT ': 0, R: 7, F: 5.5, A: '19', B: -1, C: 101, D: 7.123 }),
+    ).toEqual({ EXEMPT: 0, R: 7, F: 5.5 });
+    for (const value of [undefined, null, [19], 'VAT19', {}, { '': 19 }]) {
+      expect(read(value)).toBeUndefined();
+    }
+  });
+
   it('ignores an unknown choice', () => {
     expect(quotes({ open_order_quotes: 'all' })).toEqual([
       undefined,
