@@ -20,7 +20,8 @@ describe('booking request registry actions', () => {
   })
 
   it('is enabled only while a request is open', () => {
-    expect(actions.every((action) => action.isEnabled(record))).toBe(true)
+    const decisions = actions.filter((action) => action.id !== ENTITY_ACTION_IDS.bookingRequestRetentionHold)
+    expect(decisions.every((action) => action.isEnabled(record))).toBe(true)
     expect(actions.some((action) => action.isEnabled(empty))).toBe(false)
   })
 
@@ -30,13 +31,33 @@ describe('booking request registry actions', () => {
     [ENTITY_ACTION_IDS.bookingRequestReschedule, 'reschedule'],
     [ENTITY_ACTION_IDS.bookingRequestReject, 'reject'],
   ] as const)('%s runs the page handler when on the page', (parentId, handler) => {
-    const page = { accept: vi.fn(), acceptSeparate: vi.fn(), reschedule: vi.fn(), reject: vi.fn() }
+    const page = { accept: vi.fn(), acceptSeparate: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
     const context = { navigate: vi.fn(), page }
     const child = findEntityActionById(actions, bookingRequestActionId(parentId, 'req-1'), record, context)
     expect(child).not.toBeNull()
     executeEntityAction(child!, record, context)
     expect(page[handler]).toHaveBeenCalledWith('req-1')
     expect(context.navigate).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3782: WHEN a decided request is listed THEN Cmd+K sets or lifts its Sperrvermerk', () => {
+    const decided: BookingRequestsActionRecord = {
+      id: 'list',
+      requests: [],
+      decided: [{ id: 'req-2', label: 'Lena', hold: false }, { id: 'req-3', label: 'Max', hold: true }],
+    }
+    const page = { accept: vi.fn(), acceptSeparate: vi.fn(), reschedule: vi.fn(), reject: vi.fn(), setRetentionHold: vi.fn() }
+    const context = { navigate: vi.fn(), page }
+    for (const requestId of ['req-2', 'req-3']) {
+      const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, requestId)
+      executeEntityAction(findEntityActionById(actions, id, decided, context)!, decided, context)
+    }
+    expect(page.setRetentionHold.mock.calls).toEqual([['req-2', true], ['req-3', false]])
+
+    const palette = { navigate: vi.fn() }
+    const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestRetentionHold, 'req-2')
+    executeEntityAction(findEntityActionById(actions, id, decided, palette)!, decided, palette)
+    expect(palette.navigate).toHaveBeenCalledWith(`/workshop/booking-requests?tab=done&action=${id}`)
   })
 
   it('offers a separate appointment only for requests that allow it (AUT-3776)', () => {

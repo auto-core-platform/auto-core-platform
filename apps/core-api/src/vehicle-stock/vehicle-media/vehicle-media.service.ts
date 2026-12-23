@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -19,6 +20,12 @@ import {
   VEHICLE_MEDIA_MAX_INPUT_PIXELS,
 } from './vehicle-media-upload.rules.js';
 import {
+  convertHeicToJpeg,
+  vehiclePhotoTooManyPixels,
+  vehiclePhotoUnreadable,
+} from './vehicle-media-heic.js';
+import { syncVehicleListingContentHashWhenStockCycleExists } from '../../vehicle/listing/vehicle-listing-hash-sync.js';
+import {
   DEFAULT_VEHICLE_MEDIA_MAIN_LIMITS,
   resolveVehicleMediaPortalVariants,
 } from './vehicle-media-portal-variants.js';
@@ -30,6 +37,13 @@ import {
   collectVehicleMediaObjectKeys,
   type VehicleMediaVariantMap,
 } from './vehicle-media.types.js';
+import {
+  findCurrentListingPhotos,
+  followGalleryInListing,
+  moveToFront,
+  readGalleryIds,
+  writeGalleryOrder,
+} from './vehicle-media-order.js';
 import {
   toVehicleMediaDto,
   type VehicleMediaDto,
@@ -64,33 +78,22 @@ export class VehicleMediaService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await this.assertStockVehicleAtActiveSite(tenantId, vehicleId);
-    const bytes = requireVehiclePhotoUpload(file);
-    const detectedMime = detectVehiclePhotoMimeType(bytes);
-    assertVehiclePhotoMimeType(detectedMime);
-
-    const metadata = await sharp(bytes, {
-      limitInputPixels: VEHICLE_MEDIA_MAX_INPUT_PIXELS,
-      failOn: 'warning',
-    }).metadata();
-    const pixelCount = (metadata.width ?? 0) * (metadata.height ?? 0);
-    if (pixelCount > VEHICLE_MEDIA_MAX_INPUT_PIXELS) {
-      throw new BadRequestException({
-        code: 'VEHICLE_PHOTO_TOO_MANY_PIXELS',
-        message: 'Vehicle photo exceeds the maximum pixel count.',
-      });
-    }
-
+    const uploaded = requireVehiclePhotoUpload(file);
+    const detectedMime = detectVehiclePhotoMimeType(uploaded);
     const actor = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,
       tenantId,
     );
 
+    const bytes = await this.readPhotoPixels(uploaded, detectedMime);
     const portalVariants = resolveVehicleMediaPortalVariants();
     const processed = await processUploadImage(bytes, {
       main: DEFAULT_VEHICLE_MEDIA_MAIN_LIMITS,
       variants: portalVariants,
       limitInputPixels: VEHICLE_MEDIA_MAX_INPUT_PIXELS,
+    }).catch(() => {
+      throw vehiclePhotoUnreadable();
     });
 
     const mediaId = randomUUID();
@@ -181,6 +184,51 @@ export class VehicleMediaService {
     }
   }
 
+  /** Returns bytes sharp can process: HEIC is converted to JPEG, everything else is checked as sent. */
+  private async readPhotoPixels(
+    uploaded: Buffer,
+    mimeType: string,
+  ): Promise<Buffer> {
+    if (mimeType === 'image/heic') {
+      return convertHeicToJpeg(uploaded);
+    }
+    assertVehiclePhotoMimeType(mimeType);
+    const metadata = await sharp(uploaded, { limitInputPixels: false })
+      .metadata()
+      .catch(() => {
+        throw vehiclePhotoUnreadable();
+      });
+    const pixelCount = (metadata.width ?? 0) * (metadata.height ?? 0);
+    if (pixelCount > VEHICLE_MEDIA_MAX_INPUT_PIXELS) {
+      throw vehiclePhotoTooManyPixels();
+    }
+    return uploaded;
+  }
+
+  async readContent(
+    vehicleId: string,
+    mediaId: string,
+    variant: 'processed' | 'thumbnail',
+  ): Promise<{ bytes: Buffer; contentType: string }> {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertStockVehicleAtActiveSite(tenantId, vehicleId);
+    const row = await this.prisma.vehicleMedia.findFirst({
+      where: { tenant_id: tenantId, vehicle_id: vehicleId, id: mediaId },
+    });
+    if (!row) {
+      throw new NotFoundException('Vehicle photo not found.');
+    }
+    const variants = row.variant_storage_keys as VehicleMediaVariantMap;
+    const key =
+      (variant === 'thumbnail' && variants?.thumbnail?.storage_key) ||
+      row.processed_storage_key;
+    const bytes = await this.storage.readObject({
+      bucket: row.storage_bucket,
+      key,
+    });
+    return { bytes, contentType: row.content_type };
+  }
+
   async reorder(
     vehicleId: string,
     mediaIds: string[],
@@ -216,28 +264,12 @@ export class VehicleMediaService {
       }
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      for (let index = 0; index < mediaIds.length; index++) {
-        const id = mediaIds[index];
-        const updated = await tx.vehicleMedia.updateMany({
-          where: {
-            tenant_id: tenantId,
-            vehicle_id: vehicleId,
-            id,
-          },
-          data: { sort_order: index },
-        });
-        if (updated.count !== 1) {
-          throw new BadRequestException(
-            'mediaIds contains a photo that does not belong to this vehicle.',
-          );
-        }
-      }
-    });
+    await this.applyOrder(tenantId, vehicleId, mediaIds);
 
     return this.list(vehicleId);
   }
 
+  /** The cover is the first photo, so setting it moves the photo to the front. */
   async setCover(vehicleId: string, mediaId: string): Promise<VehicleMediaDto> {
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertStockVehicleAtActiveSite(tenantId, vehicleId);
@@ -253,22 +285,23 @@ export class VehicleMediaService {
       throw new NotFoundException('Vehicle photo not found.');
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await tx.vehicleMedia.updateMany({
-        where: {
-          tenant_id: tenantId,
-          vehicle_id: vehicleId,
-          is_cover: true,
-        },
-        data: { is_cover: false },
-      });
-      return tx.vehicleMedia.update({
-        where: { tenant_id: tenantId, id: mediaId },
-        data: { is_cover: true },
-      });
-    });
+    const current = await readGalleryIds(this.prisma, { tenantId, vehicleId });
+    await this.applyOrder(tenantId, vehicleId, moveToFront(current, mediaId));
 
-    return toVehicleMediaDto(updated);
+    return toVehicleMediaDto({ ...target, sort_order: 0, is_cover: true });
+  }
+
+  private async applyOrder(
+    tenantId: string,
+    vehicleId: string,
+    orderedIds: string[],
+  ): Promise<void> {
+    const siteId = await this.siteContext.getSiteId();
+    await this.prisma.$transaction(async (tx) => {
+      const scope = { tenantId, vehicleId, siteId };
+      await writeGalleryOrder(tx, scope, orderedIds);
+      await followGalleryInListing(tx, scope, orderedIds);
+    });
   }
 
   async remove(vehicleId: string, mediaId: string): Promise<void> {
@@ -289,6 +322,7 @@ export class VehicleMediaService {
     const keys = collectVehicleMediaObjectKeys(row);
     await this.storage.deleteObjects(row.storage_bucket, keys);
 
+    const siteId = await this.siteContext.getSiteId();
     await this.prisma.$transaction(async (tx) => {
       const current = await tx.vehicleMedia.findFirst({
         where: {
@@ -301,22 +335,36 @@ export class VehicleMediaService {
         throw new NotFoundException('Vehicle photo not found.');
       }
       const wasCover = current.is_cover;
+      // Listings keep a restricting reference to their photos: drop it first, then re-hash.
+      const unlisted = await tx.vehicleListingPhoto.deleteMany({
+        where: { tenant_id: tenantId, media_id: mediaId },
+      });
       await tx.vehicleMedia.delete({
         where: { tenant_id: tenantId, id: mediaId },
       });
       if (wasCover) {
-        const replacement = await tx.vehicleMedia.findFirst({
-          where: { tenant_id: tenantId, vehicle_id: vehicleId },
-          orderBy: { sort_order: 'asc' },
+        await this.promoteNextCover(tx, { tenantId, vehicleId, siteId });
+      }
+      if (unlisted.count > 0) {
+        await syncVehicleListingContentHashWhenStockCycleExists(tx, {
+          tenantId,
+          siteId,
+          vehicleId,
         });
-        if (replacement) {
-          await tx.vehicleMedia.update({
-            where: { tenant_id: tenantId, id: replacement.id },
-            data: { is_cover: true },
-          });
-        }
       }
     });
+  }
+
+  /** The next listing photo leads, otherwise the next gallery photo. */
+  private async promoteNextCover(
+    tx: Prisma.TransactionClient,
+    scope: { tenantId: string; vehicleId: string; siteId: string },
+  ): Promise<void> {
+    const remaining = await readGalleryIds(tx, scope);
+    if (remaining.length === 0) return;
+    const listing = await findCurrentListingPhotos(tx, scope);
+    const next = listing?.photoIds[0] ?? remaining[0];
+    await writeGalleryOrder(tx, scope, moveToFront(remaining, next));
   }
 
   async purgeStoredObjectsForVehicle(

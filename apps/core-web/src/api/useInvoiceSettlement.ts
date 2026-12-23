@@ -89,6 +89,8 @@ export type BankPaymentHistoryItem = {
   /** Transfer recorded by hand without a bank statement (AUT-2640). */
   manual?: boolean
   reversalReason?: string | null
+  /** Who reversed a cash or card payment (AUT-3319). */
+  reversedByName?: string | null
 }
 
 export type SettlementResponse = {
