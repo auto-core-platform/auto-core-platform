@@ -5488,6 +5488,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/reports/margin-vat-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List invoiced vehicle sales whose stored margin VAT is wrong */
+        get: operations["VehicleStockController_marginVatCorrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
         parameters: {
             query?: never;
@@ -10660,6 +10677,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-supervision/triage/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a triage hint as seen (hides it for the team) */
+        post: operations["AgentSupervisionController_markTriageSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-supervision/summary": {
         parameters: {
             query?: never;
@@ -11226,7 +11260,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeInstallation"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setInstallationBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
@@ -11290,7 +11324,7 @@ export interface paths {
         delete: operations["ScannerIntegrationController_removeUserLink"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["ScannerIntegrationController_setUserLinkBlocked"];
         trace?: never;
     };
     "/api/scanner-integrations/duplicate-writes": {
@@ -11365,6 +11399,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["CustomerPrivacyDeclarationController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations/paper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerPrivacyDeclarationController_recordPaper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations/template-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_templatePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/privacy-declarations/receipts/{receiptId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerPrivacyDeclarationController_paperDocument"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13095,7 +13177,7 @@ export interface components {
             allowed: boolean;
             reason: string;
             /** @enum {string|null} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | null;
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | "PAPER" | null;
             /**
              * Format: uuid
              * @description The signature request that recorded the latest entry.
@@ -13128,7 +13210,7 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | "PAPER";
             revoked_at?: Record<string, never> | null;
             text_version?: string | null;
             text_snapshot?: string | null;
@@ -13155,7 +13237,7 @@ export interface components {
             /** @enum {string} */
             basis?: "CONTRACT" | "LEGAL_OBLIGATION" | "CONSENT" | "LEGITIMATE_INTEREST";
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | "PAPER";
             contact_address?: string;
             occurred_at?: string;
             text_version?: string;
@@ -13181,7 +13263,7 @@ export interface components {
             recorded_at: string;
             occurred_at: string;
             /** @enum {string} */
-            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE";
+            source: "INTAKE" | "PROFILE" | "WEB_FORM" | "IMPORT" | "LEGACY_MIGRATION" | "UNSUBSCRIBE" | "PROVIDER" | "SYSTEM" | "SIGNATURE" | "PAPER";
             revoked_at?: Record<string, never> | null;
             text_version?: string | null;
             text_snapshot?: string | null;
@@ -16612,6 +16694,19 @@ export interface components {
             name: string;
             days: components["schemas"]["WorkshopCapacityMechanicCellDto"][];
         };
+        WorkshopCapacityOpenOrdersDto: {
+            /**
+             * @description Planned hours of these orders.
+             * @example 5.4
+             */
+            totalHours: number;
+            /**
+             * Format: date
+             * @description On Saturday and Sunday: the first open day whose day and week totals include these hours. Null otherwise.
+             */
+            countedOnDate: string | null;
+            orders: components["schemas"]["WorkshopCapacityOrderDto"][];
+        };
         WorkshopCapacityWeekDto: {
             timezone: string;
             /** Format: date */
@@ -16630,6 +16725,8 @@ export interface components {
             mechanics: components["schemas"]["WorkshopCapacityMechanicDto"][];
             /** @description Open and finished orders without a mechanic, one cell per day (no capacity of their own). */
             unassignedMechanic: components["schemas"]["WorkshopCapacityCellDto"][];
+            /** @description Only for the week after the current one: cars still on the floor or overdue that have no planned day in it. */
+            openFromThisWeek?: components["schemas"]["WorkshopCapacityOpenOrdersDto"] | null;
         };
         RegisterIntakeDto: {
             /** @description Required when plate is missing */
@@ -16638,7 +16735,8 @@ export interface components {
             plate?: string;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             customerId?: string;
             createNewCustomer?: boolean;
             firstName?: string;
@@ -19454,6 +19552,25 @@ export interface components {
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
         };
+        VehicleMarginVatCorrectionRowDto: {
+            sale_id: string;
+            invoice_number: string | null;
+            /** Format: date-time */
+            invoice_date: string;
+            /** @description Gross sale price. */
+            sale_price: string;
+            purchase_price: string | null;
+            /** @description Margin VAT stored on the invoice. */
+            tax_old: string;
+            /** @description Margin VAT on sale minus purchase price; null without a purchase price. */
+            tax_new: string | null;
+            difference: string | null;
+            /** @description Part of an accounting export run. */
+            exported: boolean;
+        };
+        VehicleMarginVatCorrectionsResponseDto: {
+            data: components["schemas"]["VehicleMarginVatCorrectionRowDto"][];
+        };
         PatchVehicleStockDto: {
             /**
              * Format: date
@@ -21139,7 +21256,8 @@ export interface components {
             pickerl_annual?: boolean;
             make: string;
             model: string;
-            year: number;
+            /** @description Omitted when unknown (e.g. booked on the phone). */
+            year?: number;
             engine_code?: string | null;
             vin?: string | null;
             plate?: string | null;
@@ -25771,6 +25889,17 @@ export interface components {
             would_change: components["schemas"]["WorkshopCommandWouldChangeDto"][];
             intent: components["schemas"]["WorkshopCommandIntentBodyDto"];
         };
+        AgentSupervisionTriageSubjectDto: {
+            customer_name: string | null;
+            customer_phone: string | null;
+            /** @description Plate of the customer's vehicle on the order. */
+            vehicle_plate: string | null;
+            order_number: string | null;
+            loaner_name: string | null;
+            loaner_plate: string | null;
+            /** @description Name of the owning site when it is not the active one; its record opens only after switching. */
+            other_site_name: string | null;
+        };
         AgentSupervisionTriageItemDto: {
             /** @enum {string} */
             kind: "PENDING_APPROVAL" | "CUSTOMER_WAITING" | "CUSTOMER_DECISION" | "OVERDUE_LOANER";
@@ -25785,10 +25914,17 @@ export interface components {
             record_link: string;
             /** @enum {string} */
             allowed_action: "APPROVE_REJECT" | "OPEN_RECORD";
+            /** @description Who and what the hint is about; null for agent proposals. */
+            subject: components["schemas"]["AgentSupervisionTriageSubjectDto"] | null;
         };
         AgentSupervisionTriageListResponseDto: {
             data: components["schemas"]["AgentSupervisionTriageItemDto"][];
             next_cursor?: string | null;
+        };
+        MarkSupervisionTriageSeenDto: {
+            /** @enum {string} */
+            kind: "CUSTOMER_WAITING" | "CUSTOMER_DECISION" | "OVERDUE_LOANER";
+            entity_id: string;
         };
         AgentSupervisionTriageSummaryResponseDto: {
             /** @description Open inbox entries of the active site. */
@@ -26369,6 +26505,10 @@ export interface components {
             /** @description autoscan InstallationId. */
             installationId: string;
             name: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
             mappings: components["schemas"]["ScannerStorageMappingResponseDto"][];
         };
         ScannerUserLinkResponseDto: {
@@ -26378,6 +26518,10 @@ export interface components {
             /** Format: uuid */
             userId: string;
             userEmail: string | null;
+            /** @description Blocked: its scans are refused. */
+            blocked: boolean;
+            /** @description Used in a scan: it can only be blocked. */
+            used: boolean;
         };
         ScannerIntegrationResponseDto: {
             /** Format: uuid */
@@ -26471,6 +26615,10 @@ export interface components {
             /** @description autoscan InstallationId (guid). */
             installationId: string;
             name?: string;
+        };
+        SetScannerEntryBlockedDto: {
+            /** @description True refuses further scans of this entry. */
+            blocked: boolean;
         };
         CreateScannerStorageMappingDto: {
             /** @description autoscan storage code. */
@@ -26586,6 +26734,20 @@ export interface components {
             versionNumber: number;
             noticeTextVersion: string;
         };
+        PrivacyPaperConsentDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            /** @description The wording of the box in this version. */
+            text: string;
+        };
+        PrivacyPaperVersionDto: {
+            /** Format: uuid */
+            templateVersionId: string;
+            noticeTextVersion: string;
+            consents: components["schemas"]["PrivacyPaperConsentDto"][];
+        };
         PrivacyDeclarationFieldOutcomeDto: {
             /** @enum {string} */
             purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
@@ -26605,9 +26767,16 @@ export interface components {
             /** Format: date-time */
             suppliedAt: string;
             /** @enum {string} */
-            deliveryChannel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT";
+            source: "SIGNATURE" | "PAPER";
+            /**
+             * @description Null for a signature on paper.
+             * @enum {string|null}
+             */
+            deliveryChannel: "TABLET" | "LINK_EMAIL" | "LINK_HANDOUT" | null;
             /** Format: uuid */
             signatureRequestId: string | null;
+            /** @description Who recorded a signature on paper. */
+            recordedByName: string | null;
             fields: components["schemas"]["PrivacyDeclarationFieldOutcomeDto"][];
         };
         PrivacyDeclarationControllerStateDto: {
@@ -26618,6 +26787,8 @@ export interface components {
             customerType: "PRIVATE" | "COMPANY";
             /** @description The published version for the customer type, if any. */
             currentVersion: components["schemas"]["PrivacyDeclarationCurrentVersionDto"] | null;
+            /** @description Published and retired versions, newest first. */
+            paperVersions: components["schemas"]["PrivacyPaperVersionDto"][];
             /** @description Computed: the latest receipt is older than a published version that requires a new signature. */
             newVersionOpen: boolean;
             receipts: components["schemas"]["PrivacyNoticeReceiptDto"][];
@@ -33592,6 +33763,10 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
+                pickupBefore?: string;
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
+                pickupFrom?: string;
                 /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
                 readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
@@ -33670,6 +33845,10 @@ export interface operations {
                 estimateStates?: string;
                 /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
                 matchExactNumber?: "true";
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
+                pickupBefore?: string;
+                /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
+                pickupFrom?: string;
                 /** @description AUT-2849: `true` returns only finished or invoiced orders whose vehicle was not handed over yet. Orders invoiced before handover tracking started count as collected. */
                 readyForPickup?: "true";
                 /** @description Only orders scheduled before this instant (ISO 8601). */
@@ -36838,6 +37017,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleStockMarginReportResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_marginVatCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMarginVatCorrectionsResponseDto"];
                 };
             };
         };
@@ -46548,6 +46746,27 @@ export interface operations {
             };
         };
     };
+    AgentSupervisionController_markTriageSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkSupervisionTriageSeenDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AgentSupervisionController_getSummary: {
         parameters: {
             query?: never;
@@ -47549,6 +47768,32 @@ export interface operations {
             };
         };
     };
+    ScannerIntegrationController_setInstallationBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
     ScannerIntegrationController_addMapping: {
         parameters: {
             query?: never;
@@ -47633,6 +47878,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_setUserLinkBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScannerEntryBlockedDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -47784,6 +48055,109 @@ export interface operations {
                 };
             };
             /** @description Customer not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_recordPaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    controllerLegalEntityId: string;
+                    /** Format: uuid */
+                    templateVersionId: string;
+                    /** Format: date */
+                    signedOn: string;
+                    granted?: string[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyDeclarationsResponseDto"];
+                };
+            };
+            /** @description Customer or controller not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such published version, or the paper is already recorded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_templatePdf: {
+        parameters: {
+            query?: {
+                controller_legal_entity_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CustomerPrivacyDeclarationController_paperDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description No paper declaration with this id. */
             404: {
                 headers: {
                     [name: string]: unknown;

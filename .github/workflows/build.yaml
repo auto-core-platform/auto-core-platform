@@ -860,20 +860,22 @@ jobs:
         if: matrix.shard == 1
         run: npm run lint --workspace=core-web
 
-      - name: Report new flaky test patterns in UI specs (advisory)
-        # Warnings and job summary only. To make it blocking, set 'true' and remove continue-on-error, which covers crashes and
-        # hangs of the check itself. See apps/core-web/e2e/README.md.
+      - name: Check for new flaky test patterns in UI specs
+        # Fails on patterns that the pull request adds, not on older ones in the same file. See apps/core-web/e2e/README.md.
         if: matrix.shard == 1 && github.event_name == 'pull_request'
-        continue-on-error: true
         timeout-minutes: 3
         env:
-          E2E_FLAKE_BLOCKING: 'false'
+          E2E_FLAKE_BLOCKING: 'true'
           BASE_REF: ${{ github.base_ref }}
         run: npm run e2e-flake:check -- --base "$BASE_REF"
 
       - name: Verify flaky test pattern check script (unit tests)
         if: matrix.shard == 1
         run: npm run e2e-flake:check:test
+
+      - name: Verify flaky test report script (unit tests)
+        if: matrix.shard == 1
+        run: node --test tools/flaky-report.test.mjs
 
       - name: Verify DE/EN locale keys
         if: matrix.shard == 1

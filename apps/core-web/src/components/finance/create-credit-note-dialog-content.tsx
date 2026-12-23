@@ -27,6 +27,7 @@ import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readF
 import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type CreateCreditNoteDialogProps = {
   invoice: Invoice
@@ -227,7 +228,7 @@ export function CreateCreditNoteDialog({
           invalid={credit.invalid}
           creditContext={creditContext}
           onCancel={() => onOpenChange(false)}
-          onCreate={() => void handleCreate()}
+          onCreate={guardDateSave(handleCreate)}
         />
       </DialogContent>
     </Dialog>

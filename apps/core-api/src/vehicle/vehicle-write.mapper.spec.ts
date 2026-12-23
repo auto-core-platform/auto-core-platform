@@ -11,6 +11,12 @@ describe('vehicle write mapper', () => {
   const tenantId = 'tenant-1';
 
   describe('buildVehicleCreatePayload', () => {
+    it('stores an omitted year as 0 (unknown), never an invented one (AUT-2836)', () => {
+      expect(
+        buildVehicleCreatePayload({ make: 'VW', model: 'Golf' }, tenantId),
+      ).toMatchObject({ year: 0 });
+    });
+
     it('canonicalizes the VIN and scopes the row to the tenant', () => {
       expect(
         buildVehicleCreatePayload(
