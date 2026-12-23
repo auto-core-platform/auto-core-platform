@@ -3595,6 +3595,7 @@
     }
   },
   "handover": {
+    "nextStep": "Nächster Schritt",
     "action": "Fahrzeug übergeben",
     "done": "Übergeben {{when}}",
     "invoiceOpen": "Rechnung offen",

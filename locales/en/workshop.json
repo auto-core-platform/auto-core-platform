@@ -3595,6 +3595,7 @@
     }
   },
   "handover": {
+    "nextStep": "Next step",
     "action": "Hand over vehicle",
     "done": "Handed over {{when}}",
     "invoiceOpen": "Invoice open",
