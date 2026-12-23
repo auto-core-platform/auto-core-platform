@@ -63,10 +63,11 @@ function getCsvParts(column: ExportColumn): readonly DataTableCsvPart[] {
   return typeof csv === 'object' ? csv.parts : []
 }
 
-/** Text of the element marked `data-csv-part="<id>"` inside the cell. */
+/** Text of the element marked `data-csv-part="<id>"` inside the cell, or its `data-csv-value` if the CSV differs from the screen. */
 function readCsvPart(cell: Element, id: string): string {
   const part = Array.from(cell.querySelectorAll('[data-csv-part]')).find((candidate) => candidate.getAttribute('data-csv-part') === id)
-  return part ? readDisplayedText(part).replace(/\s+/g, ' ').trim() : ''
+  if (!part) return ''
+  return part.getAttribute('data-csv-value') ?? readDisplayedText(part).replace(/\s+/g, ' ').trim()
 }
 
 /**

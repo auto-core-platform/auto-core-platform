@@ -225,6 +225,29 @@ export function useBatchApplyAgentProposals() {
   })
 }
 
+/** Closes a manual-only proposal as done by the current member. */
+export function useCompleteAgentProposal() {
+  const queryClient = useQueryClient()
+
+  return useMutation<AgentProposal, Error, string>({
+    mutationKey: ['agentProposal', 'completeManually'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`/api/agent-proposals/${id}/complete-manually`, {
+        method: 'POST',
+      })
+
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('agent:approvals.completeError'))
+      }
+
+      return response.json()
+    },
+    onSettled: () => {
+      invalidateProposalQueries(queryClient)
+    },
+  })
+}
+
 export function useRejectAgentProposal() {
   const queryClient = useQueryClient()
 

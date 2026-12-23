@@ -37,7 +37,14 @@
       "AGENT_PROPOSAL_ORDER_LOCKED": "Lageraufbereitung abgeschlossen – Vorschlag ablehnen",
       "AGENT_PROPOSAL_ALREADY_RESUBMITTED": "Wurde bereits erneut vorgelegt",
       "CUSTOMER_NO_CHANGES": "Änderung ist bereits eingetragen",
-      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen"
+      "AGENT_PROPOSAL_TARGET_CHANGED": "Aufgabe oder Auftrag fehlt – Vorschlag ablehnen",
+      "AGENT_PROPOSAL_CUSTOMER_CHANGED": "Kundendaten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_DATA_CHANGED": "Daten inzwischen geändert – neu vorschlagen lassen",
+      "AGENT_PROPOSAL_EMAIL_TAKEN": "E-Mail oder UID vergeben – Bestandskunden ändern",
+      "AGENT_PROPOSAL_VEHICLE_EXISTS": "Fahrzeug existiert bereits – vorhandenes verwenden",
+      "AGENT_PROPOSAL_ACTION_UNAVAILABLE": "Aktion nicht ausführbar – manuell erledigen",
+      "AGENT_PROPOSAL_PAYLOAD_INVALID": "Ungültige Daten – manuell erfassen",
+      "unknown": "Grund unbekannt – manuell prüfen (Ref. {{ref}})"
     },
     "orderNumberMissing": "Auftrags-Nr. nicht gesetzt",
     "customer": "Kunde",
@@ -83,7 +90,18 @@
     "approving": "Wird genehmigt...",
     "reject": "Ablehnen",
     "rejecting": "Wird abgelehnt...",
-    "doManually": "Manuell durchführen",
+    "complete": "Als erledigt markieren",
+    "completeProposalAction": "Vorschlag als erledigt markieren",
+    "completeSuccess": "Als erledigt markiert",
+    "completeError": "Konnte nicht als erledigt markiert werden",
+    "completedBy": "Manuell erledigt von {{name}} am {{date}}",
+    "manualTarget": {
+      "invoice": "Zur Rechnung",
+      "order": "Zum Auftrag",
+      "salesOrder": "Zum Verkaufsauftrag",
+      "vehicle": "Zum Fahrzeug",
+      "customer": "Zum Kunden"
+    },
     "humanOnlyNotice": "Diese Aktion ist als „Nur manuell“ eingestuft und kann nicht automatisiert ausgeführt werden. Bitte führen Sie diesen Vorgang manuell durch.",
     "emptyState": "Keine Vorschläge in der Warteschlange",
     "emptyStateDesc": "Neue Agenten-Vorschläge erscheinen hier, sobald sie zur Freigabe eingereicht werden.",
@@ -120,7 +138,9 @@
       "approvedBy": "Bereits genehmigt von {{name}}",
       "reasonSuffix": " – Grund: {{reason}}",
       "expired": "Abgelaufen am {{date}}",
-      "failed": "Ausführung fehlgeschlagen"
+      "failed": "Ausführung fehlgeschlagen",
+      "completed": "Bereits manuell erledigt",
+      "completedBy": "Bereits manuell erledigt von {{name}}"
     },
     "targetUnknown": "Datensatz",
     "actionType": "Aktionstyp",
@@ -195,7 +215,7 @@
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
-    "description": "Sind Sie sicher, dass Sie diese vorgeschlagene Aktion ablehnen möchten? Der Agent wird diese Nutzlast nicht ausführen.",
+    "description": "Der Agent führt diesen Vorschlag nicht aus.",
     "reasonLabel": "Begründung (optional)",
     "reasonPlaceholder": "z.B. Preis zu niedrig, Kunde bereits informiert, manuelle Prüfung erforderlich...",
     "cancel": "Abbrechen",

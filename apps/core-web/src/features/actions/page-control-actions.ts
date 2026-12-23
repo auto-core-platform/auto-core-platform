@@ -294,7 +294,10 @@ function createDecisionAction(
   }
 }
 
-/** Approve and reject take the pending proposals, `agentProposal.resubmit` the expired ones. */
+/**
+ * `agentProposal.approve`, `.reject` and `.complete` (manual-only) take the pending proposals that can be
+ * decided as children, `agentProposal.resubmit` the expired ones.
+ */
 export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
   return {
     approve: createDecisionAction(
@@ -314,6 +317,12 @@ export function createAgentProposalDecisionActions(t: TFunction<'agent'>) {
       t('approvals.resubmitProposalAction'),
       RotateCcw,
       (access) => can(access, 'agent.proposal.submit'),
+    ),
+    complete: createDecisionAction(
+      ENTITY_ACTION_IDS.agentProposalComplete,
+      t('approvals.completeProposalAction'),
+      CheckCheck,
+      (access) => can(access, 'agent.proposal.apply'),
     ),
   }
 }

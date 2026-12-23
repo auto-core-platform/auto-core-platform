@@ -14,6 +14,7 @@ describe('AgentProposalController', () => {
       approveProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
       rejectProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'REJECTED' }),
       createProposal: jest.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
+      completeProposalManually: jest.fn().mockResolvedValue({ id: 'p-1', status: 'EXECUTED' }),
       submitPendingAction: jest.fn().mockResolvedValue({ id: 'p-1', status: 'PENDING' }),
       batchApplyProposals: jest.fn().mockResolvedValue({ results: [] }),
     };
@@ -55,6 +56,13 @@ describe('AgentProposalController', () => {
     expect(mockAuth.assertSupervisor).toHaveBeenCalled();
     expect(mockResubmissions.resubmitProposal).toHaveBeenCalledWith('p-1');
     expect(result.id).toBe('p-2');
+  });
+
+  it('delegates completeProposalManually to service after asserting supervisor access', async () => {
+    const result = await controller.completeProposalManually('p-1');
+    expect(mockAuth.assertSupervisor).toHaveBeenCalled();
+    expect(mockService.completeProposalManually).toHaveBeenCalledWith('p-1');
+    expect(result.status).toBe('EXECUTED');
   });
 
   it('delegates createProposal to service after asserting supervisor access', async () => {

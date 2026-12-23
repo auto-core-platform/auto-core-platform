@@ -6,6 +6,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useEmployees } from '@/api/employees'
 import { useHrMe } from '@/api/hr'
@@ -192,6 +193,33 @@ export function createHrEmployeeDeactivateAction(
     isEnabled: (record) => record.isActive,
     run: (record, { onDeactivate }) => onDeactivate(record.id),
   }
+}
+
+export type HrEmployeeLeaveRecord = { raiseDays: string | null; serviceDateDirty: boolean }
+export type HrEmployeeLeaveContext = { onRaise: () => void; onSaveServiceDate: () => void }
+
+const canEditLeaveBalance = (access: Access) => can(access, 'hr.leave_balance.update')
+
+/** Leave controls of the employee detail: confirm the 25-year raise, save the service date (AUT-4241). */
+export function createHrEmployeeLeaveActions(t: TFunction<'hr'>) {
+  const raise: EntityActionDefinition<HrEmployeeLeaveRecord, HrEmployeeLeaveContext> = {
+    id: ENTITY_ACTION_IDS.hrEmployeeRaiseLeave,
+    kind: 'run',
+    label: t('employees.detailSheet.raiseAllowance', { days: '' }),
+    labelFor: (record) => t('employees.detailSheet.raiseAllowance', { days: record.raiseDays ?? '' }),
+    isAllowed: canEditLeaveBalance,
+    isEnabled: (record) => record.raiseDays !== null,
+    run: (_record, { onRaise }) => onRaise(),
+  }
+  const saveServiceDate: EntityActionDefinition<HrEmployeeLeaveRecord, HrEmployeeLeaveContext> = {
+    id: ENTITY_ACTION_IDS.hrEmployeeSaveServiceDate,
+    kind: 'run',
+    label: t('employees.detailSheet.serviceFromSave'),
+    isAllowed: canEditLeaveBalance,
+    isEnabled: (record) => record.serviceDateDirty,
+    run: (_record, { onSaveServiceDate }) => onSaveServiceDate(),
+  }
+  return { raise, saveServiceDate }
 }
 
 export function createHrLeavePageActions(t: TFunction<'hr'>) {

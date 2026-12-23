@@ -605,6 +605,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'AgentProposalController.completeProposalManually': op(
+    'agent.proposal.apply',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'AgentProposalController.createProposal': op(
     'agent.proposal.create',
     ADMINS,

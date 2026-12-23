@@ -62,7 +62,7 @@ function renderCard(value: AgentProposal) {
         isActionPending={false}
         onExpandedChange={vi.fn()}
         onApprove={vi.fn()}
-        onReject={vi.fn()}
+        onReject={vi.fn()} onComplete={vi.fn()}
       />
     </MemoryRouter>,
   )
