@@ -6,6 +6,7 @@ import {
   tenantId,
   userId,
 } from './agent-proposal.spec.support.js';
+import { encodeProposalCursor } from './agent-proposal-page.js';
 
 describe('AgentProposalReadService', () => {
   let h: ReturnType<typeof createAgentProposalSpecHarness>;
@@ -513,11 +514,80 @@ describe('AgentProposalReadService', () => {
       expect(where.tenant_id).toBe(tenantId);
       expect(where.OR).toEqual(
         expect.arrayContaining([
-          { payload_json: { path: ['workshop_order_id'], equals: 'wo-1' } },
-          { payload_json: { path: ['order_id'], equals: 'wo-1' } },
           { reason: { contains: 'WO-2026-0001', mode: 'insensitive' } },
         ]),
       );
+    });
+
+    it('AUT-2800: returns and counts proposals on every matching order, not only the newest 50', async () => {
+      const orders = Array.from({ length: 80 }, (_, n) => ({ id: `wo-${n}` }));
+      h.mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce(orders)
+        .mockResolvedValue([]);
+      const at = (day: number) => new Date(Date.UTC(2026, 0, day));
+      const onOldestOrder = createMockProposal({
+        id: 'p-oldest',
+        createdAt: at(1),
+        payload_json: { orderId: 'wo-79' },
+      });
+      const unrelated = createMockProposal({
+        id: 'p-other',
+        createdAt: at(2),
+        payload_json: { order_id: 'wo-999' },
+      });
+      const byText = createMockProposal({ id: 'p-text', createdAt: at(3) });
+      h.mockPrisma.agentProposal.findMany
+        .mockResolvedValueOnce([byText])
+        .mockResolvedValueOnce([byText, unrelated, onOldestOrder])
+        .mockResolvedValueOnce([byText, onOldestOrder]);
+
+      const result = await h.reads.listProposals({ q: 'Fleet GmbH' });
+
+      expect(
+        h.mockPrisma.workshopOrder.findMany.mock.calls[0][0],
+      ).not.toHaveProperty('take');
+      expect(
+        h.mockPrisma.agentProposal.findMany.mock.calls[2][0].where,
+      ).toEqual({
+        tenant_id: tenantId,
+        id: { in: ['p-text', 'p-oldest'] },
+      });
+      expect(result.data.map((p) => p.id)).toEqual(['p-text', 'p-oldest']);
+      expect(result.total).toBe(2);
+      expect(result.next_cursor).toBeNull();
+    });
+
+    it('AUT-2800: reads every batch of a long history and continues after the cursor', async () => {
+      h.mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce([{ id: 'wo-1' }])
+        .mockResolvedValue([]);
+      const row = (n: number, orderId: string) =>
+        createMockProposal({
+          id: `p-${String(n).padStart(4, '0')}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1) + n * 1000),
+          payload_json: { order_id: orderId },
+        });
+      const full = Array.from({ length: 1000 }, (_, n) =>
+        row(2000 - n, n === 0 ? 'wo-1' : 'wo-other'),
+      );
+      const oldest = row(1, 'wo-1');
+      h.mockPrisma.agentProposal.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(full)
+        .mockResolvedValueOnce([oldest])
+        .mockResolvedValueOnce([oldest]);
+
+      const result = await h.reads.listProposals({
+        q: 'x',
+        limit: 1,
+        cursor: encodeProposalCursor(full[0]),
+      });
+
+      expect(
+        h.mockPrisma.agentProposal.findMany.mock.calls[3][0].where,
+      ).toEqual({ tenant_id: tenantId, id: { in: ['p-0001'] } });
+      expect(result.data.map((p) => p.id)).toEqual(['p-0001']);
+      expect(result.next_cursor).toBeNull();
     });
 
     it('matches a full customer name across first and last name', async () => {

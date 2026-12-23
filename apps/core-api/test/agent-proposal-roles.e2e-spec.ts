@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { CustomerType } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -189,6 +190,59 @@ describe('Agent proposals per role (e2e)', () => {
     expect(listed).toHaveLength(all.ids.length);
     expect(totals[0]).toBe(all.ids.length);
     expect(totals.slice(1).every((value) => value === null)).toBe(true);
+  });
+
+  it('AUT-2800: finds and counts the proposal on the oldest of more than 50 matching orders', async () => {
+    const siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: CustomerType.COMPANY,
+        company_name: 'Fleet Search GmbH',
+        first_name: '',
+        last_name: '',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        vin: randomUUID().replaceAll('-', '').slice(0, 17),
+        make: 'VW',
+        model: 'Caddy',
+        year: 2020,
+      },
+    });
+    const orderIds = Array.from({ length: 60 }, () => randomUUID());
+    await prisma.workshopOrder.createMany({
+      data: orderIds.map((id, n) => ({
+        id,
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `FLEET-${n}`,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        createdAt: new Date(Date.now() - (60 - n) * 60_000),
+      })),
+    });
+    const proposal = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        trace_id: randomUUID(),
+        action_type: 'workshop_order.add_line',
+        payload_json: { workshop_order_id: orderIds[0] },
+        tier: 'PROPOSE',
+        status: 'PENDING',
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/agent-proposals')
+      .query({ q: 'Fleet Search' })
+      .set('Authorization', bearer.ADMIN);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((p: { id: string }) => p.id)).toEqual([proposal.id]);
+    expect(res.body.total).toBe(1);
   });
 
   it('SALES gets 404 on a foreign proposal for approve and reject', async () => {

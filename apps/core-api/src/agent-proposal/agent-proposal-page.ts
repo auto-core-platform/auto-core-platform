@@ -5,16 +5,30 @@ import type { AgentProposal, Prisma } from '@prisma/client';
 export const PROPOSAL_PAGE_ORDER: Prisma.AgentProposalOrderByWithRelationInput[] =
   [{ createdAt: 'desc' }, { id: 'desc' }];
 
-type PagePosition = Pick<AgentProposal, 'id' | 'createdAt'>;
+export type ProposalPosition = Pick<AgentProposal, 'id' | 'createdAt'>;
 
-export function encodeProposalCursor(row: PagePosition): string {
+/** Negative when `left` comes before `right` in PROPOSAL_PAGE_ORDER. */
+export function compareProposalPositions(
+  left: ProposalPosition,
+  right: ProposalPosition,
+): number {
+  const byTime = right.createdAt.getTime() - left.createdAt.getTime();
+  if (byTime !== 0) return byTime;
+  if (left.id === right.id) return 0;
+  return left.id > right.id ? -1 : 1;
+}
+
+export function encodeProposalCursor(row: ProposalPosition): string {
   return Buffer.from(
     `${row.createdAt.toISOString()}|${row.id}`,
     'utf8',
   ).toString('base64url');
 }
 
-function decodeProposalCursor(raw: string): PagePosition {
+export function decodeProposalCursor(
+  raw: string | undefined,
+): ProposalPosition | null {
+  if (!raw) return null;
   const [iso = '', id = ''] = Buffer.from(raw, 'base64url')
     .toString('utf8')
     .split('|');
@@ -25,13 +39,13 @@ function decodeProposalCursor(raw: string): PagePosition {
   return { id, createdAt };
 }
 
-/** `where` narrowed to the rows after the cursor in PROPOSAL_PAGE_ORDER. */
-export function afterProposalCursor(
+/** `where` narrowed to the rows after the position in PROPOSAL_PAGE_ORDER. */
+export function afterProposalPosition(
   where: Prisma.AgentProposalWhereInput,
-  cursor: string | undefined,
+  position: ProposalPosition | null,
 ): Prisma.AgentProposalWhereInput {
-  if (!cursor) return where;
-  const { id, createdAt } = decodeProposalCursor(cursor);
+  if (!position) return where;
+  const { id, createdAt } = position;
   return {
     ...where,
     AND: [
@@ -49,7 +63,7 @@ export function afterProposalCursor(
 export function toProposalPage(
   rows: AgentProposal[],
   limit: number,
-  resumeAfter: PagePosition | null = null,
+  resumeAfter: ProposalPosition | null = null,
 ): { page: AgentProposal[]; next_cursor: string | null } {
   const page = rows.slice(0, limit);
   const last = rows.length > limit ? page[page.length - 1] : resumeAfter;

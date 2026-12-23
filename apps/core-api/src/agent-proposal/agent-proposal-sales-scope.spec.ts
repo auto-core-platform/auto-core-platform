@@ -137,8 +137,16 @@ describe('Agent proposals for SALES (AUT-2792)', () => {
     expect(result.next_cursor).toBeNull();
     expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledTimes(3);
     expect(h.mockPrisma.agentProposal.findMany.mock.calls[1][0]).toMatchObject({
-      cursor: { id: 'f-100' },
-      skip: 1,
+      where: {
+        AND: [
+          {
+            OR: [
+              { createdAt: { lt: first[99].createdAt } },
+              { createdAt: first[99].createdAt, id: { lt: 'f-100' } },
+            ],
+          },
+        ],
+      },
     });
   });
 
