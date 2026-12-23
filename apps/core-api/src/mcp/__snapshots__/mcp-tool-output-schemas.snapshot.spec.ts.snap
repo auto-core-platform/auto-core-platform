@@ -3266,7 +3266,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "customer_storage",
                   "staging_tote",
                   "vehicle_lot",
-                  "in_transit"
+                  "in_transit",
+                  "blocked"
                 ]
               }
             },
@@ -7149,7 +7150,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "customer_storage",
                 "staging_tote",
                 "vehicle_lot",
-                "in_transit"
+                "in_transit",
+                "blocked"
               ]
             },
             "parent": {
@@ -7177,7 +7179,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "customer_storage",
                         "staging_tote",
                         "vehicle_lot",
-                        "in_transit"
+                        "in_transit",
+                        "blocked"
                       ]
                     }
                   },
@@ -7302,8 +7305,91 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string",
               "enum": [
                 "FITMENT",
-                "OPERATION"
+                "OPERATION",
+                "AMBIGUOUS"
               ]
+            },
+            "time_ambiguity": {
+              "type": "string",
+              "enum": [
+                "SEVERAL_TIMES",
+                "ENGINE_CODE_MISSING"
+              ]
+            },
+            "time_candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fitment_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "standard_aw": {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  "make": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "year_from": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "year_to": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engine_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fitment_id",
+                  "standard_aw",
+                  "make",
+                  "model",
+                  "year_from",
+                  "year_to",
+                  "engine_code"
+                ],
+                "additionalProperties": false
+              }
             },
             "rate_source": {
               "type": "string",
@@ -9497,7 +9583,103 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": "string"
             },
             "standardAw": {
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "timeSource": {
+              "type": "string",
+              "enum": [
+                "FITMENT",
+                "OPERATION",
+                "AMBIGUOUS"
+              ]
+            },
+            "ambiguityReason": {
+              "type": "string",
+              "enum": [
+                "SEVERAL_TIMES",
+                "ENGINE_CODE_MISSING"
+              ]
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fitmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "standardAw": {
+                    "type": "number"
+                  },
+                  "standardHours": {
+                    "type": "number"
+                  },
+                  "make": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "yearFrom": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "yearTo": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engineCode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fitmentId",
+                  "standardAw",
+                  "standardHours",
+                  "make",
+                  "model",
+                  "yearFrom",
+                  "yearTo",
+                  "engineCode"
+                ],
+                "additionalProperties": false
+              }
             },
             "hourlyRate": {
               "type": "number"
@@ -9514,6 +9696,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "code",
             "description",
             "standardAw",
+            "timeSource",
             "hourlyRate",
             "categoryName"
           ],
@@ -13781,7 +13964,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "customer_storage",
                   "staging_tote",
                   "vehicle_lot",
-                  "in_transit"
+                  "in_transit",
+                  "blocked"
                 ]
               }
             },
@@ -17664,7 +17848,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "customer_storage",
                 "staging_tote",
                 "vehicle_lot",
-                "in_transit"
+                "in_transit",
+                "blocked"
               ]
             },
             "parent": {
@@ -17692,7 +17877,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "customer_storage",
                         "staging_tote",
                         "vehicle_lot",
-                        "in_transit"
+                        "in_transit",
+                        "blocked"
                       ]
                     }
                   },
@@ -17817,8 +18003,91 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string",
               "enum": [
                 "FITMENT",
-                "OPERATION"
+                "OPERATION",
+                "AMBIGUOUS"
               ]
+            },
+            "time_ambiguity": {
+              "type": "string",
+              "enum": [
+                "SEVERAL_TIMES",
+                "ENGINE_CODE_MISSING"
+              ]
+            },
+            "time_candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fitment_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "standard_aw": {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  "make": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "year_from": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "year_to": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engine_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fitment_id",
+                  "standard_aw",
+                  "make",
+                  "model",
+                  "year_from",
+                  "year_to",
+                  "engine_code"
+                ],
+                "additionalProperties": false
+              }
             },
             "rate_source": {
               "type": "string",
@@ -21169,7 +21438,103 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": "string"
             },
             "standardAw": {
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "timeSource": {
+              "type": "string",
+              "enum": [
+                "FITMENT",
+                "OPERATION",
+                "AMBIGUOUS"
+              ]
+            },
+            "ambiguityReason": {
+              "type": "string",
+              "enum": [
+                "SEVERAL_TIMES",
+                "ENGINE_CODE_MISSING"
+              ]
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fitmentId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "standardAw": {
+                    "type": "number"
+                  },
+                  "standardHours": {
+                    "type": "number"
+                  },
+                  "make": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "yearFrom": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "yearTo": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engineCode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fitmentId",
+                  "standardAw",
+                  "standardHours",
+                  "make",
+                  "model",
+                  "yearFrom",
+                  "yearTo",
+                  "engineCode"
+                ],
+                "additionalProperties": false
+              }
             },
             "hourlyRate": {
               "type": "number"
@@ -21186,6 +21551,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "code",
             "description",
             "standardAw",
+            "timeSource",
             "hourlyRate",
             "categoryName"
           ],

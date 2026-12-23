@@ -201,12 +201,15 @@ async function mockPaidBill(page: Page) {
   )
 }
 
-/** Opens the debit's detail; below lg the sheet may already be open after a tab switch. */
+/**
+ * Opens the debit's detail. Below lg the page may open the sheet by itself once the tab's list has loaded, and the
+ * open sheet hides the list from the accessibility tree: then the row can no longer be clicked and need not be.
+ */
 async function openSupplierDetail(page: Page) {
-  const sheet = page.getByTestId('bank-detail-sheet')
-  if ((await sheet.count()) === 0) {
-    await page.getByRole('option', { name: /Teile Lieferant GmbH/ }).click()
-  }
+  const row = page.getByRole('option', { name: /Teile Lieferant GmbH/ })
+  await expect(async () => {
+    if ((await page.getByTestId('bank-detail-sheet').count()) === 0) await row.click({ timeout: 1000 })
+  }).toPass()
 }
 
 /** Below lg the detail is a sheet that covers the tabs; the page closes it itself once the row leaves the list. */

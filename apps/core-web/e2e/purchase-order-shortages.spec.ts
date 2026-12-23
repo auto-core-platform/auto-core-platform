@@ -13,6 +13,8 @@ const DESKTOP = { width: 1280, height: 900 }
 const PHONE = { width: 375, height: 812 }
 const text = DE_FINANCE.shortages
 const PALETTE_PLACEHOLDER = 'Teile, Kunden, Fahrzeuge, Aufträge…'
+/** One card per vehicle make; the default view bundles by vendor (AUT-2781). */
+const MAKE_VIEW = '/purchase-orders/shortages?view=make'
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -44,6 +46,7 @@ const shortage = {
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  suggestedVendorIds: [] as string[],
 }
 const jobReservation = {
   status: 'ORDERED',
@@ -76,6 +79,8 @@ const orderedPo = createMockPurchaseOrder({
 /** Shell calls the flow does not care about, answered empty so no unmocked request reaches the dev proxy. */
 async function mockShell(page: Page) {
   await ensureDefaultScopeContextHandshake(page)
+  // The queue asks for open drafts to offer them; tests with drafts or an order list override this.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) => route.fulfill(json(createMockListResponse([]))))
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -111,7 +116,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
 
     await page.goto('/purchase-orders')
-    await page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
+    await page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
     await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible()
     const row = page.getByTestId('shortage-row')
     await expect(row).toContainText('WO-2026-0003')
@@ -119,8 +124,8 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(row).toContainText('Termin 09.12.')
     await testInfo.attach('shortages-list-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
-    await pickVendor(page)
+    // The list opens by vendor: the only fitting vendor is already proposed.
+    await expect(page.getByRole('heading', { name: 'Teile Nord' })).toBeVisible()
     await page.getByRole('button', { name: text.order }).click()
 
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
@@ -134,7 +139,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('receive-target-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     expect(posts.map((post) => post.body)).toEqual([
-      { vehicleMakeBrandId: 7, vendorId: 'vendor-vw', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1, unitCost: 42.5 }] },
+      { vendorId: 'vendor-vw', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1, unitCost: 42.5 }] },
     ])
     expect(errors).toEqual([])
   })
@@ -243,7 +248,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
   }
 
-  test('AUT-2780: a make without a linked brand is orderable and posts no brand id', async ({ page }, testInfo) => {
+  test('AUT-2780: a make without a linked brand is orderable', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const posts: unknown[] = []
     await mockQueue(page, [{ ...shortage, vehicleMake: 'Renault', vehicleMakeBrandId: null }])
@@ -256,7 +261,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await page.setViewportSize(DESKTOP)
 
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     const group = page.getByTestId('shortage-group')
     await expect(group).toContainText('Renault')
     await expect(group).not.toContainText('unbekannt')
@@ -292,7 +297,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
     await page.setViewportSize(DESKTOP)
 
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     const row = page.getByTestId('shortage-row')
     await expect(row.getByRole('button', { name: text.assign })).toBeVisible()
     await expect(row.getByText('Kein Katalogartikel')).toHaveCount(0)
@@ -311,7 +316,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     const errors = trackErrors(page)
     await mockQueue(page, [shortage])
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.vendor)
     await testInfo.attach('shortages-disabled-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -361,7 +366,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(PHONE)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await expectNoPageScroll(page)
     for (const target of [page.getByRole('checkbox'), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
@@ -374,7 +379,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     test(`WHEN no vendor is chosen THEN Bestellen is disabled and "Lieferant wählen" stands under it (de-${width})`, async ({ page }, testInfo) => {
       await mockQueue(page, [shortage])
       await page.setViewportSize(size)
-      await page.goto('/purchase-orders/shortages')
+      await page.goto(MAKE_VIEW)
       const order = page.getByRole('button', { name: text.order })
       await expect(order).toBeDisabled()
       await expect(order).not.toHaveAttribute('title')
@@ -395,7 +400,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('no disabled Bestellen button is ever without a visible reason line', async ({ page }) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toBeVisible()
     await pickVendor(page)
@@ -407,7 +412,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('WHEN Stückpreis „1.234,50“ THEN Bestellen aktiv, kein Grund (AUT-2764)', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await pickVendor(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('1.234,50')
     await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
@@ -443,7 +448,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
         await route.fulfill(json({ id: 'res-1' }, 201))
       })
       await page.setViewportSize(size)
-      await page.goto('/purchase-orders/shortages')
+      await page.goto(MAKE_VIEW)
 
       const stocked = page.getByTestId('shortage-row').filter({ hasText: 'SP-1029-VOL' })
       const ordered = page.getByTestId('shortage-row').filter({ hasText: 'AF-1030-AUD' })
@@ -472,7 +477,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       route.fulfill(json({ statusCode: 422, message: 'No stock' }, 422)),
     )
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await page.getByRole('button', { name: text.reserve }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
     await expect(page.getByTestId('shortage-row')).toHaveCount(1)
@@ -482,7 +487,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('Cmd+K offers Reservieren for a covered line (AUT-2763)', async ({ page }, testInfo) => {
     await mockQueue(page, [stockedLine])
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('reservieren')
@@ -522,7 +527,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-bosch/unbilled-receipts'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
 
     await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
     await expect(page.getByRole('option', { name: 'Skoda Parts Direct' })).toHaveCount(0)
@@ -535,7 +540,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByText('BP-1020-BOS').first()).toBeVisible()
     await testInfo.attach('shortages-skoda-bosch-order-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(posts).toEqual([
-      { vehicleMakeBrandId: 11, vendorId: 'vendor-bosch', items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1, unitCost: 42.5 }] },
+      { vendorId: 'vendor-bosch', items: [{ workshopTaskLineItemId: 'line-bosch', quantity: 1, unitCost: 42.5 }] },
     ])
     expect(errors).toEqual([])
   })
@@ -544,7 +549,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     test(`WHEN no vendor carries all parts THEN the page names the part and splitting the selection offers a vendor (de-${width}, AUT-2757)`, async ({ page }, testInfo) => {
       await mockSkoda(page, [skodaBosch, skodaVw])
       await page.setViewportSize(size)
-      await page.goto('/purchase-orders/shortages')
+      await page.goto(MAKE_VIEW)
       const hint = page.getByTestId('no-vendor-hint')
       await expect(hint).toContainText('SP-1029-VOL (Volkswagen)')
       await expect(hint).not.toContainText('BP-1020-BOS')
@@ -562,7 +567,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('shows the empty state', async ({ page }, testInfo) => {
     await mockQueue(page, [])
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByText(text.empty)).toBeVisible()
     await testInfo.attach('shortages-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -574,7 +579,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByText(text.loadFailed)).toBeVisible()
     await testInfo.attach('shortages-load-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -585,11 +590,11 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       route.fulfill(json({ statusCode: 422, message: 'nope' }, 422)),
     )
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await pickVendor(page)
     await page.getByRole('button', { name: text.order }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
-    await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+    await expect(page).toHaveURL(/\/purchase-orders\/shortages\?view=make$/)
     await testInfo.attach('shortages-order-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -607,7 +612,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await pickVendor(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999')
     await page.getByRole('button', { name: text.order }).click()
@@ -637,7 +642,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await mockQueue(page, [shortage])
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
     await page.setViewportSize(DESKTOP)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByText('Kein Zugriff')).toBeVisible()
     await expect(page.getByTestId('shortage-row')).toHaveCount(0)
     await testInfo.attach('shortages-no-access-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -651,7 +656,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders')
     await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
-    await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
   })
 
   test('is reachable from Cmd+K', async ({ page }, testInfo) => {
@@ -736,7 +741,7 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
     test('one click opens the prefilled request, and the line then lists the open transfer', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const { posted, neededBy } = await mockTransferQueue(page)
-      await page.goto('/purchase-orders/shortages')
+      await page.goto(MAKE_VIEW)
 
       await expect(page.getByTestId('shortage-other-site')).toContainText('Wien: 5 frei')
       if (label === '375') {
@@ -757,7 +762,7 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
       await testInfo.attach(`shortage-transfer-prefilled-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await submitButton(page).click()
-      await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+      await expect(page).toHaveURL(/\/purchase-orders\/shortages\?view=make$/)
       const transfer = page.getByTestId('shortage-transfer')
       await expect(transfer).toContainText('2 angefragt aus Wien · TR-2026-0031')
       await expect(transfer.getByRole('link', { name: 'TR-2026-0031' })).toHaveAttribute('href', '/stock-transfers/transfer-31')
@@ -778,7 +783,7 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
     test('a second request for the same part shows the open transfer first', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await mockTransferQueue(page, { open: [openTransfer('SHIPPED')] })
-      await page.goto('/purchase-orders/shortages')
+      await page.goto(MAKE_VIEW)
       await expect(page.getByTestId('shortage-transfer')).toContainText('2 unterwegs aus Wien · TR-2026-0031')
       await testInfo.attach(`shortage-transfer-shipped-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -799,7 +804,7 @@ test.describe('AUT-3545: refused and empty states', () => {
 
   test('a refused request is reported and no transfer appears on the line', async ({ page }, testInfo) => {
     await mockTransferQueue(page, { createStatus: 422 })
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await transferButton(page).click()
     await submitButton(page).click()
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
@@ -810,7 +815,7 @@ test.describe('AUT-3545: refused and empty states', () => {
   test('a part no other site has shows no transfer offer', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockQueue(page, [shortage])
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await expect(page.getByTestId('shortage-other-site')).toHaveCount(0)
     await expect(page.getByTestId('shortage-transfer')).toHaveCount(0)
@@ -820,7 +825,7 @@ test.describe('AUT-3545: refused and empty states', () => {
 
   test('Cmd+K offers Umlagern and opens the prefilled request', async ({ page }, testInfo) => {
     await mockTransferQueue(page)
-    await page.goto('/purchase-orders/shortages')
+    await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('umlagern')
@@ -831,4 +836,227 @@ test.describe('AUT-3545: refused and empty states', () => {
     await option.click()
     await expect(page.getByRole('dialog').locator('#transfer-workshop-order')).toContainText('WO-2026-0003')
   })
+
+  /** AUT-2784: two windows work the same list; the second order names the existing one. */
+  for (const { width, size } of [{ width: 1280, size: DESKTOP }, { width: 375, size: PHONE }]) {
+    test(`WHEN a second window orders an already ordered part THEN part, job and order link are named and other lines stay selected (de-${width})`, async ({ page, context }, testInfo) => {
+      const taken = { ...shortage, workshopTaskLineItemId: 'line-taken', itemNo: 'SP-1029-VOL', description: 'Zündkerze', workshopOrderNumber: 'WO-2026-0061' }
+      const free = { ...shortage, workshopTaskLineItemId: 'line-free', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
+      let rows: unknown[] = [taken, free]
+      let orders = 0
+      const second = await context.newPage()
+      const refused = { status: 409, urlSuffix: '/api/parts-requisitions/order' }
+      const errors = [trackErrors(page), trackErrors(second, refused)]
+      for (const window of [page, second]) {
+        await mockShell(window)
+        await window.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+          route.fulfill(json({ data: rows, meta: { total: rows.length, page: 1, pageSize: 1, pageCount: 1 } })),
+        )
+        await window.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+          orders += 1
+          if (orders === 1) {
+            rows = [free]
+            await route.fulfill(json(orderedPo, 201))
+            return
+          }
+          const line = { itemNo: 'SP-1029-VOL', workshopOrderNumber: 'WO-2026-0061', orderNumber: 'PO-2026-0007' }
+          await route.fulfill(json({ statusCode: 409, code: 'SHORTAGE_ALREADY_ORDERED', ...line, params: line, alreadyOrdered: [{ ...line, purchaseOrderId: 'po-7' }] }, 409))
+        })
+        await window.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+        await window.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+        await window.setViewportSize(size)
+        await window.goto(MAKE_VIEW)
+        await expect(window.getByTestId('shortage-row')).toHaveCount(2)
+        await pickVendor(window)
+      }
+
+      await page.getByRole('checkbox', { name: /AF-1030-AUD/ }).click()
+      await page.getByRole('button', { name: text.order }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+
+      await second.bringToFront()
+      await second.getByRole('button', { name: text.order }).click()
+      const notice = second.getByTestId('already-ordered')
+      await expect(notice).toContainText('SP-1029-VOL für WO-2026-0061 ist schon bestellt')
+      await expect(notice).toContainText(text.ownOrderNotCreated)
+      await expect(notice).toBeInViewport()
+      const link = notice.getByRole('link', { name: 'PO-2026-0007' })
+      await expect(link).toHaveAttribute('href', '/purchase-orders/po-7')
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(second.getByTestId('shortage-row')).toHaveCount(1)
+      await expect(second.getByRole('checkbox', { name: /AF-1030-AUD/ })).toBeChecked()
+      await expect(second.getByRole('button', { name: text.order })).toBeEnabled()
+      await expectNoPageScroll(second)
+      await testInfo.attach(`shortages-already-ordered-second-window-de-${width}`, { body: await second.screenshot({ fullPage: true }), contentType: 'image/png' })
+      expect(errors.flat()).toEqual([])
+    })
+  }
+})
+
+/** AUT-2781: the default view bundles the lines of all vehicle makes into one order per vendor. */
+const bundleVendor = createMockVendor({ id: 'vendor-bundle', name: 'Großhandel Ost', supportedBrands: [{ id: 9, name: 'Audi' }] as never })
+const airFilter = (lineId: string, order: string, make: string, brandId: number, plate: string, day: string) => ({
+  ...shortage,
+  workshopOrderId: `id-${order}`,
+  workshopOrderNumber: order,
+  workshopTaskLineItemId: lineId,
+  itemNo: 'AF-1030-AUD',
+  description: 'Luftfilter',
+  vehicleMake: make,
+  vehicleMakeBrandId: brandId,
+  plate,
+  scheduledStartAt: `2026-12-${day}T08:00:00.000Z`,
+  catalogItemBrandId: 9,
+  catalogItemBrandName: 'Audi',
+})
+const threeMakes = [
+  airFilter('line-vw', 'WO-2026-0011', 'VW', 7, 'W-1001A', '09'),
+  airFilter('line-audi', 'WO-2026-0012', 'Audi', 9, 'W-1002B', '10'),
+  airFilter('line-skoda', 'WO-2026-0013', 'Skoda', 11, 'W-1003C', '11'),
+]
+const bundledPo = createMockPurchaseOrder({
+  id: 'po-bundle',
+  order_number: 'PO-2026-0050',
+  status: 'DRAFT',
+  vendor_id: bundleVendor.id,
+  vendor: bundleVendor,
+  items: threeMakes.map((line, index) => ({
+    id: `item-${index}`,
+    catalog_item_id: 'cat-1',
+    quantity: 1,
+    quantity_received: 0,
+    unit_cost: '42.50',
+    catalog_item: { sku: line.itemNo, name: line.description },
+    job_reservation: {
+      ...jobReservation,
+      workshopOrderId: line.workshopOrderId,
+      workshopOrderNumber: line.workshopOrderNumber,
+      plate: line.plate,
+      scheduledStartAt: line.scheduledStartAt,
+    },
+  })) as never,
+})
+
+/** The open draft before the append: one line of an earlier job. */
+const draftPo = {
+  ...bundledPo,
+  items: [{
+    ...bundledPo.items[0]!,
+    id: 'item-existing',
+    job_reservation: { ...jobReservation, workshopOrderId: 'id-WO-2026-0009', workshopOrderNumber: 'WO-2026-0009', plate: 'W-0909Z', scheduledStartAt: '2026-12-08T08:00:00.000Z' },
+  }],
+}
+const extendedPo = { ...bundledPo, items: [...draftPo.items, ...bundledPo.items] }
+
+async function mockBundle(page: Page, options: { drafts?: boolean; orderStatus?: number } = {}) {
+  const posts: unknown[] = []
+  // With a draft, the order page shows its one line until the append was posted.
+  const orderAfterPost = options.drafts ? extendedPo : bundledPo
+  await mockShell(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+    route.fulfill(json({ data: threeMakes, meta: { total: 3, page: 1, pageSize: 3, pageCount: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([bundleVendor]))))
+  if (options.drafts) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) => route.fulfill(json(createMockListResponse([draftPo]))))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+    posts.push(route.request().postDataJSON())
+    await route.fulfill(options.orderStatus ? json({ statusCode: options.orderStatus, message: 'no longer a draft' }, options.orderStatus) : json(orderAfterPost, 201))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-bundle'), (route) => route.fulfill(json(posts.length ? orderAfterPost : draftPo)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-bundle/unbilled-receipts'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-bundle/receipts'), (route) => route.fulfill(json([])))
+  return posts
+}
+
+const bundledItems = threeMakes.map((line) => ({ workshopTaskLineItemId: line.workshopTaskLineItemId, quantity: 1, unitCost: 42.5 }))
+
+for (const [width, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
+  test.describe(`AUT-2781: one order per vendor (${width})`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize(viewport)
+    })
+
+    test('parts of three makes become exactly one order, each line with job, plate and appointment', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posts = await mockBundle(page)
+      await page.goto('/purchase-orders/shortages')
+
+      await expect(page.getByTestId('shortage-group')).toHaveCount(1)
+      await expect(page.getByRole('heading', { name: 'Großhandel Ost' })).toBeVisible()
+      await expect(page.getByTestId('shortage-row')).toHaveCount(3)
+      await expectNoPageScroll(page)
+      if (width === '375') {
+        for (const name of [text.byVendor, text.byMake]) {
+          expect((await page.getByRole('radio', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+      }
+      await testInfo.attach(`shortages-by-vendor-bundled-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: text.order }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/po-bundle$/)
+      // Phone renders line cards, desktop a table; only the visible one counts.
+      const jobs = page.getByTestId('job-reservation').filter({ visible: true })
+      await expect(jobs).toHaveCount(3)
+      await expect(jobs.nth(0)).toContainText('für WO-2026-0011 · W-1001A · Termin 09.12.')
+      await expect(jobs.nth(2)).toContainText('für WO-2026-0013 · W-1003C · Termin 11.12.')
+      expect(posts).toEqual([{ vendorId: 'vendor-bundle', items: bundledItems }])
+      expect(errors).toEqual([])
+      await testInfo.attach(`purchase-order-bundled-jobs-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+
+    test('an open draft of the vendor is offered and extended', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posts = await mockBundle(page, { drafts: true })
+      await page.goto('/purchase-orders/shortages')
+
+      await page.getByRole('combobox', { name: text.draftLabel }).click()
+      await page.getByRole('option', { name: 'PO-2026-0050 ergänzen' }).click()
+      await expect(page.getByRole('button', { name: text.appendDraft })).toBeEnabled()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`shortages-draft-offered-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: text.appendDraft }).click()
+      await expect(page).toHaveURL(/\/purchase-orders\/po-bundle$/)
+      await expect(page.getByRole('heading', { name: 'PO-2026-0050' })).toBeVisible()
+      // The line already on the draft plus the three appended ones.
+      const jobs = page.getByTestId('job-reservation').filter({ visible: true })
+      await expect(jobs).toHaveCount(4)
+      await expect(jobs.nth(0)).toContainText('WO-2026-0009')
+      await expect(jobs.nth(3)).toContainText('WO-2026-0013')
+      await expect(page.getByText('Bestellung PO-2026-0050 ergänzt')).toBeVisible()
+      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
+      expect(posts).toEqual([{ vendorId: 'vendor-bundle', purchaseOrderId: 'po-bundle', items: bundledItems }])
+      expect(errors).toEqual([])
+      await testInfo.attach(`shortages-draft-extended-de-${width}`, { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' })
+    })
+  })
+}
+
+test('AUT-2781: a draft sent in the meantime is refused and the lines stay', async ({ page }, testInfo) => {
+  await mockBundle(page, { drafts: true, orderStatus: 409 })
+  await page.setViewportSize(DESKTOP)
+  await page.goto('/purchase-orders/shortages')
+  await page.getByRole('combobox', { name: text.draftLabel }).click()
+  await page.getByRole('option', { name: 'PO-2026-0050 ergänzen' }).click()
+  await page.getByRole('button', { name: text.appendDraft }).click()
+  await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+  await expect(page.getByTestId('shortage-row')).toHaveCount(3)
+  await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+  await testInfo.attach('shortages-draft-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2781: "Nach Marke" keeps one card per vehicle make', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  await mockBundle(page)
+  await page.setViewportSize(DESKTOP)
+  await page.goto('/purchase-orders/shortages')
+  await page.getByRole('radio', { name: text.byMake }).click()
+  await expect(page.getByTestId('shortage-group')).toHaveCount(3)
+  await expect(page).toHaveURL(/view=make$/)
+  await testInfo.attach('shortages-by-make-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  expect(errors).toEqual([])
 })

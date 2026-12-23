@@ -4,6 +4,7 @@ import {
   CustomerBlockLevel,
   CustomerType,
   InvoiceStatus,
+  LaborStandardTimeSource,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -68,6 +69,14 @@ export class WorkshopVehicleSummaryDto {
   plate?: string | null;
 }
 
+export class WorkshopInvoiceCreditNoteDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  credit_number?: string | null;
+}
+
 export class WorkshopInvoiceSummaryDto {
   @ApiProperty()
   id!: string;
@@ -75,11 +84,31 @@ export class WorkshopInvoiceSummaryDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
 
+  @ApiProperty({ type: String, required: false, example: 'RE-D-1042' })
+  draft_number?: string;
+
   @ApiProperty({ enum: InvoiceStatus, required: false })
   status?: InvoiceStatus;
 
   @ApiProperty({ enum: CostBearer, required: false })
   cost_bearer?: CostBearer;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.',
+  })
+  fully_credited_at?: Date | null;
+
+  @ApiProperty({
+    required: false,
+    type: () => [WorkshopInvoiceCreditNoteDto],
+    description: 'AUT-4049: finalized credit notes of this invoice.',
+  })
+  creditNotes?: WorkshopInvoiceCreditNoteDto[];
 }
 
 export class WorkshopTaskLineItemResponseDto {
@@ -172,6 +201,21 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   grossUnitPrice?: number | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'VAT rate of the line in percent (AUT-4368).',
+  })
+  taxRate?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  taxReason?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   catalogItemId?: string | null;
 
@@ -203,6 +247,14 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   standardAw?: number | null;
+
+  @ApiProperty({
+    enum: LaborStandardTimeSource,
+    required: false,
+    nullable: true,
+    description: 'Where the labor time came from (vehicle, general, chosen).',
+  })
+  standardTimeSource?: LaborStandardTimeSource | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   actualHours?: number | null;

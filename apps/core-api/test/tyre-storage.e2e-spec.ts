@@ -430,6 +430,38 @@ describe('Tyre storage (e2e)', () => {
     expect(checkOutRes.body.locationId).toBeNull();
   });
 
+  it('AUT-4164: rim type stays null until someone says, then follows edit and check-in', async () => {
+    const server = app.getHttpServer();
+    const auth = `Bearer ${authToken}`;
+    const created = await request(server)
+      .post('/api/tyre-sets')
+      .set('Authorization', auth)
+      .send({ customerId, vehicleId, label: 'Rim set', season: 'WINTER' })
+      .expect(201);
+    expect(created.body.rimType).toBeNull();
+    const path = `/api/tyre-sets/${created.body.id}`;
+
+    const checkedIn = await request(server)
+      .post(`${path}/check-in`)
+      .set('Authorization', auth)
+      .send({ locationId: storageLocationId, rimType: 'ALLOY' })
+      .expect(200);
+    expect(checkedIn.body.rimType).toBe('ALLOY');
+
+    const edited = await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'NONE' })
+      .expect(200);
+    expect(edited.body.rimType).toBe('NONE');
+
+    await request(server)
+      .patch(path)
+      .set('Authorization', auth)
+      .send({ rimType: 'CHROME' })
+      .expect(400);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -2770,9 +2802,7 @@ describe('Tyre storage (e2e)', () => {
         .expect(201);
       const saveLines = (expectedLineItemsVersion: number) =>
         request(app.getHttpServer())
-          .patch(
-            `/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`,
-          )
+          .patch(`/api/workshop/orders/${order.id}/tasks/${task.id}/line-items`)
           .set('Authorization', bearer())
           .send({
             expectedLineItemsVersion,
@@ -2818,6 +2848,199 @@ describe('Tyre storage (e2e)', () => {
         select: { status: true, storage_fee_period: true },
       });
       expect(stored).toEqual({ status: 'NEW', storage_fee_period: null });
+    });
+  });
+
+  describe('AUT-4160: POST /tyre-sets/swap books both steps or neither', () => {
+    const post = (body: Record<string, unknown>, key = randomUUID()) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets/swap')
+        .set('Authorization', `Bearer ${authToken}`)
+        .set('Idempotency-Key', key)
+        .send(body);
+
+    async function createOrder() {
+      return tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-SWAP-${randomUUID().slice(0, 8)}`,
+          odometer: 88000,
+          fuel_level: 50,
+        },
+      });
+    }
+
+    async function createSet(label: string, locationId?: string) {
+      const res = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId,
+          label,
+          season: 'WINTER',
+          ...(locationId ? { locationId, binLabel: 'A3' } : {}),
+        })
+        .expect(201);
+      return res.body.id as string;
+    }
+
+    it('AUT-4164: stores the rim type of the removed set, known or new', async () => {
+      const order = await createOrder();
+      const shared = {
+        workshopOrderId: order.id,
+        locationId: storageLocationId,
+      };
+      const known = await post({
+        ...shared,
+        outgoingId: await createSet('Rim out', storageLocationId),
+        incomingId: await createSet('Rim in'),
+        rimType: 'STEEL',
+      }).expect(200);
+      expect(known.body.rimType).toBe('STEEL');
+
+      const created = await post({
+        ...shared,
+        outgoingId: known.body.id,
+        newSet: { customerId, vehicleId, label: 'Rim new', season: 'SUMMER' },
+        rimType: 'ALLOY',
+      }).expect(200);
+      expect(created.body.rimType).toBe('ALLOY');
+    });
+
+    async function ledger(tyreSetId: string) {
+      const set = await tenantPrisma.tyreSet.findFirstOrThrow({
+        where: { id: tyreSetId, tenant_id: tenantId },
+        select: {
+          status: true,
+          location_id: true,
+          bin_label: true,
+          events: { orderBy: { occurred_at: 'asc' } },
+        },
+      });
+      return {
+        status: set.status,
+        locationId: set.location_id,
+        binLabel: set.bin_label,
+        events: set.events.map((event) => event.event_type),
+      };
+    }
+
+    const newSet = () => ({
+      customerId,
+      vehicleId,
+      label: `Removed ${randomUUID().slice(0, 8)}`,
+      season: 'SUMMER',
+      tyreCount: 4,
+    });
+
+    it('hands out the stored set and creates the removed one once, also on a repeat', async () => {
+      const outgoingId = await createSet('Swap out new', storageLocationId);
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        locationId: storageLocationId,
+        binLabel: 'a3',
+        odometer: 88000,
+        newSet: newSet(),
+      };
+      const key = randomUUID();
+      const first = await post(body, key).expect(200);
+      const repeat = await post(body, key).expect(200);
+      expect(repeat.body.id).toBe(first.body.id);
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'ON_VEHICLE',
+        events: ['CHECK_IN', 'CHECK_OUT'],
+      });
+      expect(await ledger(first.body.id as string)).toEqual({
+        status: 'IN_STORAGE',
+        locationId: storageLocationId,
+        binLabel: 'A3',
+        events: ['CHECK_IN'],
+      });
+      const changed = await post({ ...body, odometer: 88001 }, key).expect(409);
+      expect(changed.body.code).toBe('TYRE_SET_IDEMPOTENCY_CONFLICT');
+    });
+
+    it('checks a known removed set in, and a repeat books nothing again', async () => {
+      const outgoingId = await createSet('Swap out known', storageLocationId);
+      const incomingId = await createSet('Swap in known');
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        incomingId,
+        locationId: storageLocation2Id,
+        binLabel: 'B1',
+        odometer: 88000,
+      };
+      await post(body).expect(200);
+      await post(body).expect(200);
+      expect((await ledger(outgoingId)).events).toEqual([
+        'CHECK_IN',
+        'CHECK_OUT',
+      ]);
+      expect(await ledger(incomingId)).toEqual({
+        status: 'IN_STORAGE',
+        locationId: storageLocation2Id,
+        binLabel: 'B1',
+        events: ['CHECK_IN'],
+      });
+    });
+
+    it('keeps the stored set in storage when the second step fails', async () => {
+      const outgoingId = await createSet('Swap rollback', storageLocationId);
+      const storedId = await createSet('Already stored', storageLocation2Id);
+      const order = await createOrder();
+      await post({
+        workshopOrderId: order.id,
+        outgoingId,
+        incomingId: storedId,
+        locationId: storageLocationId,
+      }).expect(409);
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'IN_STORAGE',
+        locationId: storageLocationId,
+        events: ['CHECK_IN'],
+      });
+    });
+
+    it('refuses foreign tenants, other sites, invalid bodies and TECH without writing', async () => {
+      const outgoingId = await createSet('Swap scope', storageLocationId);
+      const order = await createOrder();
+      const body = {
+        workshopOrderId: order.id,
+        outgoingId,
+        locationId: storageLocationId,
+        newSet: newSet(),
+      };
+      await request(app.getHttpServer())
+        .post('/api/tyre-sets/swap')
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .send(body)
+        .expect(404);
+      await post({ ...body, locationId: otherSiteLocationId }).expect(422);
+      await post({ ...body, incomingId: randomUUID() }).expect(400);
+      await post({ ...body, newSet: undefined }).expect(400);
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'TECH' },
+      });
+      try {
+        await post(body).expect(403);
+      } finally {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'ADMIN' },
+        });
+      }
+      expect(await ledger(outgoingId)).toMatchObject({
+        status: 'IN_STORAGE',
+        events: ['CHECK_IN'],
+      });
     });
   });
 });

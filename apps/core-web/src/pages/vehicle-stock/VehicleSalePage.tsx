@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
+import { VehicleSaleLeaveGuard } from './VehicleSaleLeaveGuard'
 import { NumberField } from '@/components/vehicle-stock/NumberField'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -28,15 +30,18 @@ import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
 import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
+import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
+  VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
+import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -78,10 +83,12 @@ function useVehicleSaleRegistryActions({
   isDownloading,
   saveStatus,
   confirmSummary,
+  purchasePriceMissing,
   buyerBlocked,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
   canOpenStock: boolean
   invoiceId: string | undefined
@@ -97,7 +104,7 @@ function useVehicleSaleRegistryActions({
   onDownload: () => void
   onFinalize: () => void
 }) {
-  const navigate = useNavigate()
+  const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
@@ -113,9 +120,10 @@ function useVehicleSaleRegistryActions({
       canOpenStock,
       invoiceId,
       confirmSummary,
+      purchasePriceMissing,
       buyerBlocked,
     }),
-    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -160,10 +168,17 @@ export default function VehicleSalePage() {
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
+  const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const deposit = saleDeposit({
+    sale: existing,
+    vehicle,
+    buyerId: form.customer?.id,
+    price: form.priceNumber,
+    tradeInAllowance: currentTradeIn?.purchase_price,
+  })
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -174,9 +189,10 @@ export default function VehicleSalePage() {
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
+        deposit,
         openNotices,
       }),
-    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+    [t, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
   )
 
   useVehicleSaleRegistryActions({
@@ -191,6 +207,7 @@ export default function VehicleSalePage() {
     isDownloading: kaufvertrag.isDownloadingKaufvertrag,
     saveStatus: draft.saveStatus,
     confirmSummary,
+    purchasePriceMissing: existing?.purchase_price_missing,
     buyerBlocked: form.buyerBlock.blocked,
     onDownload,
     onFinalize,
@@ -213,6 +230,7 @@ export default function VehicleSalePage() {
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
+          purchasePriceMissing={existing?.purchase_price_missing}
           buyerBlocked={form.buyerBlock.blocked}
           onDownload={onDownload}
           onFinalize={onFinalize}
@@ -264,6 +282,7 @@ export default function VehicleSalePage() {
             />
           </label>
           <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} />
+          <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}
@@ -274,7 +293,8 @@ export default function VehicleSalePage() {
             onFirstRegistrationSaved={() => {
               draft.setShorteningSaveError(null)
               // The refused sale save is retried now that the server knows the date; a new refusal shows inline.
-              void draft.saveIfChanged().catch(() => undefined)
+              // Not with an invalid contract or handover date; the autosave sends it once that is corrected.
+              if (!hasInvalidDateText()) void draft.saveIfChanged().catch(() => undefined)
             }}
           />
           <CapabilityGate capability="nova">
@@ -285,6 +305,7 @@ export default function VehicleSalePage() {
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )
 }

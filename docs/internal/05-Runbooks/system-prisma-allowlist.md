@@ -43,7 +43,7 @@ Any new Prisma model is forbidden until it is added to `SYSTEM_PRISMA_MODEL_DELE
 | `TenantMemberService` | `user`, `tenantMember`, `auditLog.create` (inside the membership transaction only) |
 | `PlatformAdminService` | `tenant`, `financeSettings`, `inspectionTemplate`, `inspectionTemplateItem`, `vehicleEquipmentOption` (create-tenant transaction) |
 | `MechanicSchedulerService` | `laborEntry` |
-| `HrAttendanceSchedulerService` | `attendanceEvent` |
+| `HrAttendanceSchedulerService` | `attendanceEvent`, `laborEntry`, `$executeRaw` (transaction client only, `lockEmployeeAttendance`, AUT-3003) |
 | `AgentPolicyService` | `agentPolicyRule` (read platform defaults only) |
 | `ApiKeyLookupService` | `tenantApiKey` (`findUnique` by id, pre-tenant key verification only; ADR-0026) |
 | `PublicEstimateApprovalLookup` | `workshopEstimateApprovalToken` (`findFirst` by token hash, pre-tenant link lookup only; ADR-0025 §7) |

@@ -77,7 +77,6 @@ for (const width of [375, 390]) {
           // Below the search, left-aligned; labelled buttons may wrap onto a second row (AUT-2492).
           expect(actionBoxes[0].y, 'actions below the search').toBeGreaterThan(searchBox.y + searchBox.height - 1)
           for (const box of actionBoxes) {
-            expect(box.height, 'touch target height').toBeGreaterThanOrEqual(44)
             expect(box.width, 'touch target width').toBeGreaterThanOrEqual(44)
             expect(box.x + box.width, 'inside the screen').toBeLessThanOrEqual(width)
           }

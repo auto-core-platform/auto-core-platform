@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -6,6 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import * as requisitionApi from '@/api/parts-requisitions'
 import * as vendorApi from '@/api/vendors'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import type { PartsShortage } from '@/api/types'
 import PartsShortageQueue from './PartsShortageQueue'
 import type { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
@@ -51,6 +52,11 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
   ),
 }))
 vi.mock('@/api/vendors')
+const draftOrders = vi.hoisted(() => ({ value: [] as { id: string; order_number: string; vendor_id: string }[] }))
+vi.mock('@/api/purchase-orders', async () => ({
+  ...(await vi.importActual<typeof import('@/api/purchase-orders')>('@/api/purchase-orders')),
+  usePurchaseOrders: () => ({ data: { data: draftOrders.value } }),
+}))
 vi.mock('react-router-dom', async () => ({
   ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => navigateMock,
@@ -87,6 +93,7 @@ const brakePads: PartsShortage = {
   catalogItemUnit: 'pcs',
   otherSiteStock: [],
   openTransfers: [],
+  suggestedVendorIds: [],
 }
 const freeText: PartsShortage = {
   ...brakePads,
@@ -101,11 +108,12 @@ describe('PartsShortageQueue', () => {
   let reserveMutate: ReturnType<typeof vi.fn>
 
   const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
-    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, isLoadingError: Boolean(value.error) && !value.data, ...value })
 
-  const renderPage = () =>
+  /** The per-make view (AUT-1575); the vendor view has its own block below. */
+  const renderPage = (entry = '/?view=make') =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <PartsShortageQueue />
       </MemoryRouter>,
     )
@@ -113,6 +121,7 @@ describe('PartsShortageQueue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     currentRole.value = 'ADMIN'
+    draftOrders.value = []
     mutate = vi.fn()
     asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
     reserveMutate = vi.fn()
@@ -147,7 +156,7 @@ describe('PartsShortageQueue', () => {
     const setVendors = (...vendors: unknown[]) =>
       asMock(vendorApi.useVendors).mockReturnValue({ isSuccess: true, data: { data: vendors } })
 
-    it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders for the make sheet', async () => {
+    it('offers the Bosch vendor, not the vehicle-make vendor, for a Bosch part on a Skoda, and orders from it', async () => {
       setVendors(skodaVendor, boschVendor)
       setShortages({ data: [skodaBosch] })
       renderPage()
@@ -156,7 +165,7 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Bosch Dienst' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(mutate).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleMakeBrandId: 11, vendorId: 'v-bosch' }),
+        expect.objectContaining({ vendorId: 'v-bosch' }),
         expect.any(Object),
       )
     })
@@ -290,7 +299,7 @@ describe('PartsShortageQueue', () => {
       expect(screen.getByRole('option', { name: 'Audi only' })).toBeInTheDocument()
     })
 
-    it('orders without a brand id, keeping the link to the workshop order', async () => {
+    it('orders the line, keeping the link to the workshop order', async () => {
       setShortages({ data: [renault] })
       renderPage()
       expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toBeInTheDocument()
@@ -298,7 +307,7 @@ describe('PartsShortageQueue', () => {
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(mutate).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleMakeBrandId: null, vendorId: 'v-1' }),
+        expect.objectContaining({ vendorId: 'v-1' }),
         expect.anything(),
       )
     })
@@ -338,9 +347,35 @@ describe('PartsShortageQueue', () => {
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: text.order }))
     expect(mutate).toHaveBeenLastCalledWith(
-      { vehicleMakeBrandId: 7, vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
+      { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
       expect.any(Object),
     )
+  })
+
+  it('keeps the rows, the vendor and the edited cost when a re-read fails (AUT-2783)', async () => {
+    setShortages({ data: [brakePads] })
+    const view = renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
+
+    setShortages({ data: [brakePads], error: new Error('502') })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument()
+    expect(screen.getByTestId('shortage-row')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveTextContent('Teile Nord')
+    expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('45')
+  })
+
+  it('shows the load error when nothing is loaded', () => {
+    setShortages({ error: new Error('502') })
+    renderPage()
+    expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
   })
 
   describe('free stock and open orders (AUT-2763)', () => {
@@ -548,6 +583,111 @@ describe('PartsShortageQueue', () => {
       renderPage()
       expect(screen.getByTestId('shortage-other-site')).toHaveTextContent('Wien: 5 frei')
       expect(screen.queryByRole('button', { name: /umlagern/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('by vendor (AUT-2781)', () => {
+    const audiLine: PartsShortage = {
+      ...brakePads,
+      workshopTaskLineItemId: 'line-audi',
+      workshopOrderId: 'wo-4',
+      workshopOrderNumber: 'WO-2026-0004',
+      vehicleMake: 'Audi',
+      vehicleMakeBrandId: 9,
+      plate: 'W-9000A',
+    }
+
+    it('is the default and orders the lines of two makes in one request', () => {
+      setShortages({ data: [brakePads, audiLine] })
+      renderPage('/')
+      expect(screen.getByRole('radio', { name: text.byVendor })).toBeChecked()
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+      expect(screen.getByRole('heading', { name: 'Teile Nord' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(mutate).toHaveBeenCalledTimes(1)
+      expect(mutate).toHaveBeenCalledWith(
+        { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 42.5 }, { shortage: audiLine, unitCost: 42.5 }] },
+        expect.any(Object),
+      )
+    })
+
+    it('switches to one card per make and back', () => {
+      setShortages({ data: [brakePads, audiLine] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('radio', { name: text.byMake }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(2)
+      fireEvent.click(screen.getByRole('radio', { name: text.byVendor }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+    })
+
+    it('offers the open draft of the vendor and appends to it', async () => {
+      draftOrders.value = [
+        { id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' },
+        { id: 'po-8', order_number: 'PO-2026-0008', vendor_id: 'v-2' },
+      ]
+      mutate.mockImplementationOnce((_vars, options) => options.onSuccess({ id: 'po-7', order_number: 'PO-2026-0007' }))
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      expect(screen.queryByRole('option', { name: /PO-2026-0008/ })).not.toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+      fireEvent.click(screen.getByRole('button', { name: text.appendDraft }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
+      expect(toast.success).toHaveBeenCalledWith('Bestellung PO-2026-0007 ergänzt')
+      expect(navigateMock).toHaveBeenCalledWith('/purchase-orders/po-7')
+    })
+
+    it('offers the order of a ready card in Cmd+K and appends to the chosen draft (ADR-0036)', async () => {
+      draftOrders.value = [{ id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' }]
+      setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, freeText] })
+      renderPage('/')
+      const orderChildren = () => getSelectionPaletteSection()?.items.find((entry) => entry.id === 'partsShortage.order')?.children ?? []
+      // The card without a vendor is not ready, so only one order is offered.
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.order}: Teile Nord`])
+
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.appendDraft}: Teile Nord`])
+      act(() => orderChildren()[0]!.onSelect?.())
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
+    })
+
+    it('offers no draft choice without an open draft of that vendor', () => {
+      draftOrders.value = [{ id: 'po-8', order_number: 'PO-2026-0008', vendor_id: 'v-2' }]
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      expect(screen.queryByRole('combobox', { name: text.draftLabel })).not.toBeInTheDocument()
+    })
+
+    it('moves the selected lines to the chosen vendor, so both cards can become one', async () => {
+      asMock(vendorApi.useVendors).mockReturnValue({
+        isSuccess: true,
+        data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-3', name: 'Teile Süd', supportedBrands: [{ id: 7, name: 'VW' }] }] },
+      })
+      setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, { ...audiLine, suggestedVendorIds: ['v-3'] }] })
+      renderPage('/')
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(2)
+      fireEvent.click(screen.getAllByRole('combobox', { name: deFinance.columns.vendor })[1]!)
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
+      expect(screen.getAllByTestId('shortage-row')).toHaveLength(2)
+    })
+
+    it('lists lines without a proposal in their own card with a reason', () => {
+      setShortages({ data: [freeText] })
+      renderPage('/')
+      expect(screen.getByRole('heading', { name: text.noVendorGroup })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
+    })
+
+    it('keeps the card and names the error when appending is refused', () => {
+      mutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
+      setShortages({ data: [brakePads] })
+      renderPage('/')
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
+      expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
     })
   })
 })

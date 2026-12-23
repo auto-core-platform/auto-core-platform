@@ -23,6 +23,7 @@ export const ORDER_REFUSALS = {
   DELIVER_ALL_SHORT: ['A20708', 'A line cannot be issued completely.'],
   ADD_SALES_ARTICLE: ['A20709', 'Parts cannot be added to a sales order.'],
   SALES_SHORT: ['A20710', 'Not enough free stock to pick this quantity.'],
+  SALES_CANCELLED: ['A20712', 'The sales order is cancelled.'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export function orderRefusal(

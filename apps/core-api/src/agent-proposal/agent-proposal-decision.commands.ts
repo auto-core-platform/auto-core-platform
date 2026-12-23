@@ -26,12 +26,13 @@ import {
   assertOrderSiteMatchesActiveSite,
   assertSiteMatchesSimulation,
 } from './agent-proposal-decision-site.js';
+import { completeProposalManually } from './agent-proposal-manual-completion.js';
 import type {
   AgentProposalResponseDto,
   RejectAgentProposalDto,
 } from './dto/agent-proposal.dto.js';
 
-/** Human decisions on pending proposals: reject, and approve (which executes the stored payload). */
+/** Human decisions on pending proposals: reject, approve (which executes the stored payload) and manual completion. */
 @Injectable()
 export class AgentProposalDecisionService {
   readonly prisma: PrismaService;
@@ -97,6 +98,27 @@ export class AgentProposalDecisionService {
       tenantId,
       now,
     );
+  }
+
+  async completeProposalManually(
+    id: string,
+  ): Promise<AgentProposalResponseDto> {
+    const { role, tenantId, currentUser, proposal } =
+      await loadSupervisorDecisionContext(
+        this.prisma,
+        this.tenantContext,
+        id,
+        this.reads.siteScope,
+      );
+    assertRoleMayApprove(role, proposal.action_type);
+    const completed = await completeProposalManually({
+      prisma: this.prisma,
+      agentActionLog: this.agentActionLog,
+      proposal,
+      tenantId,
+      userId: currentUser.id,
+    });
+    return this.reads.toResponseWithDecider(tenantId, completed);
   }
 
   async approveProposal(id: string): Promise<AgentProposalResponseDto> {

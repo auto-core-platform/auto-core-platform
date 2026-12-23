@@ -185,7 +185,18 @@ describe('VehicleSaleService characterization', () => {
     prisma.vehicle.findFirst.mockResolvedValue(sale.vehicle);
     prisma.customer.findFirst.mockResolvedValue(sale.customer);
     prisma.workshopOrder.count.mockResolvedValue(0);
-    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        entry_type: 'PURCHASE',
+        amount: new Prisma.Decimal('8000'),
+        posting_date: new Date(),
+        reversal_of_id: null,
+        vehicle_sale_id: null,
+      },
+    ]);
+    prisma.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: 'AT' },
+    });
     prisma.vehicleSale.updateMany.mockResolvedValue({ count: 1 });
     // setOwnerInTx: a vehicle without an OWNER party yet.
     prisma.vehicleParty.findMany.mockResolvedValue([]);
@@ -890,6 +901,38 @@ describe('VehicleSaleService characterization', () => {
           vehicleSaleId: saleId,
         }),
         prisma,
+      );
+    });
+
+    it('keeps the reservation deposit on the sale and guards it at the stock write (AUT-3575)', async () => {
+      const deposit = new Prisma.Decimal(1000);
+      const sale = saleFixture();
+      const reserved = {
+        ...sale,
+        vehicle: {
+          ...sale.vehicle,
+          reserved_for_customer_id: customerId,
+          reservation_deposit: deposit,
+        },
+      };
+      primeFinalize(reserved as unknown as ReturnType<typeof saleFixture>);
+
+      await finalizer.finalize(saleId);
+
+      expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            reservation_deposit_snapshot: deposit,
+          }),
+        }),
+      );
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            reserved_for_customer_id: customerId,
+            reservation_deposit: deposit,
+          }),
+        }),
       );
     });
 

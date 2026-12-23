@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { OFF_SHELF_LOCATION_TYPES } from '../../inventory/non-sellable-location-types.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
@@ -399,7 +400,7 @@ export class PublicApiReadService {
     const stockWhere: Prisma.InventoryStockWhereInput = {
       tenant_id: tenantId,
       site_id: { in: siteIds },
-      location: { deletedAt: null },
+      location: { deletedAt: null, type: { notIn: OFF_SHELF_LOCATION_TYPES } },
       ...(q
         ? {
             catalog_item: {

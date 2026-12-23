@@ -18,31 +18,31 @@ describe('hr-leave.helpers', () => {
     const hired = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
     it('grants nothing before the hire year', () => {
-      expect(entitledAllowanceMinutes(12000, hired('2027-01-04'), 2026)).toBe(
+      expect(entitledAllowanceMinutes(12000, hired('2027-01-04'), 2026, 'AT')).toBe(
         0,
       );
     });
 
     it('grants the full allowance for hire on 1 January', () => {
-      expect(entitledAllowanceMinutes(12000, hired('2027-01-01'), 2027)).toBe(
+      expect(entitledAllowanceMinutes(12000, hired('2027-01-01'), 2027, 'AT')).toBe(
         12000,
       );
     });
 
-    it('prorates by full months from the hire month in the hire year', () => {
-      expect(entitledAllowanceMinutes(12000, hired('2026-09-01'), 2026)).toBe(
+    it('prorates by started months for a hire after 1 July (AT)', () => {
+      expect(entitledAllowanceMinutes(12000, hired('2026-09-01'), 2026, 'AT')).toBe(
         4000,
       );
-      expect(entitledAllowanceMinutes(12000, hired('2026-09-30'), 2026)).toBe(
+      expect(entitledAllowanceMinutes(12000, hired('2026-09-30'), 2026, 'AT')).toBe(
         4000,
       );
     });
 
     it('grants the full allowance after the hire year or without hire date', () => {
-      expect(entitledAllowanceMinutes(12000, hired('2024-05-10'), 2026)).toBe(
+      expect(entitledAllowanceMinutes(12000, hired('2024-05-10'), 2026, 'AT')).toBe(
         12000,
       );
-      expect(entitledAllowanceMinutes(12000, null, 2026)).toBe(12000);
+      expect(entitledAllowanceMinutes(12000, null, 2026, 'AT')).toBe(12000);
     });
   });
 

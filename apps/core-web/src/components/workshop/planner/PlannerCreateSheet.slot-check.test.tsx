@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as workshopApi from '@/api/workshop'
+import { accessForRole } from '@/access/test-access'
+import { usePlannerSlotDayData, type PlannerSlotCheckStatus } from '@/features/workshop/planner/usePlannerSlotDayData'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { deWorkshop } from '@/test/de-workshop'
+import { PlannerCreateSheet } from './PlannerCreateSheet'
+
+vi.mock('@/api/workshop')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-wien' } }) }))
+vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: [] }) }))
+vi.mock('@/features/workshop/planner/usePlannerSlotDayData')
+vi.mock('@/features/workshop/planner/usePlannerVehiclePrefill', () => ({
+  usePlannerVehiclePrefill: (_id: string | undefined, onLoaded: (vehicle: PlannerSearchVehicle) => void) => {
+    useEffect(() => {
+      onLoaded({ id: 'veh-1', make: 'VW', model: 'Golf', customer: { id: 'cust-1' } } as PlannerSearchVehicle)
+    }, [onLoaded])
+  },
+}))
+
+const copy = deWorkshop.planner.createSheet
+const PREFILL = { bayId: 'bay-1', scheduledStartAt: '2026-12-11T08:00:00.000Z', scheduledEndAt: '2026-12-11T09:00:00.000Z' }
+
+function renderSheet(status: PlannerSlotCheckStatus) {
+  vi.mocked(usePlannerSlotDayData).mockReturnValue({ status, bookings: [], employeesAway: [], retry: vi.fn() })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <PlannerCreateSheet
+          open
+          onOpenChange={vi.fn()}
+          prefill={PREFILL}
+          bays={[{ id: 'bay-1', name: 'Bühne 1' }]}
+          timezone="Europe/Vienna"
+          openings={[]}
+          holidays={[]}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const saveButtons = () => screen.getAllByRole('button', { name: copy.createButton })
+
+describe('PlannerCreateSheet while the chosen dates are checked (AUT-4119)', () => {
+  beforeEach(() => {
+    vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
+      data: { mechanics: [], bays: [] },
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopResources>)
+    for (const hook of [workshopApi.useWorkshopOrder, workshopApi.useWorkshopOrders, workshopApi.useWorkshopSearch]) {
+      vi.mocked(hook).mockReturnValue({ data: undefined, isLoading: false } as never)
+    }
+    for (const hook of [workshopApi.useCreateWorkshopOrder, workshopApi.useAssignBoard, workshopApi.useUpdateWorkshopOrder]) {
+      vi.mocked(hook).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    }
+  })
+
+  afterEach(cleanup)
+
+  it('WHEN the check is running THEN saving is off and says why', () => {
+    renderSheet('loading')
+
+    for (const button of saveButtons()) expect(button).toBeDisabled()
+    expect(screen.getAllByText(copy.reason.checking)).not.toHaveLength(0)
+  })
+
+  it('WHEN the check is done THEN saving is on', () => {
+    renderSheet('ready')
+
+    for (const button of saveButtons()) expect(button).toBeEnabled()
+  })
+
+  it('WHEN the window is too long to check THEN the sheet says so and saving stays on', () => {
+    renderSheet('tooLong')
+
+    expect(screen.getByTestId('planner-slot-unchecked')).toHaveTextContent(copy.slotCheck.tooLong)
+    for (const button of saveButtons()) expect(button).toBeEnabled()
+  })
+})
