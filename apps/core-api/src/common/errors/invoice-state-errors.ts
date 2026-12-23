@@ -20,6 +20,15 @@ export function invoiceNotDraft(): ConflictException {
   });
 }
 
+/** AUT-3323: the invoice draft was saved by someone else since the caller loaded it (409, own code). */
+export function invoiceDraftStale(changedBy: string | null): ConflictException {
+  return new ConflictException({
+    code: 'INVOICE_DRAFT_VERSION_STALE',
+    message: 'The invoice draft was changed in the meantime. Reload it.',
+    ...(changedBy ? { params: { changedBy } } : {}),
+  });
+}
+
 /** AUT-2546: the credit note was changed by someone else since it was loaded (409, own code). */
 export function creditNoteStale(): ConflictException {
   return new ConflictException({
