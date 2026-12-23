@@ -459,8 +459,15 @@
       "withdraw": "Withdraw request",
       "signedPdf": "Proof PDF"
     },
+    "template": {
+      "setUp": "Set up template",
+      "askAdmin": "Ask an administrator"
+    },
     "reasons": {
-      "noTemplate": "No published template for this customer type",
+      "noTemplate": {
+        "PRIVATE": "No template is published for private customers",
+        "COMPANY": "No template is published for business customers"
+      },
       "noConnection": "No autosign connection for this company",
       "paused": "autosign connection paused",
       "noTablet": "No active tablet",
