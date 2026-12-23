@@ -336,7 +336,11 @@ test.describe('Reifenlager', () => {
   test.describe('season-swap reminder from the due view (AUT-2100)', () => {
     const reminder = DE_INVENTORY.tyreStorage.list.due.reminder
 
-    async function openDueView(page: Page, reminded: ReadonlySet<string> = new Set()) {
+    async function openDueView(
+      page: Page,
+      reminded: ReadonlySet<string> = new Set(),
+      extraRows: Array<Record<string, unknown>> = [],
+    ) {
       const dueRow = (id: string, plate: string, email: string | null) => ({
         ...mockTyreSet,
         id,
@@ -360,6 +364,7 @@ test.describe('Reifenlager', () => {
               dueRow('set-a', 'W-1A', 'a@example.test'),
               dueRow('set-b', 'W-2B', 'b@example.test'),
               dueRow('set-c', 'W-3C', null),
+              ...extraRows.map((extra) => ({ ...dueRow(String(extra.id), String(extra.vehiclePlate), null), ...extra })),
             ],
           },
         }),
@@ -378,6 +383,7 @@ test.describe('Reifenlager', () => {
           route.fulfill({
             json: {
               sendableIds: ['set-a'],
+              mailCount: 1,
               skipped: [{ tyreSetId: 'set-b', reason: 'NO_CONSENT' }],
               sample: {
                 subject: 'Erinnerung: Reifenwechsel für Winterräder W-1A',
@@ -390,7 +396,7 @@ test.describe('Reifenlager', () => {
           sentIds = (route.request().postDataJSON() as { tyreSetIds: string[] }).tyreSetIds
           reminded.add('set-a')
           await route.fulfill({
-            json: { sentIds: ['set-a'], skipped: [{ tyreSetId: 'set-b', reason: 'NO_CONSENT' }] },
+            json: { sentIds: ['set-a'], sentCount: 1, skipped: [{ tyreSetId: 'set-b', reason: 'NO_CONSENT' }] },
           })
         })
         await openDueView(page, reminded)
@@ -431,6 +437,69 @@ test.describe('Reifenlager', () => {
       })
     }
 
+    for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+      test(`AUT-4170: skips booked, blocked and reminded customers and counts one mail per customer at ${width}px`, async ({ page }, testInfo) => {
+        test.setTimeout(90_000)
+        const errors = collectFlowErrors(page)
+        await page.setViewportSize({ width, height })
+        const skipped = [
+          { tyreSetId: 'set-c', reason: 'HAS_APPOINTMENT', date: '2026-12-14T08:00:00.000Z' },
+          { tyreSetId: 'set-d', reason: 'CUSTOMER_BLOCKED' },
+          { tyreSetId: 'set-e', reason: 'RECENTLY_REMINDED', date: '2026-12-09T08:00:00.000Z' },
+        ]
+        let sentIds: string[] = []
+        await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders/preview'), (route) =>
+          route.fulfill({
+            json: {
+              sendableIds: ['set-a', 'set-b'],
+              mailCount: 1,
+              skipped,
+              sample: {
+                subject: 'Erinnerung: Reifenwechsel für 2 Reifensätze',
+                text: '- Winterräder W-1A (Kennzeichen W-1A)\n- Winterräder W-2B (Kennzeichen W-2B)',
+              },
+            },
+          }),
+        )
+        await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders'), async (route) => {
+          sentIds = (route.request().postDataJSON() as { tyreSetIds: string[] }).tyreSetIds
+          await route.fulfill({ json: { sentIds: ['set-a', 'set-b'], sentCount: 1, skipped: [] } })
+        })
+        await openDueView(page, new Set(['set-e']), [
+          {
+            id: 'set-d',
+            vehiclePlate: 'W-4D',
+          },
+          { id: 'set-e', vehiclePlate: 'W-5E', swapRemindedAt: '2026-12-09T08:00:00.000Z' },
+        ])
+        await expect(page.getByRole('listitem').filter({ hasText: 'W-5E' }).getByText('Erinnert am 09.12.2026')).toBeVisible()
+
+        await page.getByRole('checkbox', { name: reminder.selectAll }).click()
+        await page.getByRole('button', { name: reminder.send }).click()
+
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByText('1 Kunde wird benachrichtigt.')).toBeVisible()
+        await expect(dialog.getByText(reminder.reasons.HAS_APPOINTMENT.replace('{{date}}', '14.12.2026'))).toBeVisible()
+        await expect(dialog.getByText(reminder.reasons.CUSTOMER_BLOCKED)).toBeVisible()
+        await expect(dialog.getByText(reminder.reasons.RECENTLY_REMINDED.replace('{{date}}', '09.12.2026'))).toBeVisible()
+        await expect(dialog.getByText(/W-2B \(Kennzeichen/)).toBeVisible()
+        await expectNoPageScroll(page)
+        await testInfo.attach(`tyre-reminder-skip-reasons-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '1') }).click()
+        await expect(dialog.getByText('1 Erinnerung versendet.')).toBeVisible()
+        expect(sentIds).toEqual(['set-a', 'set-b'])
+        await testInfo.attach(`tyre-reminder-one-mail-result-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
+
     test('shows the preview error and keeps sending disabled', async ({ page }, testInfo) => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders/preview'), (route) =>
         route.fulfill({ status: 500, json: { message: 'boom' } }),
@@ -454,6 +523,7 @@ test.describe('Reifenlager', () => {
         route.fulfill({
           json: {
             sendableIds: [],
+            mailCount: 0,
             skipped: [
               { tyreSetId: 'set-c', reason: 'NO_EMAIL' },
               { tyreSetId: 'set-b', reason: 'NO_CONSENT' },
@@ -473,6 +543,7 @@ test.describe('Reifenlager', () => {
       await expect(dialog.getByText(reminder.reasons.NO_EMAIL)).toBeVisible()
       await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toHaveCount(2)
       await expect(dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '0') })).toBeDisabled()
+      await expect(dialog.getByTestId('disabled-reason')).toHaveText(reminder.nobody)
       await testInfo.attach('tyre-reminder-all-skipped-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',

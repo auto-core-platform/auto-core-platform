@@ -75542,8 +75542,16 @@
               "NO_EMAIL",
               "NO_CONSENT",
               "NOT_AVAILABLE",
-              "SELLER_INCOMPLETE"
+              "SELLER_INCOMPLETE",
+              "CUSTOMER_BLOCKED",
+              "HAS_APPOINTMENT",
+              "RECENTLY_REMINDED"
             ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The appointment (HAS_APPOINTMENT) or the last reminder (RECENTLY_REMINDED)."
           }
         },
         "required": [
@@ -75576,6 +75584,10 @@
               "format": "uuid"
             }
           },
+          "mailCount": {
+            "type": "number",
+            "description": "One mail per customer of the sendable sets."
+          },
           "skipped": {
             "type": "array",
             "items": {
@@ -75584,7 +75596,7 @@
           },
           "sample": {
             "nullable": true,
-            "description": "The message of the first sendable set; null when none is.",
+            "description": "The first message to be sent; null when none is.",
             "type": "object",
             "allOf": [
               {
@@ -75595,6 +75607,7 @@
         },
         "required": [
           "sendableIds",
+          "mailCount",
           "skipped",
           "sample"
         ]
@@ -75609,6 +75622,10 @@
               "format": "uuid"
             }
           },
+          "sentCount": {
+            "type": "number",
+            "description": "Mails written by this request."
+          },
           "skipped": {
             "type": "array",
             "items": {
@@ -75618,6 +75635,7 @@
         },
         "required": [
           "sentIds",
+          "sentCount",
           "skipped"
         ]
       },
