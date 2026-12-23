@@ -1,7 +1,7 @@
 ---
 title: "ADR-0055: Unified Typst PDF Rendering Pipeline"
 date: "2026-12-22"
-status: proposed
+status: accepted
 deciders: "Product Owner, Engineering Team"
 linear-project: ""
 linear-milestone: ""
@@ -12,7 +12,7 @@ tags: [adr, pdf, infrastructure, branding, finance]
 
 ## Status
 
-**Proposed** — 2026-12-22. Amends only the renderer, the location of synchronous renders and the preview formats in [ADR-0007](2026-04-12-async-pdf-pipeline.md) and [ADR-0024](2026-09-27-legal-entity-document-branding.md). [ADR-0054](2026-12-22-structured-e-invoicing.md) owns structured documents. Phase A merged ahead of acceptance in [#3536](https://github.com/auto-core-platform/auto-core-platform/pull/3536). It ships the toolchain in the worker image. No caller uses it.
+**Accepted** — 2026-12-23 (Product Owner, Dejan Dosenovic). Acceptance covers the design, including the [location of synchronous renders and the preview formats](#synchronous-renders-and-previews). It approves no production activation: gates G1 to G3 stay open. Amends only the renderer, the location of synchronous renders and the preview formats in [ADR-0007](2026-04-12-async-pdf-pipeline.md) and [ADR-0024](2026-09-27-legal-entity-document-branding.md). [ADR-0054](2026-12-22-structured-e-invoicing.md) owns structured documents. Phase A merged ahead of acceptance in [#3536](https://github.com/auto-core-platform/auto-core-platform/pull/3536). It ships the toolchain in the worker image. No caller uses it.
 
 ## Context and inventory
 
@@ -33,7 +33,7 @@ At base `334c5409a`, [the worker controller](../../../apps/core-api/src/pdf-work
 | `reports/weekly-report/weekly-report-pdf.renderer.ts` | Weekly report. |
 | `document-branding/document-branding-preview.ts` | Synthetic AT_STANDARD and DE_STANDARD branding preview for web settings. Returns HTML today. |
 
-Six callers are outside those seven task endpoints: purchase order, stock transfer, weekly report, and the invoice, estimate draft and branding previews. Replace their render calls too, through the same isolated render boundary. Preserve authorization and dispatch for all six. Preserve response contracts only where the endpoint or tool already delivers a PDF: purchase order, stock transfer and weekly report. The three previews return HTML and change format as [proposed below](#synchronous-renders-and-previews). Do not silently add archival semantics to previews or reports.
+Six callers are outside those seven task endpoints: purchase order, stock transfer, weekly report, and the invoice, estimate draft and branding previews. Replace their render calls too, through the same isolated render boundary. Preserve authorization and dispatch for all six. Preserve response contracts only where the endpoint or tool already delivers a PDF: purchase order, stock transfer and weekly report. The three previews return HTML and change format as [decided below](#synchronous-renders-and-previews). Do not silently add archival semantics to previews or reports.
 
 - Letterhead extraction, PDF readers, uploaded files and the autosign demo fixture are separate from document generation.
 - `apps/core-web` uses browser print for inventory counts, tyre tags/preparation, workshop tote slips and loaner actions. These remain user print flows. Preserve the web Playwright dev dependency, UI smoke, full-stack, visual and job-card filename tests.
@@ -54,11 +54,9 @@ Keep Cloud Tasks → HMAC-authenticated worker → private GCS for archived docu
 
 ### Synchronous renders and previews
 
-This section is part of the proposed decision.
-
 **Execution location.** Archived documents keep rendering in the worker. The six callers outside the task endpoints render inside `core-api`, in the request, through the same `TypstRenderer` module. Phase A copies the Typst binary and sandbox launcher (`/opt/typst`, `TYPST_HOME`) only into the `worker` image. Phase B copies them into the `api` image and registers the renderer there. Fonts, ICC profile and templates already ship with `dist` in both images. In production the seven archived document types never fall back to an inline render in `core-api`. The [ADR-0007](2026-04-12-async-pdf-pipeline.md) dispatch rule stands.
 
-- Today purchase order, stock transfer and weekly report start Chromium from `core-api`, but the `api` image installs no browser. Phase B must prove these three on the built `api` image.
+- Today purchase order, stock transfer and weekly report start Chromium from `core-api`, but the `api` image installs no browser. Phase B must prove these three on the built `api` image. Before migrating templates it must also prove on Cloud Run staging that the runtime accepts the sandbox seccomp filter in the `api` image. If it does not, stop and revisit the isolation design for both services.
 - `core-api` runs at concurrency 40 with 1 GiB. Limit it to one compile per instance until G1 supports more. Bound the wait for that slot and answer 503 when it expires. Job directories in `/tmp` count against instance memory.
 - Rejected: a synchronous call to the worker. It would need a second authenticated route, `run.invoker` for the `core-api` identity and a worker in staging. Interactive previews would also wait behind queued jobs and cold starts on a service with concurrency 1 and no minimum instance.
 - The merged renderer runs only on Linux and fails closed elsewhere. Local rendering on macOS or Windows needs a Linux container after the cutover.
@@ -71,7 +69,7 @@ This section is part of the proposed decision.
 | Estimate draft, `GET workshop/estimates/:versionId/preview` | `application/pdf`, inline, `Cache-Control: no-store`. Remove `WorkshopEstimatePreviewDto`. | DRAFT only, 409 `ESTIMATE_PREVIEW_NOT_DRAFT` otherwise. Permission, tenant and site scope, watermark, document locale, placeholders for missing customer fields, frozen-logo digest check and 20 requests per minute and user. |
 | Branding, `POST legal-entities/:legalEntityId/document-branding/preview` | JSON as today. `pdfBase64` replaces `html` in `DocumentBrandPreviewResponseDto`. `warnings` and `themeHash` stay. | Admin check, 30 requests per minute and user, request and response size limits, ready-logo check, sample marking and a single page. |
 
-No preview stores a document, number, snapshot, archive or PDF pointer. Add a per-user limit to the invoice preview, which has none today, because each request now starts a compiler.
+No preview stores a document, number, snapshot, archive or PDF pointer. Limit the invoice preview, which has no limit today, to 20 requests per minute and user like the estimate preview, because each request now starts a compiler.
 
 Phase B regenerates `openapi.json` and the web types and changes `EstimatePreviewDialog.tsx`, `InvoicePreviewDialog.tsx`, `DocumentBrandingSettings.tsx` and their API clients. The dialogs load the PDF as a blob and show it in a frame through an object URL. The empty `sandbox` and `srcDoc` go away because Chromium does not run its PDF viewer in a sandboxed frame. The frame shows only PDFs from this renderer, never uploaded files. iOS Safari [shows only the first page of a framed PDF](https://bugs.webkit.org/show_bug.cgi?id=253671). Both document dialogs therefore offer a registered action that opens the full PDF in a new tab, using the existing `openDocumentInNewTab` helper. Test a multipage draft on iOS Safari 16. Move text and watermark assertions from the web frame to PDF text extraction in the API tests. Update the [branding specification](../02-Feature-Specs/Finance/document-branding-and-letterhead.md) in the same PR.
 
