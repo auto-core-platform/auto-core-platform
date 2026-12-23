@@ -69,6 +69,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
   onReopenTask?: (taskId: string) => void
+  /** AUT-4046: stores the discounts after the next render. */
+  requestDiscountSave: () => void
 }) {
   const handleCheckoutAction = () => {
     if (params.isInvoicedWithLinkedInvoice && params.activeInvoiceId) {
@@ -189,6 +191,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
         params.discountSeedFromInvoice,
       ),
     )
+    params.requestDiscountSave()
   }
 
   const handleLineDiscountValueChange = (rowKey: string, value: string) => {

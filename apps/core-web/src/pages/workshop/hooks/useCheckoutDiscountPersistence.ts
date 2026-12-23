@@ -25,22 +25,48 @@ export interface CheckoutDiscountState {
   groups: GroupedCheckoutTask[]
 }
 
+/** Saves after the next render, so a just changed discount type is part of what is saved. */
+function useRequestedSave(save: () => Promise<boolean>) {
+  const [request, setRequest] = useState(0)
+  useEffect(() => {
+    if (request > 0) void save()
+  }, [request, save])
+  return useCallback(() => setRequest((count) => count + 1), [])
+}
+
+/** Asks before leaving with a discount that is not stored. */
+function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => boolean) {
+  const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null)
+  // A blurred field saves while the click on a link is already under way: wait for it before asking.
+  useUnsavedLeaveGuard(hasUnsaved, (proceed) => {
+    void save().then(() => {
+      if (hasUnsaved()) setLeaveAction(() => proceed)
+      else proceed()
+    })
+  })
+  return {
+    open: leaveAction !== null,
+    onStay: () => setLeaveAction(null),
+    onDiscard: () => {
+      setLeaveAction(null)
+      leaveAction?.()
+    },
+  }
+}
+
 /**
  * AUT-4046: a discount belongs to the draft as soon as it is entered. Saves run one after another, a discount
  * entered before the draft exists is written right after the draft is created, and leaving with a discount
  * that is not stored asks first.
  */
-export function useCheckoutDiscountPersistence(saveDiscounts: SaveDiscounts) {
+export function useCheckoutDiscountPersistence(saveDiscounts: SaveDiscounts, latest: CheckoutDiscountState) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   const state = useRef<CheckoutDiscountState | null>(null)
   const queue = useRef<Promise<boolean>>(Promise.resolve(true))
-  const [saveRequest, setSaveRequest] = useState(0)
-  const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null)
-
-  const sync = useCallback((next: CheckoutDiscountState) => {
-    state.current = next
-  }, [])
+  useEffect(() => {
+    state.current = latest
+  })
 
   const send = useCallback(
     async (invoiceId: string, lineItems: InvoiceLineDiscountUpdate[]) => {
@@ -116,33 +142,23 @@ export function useCheckoutDiscountPersistence(saveDiscounts: SaveDiscounts) {
     [send],
   )
 
-  // Runs after the render, so a change of the discount type is part of the state that is saved.
-  const requestSave = useCallback(() => setSaveRequest((count) => count + 1), [])
-  useEffect(() => {
-    if (saveRequest > 0) void save()
-  }, [save, saveRequest])
+  const requestSave = useRequestedSave(save)
 
-  // A blurred field saves while the click on a link is already under way: wait for it before asking.
-  useUnsavedLeaveGuard(hasUnsaved, (proceed) => {
-    void save().then(() => {
-      if (hasUnsaved()) setLeaveAction(() => proceed)
-      else proceed()
-    })
-  })
+  /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
+  const saveAround = async (action: () => Promise<void>) => {
+    if (!(await save())) return
+    await action()
+    requestSave()
+  }
+
+  const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
 
   return {
-    sync,
     save,
     saveForIssue,
     requestSave,
     saveToNewDrafts,
-    leaveDialogProps: {
-      open: leaveAction !== null,
-      onStay: () => setLeaveAction(null),
-      onDiscard: () => {
-        setLeaveAction(null)
-        leaveAction?.()
-      },
-    },
+    saveAround,
+    leaveDialogProps,
   }
 }
