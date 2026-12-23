@@ -13,6 +13,7 @@ import {
   TRANSIENT_STORAGE_CODE,
 } from './import-worker-retry.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { PRISMA_REQUEST_ERROR_CODES } from '../common/errors/http-status-error-codes.js';
 
 /** Row error codes a re-apply retries. Business rejections are not in this set. */
 export const TECHNICAL_IMPORT_ROW_ERROR_CODES: ReadonlySet<string> = new Set([
@@ -141,7 +142,8 @@ function isDriverAdapterRowConstraint(error: unknown): boolean {
 function isPrismaRowConstraint(
   error: Prisma.PrismaClientKnownRequestError,
 ): boolean {
-  return ['P2002', 'P2003', 'P2025'].includes(error.code);
+  // P2020: a value of this row does not fit its column.
+  return ['P2002', 'P2003', 'P2020', 'P2025'].includes(error.code);
 }
 
 function isRowConstraintError(error: unknown): boolean {
@@ -227,6 +229,15 @@ export function toRowApplyError(error: unknown): {
   }
   if (error instanceof ImportRowDomainError) {
     return { code: error.code, message: error.message };
+  }
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2020'
+  ) {
+    return {
+      code: PRISMA_REQUEST_ERROR_CODES.P2020,
+      message: 'A number is outside the allowed range',
+    };
   }
   return {
     code: IMPORT_ERROR_CODES.APPLY_FAILED,

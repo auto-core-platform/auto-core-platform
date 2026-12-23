@@ -23,6 +23,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
   calculateOrderSubtotal,
+  EMPTY_LINE_DISCOUNT,
   getLineErrors,
   lineDiscountPayload,
   lineNetAmount,
@@ -339,14 +340,13 @@ export function SalesOrderLinesCard({
       description: item.name,
       quantity: 1,
       unit_price: Number(item.price),
-      line_discount_type: 'PERCENTAGE',
-      line_discount_value: '',
+      ...EMPTY_LINE_DISCOUNT,
     })
   }
 
   const addFreeLine = (description: string) =>
     append(
-      { description, quantity: 1, unit_price: 0 },
+      { description, quantity: 1, unit_price: 0, ...EMPTY_LINE_DISCOUNT },
       { focusName: `items.${fields.length}.unit_price` },
     )
 

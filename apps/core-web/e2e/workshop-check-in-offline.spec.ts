@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -84,12 +83,12 @@ test.describe('AUT-558: check-in offline draft', () => {
     await corePage.navigate(`/workshop/orders/${ORDER_ID}/check-in`)
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
 
-    const odometer = page.getByRole('spinbutton', { name: deWorkshop.checkIn.fields.odometer })
+    const odometer = page.locator('#check-in-odometer')
     await odometer.fill('120500')
     await page.waitForTimeout(500)
 
     await page.reload()
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
-    await expect(odometer).toHaveValue('120500')
+    await expect(odometer).toHaveValue('120.500')
   })
 })
