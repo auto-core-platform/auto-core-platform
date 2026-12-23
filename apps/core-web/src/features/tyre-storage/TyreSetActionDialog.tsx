@@ -37,7 +37,7 @@ import { formatDate } from '@/lib/format'
 import { TyreOutboundWarningNotice, outboundWarningNote } from './TyreOutboundWarningNotice'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
 
-type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
+type ActionKind = 'check-in' | 'check-out' | 'move' | 'inspect'
 
 type Props = {
   open: boolean
@@ -62,14 +62,12 @@ type ActionTitleKey =
   | 'tyreStorage.actionDialog.checkIn'
   | 'tyreStorage.actionDialog.checkOut'
   | 'tyreStorage.actionDialog.move'
-  | 'tyreStorage.actionDialog.dispose'
   | 'workshop:tyreReport.record'
 
 const titleKeyByAction: Record<ActionKind, ActionTitleKey> = {
   'check-in': 'tyreStorage.actionDialog.checkIn',
   'check-out': 'tyreStorage.actionDialog.checkOut',
   move: 'tyreStorage.actionDialog.move',
-  dispose: 'tyreStorage.actionDialog.dispose',
   inspect: 'workshop:tyreReport.record',
 }
 

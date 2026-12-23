@@ -241,7 +241,7 @@ export function useTyreSetAction() {
     retry: false,
     mutationFn: async (input: {
       id: string
-      action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
+      action: 'check-in' | 'check-out' | 'move' | 'inspect'
       body: components['schemas']['TyreSetLocationActionDto']
     }) => {
       if (input.body.wheels?.length && !navigator.onLine) {

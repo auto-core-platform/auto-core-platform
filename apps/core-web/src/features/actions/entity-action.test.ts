@@ -1,3 +1,4 @@
+import { createTyreDisposalActions } from './tyre-disposal-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createMechanicFindingAdoptAction } from './mechanic-finding-actions'
@@ -264,6 +265,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
+      ...Object.values(createTyreDisposalActions(passthroughT as TFunction<'inventory'>, false)),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
       createTyreSendReminderAction(passthroughT as TFunction<'inventory'>),
       createTyreSwapAction(passthroughT as TFunction<'inventory'>),

@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
+import type { TyreDisposalService } from './tyre-disposal.service.js';
 import type { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
@@ -24,7 +25,7 @@ describe('TyreStorageController mechanic access', () => {
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'updateSettings'] as const)(
+  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'getDisposal', 'completeDisposal', 'objectDisposal', 'revertDisposal', 'uploadDocument', 'updateSettings'] as const)(
     'keeps %s restricted to office sessions',
     (method) => {
       expect(
@@ -43,6 +44,7 @@ describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
     {} as unknown as TyreSetResolveService,
     {} as unknown as TyrePrepareService,
     {} as unknown as TyreSwapReminderService,
+    {} as unknown as TyreDisposalService,
   );
 
   function requestWithLanguage(acceptLanguage?: string): Request {

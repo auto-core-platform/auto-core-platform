@@ -191,6 +191,7 @@ VALUES
   ('sales_order_items'),
   ('scanner_receipt_reversals'),
   ('stock_transfers'),
+  ('tyre_set_documents'),
   ('tyre_set_events'),
   ('tyre_set_outbound_assignments'),
   ('tyre_set_preparations'),
@@ -208,6 +209,7 @@ VALUES
   ('sales_order_item_picks'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
+  ('tyre_set_disposals'),
   ('vehicle_inspection_records'),
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
@@ -775,6 +777,11 @@ VALUES
   ('tyre_measurements', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_measurements', 'workshop_check_ins', 'tenant_id,workshop_order_id,check_in_id', 'tenant_id,workshop_order_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_measurements', 'workshop_orders', 'tenant_id,site_id,vehicle_id,workshop_order_id', 'tenant_id,site_id,vehicle_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_disposals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_disposals', 'tyre_set_documents', 'tenant_id,consent_document_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_disposals', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_documents', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_documents', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_set_events', 'employees', 'employee_id', 'id', 'SET NULL', 'CASCADE'),
   ('tyre_set_events', 'storage_locations', 'from_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('tyre_set_events', 'storage_locations', 'to_location_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1239,6 +1246,8 @@ DELETE FROM public."vehicle_ledger_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_inspection_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_disposals"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_commands"
@@ -1272,6 +1281,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_outbound_assignments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

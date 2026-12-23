@@ -21,6 +21,18 @@ import { countDbStatements } from './helpers/db-statement-counter.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
+/** A complete verbal consent; the date is today in any time zone west of the clock. */
+function consentedDisposal() {
+  return {
+    reason: 'Profil unter dem Minimum',
+    consentType: 'VERBAL',
+    consentDate: new Date().toISOString().slice(0, 10),
+    consentTime: '10:30',
+    personName: 'Pilot Customer',
+    staffName: 'Sam Berater',
+  };
+}
+
 describe('Tyre storage (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -700,7 +712,9 @@ describe('Tyre storage (e2e)', () => {
         .send(
           path === 'check-in' || path === 'move'
             ? { locationId: storageLocationId }
-            : {},
+            : path === 'dispose'
+              ? consentedDisposal()
+              : {},
         )
         .expect(404);
     }
@@ -842,10 +856,26 @@ describe('Tyre storage (e2e)', () => {
       .expect(201);
 
     const setId = createRes.body.id;
+    const document = await tenantPrisma.tyreSetDocument.create({
+      data: {
+        tenant_id: tenantId,
+        tyre_set_id: setId,
+        kind: 'CONSENT',
+        storage_bucket: 'test-bucket',
+        storage_key: 'consent',
+        mime_type: 'application/pdf',
+        size_bytes: 1,
+        filename: 'consent.pdf',
+      },
+    });
     await request(app.getHttpServer())
       .post(`/api/tyre-sets/${setId}/dispose`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({})
+      .send({
+        ...consentedDisposal(),
+        consentType: 'WRITTEN',
+        documentId: document.id,
+      })
       .expect(200);
 
     await request(app.getHttpServer())

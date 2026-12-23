@@ -26,6 +26,9 @@ import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { TyreDisposalCard } from '@/features/tyre-storage/disposal/TyreDisposalCard'
+import { TyreDisposeDialog } from '@/features/tyre-storage/disposal/TyreDisposeDialog'
+import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMenu'
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
@@ -190,14 +193,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
           variant="secondary"
           className="min-h-11"
         />
-        <RegistryActionButton
-          action={disposeAction}
-          record={tyreSet}
-          runContext={detailContext}
-          access={access}
-          variant="destructive"
-          className="min-h-11"
-        />
+        <TyreSetMoreMenu action={disposeAction} tyreSet={tyreSet} context={detailContext} access={access} />
       </div>
     </div>
   )
@@ -342,6 +338,10 @@ function tyreSetActionNeedsWorkshopLocale(action: ActionKind): boolean {
   return action === 'check-in' || action === 'check-out' || action === 'inspect'
 }
 
+function mayOpenAction(action: ActionKind, canInspect: boolean, canWrite: boolean): boolean {
+  return action === 'inspect' ? canInspect : canWrite
+}
+
 function TyreSetActionDialogHost({
   action,
   canInspect,
@@ -349,9 +349,9 @@ function TyreSetActionDialogHost({
   onClose,
   tyreSet,
 }: TyreSetActionDialogHostProps) {
-  if (!action) return null
-  const isAllowed = action === 'inspect' ? canInspect : canWrite
-  if (!isAllowed) return null
+  if (!action || !mayOpenAction(action, canInspect, canWrite)) return null
+
+  if (action === 'dispose') return <TyreDisposeDialog tyreSet={tyreSet} onClose={onClose} />
 
   if (action === 'check-in' && tyreSet.vehicleId) {
     return <TyreSetEinlagernFlow open onOpenChange={(open) => { if (!open) onClose() }} existing={tyreSet} />
@@ -466,6 +466,7 @@ function TyreSetDetailView({
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
+        {canWrite ? <TyreDisposalCard tyreSet={tyreSet} access={access} /> : null}
         <TyreReceiptCard receipt={receipt} tyreSetId={tyreSet.id} inStorage={tyreSet.status === 'IN_STORAGE'} />
         <TyreSetStorageDetails tyreSet={tyreSet} receipt={receipt} />
       </div>

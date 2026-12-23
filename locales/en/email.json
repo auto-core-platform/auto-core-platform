@@ -24,6 +24,12 @@
       "body": "the work on your vehicle {{vehicleLabel}} is complete. You may pick up your vehicle from us.",
       "footer": "This email relates to your order no. {{orderNumber}}."
     },
+    "tyreDisposalConfirmation": {
+      "subject": "Disposal of your wheels: {{setLabel}}",
+      "body": "On {{consentDate}} you told us that we may dispose of your wheels {{setLabel}}. We will do so from {{disposalDate}}.",
+      "object": "Was this a misunderstanding? Then please contact us before that date: {{contact}}.",
+      "objectWithoutContact": "Was this a misunderstanding? Then please contact us before that date."
+    },
     "tyreSwapReminder": {
       "subject": "Reminder: tyre change for {{setLabel}}",
       "body": "Your tyre set {{setLabel}} (plate {{plate}}) stored with us is due for its seasonal change soon.",
