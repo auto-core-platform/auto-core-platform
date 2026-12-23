@@ -20,6 +20,7 @@ import {
   assertPayers,
   checkSplitInvoicing,
 } from './open-workshop-order-import.payer.js';
+import { assertTaxRateAllowed } from './open-workshop-order-import.tax.js';
 import {
   lineMappingKey,
   type OpenOrderLinePayload,
@@ -110,6 +111,7 @@ function checkTarget(
     ? checkSplitInvoicing(payload.cost_bearer, context.payers)
     : [];
   if (split) throw new ImportRowDomainError(split.code, split.message);
+  assertTaxRateAllowed(payload, task.order.tax_country);
   return task;
 }
 
@@ -136,6 +138,7 @@ export function buildLineWrite(
       description: payload.description,
       quantity: payload.quantity,
       unit_price: payload.unit_price,
+      tax_rate: payload.tax_rate,
       cost_bearer: payload.cost_bearer,
       customer_share_pct: payload.customer_share_pct,
       part_execution_status: executionStatus(kind.type, payload),

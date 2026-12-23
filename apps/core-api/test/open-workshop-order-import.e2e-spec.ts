@@ -431,7 +431,7 @@ describe('Open workshop order import (e2e)', () => {
         external_id: 'L002',
         line_no: '2',
         part_external_id: 'P404',
-        vat_code: 'VAT10',
+        vat_code: 'REDUCED',
       }),
     ];
     const other = laborCells({ external_id: 'L009', task_external_id: 'T002' });
@@ -486,7 +486,10 @@ describe('Open workshop order import (e2e)', () => {
       {
         action: 'CREATE',
         errors: [],
-        warnings: ['IMPORT_ORDER_LINE_TAX_RATE', 'IMPORT_ORDER_LINE_FREE_TEXT'],
+        warnings: [
+          'IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN',
+          'IMPORT_ORDER_LINE_FREE_TEXT',
+        ],
       },
       { action: 'SKIP', errors: [], warnings: [] },
     ]);

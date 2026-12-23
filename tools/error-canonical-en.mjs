@@ -706,8 +706,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The net amount {{actual}} does not match quantity, price and discounts (expected: {{expected}}).',
   IMPORT_ORDER_LINE_ROUNDING:
     'The discount is included in the unit price. Rounding changes the line by {{difference}}.',
-  IMPORT_ORDER_LINE_TAX_RATE:
-    'Tax code {{taxCode}} is not a known code for the standard rate. ACP bills this line at {{standardRate}}%.',
+  IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN:
+    'Tax code {{taxCode}} is not known. ACP chooses the VAT rate of this line itself. Check the rate before you bill the line.',
+  IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED:
+    'Tax code {{taxCode}} means {{rate}}% VAT. This company can only bill {{allowedRates}}%. Set another rate for this code in the import options.',
+  IMPORT_ORDER_LINE_ZERO_RATE:
+    'Tax code {{taxCode}} means 0% VAT, and the file has no reason for it. Enter the reason on the line before you bill it.',
+  IMPORT_ORDER_LINE_CORE_TAX:
+    'Tax code {{taxCode}} is for an exchange part. ACP does not add the VAT on the old part. Check the tax before you bill the line.',
   IMPORT_ORDER_LINE_FREE_TEXT:
     'Number {{number}} is not known in ACP. The line is imported as a free line with quantity and price.',
   IMPORT_ORDER_LINE_RESERVATION_DROPPED:

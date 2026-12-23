@@ -166,7 +166,7 @@ The import never writes stock movements, invoices, approvals or notifications.
 - `update_existing` (default `false`)
 - `fill_empty_only` (default `false`)
 - `allow_missing_vin` (vehicles)
-- `open_order_quotes`, `open_order_quotes_from`, `open_order_reimport_cancelled` (open workshop orders)
+- `open_order_quotes`, `open_order_quotes_from`, `open_order_reimport_cancelled`, `open_order_tax_codes` (open workshop orders)
 - `invalid_vat_as_error` (customers)
 - Supplier price list options (`vendor_id`, price-jump acceptance) apply only to `SUPPLIER_PRICE_LIST`.
 
