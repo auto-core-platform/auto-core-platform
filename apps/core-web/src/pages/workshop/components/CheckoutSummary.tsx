@@ -318,30 +318,22 @@ function CheckoutTotals({
   )
 }
 
-export function CheckoutSummary({
-  activeInvoiceId,
-  fetchedInvoice,
-  isInvoiceLoading,
-  isLocked,
-  canCreateDraftInCheckout,
-  canIssueInvoiceInCheckout,
-  invoiceWarning,
-  createDraftPending,
-  issuePending,
-  groupedCheckoutTasks,
-  expandedTaskGroups,
-  taskDiscountOverrides,
-  onToggleGroup,
-  onTaskDiscountValueChange,
-  onLineDiscountTypeChange,
-  onLineDiscountValueChange,
-  onCreateDraftInvoice,
-  onIssueInvoice,
-  onReopenTask,
-  issueBlocked,
-  actionBinding,
-  ...totals
-}: CheckoutSummaryProps & CheckoutActionBindingProps) {
+export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBindingProps) {
+  const {
+    activeInvoiceId,
+    fetchedInvoice,
+    isLocked,
+    invoiceWarning,
+    groupedCheckoutTasks,
+    expandedTaskGroups,
+    taskDiscountOverrides,
+    onToggleGroup,
+    onTaskDiscountValueChange,
+    onLineDiscountTypeChange,
+    onLineDiscountValueChange,
+    onReopenTask,
+    actionBinding,
+  } = props
   const { t } = useTranslation('workshop')
   const page = { reopenTask: onReopenTask }
 
@@ -355,19 +347,7 @@ export function CheckoutSummary({
               {t('checkoutSummary.infoText')}
             </InfoHint>
           </div>
-          <CheckoutInvoiceActions
-            activeInvoiceId={activeInvoiceId}
-            fetchedInvoice={fetchedInvoice}
-            isInvoiceLoading={isInvoiceLoading}
-            canCreateDraftInCheckout={canCreateDraftInCheckout}
-            canIssueInvoiceInCheckout={canIssueInvoiceInCheckout}
-            createDraftPending={createDraftPending}
-            issuePending={issuePending}
-            onCreateDraftInvoice={onCreateDraftInvoice}
-            onIssueInvoice={onIssueInvoice}
-            actionBinding={actionBinding}
-            issueBlocked={issueBlocked}
-          />
+          <CheckoutInvoiceActions {...props} />
         </div>
       </CardHeader>
       <CardContent className='space-y-4'>
@@ -524,7 +504,7 @@ export function CheckoutSummary({
           </Table>
         </div>
 
-        <CheckoutTotals {...totals} />
+        <CheckoutTotals {...props} />
       </CardContent>
     </Card>
   )

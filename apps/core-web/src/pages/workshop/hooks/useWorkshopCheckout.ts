@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   useCreateDraftInvoice,
   useIssueInvoice,
-  useUpdateInvoiceDiscount,
 } from '@/api/invoices'
 import { useInvoice } from '@/api/sales'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
@@ -35,7 +34,6 @@ export function useWorkshopCheckout({
   const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
   const issueInvoice = useIssueInvoice()
-  const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const issueConfirm = useIssueConfirmState()
@@ -73,7 +71,7 @@ export function useWorkshopCheckout({
 
   const isLocked = order?.status === 'INVOICED'
   const hasLinkedInvoice = !!activeInvoiceId
-  const discountSave = useCheckoutDiscountPersistence(updateInvoiceDiscount.mutateAsync, {
+  const discountSave = useCheckoutDiscountPersistence({
     invoiceId: activeInvoiceId,
     fetchedInvoice,
     isLocked,
