@@ -1626,6 +1626,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'nextFreeNumber',
     'legalEntityId',
   ],
+  // Same three fields for a credit note series (AUT-2948).
+  CREDIT_NOTE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [

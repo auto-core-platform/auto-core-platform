@@ -1238,6 +1238,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   BRAND_IN_USE_VENDORS: ["brandName","count"],
   BRAND_LOGO_TOO_LARGE: ["maxMiB"],
   BRAND_NAME_EXISTS: ["existingName"],
+  CREDIT_NOTE_NUMBER_ALREADY_USED: ["takenNumber","nextFreeNumber","legalEntityId"],
   CUSTOMER_EMAIL_TAKEN: ["existingCustomerId","existingCustomerName"],
   CUSTOMER_ERASE_LOANER_OUT: ["plates","reservations"],
   CUSTOMER_ERASE_OPEN_RESERVATIONS: ["reservations"],

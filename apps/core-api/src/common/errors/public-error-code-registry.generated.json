@@ -781,7 +781,11 @@
     },
     "CREDIT_NOTE_NUMBER_ALREADY_USED": {
       "public": true,
-      "params": []
+      "params": [
+        "takenNumber",
+        "nextFreeNumber",
+        "legalEntityId"
+      ]
     },
     "CREDIT_NOTE_PREFIX_INVALID": {
       "public": true,
