@@ -14,6 +14,10 @@ export type AccountingExportDraftRange = {
   dateTo: string
 }
 
+const accountingExportDraftKeys = {
+  counts: (range: AccountingExportDraftRange) => [...accountingExportKeys.all, 'drafts', range] as const,
+}
+
 function isCompleteRange({ legalEntityId, dateFrom, dateTo }: AccountingExportDraftRange) {
   if (!legalEntityId || !dateTo || dateFrom === '') return false
   return dateFrom === null || dateFrom <= dateTo
@@ -21,7 +25,7 @@ function isCompleteRange({ legalEntityId, dateFrom, dateTo }: AccountingExportDr
 
 export function useAccountingExportDrafts(range: AccountingExportDraftRange, allowed: boolean) {
   return useQuery<AccountingExportDraftCounts>({
-    queryKey: [...accountingExportKeys.all, 'drafts', range],
+    queryKey: accountingExportDraftKeys.counts(range),
     queryFn: async () => {
       const params = new URLSearchParams({ legalEntityId: range.legalEntityId, dateTo: range.dateTo })
       if (range.dateFrom) params.set('dateFrom', range.dateFrom)
