@@ -100,6 +100,72 @@ test('an inactive group is marked in the list and can be reactivated', async ({ 
   expect(errors).toEqual([])
 })
 
+for (const width of [375, 1280] as const) {
+  test.describe(`Default revenue group switch at ${width}px (AUT-3465)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    test('the row action makes a group the default and frees the old one', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const patched: unknown[] = []
+      const groups = seedGroups()
+      await open(page, groups, patched)
+      // The server moves the flag: only one group stays default.
+      await page.route(AutoCorePage.apiRouteMatcher(`${ROUTE}/2`), (route) => {
+        patched.push(route.request().postDataJSON())
+        groups.forEach((group) => { group.is_default = group.id === 2 })
+        return route.fulfill(json(groups[1]))
+      })
+      const setDefault = page.getByRole('button', { name: rg.table.setDefaultAria.replace('{{name}}', 'Parts / Goods 20%') })
+      expect((await setDefault.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`revenue-group-set-default-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await setDefault.click()
+      await expect(page.getByText(rg.toast.defaultSet)).toBeVisible()
+      expect(patched).toEqual([{ is_default: true }])
+      await expect(setDefault).toHaveCount(0)
+      await expect(page.getByRole('button', { name: rg.table.deactivateAria.replace('{{name}}', 'Ersatzteile 20%') })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await testInfo.attach(`revenue-group-default-switched-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('creating with the default checkbox moves the default to the new group', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const posted: unknown[] = []
+      const groups = seedGroups()
+      await open(page, groups, [])
+      await page.route(AutoCorePage.apiRouteMatcher(`${ROUTE}/tax-rates`), (route) => route.fulfill(json({ allowed_tax_rates: [20] })))
+      await page.route(AutoCorePage.apiRouteMatcher(ROUTE), (route) => {
+        if (route.request().method() !== 'POST') return route.fulfill(json(groups))
+        posted.push(route.request().postDataJSON())
+        groups.forEach((group) => { group.is_default = false })
+        groups.push(createMockRevenueGroup({ id: 3, name: 'Teile neu', tax_rate: 20, account_number: '4006', is_default: true }))
+        return route.fulfill(json({ ...groups[2], warnings: [] }, 201))
+      })
+      await page.getByRole('button', { name: rg.addDialog.trigger, exact: true }).click()
+      await page.getByLabel(rg.addDialog.name).fill('Teile neu')
+      await page.getByLabel(rg.addDialog.accountNumber).fill('4006')
+      await page.getByLabel(rg.addDialog.defaultCheckbox).check()
+      await page.getByRole('button', { name: rg.addDialog.create }).click()
+      await expect(page.getByText(rg.toast.created)).toBeVisible()
+      expect(posted).toEqual([expect.objectContaining({ name: 'Teile neu', is_default: true })])
+      await expect(page.getByRole('button', { name: rg.table.setDefaultAria.replace('{{name}}', 'Ersatzteile 20%') })).toBeVisible()
+      await expect(page.getByRole('button', { name: rg.table.setDefaultAria.replace('{{name}}', 'Teile neu') })).toHaveCount(0)
+      await testInfo.attach(`revenue-group-created-as-default-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a failed switch keeps the old default and shows a message', async ({ page }, testInfo) => {
+      const errors = trackErrors(page, { status: 409, urlSuffix: `${ROUTE}/2` })
+      await open(page, seedGroups(), [], true)
+      await page.getByRole('button', { name: rg.table.setDefaultAria.replace('{{name}}', 'Parts / Goods 20%') }).click()
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      await expect(page.getByRole('button', { name: rg.table.deactivateAria.replace('{{name}}', 'Ersatzteile 20%') })).toHaveCount(0)
+      await testInfo.attach(`revenue-group-set-default-failed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+}
+
 const margin = deSettings.marginRules
 
 const ruleUsing = (group: { id: number; name: string }) => ({

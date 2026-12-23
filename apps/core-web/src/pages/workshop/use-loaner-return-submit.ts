@@ -7,6 +7,7 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import { parseLoanerKm } from './loaner-km'
 import { loanerLimitIssues } from './loaner-limit-issues'
 import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { useCreateLoanerFeeInvoiceDraft } from './use-create-loaner-fee-invoice'
@@ -41,7 +42,7 @@ function buildReturnPayload(
 ) {
   const cost = preview && costForm ? buildReturnCostPayload(costForm, preview) : {}
   return {
-    odometerIn: Number(values.odometer),
+    odometerIn: parseLoanerKm(values.odometer) as number,
     fuelIn: Number(values.fuel),
     damageNotesIn: values.damageNotes.trim() || undefined,
     newDamages: toDamagePayload(values.damageDrafts),
@@ -62,7 +63,7 @@ function buildFollowUp(
     count: result.newDamageCount ?? 0,
     customerId: result.customerId ?? '',
     reportedIssue: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
-    odometer: Number(values.odometer),
+    odometer: parseLoanerKm(values.odometer) as number,
     fuelLevel: Number(values.fuel),
   }
 }
