@@ -735,6 +735,37 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.items).toHaveLength(3);
   });
 
+  it('warns on a document listed twice and still imports both rows', async () => {
+    const job = await open.dryRun(
+      csv([
+        item({ external_id: 'OI600', doc_no: 'VS-dup' }),
+        item({ external_id: 'OI601', doc_no: 'VS-dup' }),
+        item({
+          external_id: 'OI602',
+          doc_no: 'VS-dup',
+          remaining_amount: '20.00',
+        }),
+      ]),
+    );
+    expect(job.totals).toMatchObject({ create: 3, error: 0 });
+    const rows = await open.rowsOf(job.id);
+    expect(rows.map((row) => row.warnings)).toEqual([
+      [],
+      [
+        expect.objectContaining({
+          code: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
+          params: { row: String(rows[0].row_no) },
+        }),
+      ],
+      [],
+    ]);
+
+    await open.applyJob(job.id);
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(3);
+    expect(list.totals.remaining_amount).toBe('160.00');
+  });
+
   it('warns on an older file and replaces the newer snapshot only after confirmation', async () => {
     await importSnapshot(SNAPSHOT());
     const job = await open.dryRun(
@@ -1151,6 +1182,7 @@ describe('Legacy open item import (e2e)', () => {
         expect(body).toEqual({
           customer_id: customerIds.C001,
           has_overdue: true,
+          as_of: day(-1),
         });
       }
       await get(flagPath(customerIds.C001), tech).expect(403);
@@ -1175,7 +1207,11 @@ describe('Legacy open item import (e2e)', () => {
       const flag = async (bearer = sales) =>
         (await get(flagPath(customerIds.C001), bearer).expect(200))
           .body as unknown;
-      const no = { customer_id: customerIds.C001, has_overdue: false };
+      const no = {
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      };
 
       await createInvoice('DRAFT', -10);
       await createInvoice('ISSUED', 10);
@@ -1222,11 +1258,19 @@ describe('Legacy open item import (e2e)', () => {
       // C002 has only an item due in the future and a settled overdue one.
       expect(
         (await get(flagPath(customerIds.C002), sales).expect(200)).body,
-      ).toEqual({ customer_id: customerIds.C002, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C002,
+        has_overdue: false,
+        as_of: null,
+      });
       expect(
         (await get(flagPath(customerIds.C001), suite.otherToken).expect(200))
           .body,
-      ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      });
     });
   });
 });

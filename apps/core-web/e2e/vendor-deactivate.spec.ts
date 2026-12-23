@@ -8,6 +8,7 @@ import { draftPurchase } from './utils/vehicle-purchase-mocks'
 import { mockVendorDetailApi } from './utils/vendor-detail-mocks'
 import { createMockListResponse, createMockVendor } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { isTableRow } from './utils/list-row'
 
 /** AUT-1835: a vendor with documents is deactivated instead of deleted; inactive vendors leave the pickers (synthetic data). */
 const list = DE_FINANCE.vendors.list
@@ -49,7 +50,7 @@ async function mockVehiclePurchaseBase(page: Page) {
 
 async function openRowMenu(page: Page, name: string) {
   const row = page.getByRole('row').filter({ hasText: name })
-  if (await row.count()) {
+  if (await isTableRow(page, name)) {
     await row.getByRole('cell').first().click({ button: 'right' })
   } else {
     await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: /Zeilenaktionen/ }).click()

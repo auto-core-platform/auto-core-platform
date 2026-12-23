@@ -1,7 +1,8 @@
-import { test, expect, type Browser, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Browser, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -91,6 +92,7 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
   })
   let snapshot = options.frozen ? server.order() : null
   let lose = options.loseResponse ?? false
+  await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
