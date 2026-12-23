@@ -7,6 +7,7 @@ const SIMULATED_API_RTT_MS = 80
 type RouteTimingResult = {
   route: string
   readyMs: number
+  rowsShownAtMs: number | null
   fcpMs: number | null
   lcpMs: number | null
   domInteractiveMs: number | null
@@ -119,7 +120,8 @@ async function installPerfObservers(page: Page) {
         perfState.rowsShownAtMs = performance.now()
       }
     })
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
+    // The root element of this moment is replaced when the page is parsed: watch the document.
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
   })
 }
 
@@ -137,6 +139,7 @@ async function readPerfMetrics(page: Page) {
       .map((entry) => entry.responseEnd)
       .filter((end) => end > 0 && rowsShownAtMs !== null && end <= rowsShownAtMs)
     return {
+      rowsShownAtMs,
       fcpMs: perfState?.fcpMs ?? null,
       lcpMs: perfState?.lcpMs ?? null,
       domInteractiveMs: nav ? Math.round(nav.domInteractive) : null,
@@ -308,6 +311,7 @@ async function measureRoute(
   const entry: RouteTimingResult = {
     route,
     readyMs,
+    rowsShownAtMs: perf.rowsShownAtMs,
     fcpMs: perf.fcpMs,
     lcpMs: perf.lcpMs,
     domInteractiveMs: perf.domInteractiveMs,
@@ -347,7 +351,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('link', { name: 'PO-9' })).toBeVisible()
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
-    expect(purchaseOrders.responseToPaintMs).toBeDefined()
+    expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
     expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
     expect(purchaseOrders.readyMs).toBeLessThan(10_000)
   })
@@ -363,7 +367,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       },
       { purchaseOrderDelayMs: 250 },
     )
-    expect(purchaseOrders.responseToPaintMs).toBeDefined()
+    expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
     expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
   })
 
