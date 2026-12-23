@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -7,6 +8,7 @@ import {
   AuditActorType,
   AuditLogAction,
   InvoiceStatus,
+  Payment,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -113,6 +115,54 @@ function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
     );
   }
   return balance;
+}
+
+type ReversalRule = {
+  source: 'MANUAL_TRANSFER' | 'EXTERNAL_SETTLEMENT';
+  /** Day the payment is booked on; decides the period lock (else the day it was recorded). */
+  bookingDay: (payment: Payment) => Date | null;
+  isReversible: (payment: Payment) => boolean;
+  refusal: string;
+  refuse: (message: string) => ConflictException;
+};
+
+const MANUAL_TRANSFER_REVERSAL: ReversalRule = {
+  source: 'MANUAL_TRANSFER',
+  bookingDay: (payment) => payment.transfer_date,
+  isReversible: (payment) =>
+    payment.method === PaymentMethod.BANK_TRANSFER &&
+    payment.bank_transaction_id === null &&
+    payment.status === PaymentStatus.SETTLED,
+  refusal: 'Only an open manual transfer can be reversed here.',
+  refuse: (message) =>
+    transferConflict(
+      TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_NOT_REVERSIBLE,
+      message,
+    ),
+};
+
+/** ACP cash register payments are SETTLED with a fiscal receipt and need a cancellation receipt instead. */
+const EXTERNAL_SETTLEMENT_REVERSAL: ReversalRule = {
+  source: 'EXTERNAL_SETTLEMENT',
+  bookingDay: (payment) => payment.external_receipt_date,
+  isReversible: (payment) =>
+    (payment.method === PaymentMethod.CASH ||
+      payment.method === PaymentMethod.CARD) &&
+    payment.status === PaymentStatus.SETTLED_EXTERNAL,
+  refusal:
+    'Only a cash or card payment of an external cash register can be reversed here.',
+  refuse: (message) =>
+    new ConflictException({
+      code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_REVERSIBLE,
+      message,
+    }),
+};
+
+function assertCashRole(tenantContext: TenantContextService) {
+  const role = tenantContext.getAuthenticatedUser()?.role;
+  if (role !== 'OWNER' && role !== 'ADMIN') {
+    throw new ForbiddenException('Tenant admin access is required.');
+  }
 }
 
 @Injectable()
@@ -236,6 +286,35 @@ export class TransferPaymentService {
     dto: ReverseTransferPaymentDto,
   ) {
     assertBankReconciliationRole(this.tenantContext);
+    return this.reverseRecorded(
+      invoiceId,
+      paymentId,
+      dto,
+      MANUAL_TRANSFER_REVERSAL,
+    );
+  }
+
+  /** AUT-3319: Storno of a cash/card payment settled in an external cash register (cash right: OWNER/ADMIN). */
+  async reverseExternal(
+    invoiceId: string,
+    paymentId: string,
+    dto: ReverseTransferPaymentDto,
+  ) {
+    assertCashRole(this.tenantContext);
+    return this.reverseRecorded(
+      invoiceId,
+      paymentId,
+      dto,
+      EXTERNAL_SETTLEMENT_REVERSAL,
+    );
+  }
+
+  private async reverseRecorded(
+    invoiceId: string,
+    paymentId: string,
+    dto: ReverseTransferPaymentDto,
+    rule: ReversalRule,
+  ) {
     const { tenantId, siteId } = await this.scope();
     const pre = await this.loadInvoice(
       this.prisma,
@@ -264,24 +343,17 @@ export class TransferPaymentService {
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
-        payment.transfer_date ?? payment.createdAt,
+        rule.bookingDay(payment) ?? payment.createdAt,
         pre.legal_entity_id,
       );
-      if (
-        payment.method !== PaymentMethod.BANK_TRANSFER ||
-        payment.bank_transaction_id !== null ||
-        payment.status !== PaymentStatus.SETTLED
-      ) {
-        throw transferConflict(
-          TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_NOT_REVERSIBLE,
-          'Only an open manual transfer can be reversed here.',
-        );
+      if (!rule.isReversible(payment)) {
+        throw rule.refuse(rule.refusal);
       }
       const updated = await tx.payment.updateMany({
         where: {
           id: paymentId,
           tenant_id: tenantId,
-          status: PaymentStatus.SETTLED,
+          status: payment.status,
         },
         data: {
           status: PaymentStatus.REVERSED,
@@ -290,10 +362,7 @@ export class TransferPaymentService {
         },
       });
       if (updated.count !== 1) {
-        throw transferConflict(
-          TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_NOT_REVERSIBLE,
-          'The payment was already reversed.',
-        );
+        throw rule.refuse('The payment was already reversed.');
       }
       const fresh = await this.loadInvoice(tx, tenantId, siteId, invoiceId);
       const balance = computeInvoiceBalance(fresh);
@@ -309,12 +378,12 @@ export class TransferPaymentService {
       }
       await this.audit(tx, tenantId, userId, paymentId, AuditLogAction.UPDATE, {
         before: {
-          status: PaymentStatus.SETTLED,
+          status: payment.status,
           amount: payment.amount.toFixed(2),
         },
         after: {
           invoice_id: invoiceId,
-          source: 'MANUAL_TRANSFER',
+          source: rule.source,
           status: PaymentStatus.REVERSED,
           reversal_reason: dto.reason,
           outstanding_after: balance.outstanding.toFixed(2),
