@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   assertTenantAdmin,
@@ -22,6 +23,7 @@ export class LegacyOpenItemRestoreService {
   constructor(
     private readonly tenantContext: TenantContextService,
     private readonly prisma: PrismaService,
+    private readonly realtime: DashboardRealtimeService,
   ) {
     this.audit = new ImportAuditWriter(tenantContext);
   }
@@ -84,7 +86,14 @@ export class LegacyOpenItemRestoreService {
         jobId,
         { replaced: locked.current, restored: locked.previous },
       );
-      return locked;
+      return { ...locked, previous: locked.previous };
+    });
+    // After the commit: the current snapshot changed, so open lists of other users reload (AUT-2985).
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+      action: 'UPDATED',
+      entityId: state.previous.run_id,
+      asOf: state.previous.as_of,
     });
     return this.view(tenantId, state);
   }
