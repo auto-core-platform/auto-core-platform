@@ -298,6 +298,15 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => expect(row).toHaveAttribute('aria-selected', 'true'))
   })
 
+  it('WHEN a list search matches nothing THEN the week view, which has no search box, still shows the vehicle', () => {
+    renderPage('/workshop/loaner-vehicles?search=zzzz')
+    expect(screen.queryByText('Golf Ersatz')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+
+    expect(screen.getByTestId('loaner-week-row-loaner-1')).toBeInTheDocument()
+  })
+
   it('renders fleet header with overdue badge', () => {
     vi.mocked(loanerApi.useOverdueLoanerBookings).mockReturnValue({
       data: {
@@ -846,6 +855,144 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.queryByTestId('availability-row-loaner-1')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Verfügbarkeit')).not.toBeInTheDocument()
     expect(screen.getAllByText('Golf Ersatz')).toHaveLength(1)
+  })
+
+  describe('free vehicle search, status filter and week view (AUT-3983)', () => {
+    const busyVehicle = { ...mockFleetVehicle, id: 'loaner-2', displayName: 'Polo Ersatz' }
+    const fleetNames = () =>
+      within(screen.getByRole('table'))
+        .getAllByText(/Ersatz$/)
+        .map((node) => node.textContent)
+
+    function mockTwoVehicles(data: unknown = undefined, extra: Record<string, unknown> = {}) {
+      vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+        data: { data: [busyVehicle, mockFleetVehicle] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+      vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
+        data: data ?? {
+          data: [
+            { vehicle: busyVehicle, available: false },
+            { vehicle: mockFleetVehicle, available: true },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        ...extra,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
+      vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+        data: { data: [] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    }
+
+    it('WHEN Morgen is picked THEN free vehicles come first with "Buchen" and the dialog takes the period', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+
+      expect(fleetNames()).toEqual(['Golf Ersatz', 'Polo Ersatz'])
+      expect(screen.queryByRole('button', { name: 'Polo Ersatz buchen' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Golf Ersatz buchen' }))
+      const dialog = screen.getByRole('dialog')
+      expect((within(dialog).getByLabelText('Geplant von') as HTMLInputElement).value).toBe(
+        (screen.getByLabelText('Frei von') as HTMLInputElement).value,
+      )
+      expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
+    })
+
+    it('WHEN the end is not after the start THEN an error shows and nothing is offered', () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.change(screen.getByLabelText('Frei von'), { target: { value: '2030-06-12T08:00' } })
+      fireEvent.change(screen.getByLabelText('bis'), { target: { value: '2030-06-11T08:00' } })
+      expect(screen.getByRole('alert')).toHaveTextContent('Ende muss nach dem Beginn liegen.')
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+    })
+
+    it('WHEN availability cannot be loaded THEN an error shows and the fleet stays listed', () => {
+      mockTwoVehicles(null, { data: undefined, isError: true })
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Heute' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Verfügbarkeit konnte nicht geladen werden.')
+      expect(fleetNames()).toEqual(['Polo Ersatz', 'Golf Ersatz'])
+    })
+
+    it('WHEN the URL names a status THEN only those vehicles show, and an empty result says so', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles?state=workshop')
+      expect(screen.getByRole('radio', { name: 'In Werkstatt' })).toBeChecked()
+      expect(screen.getByText('Keine Fahrzeuge für diesen Filter.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'In Werkstatt' }))
+      await waitFor(() => expect(fleetNames()).toEqual(['Polo Ersatz', 'Golf Ersatz']))
+    })
+
+    it('WHEN a free day is clicked in the week view THEN the booking opens for that vehicle and day', async () => {
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      const gaps = within(screen.getByTestId('loaner-week-row-loaner-1')).getAllByRole('button')
+      fireEvent.click(gaps[gaps.length - 1])
+      const dialog = screen.getByRole('dialog')
+      expect(await within(dialog).findByTestId('booking-vehicle')).toHaveTextContent('W-LOAN 1')
+      expect((within(dialog).getByLabelText('Geplant von') as HTMLInputElement).value).toMatch(/T08:00$/)
+      expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
+    })
+
+    describe.each([
+      { name: 'failed', isError: true, role: 'alert', text: 'Buchungen konnten nicht geladen werden.' },
+      { name: 'pending', isError: false, role: 'paragraph', text: 'Lädt…' },
+    ])('bookings $name', ({ isError, role, text }) => {
+      beforeEach(() => {
+        mockTwoVehicles()
+        vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+          data: undefined,
+          isLoading: !isError,
+          isError,
+        } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+      })
+      const message = () => screen.getAllByRole(role).find((node) => node.textContent === text)
+
+      it('WHEN the week view is open THEN no day is offered as free', () => {
+        renderPage('/workshop/loaner-vehicles')
+        fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+        expect(message()).toBeDefined()
+        expect(within(screen.getByTestId('loaner-week-view')).queryAllByRole('button')).toHaveLength(0)
+      })
+
+      it.each(['free', 'loaned', 'overdue'])('WHEN the URL filters %s THEN no list and no "no vehicles" answer shows', (state) => {
+        renderPage(`/workshop/loaner-vehicles?state=${state}`)
+        expect(message()).toBeDefined()
+        expect(screen.queryByRole('table')).not.toBeInTheDocument()
+        expect(screen.queryByText('Golf Ersatz')).not.toBeInTheDocument()
+        expect(screen.queryByText('Keine Fahrzeuge für diesen Filter.')).not.toBeInTheDocument()
+      })
+    })
+
+    it.each([
+      { name: 'loads', extra: { data: undefined, isLoading: true }, text: 'Lädt…' },
+      { name: 'fails', extra: { data: undefined, isError: true }, text: 'Verfügbarkeit konnte nicht geladen werden.' },
+    ])('WHEN "Frei" is filtered and availability $name THEN it does not say there are no vehicles', ({ extra, text }) => {
+      mockTwoVehicles(null, extra)
+      renderPage('/workshop/loaner-vehicles?state=free')
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+      expect(screen.getByText(text)).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      expect(screen.queryByText('Keine Fahrzeuge für diesen Filter.')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the role cannot book THEN neither "Buchen" nor free days are offered', () => {
+      accessRole.current = 'TECH'
+      mockTwoVehicles()
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Morgen' }))
+      expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+      expect(within(screen.getByTestId('loaner-week-view')).queryAllByRole('button')).toHaveLength(0)
+    })
   })
 
   it('WHEN the booking opens THEN the dialog names vehicle and plate and shows the vehicle is free', async () => {

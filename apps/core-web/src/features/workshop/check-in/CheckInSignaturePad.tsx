@@ -21,7 +21,6 @@ type Props = {
   onAcknowledgedChange: (value: boolean) => void
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
-  onSignatureCanvasClear?: () => void
   /** Reports whether the pad currently holds ink, so the caller can enable its primary action. */
   onInkChange?: (hasInk: boolean) => void
   /** Check-in only: marks the fields as required and shows each missing one inline. */
@@ -145,7 +144,6 @@ export function CheckInSignaturePad({
   onAcknowledgedChange,
   padRef,
   signaturePreviewUrl,
-  onSignatureCanvasClear,
   onInkChange,
   missing,
   intro,
@@ -157,7 +155,6 @@ export function CheckInSignaturePad({
     readOnly,
     padRef,
     onInkChange,
-    onSignatureCanvasClear,
     inkRef,
     inkBasis,
   })

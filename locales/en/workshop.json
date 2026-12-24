@@ -2371,6 +2371,12 @@
       "previewFailed": "Cost could not be calculated.",
       "ownInvoice": "Create a separate invoice"
     },
+    "discard": {
+      "title": "Discard entries?",
+      "body": "Unsaved entries will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
+    },
     "damage": {
       "knownTitle": "Known damage",
       "loading": "Loading…",
@@ -2386,10 +2392,13 @@
       "noteRequired": "Enter a description",
       "photoAdd": "Take photo",
       "photoReplace": "Replace photo",
+      "photoPending": "Processing photo…",
       "photoInput": "Photo",
       "photoAlt": "Damage photo",
       "photoFailed": "Photo could not be processed",
       "add": "Add damage",
+      "clear": "Discard entry",
+      "full": "At most 4 new damages",
       "remove": "Remove damage",
       "followUpTitle": "New damage recorded: {{count}}",
       "followUpWorkshop": "Send car to workshop",
@@ -2434,6 +2443,33 @@
       "save": "Save",
       "saved": "Order linked",
       "unchanged": "Choose a different order"
+    },
+    "finder": {
+      "from": "Free from",
+      "to": "to",
+      "quickRange": "Quick range",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "twoDays": "2 days",
+      "reset": "Reset",
+      "stateFilter": "Status filter",
+      "state": {
+        "free": "Free",
+        "loaned": "With customer",
+        "overdue": "Overdue",
+        "workshop": "In workshop"
+      },
+      "view": "View",
+      "list": "List",
+      "week": "Week",
+      "inPeriod": "In period",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "emptyFilter": "No vehicles for this filter.",
+      "weekAria": "Week view",
+      "gapAria": "Book {{name}} on {{day}}",
+      "barAria": "{{customer}}, {{from}} to {{to}}",
+      "bookingsFailed": "Bookings could not be loaded."
     },
     "returnJump_one": "{{km}} km in {{count}} day, is that right?",
     "returnJump_other": "{{km}} km in {{count}} days, is that right?",
@@ -3198,6 +3234,7 @@
     "complete": {
       "offline": "Offline: cannot complete check-in",
       "changed": "Someone else changed this check-in in the meantime. The changes were taken over. Please check the entries and have it signed again.",
+      "changedUnknown": "The check-in has a newer version by now. Please check the entries and have it signed again.",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
@@ -3212,7 +3249,9 @@
       "paletteAction": "Complete check-in",
       "photosWaiting_one": "{{count}} photo not uploaded yet",
       "photosWaiting_other": "{{count}} photos not uploaded yet",
-      "photosUnavailable": "Photos not loaded yet"
+      "photosUnavailable": "Photos not loaded yet",
+      "uploadsRefused401": "Photo upload stopped: your sign-in has expired. Please reload the page and sign in again. Do not sign out, or the waiting photos are deleted.",
+      "uploadsRefused403": "Photo upload stopped: you do not have permission. Please ask someone with administrator rights, then try again."
     },
     "review": {
       "errors": {

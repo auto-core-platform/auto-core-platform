@@ -54,8 +54,7 @@ export function LoanerReturnFormFields({ form, billing, onBillingChange, booking
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
       <LoanerDamageSection
         vehicleId={booking?.loanerVehicleId}
-        drafts={form.damageDrafts}
-        onDraftsChange={form.setDamageDrafts}
+        capture={form.damage}
         newTitleKey='loaner.damage.newAtReturn'
       />
       <LoanerDamageField value={form.damageNotes} onChange={form.setDamageNotes} />

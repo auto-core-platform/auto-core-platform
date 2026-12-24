@@ -1708,6 +1708,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMOUNT_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_APPLY_FAILED": {
       "public": true,
       "params": []
