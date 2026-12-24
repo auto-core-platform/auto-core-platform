@@ -661,6 +661,7 @@ describe('VehicleStockQueryService', () => {
         plate: 'ZG-5555',
         color: 'Grey',
         mileage: 30000,
+        inventory_role: VehicleInventoryRole.USED,
         updatedAt: new Date('2026-01-01'),
       };
 

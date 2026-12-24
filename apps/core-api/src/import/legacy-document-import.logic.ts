@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
 import { ImportEntityType } from '@prisma/client';
 import {
+  amountOutOfRangeIssue,
   cell,
   invalidIssue,
   parseIsoDay,
   requiredIssue,
 } from './canonical-csv-cell.util.js';
 import type { ImportRowIssue } from './import.types.js';
-import { tryParseMoneyToCents } from './migration-money.util.js';
+import {
+  exceedsMoneyColumn,
+  tryParseMoneyToCents,
+} from './migration-money.util.js';
 
 /** Document types each legacy import type accepts (the canonical file mixes all of them). */
 export const LEGACY_DOC_TYPES_BY_ENTITY = {
@@ -33,7 +37,6 @@ export const LEGACY_LINE_TYPES = [
   'TEXT',
 ] as const;
 const COST_BEARERS = ['CUSTOMER', 'WARRANTY', 'GOODWILL', 'INTERNAL'] as const;
-const MAX_MONEY_CENTS = 9_999_999_999n;
 const MAX_INT = 2_147_483_647;
 const SIGNED_MONEY = /^-?(0|[1-9]\d{0,17})\.\d{2}$/;
 /** Matches Decimal(10,3): at most 7 integer digits. */
@@ -153,12 +156,8 @@ function optional(
 }
 
 function moneyCents(raw: string): bigint | null {
-  if (!SIGNED_MONEY.test(raw)) {
-    return null;
-  }
-  const cents = tryParseMoneyToCents(raw);
-  return cents !== null && cents <= MAX_MONEY_CENTS && cents >= -MAX_MONEY_CENTS
-    ? cents
+  return SIGNED_MONEY.test(raw) && !exceedsMoneyColumn(raw)
+    ? tryParseMoneyToCents(raw)
     : null;
 }
 
@@ -203,7 +202,9 @@ function parseMoneyField(
   options: { signed: boolean },
 ): string {
   const cents = moneyCents(raw);
-  if (cents === null || (!options.signed && cents < 0n)) {
+  if (exceedsMoneyColumn(raw)) {
+    issues.push(amountOutOfRangeIssue(field));
+  } else if (cents === null || (!options.signed && cents < 0n)) {
     issues.push(invalidIssue(field, `${field} must be an exact money amount`));
   }
   return raw;

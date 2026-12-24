@@ -501,6 +501,83 @@ describe('AccountingExportSettingsPanel', () => {
     detailState.data = null
   })
 
+  const changes = {
+    added: [],
+    changed: [],
+    cancelled: [{ id: 'bill-7', kind: 'PURCHASE_INVOICE', number: 'ER-7', date: '2026-01-12' }],
+  }
+  const summary = 'Seitdem geändert: 1 storniert, 0 geändert, 0 neu'
+
+  it('AUT-2888: run history marks a changed run and the detail names the document', async () => {
+    Object.assign(historyRun, { changesSinceRun: changes })
+    detailState.data = {
+      ...historyRun,
+      grossTotal: null,
+      documents: [],
+      profileSnapshot: {},
+      documentManifest: {},
+      siteIds: [],
+      leftOutDocuments: [],
+    }
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(summary)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('cell', { name: 'Ada Admin' }))
+
+    const detail = await screen.findByTestId('accounting-export-changes')
+    expect(within(detail).getByText('Storniert')).toBeInTheDocument()
+    expect(within(detail).getByText('ER-7')).toBeInTheDocument()
+    detailState.data = null
+    Object.assign(historyRun, { changesSinceRun: undefined })
+  })
+
+  it('AUT-2888: run history reads "Unverändert" for a run without differences', async () => {
+    Object.assign(historyRun, { changesSinceRun: { added: [], changed: [], cancelled: [] } })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('cell', { name: deSettings.accountingExport.changes.none })).toBeInTheDocument()
+    Object.assign(historyRun, { changesSinceRun: undefined })
+  })
+
+  it('AUT-2888: the overlap dialog names the differences of the earlier run', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      overlaps: [
+        {
+          id: 'prior-run',
+          dateFrom: '2026-01-01',
+          dateTo: '2026-01-31',
+          createdAt: '2026-02-01T10:00:00.000Z',
+          fileSha256: 'abc',
+          documentCount: 2,
+          changesSinceRun: changes,
+        },
+      ],
+    })
+    render(
+      <MemoryRouter
+        initialEntries={['/?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31&preview=1']}
+      >
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText(deSettings.accountingExport.preview.title)
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.generate }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(summary)).toBeInTheDocument()
+    expect(within(dialog).getByText('ER-7')).toBeInTheDocument()
+  })
+
   it('clears preview after profile autosave so Generate stays disabled', async () => {
     previewMutateAsync.mockResolvedValue(previewResult)
 

@@ -15,15 +15,21 @@ const complete: VehicleSaleConfirmInput = {
   buyerIsConsumer: true,
   garantieMonths: 12,
   tradeIn: { make: 'Skoda', model: 'Octavia', vin: 'WVWZZZ1KZAW000001', purchase_price: 5000 },
+  taxScheme: 'margin',
 }
 
 describe('buildVehicleSaleConfirmSummary', () => {
+  it('names standard VAT for a standard sale', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, taxScheme: 'standard' })
+    expect(text).toContain(`${deVehicleStock.sale.preview.taxMode}: ${deVehicleStock.tax.standard}`)
+  })
+
   it('lists vehicle, buyer, price, tax mode, trade-in, warranty and handover', () => {
     const text = buildVehicleSaleConfirmSummary(t, complete)
     expect(text).toContain('2019 VW Golf')
     expect(text).toContain('Susi Sorglos')
     expect(text).toContain('24.990')
-    expect(text).toContain(deVehicleStock.sale.subtitleMargin)
+    expect(text).toContain(deVehicleStock.tax.margin)
     expect(text).toContain('Skoda Octavia')
     expect(text).toContain('12 Monate Garantie')
     expect(text).toContain(deVehicleStock.sale.confirm.irreversible)

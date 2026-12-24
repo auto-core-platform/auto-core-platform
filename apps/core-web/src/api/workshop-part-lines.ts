@@ -59,14 +59,18 @@ export function useUndoIssueWorkshopPartLine() {
   })
 }
 
-type ReturnStagedPartLineTarget = PartLineTarget & { returnLocationId: string; quantity?: number }
+type ReturnStagedPartLineTarget = PartLineTarget & {
+  returnLocationId: string
+  quantity?: number
+  stillNeeded: boolean
+}
 
 /** Returns full or partial staged quantity of a part line back to a storage bin (AUT-3125). */
 export function useReturnStagedWorkshopPartLine() {
   const refresh = useRefreshAfterPartLineChange()
   return useMutation<unknown, Error, ReturnStagedPartLineTarget>({
     mutationKey: ['workshop', 'part-line', 'return-staged'],
-    mutationFn: async ({ orderId, taskId, lineItemId, returnLocationId, quantity }) => {
+    mutationFn: async ({ orderId, taskId, lineItemId, returnLocationId, quantity, stillNeeded }) => {
       const response = await fetchWithAuth(
         `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/return-staged`,
         {
@@ -74,6 +78,7 @@ export function useReturnStagedWorkshopPartLine() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             returnLocationId,
+            stillNeeded,
             ...(quantity !== undefined ? { quantity } : {}),
           }),
         },

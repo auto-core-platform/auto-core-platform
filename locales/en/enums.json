@@ -207,6 +207,17 @@
   "agent": {
     "genericName": "Agent"
   },
+  "importAmountField": {
+    "original_amount": "Original amount",
+    "remaining_amount": "Remaining amount",
+    "net_total": "Net total",
+    "vat_total": "VAT total",
+    "gross_total": "Gross total",
+    "unit_price": "Unit price",
+    "net": "Net",
+    "vat": "VAT",
+    "gross": "Gross"
+  },
   "importEntityType": {
     "CUSTOMER": "Customer",
     "VEHICLE": "Vehicle",
@@ -760,6 +771,9 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "part_quantity": "Part quantity",
+      "part_returned": "Returned to stock",
+      "part_still_needed": "Part still needed",
       "order_number": "Order number",
       "purpose": "Order purpose",
       "bill_to_customer_id": "Bill-to customer",
@@ -833,6 +847,10 @@
       "package_version_id": "Package version",
       "package_group_id": "Package group",
       "customer_share_pct": "Customer share (%)"
+    },
+    "financesettings": {
+      "unlock_reason": "Unlock reason",
+      "legal_entity_name": "Legal entity"
     }
   },
   "bankStatementField": {

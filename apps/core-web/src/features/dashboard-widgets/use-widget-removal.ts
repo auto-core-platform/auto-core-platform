@@ -16,10 +16,7 @@ function distinctWidgetLines(
   sourcesByKey: Record<string, DashboardWidgetTableSource>,
   t: TFunction<'common'>,
 ) {
-  const names = widgets.map((widget) => {
-    const source = sourcesByKey[widget.sourceKey]
-    return source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
-  })
+  const names = widgets.map((widget) => resolveDashboardWidgetDisplayName(widget, sourcesByKey[widget.sourceKey], t))
   return widgets.map((widget, index) => {
     const name = names[index]
     const shared = names.indexOf(name) !== names.lastIndexOf(name)

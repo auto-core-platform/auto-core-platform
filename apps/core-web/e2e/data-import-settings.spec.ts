@@ -1655,6 +1655,41 @@ test('AUT-2966: open-item file with one faulty row shows reason and next step an
   })
 })
 
+test('AUT-2975: open-item amount above the limit is an error row that names field and reason (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await installSettingsShellMocks(page)
+  const openItemJob = {
+    ...createMockImportJob({
+      id: 'import-job-open-items-big',
+      file_name: 'open_items.csv',
+      mapping: { external_id: 'external_id', original_amount: 'original_amount' },
+      totals: { rows: 1, create: 0, update: 0, skip: 0, error: 1 },
+    }),
+    entity_type: 'LEGACY_OPEN_ITEM' as const,
+    stalled: false,
+    progress: null,
+  }
+  const error = { code: 'IMPORT_AMOUNT_OUT_OF_RANGE', field: 'original_amount', message: 'out of range' }
+  await installImportMocks(page, {
+    job: openItemJob,
+    rows: [{ row_no: 2, external_id: 'OI-BIG', action: 'ERROR', entity_id: null, errors: [error], warnings: [] }],
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/imports/${openItemJob.id}`), async (route) => {
+    await route.fulfill({ json: openItemJob })
+  })
+
+  await page.goto(`/settings/data-import?job=${openItemJob.id}`)
+
+  const reason = page.getByText(deErrors.codes.IMPORT_AMOUNT_OUT_OF_RANGE)
+  await expect(reason).toContainText(`(${deEnums.importAmountField.original_amount})`)
+  await expect(page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.applyImport })).toBeDisabled()
+  await reason.scrollIntoViewIfNeeded()
+  await testInfo.attach('open-item-dry-run-amount-too-large-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
 for (const { lng, settings, errors } of [
   { lng: 'de', settings: DE_SETTINGS, errors: deErrors },
   { lng: 'en', settings: enSettings, errors: enErrors },

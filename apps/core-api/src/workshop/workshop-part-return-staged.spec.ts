@@ -83,6 +83,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
       quantity: 1,
+      stillNeeded: false,
       ledger: ledger as never,
     });
 
@@ -162,6 +163,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineQuantity: new Prisma.Decimal(2),
       lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
+      stillNeeded: false,
       ledger: ledger as never,
     });
 
@@ -215,6 +217,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineQuantity: new Prisma.Decimal(2),
       lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
+      stillNeeded: true,
       ledger: ledger as never,
       keepDemand: { atp: atp as never },
     });
@@ -234,6 +237,51 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       data: {
         quantity: new Prisma.Decimal(2),
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
+    });
+  });
+
+  it('reserves nothing for a moved appointment when the part is not needed (AUT-4402)', async () => {
+    const slice = {
+      id: 'res-1',
+      status: PartsReservationStatus.STAGED,
+      quantity: new Prisma.Decimal(2),
+      quantity_staged: new Prisma.Decimal(2),
+      quantity_consumed: new Prisma.Decimal(0),
+      quantity_returned: new Prisma.Decimal(0),
+      tote_cost_basis: null,
+      purchase_order_item_id: null,
+      detached_at: null,
+      requisition_line: null,
+    };
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([slice])
+      .mockResolvedValueOnce([]);
+    const atp = {
+      reserveOnHand: jest.fn<(...args: unknown[]) => Promise<void>>(),
+    };
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(2),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
+      returnLocationId: 'bin-1',
+      stillNeeded: false,
+      ledger: ledger as never,
+      keepDemand: { atp: atp as never },
+    });
+
+    expect(atp.reserveOnHand).not.toHaveBeenCalled();
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'line-1' },
+      data: {
+        quantity: new Prisma.Decimal(0),
+        part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
       },
     });
   });
@@ -266,6 +314,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
         lineQuantity: new Prisma.Decimal(2),
         lineStatus: WorkshopPartLineExecutionStatus.STAGED,
         returnLocationId: 'missing-bin',
+        stillNeeded: false,
         ledger: ledger as never,
       }),
     ).rejects.toMatchObject({
@@ -302,6 +351,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
         lineStatus: WorkshopPartLineExecutionStatus.STAGED,
         returnLocationId: 'bin-1',
         quantity: 3,
+        stillNeeded: false,
         ledger: ledger as never,
       }),
     ).rejects.toMatchObject({
@@ -344,6 +394,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
       returnLocationId: 'bin-1',
       quantity: 1,
+      stillNeeded: false,
       ledger: ledger as never,
     });
 
@@ -395,6 +446,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineQuantity: new Prisma.Decimal(2),
       lineStatus: WorkshopPartLineExecutionStatus.STAGED,
       returnLocationId: 'bin-1',
+      stillNeeded: false,
       ledger: ledger as never,
     });
 
@@ -457,6 +509,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       lineQuantity: new Prisma.Decimal(5),
       lineStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
       returnLocationId: 'bin-1',
+      stillNeeded: false,
       ledger: ledger as never,
     });
 
@@ -468,4 +521,62 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       },
     });
   });
+
+  it.each([
+    ['part', 1, 1],
+    ['full', 2, 0],
+  ])(
+    'keeps the line quantity and opens the demand again on a %s return of a still needed part',
+    async (_kind, returned, stagedLeft) => {
+      const slice = {
+        id: 'res-1',
+        status: PartsReservationStatus.STAGED,
+        quantity: new Prisma.Decimal(2),
+        quantity_staged: new Prisma.Decimal(2),
+        quantity_consumed: new Prisma.Decimal(0),
+        quantity_returned: new Prisma.Decimal(0),
+        tote_cost_basis: null,
+        purchase_order_item_id: null,
+        detached_at: null,
+        requisition_line: null,
+      };
+      tx.partsReservation.findMany
+        .mockResolvedValueOnce([slice])
+        .mockResolvedValueOnce([
+          {
+            ...slice,
+            status:
+              stagedLeft > 0
+                ? PartsReservationStatus.STAGED
+                : PartsReservationStatus.CANCELLED,
+            quantity_staged: new Prisma.Decimal(stagedLeft),
+            quantity_returned: new Prisma.Decimal(returned),
+          },
+        ]);
+
+      const result = await returnStagedLineQuantity(tx as never, {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        taskId: 'task-1',
+        lineItemId: 'line-1',
+        catalogItemId: 'cat-1',
+        stagingLocationId: 'tote-1',
+        lineQuantity: new Prisma.Decimal(2),
+        lineStatus: WorkshopPartLineExecutionStatus.STAGED,
+        returnLocationId: 'bin-1',
+        quantity: returned,
+        stillNeeded: true,
+        ledger: ledger as never,
+      });
+
+      expect(result.lineQuantity.toNumber()).toBe(2);
+      expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', id: 'line-1' },
+        data: {
+          quantity: new Prisma.Decimal(2),
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        },
+      });
+    },
+  );
 });

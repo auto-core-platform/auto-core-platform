@@ -309,6 +309,28 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     });
   });
 
+  it.each(['TECH', 'ACCOUNTING'] as const)(
+    'AUT-3579: refuses %s the tax case and the margin waiver',
+    async (role) => {
+      const id = '00000000-0000-4000-8000-000000000000';
+      for (const [method, url, body] of [
+        [
+          'post',
+          `/api/vehicle-purchases/${id}/tax-basis`,
+          { tax_basis: 'DEALER_MARGIN' },
+        ],
+        ['put', `/api/vehicle-sales/${id}/margin-waiver`, { waived: true }],
+      ] as const) {
+        const res = await request(app.getHttpServer())
+          [method](url)
+          .set('Authorization', bearers[role])
+          .send(body)
+          .expect(403);
+        expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
+      }
+    },
+  );
+
   describe('Einstand outside the stock routes (AUT-3578)', () => {
     const COST_TEXT = /stock_cost_basis|purchase_price/;
 
@@ -316,6 +338,7 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       call('post', '/api/vehicle-purchases', bearers.SALES, {
         seller_type: 'VENDOR',
         vendor_id: suite.vendorId,
+        tax_basis: 'DEALER_MARGIN',
         vin: vin(tag),
         make: 'Volkswagen',
         model: 'Golf',

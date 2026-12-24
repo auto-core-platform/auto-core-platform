@@ -48,6 +48,8 @@ const LIST_READERS: Record<string, Record<string, Reader>> = {
       buildPickerlDueQueryParams({}, query.filters.map((filter) => ({ id: filter.field, value: filter.value }))).status,
   },
   'gewaehrleistung-due': {},
+  'parts-shortages': {},
+  'workshop-pick-list': {},
   'credit-notes': { status: (query) => creditNoteStatusFilter(query) },
   // The estimates list reads its own `status` parameter.
   estimates: { status: (_query, _field, searchParams) => parseEstimateListView(searchParams).statuses.join(',') },

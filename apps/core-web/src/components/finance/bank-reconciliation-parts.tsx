@@ -7,12 +7,14 @@ import {
   type BankMatchQuality,
   type BankRecordedTransfer,
   type BankReferencedInvoice,
+  type BankLegacyOpenItem,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
 import { shortIban } from './BankImportStatus'
+import { BankInvoiceFacts, BankInvoiceLink } from './bank-invoice-facts'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -32,6 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { LegacyOpenItemsNotice } from '@/components/finance/bank-legacy-open-items'
 import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import { RecordedTransfersSuggestion } from './bank-recorded-transfers'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
@@ -384,9 +387,11 @@ function SuggestionCard({
   isSelected,
   isChecked,
   isCombined,
+  isBill,
   onSelect,
   onToggle,
 }: {
+  isBill: boolean
   suggestion: BankSuggestion
   referenceText: string | null | undefined
   index: number
@@ -407,31 +412,28 @@ function SuggestionCard({
         )
       : null
 
+  const headerId = `${useId()}-header`
+  const buttonId = `${headerId}-pick`
+
   return (
     <div className="flex items-stretch gap-1">
       <SuggestionCheck invoiceNumber={suggestion.invoiceNumber} index={index} checked={isChecked} onToggle={onToggle} />
-      <button
-        type="button"
-        data-suggestion-index={index}
-        onClick={onSelect}
-        onKeyDown={(event) => {
-          if (event.key !== ' ') return
-          event.preventDefault()
-          onToggle()
-        }}
+      {/* The button's ::after covers the whole card, so a click anywhere but the invoice link picks it. */}
+      <div
+        data-suggestion-card={index}
         className={cn(
-          'min-w-0 flex-1 rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          'relative min-w-0 flex-1 rounded-md border p-3 transition-colors duration-150 has-[button:focus-visible]:ring-1 has-[button:focus-visible]:ring-ring',
           isSelected || isChecked ? 'border-foreground bg-muted/60' : 'border-border bg-card hover:bg-muted/40',
         )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div id={headerId} className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {index < 3 ? (
               <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
                 {index + 1}
               </kbd>
             ) : null}
-            <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
+            <BankInvoiceLink invoiceId={suggestion.invoiceId} invoiceNumber={suggestion.invoiceNumber} isBill={isBill} />
             {isCombined ? (
               <Badge variant="default">{t('bankReconciliation.combinedBadge')}</Badge>
             ) : (
@@ -452,36 +454,51 @@ function SuggestionCard({
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums text-muted-foreground" data-remaining>
-          <span>
-            {t('bankReconciliation.remainingInvoiceLabel', {
-              amount: formatCurrency(Number(suggestion.remainingInvoiceAmount)),
-            })}
-          </span>
-          <span>
-            {t('bankReconciliation.remainingTransferLabel', {
-              amount: formatCurrency(Number(suggestion.unallocatedTransferAmount)),
-            })}
-          </span>
-        </div>
-        {otherInvoice ? (
-          <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
-            {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
-          </p>
-        ) : null}
-
-        {suggestion.reasons.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
-            {suggestion.reasons.map((reason, reasonIdx) => (
-              <Badge key={`${reason.code}-${reasonIdx}`} variant="secondary">
-                {t(`bankReconciliation.reasons.${reason.code}`, {
-                  value: formatReasonValue(reason.code, reason.value),
-                })}
-              </Badge>
-            ))}
+        <button
+          type="button"
+          id={buttonId}
+          aria-labelledby={`${headerId} ${buttonId}`}
+          data-suggestion-index={index}
+          onClick={onSelect}
+          onKeyDown={(event) => {
+            if (event.key !== ' ') return
+            event.preventDefault()
+            onToggle()
+          }}
+          className="block w-full text-left after:absolute after:inset-0 focus-visible:outline-none"
+        >
+          <BankInvoiceFacts invoice={suggestion} className="mt-1" />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums text-muted-foreground" data-remaining>
+            <span>
+              {t('bankReconciliation.remainingInvoiceLabel', {
+                amount: formatCurrency(Number(suggestion.remainingInvoiceAmount)),
+              })}
+            </span>
+            <span>
+              {t('bankReconciliation.remainingTransferLabel', {
+                amount: formatCurrency(Number(suggestion.unallocatedTransferAmount)),
+              })}
+            </span>
           </div>
-        ) : null}
-      </button>
+          {otherInvoice ? (
+            <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
+              {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
+            </p>
+          ) : null}
+
+          {suggestion.reasons.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
+              {suggestion.reasons.map((reason, reasonIdx) => (
+                <Badge key={`${reason.code}-${reasonIdx}`} variant="secondary">
+                  {t(`bankReconciliation.reasons.${reason.code}`, {
+                    value: formatReasonValue(reason.code, reason.value),
+                  })}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </button>
+      </div>
     </div>
   )
 }
@@ -631,7 +648,9 @@ function SuggestionsSection({
   checks,
   availableAmount,
   onToggle,
+  isBill,
 }: {
+  isBill: boolean
   suggestions: readonly BankSuggestion[]
   referenceText: string | null | undefined
   isLoading: boolean
@@ -679,6 +698,7 @@ function SuggestionsSection({
               isSelected={index === selectedIndex && checks.checkedIds.length === 0}
               isChecked={checks.checkedIds.includes(suggestion.invoiceId)}
               isCombined={checks.combinedIds.includes(suggestion.invoiceId)}
+              isBill={isBill}
               onSelect={() => onSelect(index)}
               onToggle={() => onToggle(suggestion.invoiceId)}
             />
@@ -979,6 +999,9 @@ type DetailPaneProps = {
   recordedTransfers: readonly BankRecordedTransfer[]
   onLinkRecordedTransfer: (transfer: BankRecordedTransfer) => void
   isLinking: boolean
+  legacyOpenItems: readonly BankLegacyOpenItem[]
+  onFileLegacy: (item: BankLegacyOpenItem) => void
+  isFilingLegacy: boolean
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -1002,8 +1025,7 @@ type DetailPaneProps = {
 }
 
 function OpenTransactionPanel({
-  referenceText,
-  canIgnore,
+  transaction,
   suggestions,
   isLoadingSuggestions,
   isSuggestionsError,
@@ -1027,19 +1049,23 @@ function OpenTransactionPanel({
   | 'recordedTransfers'
   | 'onLinkRecordedTransfer'
   | 'isLinking'
+  | 'legacyOpenItems'
+  | 'onFileLegacy'
+  | 'isFilingLegacy'
   | 'onRequestUndo'
   | 'onRequestAllocationUndo'
   | 'canUndoTransaction'
   | 'isUndoing'
 > & {
-  referenceText: string | null | undefined
-  canIgnore: boolean
+  transaction: BankTransactionItem
 }) {
+  // A debit settles incoming bills, so its suggestions and search hits link there.
+  const isBill = !transaction.is_credit
   return (
     <>
       <SuggestionsSection
         suggestions={suggestions}
-        referenceText={referenceText}
+        referenceText={transaction.reference_text}
         isLoading={isLoadingSuggestions}
         isError={isSuggestionsError}
         onRetry={onRetrySuggestions}
@@ -1048,10 +1074,11 @@ function OpenTransactionPanel({
         checks={checks}
         availableAmount={availableAmount}
         onToggle={onToggleSuggestion}
+        isBill={isBill}
       />
-      <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
+      <ManualMatchSection manual={manual} isBill={isBill} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
-        canIgnore={canIgnore}
+        canIgnore={transaction.status === 'UNMATCHED'}
         canConfirm={canConfirm}
         tiedCount={tiedCount}
         isConfirming={isConfirming}
@@ -1063,12 +1090,58 @@ function OpenTransactionPanel({
   )
 }
 
+/** What the reference of an open transaction points to besides the invoice suggestions. */
+function ReferenceMatchNotices({
+  isConfirming,
+  isIgnoring,
+  recordedTransfers,
+  isLinking,
+  onLinkRecordedTransfer,
+  referencedInvoices,
+  legacyOpenItems,
+  isFilingLegacy,
+  onFileLegacy,
+}: Pick<
+  DetailPaneProps,
+  | 'recordedTransfers'
+  | 'isLinking'
+  | 'onLinkRecordedTransfer'
+  | 'referencedInvoices'
+  | 'legacyOpenItems'
+  | 'isFilingLegacy'
+  | 'onFileLegacy'
+  | 'isConfirming'
+  | 'isIgnoring'
+>) {
+  const isBusy = isConfirming || isIgnoring
+  return (
+    <>
+      <RecordedTransfersSuggestion
+        transfers={recordedTransfers}
+        isBusy={isBusy}
+        isLinking={isLinking}
+        onLink={onLinkRecordedTransfer}
+      />
+      <ReferencedInvoicesNotice invoices={referencedInvoices} />
+      <LegacyOpenItemsNotice
+        items={legacyOpenItems}
+        disabled={isFilingLegacy || isBusy}
+        isFiling={isFilingLegacy}
+        onFile={onFileLegacy}
+      />
+    </>
+  )
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
   recordedTransfers,
   onLinkRecordedTransfer,
   isLinking,
+  legacyOpenItems,
+  onFileLegacy,
+  isFilingLegacy,
   onRequestAllocationUndo,
   returnDebit,
   canManageReturn,
@@ -1104,20 +1177,23 @@ export function TransactionDetailPane({
           />
         ) : null}
         {isOpen ? (
-          <RecordedTransfersSuggestion
-            transfers={recordedTransfers}
-            isBusy={pane.isConfirming || pane.isIgnoring}
+          <>
+          <ReferenceMatchNotices
+            isConfirming={pane.isConfirming}
+            isIgnoring={pane.isIgnoring}
+            recordedTransfers={recordedTransfers}
             isLinking={isLinking}
-            onLink={onLinkRecordedTransfer}
+            onLinkRecordedTransfer={onLinkRecordedTransfer}
+            referencedInvoices={referencedInvoices}
+            legacyOpenItems={legacyOpenItems}
+            isFilingLegacy={isFilingLegacy}
+            onFileLegacy={onFileLegacy}
           />
-        ) : null}
-        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
-        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
-            referenceText={transaction.reference_text}
-            canIgnore={transaction.status === 'UNMATCHED'}
+            transaction={transaction}
           />
+          </>
         ) : null}
         {pane.canUndoTransaction ? (
           <PersistentUndoFooter pinned={!isOpen} isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />
