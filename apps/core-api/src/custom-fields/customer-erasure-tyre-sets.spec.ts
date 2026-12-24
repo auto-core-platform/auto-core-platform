@@ -4,7 +4,14 @@ import {
   CUSTOMER_ERASE_TYRE_SETS_STORED,
 } from './customer-erasure-tyre-sets.js';
 
-const txWith = (sets: Array<{ id: string; number: string }>) => {
+const set = (n: number) => ({
+  id: `set-${n}`,
+  number: `TS-00000${n}`,
+  site_id: `site-${n}`,
+  site: { name: `Site ${n}` },
+});
+
+const txWith = (sets: Array<ReturnType<typeof set>>) => {
   const findMany = jest.fn().mockResolvedValue(sets);
   return { findMany, tx: { tyreSet: { findMany } } as never };
 };
@@ -22,16 +29,18 @@ describe('assertNoStoredTyreSets (AUT-4169)', () => {
         customer_id: 'cust-1',
         status: 'IN_STORAGE',
       },
-      select: { id: true, number: true },
+      select: {
+        id: true,
+        number: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
       orderBy: { number: 'asc' },
     });
   });
 
   it('refuses and names every stored set with its page link', async () => {
-    const { tx } = txWith([
-      { id: 'set-1', number: 'TS-000001' },
-      { id: 'set-2', number: 'TS-000002' },
-    ]);
+    const { tx } = txWith([set(1), set(2)]);
 
     const error = await assertNoStoredTyreSets(tx, 'tenant-1', 'cust-1').catch(
       (caught: unknown) => caught,
@@ -47,11 +56,15 @@ describe('assertNoStoredTyreSets (AUT-4169)', () => {
           id: 'set-1',
           number: 'TS-000001',
           href: '/workshop/tyre-storage/set-1',
+          siteId: 'site-1',
+          siteName: 'Site 1',
         },
         {
           id: 'set-2',
           number: 'TS-000002',
           href: '/workshop/tyre-storage/set-2',
+          siteId: 'site-2',
+          siteName: 'Site 2',
         },
       ],
     });

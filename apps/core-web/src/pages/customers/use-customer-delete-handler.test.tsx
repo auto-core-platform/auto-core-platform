@@ -63,7 +63,7 @@ describe('useCustomerDeleteHandler', () => {
     access.permissions.add('customer.erase')
     mockDelete(() =>
       Promise.reject(
-        Object.assign(new Error('Customer cannot be deleted because it has linked orders or invoices.'), {
+        Object.assign(new Error('Customer cannot be deleted because it has linked orders, invoices or tyre sets.'), {
           data: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES', message: 'Customer cannot be deleted.' },
         }),
       ),

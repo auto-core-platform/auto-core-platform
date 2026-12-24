@@ -6,8 +6,7 @@ import { getApiErrorBody } from '@/api/api-error'
 import { useEraseCustomer } from '@/api/customer-gdpr'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { matchesCustomerName } from './erase-confirmation'
-
-type StoredTyreSet = { number: string; href: string }
+import type { StoredTyreSet } from './StoredTyreSetLinks'
 
 /** The sets a `CUSTOMER_ERASE_TYRE_SETS_STORED` refusal names; empty for any other failure. */
 const storedTyreSets = (failure: unknown) => (getApiErrorBody(failure)?.tyreSets ?? []) as StoredTyreSet[]

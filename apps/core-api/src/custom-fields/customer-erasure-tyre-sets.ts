@@ -20,7 +20,12 @@ export async function assertNoStoredTyreSets(
       customer_id: customerId,
       status: TyreSetStatus.IN_STORAGE,
     },
-    select: { id: true, number: true },
+    select: {
+      id: true,
+      number: true,
+      site_id: true,
+      site: { select: { name: true } },
+    },
     orderBy: { number: 'asc' },
   });
   if (sets.length === 0) return;
@@ -35,6 +40,9 @@ export async function assertNoStoredTyreSets(
       id: set.id,
       number: set.number,
       href: `/workshop/tyre-storage/${set.id}`,
+      // The page only opens at the set's own site.
+      siteId: set.site_id,
+      siteName: set.site.name,
     })),
   });
 }

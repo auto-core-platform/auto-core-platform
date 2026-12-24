@@ -28,6 +28,7 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
   let customerId: string;
   let mainSiteId: string;
   let branchSiteId: string;
+  let mainSiteName: string;
 
   const erase = () =>
     request(app.getHttpServer())
@@ -74,6 +75,7 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
       where: { tenant_id: tenantId },
     });
     mainSiteId = main.id;
+    mainSiteName = main.name;
     const branch = await prismaT.site.create({
       data: {
         tenant_id: tenantId,
@@ -113,10 +115,15 @@ describe('GDPR erasure with tyre sets in storage (AUT-4169, e2e)', () => {
     expect(res.body).toMatchObject({
       code: 'CUSTOMER_ERASE_TYRE_SETS_STORED',
       params: { count: '2', numbers: 'TS-000001, TS-000002' },
-      tyreSets: [first, second].map((set) => ({
+      tyreSets: [
+        { set: first, siteName: mainSiteName },
+        { set: second, siteName: 'AUT-4169 branch' },
+      ].map(({ set, siteName }) => ({
         id: set.id,
         number: set.number,
         href: `/workshop/tyre-storage/${set.id}`,
+        siteId: set.site_id,
+        siteName,
       })),
     });
     await expect(customerRow()).resolves.toMatchObject({

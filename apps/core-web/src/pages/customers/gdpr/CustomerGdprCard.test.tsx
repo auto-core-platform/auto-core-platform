@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
@@ -22,6 +22,18 @@ const receivables = vi.hoisted(() => ({
   value: { data: { invoiceCount: 0, totalOutstanding: '0' } as unknown, isError: false, refetch: vi.fn() },
 }))
 vi.mock('@/api/receivables', () => ({ useCustomerReceivablesSummary: () => receivables.value }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'main' } }) }))
+const switchSite = vi.hoisted(() => vi.fn())
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: [{ id: 'main' }, { id: 'branch' }] }),
+  useSetActiveSite: ({ beforeRescope }: { beforeRescope: () => void }) => ({
+    isPending: false,
+    mutateAsync: async (siteId: string) => {
+      await switchSite(siteId)
+      beforeRescope()
+    },
+  }),
+}))
 
 registerGermanUiForTests()
 
@@ -37,12 +49,17 @@ const customer = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+function CurrentPath() {
+  return <output data-testid='path'>{useLocation().pathname}</output>
+}
+
 function renderCard(url = '/customers/c1') {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
         <CustomerGdprCard customer={customer} />
+        <CurrentPath />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -127,8 +144,8 @@ describe('CustomerGdprCard', () => {
 
   it('links every stored tyre set when the erasure is refused for them', async () => {
     const tyreSets = [
-      { id: 's1', number: 'RS-1', href: '/workshop/tyre-storage/s1' },
-      { id: 's2', number: 'RS-2', href: '/workshop/tyre-storage/s2' },
+      { id: 's1', number: 'RS-1', href: '/workshop/tyre-storage/s1', siteId: 'main', siteName: 'Zentrale' },
+      { id: 's2', number: 'RS-2', href: '/workshop/tyre-storage/s2', siteId: 'main', siteName: 'Zentrale' },
     ]
     vi.mocked(fetchWithAuth).mockResolvedValue(
       json({ code: 'CUSTOMER_ERASE_TYRE_SETS_STORED', count: 2, numbers: 'RS-1, RS-2', tyreSets }, 409),
@@ -140,6 +157,27 @@ describe('CustomerGdprCard', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Reifensätze im Lager (2)'))
     expect(screen.getByRole('link', { name: 'RS-1' }).getAttribute('href')).toBe('/workshop/tyre-storage/s1')
     expect(screen.getByRole('link', { name: 'RS-2' }).getAttribute('href')).toBe('/workshop/tyre-storage/s2')
+  })
+
+  it('names the site of a set elsewhere and switches to it before opening the set', async () => {
+    const tyreSets = [
+      { id: 's2', number: 'RS-2', href: '/workshop/tyre-storage/s2', siteId: 'branch', siteName: 'Filiale' },
+      { id: 's3', number: 'RS-3', href: '/workshop/tyre-storage/s3', siteId: 'closed', siteName: 'Lager Nord' },
+    ]
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      json({ code: 'CUSTOMER_ERASE_TYRE_SETS_STORED', count: 2, numbers: 'RS-2, RS-3', tyreSets }, 409),
+    )
+    renderCard()
+    openDialog()
+    typeName('Anna Alpin')
+    fireEvent.click(confirmButton())
+    fireEvent.click(await screen.findByRole('button', { name: 'RS-2 · Filiale' }))
+    // No membership at that site: named, not linked.
+    expect(screen.getByText('RS-3 · Lager Nord').closest('a, button')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByTestId('path').textContent).toBe('/customers/c1')
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/workshop/tyre-storage/s2'))
+    expect(switchSite).toHaveBeenCalledWith('branch')
   })
 
   it('blocks the erasure and offers a reload while open invoices cannot be loaded', () => {

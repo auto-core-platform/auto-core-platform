@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 
 import { useAccess } from '@/access/use-access'
 import { useCustomerReceivablesSummary } from '@/api/receivables'
@@ -20,6 +19,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { canReadReceivables } from '@/lib/receivables-access'
 import { getActiveOrders, getCustomerDisplayName, type CustomerDetailResponse } from '../customer-detail-model'
 import { EraseOpenItems } from './EraseOpenItems'
+import { StoredTyreSetLinks } from './StoredTyreSetLinks'
 import { useCustomerEraseForm } from './use-customer-erase-form'
 
 const REASON_ID = 'customer-erase-reason'
@@ -65,17 +65,7 @@ export function CustomerEraseDialog({ customer, onClose }: { customer: CustomerD
             </Label>
           ) : null}
           {form.error ? <p role='alert' className='text-sm text-destructive'>{form.error}</p> : null}
-          {form.tyreSets.length > 0 ? (
-            <ul className='flex max-h-40 flex-wrap gap-x-4 overflow-y-auto text-sm'>
-              {form.tyreSets.map((set) => (
-                <li key={set.href}>
-                  <Link to={set.href} className='inline-flex min-h-11 min-w-11 items-center underline'>
-                    {set.number}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {form.tyreSets.length > 0 ? <StoredTyreSetLinks sets={form.tyreSets} /> : null}
           <DialogFooter className='gap-2'>
             <DialogClose asChild>
               <Button type='button' variant='outline' className='min-h-11'>{t('gdpr.dialog.cancel')}</Button>

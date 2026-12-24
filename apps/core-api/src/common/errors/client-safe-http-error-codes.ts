@@ -1525,9 +1525,17 @@ function sanitizeClientSafeTyreSetLinks(
       isRecord(row) &&
       typeof row.id === 'string' &&
       typeof row.number === 'string' &&
-      typeof row.href === 'string'
+      typeof row.href === 'string' &&
+      typeof row.siteId === 'string' &&
+      typeof row.siteName === 'string'
     ) {
-      rows.push({ id: row.id, number: row.number, href: row.href });
+      rows.push({
+        id: row.id,
+        number: row.number,
+        href: row.href,
+        siteId: row.siteId,
+        siteName: row.siteName,
+      });
     }
   }
   return rows.length > 0 ? rows : undefined;
