@@ -197,6 +197,15 @@ jobs:
 
       # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
 
+      - name: Verify public error code i18n coverage
+        # Reads the API source and the locales, so it must also run on pull requests that change only one side.
+        if: needs.changes.outputs.api_contract_code == 'true'
+        run: npm run error-codes:check
+
+      - name: Verify public error code check script (unit tests)
+        if: needs.changes.outputs.api_contract_code == 'true'
+        run: npm run error-codes:check:test
+
       - name: Restore Prisma Client
         if: needs.changes.outputs.api_contract_code == 'true'
         id: prisma-client
@@ -887,14 +896,6 @@ jobs:
       - name: Verify i18n key check script (unit tests)
         if: matrix.shard == 1
         run: npm run i18n:check:test
-
-      - name: Verify public error code i18n coverage
-        if: matrix.shard == 1
-        run: npm run error-codes:check
-
-      - name: Verify public error code check script (unit tests)
-        if: matrix.shard == 1
-        run: npm run error-codes:check:test
 
       - name: Verify golden-path Playwright tags
         # Pull requests run only @golden-*/@smoke UI tests (plus changed specs); this keeps that selection from shrinking.

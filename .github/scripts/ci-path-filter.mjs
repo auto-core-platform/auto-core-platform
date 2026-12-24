@@ -85,7 +85,7 @@ const FRONTEND_EXACT_OR_PREFIX = [
   '.firebaserc',
 ]
 
-/** API files that the web bundle and the error code check of the frontend job are generated from. */
+/** API files that the error code list and the texts of the web bundle are generated from. */
 const ERROR_CODE_SOURCES = [
   'apps/core-api/src/common/errors/catalog/',
   'apps/core-api/src/common/errors/public-error-code-registry.generated.json',
