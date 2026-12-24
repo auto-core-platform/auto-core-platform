@@ -189,7 +189,7 @@ export function useDebouncedAutoSave<TSnapshot>({
     [runSave],
   )
 
-  const { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave } = useWaitingSave(
+  const { timerRef, stopTimer, cancelWaitingSave, clearPendingSave, holdSave, setUnsaveableInput } = useWaitingSave(
     trackRef,
     enabled,
     performAutoSave,
@@ -276,6 +276,7 @@ export function useDebouncedAutoSave<TSnapshot>({
 
   return {
     saveStatus,
+    setUnsaveableInput,
     triggerAutoSave,
     holdSave,
     coverUnsaved,

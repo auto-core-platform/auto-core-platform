@@ -92,6 +92,14 @@ describe('widget drill-down (AUT-2847)', () => {
     expect(canDrillDown(dashboardWidgetSourcesByKey.inventory, 'status', 'IN_STOCK')).toBe(false)
   })
 
+  it('WHEN a segment has no value THEN no source drills down on it', () => {
+    for (const source of sources) {
+      for (const field of groupableFields(source)) {
+        expect(canDrillDown(source, field.key, ''), `${source.sourceKey}.${field.key}`).toBe(false)
+      }
+    }
+  })
+
   it('builds the brand segment link the parts list reads', () => {
     const href = segmentHref('/inventory', 'brand', 'Porsche')
     expect(href).toBe('/inventory?filter_brand=Porsche')

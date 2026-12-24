@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useEffect } from 'react'
 import { SiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
@@ -43,7 +43,7 @@ import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady, useScopeExplicitRefreshRequired, useScopeHandshakeBlocking } from '@/auth/use-scope-context-digest'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
-import { useSiteDay } from '@/hooks/use-site-day'
+import { quarterHourOf, useQuarterHour, useSiteDay } from '@/hooks/use-site-day'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
 
@@ -99,7 +99,22 @@ function useWidgetRows(widget: DashboardWidget) {
       widget.sourceKey === PICKERL_DUE_SOURCE_KEY && hasUtcDayChanged(query.state.dataUpdatedAt) ? 'always' : false,
   })
 
+  useSiteTodayRefresh(apiUrl, query)
+
   return withScopeWait(query, scoped && !scopeReady && query.data === undefined, scoped && held)
+}
+
+/**
+ * AUT-2872: a `workshopDay=today` URL does not change at midnight, and the web does not know the time zone of the
+ * site, so its rows are read again once a new quarter hour has begun.
+ */
+function useSiteTodayRefresh(apiUrl: string | null | undefined, { dataUpdatedAt, refetch }: { dataUpdatedAt: number; refetch: (options: { cancelRefetch: boolean }) => unknown }) {
+  const quarterHour = useQuarterHour()
+  const followsSiteDay = apiUrl?.includes('workshopDay=today') ?? false
+  useEffect(() => {
+    // Widgets with the same URL share the read that is already running.
+    if (followsSiteDay && dataUpdatedAt > 0 && quarterHourOf(dataUpdatedAt) < quarterHour) void refetch({ cancelRefetch: false })
+  }, [followsSiteDay, quarterHour, dataUpdatedAt, refetch])
 }
 
 /** The scope context a scoped widget read needs: its digest, whether reads may start, and whether the handshake failed. */

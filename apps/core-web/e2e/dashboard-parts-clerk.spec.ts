@@ -21,6 +21,7 @@ const shortage = (n: number) => ({
   siteId: SITE, vehicleMake: 'VW', vehicleMakeBrandId: 7, plate: `W-100${n}A`, scheduledStartAt: null, catalogItemId: `cat-${n}`,
   suggestedUnitCost: '10.00', freeQuantity: '0', reserveLocationId: null, openOrderQuantity: '0', openOrders: [], catalogItemBrandId: 7,
   catalogItemBrandName: 'VW', catalogItemUnit: 'pcs', otherSiteStock: [], openTransfers: [], suggestedVendorIds: [],
+  vendorHistory: [], brandHasVendor: true,
 })
 
 /** Delivery days far in the past / future, so "overdue" does not depend on the run date. */

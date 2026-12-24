@@ -9,7 +9,7 @@ import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { guardedNavigation } from '@/lib/navigation-guard'
 import { executeEntityAction } from '@/features/actions/entity-action'
-import { useSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { useSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { useSavedViewActions } from '@/features/saved-views/use-saved-view-actions'
 import { useGlobalSearch } from '@/hooks/useGlobalSearch'
 import { classifyTyreLabelInput } from '@/features/tyre-qr/tyre-label'
@@ -309,16 +309,18 @@ function PaletteResultsOrRecent({
 /** The actions of the selected rows (root page only) and of the current record or open sub page. */
 function PaletteContextGroups({
   subPage,
-  selectionSection,
+  selectionSections,
 }: {
   subPage: ReturnType<typeof usePaletteSubPages>
-  selectionSection: PaletteContextActionSection | null
+  selectionSections: PaletteContextActionSection[]
 }) {
   return (
     <>
-      {!subPage.isSubPage && selectionSection ? (
-        <GlobalSearchContextActionGroup section={selectionSection} onSelect={subPage.runContextAction} />
-      ) : null}
+      {subPage.isSubPage
+        ? null
+        : selectionSections.map((section) => (
+            <GlobalSearchContextActionGroup key={section.heading} section={section} onSelect={subPage.runContextAction} />
+          ))}
       {subPage.contextSection ? (
         <GlobalSearchContextActionGroup section={subPage.contextSection} onSelect={subPage.runContextAction} />
       ) : null}
@@ -333,7 +335,7 @@ function SearchPaletteBody({
   searchResults,
   sections,
   savedViewManageSection,
-  selectionSection,
+  selectionSections,
   activeSiteId,
   sites,
   recent,
@@ -349,7 +351,7 @@ function SearchPaletteBody({
   sections: ReturnType<typeof getPaletteSections>
   savedViewManageSection: PaletteContextActionSection | null
   /** Actions for the rows selected in the list on screen (AUT-886). */
-  selectionSection: PaletteContextActionSection | null
+  selectionSections: PaletteContextActionSection[]
   activeSiteId: string | null
   sites: NonNullable<ReturnType<typeof useMySites>['data']>
   recent: ReturnType<typeof useRecentItems>
@@ -360,7 +362,7 @@ function SearchPaletteBody({
 }) {
   return (
     <>
-      <PaletteContextGroups subPage={subPage} selectionSection={selectionSection} />
+      <PaletteContextGroups subPage={subPage} selectionSections={selectionSections} />
       {subPage.isSubPage ? null : (
         <>
           {commandEntryVisible ? <CommandEntryGroup onSelect={onOpenCommand} /> : null}
@@ -431,8 +433,8 @@ function SearchPalette({
     setSearch,
     onOpenChange,
   })
-  const selectionPublished = useSelectionPaletteSection()
-  const selectionSection = filterSelectionSection(selectionPublished, query)
+  const selectionPublished = useSelectionPaletteSections()
+  const selectionSections = selectionPublished.flatMap((section) => filterSelectionSection(section, query) ?? [])
   const savedViewActions = useSavedViewActions()
   const sections = getPaletteSections(
     sessionMeta.roleInfo,
@@ -507,7 +509,7 @@ function SearchPalette({
           searchResults={searchResults}
           sections={sections}
           savedViewManageSection={savedViewManageSection}
-          selectionSection={selectionSection}
+          selectionSections={selectionSections}
           activeSiteId={sessionMeta.activeSiteId}
           sites={sites}
           recent={recent}

@@ -113,7 +113,7 @@ Not applicable — Dashboard consumes existing endpoints only.
 |------|---------|-------------|
 | **List** | Top 5 rows with configured preview fields. | Click widget → navigate to source list with filter applied. |
 | **Metric** | Single number — count of items or sum of a currency field. | Click → navigate to source list. |
-| **Donut** | Pie chart grouped by a field (e.g., status). | Click segment → navigate to source list filtered by that value. |
+| **Donut** | Pie chart grouped by a field (e.g., status). | Click segment or legend entry → navigate to source list filtered by that value. At most six segments: with more values the five largest stay and the rest are summed as "Weitere (n)", which lists them below. A value the list cannot filter by (also: rows without a value) shows a hint with a link to the whole list. |
 
 ### Widget Card
 
