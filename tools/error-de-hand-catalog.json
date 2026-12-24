@@ -1050,6 +1050,7 @@
   "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
   "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Nur Fahrzeuge aus dem Händlerbestand können verkauft werden.",
   "VEHICLE_RESERVATION_CHANGED": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
+  "VEHICLE_SALE_DRAFT_CHANGED": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
   "VEHICLE_SALE_CUSTOMER_BLOCKED": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
@@ -1383,5 +1384,6 @@
   "PRICE_TOO_PRECISE": "Preis mit höchstens 2 Nachkommastellen angeben.",
   "PRICE_OUT_OF_RANGE": "Preis zu hoch (max. 9.999.999,99).",
   "ESTIMATE_TOTAL_TOO_LARGE": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
-  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben."
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+  "WORKSHOP_ORDER_AT_OTHER_SITE": "Dieser Auftrag gehört zum Standort {{siteName}}."
 }

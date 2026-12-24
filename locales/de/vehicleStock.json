@@ -313,6 +313,7 @@
     "kaufvertragIncomplete": "Bitte Kaufpreis und Käufer angeben, bevor das PDF erstellt wird.",
     "finalizeFailed": "Verkauf konnte nicht abgeschlossen werden",
     "saveFailed": "Speichern fehlgeschlagen",
+    "changedNotice": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
     "invoicedSuccess": "Verkauf abgerechnet",
     "subtitleFallback": "Fahrzeug aus dem Bestand verkaufen.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",

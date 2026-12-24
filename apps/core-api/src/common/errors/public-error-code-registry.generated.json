@@ -5285,6 +5285,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
       "public": true,
       "params": []
@@ -5721,6 +5725,13 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "siteId",
+        "siteName"
+      ]
     },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,

@@ -66,6 +66,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_CLOSE_BEFORE_OPEN',
   'WORKSHOP_BREAK_OUTSIDE_HOURS',
   'PICKERL_ORDER_AT_OTHER_SITE',
+  'WORKSHOP_ORDER_AT_OTHER_SITE',
   'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED',
   'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
   'RESCHEDULE_NOTICE_NOT_PENDING',
@@ -633,6 +634,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
   'VEHICLE_SALE_CUSTOMER_BLOCKED',
+  // AUT-4398: the draft differs from what the user confirmed; the sale page reloads it.
+  'VEHICLE_SALE_DRAFT_CHANGED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
@@ -1552,6 +1555,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'scheduledStartAt',
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
+  WORKSHOP_ORDER_AT_OTHER_SITE: ['siteId', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   VEHICLE_RESERVATION_CHANGED: [
     'customerId',

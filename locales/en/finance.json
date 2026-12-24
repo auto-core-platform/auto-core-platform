@@ -109,6 +109,15 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Enter creditor account",
+      "label": "Creditor # *",
+      "save": "Save",
+      "saved": "Saved, documents rechecked",
+      "failed": "Saving failed.",
+      "invalid": "Digits only, 9 at most.",
+      "emptyReason": "Enter the creditor number"
+    },
     "drafts": {
       "title_one": "{{count}} draft in this period is not booked yet",
       "title_other": "{{count}} drafts in this period are not booked yet",
@@ -672,6 +681,7 @@
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
         "quantityCheck": "Check the quantity",
+        "offlineQueued": "No connection, will send once the network is back",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -792,6 +802,7 @@
         "open": "Open",
         "overdue": "Overdue",
         "due_soon": "Due in 7 days",
+        "skonto": "Discount possible in 7 days",
         "count_one": "{{count}} bill",
         "count_other": "{{count}} bills",
         "loadFailed": "Totals could not be loaded"
@@ -1083,6 +1094,7 @@
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
+      "accountNumberRule": "Digits only (9 at most) for the accounting export.",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
       "accountNumberAria": "Vendor creditor number",
@@ -1242,7 +1254,7 @@
       "title": "Add vendor",
       "accountNumber": "Creditor number (accounting)",
       "accountNumberHintLabel": "About the creditor number",
-      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Digits only (9 at most) for the export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -1678,6 +1690,8 @@
       "skontoAmount": "Discount amount",
       "reason": "Reason"
     },
+    "matches_one": "Matches: {{amount}} ({{count}} bill)",
+    "matches_other": "Matches: {{amount}} ({{count}} bills)",
     "filter": {
       "label": "Due",
       "overdue": "Overdue",
@@ -1782,6 +1796,8 @@
     "noVendorForParts": "No vendor for all parts: {{parts}}",
     "vendorPlaceholder": "Choose vendor",
     "order": "Order",
+    "unitCostLabel": "Unit cost {{item}}",
+    "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
       "noFit": "Order parts separately",
       "vendor": "Select a vendor",

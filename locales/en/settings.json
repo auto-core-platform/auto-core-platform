@@ -1212,6 +1212,7 @@
       "InventoryCount": "Inventory count",
       "Invoice": "Invoice",
       "InvoiceItem": "Invoice item",
+      "CreditNote": "Credit note",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
       "LaborEntryCorrection": "Labor entry correction",

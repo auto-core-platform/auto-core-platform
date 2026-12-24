@@ -14,7 +14,7 @@ import { createWorkshopPartRequestAssignAction, createWorkshopPartRequestCancelA
 import { createAgentProposalBatchActions, createAgentProposalSwitchSiteAction } from './agent-proposal-actions'
 import { createTriageSeenAction } from './agent-supervision-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
-import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions } from './accounting-export-readiness-actions'
+import { createAccountingExportCloseMonthAction, createAccountingExportReadinessEmptyActions, createSetCreditorAccountAction } from './accounting-export-readiness-actions'
 import { createReceivablesExportAction } from './receivables-actions'
 import { createDashboardAddWidgetAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -96,6 +96,7 @@ import {
 } from './stock-transfer-actions'
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { createInvoiceListActions, invoiceDetailActions, invoiceDiscardDraftAction, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
+import { createWorkOrderSwitchSiteAction } from './work-order-switch-site-action'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
@@ -264,6 +265,7 @@ describe('entity action registry helpers', () => {
       ...createLoanerHistoryActions(passthroughT as TFunction<'workshop'>),
       createToteSlipPrintAction('Print'),
       createWorkOrderLoanerBookAction(passthroughT as TFunction<'workshop'>),
+      createWorkOrderSwitchSiteAction(passthroughT as TFunction<'workshop'>, 'Wien'),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
@@ -381,6 +383,7 @@ describe('entity action registry helpers', () => {
       ...createEstimateSignatureActions(passthroughT as TFunction<'workshop'>, (orderId) => `/workshop/${orderId}`),
       ...createCustomerPrivacyActions(passthroughT as TFunction<'customers'>),
       ...Object.values(createAccountingExportReadinessEmptyActions(passthroughT as TFunction<'finance'>)),
+      createSetCreditorAccountAction(passthroughT as TFunction<'finance'>),
       createAccountingExportCloseMonthAction(passthroughT as TFunction<'finance'>),
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),

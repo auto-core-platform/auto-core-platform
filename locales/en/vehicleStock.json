@@ -313,6 +313,7 @@
     "kaufvertragIncomplete": "Enter sale price and buyer before generating the PDF.",
     "finalizeFailed": "Failed to finalize sale",
     "saveFailed": "Failed to save",
+    "changedNotice": "The sale was changed. Check the values and confirm again.",
     "invoicedSuccess": "Sale invoiced",
     "subtitleFallback": "Sell a vehicle from stock.",
     "vehicleSummary": "{{year}} {{make}} {{model}} · {{taxMode}}",

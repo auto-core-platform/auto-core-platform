@@ -956,13 +956,18 @@ export function useReverseVehicleSale() {
   })
 }
 
+/** What the invoice confirmation showed; the server refuses to invoice a draft that differs (AUT-4398). */
+export type ConfirmedVehicleSale = components['schemas']['ConfirmedVehicleSaleDto']
+
 export function useFinalizeVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'finalize'],
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, confirmed }: { id: string; confirmed: ConfirmedVehicleSale }) => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${id}/finalize`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed }),
       })
       if (!response.ok) await parseError(response, 'Failed to finalize vehicle sale')
       return response.json() as Promise<VehicleSale>

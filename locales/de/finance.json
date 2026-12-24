@@ -109,6 +109,15 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "creditorAccount": {
+      "action": "Kreditorenkonto eintragen",
+      "label": "Kreditorennr. *",
+      "save": "Speichern",
+      "saved": "Gespeichert, Belege neu geprüft",
+      "failed": "Speichern fehlgeschlagen.",
+      "invalid": "Nur Ziffern, höchstens 9.",
+      "emptyReason": "Kreditorennummer eingeben"
+    },
     "drafts": {
       "title_one": "{{count}} Entwurf im Zeitraum ist noch nicht gebucht",
       "title_other": "{{count}} Entwürfe im Zeitraum sind noch nicht gebucht",
@@ -672,6 +681,7 @@
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
         "quantityCheck": "Menge prüfen",
+        "offlineQueued": "Keine Verbindung, wird gesendet, sobald das Netz da ist",
         "overDelivery": {
           "title": "Mehrlieferung",
           "hintLabel": "Hinweis zur Mehrlieferung",
@@ -792,6 +802,7 @@
         "open": "Offen",
         "overdue": "Überfällig",
         "due_soon": "Fällig in 7 Tagen",
+        "skonto": "Skonto möglich in 7 Tagen",
         "count_one": "{{count}} Rechnung",
         "count_other": "{{count}} Rechnungen",
         "loadFailed": "Summen konnten nicht geladen werden"
@@ -1083,6 +1094,7 @@
       "vendorNameAria": "Lieferantenname",
       "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberRule": "Für den Buchhaltungsexport nur Ziffern (höchstens 9).",
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",
       "accountNumberAria": "Lieferanten-Kreditorennummer",
@@ -1242,7 +1254,7 @@
       "title": "Lieferant anlegen",
       "accountNumber": "Kreditorennummer (Buchhaltung)",
       "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
-      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Für den Export nur Ziffern (höchstens 9). Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
@@ -1678,6 +1690,8 @@
       "skontoAmount": "Skontobetrag",
       "reason": "Grund"
     },
+    "matches_one": "Treffer: {{amount}} ({{count}} Rechnung)",
+    "matches_other": "Treffer: {{amount}} ({{count}} Rechnungen)",
     "filter": {
       "label": "Fälligkeit",
       "overdue": "Überfällig",
@@ -1782,6 +1796,8 @@
     "noVendorForParts": "Kein Lieferant für alle Teile: {{parts}}",
     "vendorPlaceholder": "Lieferant wählen",
     "order": "Bestellen",
+    "unitCostLabel": "Stückkosten {{item}}",
+    "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
     "reason": {
       "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",
