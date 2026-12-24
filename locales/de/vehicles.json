@@ -510,7 +510,10 @@
     "agedStockTitle": "Standzeit · über 90 Tage",
     "agedStockCostBasis": "Kostenbasis {{amount}}",
     "pickerlDueTitle": "Pickerl fällig in {{count}} Tagen",
-    "gewaehrleistungDueTitle": "Gewährleistung endet in {{count}} Tagen"
+    "gewaehrleistungDueTitle": "Gewährleistung endet in {{count}} Tagen",
+    "pickerlDueCardTitle": "Pickerl fällig",
+    "gewaehrleistungDueCardTitle": "Gewährleistung endet",
+    "dueWindowDays": "{{count}} Tage"
   },
   "parties": {
     "title": "Beteiligte",

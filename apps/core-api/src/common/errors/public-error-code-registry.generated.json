@@ -2531,6 +2531,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_ISSUE_ORDER_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -6236,6 +6240,10 @@
       "params": [
         "mechanicName"
       ]
+    },
+    "WORKSHOP_TASK_ORDER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TASK_PARTS_INCOMPLETE": {
       "public": true,

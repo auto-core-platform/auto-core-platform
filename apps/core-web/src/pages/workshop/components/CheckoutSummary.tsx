@@ -3,6 +3,7 @@ import { formatCheckoutAmount } from './checkout-vat'
 import { Fragment, type ReactNode } from 'react'
 import { useFocusIssueAfterDraft } from './use-focus-issue-after-draft'
 import { InfoHint } from '@/components/ui/info-hint'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useTranslation } from 'react-i18next'
 import { CostBearerTotals } from './CostBearerTotals'
 import type { CostBearerView } from './cost-bearer-view'
@@ -67,7 +68,8 @@ export interface CheckoutSummaryProps {
   onCreateDraftInvoice: () => void
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
-  issueBlocked?: boolean
+  /** A task state (AUT-4051) also shows its reason under the button; `true` is the customer block. */
+  issueBlocked?: boolean | 'openTasks' | 'notCompleted'
   /** AUT-4047: set when others than the customer pay a part of the order. */
   costBearers?: CostBearerView | null
   orderInvoices?: WorkshopInvoiceSummary[]
@@ -145,6 +147,18 @@ type PrimaryButtonProps = {
   issueDisabled: boolean
   createPending: boolean
   issuePending: boolean
+  issueBlocked: CheckoutSummaryProps['issueBlocked']
+}
+
+const ISSUE_REASON_ID = 'checkout-issue-disabled-reason'
+
+/** The line under a disabled "Rechnung ausstellen" (AUT-4051). */
+function useIssueBlockText(kind: CheckoutSummaryProps['issueBlocked']): string | null {
+  const { t } = useTranslation('workshop')
+  if (typeof kind !== 'string') return null
+  return t(
+    kind === 'openTasks' ? 'checkoutSummary.issueDisabledOpenTasks' : 'checkoutSummary.issueDisabledNotCompleted',
+  )
 }
 
 /** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
@@ -157,24 +171,30 @@ function CheckoutPrimaryInvoiceButton({
   issueDisabled,
   createPending,
   issuePending,
+  issueBlocked,
 }: PrimaryButtonProps) {
   const creating = !activeInvoiceId
+  const reason = useIssueBlockText(creating ? false : issueBlocked)
   if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
   const pending = creating ? createPending : issuePending
   return (
-    <WorkOrderDetailActionButton
-      binding={binding}
-      actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
-      page={page}
-      whenUnavailable='disable'
-      variant='default'
-      size='sm'
-      showIcon={false}
-      className='max-md:min-h-11'
-      disabled={creating ? createDisabled : issueDisabled}
-      aria-busy={pending}
-      loading={pending}
-    />
+    <div className='flex flex-col items-start gap-1'>
+      <WorkOrderDetailActionButton
+        binding={binding}
+        actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
+        page={page}
+        whenUnavailable='disable'
+        variant='default'
+        size='sm'
+        showIcon={false}
+        className='max-md:min-h-11'
+        disabled={creating ? createDisabled : issueDisabled}
+        aria-describedby={disabledReasonDescribedBy(ISSUE_REASON_ID, reason)}
+        aria-busy={pending}
+        loading={pending}
+      />
+      <DisabledReason id={ISSUE_REASON_ID} reason={reason} />
+    </div>
   )
 }
 
@@ -220,9 +240,10 @@ function CheckoutInvoiceActions({
         binding={actionBinding}
         page={page}
         createDisabled={!canCreateDraftInCheckout || createDraftPending}
-        issueDisabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
+        issueDisabled={!canIssueInvoiceInCheckout || issuePending || Boolean(issueBlocked)}
         createPending={createDraftPending}
         issuePending={issuePending}
+        issueBlocked={issueBlocked}
       />
       <DraftMaintenanceButtons
         actionBinding={actionBinding}

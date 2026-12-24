@@ -11,6 +11,7 @@ import { publishSelectionPaletteSection } from '@/features/actions/selection-pal
 import * as workOrderRowActions from '@/features/actions/work-order-row-actions'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { renderWithQueryClient } from '@/test/render-with-query-client'
+import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import { GlobalSearch } from './GlobalSearch'
 import * as searchHook from '@/hooks/useGlobalSearch'
 import * as authSession from '@/api/auth-session'
@@ -157,107 +158,109 @@ function mockSession(role: FixtureRole = 'ADMIN', tyreQrScanEnabled = false) {
 
 function renderOnRoute(path: string, onOpenChange = vi.fn()) {
   return renderWithQueryClient(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route
-          path="/workshop/orders/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/customers/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/sales-orders/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/purchase-orders/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/vendors/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/vehicles/:id"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/workshop/tyre-storage"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/sales/invoices"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-        <Route
-          path="/sales-orders"
-          element={
-            <>
-              <table>
-                <tbody>
-                  <tr data-table-row="true" data-row-id="so-2" tabIndex={-1}>
-                    <td>SO-2026-0002</td>
-                  </tr>
-                </tbody>
-              </table>
-              <GlobalSearch open={true} onOpenChange={onOpenChange} />
-              <EntityActionConfirmHost />
-            </>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+    <DashboardWidgetsProvider userKey="user-1" tenantId="tenant-1">
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route
+            path="/workshop/orders/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/customers/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/sales-orders/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/purchase-orders/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/vendors/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/vehicles/:id"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/workshop/tyre-storage"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/sales/invoices"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+          <Route
+            path="/sales-orders"
+            element={
+              <>
+                <table>
+                  <tbody>
+                    <tr data-table-row="true" data-row-id="so-2" tabIndex={-1}>
+                      <td>SO-2026-0002</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <GlobalSearch open={true} onOpenChange={onOpenChange} />
+                <EntityActionConfirmHost />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </DashboardWidgetsProvider>,
   )
 }
 
@@ -867,6 +870,19 @@ describe('GlobalSearch context actions', () => {
     renderOnRoute('/dashboard')
     fireEvent.click(screen.getByRole('option', { name: /Add widget/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
+  })
+
+  it('offers showing and hiding the dashboard cards and opens the menu through ?action= (AUT-2851)', () => {
+    renderOnRoute('/dashboard')
+    fireEvent.click(screen.getByRole('option', { name: /Show or hide cards/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.toggleCards', { replace: true })
+  })
+
+  it('offers no card toggle to a role without a fixed card, like the page button (AUT-2851)', () => {
+    mockSession('TECH')
+    renderOnRoute('/dashboard')
+    expect(screen.getByRole('option', { name: /Add widget/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Show or hide cards/ })).not.toBeInTheDocument()
   })
 
   it('offers "New invoice" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {

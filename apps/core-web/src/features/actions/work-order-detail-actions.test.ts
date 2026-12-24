@@ -34,8 +34,20 @@ describe('work order detail registry actions', () => {
     [
       'a completed order with a draft invoice',
       order({ status: 'COMPLETED', invoice: { id: 'inv-1' }, invoiceStatus: 'DRAFT' }),
+      [ENTITY_ACTION_IDS.workOrderIssueInvoice, ENTITY_ACTION_IDS.workOrderDeleteTask],
+      [ENTITY_ACTION_IDS.workOrderCreateDraftInvoice],
+    ],
+    [
+      'a reopened order with a draft invoice (AUT-4051)',
+      order({ status: 'IN_PROGRESS', invoice: { id: 'inv-1' }, invoiceStatus: 'DRAFT' }),
+      [ENTITY_ACTION_IDS.workOrderDeleteTask, ENTITY_ACTION_IDS.workOrderDiscardDraftInvoice],
       [ENTITY_ACTION_IDS.workOrderIssueInvoice],
-      [ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, ENTITY_ACTION_IDS.workOrderDeleteTask],
+    ],
+    [
+      'a completed order with an issued split invoice',
+      order({ status: 'COMPLETED', invoice: { id: 'inv-1' }, invoiceStatus: 'ISSUED' }),
+      [],
+      [ENTITY_ACTION_IDS.workOrderDeleteTask],
     ],
     [
       'an invoiced order',

@@ -150,7 +150,10 @@ function CheckoutPanel({
       />
       {/* Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts. */}
       <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
-        <CheckoutSummary {...summaryProps} />
+        <CheckoutSummary
+          {...summaryProps}
+          issueBlocked={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : summaryProps.issueBlocked}
+        />
       </div>
     </div>
   )

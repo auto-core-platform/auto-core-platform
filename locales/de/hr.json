@@ -297,15 +297,22 @@
         "blocker": {
           "fillAll": "Datum, Kommen, Gehen und Notiz ausfüllen.",
           "order": "Gehen muss nach Kommen liegen.",
-          "future": "Gehen liegt in der Zukunft."
-        }
+          "future": "Gehen liegt in der Zukunft.",
+          "breakPair": "Pause von und bis ausfüllen.",
+          "breakRange": "Pause muss innerhalb der Schicht liegen."
+        },
+        "breakFrom": "Pause von",
+        "breakTo": "Pause bis"
       },
       "titleFor": "{{title}} – {{name}}",
       "original": "Original: {{entry}}, {{date}}, {{source}}",
       "blocked": {
         "time": "Uhrzeit fehlt",
-        "future": "Zeitpunkt liegt in der Zukunft"
-      }
+        "future": "Zeitpunkt liegt in der Zukunft",
+        "order": "Bis muss nach Von liegen"
+      },
+      "from": "Von",
+      "to": "Bis"
     },
     "addEntry": "Nachtragen",
     "correctEntry": "Korrigieren",
@@ -358,7 +365,8 @@
       "running": "Läuft seit {{time}} ({{duration}})",
       "breakMissing": "Pause zu kurz: {{pause}} von 0:30 h",
       "leaveConflict": "Abwesenheit + Arbeit an diesem Tag.",
-      "unavailable": "Tagessummen nicht verfügbar."
+      "unavailable": "Tagessummen nicht verfügbar.",
+      "addBreak": "Pause nachtragen"
     },
     "view": {
       "label": "Ansicht",
@@ -368,27 +376,55 @@
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage, ein Klick auf einen Tag öffnet ihn zur Korrektur. Der CSV-Export enthält jede Schicht je Mitarbeiter mit Summenzeile. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
-      "export": "CSV exportieren",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Ein Klick auf den Namen zeigt alle Tage, ein Klick auf einen Tag öffnet ihn zur Korrektur. „CSV je Tag“ enthält jeden Kalendertag und jede Schicht je Mitarbeiter, „CSV Summen“ die Monatssummen. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. ACP berechnet keine Zuschläge. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
+      "export": "CSV je Tag",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
       "shortBreakDays": "Pause zu kurz",
       "autoClosed": "Auto-beendet",
       "corrections": "Korrekturen",
       "csv": {
-        "in": "Kommen",
-        "out": "Gehen",
-        "status": "Status",
-        "breakHint": "Pausenhinweis",
-        "total": "Summe",
-        "incomplete": "Unvollständig",
-        "running": "läuft noch"
+        "personnelNumber": "Personalnummer",
+        "name": "Name",
+        "date": "Datum",
+        "weekday": "Wochentag",
+        "in": "Beginn",
+        "out": "Ende",
+        "pause": "Pause (h)",
+        "work": "Arbeit (h)",
+        "absenceType": "Abwesenheitsart",
+        "absenceHours": "Abwesenheit (h)",
+        "holiday": "Feiertag",
+        "sunday": "Sonntag",
+        "night": "Stunden 20–6 Uhr",
+        "hint": "Hinweis",
+        "yes": "ja",
+        "no": "nein",
+        "sundayHours": "Sonntagsstunden",
+        "holidayHours": "Feiertagsstunden",
+        "absenceTypeHours": "{{type}} (h)",
+        "incompleteDays": "Unvollständige Tage",
+        "shortBreakDays": "Pause zu kurz (Tage)",
+        "running": "läuft noch",
+        "incomplete": "Unvollständig"
       },
       "days": {
         "label": "Tage von {{name}}",
-        "empty": "Keine Einträge in diesem Monat"
+        "empty": "Keine Einträge in diesem Monat",
+        "in": "Kommen",
+        "out": "Gehen"
       },
-      "unknownEmployee": "Ehemaliger Mitarbeiter"
+      "unknownEmployee": "Ehemaliger Mitarbeiter",
+      "exportTotals": "CSV Summen",
+      "absences": "Abwesenheit",
+      "night": "20–6 Uhr",
+      "hints": "Hinweise",
+      "hint": {
+        "absenceAndWork": "{{type}} und Arbeit am selben Tag",
+        "holidayWork": "Arbeit am Feiertag",
+        "noBooking": "Keine Buchung",
+        "incomplete": "Unvollständig"
+      }
     },
     "addShift": "Schicht nachtragen",
     "myTimes": {

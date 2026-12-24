@@ -138,7 +138,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     order,
     isLocked: taskWriteBlocked,
     tasks: checkout.tasks,
-    hasLinkedInvoice: checkout.hasLinkedInvoice,
+    hasIssuedInvoice: checkout.hasIssuedInvoice,
     expandedTaskId,
     onExpandedTaskIdChange: setExpandedTaskId,
     clearTaskLineItemOverrides,

@@ -11,7 +11,7 @@ function ev(id: string, employeeId: string, type: AttendanceEvent['type'], at: s
 }
 
 const dayTotal = (employeeId: string, day: string, workMinutes: number, pauseMinutes = 0): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, breakMissing: false, incomplete: false, shifts: [],
+  employeeId, day, workMinutes, pauseMinutes, doctorMinutes: 0, nightMinutes: 0, breakMissing: false, incomplete: false, shifts: [],
 })
 
 const people = [{ id: 'b', name: 'Bea' }, { id: 'a', name: 'Anna' }]

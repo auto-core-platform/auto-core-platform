@@ -4,6 +4,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { WorkshopSearchResponse } from '@/api/types'
+import type { LegacyOpenItemOverdueCustomer } from '@/api/useLegacyOpenItems'
+import { PaymentHintBadge } from '@/components/customers/OverdueInvoicesHint'
 import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
 import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
@@ -12,6 +14,7 @@ type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
 
 interface IntakeCustomerCardProps {
   customer: SearchCustomer
+  paymentHint: LegacyOpenItemOverdueCustomer | undefined
   canRegister: boolean
   canCreateOrder: boolean
   /** "+ Fahrzeug": opens the quick registration with this customer preselected. */
@@ -20,7 +23,7 @@ interface IntakeCustomerCardProps {
 }
 
 /** Customer hit of the intake search: its vehicles with "Service" and "+ Fahrzeug", also without vehicles. */
-export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAddVehicle, onService }: IntakeCustomerCardProps) {
+export function IntakeCustomerCard({ customer, paymentHint, canRegister, canCreateOrder, onAddVehicle, onService }: IntakeCustomerCardProps) {
   const { t } = useTranslation('workshop')
   return (
     <Card className="hover:bg-muted/50 transition-colors">
@@ -28,6 +31,7 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="font-bold">{formatCustomerName(customer)}</div>
+            {paymentHint && <PaymentHintBadge asOf={paymentHint.as_of} />}
             <div className="flex flex-wrap items-center gap-x-3 text-sm">
               <IntakePhoneLink phone={customer.phone} />
               {customer.email && (
