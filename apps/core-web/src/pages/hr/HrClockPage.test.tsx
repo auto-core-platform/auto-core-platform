@@ -145,7 +145,7 @@ function createQueryResult<T>(data: T, overrides: Record<string, unknown> = {}) 
   }
 }
 
-function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
+function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') {
   const punchClock = vi.fn()
   const punchEmployeeClock = vi.fn()
 
@@ -432,6 +432,44 @@ describe('HrClockPage', () => {
       employeeId: secondEmployee.id,
       type: 'CLOCK_IN',
     })
+  })
+})
+
+describe('HrClockPage without the employee list and punch rights (AUT-3019)', () => {
+  it('does not request the employee list for ACCOUNTING', () => {
+    setupMocks('ACCOUNTING')
+    renderPage()
+
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+  })
+
+  it('disables the punch buttons for ACCOUNTING and says why', () => {
+    setupMocks('ACCOUNTING')
+    apiMocks.useHrMeClock.mockReturnValue(createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }))
+    renderPage()
+
+    for (const name of [punch.clockIn, punch.pause, punch.doctor, punch.clockOut]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: punch.clockIn })).toHaveAccessibleDescription(punch.noPunchPermission)
+  })
+
+  it('keeps punching enabled without a reason line for a role that may punch', () => {
+    setupMocks('SALES')
+    apiMocks.useHrMeClock.mockReturnValue(createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }))
+    renderPage()
+
+    expect(screen.getByRole('button', { name: punch.clockIn })).toBeEnabled()
+    expect(screen.queryByText(punch.noPunchPermission)).not.toBeInTheDocument()
+  })
+
+  it('offers no link to the employees without the right when no employee record is linked', () => {
+    setupMocks('ACCOUNTING')
+    apiMocks.useHrMe.mockReturnValue({ data: undefined, error: { status: 403 }, isLoading: false })
+    renderPage()
+
+    expect(screen.getByText(deHr.clock.missingEmployee.title)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deHr.clock.missingEmployee.link })).not.toBeInTheDocument()
   })
 })
 

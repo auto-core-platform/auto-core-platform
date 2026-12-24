@@ -416,6 +416,7 @@
     "clockIn": "Kommen",
     "clockInInactive": "Inaktiv: Kommen gesperrt",
     "clockInOnLeave": "Urlaub gebucht: Kommen nicht möglich.",
+    "noPunchPermission": "Stempeln ist für Ihre Rolle gesperrt",
     "pause": "Pause",
     "doctor": "Arzt",
     "clockOut": "Gehen",

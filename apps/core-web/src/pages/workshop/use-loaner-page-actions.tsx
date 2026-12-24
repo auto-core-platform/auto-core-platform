@@ -164,7 +164,10 @@ export function useLoanerPageActions({
     getFleetRowActions: <TRow extends Pick<LoanerVehicle, 'id' | 'displayName' | 'status' | 'active'>>(row: TRow) =>
       toDataTableContextActions(fleetActions, access, { vehicle: toFleetRef(row) }, runContext)
         .filter(
-          (action) => action.id !== ENTITY_ACTION_IDS.loanerVehicleAdd && action.id !== ENTITY_ACTION_IDS.loanerVehicleBook,
+          (action) =>
+            action.id !== ENTITY_ACTION_IDS.loanerVehicleAdd &&
+            action.id !== ENTITY_ACTION_IDS.loanerVehicleBook &&
+            action.id !== ENTITY_ACTION_IDS.loanerVehicleWhoHad,
         )
         .map((action) => ({ ...action, onClick: () => action.onClick({ vehicle: toFleetRef(row) }) })),
     /** Return and extend of the vehicle's loan in progress, in its row menu: a car out is never without a way back. */

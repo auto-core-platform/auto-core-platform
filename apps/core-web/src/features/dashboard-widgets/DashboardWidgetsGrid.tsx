@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DashboardWidgetsToolbar } from '@/features/dashboard-widgets/DashboardWidgetsToolbar'
 import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -295,9 +296,8 @@ function HiddenWidgetsNote({ count }: { count: number }) {
   )
 }
 
-function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: () => void }) {
+function EmptyWidgetsCard({ hiddenCount }: { hiddenCount: number }) {
   const { t } = useTranslation('common')
-  const { t: tw } = useTranslation('workshop')
   return (
     <Card>
       <CardContent className="pt-6">
@@ -306,9 +306,6 @@ function EmptyWidgetsCard({ hiddenCount, onAdd }: { hiddenCount: number; onAdd: 
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
             <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
           </div>
-          <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={onAdd}>
-            {tw('dashboard.addWidget')}
-          </Button>
         </div>
         <HiddenWidgetsNote count={hiddenCount} />
       </CardContent>
@@ -355,9 +352,10 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   // The picker keeps its place in the tree when the first widget replaces the empty state: it has to finish adding.
   return (
-    <>
+    <div className="space-y-3">
+      <DashboardWidgetsToolbar access={access} onAdd={() => setPickerOpen(true)} />
       {visibleWidgets.length === 0 ? (
-        <EmptyWidgetsCard hiddenCount={hiddenCount} onAdd={() => setPickerOpen(true)} />
+        <EmptyWidgetsCard hiddenCount={hiddenCount} />
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
@@ -392,6 +390,6 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         </>
       )}
       <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
-    </>
+    </div>
   )
 }

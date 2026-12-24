@@ -598,6 +598,10 @@
     "generic": "Unbekannt"
   },
   "auditField": {
+    "credit_number": "Gutschriftsnummer",
+    "reason": "Grund",
+    "original_invoice_id": "Originalrechnung",
+    "lines": "Positionen",
     "lock_date": "Sperrdatum",
     "next_invoice_number": "Nächste Rechnungsnummer",
     "invoice_prefix": "Rechnungspräfix",

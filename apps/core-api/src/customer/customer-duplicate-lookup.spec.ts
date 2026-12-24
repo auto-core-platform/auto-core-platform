@@ -1,0 +1,113 @@
+import { findIntakeCustomerMatch } from '../workshop/workshop-intake-customer-match.helpers.js';
+import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
+import { enrichCustomerCreateProposal } from './customer-propose.js';
+import {
+  createDuplicateCheckPrisma,
+  duplicateCheckCustomerRow,
+  DUPLICATE_CHECK_TENANT_ID,
+} from './customer-duplicate-check.spec.support.js';
+
+describe('lookupCustomerDuplicates (AUT-2822)', () => {
+  const stored = duplicateCheckCustomerRow({
+    first_name: 'Max',
+    last_name: 'Mustermann',
+    phone: '0664/123 45 67',
+    phone_digits: '06641234567',
+  });
+
+  it.each(['0664 1234567', '+43 664 1234567', '0043 (664) 123-4567'])(
+    'finds a number stored with a slash when typed as %s',
+    async (phone) => {
+      const prisma = createDuplicateCheckPrisma([stored]);
+
+      const result = await lookupCustomerDuplicates(
+        prisma,
+        DUPLICATE_CHECK_TENANT_ID,
+        { phone },
+      );
+
+      expect(result.data).toEqual([
+        expect.objectContaining({
+          display_name: 'Max Mustermann',
+          match_reasons: ['phone'],
+        }),
+      ]);
+    },
+  );
+
+  it.each([
+    ['+49 170 1234567', '0049 170 1234567'],
+    ['0049 170 1234567', '+49 170 1234567'],
+    ['+49 170 1234567', '+49 170 1234567'],
+    ['0049 170 1234567', '0049 170 1234567'],
+  ])('finds the foreign number %s when typed as %s', async (saved, phone) => {
+    const prisma = createDuplicateCheckPrisma([
+      duplicateCheckCustomerRow({
+        phone: saved,
+        phone_digits: '491701234567',
+      }),
+    ]);
+
+    const result = await lookupCustomerDuplicates(
+      prisma,
+      DUPLICATE_CHECK_TENANT_ID,
+      { phone },
+    );
+
+    expect(result.data).toEqual([
+      expect.objectContaining({ match_reasons: ['phone'] }),
+    ]);
+  });
+
+  it('searches within the tenant only', async () => {
+    const prisma = createDuplicateCheckPrisma([stored]);
+
+    await lookupCustomerDuplicates(prisma, DUPLICATE_CHECK_TENANT_ID, {
+      phone: '0664 1234567',
+      vat_id: 'ATU12345678',
+    });
+
+    const calls = jest.mocked(prisma.customer.findMany).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [args] of calls) {
+      expect(args?.where?.tenant_id).toBe(DUPLICATE_CHECK_TENANT_ID);
+    }
+  });
+
+  it('returns nothing without phone or UID', async () => {
+    const prisma = createDuplicateCheckPrisma([stored]);
+
+    await expect(
+      lookupCustomerDuplicates(prisma, DUPLICATE_CHECK_TENANT_ID, {}),
+    ).resolves.toEqual({ data: [] });
+  });
+
+  it('warns the same way in the workshop intake', async () => {
+    const prisma = createDuplicateCheckPrisma([stored]);
+
+    const match = await findIntakeCustomerMatch(
+      prisma,
+      DUPLICATE_CHECK_TENANT_ID,
+      { phone: '+43 664 1234567' },
+    );
+
+    expect(match?.id).toBe(stored.id);
+  });
+
+  it('flags the same customer on an assistant proposal', async () => {
+    const prisma = createDuplicateCheckPrisma([stored]);
+
+    const payload = await enrichCustomerCreateProposal(
+      { prisma, tenantId: DUPLICATE_CHECK_TENANT_ID },
+      {
+        customer_type: 'PRIVATE',
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        phone: '+43 664 1234567',
+        idempotency_key: 'aut-2822-proposal',
+      },
+    );
+
+    expect(payload.duplicate_check.candidate_ids).toEqual([stored.id]);
+  });
+});

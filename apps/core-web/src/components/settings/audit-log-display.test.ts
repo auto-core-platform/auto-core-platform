@@ -94,6 +94,14 @@ describe('audit log display helpers', () => {
   })
 })
 
+describe('credit note audit fields (AUT-4412)', () => {
+  it.each(['de', 'en'] as const)('labels every logged credit note field in %s', (lng) => {
+    for (const field of ['credit_number', 'status', 'date', 'reason', 'total_net', 'total_tax', 'total_gross', 'original_invoice_id', 'site_id', 'lines']) {
+      expect(instance.exists(`auditField.${field}`, { lng }), field).toBe(true)
+    }
+  })
+})
+
 const AUDITED_COLUMNS: Record<string, string[]> = {
   WorkshopOrder: ['order_number', 'status', 'purpose', 'customer_id', 'bill_to_customer_id', 'vehicle_id', 'site_id', 'staging_location_id', 'mechanic_id', 'bay_id', 'online_booking_request_id', 'odometer', 'fuel_level', 'reported_issue', 'priority', 'notes', 'scheduled_start_at', 'scheduled_end_at', 'reschedule_notice_from_start_at', 'pickup_promised_at', 'callback_phone', 'approval_limit_cents', 'vehicle_handed_over_at', 'vehicle_handed_over_by', 'total_gross', 'extra_work_answer', 'agreed_by_name', 'agreed_at', 'channel', 'amount_gross', 'removed_lines', 'pdf_storage_bucket', 'pdf_storage_key', 'pdf_generated_at', 'pdf_generation_error', 'pdf_render_input'],
   WorkshopTask: ['workshop_order_id', 'title', 'status', 'mechanic_notes', 'cost_bearer', 'warranty_claim_id', 'mechanic_id', 'bay_id', 'scheduled_date', 'sequence', 'line_items_version'],
