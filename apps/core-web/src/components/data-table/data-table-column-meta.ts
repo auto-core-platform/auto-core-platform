@@ -28,6 +28,7 @@ type DataTableColumnMeta = {
    *
    * `{ parts }`: a cell with several lines (name and slug) exports one CSV column per part, each read from the
    * element marked `data-csv-part="<id>"` in the cell, instead of gluing all lines into one text.
+   * A `data-csv-value` on that element is exported instead of its text (plain date or number for Excel).
    */
   csv?: 'date' | { parts: readonly DataTableCsvPart[] }
   /** Slot of this column in the phone list mode (below md). Unannotated lists fall back to their first two data columns. */

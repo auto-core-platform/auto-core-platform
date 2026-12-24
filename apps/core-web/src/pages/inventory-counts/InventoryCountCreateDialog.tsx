@@ -18,6 +18,7 @@ import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { boundsFromErrorBody, isEffectiveDateOutOfRange, type EffectiveDateBounds } from './inventory-count-effective-date'
 import { InventoryCountEffectiveDateField, useEffectiveDateRange } from './InventoryCountEffectiveDateField'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 const SCOPES: readonly InventoryCountScope[] = ['SITE', 'WAREHOUSE', 'LOCATION_SUBTREE', 'ITEM_LIST']
 
@@ -215,7 +216,7 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>
             {t('common:actions.cancel')}
           </Button>
-          <Button className="max-sm:min-h-11" disabled={create.isPending} onClick={submit}>
+          <Button className="max-sm:min-h-11" disabled={create.isPending} onClick={guardDateSave(submit)}>
             {t('inventory:inventoryCounts.create.submit')}
           </Button>
         </DialogFooter>

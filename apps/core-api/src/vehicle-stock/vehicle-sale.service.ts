@@ -10,6 +10,7 @@ import {
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   type VehiclePurchase,
+  type VehicleSale,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -18,8 +19,13 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
-import { costBasisOfCurrentCycle, marginVatGross } from './vehicle-cost.js';
+import {
+  costBasisOfCurrentCycle,
+  marginVatGross,
+  taxPurchasePrice,
+} from './vehicle-cost.js';
 import { netAmountDue } from './vehicle-trade-in.js';
+import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
@@ -30,7 +36,7 @@ import {
   toGewaehrleistungReadFields,
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
-import { DEFAULT_VAT_RATE } from './vehicle-sale.finalize.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
 
 /**
  * Creates and reads vehicle sales and decides whether a vehicle can be sold at all.
@@ -172,27 +178,53 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
-    // A sale past DRAFT froze its figures; a draft reads the current stock cycle (AUT-2946).
-    const basis =
-      sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot
-        ? sale.cost_basis_snapshot
-        : costBasisOfCurrentCycle(entries);
-    const vat =
-      sale.status !== VehicleSaleStatus.DRAFT && sale.margin_vat_snapshot
-        ? sale.margin_vat_snapshot
-        : marginVatGross(sale.sale_price, basis, DEFAULT_VAT_RATE);
+    const figures = await this.previewFigures(sale, tenantId, entries);
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
       invoice: sale.invoice ? omitInvoiceSnapshot(sale.invoice) : sale.invoice,
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
-      cost_basis_preview: basis,
-      margin_vat_preview: vat,
+      ...figures,
+      reservation_deposit: saleReservationDeposit(sale),
       amount_due_preview: netAmountDue(
         sale.sale_price,
         tradeIn?.purchase_price ?? null,
       ),
+    };
+  }
+
+  /**
+   * A sale past DRAFT froze its figures; a draft reads the current stock cycle (AUT-2946). The margin VAT
+   * deducts the purchase price only (AUT-3568); without one there is no VAT figure and no invoice.
+   */
+  private async previewFigures(
+    sale: VehicleSale,
+    tenantId: string,
+    entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
+  ) {
+    if (sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot) {
+      return {
+        cost_basis_preview: sale.cost_basis_snapshot,
+        purchase_price_preview: sale.purchase_price_snapshot,
+        margin_vat_preview: sale.margin_vat_snapshot,
+        purchase_price_missing: false,
+      };
+    }
+    const purchasePrice = taxPurchasePrice(entries);
+    return {
+      cost_basis_preview: costBasisOfCurrentCycle(entries),
+      purchase_price_preview: purchasePrice,
+      margin_vat_preview:
+        purchasePrice === null || !sale.site_id
+          ? null
+          : marginVatGross(
+              sale.sale_price,
+              purchasePrice,
+              await loadSiteVatRate(this.prisma, tenantId, sale.site_id),
+            ),
+      purchase_price_missing:
+        sale.status === VehicleSaleStatus.DRAFT && purchasePrice === null,
     };
   }
 

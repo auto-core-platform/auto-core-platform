@@ -31,3 +31,18 @@ describe('patchLineItem on a gross-priced line (AUT-3986)', () => {
     expect(patchLineItem([line], 'fee', patch)[0].grossUnitPrice).toBe(expected)
   })
 })
+
+describe('mergeLineItem and a chosen labor time (AUT-4329)', () => {
+  const line = { id: 'l-1', type: 'LABOR' as const, itemNo: 'BRK', qty: 1, unitPrice: 90 }
+
+  it('keeps a chosen time on its own line', () => {
+    const next = { ...line, id: 'l-2', standardTimeSource: 'CHOSEN' }
+    expect(mergeLineItem([line], next)).toEqual({ items: [line, next], mergedId: null })
+  })
+
+  it('adds no later vehicle or general time to a chosen line', () => {
+    const chosen = { ...line, standardTimeSource: 'CHOSEN' }
+    const next = { ...line, id: 'l-2', standardTimeSource: 'VEHICLE' }
+    expect(mergeLineItem([chosen], next)).toEqual({ items: [chosen, next], mergedId: null })
+  })
+})

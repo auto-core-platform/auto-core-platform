@@ -36,15 +36,55 @@ function decodeLoanerBookingCursor(cursor: string): CursorPosition {
   }
 }
 
+/**
+ * A booking covers the time it was really out: from the hand-over to the return, an open loan until
+ * now (AUT-3984). Only a booking that was never handed over is matched by its planned period.
+ */
+function buildPeriodWhere(
+  from: Date | undefined,
+  to: Date | undefined,
+  now: Date,
+): Prisma.LoanerBookingWhereInput {
+  const openLoanStillRuns = !from || from <= now;
+  return {
+    OR: [
+      {
+        handed_over_at: { not: null, ...(to ? { lte: to } : {}) },
+        ...(from
+          ? {
+              OR: [
+                { returned_at: { gte: from } },
+                ...(openLoanStillRuns ? [{ returned_at: null }] : []),
+              ],
+            }
+          : {}),
+      },
+      {
+        handed_over_at: null,
+        ...(from ? { planned_to: { gte: from } } : {}),
+        ...(to ? { planned_from: { lte: to } } : {}),
+      },
+    ],
+  };
+}
+
 /** Tenant and site scope come first; every filter only narrows it. */
 export function buildLoanerBookingListWhere(
   tenantId: string,
   siteId: string,
   filters: LoanerBookingListFilters,
+  now: Date,
 ): Prisma.LoanerBookingWhereInput {
   const and: Prisma.LoanerBookingWhereInput[] = [];
-  if (filters.from) and.push({ planned_to: { gte: new Date(filters.from) } });
-  if (filters.to) and.push({ planned_from: { lte: new Date(filters.to) } });
+  if (filters.from || filters.to) {
+    and.push(
+      buildPeriodWhere(
+        filters.from ? new Date(filters.from) : undefined,
+        filters.to ? new Date(filters.to) : undefined,
+        now,
+      ),
+    );
+  }
   if (filters.cursor) {
     const { plannedFrom, id } = decodeLoanerBookingCursor(filters.cursor);
     and.push({

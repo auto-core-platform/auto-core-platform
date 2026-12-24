@@ -13,23 +13,28 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import {
+  findProductivityRecords,
+  indexProductivity,
+  productivityOn,
+  type ProductivityRecord,
+  type ProductivityState,
+} from '../employee/employee-productivity.js';
+import {
+  addAvailableMinutes,
+  type AvailabilityTarget,
+} from './workshop-kpi-availability.js';
 import { canReadBoardAttendance } from './workshop-board-presence.helpers.js';
 import {
   dateOnly,
   effectiveEndDate,
-  availableMinutesOnDate,
   formatAsOf,
   siteAsOf,
-  type AsOf,
-  leaveMinutesByEmployeeDate,
-  resolveSchedule,
 } from './workshop-kpi-schedule.js';
 import {
-  attendanceForDay,
   buildAttendanceIndex,
   loadKpiAttendanceEvents,
   type KpiAttendanceEvent,
-  type KpiAttendanceIndex,
 } from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
@@ -50,10 +55,7 @@ import {
   splitByWeights,
   splitTaskHours,
 } from './workshop-kpi-labor-allocation.js';
-import {
-  lastClockedDatesByEmployee,
-  targetDatesFor,
-} from './workshop-kpi-target-dates.js';
+import { lastClockedDatesByEmployee } from './workshop-kpi-target-dates.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
@@ -92,8 +94,12 @@ type MetricAccumulator = {
   mechanicId: string | null;
   mechanicName: string | null;
   mechanicInactive: boolean;
+  /** Role and productive share at the end of the row's period; null for rows without a person. */
+  state: ProductivityState | null;
   availableMinutes: number;
   attendedMinutes: number;
+  /** Clocked time of days with a productive share: the utilisation basis. Attendance is counted on those days only. */
+  productiveClockedHours: Prisma.Decimal;
   missingAttendanceDays: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
@@ -125,6 +131,7 @@ function createAccumulator(
   mechanicId: string | null,
   mechanicName: string | null,
   mechanicInactive = false,
+  state: ProductivityState | null = null,
 ): MetricAccumulator {
   return {
     key,
@@ -132,8 +139,10 @@ function createAccumulator(
     mechanicId,
     mechanicName,
     mechanicInactive,
+    state,
     availableMinutes: 0,
     attendedMinutes: 0,
+    productiveClockedHours: new Prisma.Decimal(0),
     missingAttendanceDays: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
@@ -188,6 +197,9 @@ function rowFromAccumulator(
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
     mechanic_inactive: value.mechanicInactive,
+    mechanic_apprentice: value.state?.role === EmployeeRole.APPRENTICE,
+    mechanic_productive_percent: value.state?.productive_percent ?? null,
+    utilisation_clocked_hours: value.productiveClockedHours.toFixed(2),
     available_hours: availableHours.toFixed(2),
     attended_hours: attendedHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
@@ -196,11 +208,15 @@ function rowFromAccumulator(
     parts_net_revenue: value.partsRevenue.toFixed(2),
     fees_net_revenue: value.feesRevenue.toFixed(2),
     utilisation_percent:
-      calculateUtilisation(value.clockedHours, availableHours)?.toFixed(2) ??
-      null,
+      calculateUtilisation(
+        value.productiveClockedHours,
+        availableHours,
+      )?.toFixed(2) ?? null,
     presence_utilisation_percent:
-      calculateUtilisation(value.clockedHours, attendedHours)?.toFixed(2) ??
-      null,
+      calculateUtilisation(
+        value.productiveClockedHours,
+        attendedHours,
+      )?.toFixed(2) ?? null,
     productivity_percent:
       calculateProductivity(value.soldHours, value.clockedHours)?.toFixed(2) ??
       null,
@@ -228,8 +244,21 @@ function withAttendanceAccess(
       };
 }
 
-function addHours(target: MetricAccumulator, hours: Prisma.Decimal): void {
+/** Attendance is counted on productive days only: without any, the figures are empty, not zero. */
+function tracksAttendance(entry: MetricAccumulator): boolean {
+  return entry.state?.productive_percent !== 0 || entry.attendedMinutes > 0;
+}
+
+/** All clocked time counts; only time of productive days counts towards utilisation. */
+function addHours(
+  target: MetricAccumulator,
+  hours: Prisma.Decimal,
+  productive: boolean,
+): void {
   target.clockedHours = target.clockedHours.plus(hours);
+  if (productive) {
+    target.productiveClockedHours = target.productiveClockedHours.plus(hours);
+  }
 }
 
 function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
@@ -287,6 +316,8 @@ type ReportBuckets = {
   query: WorkshopKpiReportQueryDto;
   timezone: string;
   mechanics: Map<string, MetricAccumulator>;
+  roles: Map<string, EmployeeRole>;
+  productivity: Map<string, ProductivityRecord[]>;
   /** Mechanic x period cells (mechanic grouping with a period unit), created on demand. */
   mechanicPeriods: Map<string, MetricAccumulator>;
   /** Unassigned work per period (mechanic grouping with a period unit). */
@@ -342,14 +373,18 @@ function createBuckets(
   query: WorkshopKpiReportQueryDto,
   timezone: string,
   employees: ReportData['employees'],
+  productivityRecords: ProductivityRecord[],
   dates: string[],
 ): ReportBuckets {
   const periodKeys = [
     ...new Set(dates.map((date) => periodForDate(query, date))),
   ];
+  const productivity = indexProductivity(productivityRecords);
   return {
     query,
     timezone,
+    productivity,
+    roles: new Map(employees.map((employee) => [employee.id, employee.role])),
     mechanics: new Map(
       employees.map((employee) => [
         employee.id,
@@ -359,6 +394,11 @@ function createBuckets(
           employee.id,
           employee.name,
           !employee.is_active,
+          productivityOn(
+            productivity.get(employee.id),
+            employee.role,
+            query.to,
+          ),
         ),
       ]),
     ),
@@ -381,6 +421,18 @@ function createBuckets(
   };
 }
 
+/** Role and productive share of an employee on a day; undefined for unknown ids. */
+function stateOn(
+  buckets: ReportBuckets,
+  employeeId: string,
+  isoDate: string,
+): ProductivityState | undefined {
+  const role = buckets.roles.get(employeeId);
+  return (
+    role && productivityOn(buckets.productivity.get(employeeId), role, isoDate)
+  );
+}
+
 function bucketFor(
   buckets: ReportBuckets,
   employeeId: string,
@@ -398,6 +450,11 @@ function bucketFor(
       employeeId,
       base.mechanicName,
       base.mechanicInactive,
+      stateOn(
+        buckets,
+        employeeId,
+        reportPeriodBounds(period, buckets.query.from, buckets.query.to).end,
+      ),
     );
     buckets.mechanicPeriods.set(key, cell);
   }
@@ -422,84 +479,16 @@ function unassignedFor(
   return cell;
 }
 
-function addAttendance(
-  accumulator: MetricAccumulator,
-  attendance: KpiAttendanceIndex | null,
-  employeeId: string,
-  date: string,
-  availableMinutes: number,
-  leaveMinutes: number | undefined,
-): void {
-  if (!attendance) return;
-  const day = attendanceForDay(
-    attendance,
-    employeeId,
-    date,
-    availableMinutes,
-    leaveMinutes,
-  );
-  accumulator.attendedMinutes += day.attendedMinutes;
-  accumulator.missingAttendanceDays += day.missing ? 1 : 0;
-}
-
-/** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
-function addAvailableMinutes(
-  buckets: ReportBuckets,
-  data: Pick<
-    ReportData,
-    'employees' | 'schedules' | 'leaveRequests' | 'holidays'
-  >,
-  dates: string[],
-  attendance: KpiAttendanceIndex | null,
-  lastClockedDates: ReadonlyMap<string, string>,
-  asOf: AsOf,
-): Set<string> {
-  const siteId = buckets.query.siteId;
-  const leaveAllocations = leaveMinutesByEmployeeDate(
-    data.leaveRequests,
-    data.schedules,
-  );
-  const employeesMissingSite = new Set<string>();
-  for (const employee of data.employees) {
-    // Inactive mechanics keep target hours only up to their last clocked day, so target and booked hours cover the same days.
-    const lastClocked = lastClockedDates.get(employee.id);
-    for (const date of targetDatesFor(employee, dates, lastClocked)) {
-      const schedule = resolveSchedule(data.schedules, employee.id, date);
-      if (!schedule || !schedule.site_id) {
-        employeesMissingSite.add(employee.id);
-        continue;
-      }
-      if (schedule.site_id !== siteId) continue;
-      buckets.reportMechanicIds.add(employee.id);
-      const leaveMinutes = leaveAllocations.get(
-        `${employee.id}:${siteId}:${date}`,
-      );
-      const minutes = availableMinutesOnDate(
-        employee.name,
-        schedule,
-        date,
-        leaveMinutes,
-        data.holidays,
-        asOf,
-      );
-      const accumulator = bucketFor(
-        buckets,
-        employee.id,
-        periodForDate(buckets.query, date),
-      );
-      if (!accumulator) continue;
-      accumulator.availableMinutes += minutes;
-      addAttendance(
-        accumulator,
-        attendance,
-        employee.id,
-        date,
-        minutes,
-        leaveMinutes,
-      );
-    }
-  }
-  return employeesMissingSite;
+/** Where the availability of one employee day is booked in these buckets. */
+function availabilityTarget(buckets: ReportBuckets): AvailabilityTarget {
+  return {
+    siteId: buckets.query.siteId,
+    reportMechanicIds: buckets.reportMechanicIds,
+    percentOn: (employeeId, date) =>
+      stateOn(buckets, employeeId, date)?.productive_percent ?? 0,
+    accumulatorFor: (employeeId, date) =>
+      bucketFor(buckets, employeeId, periodForDate(buckets.query, date)),
+  };
 }
 
 function unassignedMechanics(
@@ -547,9 +536,12 @@ function addClockedHours(
       Math.min(entry.ended_at.getTime(), rangeEnd.getTime()),
     );
     if (clippedEnd <= clippedStart) continue;
+    const day = localDateForInstant(clippedStart, buckets.timezone);
+    const productive =
+      (stateOn(buckets, entry.employee_id, day)?.productive_percent ?? 0) > 0;
     for (const split of clockedSplits(buckets, clippedStart, clippedEnd)) {
       const accumulator = bucketFor(buckets, entry.employee_id, split.period);
-      if (accumulator) addHours(accumulator, split.hours);
+      if (accumulator) addHours(accumulator, split.hours, productive);
     }
   }
 }
@@ -931,6 +923,9 @@ function totalRow(
     (total, row) => {
       total.availableMinutes += row.availableMinutes;
       total.attendedMinutes += row.attendedMinutes;
+      total.productiveClockedHours = total.productiveClockedHours.plus(
+        row.productiveClockedHours,
+      );
       total.missingAttendanceDays += row.missingAttendanceDays;
       total.clockedHours = total.clockedHours.plus(row.clockedHours);
       total.soldHours = total.soldHours.plus(row.soldHours);
@@ -1009,9 +1004,15 @@ export class WorkshopKpiReportsService {
       canReadAttendance,
     );
 
-    const buckets = createBuckets(query, site.timezone, data.employees, dates);
+    const buckets = createBuckets(
+      query,
+      site.timezone,
+      data.employees,
+      data.productivity,
+      dates,
+    );
     const employeesMissingSite = addAvailableMinutes(
-      buckets,
+      availabilityTarget(buckets),
       data,
       availableDates,
       canReadAttendance
@@ -1086,7 +1087,7 @@ export class WorkshopKpiReportsService {
       ).map((entry) =>
         withAttendanceAccess(
           rowFromAccumulator(entry, query),
-          canReadAttendance,
+          canReadAttendance && tracksAttendance(entry),
         ),
       ),
       meta: {
@@ -1161,13 +1162,11 @@ export class WorkshopKpiReportsService {
       invoices,
       creditNotes,
       attendanceEvents,
+      productivity,
     ] = await Promise.all([
       this.prisma.employee.findMany({
-        where: {
-          tenant_id: tenantId,
-          role: EmployeeRole.MECHANIC,
-        },
-        select: { id: true, name: true, is_active: true },
+        where: { tenant_id: tenantId },
+        select: { id: true, name: true, is_active: true, role: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.employeeWorkSchedule.findMany({
@@ -1281,6 +1280,7 @@ export class WorkshopKpiReportsService {
       canReadAttendance
         ? loadKpiAttendanceEvents(this.prisma, tenantId, rangeStart, rangeEnd)
         : Promise.resolve([] as KpiAttendanceEvent[]),
+      findProductivityRecords(this.prisma, tenantId),
     ]);
     return {
       employees,
@@ -1292,6 +1292,7 @@ export class WorkshopKpiReportsService {
       invoices,
       creditNotes,
       attendanceEvents,
+      productivity,
     };
   }
 

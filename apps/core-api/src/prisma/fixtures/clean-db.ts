@@ -248,6 +248,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.employeeWorkScheduleDay.deleteMany(),
   },
   {
+    table: 'employee_productivity',
+    clean: (p) => p.employeeProductivity.deleteMany(),
+  },
+  {
     table: 'employee_work_schedules',
     clean: (p) => p.employeeWorkSchedule.deleteMany(),
   },
@@ -286,6 +290,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.invoice.deleteMany();
     },
+  },
+  {
+    table: 'vendor_bank_confirmations',
+    clean: (p) => p.vendorBankConfirmation.deleteMany(),
   },
   { table: 'vendor_articles', clean: (p) => p.vendorArticle.deleteMany() },
   {
@@ -341,6 +349,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'invoice_sequences', clean: (p) => p.invoiceSequence.deleteMany() },
   { table: 'labor_entries', clean: (p) => p.laborEntry.deleteMany() },
+  {
+    table: 'supervision_triage_acks',
+    clean: (p) => p.supervisionTriageAck.deleteMany(),
+  },
   { table: 'leave_notices', clean: (p) => p.leaveNotice.deleteMany() },
   { table: 'leave_requests', clean: (p) => p.leaveRequest.deleteMany() },
   {
@@ -440,6 +452,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
   {
+    table: 'e_invoice_recipient_requirements',
+    clean: (p) => p.eInvoiceRecipientRequirement.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_approvals',
+    clean: (p) => p.legalEntityEInvoiceApproval.deleteMany(),
+  },
+  {
+    table: 'legal_entity_e_invoice_settings',
+    clean: (p) => p.legalEntityEInvoiceSetting.deleteMany(),
+  },
+  {
     table: 'legal_entity_finance_settings',
     clean: (p) => p.legalEntityFinanceSettings.deleteMany(),
   },
@@ -486,6 +510,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_hidden_vehicles',
     clean: (p) => p.pickerlHiddenVehicle.deleteMany(),
+  },
+  {
+    table: 'customer_merges',
+    clean: (p) => p.customerMerge.deleteMany(),
   },
   {
     table: 'customer_dunning_blocks',

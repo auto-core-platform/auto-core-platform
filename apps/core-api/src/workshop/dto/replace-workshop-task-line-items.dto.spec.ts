@@ -50,6 +50,29 @@ describe('ReplaceWorkshopTaskLineItemsDto', () => {
   });
 });
 
+describe('ReplaceWorkshopTaskLineItemsDto itemNo (AUT-4399)', () => {
+  const validateLine = (line: Record<string, unknown>) =>
+    validate(
+      plainToInstance(ReplaceWorkshopTaskLineItemsDto, {
+        expectedLineItemsVersion: 0,
+        items: [capLine(line)],
+      }),
+    );
+  const id = '3f2b8c1a-9d4e-4b7a-8c5f-1a2b3c4d5e6f';
+
+  it('passes an existing line without a number to the service', async () => {
+    await expect(validateLine({ id, itemNo: '' })).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['a new line with an empty number', { itemNo: '' }],
+    ['a new line without the field', { itemNo: undefined }],
+    ['an existing line without the field', { id, itemNo: undefined }],
+  ])('refuses %s', async (_name, line) => {
+    await expect(validateLine(line)).resolves.toHaveLength(1);
+  });
+});
+
 type FieldIssue = { field: string; code: string };
 
 function capLine(overrides: Record<string, unknown>) {

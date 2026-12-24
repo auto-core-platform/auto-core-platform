@@ -39,6 +39,7 @@ import {
   SettingsTabLoadingState,
 } from '@/components/settings/settings-tab-shared'
 import { LegalEntityAccountingProfileForm } from '@/components/settings/LegalEntitiesSettingsTab'
+import { RoundingFieldLink } from '@/components/settings/rounding-account-fields'
 import { DataTable } from '@/components/data-table/DataTable'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
@@ -92,6 +93,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber, formatPercent } from '@/lib/format'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 function truncateHash(value: string, visible = 10): string {
   if (value.length <= visible * 2 + 3) return value
@@ -108,6 +110,7 @@ function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | nu
     case 'ACCOUNTING_MAPPING_INCOMPLETE':
     case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
     case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
+    case 'TRADE_IN_ACCOUNT_MISSING':
     case 'EXPORT_PROFILE_NOT_READY':
     case 'EXPORT_PROFILE_DISABLED':
       return 'legal-entities'
@@ -670,7 +673,7 @@ export function AccountingExportSettingsPanel({
             idleIcon={<Search className="mr-2 h-4 w-4" />}
             label={t('accountingExport.actions.preview')}
             disabled={!periodReady}
-            onClick={() => void handlePreview()}
+            onClick={guardDateSave(handlePreview)}
           />
           <div className="flex flex-col items-end gap-1">
             <SettingsIconActionButton
@@ -679,7 +682,7 @@ export function AccountingExportSettingsPanel({
               label={t('accountingExport.actions.generate')}
               disabled={generateReason !== null || previewMutation.isPending}
               aria-describedby={disabledReasonDescribedBy(GENERATE_REASON_ID, generateReasonText)}
-              onClick={() => void runGenerate(false)}
+              onClick={guardDateSave(() => runGenerate(false))}
             />
             <DisabledReason id={GENERATE_REASON_ID} reason={generateReasonText} />
           </div>
@@ -784,6 +787,7 @@ export function AccountingExportSettingsPanel({
                       {blocker.documentNumber ? (
                         <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
                       ) : null}
+                      <RoundingFieldLink code={blocker.code} hidden={hideProfile} />
                       {settingsTab ? (
                         <Button
                           type="button"

@@ -469,7 +469,8 @@ export class LoanerBookingListQueryDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Only bookings that end at or after this time.',
+    description:
+      'Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.',
   })
   @IsOptional()
   @IsISO8601()
@@ -477,7 +478,8 @@ export class LoanerBookingListQueryDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Only bookings that start at or before this time.',
+    description:
+      'Only bookings out at or before this time: real hand-over, planned start if never handed over.',
   })
   @IsOptional()
   @IsISO8601()

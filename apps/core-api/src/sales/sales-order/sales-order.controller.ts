@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Post,
   Body,
   Patch,
@@ -34,6 +35,7 @@ import { InventoryItemResponseDto } from '../../inventory/dto/inventory-response
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { salesOrderStatusQueryFilter } from './sales-order-list-cursor.js';
+import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
@@ -97,7 +99,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -128,7 +130,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, comma separated.',
+      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -314,6 +316,16 @@ export class SalesOrderController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.salesOrderService.remove(id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cancel an order without an invoice; picked parts return to stock',
+  })
+  @ApiOkResponse({ type: SalesOrderResponseDto })
+  cancel(@Param('id') id: string, @Body() dto: CancelSalesOrderDto) {
+    return this.salesOrderService.cancel(id, dto.reason);
   }
 
   @Post(':id/release-picks')

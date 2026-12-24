@@ -13,6 +13,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { hashIdempotencyBody } from '../customer/customer-create-idempotency.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
@@ -70,6 +71,11 @@ describe('PurchaseReceiptService', () => {
     },
     purchaseReceipt: {
       create: jest.fn(),
+    },
+    httpIdempotencyKey: {
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     purchaseReceiptLine: {
       createMany: jest.fn(),
@@ -466,6 +472,64 @@ describe('PurchaseReceiptService', () => {
         ),
       ).rejects.toThrow(NotFoundException);
       expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('AUT-3289: repeated receipt with the same Idempotency-Key', () => {
+    const items = [{ itemId: 'poi-1', quantity: 4 }];
+    const booked = { id: 'order-1', items: [] };
+    const receive = (quantity = 4) =>
+      service.receiveItems(
+        'order-1',
+        [{ itemId: 'poi-1', quantity }],
+        undefined,
+        {},
+        'dialog-key-1',
+      );
+
+    /** A store with one row: the hash the first request wrote. */
+    async function bookedKey() {
+      mockPrismaService.httpIdempotencyKey.createMany.mockResolvedValue({
+        count: 0,
+      });
+      mockPrismaService.httpIdempotencyKey.findFirst.mockResolvedValue({
+        request_hash: hashIdempotencyBody({
+          orderId: 'order-1',
+          content: { items, warehouseRootId: undefined, document: {} },
+        }),
+      });
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(booked);
+    }
+
+    it('WHEN the key has already booked THEN the order is returned and nothing is posted or notified', async () => {
+      await bookedKey();
+
+      await expect(receive()).resolves.toBe(booked);
+      expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).not.toHaveBeenCalled();
+      expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith('tenant-1', []);
+    });
+
+    it('WHEN the same key comes with other quantities THEN it is refused with IDEMPOTENCY_KEY_REUSED', async () => {
+      await bookedKey();
+
+      await expect(receive(2)).rejects.toMatchObject({
+        response: { code: 'IDEMPOTENCY_KEY_REUSED' },
+      });
+      expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+    });
+
+    it('WHEN the key is not printable THEN it is refused with IDEMPOTENCY_KEY_INVALID', async () => {
+      await expect(
+        service.receiveItems('order-1', items, undefined, {}, '   '),
+      ).rejects.toMatchObject({
+        response: { code: 'IDEMPOTENCY_KEY_INVALID' },
+      });
+      expect(
+        mockPrismaService.httpIdempotencyKey.createMany,
+      ).not.toHaveBeenCalled();
     });
   });
 
