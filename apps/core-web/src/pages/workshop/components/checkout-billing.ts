@@ -97,7 +97,7 @@ export function resolveCheckoutBilling(input: BillingInput): CheckoutBilling {
 export function billingLinesSignature(tasks: WorkshopTask[] | undefined, pendingEdits: number): string {
   const lines = (tasks ?? []).flatMap((task) =>
     (task.lineItems ?? []).map((line) =>
-      [line.id, line.type, line.qty, line.unitPrice, line.costBearer ?? task.cost_bearer, line.partExecutionStatus].join(':'),
+      [line.id, line.type, line.qty, line.unitPrice, line.taxRate, line.costBearer ?? task.cost_bearer, line.partExecutionStatus].join(':'),
     ),
   )
   return `${pendingEdits}|${lines.join('|')}`

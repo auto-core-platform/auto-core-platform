@@ -84,11 +84,12 @@ describe('resolveCheckoutBilling (AUT-4048)', () => {
 })
 
 describe('billingLinesSignature', () => {
-  const tasks = (qty: number) =>
-    [{ id: 't1', lineItems: [{ id: 'l1', type: 'LABOR', qty, unitPrice: 100 }] }] as unknown as WorkshopTask[]
+  const tasks = (qty: number, taxRate = 20) =>
+    [{ id: 't1', lineItems: [{ id: 'l1', type: 'LABOR', qty, unitPrice: 100, taxRate }] }] as unknown as WorkshopTask[]
 
   it('changes with a line and with pending edits', () => {
     expect(billingLinesSignature(tasks(1), 0)).not.toBe(billingLinesSignature(tasks(2), 0))
+    expect(billingLinesSignature(tasks(1), 0)).not.toBe(billingLinesSignature(tasks(1, 10), 0))
     expect(billingLinesSignature(tasks(1), 0)).not.toBe(billingLinesSignature(tasks(1), 1))
     expect(billingLinesSignature(undefined, 0)).toBe('0|')
   })

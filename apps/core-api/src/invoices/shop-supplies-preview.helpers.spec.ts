@@ -114,6 +114,22 @@ describe('loadShopSuppliesPreview (AUT-4048)', () => {
     items: lineIds.map((id) => ({ workshop_task_line_item_id: id })),
   });
 
+  it('keeps the surcharge while a 0 % line still lacks its reason', async () => {
+    const fee = {
+      id: 'li-fee',
+      type: 'FEE',
+      description: 'Anmeldung',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(50),
+      tax_rate: new Prisma.Decimal(0),
+      tax_reason: null,
+    };
+
+    await expect(
+      load(database({ lines: [labor, fee] }).tx),
+    ).resolves.toMatchObject({ net: '6.00', tax_rate: '20.00' });
+  });
+
   it('keeps the surcharge on the customer share when no goodwill payer is configured', async () => {
     const goodwill = {
       ...labor,

@@ -8,6 +8,7 @@ import {
 import { effectiveLineCostBearer } from './invoice-split.helpers.js';
 import {
   DEFAULT_VAT_RATE,
+  draftLineInputsFromOrder,
   findWorkshopOrderForDraftInvoice,
   sortedBillableLinesOfTask,
   type WorkshopOrderForDraftInvoice,
@@ -69,15 +70,18 @@ export async function loadShopSuppliesPreview(
   if (!shopSupplies || !hasInvoiceableLine(open)) {
     return null;
   }
-  const lines = await buildCurrentDraftLines(tx, {
-    order: open,
-    tenantId,
-    orderSiteId: siteId,
-    shopSupplies,
-    costBearer: CostBearer.CUSTOMER,
-    splitInvoicing: await isSplitInvoicingEnabled(tx, tenantId),
-    tolerateMissingPayer: true,
-  });
+  // Line inputs only, no invoice items: what is still missing on a line blocks the draft, not the preview.
+  const lines = (await isSplitInvoicingEnabled(tx, tenantId))
+    ? await buildCurrentDraftLines(tx, {
+        order: open,
+        tenantId,
+        orderSiteId: siteId,
+        shopSupplies,
+        costBearer: CostBearer.CUSTOMER,
+        splitInvoicing: true,
+        tolerateMissingPayer: true,
+      })
+    : draftLineInputsFromOrder(open, shopSupplies);
   const line = lines?.find((candidate) => candidate.is_shop_supplies);
   if (!line) {
     return null;
