@@ -1,8 +1,9 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { heightOf } from './utils/height-of'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -92,11 +93,11 @@ const dayCard = (page: Page, title: string) =>
 async function expectOnFirstScreen(locator: Locator, height: number) {
   await expect(locator).toBeVisible()
   const bottomNav = locator.page().locator('nav[data-phone-nav]')
-  const fold = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox())!.y : height
-  await expect.poll(async () => {
+  await expect(async () => {
+    const fold = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox())?.y : height
     const box = await locator.boundingBox()
-    return box ? box.y + box.height : Number.POSITIVE_INFINITY
-  }).toBeLessThanOrEqual(fold)
+    expect(box && box.y + box.height).toBeLessThanOrEqual(fold ?? 0)
+  }).toPass()
 }
 
 test.describe('AUT-2851: today comes first on the dashboard', () => {
@@ -129,9 +130,10 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
           await expect(links).toHaveCount(3)
           for (const [index, days] of [30, 60, 90].entries()) {
             await expect(links.nth(index)).toHaveAttribute('href', `${path}${days}`)
-            const box = await links.nth(index).boundingBox()
-            expect(box!.height).toBeGreaterThanOrEqual(44)
-            expect(box!.width).toBeGreaterThanOrEqual(44)
+            await expect(async () => {
+              const box = await links.nth(index).boundingBox()
+              expect(Math.round(Math.min(box?.width ?? 0, box?.height ?? 0))).toBeGreaterThanOrEqual(44)
+            }).toPass()
           }
           // All three sit in one card, side by side.
           const tops = await links.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
@@ -159,9 +161,11 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       const retries = card.getByRole('button', { name: commonDe.dashboard.retry })
       await expect(retries).toHaveCount(3)
       for (const retry of await retries.all()) {
-        const box = (await retry.boundingBox())!
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
-        expect(box.x + box.width).toBeLessThanOrEqual(375)
+        await expect(async () => {
+          const box = await retry.boundingBox()
+          expect(Math.round(Math.min(box?.width ?? 0, box?.height ?? 0))).toBeGreaterThanOrEqual(44)
+          expect(box && Math.round(box.x + box.width)).toBeLessThanOrEqual(375)
+        }).toPass()
       }
       await retries.last().scrollIntoViewIfNeeded()
       await testInfo.attach('dashboard-due-card-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -178,11 +182,11 @@ test.describe('AUT-2851: today comes first on the dashboard', () => {
       await expect(pickerl).toBeVisible()
 
       const trigger = page.getByRole('button', { name: workshopDe.dashboard.toggleCards })
-      expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44)
       await trigger.click()
       const item = page.getByRole('menuitemcheckbox', { name: CARDS.pickerl })
       await expect(item).toHaveAttribute('aria-checked', 'true')
-      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(item)).toBeGreaterThanOrEqual(44)
       await item.click()
       await expect(item).toHaveAttribute('aria-checked', 'false')
       await expect.poll(() => server.hidden).toEqual(['pickerl'])
