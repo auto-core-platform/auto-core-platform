@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { can, type Access } from '@/access/access'
 import { useHrAttendanceReportContext } from '@/api/hr'
+import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,13 +11,26 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { buildActiveStaff } from '@/pages/hr/clock-staff'
+import { useAttendanceView } from '@/pages/hr/clock-url-state'
 
-/** May read the month report but not the team's clock (ACCOUNTING): the page is the report and nothing to change. */
+/** May read the month report but not the team's clock (ACCOUNTING): no team day view and nothing to change. */
 export function isAttendanceReportOnly(access: Access): boolean {
   return can(access, 'hr.attendance.report.read') && !can(access, 'hr.attendance.read')
 }
 
-export function AttendanceReportView() {
+/** Day is the reader's own clock (AUT-3019), month the team report. */
+export function ReportReaderClockPage({ ownClock }: { ownClock: ReactNode }) {
+  const { t } = useTranslation('hr')
+  const { view, setView } = useAttendanceView()
+  return (
+    <div className='space-y-4'>
+      <AttendanceViewSwitch view={view} onChange={setView} t={t} />
+      {view === 'month' ? <AttendanceReportView /> : ownClock}
+    </div>
+  )
+}
+
+function AttendanceReportView() {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
   const { data, error } = useHrAttendanceReportContext()

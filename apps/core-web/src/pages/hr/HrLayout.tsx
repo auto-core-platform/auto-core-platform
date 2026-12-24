@@ -1,26 +1,18 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import { cn } from '@/lib/utils'
+import { useAccess } from '@/access/use-access'
+import { getVisibleHrTabs } from '@/lib/hr-tabs'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { LeavePendingNavBadge } from '@/components/navigation/LeavePendingNavBadge'
 import { PageLoader } from '@/components/ui/PageLoader'
 
-const hrTabKeys = [
-  { labelKey: 'layout.tabs.employees', to: 'employees' },
-  { labelKey: 'layout.tabs.clock', to: 'clock' },
-  { labelKey: 'layout.tabs.leave', to: 'leave' },
-] as const
-
 export default function HrLayout() {
   const { t } = useTranslation('hr')
   const { status, retry } = useLazyNamespaceBundleReady(['hr'])
-  const access = useAccess()
-  // No tab that only leads to "no access" (ACCOUNTING has no employee list, AUT-3018).
-  const tabs = hrTabKeys.filter((tab) => tab.to !== 'employees' || can(access, 'employee.read'))
+  const tabs = getVisibleHrTabs(useAccess())
 
   if (status === 'loading') {
     return <PageLoader />

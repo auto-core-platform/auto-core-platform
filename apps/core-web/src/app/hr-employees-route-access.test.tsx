@@ -46,14 +46,11 @@ describe('hr employees route (AUT-1390)', () => {
     expect(screen.getByText('page')).toBeInTheDocument()
   })
 
-  it('menu entry opens the employee list only for roles that may read it', () => {
+  it('menu entry leads to the employee list only with the same employee.read check', () => {
     const item = NAV_GROUPS.flatMap((group) => group.items).find((entry) => entry.id === 'hr')
-    const context = (role: 'ACCOUNTING' | 'TECH' | 'SALES') => ({ access: accessForRole(role), platformRole: null })
-    expect(item?.isVisible(context('TECH'))).toBe(false)
-    expect(item?.isVisible(context('SALES'))).toBe(true)
-    expect(item?.resolveTo?.(context('SALES'))).toBe('/hr/employees')
-    // AUT-3018: ACCOUNTING reaches the month report, never the employee list.
-    expect(item?.isVisible(context('ACCOUNTING'))).toBe(true)
-    expect(item?.resolveTo?.(context('ACCOUNTING'))).toBe('/hr/clock?view=month')
+    expect(item).toBeDefined()
+    expect(item?.isVisible?.({ access: accessForRole('TECH') } as never)).toBe(false)
+    expect(item?.resolveTo?.({ access: accessForRole('ACCOUNTING') } as never)).toBe('/hr/clock')
+    expect(item?.resolveTo?.({ access: accessForRole('SALES') } as never)).toBe('/hr/employees')
   })
 })

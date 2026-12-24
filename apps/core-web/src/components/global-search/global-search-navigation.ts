@@ -1,5 +1,5 @@
 import { can } from '@/access/access'
-import { Bookmark, CalendarDays, ChevronLeft, ChevronRight, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -41,6 +41,40 @@ function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['i
     description,
     keywords: i18n.t(`nav:navKeywords.${tab === 'age' ? 'vehicleStockReportAge' : 'vehicleStockReportMargin'}`),
   }))
+}
+
+/**
+ * The time clock has no sidebar entry of its own, so the palette links it directly (AUT-3020). The month
+ * evaluation (payroll) only exists for members who may read the month report.
+ */
+function getTimeClockLinks(access: NavAccessContext['access']): QuickAction[] {
+  const canReadTeam = can(access, 'hr.attendance.read')
+  const links: QuickAction[] = []
+  if (canReadTeam || can(access, 'hr.self.clock.read')) {
+    links.push({
+      href: APP_ROUTE_PATHS.hrClock,
+      icon: Clock,
+      label: i18n.t('nav:routeTitles.hrClock'),
+      description: i18n.t('nav:groups.administration'),
+      keywords: i18n.t('nav:navKeywords.timeClock'),
+    })
+  }
+  if (can(access, 'hr.attendance.report.read')) {
+    links.push({
+      href: `${APP_ROUTE_PATHS.hrClock}?view=month`,
+      icon: CalendarClock,
+      label: i18n.t('nav:navReportActions.timeClockMonth'),
+      description: i18n.t('nav:routeTitles.hrClock'),
+      keywords: i18n.t('nav:navKeywords.timeClockMonth'),
+    })
+  }
+  return links
+}
+
+/** The sidebar section plus the direct links that only show once the user types. */
+function withTypedLinks(navigation: QuickActionSection, context: NavAccessContext, query: string): QuickActionSection {
+  if (!query) return navigation
+  return { ...navigation, items: [...navigation.items, ...getTimeClockLinks(context.access)] }
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
@@ -279,7 +313,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

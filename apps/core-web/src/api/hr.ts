@@ -145,8 +145,9 @@ export function useHrMe() {
   })
 }
 
-export function useHrMeClock() {
+export function useHrMeClock(options?: { refetchOnMount: 'always' }) {
   return useQuery<HrClockResponse, HrApiError>({
+    ...options,
     queryKey: hrKeys.clock(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)
@@ -429,7 +430,7 @@ export function useCreateAttendanceShift() {
   })
 }
 
-function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
+function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct' | 'confirm-review') {
   const queryClient = useQueryClient()
 
   return useMutation<PunchResponse, HrApiError, { eventId: string; payload: TPayload }>({
@@ -452,6 +453,11 @@ export function useCancelAttendanceEvent() {
 
 export function useCorrectAttendanceEvent() {
   return useAttendanceEventMutation<CorrectAttendancePayload>('correct')
+}
+
+/** AUT-3012: "Stimmt so" for a flagged shift; the punches stay unchanged. */
+export function useConfirmAttendanceReview() {
+  return useAttendanceEventMutation<Record<string, never>>('confirm-review')
 }
 
 export function useCreateLeave() {

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
@@ -9,6 +9,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import deHr from '../../../../../locales/de/hr.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { HrIndexRedirect } from './HrIndexRedirect'
 import HrLayout from './HrLayout'
 
 registerGermanUiForTests()
@@ -16,7 +17,10 @@ registerGermanUiForTests()
 const access = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  access.role = 'ADMIN'
+})
 
 function LocationProbe() {
   const location = useLocation()
@@ -30,7 +34,7 @@ function renderHrRoutes(initialPath: string) {
       <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route path='/hr' element={<HrLayout />}>
-            <Route index element={<Navigate to='employees' replace />} />
+            <Route index element={<HrIndexRedirect />} />
             <Route path='employees' element={<div>Employees route content</div>} />
             <Route path='clock' element={<div>Clock route content</div>} />
             <Route path='leave' element={<div>Leave route content</div>} />
@@ -56,21 +60,21 @@ describe('HrLayout', () => {
     expect(screen.getByText('Employees route content')).toBeInTheDocument()
   })
 
-  it('AUT-3018: hides the employee tab from ACCOUNTING', () => {
-    access.role = 'ACCOUNTING'
-    renderHrRoutes('/hr/clock')
-
-    expect(screen.queryByRole('link', { name: deHr.layout.tabs.employees })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: deHr.layout.tabs.clock })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: deHr.layout.tabs.leave })).toBeInTheDocument()
-    access.role = 'ADMIN'
-  })
-
   it('redirects the HR index to employees', () => {
     renderHrRoutes('/hr')
 
     expect(screen.getByTestId('location')).toHaveTextContent('/hr/employees')
     expect(screen.getByText('Employees route content')).toBeInTheDocument()
+  })
+
+  it('shows ACCOUNTING only the clock and leave tabs and leads /hr to the clock', () => {
+    access.role = 'ACCOUNTING'
+    renderHrRoutes('/hr')
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/hr/clock')
+    expect(screen.getByRole('link', { name: deHr.layout.tabs.clock })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: deHr.layout.tabs.leave })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deHr.layout.tabs.employees })).not.toBeInTheDocument()
   })
 })
 
@@ -91,7 +95,7 @@ describe('HR navigation visibility', () => {
     onSignOut: () => undefined,
   }
 
-  function renderSidebar(path: string, activeRole: 'ADMIN' | 'TECH') {
+  function renderSidebar(path: string, activeRole: 'ADMIN' | 'TECH' | 'ACCOUNTING') {
     access.role = activeRole
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return render(
@@ -126,6 +130,12 @@ describe('HR navigation visibility', () => {
       expect(hrLink).toHaveAttribute('data-active', 'true')
     },
   )
+
+  it('links ACCOUNTING from the sidebar straight to the time clock', () => {
+    renderSidebar('/dashboard', 'ACCOUNTING')
+
+    expect(screen.getByRole('link', { name: 'Personal' })).toHaveAttribute('href', '/hr/clock')
+  })
 
   it.each(['/hr', '/hr/clock', '/hr/leave'])('does not expose HR navigation to TECH on %s', (initialPath) => {
     renderSidebar(initialPath, 'TECH')

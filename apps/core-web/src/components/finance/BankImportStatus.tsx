@@ -57,9 +57,9 @@ function AccountRow({ account, onOpenHistory }: { account: BankImportAccount; on
   const { t } = useTranslation('finance')
   const last = account.last_import
   return (
-    <li className="py-3 first:pt-0 last:pb-0" data-testid="bank-import-account">
+    <li className="py-3 first:pt-0 last:pb-0 lg:py-1.5" data-testid="bank-import-account">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 text-sm">
+        <div className="min-w-0 text-sm lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
           <p className="font-medium">
             {t('bankReconciliation.imports.last')}: {shortIban(account.receiving_iban)}
           </p>
@@ -233,7 +233,7 @@ export function BankImportStatus({ collapsible = false }: { collapsible?: boolea
   return (
     <section
       aria-label={t('bankReconciliation.imports.title')}
-      className={cn('rounded-lg border', collapsible ? 'px-3' : 'p-4')}
+      className={cn('rounded-lg border', collapsible ? 'px-3' : 'p-4 lg:py-2')}
     >
       {accounts.isLoading ? <Skeleton className="h-10 w-full" /> : null}
       {accounts.isError ? (
