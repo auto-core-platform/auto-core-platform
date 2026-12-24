@@ -52,6 +52,10 @@ async function mockDashboardRest(page: Page) {
   for (const [path, body] of answers) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
   }
+  // The sidebar badge of the desktop widths.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }))
+  // After the drilldown the pointer rests on the first open item, which prefetches its invoice.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${OVERDUE_ROW.id}`), (route) => route.fulfill({ status: 404, json: {} }))
   await mockCursorList(page, { path: '/api/vehicle-stock/gewaehrleistung-due', rows: [] })
   await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
 }
@@ -133,7 +137,7 @@ test('the overdue amount leads to the overdue open items', async ({ page }, test
 test('English texts on the management cards', async ({ page }, testInfo) => {
   await openDashboard(page, 1280, { language: 'en' })
 
-  await expect(page.getByText(commonEn.dashboard.revenue.title)).toBeVisible()
+  await expect(page.getByRole('heading', { name: commonEn.dashboard.revenue.title })).toBeVisible()
   await expect(page.getByText(commonEn.dashboard.sites.title)).toBeVisible()
   await expect(page.getByTestId('receivables-overdue')).toContainText(commonEn.dashboard.receivables.overdue)
   await attach(page, testInfo, 'aut2862-dashboard-management-en-1280')
