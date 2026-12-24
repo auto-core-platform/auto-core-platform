@@ -138,6 +138,7 @@ model Tenant {
   legalEntityBankAccounts          LegalEntityBankAccount[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
+  bankLegacyFilings                BankLegacyFiling[]
   creditNotes                      CreditNote[]
   creditNoteItems                  CreditNoteItem[]
   creditNoteSequences              CreditNoteSequence[]
@@ -721,6 +722,7 @@ model LegalEntity {
   bankStatementImports             BankStatementImport[]
   bankTransactions                 BankTransaction[]
   bankExportBatches                BankExportBatch[]
+  bankLegacyFilings                BankLegacyFiling[]
   accountingProfile                LegalEntityAccountingProfile?
   financeSettings                  LegalEntityFinanceSettings?
   accountingExports                AccountingExport[]
@@ -871,12 +873,40 @@ model BankExportBatch {
   created_by_user    User?       @relation("BankExportCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
   allocations        Payment[]   @relation("BankExportAllocation")
   reversals          Payment[]   @relation("BankExportReversal")
+  legacyFilings      BankLegacyFiling[] @relation("BankExportLegacyFiling")
+  legacyReversals    BankLegacyFiling[] @relation("BankExportLegacyReversal")
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, sequence])
   @@index([tenant_id, legal_entity_id, createdAt(sort: Desc)])
   @@map("bank_export_batches")
+}
+
+/// AUT-2978: a bank credit filed under an open item of the previous system (ADR-0031). No payment is booked;
+/// the filing only feeds the reconciliation export. Undo sets `reversed_at` and keeps the row.
+model BankLegacyFiling {
+  id                  String           @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant           @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity      @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  bank_transaction_id String
+  bank_transaction    BankTransaction  @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The legacy open item at filing time; no foreign key, the import may remove its rows.
+  legacy_document_id  String           @db.Uuid
+  doc_no              String
+  reversed_at         DateTime?
+  export_batch_id     String?
+  export_batch        BankExportBatch? @relation("BankExportLegacyFiling", fields: [tenant_id, export_batch_id], references: [tenant_id, id], onDelete: Restrict)
+  reversal_batch_id   String?
+  reversal_batch      BankExportBatch? @relation("BankExportLegacyReversal", fields: [tenant_id, reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt           DateTime         @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, bank_transaction_id])
+  @@index([tenant_id, legal_entity_id, export_batch_id])
+  @@map("bank_legacy_filings")
 }
 
 enum BankTransactionStatus {
@@ -912,6 +942,10 @@ model BankStatementImport {
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
   booking_from        DateTime?         @db.Date
   booking_to          DateTime?         @db.Date
+  /// AUT-2926 booked balances of the file (debit negative); difference = closing - (opening + entries).
+  opening_balance     Decimal?          @db.Decimal(14, 2)
+  closing_balance     Decimal?          @db.Decimal(14, 2)
+  balance_difference  Decimal?          @db.Decimal(14, 2)
   transactions        BankTransaction[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -951,6 +985,7 @@ model BankTransaction {
   collective_count          Int?
   bank_ref                  String
   payments                  Payment[]
+  legacy_filings            BankLegacyFiling[]
   /// AUT-2914: payments on incoming bills that this debit settled.
   purchase_payments         PurchaseInvoicePayment[]
   status                    BankTransactionStatus    @default(UNMATCHED)
@@ -4933,6 +4968,11 @@ model PurchaseInvoice {
   document_size_bytes     Int?
   document_uploaded_at    DateTime?
 
+  /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
+  reverses_invoice_id String?
+  reverses_invoice    PurchaseInvoice?  @relation("PurchaseInvoiceReversal", fields: [tenant_id, reverses_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  reversals           PurchaseInvoice[] @relation("PurchaseInvoiceReversal")
+
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
 
@@ -4944,6 +4984,7 @@ model PurchaseInvoice {
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
+  @@index([tenant_id, reverses_invoice_id])
   @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
@@ -6623,6 +6664,8 @@ model WorkshopTask {
   media              WorkshopMedia[]
   voice_note_drafts  WorkshopVoiceNoteDraft[]
   line_items_version Int                      @default(0)
+  /// AUT-4022: when the status last changed; kept by a database trigger (line-item writes do not move it).
+  status_changed_at  DateTime                 @default(now())
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -13,7 +13,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { todayInZone, toOccurredAt } from './attendance-entry-form'
 import { formatDayMonth } from './attendance-entry-summary'
 import { shiftBlocker, shiftBreaks, shiftEndDate, shiftMinutes, type ShiftDraft } from './attendance-shift'
-import { formatMinutes } from './team-attendance'
+import { formatMinutes } from './format-minutes'
 
 /** Adds a whole shift (Kommen and Gehen) in one step, also into a gap before later shifts (AUT-2399). */
 export function AttendanceShiftForm({ employeeId, day, timezone, onClose }: { employeeId: string; day: string; timezone: string; onClose: () => void }) {

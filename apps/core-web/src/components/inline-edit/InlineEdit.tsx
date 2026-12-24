@@ -13,6 +13,8 @@ type InlineEditMode = 'text' | 'textarea'
 type InlineEditProps = {
   value?: string | null
   onSave: (nextValue: string) => Promise<void> | void
+  /** Called when the editor opens, with the value the edit starts from. */
+  onEditStart?: (value: string) => void
   /** Optional Zod schema to validate the draft value before committing. */
   schema?: ZodType<string>
   /** Character cap for the editor, matching the limit the API enforces on the field. */
@@ -139,6 +141,7 @@ type InlineEditSessionOptions = {
   value?: string | null
   emptyText?: string
   onSave: (nextValue: string) => Promise<void> | void
+  onEditStart?: (value: string) => void
   schema?: ZodType<string>
   describeSaveError?: (error: unknown) => React.ReactNode
 }
@@ -150,6 +153,7 @@ function useInlineEditSession({
   value,
   emptyText,
   onSave,
+  onEditStart,
   schema,
   describeSaveError,
 }: InlineEditSessionOptions) {
@@ -274,6 +278,7 @@ function useInlineEditSession({
     setDraftValue(normalizedValue)
     skipBlurCommitRef.current = false
     setIsEditing(true)
+    onEditStart?.(normalizedValue)
   }
 
   const handleKeyDown = (
@@ -565,6 +570,7 @@ function buildEditorProps(session: EditorSession, extras: EditorExtras) {
 export function InlineEdit({
   value,
   onSave,
+  onEditStart,
   schema,
   mode = 'text',
   emptyText,
@@ -584,6 +590,7 @@ export function InlineEdit({
     value,
     emptyText,
     onSave,
+    onEditStart,
     schema,
     describeSaveError,
   })

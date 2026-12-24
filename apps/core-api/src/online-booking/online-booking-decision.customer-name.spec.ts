@@ -17,6 +17,11 @@ function heldRow(customer_name: string) {
 
 function setup(customerName: string, requestEmail = 'a@example.com') {
   const tx = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'db-u-1' }) },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 's-1', is_active: true }]),
     workshopBookingRequest: {
@@ -97,6 +102,24 @@ describe('OnlineBookingDecisionService.accept customer name rule (AUT-2229)', ()
       const data = tx.customer.create.mock.calls[0][0].data;
       expect(data).toMatchObject(expected);
       expect(data.last_name).not.toBe('-');
+    },
+  );
+});
+
+describe('OnlineBookingDecisionService.accept company country (AUT-4404)', () => {
+  it.each(['AT', 'DE'])(
+    'creates the new customer in the company country %s',
+    async (country) => {
+      const { service, tx } = setup('Schmidt');
+      tx.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: country },
+      });
+      await service
+        .accept('r-1', { createCustomer: true }, NOW)
+        .catch(() => undefined);
+      expect(tx.customer.create.mock.calls[0][0].data).toMatchObject({
+        address_country: country,
+      });
     },
   );
 });

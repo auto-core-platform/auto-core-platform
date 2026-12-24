@@ -53,6 +53,8 @@ export const consentKeys = {
     ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
   texts: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'texts', customerId, controllerLegalEntityId ?? null] as const,
+  /** In the consent family, so a signature event or a privacy command re-reads the block too (AUT-4333). */
+  advertisingBlock: (customerId: string) => ['customer-consent', 'advertising-block', customerId] as const,
 }
 
 function buildConsentUrl(
@@ -107,6 +109,7 @@ function useInvalidateConsent(customerId: string) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) }),
       queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) }),
+      queryClient.invalidateQueries({ queryKey: consentKeys.advertisingBlock(customerId) }),
       queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) }),
     ])
 }

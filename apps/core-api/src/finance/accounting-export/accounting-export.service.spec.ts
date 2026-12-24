@@ -317,10 +317,12 @@ describe('AccountingExportService.list (characterisation)', () => {
     accountingExport: { findMany: jest.fn<() => Promise<unknown>>() },
     site: { findMany: jest.fn<() => Promise<unknown>>() },
     siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
+    legalEntityAccountingProfile: { findMany: async () => [] },
     tenantMember: { findMany: jest.fn<() => Promise<unknown>>() },
   };
 
   beforeEach(() => {
+    mockLoadCandidates.mockResolvedValue([]);
     prisma.tenantMember.findMany.mockResolvedValue([
       {
         user: {
@@ -381,6 +383,11 @@ describe('AccountingExportService.list (characterisation)', () => {
       'run-ok-3',
     ]);
     expect(result.meta).toEqual({ total: 3, page: 1, limit: 25, pageCount: 1 });
+    expect(result.data[0].changesSinceRun).toEqual({
+      added: [],
+      changed: [],
+      cancelled: [],
+    });
   });
 
   it('paginates the authorised runs and reports pageCount', async () => {

@@ -19,7 +19,7 @@ vi.mock('@/api/tyre-measurements', () => ({
   useCreateTyreMeasurement: () => ({ mutateAsync: mocks.save }),
 }))
 vi.mock('@/api/workshop-check-in', () => ({
-  useWorkshopCheckIn: () => ({ data: { id: 'check-in-1', status: 'DRAFT', revision: 1, signature_media_id: 'signature-1', signed_by_name: 'pilot customer' }, refetch: mocks.refetch }),
+  useWorkshopCheckIn: () => ({ data: { id: 'check-in-1', status: 'DRAFT', revision: 1, signed_by_name: 'pilot customer' }, refetch: mocks.refetch }),
   useWorkshopCheckInMedia: () => ({ data: [], refetch: mocks.refetch }),
   useWorkshopCheckInInspection: () => ({ data: undefined }),
   useCreateWorkshopCheckIn: () => ({ mutateAsync: vi.fn() }),
@@ -36,9 +36,9 @@ vi.mock('./useCheckInOffline', () => ({
 vi.mock('./CheckInVehicleStep', () => ({ CheckInVehicleStep: () => null }))
 vi.mock('./CheckInConditionStep', () => ({ CheckInConditionStep: () => null }))
 vi.mock('./CheckInReviewStep', () => ({
-  CheckInReviewStep: ({ onAcknowledgedChange }: { onAcknowledgedChange: (value: boolean) => void }) => (
+  CheckInReviewStep: ({ onAcknowledgedChange, onInkChange }: { onAcknowledgedChange: (value: boolean) => void; onInkChange: (hasInk: boolean) => void }) => (
     <div data-testid="check-in-step-review">
-      <button type="button" data-testid="mock-acknowledge" onClick={() => onAcknowledgedChange(true)}>ack</button>
+      <button type="button" data-testid="mock-acknowledge" onClick={() => { onAcknowledgedChange(true); onInkChange(true) }}>ack</button>
     </div>
   ),
 }))

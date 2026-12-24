@@ -46,6 +46,10 @@ test('prJobRunsAllFullstackFlows', () => {
   const workflow = readFileSync(workflowPath, 'utf8')
   assert.match(workflow, /pull_request:/)
   assert.match(workflow, /test:e2e:fullstack/)
+  // The shard count comes from the matrix, so no part of the suite can be left out.
+  assert.match(workflow, /--shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/)
+  const shards = JSON.parse(/^ +shard: (\[.+\])$/m.exec(workflow)[1])
+  assert.deepEqual(shards, shards.map((_, index) => index + 1), 'shards must be numbered 1 to n without a gap')
   assert.match(workflow, /a11y-baseline\.ratchet\.test\.mjs/)
   assert.doesNotMatch(workflow, /--grep\b/, 'e2e-fullstack workflow must not filter specs with --grep')
   for (const file of REQUIRED_FLOW_FILES) {

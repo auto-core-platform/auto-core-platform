@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RequestTimeoutError } from '@/api/request-timeout'
+import { fetchCursorPageWithCount } from '@/api/cursor-list'
 import { WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import { fetchWidgetRows, filterWidgetRows, resolveWidgetRequest, widgetHrefForList } from './data-source-registry'
 
@@ -7,12 +8,28 @@ vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
 afterEach(() => vi.useRealTimers())
 
+vi.mock('@/api/cursor-list', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/cursor-list')>()),
+  fetchCursorPageWithCount: vi.fn(),
+}))
+
 describe('fetchWidgetRows', () => {
   it('WHEN the widget request times out THEN it rejects with REQUEST_TIMEOUT instead of returning empty rows', async () => {
     const { fetchWithAuth } = await import('@/api/client')
     vi.mocked(fetchWithAuth).mockRejectedValue(new RequestTimeoutError())
 
     await expect(fetchWidgetRows('/api/inventory', 'inventory')).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT' })
+  })
+})
+
+describe('fetchWidgetRows of a source with a capped count (AUT-2994)', () => {
+  it('names a company without a contact person in the invoice rows', async () => {
+    const customer = { type: 'COMPANY', company_name: 'Taxi Muster KG', first_name: '', last_name: '' }
+    vi.mocked(fetchCursorPageWithCount).mockResolvedValue({ rows: [{ id: 'inv-1', customer }], count: 1 } as never)
+
+    const { rows } = await fetchWidgetRows('/api/sales/invoices?pagination=cursor&limit=25', 'invoices')
+
+    expect(rows).toEqual([{ id: 'inv-1', customer_name: 'Taxi Muster KG', customer: { ...customer, last_name: 'Taxi Muster KG' } }])
   })
 })
 
@@ -119,7 +136,7 @@ describe('resolveWidgetRequest search (AUT-2845)', () => {
   })
 
   it('WHEN the source sends no search to the API THEN the client keeps the search', () => {
-    const request = resolveWidgetRequest('/vehicles/pickerl-due?search=golf')
+    const request = resolveWidgetRequest('/stock-transfers?search=golf')
     expect(request?.queryParams.search).toBe('golf')
     expect(request?.hasClientOnlyFilters).toBe(true)
   })
