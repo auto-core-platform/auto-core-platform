@@ -18630,6 +18630,8 @@ export interface components {
             returnLocationId: string;
             /** @description Quantity to return to stock. Omit to return all staged parts on this line. */
             quantity?: number;
+            /** @description true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount. */
+            stillNeeded: boolean;
         };
         WorkshopPickShortagesResponseDto: {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */

@@ -59924,10 +59924,15 @@
             "minimum": 0.001,
             "maximum": 9999999.999,
             "description": "Quantity to return to stock. Omit to return all staged parts on this line."
+          },
+          "stillNeeded": {
+            "type": "boolean",
+            "description": "true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount."
           }
         },
         "required": [
-          "returnLocationId"
+          "returnLocationId",
+          "stillNeeded"
         ]
       },
       "WorkshopPickShortagesResponseDto": {

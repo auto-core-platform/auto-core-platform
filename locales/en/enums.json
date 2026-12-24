@@ -770,6 +770,9 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "part_quantity": "Part quantity",
+      "part_returned": "Returned to stock",
+      "part_still_needed": "Part still needed",
       "order_number": "Order number",
       "purpose": "Order purpose",
       "bill_to_customer_id": "Bill-to customer",
