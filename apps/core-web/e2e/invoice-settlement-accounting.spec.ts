@@ -891,6 +891,8 @@ test.describe('Invoice history of a written-off rest (AUT-2915)', () => {
       reversed: false,
       issuerName: 'Muster Autohaus GmbH',
       issuerVatId: 'ATU12345678',
+      marginScheme: false,
+      marginSchemeLegalNote: null,
     },
   }
 

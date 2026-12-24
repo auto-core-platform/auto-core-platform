@@ -80962,6 +80962,14 @@
           "issuerVatId": {
             "type": "string",
             "nullable": true
+          },
+          "marginScheme": {
+            "type": "boolean",
+            "description": "Margin-scheme invoice: the customer receipt shows neither net nor VAT."
+          },
+          "marginSchemeLegalNote": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -80975,7 +80983,9 @@
           "createdByName",
           "reversed",
           "issuerName",
-          "issuerVatId"
+          "issuerVatId",
+          "marginScheme",
+          "marginSchemeLegalNote"
         ]
       },
       "BankPaymentHistoryItemDto": {

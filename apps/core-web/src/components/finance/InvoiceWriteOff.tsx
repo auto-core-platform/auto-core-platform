@@ -55,8 +55,13 @@ export function WriteOffReceiptPrintSheet({ writeOff, invoiceNumber, customerNam
     ['customer', customerName],
     ['date', formatIsoDateOnlyLocalized(writeOff.bookedOn, i18n.language)],
     ['reason', t(REASON_KEYS[writeOff.reason])],
-    ['net', formatCurrency(Number(writeOff.net))],
-    ['tax', formatCurrency(Number(writeOff.tax))],
+    // Margin scheme (§ 24 UStG AT, § 25a UStG DE): gross only, the VAT would disclose the dealer's margin.
+    ...(writeOff.marginScheme
+      ? []
+      : ([
+          ['net', formatCurrency(Number(writeOff.net))],
+          ['tax', formatCurrency(Number(writeOff.tax))],
+        ] as const)),
     ['gross', formatCurrency(Number(writeOff.amount))],
     ['person', writeOff.createdByName ?? '–'],
   ] as const
@@ -75,7 +80,9 @@ export function WriteOffReceiptPrintSheet({ writeOff, invoiceNumber, customerNam
             ))}
           </tbody>
         </table>
-        <p className="text-sm">{t('settlement.writeOff.receipt.note')}</p>
+        <p className="text-sm">
+          {writeOff.marginScheme ? writeOff.marginSchemeLegalNote : t('settlement.writeOff.receipt.note')}
+        </p>
       </div>
     </>,
     document.body,

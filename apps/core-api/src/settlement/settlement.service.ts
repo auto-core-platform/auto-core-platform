@@ -229,7 +229,7 @@ export class SettlementService {
     return {
       ...settlement,
       bankPayments: bankPayments.map((row) =>
-        mapPaymentHistoryItem(row, reversedBy.get(row.id)),
+        mapPaymentHistoryItem(row, invoice, reversedBy.get(row.id)),
       ),
     };
   }

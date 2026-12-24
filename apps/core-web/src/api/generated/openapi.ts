@@ -25195,6 +25195,9 @@ export interface components {
             /** @description Company that issues the correction receipt. */
             issuerName: string;
             issuerVatId: string | null;
+            /** @description Margin-scheme invoice: the customer receipt shows neither net nor VAT. */
+            marginScheme: boolean;
+            marginSchemeLegalNote: string | null;
         };
         BankPaymentHistoryItemDto: {
             id: string;

@@ -1,4 +1,5 @@
 import {
+  InvoiceTaxMode,
   PaymentMethod,
   type BankTransaction,
   type FiscalReceipt,
@@ -10,6 +11,7 @@ import {
   type PaymentStatus,
   type User,
 } from '@prisma/client';
+import { resolveInvoiceMarginSchemeLegalNote } from '../invoices/invoice-margin-scheme-legal-note.helpers.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import type { BankDisplayUser } from '../bank-reconciliation/bank-user-display-name.js';
 
@@ -222,9 +224,20 @@ function historyReference(row: PaymentHistoryRow): string | null {
   );
 }
 
+type WriteOffInvoiceFacts = {
+  tax_mode: InvoiceTaxMode | null;
+  snapshot: unknown;
+};
+
 /** AUT-2915: who wrote off which rest, why and with which VAT correction. */
-function mapWriteOff(writeOff: NonNullable<PaymentHistoryRow['write_off']>) {
+function mapWriteOff(
+  writeOff: NonNullable<PaymentHistoryRow['write_off']>,
+  invoice: WriteOffInvoiceFacts,
+) {
   return {
+    // A margin-scheme receipt must not disclose net or VAT to the customer.
+    marginScheme: invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME,
+    marginSchemeLegalNote: resolveInvoiceMarginSchemeLegalNote(invoice) ?? null,
     id: writeOff.id,
     reason: writeOff.reason,
     amount: writeOff.amount.toFixed(2),
@@ -241,6 +254,7 @@ function mapWriteOff(writeOff: NonNullable<PaymentHistoryRow['write_off']>) {
 
 export function mapPaymentHistoryItem(
   row: PaymentHistoryRow,
+  invoice: WriteOffInvoiceFacts,
   reversedByName?: string,
 ) {
   const manual = isManualEntry(row);
@@ -259,6 +273,6 @@ export function mapPaymentHistoryItem(
     reversalReason:
       manual || row.bank_transaction_id === null ? row.reversal_reason : null,
     ...(reversedByName ? { reversedByName } : {}),
-    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off) } : {}),
+    ...(row.write_off ? { writeOff: mapWriteOff(row.write_off, invoice) } : {}),
   };
 }

@@ -105,6 +105,15 @@ class PaymentWriteOffDto {
 
   @ApiProperty({ type: String, nullable: true })
   issuerVatId!: string | null;
+
+  @ApiProperty({
+    description:
+      'Margin-scheme invoice: the customer receipt shows neither net nor VAT.',
+  })
+  marginScheme!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  marginSchemeLegalNote!: string | null;
 }
 
 class BankPaymentHistoryItemDto {

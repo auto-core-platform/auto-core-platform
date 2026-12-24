@@ -1,5 +1,15 @@
-import type { FiscalReceipt, Invoice, Payment } from '@prisma/client';
-import { mapSettlementResponse } from './settlement.mapper.js';
+import {
+  InvoiceTaxMode,
+  Prisma,
+  type FiscalReceipt,
+  type Invoice,
+  type Payment,
+} from '@prisma/client';
+import { createMarginSchemeSnapshotV2 } from '../invoices/margin-scheme-snapshot.spec.support.js';
+import {
+  mapPaymentHistoryItem,
+  mapSettlementResponse,
+} from './settlement.mapper.js';
 
 const invoice = { id: 'inv-1', status: 'ISSUED' } as Invoice;
 
@@ -50,5 +60,51 @@ describe('mapSettlementResponse recordedByName (AUT-2381)', () => {
     expect(none.payment?.recordedByName).toBeNull();
     const notLoaded = mapSettlementResponse(invoice, payment({}));
     expect(notLoaded.payment).not.toHaveProperty('recordedByName');
+  });
+});
+
+describe('mapPaymentHistoryItem write-off (AUT-2915)', () => {
+  const row = {
+    ...payment({ method: 'BANK_TRANSFER', amount: new Prisma.Decimal(100) }),
+    createdAt: new Date('2026-11-10T10:00:00.000Z'),
+    bank_transaction: null,
+    write_off: {
+      id: 'wo-1',
+      reason: 'SKONTO' as const,
+      amount: new Prisma.Decimal('51.30'),
+      net: new Prisma.Decimal('42.75'),
+      tax: new Prisma.Decimal('8.55'),
+      booked_on: new Date('2026-11-10T00:00:00.000Z'),
+      reversed_on: null,
+      createdAt: new Date('2026-11-10T10:00:00.000Z'),
+      created_by_user: null,
+      legal_entity: { name: 'Autohaus', vat_id: 'ATU12345678' },
+    },
+  };
+
+  it.each(['AT', 'DE'] as const)(
+    'marks a %s margin-scheme write-off and names the legal note',
+    (country) => {
+      const snapshot = createMarginSchemeSnapshotV2(country);
+      const { writeOff } = mapPaymentHistoryItem(row, {
+        tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+        snapshot,
+      });
+      expect(writeOff?.marginScheme).toBe(true);
+      expect(writeOff?.marginSchemeLegalNote).toContain(
+        country === 'AT' ? '§ 24 UStG' : '§ 25a UStG',
+      );
+    },
+  );
+
+  it('leaves a standard write-off unmarked', () => {
+    const { writeOff } = mapPaymentHistoryItem(row, {
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot: null,
+    });
+    expect(writeOff).toMatchObject({
+      marginScheme: false,
+      marginSchemeLegalNote: null,
+    });
   });
 });
