@@ -1,4 +1,5 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
+import { resolveCompanyCountry } from '../customer/customer-company-country.js';
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
 import {
   ConflictException,
@@ -205,6 +206,7 @@ export class RegistrationIntakeApplyService {
             first_name: firstName,
             last_name: lastName,
             type: 'PRIVATE',
+            address_country: await resolveCompanyCountry(tx, tenantId),
           },
         });
         customerId = created.id;
