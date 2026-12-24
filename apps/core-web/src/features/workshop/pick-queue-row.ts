@@ -1,0 +1,38 @@
+import type { useWorkshopPickList } from '@/api/workshop'
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { getPickStagingProgress, type PickStagingProgress } from './pick-progress'
+import { getPickNeededFrom, getPickProgress, getWorkshopCustomerDisplayName } from './pick-utils'
+
+type PickQueueOrder = NonNullable<ReturnType<typeof useWorkshopPickList>['data']>['data'][number]
+
+export interface WorkshopPickQueueRow {
+  id: string
+  orderNo: string
+  customer: string
+  vehicle: string
+  plate: string
+  mechanic: string
+  neededFrom: string | null
+  stagingProgress: PickStagingProgress
+  stagingLocationId: string | null
+  stage: 'PLANNED' | 'RETURN' | null
+  cancelled: boolean
+  pickProgress: { open: number; total: number }
+}
+
+export function toPickQueueRow(order: PickQueueOrder): WorkshopPickQueueRow {
+  return {
+    id: order.id,
+    orderNo: order.order_number ?? order.id,
+    customer: getWorkshopCustomerDisplayName(order),
+    vehicle: `${formatVehicleLabel(order.vehicle)}`,
+    plate: order.vehicle.plate ?? '',
+    mechanic: order.mechanic_name ?? '',
+    neededFrom: getPickNeededFrom(order),
+    stagingProgress: getPickStagingProgress(order),
+    stagingLocationId: order.stagingLocationId ?? null,
+    stage: order.pick_stage ?? null,
+    cancelled: order.status === 'CANCELLED',
+    pickProgress: getPickProgress(order),
+  }
+}

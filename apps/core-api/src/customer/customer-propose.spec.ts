@@ -82,6 +82,11 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
   };
   const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
   const prisma = {
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+    },
     customer,
     agentProposal,
   } as unknown as PrismaService;
@@ -326,6 +331,7 @@ describe('customer proposals (AUT-613)', () => {
         toCustomerCreateData(
           { ...proposal.fields, email: 'MAX@Example.at' },
           TENANT_ID,
+          'AT',
         ).email,
       ).toBe('max@example.at');
     });
@@ -345,17 +351,25 @@ describe('customer proposals (AUT-613)', () => {
     });
 
     it('keeps contact_email_ok when only the case of the email differs', () => {
-      const data = toCustomerUpdateData(customerRow() as never, {
-        email: 'MAX@Example.at',
-      });
+      const data = toCustomerUpdateData(
+        customerRow() as never,
+        {
+          email: 'MAX@Example.at',
+        },
+        'AT',
+      );
       expect(data.email).toBe('max@example.at');
       expect(data).not.toHaveProperty('contact_email_ok');
     });
 
     it('withdraws contact_email_ok when the address really changes', () => {
-      const data = toCustomerUpdateData(customerRow() as never, {
-        email: 'NEU@Example.at',
-      });
+      const data = toCustomerUpdateData(
+        customerRow() as never,
+        {
+          email: 'NEU@Example.at',
+        },
+        'AT',
+      );
       expect(data.contact_email_ok).toBe(false);
     });
   });
@@ -384,6 +398,30 @@ describe('customer proposals (AUT-613)', () => {
       expect(outcome.entity).toBe('Customer');
       expect(outcome.op).toBe('create');
     });
+
+    it.each(['AT', 'DE'])(
+      'creates a customer without a country in the company country %s',
+      async (country) => {
+        const harness = createHarness();
+        (
+          harness.prisma.site.findFirst as unknown as jest.Mock
+        ).mockResolvedValue({
+          legal_entity: { country_iso: country },
+        });
+        const context = { prisma: harness.prisma, tenantId: TENANT_ID };
+
+        await applyCustomerCreateProposal(
+          context,
+          await enrichCustomerCreateProposal(context, CREATE_INPUT),
+        );
+
+        expect(harness.customer.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ address_country: country }),
+          }),
+        );
+      },
+    );
 
     it('sets phone_digits when the create proposal includes a phone', async () => {
       const harness = createHarness();
@@ -796,6 +834,7 @@ describe('customer proposal plausibility (AUT-2672)', () => {
         vat_id: 'ATU12345678',
       }) as never,
       { customer_type: 'PRIVATE' },
+      'AT',
     );
     expect(data).toMatchObject({
       type: 'PRIVATE',
@@ -806,14 +845,22 @@ describe('customer proposal plausibility (AUT-2672)', () => {
 
   it('refuses an AT zip of letters and a country change that breaks the stored zip', () => {
     expect(() =>
-      toCustomerUpdateData(customerRow() as never, {
-        address: { zip: 'ABCD' },
-      }),
+      toCustomerUpdateData(
+        customerRow() as never,
+        {
+          address: { zip: 'ABCD' },
+        },
+        'AT',
+      ),
     ).toThrow(expect.objectContaining({ response: expect.anything() }));
     expect(() =>
-      toCustomerUpdateData(customerRow() as never, {
-        address: { country: 'DE' },
-      }),
+      toCustomerUpdateData(
+        customerRow() as never,
+        {
+          address: { country: 'DE' },
+        },
+        'AT',
+      ),
     ).toThrow(
       expect.objectContaining({
         response: expect.objectContaining({

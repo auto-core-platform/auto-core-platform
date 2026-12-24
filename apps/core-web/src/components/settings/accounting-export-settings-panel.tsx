@@ -620,7 +620,6 @@ export function AccountingExportSettingsPanel({
           exportSystem={exportSystem}
           acknowledgeOverlap={acknowledgeOverlap}
           onAcknowledgeOverlapChange={setAcknowledgeOverlap}
-          onOpenSettingsTab={openSettingsTab}
           hideProfile={hideProfile}
         />
       ) : null}

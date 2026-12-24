@@ -219,13 +219,22 @@ export default function LoanerVehiclesPage() {
           bookings={vehicleBookings}
           buttonProps={bookingButtonProps}
           bookAction={
-            <RegistryActionByIdButton
-              {...fleetButtonProps}
-              actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
-              variant='outline'
-              icon={Plus}
-              label={t('loaner.booking')}
-            />
+            <div className='flex flex-wrap gap-2'>
+              <RegistryActionByIdButton
+                {...fleetButtonProps}
+                actionId={ENTITY_ACTION_IDS.loanerVehicleCorrectReturn}
+                variant='outline'
+                showIcon={false}
+                label={t('loaner.correction.title')}
+              />
+              <RegistryActionByIdButton
+                {...fleetButtonProps}
+                actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
+                variant='outline'
+                icon={Plus}
+                label={t('loaner.booking')}
+              />
+            </div>
           }
         />
         </div>

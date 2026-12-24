@@ -1,59 +1,21 @@
-import type { TFunction } from 'i18next'
 import { FileSpreadsheet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportPreviewResponseDto } from '@/api/useAccountingExports'
-import type { components } from '@/api/generated/openapi'
 import { AssumedTaxRateNotice } from '@/components/settings/accounting-export-assumed-tax-rate-notice'
 import { LeftOutNotice } from '@/components/settings/accounting-export-left-out'
-import { RoundingFieldLink } from '@/components/settings/rounding-account-fields'
+import { ExportPreviewBlockers, type OutsideSettings } from '@/components/settings/accounting-export-preview-blockers'
 import { SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber, formatPercent } from '@/lib/format'
 import type { AccountingExportScope } from '@/pages/finance/accounting-export-links'
 
 export function truncateHash(value: string, visible = 10): string {
   if (value.length <= visible * 2 + 3) return value
   return `${value.slice(0, visible)}…${value.slice(-visible)}`
-}
-
-type AccountingExportBlockerDto =
-  components['schemas']['AccountingExportBlockerDto']
-
-function getBlockerSettingsTab(blocker: AccountingExportBlockerDto): string | null {
-  switch (blocker.code) {
-    case 'EXPORT_PERIOD_NOT_CLOSED':
-      return 'finance'
-    case 'ACCOUNTING_MAPPING_INCOMPLETE':
-    case 'PURCHASE_EXPORT_TAX_KEY_MISSING':
-    case 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING':
-    case 'TRADE_IN_ACCOUNT_MISSING':
-    case 'EXPORT_PROFILE_NOT_READY':
-    case 'EXPORT_PROFILE_DISABLED':
-      return 'legal-entities'
-    case 'EXPORT_SCOPE_INCOMPLETE':
-      return 'sites'
-    default:
-      return null
-  }
-}
-
-function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string {
-  switch (tab) {
-    case 'finance':
-      return t('accountingExport.settingsLinks.finance')
-    case 'legal-entities':
-      return t('accountingExport.settingsLinks.legalEntities')
-    case 'sites':
-      return t('accountingExport.settingsLinks.sites')
-    default:
-      return t('accountingExport.settingsLinks.default')
-  }
 }
 
 /** Preview of an export run: blockers, left-out documents, account totals and the overlap acknowledgement. */
@@ -63,23 +25,19 @@ export function AccountingExportPreviewCard({
   exportSystem,
   acknowledgeOverlap,
   onAcknowledgeOverlapChange,
-  onOpenSettingsTab,
   onShowInReadiness,
   hideProfile,
   profilePath,
+  settingsPath,
 }: {
   preview: AccountingExportPreviewResponseDto
   scope: AccountingExportScope
   exportSystem: string
   acknowledgeOverlap: boolean
   onAcknowledgeOverlapChange: (value: boolean) => void
-  onOpenSettingsTab: (tab: string) => void
-  onShowInReadiness?: () => void
   /** Roles without the profile form get no link to the rounding account. */
   hideProfile?: boolean
-  /** Page with the profile form, when the card is shown elsewhere. */
-  profilePath?: string
-}) {
+} & OutsideSettings) {
   const { t } = useTranslation(['settings', 'common'])
 
   return (
@@ -106,33 +64,14 @@ export function AccountingExportPreviewCard({
                 {t('accountingExport.preview.blockersNote')}
               </InfoHint>
           </div>
-          <ul className="space-y-2">
-            {preview.blockers.map((blocker, index) => {
-              const settingsTab = getBlockerSettingsTab(blocker)
-              return (
-                <li
-                  key={`${blocker.code}-${blocker.documentId ?? 'period'}-${index}`}
-                  className="rounded-md border border-destructive bg-muted/40 p-3 text-sm text-destructive"
-                >
-                  <p>{getErrorMessage({ data: blocker })}</p>
-                  {blocker.documentNumber ? (
-                    <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
-                  ) : null}
-                  <RoundingFieldLink code={blocker.code} hidden={hideProfile} profilePath={profilePath} />
-                  {settingsTab ? (
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="mt-1 h-auto px-0 text-destructive"
-                      onClick={() => onOpenSettingsTab(settingsTab)}
-                    >
-                      {getBlockerSettingsLabel(settingsTab, t)}
-                    </Button>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
+          <ExportPreviewBlockers
+            blockers={preview.blockers}
+            scope={scope}
+            hideProfile={hideProfile}
+            settingsPath={settingsPath}
+            profilePath={profilePath}
+            onShowInReadiness={onShowInReadiness}
+          />
         </div>
       ) : null}
 

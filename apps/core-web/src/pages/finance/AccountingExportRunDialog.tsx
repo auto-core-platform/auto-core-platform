@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { Download, Loader2, Play } from 'lucide-react'
 import { AccountingExportPreviewCard } from '@/components/settings/accounting-export-preview-card'
 import { exportTargetLabel, RZL_PROFILE_CODE } from '@/components/settings/accounting-export-target-label'
@@ -35,7 +34,6 @@ function useRunBlockText({ preview, needsOverlapAck }: ExportRun): string | null
 
 function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: AccountingExportScope; onClose: () => void }) {
   const { t } = useTranslation(['settings', 'common'])
-  const navigate = useNavigate()
   const canOpenProfile = useCanOpenExportProfile()
   const { preview, error } = run
 
@@ -69,7 +67,7 @@ function RunPreview({ run, scope, onClose }: { run: ExportRun; scope: Accounting
         exportSystem={exportTargetLabel(preview.profileCode, t)}
         acknowledgeOverlap={run.acknowledgeOverlap}
         onAcknowledgeOverlapChange={run.setAcknowledgeOverlap}
-        onOpenSettingsTab={(tab) => navigate(`${APP_ROUTE_PATHS.settings}?tab=${tab}`)}
+        settingsPath={APP_ROUTE_PATHS.settings}
         onShowInReadiness={onClose}
         hideProfile={!canOpenProfile}
         profilePath={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(scope.legalEntityId)}`}

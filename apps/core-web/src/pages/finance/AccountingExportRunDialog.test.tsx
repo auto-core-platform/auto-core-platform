@@ -81,6 +81,19 @@ describe('AccountingExportRunDialog (AUT-2892)', () => {
     ).toHaveAttribute('href', '/settings/finance?subtab=accounting-export&legalEntityId=le-1#profile-rounding-account')
   })
 
+  it('WHEN a blocker needs a setting THEN its link leads to the settings page, not the current page', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...preview,
+      canGenerate: false,
+      blockers: [{ code: 'EXPORT_SCOPE_INCOMPLETE', message: 'Scope incomplete.' }],
+    })
+    renderDialog()
+
+    expect(
+      await screen.findByRole('link', { name: deSettings.accountingExport.settingsLinks.sites }),
+    ).toHaveAttribute('href', '/settings?tab=sites')
+  })
+
   it('WHEN runs overlap THEN Erstellen waits for the confirmation', async () => {
     previewMutateAsync.mockResolvedValue({
       ...preview,

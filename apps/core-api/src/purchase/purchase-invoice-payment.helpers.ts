@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
 import { isISO8601 } from 'class-validator';
-import { Prisma } from '@prisma/client';
+import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
@@ -17,6 +17,21 @@ export const PURCHASE_PAYMENT_ERROR_CODES = {
   CANCEL_REASON_REQUIRED: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
   SKONTO_NOT_ALLOWED: 'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
   SKONTO_NOTE_REQUIRED: 'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
+} as const;
+
+/**
+ * AUT-2878: a bill with an active counter-entry, and the counter-entry itself, are settled: they never count as
+ * payable, open or overdue and take no payment.
+ */
+export const NOT_REVERSED_WHERE: Prisma.PurchaseInvoiceWhereInput = {
+  reverses_invoice_id: null,
+  reversals: { none: { status: { not: PurchaseInvoiceStatus.CANCELLED } } },
+};
+
+/** Include of the active counter-entries, so a list row can show a reversed bill as settled. */
+export const ACTIVE_REVERSALS_INCLUDE = {
+  where: { status: { not: PurchaseInvoiceStatus.CANCELLED } },
+  select: { id: true },
 } as const;
 
 type PaymentAmounts = {
@@ -47,20 +62,30 @@ export function openAmount(
  * (paid before payments existed) counts as fully paid.
  */
 export function withPaymentSummary<
-  T extends { total_amount: Prisma.Decimal.Value; status?: string },
+  T extends {
+    total_amount: Prisma.Decimal.Value;
+    status?: string;
+    reverses_invoice_id?: string | null;
+    /** Active (not cancelled) counter-entries only. */
+    reversals?: readonly unknown[];
+  },
 >(
   invoice: T,
   payments: readonly PaymentAmounts[],
 ): T & { paid_amount: string; open_amount: string } {
   const legacyPaid = invoice.status === 'PAID' && settledAmount(payments).eq(0);
+  const reversed =
+    Boolean(invoice.reverses_invoice_id) ||
+    (invoice.reversals?.length ?? 0) > 0;
   return {
     ...invoice,
     paid_amount: legacyPaid
       ? new Decimal(invoice.total_amount).toFixed(2)
       : settledAmount(payments).toFixed(2),
-    open_amount: legacyPaid
-      ? '0.00'
-      : openAmount(invoice.total_amount, payments).toFixed(2),
+    open_amount:
+      legacyPaid || reversed
+        ? '0.00'
+        : openAmount(invoice.total_amount, payments).toFixed(2),
   };
 }
 
@@ -132,6 +157,8 @@ export function toListRowWithPaymentSummary<
     skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
     lines: readonly LineNetInput[];
+    reverses_invoice_id?: string | null;
+    reversals?: readonly unknown[];
   },
 >(row: T) {
   const { payments, lines, ...rest } = row;
