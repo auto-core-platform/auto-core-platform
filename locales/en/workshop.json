@@ -287,7 +287,11 @@
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
-      "matches_other": "{{count}} matches"
+      "matches_other": "{{count}} matches",
+      "ready": "ready for pickup",
+      "readySome": "{{count}} ready for pickup",
+      "searchAll": "Search all orders",
+      "plannedOn": "Planned on {{date}}"
     }
   },
   "mechanic": {
@@ -563,7 +567,8 @@
       "clockInStart": {
         "title": "Not clocked in",
         "message": "Clock in now and start the task.",
-        "confirm": "Clock in and start"
+        "confirm": "Clock in and start",
+        "onLeave": "Leave is booked. Please contact the office."
       },
       "complete": {
         "title": "Complete task?",
@@ -828,6 +833,8 @@
       "durationDay": "Full day",
       "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
+      "pickerlType": "§57a inspection",
+      "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved.",
       "unknownBayTitle": "Bay not available",
       "unknownBayDescription": "Not at {{site}}. Choose another or switch site.",
       "unknownBayDescriptionNoSite": "Not at this site. Choose another bay.",
@@ -1094,6 +1101,7 @@
         "open": "Open",
         "today": "Due today",
         "waiting": "Waiting (parts/customer)",
+        "pickup": "Ready for pickup",
         "ready": "Done – not invoiced",
         "all": "All"
       },
@@ -1102,7 +1110,19 @@
       "emptyOpenElsewhere_other": "No open orders. {{formatted}} matches in all orders.",
       "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
       "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
-      "showAll": "Show all"
+      "showAll": "Show all",
+      "filterMarks": {
+        "remove": "{{label}} – remove filter",
+        "status": "Status: {{value}}",
+        "scheduledFrom": "Scheduled from: {{value}}",
+        "scheduledBefore": "Scheduled before: {{value}}",
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "estimate": "Estimate: {{value}}",
+        "customer": "One customer",
+        "vehicle": "One vehicle",
+        "other": "Filter: {{value}}"
+      }
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1298,6 +1318,11 @@
     "loading": "Loading workshop order...",
     "notFoundTitle": "Workshop order not found",
     "notFoundDescription": "The selected workshop order does not exist.",
+    "loadFailedTitle": "Could not be loaded",
+    "loadFailedDescription": "Check the connection and reload.",
+    "reload": "Reload",
+    "otherSiteTitle": "Order at {{site}}",
+    "switchSite": "Switch to {{site}}",
     "backToOrders": "Back to workshop orders",
     "finishOrder": {
       "title": "Mark order {{number}} as finished?",
@@ -1595,6 +1620,11 @@
       "unassignedMechanic": "No mechanic",
       "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
+    "openOrders": {
+      "title_one": "Still open from this week: {{count}} order · {{hours}}",
+      "title_other": "Still open from this week: {{count}} orders · {{hours}}",
+      "countedOn": "Counted on {{date}}"
+    },
     "dayView": {
       "days": "Days of the week"
     },
@@ -1605,7 +1635,8 @@
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
-      "meterLabel": "{{bay}} booked hours",
+      "dayOccupied": "{{hours}} occupied",
+      "meterLabel": "{{bay}} occupied hours",
       "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}",
       "plan": "Plan",
@@ -1652,7 +1683,7 @@
       "weekTotal": "Week total",
       "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
-      "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
+      "overbookedHint": "Red cells are overbooked: the labour does not fit the appointment or opening time.",
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
@@ -1775,6 +1806,8 @@
       "acceptedEmpty": "Nothing accepted yet.",
       "loading": "Loading appointments…",
       "loadError": "Could not load appointments.",
+      "truncated": "Not all appointments without a bay fit in this list.",
+      "allOrders": "All orders",
       "state": {
         "expected": "Expected",
         "overdue": "Overdue",
@@ -2330,6 +2363,45 @@
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
       "orderFailed": "Order could not be created"
+    },
+    "actual": {
+      "planned": "Planned: {{from}} – {{to}}",
+      "handedOver": "Handed over: {{time}}",
+      "returned": "Returned: {{time}}",
+      "stillOut": "Not returned yet"
+    },
+    "whoHad": {
+      "title": "Who had the car?",
+      "back": "Loaner vehicles",
+      "vehicle": "Number plate",
+      "vehiclePlaceholder": "Choose a car",
+      "date": "Date",
+      "time": "Time",
+      "search": "Search",
+      "reason": {
+        "missing": "Choose car, date and time",
+        "future": "That time is in the future"
+      },
+      "unknownVehicle": "Car does not belong to this site.",
+      "notLent": "The car was not on loan.",
+      "loading": "Loading…",
+      "failed": "Search failed.",
+      "fleetFailed": "Could not load the vehicles.",
+      "protocol": "Open protocol",
+      "noHistory": "No loans for this car yet.",
+      "exportFailed": "Export failed.",
+      "csv": {
+        "fileName": "loan-history",
+        "plate": "Number plate",
+        "customer": "Customer",
+        "plannedFrom": "Planned from",
+        "plannedTo": "Planned to",
+        "handedOver": "Handed over",
+        "returned": "Returned",
+        "odometerOut": "Km at hand-over",
+        "odometerIn": "Km at return",
+        "order": "Order"
+      }
     }
   },
   "taskList": {
@@ -2442,6 +2514,12 @@
     "efficiency": "Efficiency {{ratio}}x",
     "quantityAria": "Quantity for item {{name}}",
     "unitPriceAria": "Unit price for item {{name}}",
+    "vatLabel": "VAT",
+    "vatAria": "VAT rate of line {{name}}",
+    "vatReason": "Reason for 0 % *",
+    "vatReasonAria": "Reason for 0 % on line {{name}}",
+    "vatReasonVatGroup": "Intra-group supply, not subject to VAT (VAT group)",
+    "vatReasonPassThrough": "Disbursement passed on without VAT",
     "deleteLineAria": "Remove item {{name}}",
     "newQtyAria": "Quantity of the new item",
     "notAddedYet": "Not added yet: click “+ Add”",
@@ -2591,7 +2669,23 @@
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
-    "waitingToStart": "Waiting for work to start"
+    "waitingToStart": "Waiting for work to start",
+    "openDrafts_one": "{{count}} draft still open",
+    "openDrafts_other": "{{count}} drafts still open"
+  },
+  "billingNotice": {
+    "label": "Invoices of this order",
+    "invoice": "Invoice {{number}}",
+    "credited": "Invoice {{number}} credited",
+    "creditNote": "Credit note {{number}}",
+    "creditNotePending": "Credit note",
+    "onlyNew": "Only new lines are invoiced.",
+    "supplementary": "Bill extras",
+    "supplementaryTitle": "Bill extras on this order?",
+    "supplementaryDescription": "The order goes back to Completed. The new invoice holds only new lines.",
+    "supplementaryConfirm": "Bill extras",
+    "supplementaryCancel": "Cancel",
+    "supplementaryFailed": "Could not reopen the order"
   },
   "checkout": {
     "discountLeave": {
@@ -2605,6 +2699,7 @@
     "close": "Close Checkout",
     "openInvoice": "Open invoice",
     "primaryAction": "Checkout",
+    "rebill": "Invoice again",
     "toast": {
       "discountSaveFailed": "Could not save the discount",
       "draftInvoiceCreated": "Draft invoice created ({{number}})",
@@ -2993,6 +3088,8 @@
       "backToOrder": "Go to order",
       "retry": "Try again",
       "retryCreatePalette": "Retry creating check-in",
+      "removeRejectedPhotos": "Remove photo",
+      "removeRejectedPhotosPalette": "Remove unreadable photos",
       "retryUploadsPalette": "Retry photo upload",
       "addDamageMarker": "Add damage"
     },
@@ -3005,11 +3102,16 @@
       "pendingUpload": "Upload pending",
       "pendingUploads_one": "{{count}} upload pending",
       "pendingUploads_other": "{{count}} uploads pending",
+      "rejected_one": "Photo unreadable, please retake it",
+      "rejected_other": "{{count}} photos unreadable, please retake them",
+      "rejectedAlt": "Unreadable photo",
+      "addMarkerBlocked": "Photo is still processing.",
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
       "pending": "Processing…"
     },
     "complete": {
+      "offline": "Offline: cannot complete check-in",
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
@@ -3253,7 +3355,13 @@
     "bookingRequestOption": "{{request}}",
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
-    "orderLoanerBook": "Book loaner"
+    "orderLoanerBook": "Book loaner",
+    "loanerWhoHad": "Who had the car?",
+    "loanerHistoryPrint": "Print answer",
+    "loanerHistoryExport": "History as CSV",
+    "bookingRequestRetentionHold": "Legal hold on booking request",
+    "bookingRequestHoldSet": "Set legal hold: {{request}}",
+    "bookingRequestHoldLift": "Lift legal hold: {{request}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -3333,7 +3441,7 @@
       "title": "Privacy",
       "controller": "Controller: {{name}}{{address}}.",
       "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
-      "retention": "Retention: unverified 7 days, otherwise up to 90 days after completion.",
+      "retention": "We keep your request only as long as needed. If you do not confirm it, we delete it {{unverifiedDays}} days after it expires. Otherwise we remove your data from the request {{decidedDays}} days after the decision. If it becomes an order, the retention periods of the order apply.",
       "noMarketing": "No marketing."
     },
     "validation": {
@@ -3364,6 +3472,7 @@
       "callUs": "Please call us:"
     },
     "slotTaken": "This time is no longer free. Please choose again:",
+    "dayFull": "This day is fully booked. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {
       "400": "Check your input and try again.",
@@ -3389,7 +3498,7 @@
     "empty": "No matching package",
     "added": "Package added",
     "addFailed": "Package could not be added",
-    "more": "Narrow further packages with the search"
+    "loadMore": "Load more"
   },
   "bookingRequests": {
     "title": "Booking requests",
@@ -3517,7 +3626,14 @@
     "historyEmpty": "No done requests yet",
     "historyNoMatch": "No matches",
     "dashboardTitle": "Online requests",
-    "dashboardNextExpiry": "Expires: {{time}}"
+    "dashboardNextExpiry": "Expires: {{time}}",
+    "anonymized": "Anonymised",
+    "holdBadge": "Legal hold",
+    "holdAdd": "Set legal hold",
+    "holdLift": "Lift legal hold",
+    "holdSet": "Legal hold set",
+    "holdLifted": "Legal hold lifted",
+    "holdFailed": "Legal hold not saved"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",
@@ -3550,6 +3666,9 @@
     "templates": {
       "workshopToday": "Planned today",
       "workshopReady": "Ready for pickup",
+      "workshopPickupToday": "Pickup promised today",
+      "workshopEstimatePending": "Estimate awaiting reply",
+      "workshopWaiting": "Waiting (parts/customer)",
       "workshopOverdue": "Overdue",
       "workshopByStatus": "Orders by status",
       "invoicesOverdue": "Overdue invoices",
@@ -3807,6 +3926,19 @@
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
     "infoText": "The customer signature counts as approval of this version."
+  },
+  "costBearers": {
+    "customerPays": "Customer pays",
+    "invoicesTitle": "Invoices",
+    "invoice": "Invoice {{number}}",
+    "noDraft": "No draft yet",
+    "payerMissing": "Payer missing in settings",
+    "internal": "Internal, no invoice",
+    "net": "{{amount}} net",
+    "loading": "Loading amounts",
+    "loadFailed": "Amounts per cost bearer unavailable",
+    "retry": "Reload",
+    "openDraft": "{{number}} ({{bearer}})"
   },
   "extraWork": {
     "title": "Extra work not confirmed (estimate {{number}})",

@@ -197,7 +197,13 @@ describe('Vehicle stock trading (e2e)', () => {
     expect(committed.snapshot).toMatchObject({
       tax_mode: 'MARGIN_SCHEME',
       seller: { country_iso: 'AT' },
-      margin: { calculation_profile: 'vehicle-margin-v1' },
+      margin: {
+        calculation_profile: 'vehicle-margin-v2',
+        cost_basis: '10000.00',
+        purchase_price: '10000.00',
+        margin_tax: '333.33',
+        tax_rate: '20.00',
+      },
     });
 
     // The archive fixture stubs the renderer for this suite; restore the real one for this render only.

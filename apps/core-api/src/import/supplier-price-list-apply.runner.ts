@@ -22,6 +22,7 @@ import {
 import {
   createApplyTotals,
   createResumedApplyTotals,
+  priceLossTotals,
 } from './import-totals.util.js';
 import type {
   ImportApplyBatchOptions,
@@ -117,9 +118,12 @@ export class SupplierChunkedApplyRunner {
     if (batchOptions?.stopAfterBatch && storedTotals) {
       return createResumedApplyTotals(input.rows.length, storedTotals);
     }
-    return createApplyTotals(
-      Math.max(input.rows.length, storedTotals?.rows ?? 0),
-    );
+    return {
+      ...createApplyTotals(
+        Math.max(input.rows.length, storedTotals?.rows ?? 0),
+      ),
+      ...priceLossTotals(storedTotals),
+    };
   }
 
   private buildContext(

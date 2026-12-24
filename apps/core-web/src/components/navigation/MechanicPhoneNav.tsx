@@ -22,7 +22,7 @@ function getFindingTarget(tasks: MechanicQueueItem[], shownTaskId: string | unde
  * Bottom bar of the mechanic shell: My tasks, Punch (time clock sheet), + Befund (opens the finding of a task, see
  * `getFindingTarget`), the tyre storage search and Search (the Cmd+K palette).
  */
-export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void }) {
+export function MechanicPhoneNav({ onOpenSearch, onSignOut }: { onOpenSearch: () => void; onSignOut: () => void }) {
   const { t } = useTranslation('nav')
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -82,7 +82,7 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
         ]}
       />
       {pickOpen ? <FindingTaskSheet tasks={finding.open} onOpenChange={setPickOpen} /> : null}
-      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} /> : null}
+      {punchOpen ? <PhonePunchSheet open onOpenChange={setPunchOpen} onSignOut={onSignOut} /> : null}
     </>
   )
 }

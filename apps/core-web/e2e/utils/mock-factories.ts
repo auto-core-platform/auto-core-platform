@@ -565,6 +565,9 @@ type MockFinanceSettings = {
   lock_date: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
+  credit_note_prefix?: string;
+  next_credit_note_number?: number;
+  next_credit_note_number_without_year?: number;
 };
 
 export const createMockFinanceSettings = (
@@ -757,6 +760,9 @@ export const createMockStockTransfer = (
       shippedQty: '0.000',
       receivedQty: '0.000',
       returnedQty: '0.000',
+      returningQty: '0.000',
+      blockedQty: '0.000',
+      wrongItemNote: null,
       sourceLocationId: null,
       destLocationId: null,
     },

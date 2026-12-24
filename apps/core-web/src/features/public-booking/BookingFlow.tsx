@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { CalendarCheck, Check, CheckCircle2, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -16,6 +17,7 @@ import { BookingTypePicker } from './BookingTypePicker'
 import { formatDateTime } from '@/lib/format'
 import { formatSlotStart } from './slot-helpers'
 import { useBookingFlow } from './use-booking-flow'
+import type { SlotConflict } from './booking-errors'
 import { useFocusFirstError } from './use-booking-issues'
 
 type BookingFlowProps = { slug: string; profile: PublicBookingProfile }
@@ -187,15 +189,27 @@ function DoneCard({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
   )
 }
 
+/** Says why the chosen slot is gone and brings the calendar below it into view (the submit bar is pinned). */
+function SlotConflictAlert({ conflict }: { conflict: SlotConflict }) {
+  const { t } = useTranslation('workshop')
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'start' })
+  }, [])
+  return (
+    <Alert ref={ref} role='alert' className='scroll-mt-12'>
+      <AlertDescription>
+        {conflict === 'dayFull' ? t('publicBooking.dayFull') : t('publicBooking.slotTaken')}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function SlotSection({ flow, profile, index }: { flow: Flow; profile: PublicBookingProfile; index: number }) {
   const { t } = useTranslation('workshop')
   return (
-    <StepSection index={index} title={flow.slotTaken ? t('publicBooking.nextSlots') : t('publicBooking.step.slot')}>
-      {flow.slotTaken && (
-        <Alert role='alert'>
-          <AlertDescription>{t('publicBooking.slotTaken')}</AlertDescription>
-        </Alert>
-      )}
+    <StepSection index={index} title={flow.conflict ? t('publicBooking.nextSlots') : t('publicBooking.step.slot')}>
+      {flow.conflict && <SlotConflictAlert conflict={flow.conflict} />}
       <div
         role='group'
         aria-label={t('publicBooking.step.slot')}
@@ -296,7 +310,7 @@ function CodeStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
         )}
         <CodeActions flow={flow} />
       </StepSection>
-      {(flow.slotTaken || !flow.slotStart) && <SlotSection flow={flow} profile={profile} index={2} />}
+      {(flow.conflict || !flow.slotStart) && <SlotSection flow={flow} profile={profile} index={2} />}
       <ErrorAlert message={flow.error} />
       <BottomBar
         busy={flow.busy}

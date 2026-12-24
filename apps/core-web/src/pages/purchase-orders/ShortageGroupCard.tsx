@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -12,16 +12,19 @@ import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
 import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
+import { ShortageDraftPicker, type DraftOrder } from './ShortageDraftPicker'
+import { ShortageUnitCostField } from './ShortageUnitCostField'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
 import type { StartShortageTransfer } from './use-shortage-transfer'
-import { articleBrandIds, blockingShortages, isCoveredByStock, isCoveredByTransfer, isOrderable, parseUnitCost, shortageGroupKey, vendorsForBrands, type ShortageGroup } from './shortage-groups'
+import { articleBrandIds, blockingShortages, isOrderable, parseUnitCost, vendorsForBrands } from './shortage-groups'
+import type { RegisterShortageOrder } from './use-shortage-reserve'
+import type { ShortageSelection } from './use-shortage-selection'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
   const { t } = useTranslation('finance')
@@ -92,18 +95,7 @@ function ShortageRow({
         {t('shortages.missing', { quantity: formatQuantity(Number(shortage.shortageQuantity)) })}
       </div>
       {orderable ? (
-        <div className="flex items-center gap-2">
-          <Label htmlFor={`cost-${shortage.workshopTaskLineItemId}`} className="text-sm">
-            {t('columns.unitCost')}
-          </Label>
-          <Input
-            id={`cost-${shortage.workshopTaskLineItemId}`}
-            inputMode="decimal"
-            className="w-24 text-right max-sm:min-h-11"
-            value={unitCost}
-            onChange={(event) => onUnitCost(event.target.value)}
-          />
-        </div>
+        <ShortageUnitCostField shortage={shortage} required={selected} value={unitCost} onChange={onUnitCost} />
       ) : null}
     </li>
   )
@@ -154,37 +146,63 @@ function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; 
   return state.costsValid ? null : t('shortages.reason.cost')
 }
 
-function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void) {
+type CardProps = {
+  /** Unique id of the card, used for the control ids. */
+  cardId: string
+  title: string
+  shortages: PartsShortage[]
+  /** The vendor chosen or proposed for this card; empty while there is none. */
+  vendorId: string
+  onVendorChange: (vendorId: string, shortages: PartsShortage[]) => void
+  selection: ShortageSelection
+  /** Open drafts of all vendors; the card offers those of its vendor. */
+  drafts: (DraftOrder & { vendor_id: string })[]
+  vendors: Vendor[]
+  vendorsLoaded: boolean
+  onTransfer: StartShortageTransfer
+  onOrderReady: RegisterShortageOrder
+  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
+}
+
+/** Offers the card's order in Cmd+K while its button is enabled (ADR-0036). */
+function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string, label: string, enabled: boolean, submit: () => void) {
+  const submitRef = useRef(submit)
+  useEffect(() => {
+    submitRef.current = submit
+  })
+  useEffect(() => {
+    if (!enabled) return
+    onOrderReady(cardId, { label, run: () => submitRef.current() })
+    return () => onOrderReady(cardId, null)
+  }, [cardId, enabled, label, onOrderReady])
+}
+
+function useCardOrder({ shortages, vendorId: requestedVendorId, selection, drafts, vendors, onAlreadyOrdered }: CardProps) {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const order = useOrderShortages()
-  const orderable = group.shortages.filter(isOrderable)
-  // Lines that free stock (AUT-2763) or an open transfer (AUT-3545) already covers start unselected, so nothing is bought twice.
-  // The user's own choice is kept per line: a refetch may change the default, never what the user ticked or unticked.
-  const [choices, setChoices] = useState<Record<string, boolean>>({})
-  const [costs, setCosts] = useState<Record<string, string>>({})
-  const [chosenVendorId, setVendorId] = useState('')
+  const [chosenDraftId, setDraftId] = useState('')
 
-  const costOf = (shortage: PartsShortage) => costs[shortage.workshopTaskLineItemId] ?? shortage.suggestedUnitCost ?? ''
-  const isSelected = (shortage: PartsShortage) => choices[shortage.workshopTaskLineItemId] ?? !(isCoveredByStock(shortage) || isCoveredByTransfer(shortage))
-  const selected = orderable.filter(isSelected)
-  const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(costOf(shortage)) }))
-  const brandIds = articleBrandIds(selected)
-  const fittingVendors = vendorsForBrands(vendors, brandIds)
-  const vendorId = fittingVendors.some((vendor) => vendor.id === chosenVendorId) ? chosenVendorId : ''
+  const selected = shortages.filter(isOrderable).filter(selection.isSelected)
+  const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(selection.costOf(shortage)) }))
+  const fittingVendors = vendorsForBrands(vendors, articleBrandIds(selected))
+  const vendorId = fittingVendors.some((vendor) => vendor.id === requestedVendorId) ? requestedVendorId : ''
+  const vendorDrafts = drafts.filter((draft) => draft.vendor_id === vendorId)
+  const draftId = vendorDrafts.some((draft) => draft.id === chosenDraftId) ? chosenDraftId : ''
   const blockers = fittingVendors.length === 0 ? blockingShortages(vendors, selected) : []
-  const ready = Boolean(vendorId) && parsed.length > 0 && parsed.every((line) => line.unitCost !== null)
-  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid: parsed.every((line) => line.unitCost !== null), noFit: vendors.length > 0 && fittingVendors.length === 0 })
+  const costsValid = parsed.every((line) => line.unitCost !== null)
+  const ready = Boolean(vendorId) && parsed.length > 0 && costsValid
+  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid, noFit: vendors.length > 0 && fittingVendors.length === 0 })
 
   const submit = () => {
     if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
     onAlreadyOrdered([])
     order.mutate(
-      { vehicleMakeBrandId: group.brandId, vendorId, lines },
+      { vendorId, ...(draftId ? { purchaseOrderId: draftId } : {}), lines },
       {
         onSuccess: (purchaseOrder) => {
-          toast.success(t('shortages.ordered', { orderNumber: purchaseOrder.order_number }))
+          toast.success(t(draftId ? 'shortages.appended' : 'shortages.ordered', { orderNumber: purchaseOrder.order_number }))
           void navigate(`/purchase-orders/${purchaseOrder.id}`)
         },
         onError: (error) => {
@@ -197,75 +215,60 @@ function useGroupOrder(group: ShortageGroup, vendors: Vendor[], onAlreadyOrdered
     )
   }
 
-  return {
-    vendorId,
-    setVendorId,
-    fittingVendors,
-    blockers,
-    ready,
-    reason,
-    submit,
-    isPending: order.isPending,
-    isSelected,
-    costOf,
-    setCost: (shortage: PartsShortage, value: string) =>
-      setCosts((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: value })),
-    toggle: (shortage: PartsShortage) =>
-      setChoices((previous) => ({ ...previous, [shortage.workshopTaskLineItemId]: !isSelected(shortage) })),
-  }
+  return { selected, vendorId, fittingVendors, vendorDrafts, draftId, setDraftId, blockers, ready, reason, submit, isPending: order.isPending }
 }
 
-export function ShortageGroupCard({
-  group,
-  vendors,
-  vendorsLoaded,
-  onTransfer,
-  onAlreadyOrdered,
-}: {
-  onTransfer: StartShortageTransfer
-  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
-  group: ShortageGroup
-  vendors: Vendor[]
-  vendorsLoaded: boolean
-}) {
+export function ShortageGroupCard(props: CardProps) {
+  const { cardId, title, shortages, onVendorChange, selection, vendorsLoaded, onTransfer } = props
   const { t } = useTranslation('finance')
-  const state = useGroupOrder(group, vendors, onAlreadyOrdered)
+  const state = useCardOrder(props)
+  const actionLabel = t(state.draftId ? 'shortages.appendDraft' : 'shortages.order')
+  useCardOrderPalette(props.onOrderReady, cardId, `${actionLabel}: ${title}`, state.ready && !state.isPending, state.submit)
   const emptyHint =
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
       : undefined
-  const groupId = `shortage-${shortageGroupKey(group.brandId, group.make)}`
   return (
     <Card data-testid="shortage-group">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">{group.make}</CardTitle>
+        <CardTitle className="text-base font-semibold">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <ul>
-          {group.shortages.map((shortage) => (
+          {shortages.map((shortage) => (
             <ShortageRow
               key={shortage.workshopTaskLineItemId}
               shortage={shortage}
-              selected={state.isSelected(shortage)}
-              unitCost={state.costOf(shortage)}
-              onToggle={() => state.toggle(shortage)}
-              onUnitCost={(value) => state.setCost(shortage, value)}
+              selected={selection.isSelected(shortage)}
+              unitCost={selection.costOf(shortage)}
+              onToggle={() => selection.toggle(shortage)}
+              onUnitCost={(value) => selection.setCost(shortage, value)}
               onTransfer={onTransfer}
             />
           ))}
         </ul>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <VendorPicker vendors={state.fittingVendors} loaded={vendorsLoaded} value={state.vendorId} onChange={state.setVendorId} id={groupId} emptyHint={emptyHint} />
+          <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
+            <VendorPicker
+              vendors={state.fittingVendors}
+              loaded={vendorsLoaded}
+              value={state.vendorId}
+              onChange={(id) => onVendorChange(id, state.selected.length > 0 ? state.selected : shortages)}
+              id={cardId}
+              emptyHint={emptyHint}
+            />
+            <ShortageDraftPicker drafts={state.vendorDrafts} value={state.draftId} onChange={state.setDraftId} id={`${cardId}-draft`} />
+          </div>
           <div className="grid gap-1 max-sm:w-full">
             <SubmitButtonPending
               pending={state.isPending}
-              label={t('shortages.order')}
+              label={actionLabel}
               onClick={state.submit}
               disabled={!state.ready}
-              describedBy={disabledReasonDescribedBy(`${groupId}-reason`, state.reason)}
+              describedBy={disabledReasonDescribedBy(`${cardId}-reason`, state.reason)}
               className="max-sm:min-h-11 max-sm:w-full"
             />
-            <DisabledReason id={`${groupId}-reason`} reason={state.reason} />
+            <DisabledReason id={`${cardId}-reason`} reason={state.reason} />
           </div>
         </div>
       </CardContent>

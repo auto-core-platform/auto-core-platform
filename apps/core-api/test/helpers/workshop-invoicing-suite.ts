@@ -94,16 +94,16 @@ export async function createWorkshopVehicle(
   return vehicle.id;
 }
 
-/** A COMPLETED order with one labor line, ready to be invoiced. */
-export async function createCompletedWorkshopOrder({
-  app,
-  prisma,
-  authToken,
-  customerId,
-}: Pick<
+type OrderSuite = Pick<
   WorkshopInvoicingSuite,
   'app' | 'prisma' | 'authToken' | 'customerId'
->) {
+>;
+
+/** A new order with one empty task, on a vehicle of its own. */
+export async function createWorkshopOrderWithTask(
+  { app, prisma, authToken, customerId }: OrderSuite,
+  title: string,
+) {
   const api = () => request(app.getHttpServer());
   const auth = (req: request.Test) =>
     req.set('Authorization', `Bearer ${authToken}`);
@@ -113,9 +113,22 @@ export async function createCompletedWorkshopOrder({
     .expect(201);
   const orderId = order.body.id as string;
   const task = await auth(api().post(`/api/workshop/orders/${orderId}/tasks`))
-    .send({ title: 'Service' })
+    .send({ title })
     .expect(201);
-  const taskPath = `/api/workshop/orders/${orderId}/tasks/${task.body.id}`;
+  return { orderId, taskId: task.body.id as string };
+}
+
+/** A COMPLETED order with one labor line, ready to be invoiced. */
+export async function createCompletedWorkshopOrder(suite: OrderSuite) {
+  const { app, prisma, authToken } = suite;
+  const api = () => request(app.getHttpServer());
+  const auth = (req: request.Test) =>
+    req.set('Authorization', `Bearer ${authToken}`);
+  const { orderId, taskId } = await createWorkshopOrderWithTask(
+    suite,
+    'Service',
+  );
+  const taskPath = `/api/workshop/orders/${orderId}/tasks/${taskId}`;
   await auth(api().patch(`${taskPath}/line-items`))
     .send({
       expectedLineItemsVersion: 0,

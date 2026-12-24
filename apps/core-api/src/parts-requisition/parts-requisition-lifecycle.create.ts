@@ -25,6 +25,7 @@ import {
 } from './parts-requisition-lifecycle.locking.js';
 import {
   assertSelectionsFit,
+  toRequisitionSelection,
   type RequisitionSelection,
 } from './parts-requisition-lifecycle.already-ordered.js';
 import {
@@ -35,6 +36,7 @@ import {
   findAuthorizedLine,
   findAuthorizedSourceLocation,
   findLineReservations,
+  findReservationsOfLines,
   findRequisitionCandidateLines,
 } from './parts-requisition-lifecycle.queries.js';
 import {
@@ -206,28 +208,7 @@ export async function executeCreateRequisitionSheet(
     lines.map((line) => line.id),
   );
 
-  const reservations = await tx.partsReservation.findMany({
-    where: {
-      tenant_id: tenantId,
-      workshop_task_line_item_id: { in: lineIds },
-    },
-    select: {
-      id: true,
-      tenant_id: true,
-      workshop_task_line_item_id: true,
-      quantity: true,
-      quantity_received: true,
-      quantity_consumed: true,
-      quantity_staged: true,
-      quantity_returned: true,
-      kind: true,
-      status: true,
-      location_id: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-    orderBy: { id: 'asc' },
-  });
+  const reservations = await findReservationsOfLines(tx, tenantId, lineIds);
   await lockRequisitionReservations(
     tx,
     tenantId,
@@ -253,14 +234,13 @@ export async function executeCreateRequisitionSheet(
         'Selected workshop part line belongs to a different vehicle make.',
       );
     }
-    selections.push({
-      lineId: line.id,
-      itemNo: line.item_no || line.description,
-      workshopOrderNumber: line.workshop_task.workshop_order.order_number,
-      lineQuantity: line.quantity,
-      reservations: reservationsByLine.get(line.id) ?? [],
-      quantity: new Prisma.Decimal(item.quantity),
-    });
+    selections.push(
+      toRequisitionSelection(
+        line,
+        reservationsByLine.get(line.id) ?? [],
+        item.quantity,
+      ),
+    );
   }
   await assertSelectionsFit(tx, tenantId, selections);
 

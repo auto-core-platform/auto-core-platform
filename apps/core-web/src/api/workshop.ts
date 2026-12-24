@@ -4,6 +4,7 @@ import { i18n } from '@/lib/i18n'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { fetchWithAuth } from './client'
+import { vehicleKeys } from './vehicles'
 import type { components } from './generated/openapi'
 import type {
   CatalogSearchResponse,
@@ -33,6 +34,7 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
+import { throwApiResponseError } from './api-error'
 
 const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
@@ -517,7 +519,8 @@ export function workshopOrderDetailQueryOptions(id: string) {
     queryKey: workshopKeys.detail(id),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop order')
+      // Status and body stay on the error: the page tells "not found" from "other site" and "not loaded" (AUT-4020).
+      if (!response.ok) await throwApiResponseError(response, 'Failed to fetch workshop order')
       const json = await response.json()
       return normalizeOrder(json)
     },
@@ -612,6 +615,18 @@ export function useLastKnownOdometer(vehicleId: string) {
   })
 }
 
+/**
+ * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
+ * itself (ADR-0035), so its cached pages are dropped and the next visit loads them anew. A list on screen is only
+ * marked outdated. The key is the root of `vehicleGewaehrleistungKeys`, spelled out: importing `./vehicle-stock` here
+ * would pull it into the startup bundle.
+ */
+export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
+  const queryKey = ['vehicle-gewaehrleistung']
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey })
+}
+
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -630,6 +645,9 @@ export const useCreateWorkshopOrder = () => {
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // AUT-3662: the due list shows the open §57a order of a vehicle.
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      dropGewaehrleistungDueLists(queryClient)
       // The new reading is now the last known one for this vehicle.
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
@@ -693,11 +711,14 @@ export const useUpdateWorkshopOrder = () => {
     },
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.
       queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
+      // A moved appointment changes the stand of a warranty-due case.
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }
@@ -831,6 +852,7 @@ export const useCancelWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
+      dropGewaehrleistungDueLists(queryClient)
     },
   })
 }
@@ -1012,6 +1034,8 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   catalogItemId?: string | null
   standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
   standardTimeFitmentId?: string
+  taxRate?: number
+  taxReason?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

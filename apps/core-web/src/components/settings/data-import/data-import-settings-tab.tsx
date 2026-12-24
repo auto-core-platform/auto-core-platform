@@ -139,6 +139,7 @@ export function DataImportSettingsTab() {
                   model.wizard.setAcceptAllPriceJumps((prev) => !prev),
                 onToggleRow: model.wizard.toggleRowAcceptance,
               }}
+              priceLosses={model.wizard.priceLosses}
               sameCustomer={{
                 rowNumbers: model.apply.sameCustomerRowNumbers,
                 onChange: model.apply.setSameCustomerRow,
@@ -176,6 +177,7 @@ export function DataImportSettingsTab() {
             entityType={model.wizard.entityType}
             acceptAllPriceJumps={model.wizard.acceptAllPriceJumps}
             acceptedRowNumbers={model.wizard.acceptedRowNumbers}
+            priceLosses={model.wizard.priceLosses}
             sameCustomerCount={model.apply.sameCustomerRowNumbers.length}
             isApplying={model.apply.isPending || model.apply.applyInFlight}
             onConfirm={() => void model.apply.handleApply()}

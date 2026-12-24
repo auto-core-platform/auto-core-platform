@@ -1,6 +1,7 @@
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { AgentSupervisionDashboardWidget } from '@/components/dashboard/AgentSupervisionDashboardWidget'
 import { LeaveRequestsDashboardWidget } from '@/components/hr/LeaveRequestsDashboardWidget'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { AgedStockDashboardWidget } from '@/components/vehicles/AgedStockDashboardWidget'
@@ -29,6 +30,7 @@ export function DashboardKpiRow() {
         DUE_WINDOWS.map((windowDays) => <GewaehrleistungDueDashboardWidget key={windowDays} window={windowDays} />)}
       {canReadStockReport && <AgedStockDashboardWidget />}
       <BookingRequestsDashboardWidget />
+      <AgentSupervisionDashboardWidget />
       <LeaveRequestsDashboardWidget />
       <TyrePrepareDashboardWidget />
       <WorkshopKpiDashboardWidget />

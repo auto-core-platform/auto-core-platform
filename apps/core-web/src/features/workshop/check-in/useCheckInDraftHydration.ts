@@ -3,26 +3,22 @@ import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 import {
   applyOrderPrefill,
   draftFromCheckIn,
-  reconcileVehicleValues,
   snapshotsEqual,
-  vehicleValuesOf,
   type CheckInDraftSnapshot,
   type CheckInOrderPrefill,
-  type CheckInVehicleValues,
 } from './check-in-draft'
+import { rebaseDraft, takeRecord, type CheckInDraftSync } from './check-in-draft-sync'
 
 type Options = {
   record: WorkshopCheckIn | null | undefined
   readOnly: boolean
   orderPrefill: CheckInOrderPrefill | undefined
-  lastSavedRef: MutableRefObject<CheckInDraftSnapshot | null>
-  revisionRef: MutableRefObject<number>
-  hydrateFromServerRef: MutableRefObject<boolean>
+  syncRef: MutableRefObject<CheckInDraftSync>
   setDraft: Dispatch<SetStateAction<CheckInDraftSnapshot | null>>
   triggerAutoSave: (snapshot: CheckInDraftSnapshot) => Promise<void>
   draftRef: MutableRefObject<CheckInDraftSnapshot | null>
-  seenValuesRef: MutableRefObject<CheckInVehicleValues>
-  inFlightRef: MutableRefObject<CheckInDraftSnapshot | null>
+  /** The draft is replaced: a save that still waits holds the old one and must not go out on the new revision. */
+  dropWaitingSave: () => void
   /** The server changed a value the user changed too; the draft keeps its old revision. */
   onValuesConflict: () => void
   /** The server changed values and the draft has unsaved edits that must be saved on top of them. */
@@ -34,14 +30,11 @@ export function useCheckInDraftHydration({
   record,
   readOnly,
   orderPrefill,
-  lastSavedRef,
-  revisionRef,
-  hydrateFromServerRef,
+  syncRef,
   setDraft,
   triggerAutoSave,
   draftRef,
-  seenValuesRef,
-  inFlightRef,
+  dropWaitingSave,
   onValuesConflict,
   onValuesMerged,
 }: Options) {
@@ -50,68 +43,61 @@ export function useCheckInDraftHydration({
     orderPrefillRef.current = orderPrefill
   }, [orderPrefill])
 
-  /** A newer server record while the draft is open: adopt corrected km/fuel, or raise the conflict. */
+  const show = useCallback(
+    (content: CheckInDraftSnapshot) => {
+      draftRef.current = content
+      setDraft(content)
+    },
+    [draftRef, setDraft],
+  )
+
+  /** A completed record is the protocol: it is shown as it is, never with values that only this device has. */
+  const showCompleted = useCallback(
+    (next: CheckInDraftSnapshot, revision: number, saved: CheckInDraftSnapshot) => {
+      const draft = draftRef.current ?? saved
+      const losesInput = !snapshotsEqual(draft, saved) && !snapshotsEqual(draft, next)
+      takeRecord(syncRef.current, next, revision)
+      show(next)
+      if (losesInput) onValuesConflict()
+    },
+    [draftRef, onValuesConflict, show, syncRef],
+  )
+
+  /** A newer server record while the draft is open: adopt what only the server changed, or raise the conflict. */
   const followNewerRecord = useCallback(
-    (next: CheckInDraftSnapshot, revision: number, lastSaved: CheckInDraftSnapshot) => {
-      const draft = draftRef.current ?? lastSaved
-      const seen = seenValuesRef.current
-      seenValuesRef.current = vehicleValuesOf(next)
-      const { taken, conflict } = reconcileVehicleValues({
-        server: next,
-        seen,
-        draft,
-        inFlight: inFlightRef.current,
-      })
-      if (conflict && !readOnly) {
+    (next: CheckInDraftSnapshot, revision: number, saved: CheckInDraftSnapshot) => {
+      const { merged, taken, conflict } = rebaseDraft(syncRef.current, draftRef.current ?? saved, next, revision)
+      if (conflict) {
+        syncRef.current.reportedRevision = revision
         onValuesConflict()
         return
       }
-      revisionRef.current = revision
-      if (readOnly || Object.keys(taken).length === 0) {
-        return
-      }
-      const merged = { ...draft, ...taken }
-      draftRef.current = merged
-      lastSavedRef.current = { ...lastSaved, ...taken }
-      setDraft(merged)
+      if (!taken) return
+      show(merged)
       onValuesMerged(merged)
     },
-    [readOnly, draftRef, seenValuesRef, inFlightRef, revisionRef, lastSavedRef, setDraft, onValuesConflict, onValuesMerged],
+    [draftRef, onValuesConflict, onValuesMerged, show, syncRef],
   )
 
   useEffect(() => {
     if (!record) {
       return
     }
+    const sync = syncRef.current
     const next = draftFromCheckIn(record)
-    const lastSaved = lastSavedRef.current
-    if (lastSaved && !hydrateFromServerRef.current) {
+    if (sync.saved && !sync.hydrateFromServer) {
       // An older cached record must not move the revision back.
-      if (record.revision > revisionRef.current) {
-        followNewerRecord(next, record.revision, lastSaved)
-      }
+      if (record.revision <= sync.revision || record.revision === sync.reportedRevision) return
+      const follow = readOnly ? showCompleted : followNewerRecord
+      follow(next, record.revision, sync.saved)
       return
     }
-    hydrateFromServerRef.current = false
-    revisionRef.current = record.revision
-    seenValuesRef.current = vehicleValuesOf(next)
-    lastSavedRef.current = next
+    dropWaitingSave()
+    takeRecord(sync, next, record.revision)
     const prefilled = readOnly ? next : applyOrderPrefill(next, orderPrefillRef.current)
-    draftRef.current = prefilled
-    setDraft(prefilled)
+    show(prefilled)
     if (!snapshotsEqual(next, prefilled)) {
       void triggerAutoSave(prefilled)
     }
-  }, [
-    record,
-    readOnly,
-    triggerAutoSave,
-    lastSavedRef,
-    revisionRef,
-    hydrateFromServerRef,
-    setDraft,
-    draftRef,
-    seenValuesRef,
-    followNewerRecord,
-  ])
+  }, [record, readOnly, triggerAutoSave, dropWaitingSave, syncRef, show, showCompleted, followNewerRecord])
 }

@@ -60,6 +60,7 @@ VALUES
   ('saved_view_imports'),
   ('saved_views'),
   ('scanner_integrations'),
+  ('supervision_triage_acks'),
   ('tenant_api_keys'),
   ('tenant_members'),
   ('tenant_roles'),
@@ -96,6 +97,8 @@ VALUES
   ('leave_requests'),
   ('legal_entity_accounting_profiles'),
   ('legal_entity_bank_accounts'),
+  ('legal_entity_e_invoice_approvals'),
+  ('legal_entity_e_invoice_settings'),
   ('legal_entity_finance_settings'),
   ('margin_rules'),
   ('migration_runs'),
@@ -107,6 +110,7 @@ VALUES
   ('sites'),
   ('tenant_member_role_assignments'),
   ('vehicle_make_aliases'),
+  ('vendor_bank_confirmations'),
   ('voice_note_rate_limits'),
   ('bank_transactions'),
   ('bays'),
@@ -115,9 +119,11 @@ VALUES
   ('customer_consent_unsubscribe_tokens'),
   ('customer_contact_points'),
   ('customer_dunning_blocks'),
+  ('customer_merges'),
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
+  ('e_invoice_recipient_requirements'),
   ('employee_work_schedules'),
   ('fiscal_registers'),
   ('import_jobs'),
@@ -355,6 +361,8 @@ VALUES
   ('customer_contact_points', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_dunning_blocks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_merges', 'customers', 'tenant_id,target_customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('customer_merges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'tenant_members', 'tenant_id,author_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customer_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -394,6 +402,9 @@ VALUES
   ('domain_events', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('e_invoice_recipient_requirements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_productivity', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -581,6 +592,10 @@ VALUES
   ('legal_entity_accounting_profiles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_bank_accounts', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('legal_entity_bank_accounts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_e_invoice_approvals', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_e_invoice_approvals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('legal_entity_e_invoice_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('legal_entity_e_invoice_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('legal_entity_finance_settings', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('legal_entity_finance_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -761,6 +776,7 @@ VALUES
   ('storage_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'storage_locations', 'tenant_id,site_id,parent_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supervision_triage_acks', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('tenant_api_keys', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tenant_api_keys', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('tenant_api_keys', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -872,6 +888,7 @@ VALUES
   ('vendor_articles', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vendor_bank_confirmations', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vendors', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('voice_note_rate_limits', 'employees', 'tenant_id,mechanic_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('voice_note_rate_limits', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1429,11 +1446,15 @@ DELETE FROM public."fiscal_registers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employee_work_schedules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."e_invoice_recipient_requirements"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_extractions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_notes"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_merges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_dunning_blocks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1450,6 +1471,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_note_rate_limits"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vendor_bank_confirmations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_make_aliases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1472,6 +1495,10 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."margin_rules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_finance_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_e_invoice_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."legal_entity_e_invoice_approvals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_bank_accounts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1545,6 +1572,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_api_keys"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supervision_triage_acks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_integrations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -18,6 +18,8 @@
     "removeAria": "Gespeicherte Ansicht {{name}} entfernen"
   },
   "aria": {
+    "partsDemandOpenLines_one": "{{count}} offene Teilezeile",
+    "partsDemandOpenLines_other": "{{count}} offene Teilezeilen",
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
@@ -26,6 +28,10 @@
     "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
     "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
     "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab",
+    "agentSupervisionOpen_one": "{{count}} offener Agenten-Eintrag",
+    "agentSupervisionOpen_other": "{{count}} offene Agenten-Einträge",
+    "agentSupervisionOpenExpiring_one": "{{count}} offener Agenten-Eintrag, läuft heute ab",
+    "agentSupervisionOpenExpiring_other": "{{count}} offene Agenten-Einträge, heute laufen welche ab",
     "leavePendingRequests_one": "{{count}} offener Urlaubsantrag",
     "leavePendingRequests_other": "{{count}} offene Urlaubsanträge"
   },
@@ -45,6 +51,8 @@
     "more": "Mehr",
     "createTitle": "Neu anlegen",
     "punchTitle": "Zeiterfassung",
+    "punchTitleFor": "Zeiterfassung – {{name}}",
+    "punchNotYou": "Nicht Sie?",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
     "punchLoading": "Zeiterfassung wird geladen …",
     "tyrePrepare": "Reifen",
@@ -60,6 +68,7 @@
     "iosDismiss": "Verstanden"
   },
   "modules": {
+    "partsDemand": "Teilebedarf",
     "dashboard": "Dashboard",
     "platformTenants": "Mandanten",
     "agentSupervision": "Agentenüberwachung",
@@ -103,15 +112,19 @@
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
-    "margin": "Rohertrag-Bericht öffnen"
+    "margin": "Rohertrag-Bericht öffnen",
+    "timeClockMonth": "Monatsauswertung"
   },
   "navKeywords": {
+    "partsDemand": "Fehlteile Fehlmenge",
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
     "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
     "vehicleStockReportAge": "Standzeit Standtage Langsteher Bestandswert Bericht",
-    "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht"
+    "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht",
+    "timeClock": "Stempeluhr stempeln Anwesenheit Kommen Gehen Pause time clock attendance punch",
+    "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance"
   },
   "search": {
     "label": "Suche",
@@ -339,7 +352,8 @@
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
     "tyrePrepare": "Reifen vorbereiten",
-    "mechanicLeave": "Mein Urlaub"
+    "mechanicLeave": "Mein Urlaub",
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

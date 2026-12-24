@@ -283,6 +283,8 @@ test.describe('AUT-663: global search palette', () => {
         await page.keyboard.press('ControlOrMeta+k');
         await page.keyboard.type('ab');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('ab');
+        // Closing while the search still runs cancels it, which `errors` would report.
+        await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
         await expect(field).toBeFocused();
@@ -1012,4 +1014,60 @@ test.describe('AUT-2610: office palette prefixes and document-prefix hits', () =
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe('AUT-3020: time clock from Cmd+K', () => {
+  const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111';
+  const day = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false };
+  const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: day };
+  const employee = { id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'MECHANIC', isActive: true };
+
+  async function mockClockPage(page: Page) {
+    const answers: [string | RegExp, unknown][] = [
+      ['/api/saved-views', []],
+      ['/api/hr/me', { employee: { ...employee, hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_OUT', remainingLeaveMinutes: 12875, timezone: clock.timezone }],
+      ['/api/hr/me/clock', clock],
+      ['/api/hr/leave', []],
+      ['/api/hr/attendance', []],
+      [/\/api\/hr\/attendance\/day-totals/, []],
+      [/\/api\/hr\/attendance\/summary/, day],
+      [/\/api\/hr\/attendance\/[^/]+\/clock/, clock],
+      ['/api/employees', { data: [employee], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } }],
+    ];
+    for (const [path, body] of answers) {
+      await page.route(typeof path === 'string' ? AutoCorePage.apiRouteMatcher(path) : path, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+      );
+    }
+  }
+
+  test('WHEN each time clock term is typed in Cmd+K THEN Enter opens the time clock or its month evaluation at 375px', async ({ page }, testInfo) => {
+    const clockTerms = ['Zeiterfassung', 'Stempeluhr', 'stempeln', 'Anwesenheit', 'Kommen', 'Gehen', 'Pause', 'time clock', 'attendance'];
+    const monthTerms = ['Lohn', 'Monatsauswertung'];
+    await mockSearch(page, [], async () => []);
+    await mockClockPage(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/dashboard');
+    const selected = page.locator('[cmdk-item][aria-selected="true"]');
+
+    // Month and clock hits alternate, so every Enter has to change the URL.
+    for (const [index, term] of clockTerms.entries()) {
+      const monthTerm = monthTerms[index % monthTerms.length];
+      let input = await openPalette(page);
+      await input.fill(term);
+      await expect(selected).toContainText('Zeiterfassung');
+      if (index === 0) {
+        await expect(page.getByRole('option', { name: /Monatsauswertung/ })).toBeVisible();
+        await testInfo.attach('time-clock-palette-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+      }
+      await input.press('Enter');
+      await expect(page).toHaveURL(/\/hr\/clock$/);
+
+      input = await openPalette(page);
+      await input.fill(monthTerm);
+      await expect(selected).toContainText('Monatsauswertung');
+      await input.press('Enter');
+      await expect(page).toHaveURL(/\/hr\/clock\?view=month$/);
+    }
+  });
 });

@@ -32,12 +32,15 @@ vi.mock('@/hooks/usePdfDownload', () => ({
 }))
 const autoSave = vi.hoisted(() => ({
   save: undefined as undefined | ((snapshot: unknown, signal: AbortSignal) => Promise<void>),
+  trigger: vi.fn(),
+  markInvalid: vi.fn(),
 }))
 
 vi.mock('@/hooks/useDebouncedAutoSave', () => ({
   useDebouncedAutoSave: (options: { save: (snapshot: unknown, signal: AbortSignal) => Promise<void> }) => (autoSave.save = options.save, {
     saveStatus: 'idle',
-    triggerAutoSave: vi.fn(),
+    triggerAutoSave: autoSave.trigger,
+    markInvalid: autoSave.markInvalid,
     clearPendingSave: vi.fn(),
     abortInFlightSave: vi.fn(),
   }),
@@ -311,6 +314,24 @@ describe('CreditNoteDetailPage', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('AUT-3256: WHEN the reason is edited while the date text is no date THEN nothing is sent until it is valid', () => {
+    renderPage()
+    autoSave.trigger.mockClear()
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+
+    fireEvent.change(dateInput, { target: { value: '31.11.2026' } })
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Other reason' } })
+
+    expect(autoSave.trigger).not.toHaveBeenCalled()
+    expect(autoSave.markInvalid).toHaveBeenCalled()
+
+    fireEvent.change(dateInput, { target: { value: '02.03.2026' } })
+
+    expect(autoSave.trigger).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-03-02', reason: 'Other reason' }),
+    )
   })
 
   it('AUT-2944: WHEN the draft save answers FISCAL_PERIOD_LOCKED THEN the date field names the lock day', async () => {
