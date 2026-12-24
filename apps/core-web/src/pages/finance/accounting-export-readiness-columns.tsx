@@ -9,8 +9,10 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { csvDecimal } from '@/lib/csv'
 import { formatCurrency, formatDateShort } from '@/lib/format'
+import type { CreditorAccountVendor } from '@/features/actions/accounting-export-readiness-actions'
 import type { BackfillTarget } from './accounting-allocation-backfill-dialog'
-import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readiness-actions'
+import { BlockerAction } from './accounting-export-creditor-account'
+import { useWhatToDoTexts } from './accounting-export-readiness-actions'
 
 /** Readiness documents carry no currency of their own; every amount is booked in euros. */
 const GROSS_CURRENCY = 'EUR'
@@ -37,6 +39,7 @@ function BackfillButton({ onClick }: { onClick: () => void }) {
 export function useReadinessColumns(
   legalEntityId: string,
   onBackfill: (target: BackfillTarget) => void,
+  onSetCreditorAccount: (vendor: CreditorAccountVendor) => void,
 ): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
@@ -111,9 +114,22 @@ export function useReadinessColumns(
                       />
                     </div>
                   ) : null}
-                  <span data-csv-skip className="block pointer-coarse:mt-2">
-                    <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
-                  </span>
+                  <div
+                    role="presentation"
+                    data-csv-skip
+                    className="block pointer-coarse:mt-2"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+                    }}
+                  >
+                    <BlockerAction
+                      code={blocker.code}
+                      row={row.original}
+                      legalEntityId={legalEntityId}
+                      onSetCreditorAccount={onSetCreditorAccount}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -184,6 +200,6 @@ export function useReadinessColumns(
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
       },
     ],
-    [t, missing, whatToDo, legalEntityId, onBackfill],
+    [t, missing, whatToDo, legalEntityId, onBackfill, onSetCreditorAccount],
   )
 }

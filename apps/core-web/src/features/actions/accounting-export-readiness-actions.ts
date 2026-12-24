@@ -1,4 +1,5 @@
-import { CalendarDays, FilterX, ListPlus, Lock } from 'lucide-react'
+import { CalendarDays, FilterX, Hash, ListPlus, Lock } from 'lucide-react'
+import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { can } from '@/access/access'
@@ -43,6 +44,32 @@ export function createAccountingAllocationBackfillAction(
     isAllowed: (access) => can(access, 'accounting_export.create'),
     isEnabled: () => true,
     run: (_record, { openBackfill }) => openBackfill(),
+  }
+}
+
+export type CreditorAccountVendor = { id: string; name: string }
+
+/**
+ * "Enter creditor account" (AUT-2890). The row button passes its one supplier; Cmd+K passes every
+ * blocked supplier on screen and lists them as entries.
+ */
+export function createSetCreditorAccountAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<{ vendors: CreditorAccountVendor[] }, { open: (vendor: CreditorAccountVendor) => void }> {
+  return {
+    id: ids.accountingExportReadinessSetCreditorAccount,
+    kind: 'dialog',
+    label: t('accountingExportReadiness.creditorAccount.action'),
+    icon: Hash,
+    isAllowed: canUpdateVendor,
+    isEnabled: ({ vendors }) => vendors.length > 0,
+    children: ({ vendors }, { open }) =>
+      vendors.map((vendor) => ({
+        id: `${ids.accountingExportReadinessSetCreditorAccount}.${vendor.id}`,
+        label: vendor.name,
+        run: () => open(vendor),
+      })),
+    run: ({ vendors }, { open }) => open(vendors[0]),
   }
 }
 

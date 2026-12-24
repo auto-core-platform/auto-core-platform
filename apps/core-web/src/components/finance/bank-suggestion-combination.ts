@@ -63,6 +63,37 @@ function namesInvoice(referenceText: string | null | undefined, invoiceNumber: s
 }
 
 /**
+ * Named per the backend (INVOICE_NO_IN_REFERENCE also covers spellings like "RE 2026 0006")
+ * or literally in the reference text.
+ */
+function namedSuggestions(
+  suggestions: readonly BankSuggestion[],
+  referenceText: string | null | undefined,
+) {
+  const named = suggestions.filter(
+    (suggestion) =>
+      suggestion.reasons.some((reason) => reason.code === 'INVOICE_NO_IN_REFERENCE') ||
+      namesInvoice(referenceText, suggestion.invoiceNumber),
+  )
+  const sumCents = named.reduce((total, suggestion) => total + toCents(suggestion.outstandingAmount), 0)
+  return { named, sumCents }
+}
+
+/**
+ * Open amounts of at least two named invoices that do not add up to the transfer remainder;
+ * a positive difference means the invoices exceed the transfer.
+ */
+export function findNamedDifference(
+  suggestions: readonly BankSuggestion[],
+  referenceText: string | null | undefined,
+  availableAmount: string | number,
+): { sumCents: number; differenceCents: number } | null {
+  const { named, sumCents } = namedSuggestions(suggestions, referenceText)
+  const differenceCents = sumCents - toCents(availableAmount)
+  return named.length < 2 || differenceCents === 0 ? null : { sumCents, differenceCents }
+}
+
+/**
  * Best combination: the reference text names at least two of the suggested invoices and their
  * open amounts add up exactly to the transfer remainder.
  */
@@ -71,8 +102,7 @@ export function findCombinedInvoiceIds(
   referenceText: string | null | undefined,
   availableAmount: string | number,
 ): string[] {
-  const named = suggestions.filter((suggestion) => namesInvoice(referenceText, suggestion.invoiceNumber))
+  const { named, sumCents } = namedSuggestions(suggestions, referenceText)
   if (named.length < 2) return []
-  const sum = named.reduce((total, suggestion) => total + toCents(suggestion.outstandingAmount), 0)
-  return sum === toCents(availableAmount) ? named.map((suggestion) => suggestion.invoiceId) : []
+  return sumCents === toCents(availableAmount) ? named.map((suggestion) => suggestion.invoiceId) : []
 }

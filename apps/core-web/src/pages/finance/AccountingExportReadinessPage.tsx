@@ -14,6 +14,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { AccountingAllocationBackfillDialog } from './accounting-allocation-backfill-dialog'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
+import { CreditorAccountDialog, useCreditorAccountDialog } from './accounting-export-creditor-account'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
   ReadinessFilters,
@@ -114,7 +115,8 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
   const navigate = useNavigate()
   const { readiness, resetToFirstPage, filters } = state
   const backfill = useAllocationBackfillTarget(readiness.data)
-  const columns = useReadinessColumns(state.legalEntityId, backfill.open)
+  const creditorDialog = useCreditorAccountDialog(readiness.data?.data)
+  const columns = useReadinessColumns(state.legalEntityId, backfill.open, creditorDialog.open)
   const csvFileName = readinessCsvFileName(
     state.legalEntities.find((entity) => entity.id === state.legalEntityId)?.name,
     state.period,
@@ -156,6 +158,14 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
       />
       {resetAction}
       <AccountingAllocationBackfillDialog target={backfill.target} onClose={backfill.close} />
+      {creditorDialog.vendor ? (
+        <CreditorAccountDialog
+          key={creditorDialog.vendor.id}
+          vendor={creditorDialog.vendor}
+          onClose={creditorDialog.close}
+          onSaved={resetToFirstPage}
+        />
+      ) : null}
     </>
   )
 }

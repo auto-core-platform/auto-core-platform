@@ -166,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,
@@ -471,6 +477,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'CustomerController.duplicateCheck': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.findAll': op(
     'customer.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -632,6 +643,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.matchOverview': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,
     'tenant',

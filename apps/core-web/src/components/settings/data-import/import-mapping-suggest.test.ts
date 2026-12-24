@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CUSTOMER_IMPORT_FIELDS,
   LABOR_OPERATION_IMPORT_FIELDS,
+  LEGACY_OPEN_ITEM_IMPORT_FIELDS,
   PART_IMPORT_FIELDS,
   SUPPLIER_PRICE_LIST_IMPORT_FIELDS,
   TYRE_SET_IMPORT_FIELDS,
@@ -17,6 +18,18 @@ import {
 } from './import-mapping-suggest'
 
 describe('import mapping suggest', () => {
+  it('maps every column of the German and the canonical open item file (AUT-2967)', () => {
+    const german = [
+      'Posten-Nr', 'Beleg-Nr', 'Kunden-Nr', 'Gesellschaft', 'Standort-Code', 'Belegart', 'Belegnummer', 'Belegdatum',
+      'Fälligkeit', 'Währung', 'Ursprungsbetrag', 'Restbetrag', 'Stichtag', 'Raten (JSON)', 'Aufbewahrungssperre',
+    ]
+    const canonical = LEGACY_OPEN_ITEM_IMPORT_FIELDS.map((field) => field.key)
+    for (const headers of [german, canonical]) {
+      const mapping = suggestColumnMapping(headers, 'LEGACY_OPEN_ITEM', LEGACY_OPEN_ITEM_IMPORT_FIELDS)
+      expect(canonical.map((key) => mapping[key])).toEqual(headers)
+    }
+  })
+
   it('auto-suggests mixed German header aliases from a pilot-style CSV', () => {
     const headers = ['Kunden-Nr', 'Firma', 'Mail', 'Tel', 'Ust-ID', 'Zip']
     const mapping = suggestColumnMapping(headers, 'CUSTOMER', CUSTOMER_IMPORT_FIELDS)
