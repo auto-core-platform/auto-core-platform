@@ -407,16 +407,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.queryByTestId('widget-partial-empty')).not.toBeInTheDocument()
   })
 
-  it('shows 50+ for a Pickerl search the API request does not carry, although every fetched row matches it', async () => {
+  it('sends the Pickerl search to the API as the list does and shows the server total', async () => {
     const vehicles = Array.from({ length: 50 }, (_, index) => ({ id: `p${index}`, plate: `W-${index}`, make: 'VW', model: 'Golf' }))
     mocks.widgets = [widget('pickerl', '/vehicles/pickerl-due?search=W-', { sourceKey: 'pickerl-due' })]
     respondWithPage(vehicles, 75)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
-    expect(requestedUrls()[0]).not.toContain('search=')
+    await waitFor(() => expect(screen.getByText('75')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('search=W-')
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
   it('still trusts the server total for a search the API request carries', async () => {

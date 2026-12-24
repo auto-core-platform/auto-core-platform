@@ -238,6 +238,9 @@
     "sourceUnavailable": "Widget source is no longer available.",
     "unknownGroup": "Unknown",
     "sources": {
+      "credit-notes": "Credit notes",
+      "estimates": "Cost estimates",
+      "stock-transfers": "Stock transfers",
       "workshop-orders": "Workshop orders",
       "purchase-bills": "Purchase bills",
       "purchase-orders": "Purchase orders",
@@ -251,6 +254,11 @@
       "pickerl-due": "Pickerl due"
     },
     "fields": {
+      "creditNoteNumber": "Credit note no.",
+      "estimateNumber": "Estimate no.",
+      "fromSite": "From",
+      "toSite": "To",
+      "transferNumber": "Transfer no.",
       "warrantyEnds": "Ends on",
       "orderNumber": "Order No.",
       "orderNumberShort": "Order #",
