@@ -320,7 +320,17 @@ export type VehicleReservationEntry = {
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
+/** An open loaner booking of a stock vehicle: reserved, or handed over and not yet back. */
+export type VehicleLoanerBooking = {
+  id: string
+  status: 'RESERVED' | 'HANDED_OVER'
+  planned_from: string
+  planned_to: string
+  customer: { id: string; first_name: string; last_name: string; company_name?: string | null }
+}
+
 export type VehicleStockDetail = VehicleStockRow & {
+  loaner_bookings?: VehicleLoanerBooking[]
   /** Absent without `vehicle_stock.cost.read`. */
   cost_basis?: string | number
   key_number: string | null

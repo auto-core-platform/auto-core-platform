@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
+import { RevenueStatementService } from './revenue-statement.service.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import { FinanceController } from './finance.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -23,6 +24,7 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
   ],
   providers: [
     FinanceService,
+    RevenueStatementService,
     CostBearerPayerService,
     DunningSettingsService,
     DunningProposalService,

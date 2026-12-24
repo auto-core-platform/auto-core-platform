@@ -14,6 +14,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PURCHASE_PAYMENT_ERROR_CODES as CODES,
+  NOT_REVERSED_WHERE,
   openAmount,
   requireCancelReason,
   resolvePaymentInput,
@@ -177,6 +178,7 @@ export class PurchaseInvoicePaymentService {
         id: invoiceId,
         tenant_id: tenantId,
         status: PurchaseInvoiceStatus.POSTED,
+        ...NOT_REVERSED_WHERE,
       },
       data: { updatedAt: now },
     });
