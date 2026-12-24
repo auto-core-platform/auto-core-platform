@@ -25,7 +25,7 @@ export type PhotoQueueUploadContext = {
   onRefreshRevision: () => Promise<number | undefined>
   onUploaded: (media: WorkshopCheckInMedia) => void
   isPaused: () => boolean
-  onAuthError?: () => void
+  onAuthError?: (refusal: UploadRefusal) => void
   /** The check-in was completed elsewhere: the server takes none of the queued photos any more. */
   onCompleted?: () => void
   onRejected?: () => void
@@ -116,9 +116,12 @@ function readErrorCode(error: unknown): string | null {
   return String((error as { code?: string }).code ?? '')
 }
 
-function isAuthUploadError(error: unknown): boolean {
+/** Not signed in any more, or not allowed: the queue pauses until the user has solved it. */
+export type UploadRefusal = 401 | 403
+
+function readUploadRefusal(error: unknown): UploadRefusal | null {
   const status = readHttpStatus(error)
-  return status === 401 || status === 403
+  return status === 401 || status === 403 ? status : null
 }
 
 function isUploadConflict(error: unknown): boolean {
@@ -136,10 +139,7 @@ function isRetryableUploadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return true
   }
-  if (isAuthUploadError(error)) {
-    return false
-  }
-  return true
+  return readUploadRefusal(error) === null
 }
 
 function pickNextRunnable(
@@ -223,9 +223,10 @@ async function settleFinalUploadError(
       nextRetryAt: null,
       lastErrorCode,
     })
-  if (isAuthUploadError(error)) {
-    await park('failed', `HTTP_${readHttpStatus(error) ?? 401}`)
-    context.onAuthError?.()
+  const refusal = readUploadRefusal(error)
+  if (refusal) {
+    await park('failed', `HTTP_${refusal}`)
+    context.onAuthError?.(refusal)
     return 'stop'
   }
   if (readErrorCode(error) === 'CHECK_IN_COMPLETED') {

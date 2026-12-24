@@ -123,6 +123,25 @@ test.describe('AUT-3918: photos and statements before the signature', () => {
     await testInfo.attach('aut-3918-review-photo-missing-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
+  test('WHEN the sign-in expired during the upload THEN step 3 says so and offers the retry', async ({ page }, testInfo) => {
+    let signedIn = false
+    await openCheckIn(page, (r, accept) => (signedIn ? accept(r) : r.fulfill(json({ message: 'Unauthorized' }, 401))))
+    await capturePhoto(page)
+    await page.getByTestId('check-in-next').click()
+    await sign(page)
+
+    const reason = page.getByTestId('check-in-footer-reason')
+    await expect(reason).toHaveText(deWorkshop.checkIn.complete.uploadsRefused401)
+    const retry = page.getByTestId('check-in-footer-retry-uploads')
+    await expect(retry).toBeVisible()
+    await testInfo.attach('check-in-uploads-stopped-sign-in-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    signedIn = true
+    await retry.click()
+    await expect(page.getByTestId('check-in-review-photo-state')).toHaveCount(0)
+    await expect(retry).toHaveCount(0)
+  })
+
   test('WHEN the photos cannot be loaded THEN the summary says so and completing is blocked', async ({ page }, testInfo) => {
     await openCheckIn(page, () => undefined)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (r) =>

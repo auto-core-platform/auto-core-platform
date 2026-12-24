@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import deWorkshop from '../../../../../../locales/de/workshop.json'
 import { accessForRole } from '@/access/test-access'
 import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => {
     media: { data: [], refetch: vi.fn() },
     stored: { draft: null as null | Record<string, unknown> },
     queue: { photos: [] as Array<{ clientUploadId: string; status: string; nextRetryAt: null }> },
+    uploads: { refusal: null as null | 401 | 403, retry: vi.fn() },
     offline: { completedRemotely: undefined as undefined | (() => void) },
   }
 })
@@ -58,6 +60,8 @@ vi.mock('./useCheckInOffline', async () => {
     })
     return {
     queuedPhotos: mocks.queue.photos,
+    uploadRefusal: mocks.uploads.refusal,
+    retryFailedUploads: mocks.uploads.retry,
     persistDraftLocally: async () => undefined,
     markDraftSynced: async () => undefined,
     discardLocalDraft: async (options?: { withPhotos: boolean }) => { if (options?.withPhotos) mocks.queue.photos = [] },
@@ -105,6 +109,7 @@ vi.mock('./CheckInConflictDialog', () => ({
 beforeEach(() => {
   mocks.queue.photos = [{ clientUploadId: 'lost', status: 'failed', nextRetryAt: null }]
   mocks.stored.draft = null
+  mocks.uploads.refusal = null
   // Like the API: the answer is the whole record on the next revision.
   mocks.update.mockImplementation(async ({ body }) => {
     const { expected_revision, condition, damage_markers, ...fields } = body
@@ -143,6 +148,30 @@ describe('check-in completion with photos (AUT-3918)', () => {
     const lastSave = mocks.update.mock.calls.at(-1)?.[0]
     expect(lastSave.body.damage_markers).toEqual([{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: [] }])
     expect(mocks.update.mock.invocationCallOrder.at(-1)).toBeLessThan(mocks.complete.mock.invocationCallOrder[0])
+  })
+
+  it.each([
+    [401, deWorkshop.checkIn.complete.uploadsRefused401],
+    [403, deWorkshop.checkIn.complete.uploadsRefused403],
+  ] as const)('names the cause and offers the retry when the uploads stopped with %s', async (refusal, message) => {
+    mocks.uploads.refusal = refusal
+    mocks.queue.photos.push({ clientUploadId: 'next', status: 'queued', nextRetryAt: null })
+    await openCondition()
+    await openReview()
+    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(message)
+    expect(screen.getByTestId('check-in-complete')).toBeDisabled()
+    expect(toast.error).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('check-in-footer-retry-uploads'))
+    expect(mocks.uploads.retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the cause also when the only photo gave up, without blocking', async () => {
+    mocks.uploads.refusal = 401
+    await openCondition()
+    await openReview()
+    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(deWorkshop.checkIn.complete.uploadsRefused401)
+    expect(screen.getByTestId('check-in-complete')).toBeEnabled()
   })
 
   it('does not complete when the final draft save fails', async () => {

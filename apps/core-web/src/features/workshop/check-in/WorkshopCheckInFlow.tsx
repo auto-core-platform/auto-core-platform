@@ -626,7 +626,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     setStep(next)
   }
 
-  const { missingFields, nextBlocked, reason } = checkInCompletionGate({
+  const { missingFields, nextBlocked, reason, uploadRefusal } = checkInCompletionGate({
     draft,
     requiredChecksOpen,
     acknowledged,
@@ -638,6 +638,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     online,
     odometerPending,
     photoBlock: photos.block,
+    uploadRefusal: offline.uploadRefusal,
   })
 
   const handleNext = () =>
@@ -899,11 +900,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
                   onComplete={() => void completion.start(handleComplete)}
                   disabled={completion.running || tyreMeasurementPending || reason !== null}
                   pending={completion.running}
-                  describedBy={reason ? 'check-in-footer-reason' : undefined}
+                  describedBy={reason || uploadRefusal ? 'check-in-footer-reason' : undefined}
                 />
               )}
             </div>
-            <CheckInFooterReasonLine reason={reason} />
+            <CheckInFooterReasonLine
+              reason={reason}
+              uploadRefusal={uploadRefusal}
+              orderId={orderId}
+              onRetryUploads={offline.retryFailedUploads}
+            />
           </div>
         </footer>
 

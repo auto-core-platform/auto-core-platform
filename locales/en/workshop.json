@@ -3172,7 +3172,9 @@
       "paletteAction": "Complete check-in",
       "photosWaiting_one": "{{count}} photo not uploaded yet",
       "photosWaiting_other": "{{count}} photos not uploaded yet",
-      "photosUnavailable": "Photos not loaded yet"
+      "photosUnavailable": "Photos not loaded yet",
+      "uploadsRefused401": "Photo upload stopped: your sign-in has expired. Please reload the page and sign in again. Do not sign out, or the waiting photos are deleted.",
+      "uploadsRefused403": "Photo upload stopped: you do not have permission. Please ask someone with administrator rights, then try again."
     },
     "review": {
       "errors": {
