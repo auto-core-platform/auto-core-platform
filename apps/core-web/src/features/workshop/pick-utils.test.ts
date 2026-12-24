@@ -82,6 +82,7 @@ describe("pick-utils", () => {
   it("uses the shared eligible statuses for pick validation", () => {
     expect(PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has("INTAKE")).toBe(true);
     expect(PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has("IN_PROGRESS")).toBe(true);
+    expect(PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has("SCHEDULED")).toBe(true);
     expect(PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has("COMPLETED")).toBe(false);
 
     expect(

@@ -261,6 +261,9 @@
       "create": "Gutschrift anlegen"
     },
     "detail": {
+      "remainingNetLimit": "Rest netto: {{amount}}",
+      "addLine": "Position hinzufügen",
+      "removeLine": "Position entfernen: {{description}}",
       "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
@@ -321,7 +324,7 @@
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
         "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
-        "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
+        "fixQuantities": "Korrigieren Sie ungültige Positionen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",
         "voided": "Gutschrift-Entwurf ungültig gestellt",
