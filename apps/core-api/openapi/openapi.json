@@ -52714,6 +52714,10 @@
           "count": {
             "type": "number"
           },
+          "debit_count": {
+            "type": "number",
+            "description": "Items with a positive remaining amount"
+          },
           "overdue_count": {
             "type": "number"
           },
@@ -52728,6 +52732,7 @@
           "customer_id",
           "as_of",
           "count",
+          "debit_count",
           "overdue_count",
           "net_open_amount",
           "currency"
