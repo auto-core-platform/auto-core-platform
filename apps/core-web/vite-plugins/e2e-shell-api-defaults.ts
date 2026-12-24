@@ -35,8 +35,22 @@ const VEHICLE_PHOTOS_PATH = /^\/api\/vehicle-stock\/[^/]+\/photos$/
 /** The same hint for one picked customer (order dialog, planner, sales order). */
 const OVERDUE_FLAG_PATH = /^\/api\/finance\/legacy-open-items\/customers\/[^/]+\/overdue-flag$/
 
+/** Every customer page loads its advertising block (AUT-4333). */
+const ADVERTISING_BLOCK_PATH = /^\/api\/customers\/[^/]+\/advertising-block$/
+const NO_BLOCK = {
+  active: false,
+  origin: null,
+  set_at: null,
+  set_by_name: null,
+  removed_at: null,
+  removed_by_name: null,
+  removal_reason: null,
+  consent_event_id: null,
+}
+
 function defaultAnswer(path: string): { body: unknown } | null {
   if (VEHICLE_PHOTOS_PATH.test(path)) return { body: [] }
+  if (ADVERTISING_BLOCK_PATH.test(path)) return { body: { mail_stop: NO_BLOCK, privacy_objection: NO_BLOCK } }
   if (OVERDUE_FLAG_PATH.test(path)) return { body: { customer_id: '', has_overdue: false, as_of: null } }
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }

@@ -4668,6 +4668,144 @@
         ]
       }
     },
+    "/api/customers/{id}/advertising-block": {
+      "get": {
+        "operationId": "CustomerAdvertisingBlockController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertisingBlockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerAdvertisingBlock"
+        ]
+      },
+      "post": {
+        "operationId": "CustomerAdvertisingBlockController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertisingBlockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerAdvertisingBlock"
+        ]
+      }
+    },
+    "/api/customers/{id}/advertising-block/remove": {
+      "post": {
+        "operationId": "CustomerAdvertisingBlockController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveAdvertisingBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertisingBlockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerAdvertisingBlock"
+        ]
+      }
+    },
+    "/api/customers/{id}/privacy-objection/remove": {
+      "post": {
+        "operationId": "CustomerAdvertisingBlockController_liftPrivacyObjection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveAdvertisingBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertisingBlockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerAdvertisingBlock"
+        ]
+      }
+    },
     "/api/public/consent-unsubscribe/{token}": {
       "post": {
         "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
@@ -7015,6 +7153,18 @@
         "operationId": "CustomerController_findAll",
         "parameters": [
           {
+            "name": "advertising_blocked",
+            "required": false,
+            "in": "query",
+            "description": "Only customers with an advertising block or a privacy objection.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -7219,6 +7369,18 @@
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
         "operationId": "CustomerController_cappedCount",
         "parameters": [
+          {
+            "description": "Only customers with an advertising block or a privacy objection.",
+            "required": false,
+            "name": "advertising_blocked",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
           {
             "description": "Only customers whose latest privacy declaration is older than a version that requires a new signature (computed).",
             "required": false,
@@ -43360,6 +43522,92 @@
           "revision",
           "recorded"
         ]
+      },
+      "MarketingBlockStateDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "IMPORT",
+              "PERSON"
+            ]
+          },
+          "set_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "set_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "removed_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "removed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "removal_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "consent_event_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Latest proven marketing consent recorded after the block; it can serve as removal evidence."
+          }
+        },
+        "required": [
+          "active",
+          "origin",
+          "set_at",
+          "set_by_name",
+          "removed_at",
+          "removed_by_name",
+          "removal_reason",
+          "consent_event_id"
+        ]
+      },
+      "AdvertisingBlockResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "mail_stop": {
+            "$ref": "#/components/schemas/MarketingBlockStateDto"
+          },
+          "privacy_objection": {
+            "$ref": "#/components/schemas/MarketingBlockStateDto"
+          }
+        },
+        "required": [
+          "customer_id",
+          "mail_stop",
+          "privacy_objection"
+        ]
+      },
+      "RemoveAdvertisingBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the block is removed."
+          },
+          "consent_event_id": {
+            "type": "string",
+            "description": "A proven marketing consent recorded after the block was set."
+          }
+        }
       },
       "PushPlatform": {
         "type": "string",
