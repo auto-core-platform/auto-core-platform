@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type Route, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
@@ -60,7 +60,7 @@ async function openSale(page: Page, loanerBookings: ReturnType<typeof loaner>[])
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
 function collectErrors(page: Page) {
@@ -128,6 +128,5 @@ test('WHEN the car was lent out meanwhile THEN the server refusal shows in Germa
 
   const message = deErrors.codes.VEHICLE_SALE_ON_LOAN.replace('{{customerName}}', 'Max Mustermann').replace('{{returnDate}}', '01.02.2030 10:00')
   await expect(page.getByText(message)).toBeVisible()
-  await page.waitForTimeout(500) // toast slide-in
   await shot(page, testInfo, 'vehicle-sale-on-loan-server-refusal-de-1280')
 })
