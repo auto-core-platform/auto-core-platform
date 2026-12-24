@@ -16868,6 +16868,67 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
+      "get": {
+        "operationId": "WorkshopCheckInProtocolController_getPdf",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/protocol/email": {
+      "post": {
+        "operationId": "WorkshopCheckInProtocolController_sendByEmail",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInProtocolEmailResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/inspection-catalogues/preview": {
       "post": {
         "operationId": "InspectionCatalogController_preview",
@@ -64045,6 +64106,17 @@
           "acknowledgement_version",
           "acknowledgement_locale",
           "acknowledged"
+        ]
+      },
+      "WorkshopCheckInProtocolEmailResponseDto": {
+        "type": "object",
+        "properties": {
+          "sentTo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentTo"
         ]
       },
       "PreviewInspectionCatalogueDto": {

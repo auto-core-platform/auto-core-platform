@@ -751,6 +751,26 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_PROTOCOL_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_PROTOCOL_PDF_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_SIGNATURE_REQUIRED": {
       "public": true,
       "params": []

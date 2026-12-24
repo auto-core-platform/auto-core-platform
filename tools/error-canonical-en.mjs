@@ -1010,6 +1010,16 @@ export const CANONICAL_EN_MESSAGES = {
   PURCHASE_FIELD_TOO_LONG: 'The text is too long.',
   PURCHASE_ORDER_RECIPIENT_INVALID:
     'The recipient e-mail address is missing or invalid.',
+  CHECK_IN_PROTOCOL_NOT_COMPLETED:
+    'The check-in record exists once the check-in is completed.',
+  CHECK_IN_PROTOCOL_EMAIL_MISSING:
+    'The customer has no usable e-mail address.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_CONFIRMED:
+    'The customer e-mail address is not confirmed for order communication.',
+  CHECK_IN_PROTOCOL_EMAIL_NOT_DELIVERED:
+    'The check-in record could not be e-mailed. Please try again or print it.',
+  CHECK_IN_PROTOCOL_PDF_UNAVAILABLE:
+    'The check-in record PDF could not be generated. Please try again.',
   PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
     'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
   PURCHASE_ORDER_PDF_UNAVAILABLE:

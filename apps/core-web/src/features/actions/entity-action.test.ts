@@ -145,7 +145,7 @@ import {
   createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
-import {
+import { createEmailCheckInProtocolAction, createPrintCheckInProtocolAction,
   createAddCurrentListToDashboardAction,
   createAgentProposalDecisionActions,
   createCompleteCheckInAction,
@@ -422,6 +422,8 @@ describe('entity action registry helpers', () => {
       createPartsShortageReserveAction({ label: 'Reserve', entries: [] }),
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
+      createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
+      createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
       createVehiclePurchaseConfirmTaxAction(passthroughT as TFunction<'vehicleStock'>),
       createVehicleSaleMarginWaiverAction(passthroughT as TFunction<'vehicleStock'>),
