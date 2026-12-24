@@ -12,7 +12,12 @@ import { SalesOrderLinesEditor } from './SalesOrderLinesEditor'
 
 vi.mock('@/api/sales-orders')
 const noParts = () => ({ data: { data: [] }, isError: false })
-vi.mock('@/api/inventory', () => ({ useInventory: () => noParts(), useSalesOrderParts: () => noParts() }))
+vi.mock('@/api/inventory', () => ({
+  useInventory: () => noParts(),
+  useSalesOrderParts: () => noParts(),
+  useInventoryStockAtSite: () => ({ data: [] }),
+}))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 

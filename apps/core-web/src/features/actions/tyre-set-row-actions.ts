@@ -1,14 +1,20 @@
 import type { TFunction } from 'i18next'
-import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
+  canBillTyreStorageFee,
   canCreateTyreSet,
   canPrintTyreSetTag,
   canRecordTyreMeasurement,
   canWriteTyreSet,
+  canCheckInTyreSet,
+  canCheckOutTyreSet,
+  canDisposeTyreSet,
+  canReadTyreSetsByCustomer,
+  canMoveTyreSet,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
@@ -80,7 +86,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.checkIn'),
       icon: LogIn,
-      isAllowed: canWriteTyreSet,
+      isAllowed: canCheckInTyreSet,
       isEnabled: (record) => record.status !== 'DISPOSED' && record.status !== 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('check-in')
@@ -91,7 +97,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.checkOut'),
       icon: LogOut,
-      isAllowed: canWriteTyreSet,
+      isAllowed: canCheckOutTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('check-out')
@@ -102,7 +108,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.move'),
       icon: MoveRight,
-      isAllowed: canWriteTyreSet,
+      isAllowed: canMoveTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE' && Boolean(record.locationId),
       run: (_record, context) => {
         context.openAction('move')
@@ -113,13 +119,34 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.dispose'),
       icon: Trash2,
-      isAllowed: canWriteTyreSet,
+      isAllowed: canDisposeTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('dispose')
       },
     },
   ]
+}
+
+export type TyreSetBillFeeContext = { billFee: (tyreSet: TyreSet) => void }
+
+/** AUT-4159: offered for a stored set whose fee is open in the current season (a configured fee gives the season). */
+export function createTyreSetBillFeeAction(
+  t: TFunction<'inventory'>,
+  currentPeriod: string | null | undefined,
+): EntityActionDefinition<TyreSet, TyreSetBillFeeContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetBillStorageFee,
+    kind: 'dialog',
+    label: t('tyreStorage.fee.bill'),
+    icon: Receipt,
+    isAllowed: canBillTyreStorageFee,
+    isEnabled: (record) =>
+      Boolean(currentPeriod) && record.status === 'IN_STORAGE' && record.storageFeePeriod !== currentPeriod,
+    run: (record, context) => {
+      context.billFee(record)
+    },
+  }
 }
 
 export type TyreStorageListActionContext = {
@@ -142,7 +169,7 @@ export function createTyreStorageListActions(
       kind: 'run',
       label: t('actions.exportDueCsv'),
       icon: Download,
-      isAllowed: () => true,
+      isAllowed: canReadTyreSetsByCustomer,
       isEnabled: () => true,
       run: (_record, context) => context.exportDueCsv(),
     },
@@ -161,7 +188,7 @@ export function createTyreStorageListActions(
       id: ENTITY_ACTION_IDS.tyreSetShowAll,
       kind: 'run',
       label: t('actions.allSets'),
-      isAllowed: () => true,
+      isAllowed: canReadTyreSetsByCustomer,
       isEnabled: () => true,
       run: (_record, context) => {
         context.setViewMode('all')
@@ -171,7 +198,7 @@ export function createTyreStorageListActions(
       id: ENTITY_ACTION_IDS.tyreSetShowDue,
       kind: 'run',
       label: t('tyreStorage.list.dueCount', { count: dueCount }),
-      isAllowed: () => true,
+      isAllowed: canReadTyreSetsByCustomer,
       isEnabled: () => true,
       run: (_record, context) => {
         context.setViewMode('due')
@@ -205,9 +232,9 @@ export type TyreSwapActionContext = {
   page?: { openSwap?: () => void }
 }
 
-/** Handing out a set and storing the removed one needs create, check-in and check-out. */
+/** Handing out a set and storing the removed one is desk work: create and update. */
 export function canSwapTyreSets(access: Access | null | undefined): boolean {
-  return canCreateTyreSet(access) && can(access, 'tyre.set.check_out')
+  return canCreateTyreSet(access) && can(access, 'tyre.set.update')
 }
 
 /** Räderwechsel on an open work order: hand out the stored set and store the removed one. */
@@ -243,7 +270,7 @@ function createTyreOutboundAction(
     id,
     kind: 'run',
     label,
-    isAllowed: (access) => can(access, 'tyre.set.check_out'),
+    isAllowed: (access) => can(access, 'tyre.set.update'),
     isEnabled: (record) => record.bookable,
     run: (record, context) => {
       if (context.page?.run) context.page.run()

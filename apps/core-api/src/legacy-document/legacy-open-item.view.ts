@@ -3,6 +3,7 @@ import {
   formatMoneyFromCents,
   parseMoneyToCents,
 } from '../import/migration-money.util.js';
+import { daysOverdue } from '../finance/receivables/receivables-bucket.js';
 
 export type LegacyOpenItemRow = {
   id: string;
@@ -41,23 +42,13 @@ export type LegacyOpenItemView = {
   original_amount: string;
   remaining_amount: string;
   overdue: boolean;
+  /** Days since the earliest open instalment, else the due date; 0 when not overdue. */
+  days_overdue: number;
   /** Next instalment still to come; the earliest one when all are past. Falls back to due_date. */
   next_due_date: string | null;
   instalments: LegacyOpenItemInstalmentView[];
   overdue_instalment_count: number;
   overdue_amount: string;
-};
-
-export type LegacyOpenItemCustomerTotal = {
-  customer_id: string | null;
-  customer_name: string;
-  count: number;
-  remaining_amount: string;
-};
-
-export type LegacyOpenItemCustomerOption = {
-  customer_id: string;
-  customer_name: string;
 };
 
 const day = (value: Date | null): string | null =>
@@ -66,7 +57,9 @@ const day = (value: Date | null): string | null =>
 const money = (value: Prisma.Decimal | null): string =>
   value ? value.toFixed(2) : '0.00';
 
-export function openItemCustomerName(row: LegacyOpenItemRow): string {
+export function openItemCustomerName(
+  row: Pick<LegacyOpenItemRow, 'customer'>,
+): string {
   const customer = row.customer;
   if (!customer) {
     return '';
@@ -164,11 +157,9 @@ export function toLegacyOpenItemView(
       )
     : instalments;
   const state = instalmentOverdueState(deciding, today);
-  const overdue = isOpenItemOverdue(
-    state.overdue[0]?.due_date ?? (deciding.length ? null : due),
-    remaining,
-    today,
-  );
+  const decidingDay =
+    state.overdue[0]?.due_date ?? (deciding.length ? null : due);
+  const overdue = isOpenItemOverdue(decidingDay, remaining, today);
   return {
     id: row.id,
     customer_id: row.customer_id,
@@ -181,6 +172,7 @@ export function toLegacyOpenItemView(
     original_amount: money(row.gross_total),
     remaining_amount: remaining,
     overdue,
+    days_overdue: overdue && decidingDay ? daysOverdue(decidingDay, today) : 0,
     next_due_date: deciding.length ? state.next : due,
     instalments: instalments.map((entry) => ({
       ...entry,

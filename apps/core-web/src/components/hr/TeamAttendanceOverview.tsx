@@ -14,12 +14,13 @@ import { cn } from '@/lib/utils'
 import { leaveTypeLabelKey } from './leave-type'
 import {
   buildTeamAttendanceRows,
-  formatMinutes,
   matchesFilter,
   type TeamAbsence,
   type TeamAttendanceFilter,
   type TeamAttendanceRow,
 } from './team-attendance'
+import { formatMinutes } from './format-minutes'
+import { shiftReviewLabel } from './shift-review'
 
 const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']
 
@@ -100,8 +101,8 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
               <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
             )}
             <AbsenceBadges absences={row.absences} t={t} />
-            {row.autoClosed ? (
-              <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
+            {row.review ? (
+              <span className='text-sm font-medium text-foreground'>{shiftReviewLabel(t, row.review)}</span>
             ) : null}
           </span>
         </span>

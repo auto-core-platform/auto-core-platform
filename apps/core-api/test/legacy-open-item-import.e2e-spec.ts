@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { CustomerType, Prisma } from '@prisma/client';
 import { join } from 'node:path';
 import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
@@ -11,6 +13,11 @@ import {
   parseMigrationManifestJson,
   validateMigrationBundle,
 } from '../src/import/migration-manifest.validator.js';
+import {
+  addDays,
+  daysOverdue,
+  viennaToday,
+} from '../src/finance/receivables/receivables-bucket.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createImportTestClient,
@@ -179,7 +186,9 @@ describe('Legacy open item import (e2e)', () => {
 
   async function importSnapshot(rows: Record<string, string>[]) {
     const job = await open.dryRun(csv(rows));
-    return open.applyJob(job.id);
+    return open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
   }
 
   /** Dry-runs a good row plus a blocked one, checks the block reason, then checks that apply is refused and the job stays unlocked. */
@@ -216,6 +225,60 @@ describe('Legacy open item import (e2e)', () => {
     ]);
   }
 
+  it('imports the filled wizard template with German values, without invoice or payment (AUT-2967)', async () => {
+    const before = await countFinancialRows();
+    const template = await request(suite.app.getHttpServer())
+      .get('/api/imports/templates/LEGACY_OPEN_ITEM')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    const fields = template.body.fields as { key: string; label_de: string }[];
+    const header = fields.map((field) => field.label_de).join(';');
+    const german = createImportTestClient(suite, {
+      entityType: 'LEGACY_OPEN_ITEM',
+      sourceSystem: SOURCE,
+      headers: fields.map((field) => field.label_de),
+      auditEntityTypes: ['LegacyDocument'],
+      mapping: Object.fromEntries(
+        fields.map((field) => [field.key, field.label_de]),
+      ),
+    });
+    const toGerman = (iso: string) => iso.split('-').reverse().join('.');
+    const stamp = toGerman(day(-1));
+    const docDate = toGerman(day(-60));
+    const line = (no: string, type: string, amount: string) =>
+      `${no};;C001;${LEGAL_ENTITY};;${type};${no};${docDate};;EUR;${amount};${amount};${stamp};;`;
+
+    const blocked = await german.dryRun(
+      Buffer.from([header, line('OP-9', 'Rechnung', '1.234')].join('\n')),
+    );
+    expect(blocked.totals).toMatchObject({ create: 0, error: 1 });
+
+    const job = await german.dryRun(
+      Buffer.from(
+        [
+          header,
+          line('OP-1', 'Rechnung', '1.234,56'),
+          line('OP-2', 'Gutschrift', '-12,00'),
+        ].join('\n'),
+      ),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await german.applyJob(job.id);
+
+    const list = await get('').expect(200);
+    expect(list.body.totals.remaining_amount).toBe('1222.56');
+    expect(list.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          doc_type: 'INVOICE',
+          doc_date: day(-60),
+          remaining_amount: '1234.56',
+        }),
+      ]),
+    );
+    expect(await countFinancialRows()).toEqual(before);
+  });
+
   it('imports a snapshot read-only: totals match the control sum and no invoice or payment is created', async () => {
     const before = await countFinancialRows();
     const job = await open.dryRun(csv(SNAPSHOT()));
@@ -238,16 +301,56 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.as_of).toBe(day(-1));
     expect(list.totals.remaining_amount).toBe('88.00');
     expect(list.total).toBe(3);
+    const byCustomer = (await get('/customers').expect(200)).body;
+    expect(byCustomer.total).toBe(2);
+    expect(byCustomer.totals.remaining_amount).toBe(
+      list.totals.remaining_amount,
+    );
     expect(
-      Object.fromEntries(
-        list.totals.by_customer.map(
-          (entry: { customer_name: string; remaining_amount: string }) => [
-            entry.customer_name,
-            entry.remaining_amount,
-          ],
-        ),
+      byCustomer.items.map(
+        (entry: { customer_name: string; remaining_amount: string }) => [
+          entry.customer_name,
+          entry.remaining_amount,
+        ],
       ),
-    ).toEqual({ 'Alpha GmbH': '58.00', 'Beta GmbH': '30.00' });
+    ).toEqual([
+      ['Alpha GmbH', '58.00'],
+      ['Beta GmbH', '30.00'],
+    ]);
+  });
+
+  it('applies the column limits +-99999999.99 that the dry run reports as new', async () => {
+    const limit = (external_id: string, amount: string) =>
+      item({
+        external_id,
+        doc_type: amount.startsWith('-') ? 'CREDIT_MEMO' : 'INVOICE',
+        original_amount: amount,
+        remaining_amount: amount,
+      });
+    const job = await open.dryRun(
+      csv([limit('OI-MAX', '99999999.99'), limit('OI-MIN', '-99999999.99')]),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await open.applyJob(job.id);
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+      orderBy: { external_id: 'asc' },
+    });
+    expect(docs.map((doc) => doc.remaining_amount?.toFixed(2))).toEqual([
+      '99999999.99',
+      '-99999999.99',
+    ]);
+  });
+
+  it('reports an amount above the column limit as an error row and refuses apply', async () => {
+    await applyWithBlockedSecondRow(
+      {},
+      {
+        external_id: 'OI-BIG',
+        original_amount: '999999999999.00',
+      },
+      'IMPORT_AMOUNT_OUT_OF_RANGE',
+    );
   });
 
   it('sums open and overdue amounts over all pages, without future instalments, like the database (AUT-2973)', async () => {
@@ -290,13 +393,31 @@ describe('Legacy open item import (e2e)', () => {
         overdue_amount: '750.00',
       });
     }
-    expect((await get('').expect(200)).body.totals).toMatchObject({
+    const { totals, aging } = (await get('').expect(200)).body;
+    expect(totals).toMatchObject({
+      remaining_amount: '1080.00',
+      overdue_amount: '750.00',
+    });
+    // The age groups split the same figure (AUT-2983).
+    expect(
+      aging.buckets.reduce(
+        (sum: number, group: { overdue_amount: string }) =>
+          sum + Number(group.overdue_amount),
+        0,
+      ),
+    ).toBe(750);
+    expect(
+      (await get(`?customerId=${customerIds.C002}`).expect(200)).body.totals,
+    ).toMatchObject({ remaining_amount: '30.00', overdue_amount: '0.00' });
+
+    const view = (await get('/customers').expect(200)).body;
+    expect(view.totals).toEqual({
       remaining_amount: '1080.00',
       overdue_amount: '750.00',
     });
     expect(
-      (await get(`?customerId=${customerIds.C002}`).expect(200)).body.totals,
-    ).toMatchObject({ remaining_amount: '30.00', overdue_amount: '0.00' });
+      view.items.map((c: { overdue_amount: string }) => c.overdue_amount),
+    ).toEqual(['750.00', '0.00']);
 
     const docs = await suite.prisma.legacyDocument.findMany({
       where: {
@@ -408,6 +529,71 @@ describe('Legacy open item import (e2e)', () => {
     expect(summary.net_open_amount).toBe('58.00');
   });
 
+  it('finds a customer despite umlaut spelling or typo and items by amount, in list and CSV; doc numbers stay exact', async () => {
+    const extra = await customers.dryRun([
+      { external_id: 'C003', type: 'COMPANY', company_name: 'Taxi Pölzl KG' },
+      // Sounds like the letters of an "AR…" document number.
+      { external_id: 'C004', type: 'COMPANY', company_name: 'Auer GmbH' },
+    ]);
+    await customers.applyJob(extra.id);
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI005',
+        customer_external_id: 'C003',
+        doc_no: 'TP-100',
+        original_amount: '100.00',
+        remaining_amount: '100.00',
+      }),
+      item({
+        external_id: 'OI006',
+        customer_external_id: 'C003',
+        doc_no: 'TP-200',
+        original_amount: '100.00',
+        remaining_amount: '40.00',
+      }),
+      item({
+        external_id: 'OI007',
+        customer_external_id: 'C004',
+        doc_no: 'AU-100',
+      }),
+    ]);
+    const found = async (search: string) =>
+      (
+        await get(`?search=${encodeURIComponent(search)}`).expect(200)
+      ).body.items
+        .map((entry: { doc_no: string }) => entry.doc_no)
+        .sort();
+
+    for (const search of ['Pölzl', 'Poelzl', 'Pölzll', '100', '100,00']) {
+      expect([search, await found(search)]).toEqual([
+        search,
+        ['TP-100', 'TP-200'],
+      ]);
+      const exported = await get(
+        `/export?search=${encodeURIComponent(search)}`,
+      ).expect(200);
+      expect(exported.text.trim().split('\n')).toHaveLength(3);
+    }
+    expect(await found('40')).toEqual(['TP-200']);
+    const typo = await get(`?search=${encodeURIComponent('Pölzll')}`);
+    expect(typo.body.totals.overdue_amount).toBe('140.00');
+    const foreign = await get('?search=Poelzl', suite.otherToken).expect(200);
+    expect(foreign.body.items).toEqual([]);
+    for (const search of [
+      'TP-101',
+      'OLD-003',
+      'AR2024-00123',
+      'AR202400123',
+      'AR/2024/00123',
+      '%',
+      '_',
+      'Xylophon',
+    ]) {
+      expect([search, await found(search)]).toEqual([search, []]);
+    }
+  });
+
   it('never treats a past-due credit as overdue in list, totals, CSV and summary', async () => {
     await importSnapshot([
       item(),
@@ -443,7 +629,7 @@ describe('Legacy open item import (e2e)', () => {
       .split('\r\n')
       .find((line: string) => line.includes('OLD-C02'));
     expect(creditLine).toContain('Gutschrift;');
-    expect(creditLine).toMatch(/;Nein;[^;]*;0;0,00$/);
+    expect(creditLine).toMatch(/;Nein;0;[^;]*;0;0,00$/);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -506,6 +692,18 @@ describe('Legacy open item import (e2e)', () => {
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
     });
+    const customerView = (await get('/customers').expect(200)).body;
+    expect(
+      customerView.items.map(
+        (c: { customer_name: string; overdue_amount: string }) => [
+          c.customer_name,
+          c.overdue_amount,
+        ],
+      ),
+    ).toEqual([
+      ['Alpha GmbH', '300.00'],
+      ['Beta GmbH', '0.00'],
+    ]);
     expect(overdue.items[0].instalments).toEqual([
       { due_date: day(-20), remaining_amount: '300.00', overdue: true },
       { due_date: day(10), remaining_amount: '300.00', overdue: false },
@@ -523,7 +721,8 @@ describe('Legacy open item import (e2e)', () => {
     const line = exported.text
       .split('\r\n')
       .find((entry: string) => entry.includes('RE-A-2001'));
-    expect(line?.endsWith(`;Yes;${day(10)};1;300.00`)).toBe(true);
+    const age = daysOverdue(day(-20), viennaToday());
+    expect(line?.endsWith(`;Yes;${age};${day(10)};1;300.00`)).toBe(true);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -617,7 +816,10 @@ describe('Legacy open item import (e2e)', () => {
         }),
       ]),
     );
-    await Promise.all([open.applyJob(big.id), open.applyJob(small.id)]);
+    // Whichever publishes first, the other one may then be a large drop against it.
+    const apply = (id: string) =>
+      open.applyJob(id, undefined, { accept_snapshot_replacement: true });
+    await Promise.all([apply(big.id), apply(small.id)]);
 
     const runs = await suite.prisma.migrationRun.findMany({
       where: { tenant_id: suite.tenant.tenantId },
@@ -765,6 +967,53 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.items).toHaveLength(3);
   });
 
+  it('compares a one-row file with the current snapshot and replaces it only after confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(
+      csv([item({ remaining_amount: '100.00', balance_as_of: day(0) })]),
+    );
+    expect(job.totals.open_items_comparison).toEqual({
+      current_count: 3,
+      current_sum: '88.00',
+      current_as_of: day(-1),
+      current_sources: [SOURCE],
+      incoming_count: 1,
+      incoming_sum: '100.00',
+      removed: 2,
+      added: 0,
+      changed: 1,
+      large_drop: true,
+      source_changed: false,
+    });
+
+    const refused = await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(400);
+    expect(refused.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    expect((await get('').expect(200)).body.items).toHaveLength(3);
+
+    await open.applyJob(job.id, undefined, {
+      accept_snapshot_replacement: true,
+    });
+    expect((await get('').expect(200)).body.items).toHaveLength(1);
+  });
+
+  it('applies an unchanged full file without any confirmation', async () => {
+    await importSnapshot(SNAPSHOT());
+    const job = await open.dryRun(csv(SNAPSHOT()));
+    expect(job.totals.open_items_comparison).toMatchObject({
+      removed: 0,
+      added: 0,
+      changed: 0,
+      large_drop: false,
+      source_changed: false,
+    });
+    await open.applyJob(job.id);
+  });
+
   it('warns on a document listed twice and still imports both rows', async () => {
     const job = await open.dryRun(
       csv([
@@ -823,7 +1072,16 @@ describe('Legacy open item import (e2e)', () => {
     );
     expect((await get('').expect(200)).body.items).toHaveLength(3);
 
-    await apply({ accept_older_snapshot: true }).expect(202);
+    const unconfirmed = await apply({ accept_older_snapshot: true }).expect(
+      400,
+    );
+    expect(unconfirmed.body.code).toBe(
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
+    );
+    await apply({
+      accept_older_snapshot: true,
+      accept_snapshot_replacement: true,
+    }).expect(202);
     const list = (await get('').expect(200)).body;
     expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
       ['OLD-FILE'],
@@ -1061,7 +1319,7 @@ describe('Legacy open item import (e2e)', () => {
     expect(list.totals.remaining_amount).toBe('180.00');
   });
 
-  it('pages the list while totals and customer options cover the whole filtered snapshot', async () => {
+  it('pages the list while totals cover the whole filtered snapshot and customers load on demand', async () => {
     await importSnapshot(SNAPSHOT());
     const first = (await get('?page=1&pageSize=2').expect(200)).body;
     expect(first).toMatchObject({ page: 1, page_size: 2, total: 3 });
@@ -1074,10 +1332,43 @@ describe('Legacy open item import (e2e)', () => {
       await get(`?customerId=${customerIds.C002}&pageSize=1`).expect(200)
     ).body;
     expect(filtered.total).toBe(1);
-    expect(
-      filtered.customers.map((c: { customer_name: string }) => c.customer_name),
-    ).toEqual(['Alpha GmbH', 'Beta GmbH']);
+    expect(filtered.customers).toBeUndefined();
+    expect(filtered.totals.by_customer).toBeUndefined();
     await get('?pageSize=500').expect(400);
+
+    const totals = (await get('/customers?pageSize=1&page=2').expect(200)).body;
+    expect(totals).toMatchObject({
+      page: 2,
+      total: 2,
+      totals: { remaining_amount: '88.00' },
+    });
+    expect(
+      totals.items.map((c: { customer_name: string }) => c.customer_name),
+    ).toEqual(['Beta GmbH']);
+
+    const names = async (query: string) =>
+      (await get(`/customer-options${query}`).expect(200)).body.options.map(
+        (c: { customer_name: string }) => c.customer_name,
+      );
+    expect(await names('')).toEqual(['Alpha GmbH', 'Beta GmbH']);
+    expect(await names('?search=bet')).toEqual(['Beta GmbH']);
+    expect(await names(`?customerId=${customerIds.C001}`)).toEqual([
+      'Alpha GmbH',
+    ]);
+    expect(await names('?search=zzz')).toEqual([]);
+    await get('/customer-options?customerId=nope').expect(400);
+  });
+
+  it('returns an empty customer view and no options without a snapshot', async () => {
+    expect((await get('/customers').expect(200)).body).toMatchObject({
+      items: [],
+      total: 0,
+      totals: { remaining_amount: '0.00' },
+    });
+    expect((await get('/customer-options').expect(200)).body).toEqual({
+      options: [],
+      has_more: false,
+    });
   });
 
   it('reconciles the fixture manifest control total and the list equals it', async () => {
@@ -1128,12 +1419,68 @@ describe('Legacy open item import (e2e)', () => {
     const list = (await get('').expect(200)).body;
     expect(list.as_of).toBe(manifest.control_totals.open_items_as_of);
     expect(list.totals.remaining_amount).toBe(declared);
-    const perCustomer = list.totals.by_customer.reduce(
-      (sum: number, entry: { remaining_amount: string }) =>
-        sum + Math.round(Number(entry.remaining_amount) * 100),
-      0,
-    );
-    expect(perCustomer / 100).toBe(Number(declared));
+    const byCustomer = (await get('/customers').expect(200)).body;
+    expect(byCustomer.totals.remaining_amount).toBe(declared);
+    expect(
+      byCustomer.items.reduce(
+        (sum: number, entry: { remaining_amount: string }) =>
+          sum + Math.round(Number(entry.remaining_amount) * 100),
+        0,
+      ) / 100,
+    ).toBe(Number(declared));
+  });
+
+  it('keeps the list under 50 KB with 2,000 customers and pages their totals on demand', async () => {
+    await importSnapshot(SNAPSHOT());
+    const tenant_id = suite.tenant.tenantId;
+    const template = await suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { tenant_id, doc_no: 'OLD-002' },
+    });
+    const many = Array.from({ length: 2000 }, (_, i) => ({
+      id: randomUUID(),
+      n: String(i).padStart(4, '0'),
+    }));
+    await suite.prisma.customer.createMany({
+      data: many.map(({ id, n }) => ({
+        id,
+        tenant_id,
+        type: CustomerType.COMPANY,
+        company_name: `Bulk ${n} GmbH`,
+        first_name: '',
+        last_name: '',
+      })),
+    });
+    await suite.prisma.legacyDocument.createMany({
+      data: many.map(({ id, n }) => ({
+        ...template,
+        id: randomUUID(),
+        external_id: `BULK-${n}`,
+        doc_no: `BULK-${n}`,
+        customer_id: id,
+        payload_json: template.payload_json as Prisma.InputJsonValue,
+      })),
+    });
+
+    const response = await get('?pageSize=50').expect(200);
+    expect(response.text.length).toBeLessThan(50_000);
+    expect(response.body.total).toBe(2003);
+    expect(response.body.totals.remaining_amount).toBe('60088.00');
+
+    const customerView = (await get('/customers?pageSize=50').expect(200)).body;
+    expect(customerView.total).toBe(2002);
+    expect(customerView.items).toHaveLength(50);
+    expect(customerView.items[0].customer_name).toBe('Alpha GmbH');
+    expect(customerView.totals.remaining_amount).toBe('60088.00');
+
+    const options = (await get('/customer-options').expect(200)).body;
+    expect(options.options).toHaveLength(20);
+    expect(options.has_more).toBe(true);
+    const found = (
+      await get('/customer-options?search=bulk%201999').expect(200)
+    ).body;
+    expect(
+      found.options.map((c: { customer_name: string }) => c.customer_name),
+    ).toEqual(['Bulk 1999 GmbH']);
   });
 
   it('searches by document number prefix and customer name, and totals and CSV follow the search', async () => {
@@ -1148,7 +1495,10 @@ describe('Legacy open item import (e2e)', () => {
     const byName = (await get('?search=alph').expect(200)).body;
     expect(docNos(byName)).toEqual(['OLD-001', 'OLD-C01']);
     expect(byName.totals.remaining_amount).toBe('58.00');
-    expect(byName.customers).toHaveLength(2);
+    const byNameCustomers = (await get('/customers?search=alph').expect(200))
+      .body;
+    expect(byNameCustomers.totals.remaining_amount).toBe('58.00');
+    expect(byNameCustomers.total).toBe(1);
 
     const none = (await get('?search=zzz').expect(200)).body;
     expect(none.items).toEqual([]);
@@ -1191,11 +1541,172 @@ describe('Legacy open item import (e2e)', () => {
     const sales = await tokenForRole('SALES');
     await get('', sales).expect(403);
     await get('/export', sales).expect(403);
+    await get('/customers', sales).expect(403);
+    await get('/customer-options', sales).expect(403);
     await get(`/customers/${customerIds.C001}/summary`, sales).expect(403);
 
     const other = (await get('', suite.otherToken).expect(200)).body;
     expect(other.items).toEqual([]);
     expect(other.totals.remaining_amount).toBe('0.00');
+  });
+
+  describe('sorting, days overdue and age groups (AUT-2983)', () => {
+    /** Days past due per group boundary; negative is not yet due. */
+    const AGES = [-5, 0, 1, 30, 31, 60, 61, 90, 91, 300];
+    const COUNT = 120;
+
+    /** Days relative to the Vienna day, the reference day of the list. */
+    const due = (daysPast: number) => addDays(viennaToday(), -daysPast);
+    const rows = () =>
+      Array.from({ length: COUNT }, (_, index) =>
+        item({
+          external_id: `S${index}`,
+          doc_no: `SORT-${String(index).padStart(3, '0')}`,
+          customer_external_id: index % 2 ? 'C002' : 'C001',
+          due_date: due(AGES[index % AGES.length]),
+          original_amount: '1000.00',
+          // 37 is coprime to 120, so every amount 1..120 appears once, unordered.
+          remaining_amount: `${((index * 37) % COUNT) + 1}.00`,
+        }),
+      );
+
+    type Row = {
+      doc_no: string;
+      customer_name: string;
+      due_date: string;
+      remaining_amount: string;
+      days_overdue: number;
+    };
+
+    async function allPages(query: string): Promise<Row[]> {
+      const pages = await Promise.all(
+        [1, 2, 3].map((page) =>
+          get(`?pageSize=50&page=${page}&${query}`).expect(200),
+        ),
+      );
+      return pages.flatMap((response) => response.body.items as Row[]);
+    }
+
+    const stored = () =>
+      suite.prisma.legacyDocument.findMany({
+        where: {
+          tenant_id: suite.tenant.tenantId,
+          doc_type: 'OPEN_ITEM',
+          superseded_by_run_id: null,
+        },
+        select: { doc_no: true, due_date: true, remaining_amount: true },
+      });
+
+    beforeEach(async () => {
+      await importSnapshot(rows());
+    });
+
+    it('WHEN sorted by remaining THEN the order holds over all pages and the totals equal the database', async () => {
+      const amounts = (await stored()).map((row) =>
+        Number(row.remaining_amount),
+      );
+      const desc = await allPages('sort=remaining&direction=desc');
+      expect(desc.map((row) => Number(row.remaining_amount))).toEqual(
+        [...amounts].sort((a, b) => b - a),
+      );
+      const asc = await allPages('sort=remaining&direction=asc');
+      expect(asc.map((row) => Number(row.remaining_amount))).toEqual(
+        [...amounts].sort((a, b) => a - b),
+      );
+      const body = (await get('?sort=remaining').expect(200)).body;
+      expect(Number(body.totals.remaining_amount)).toBe(
+        amounts.reduce((sum, value) => sum + value, 0),
+      );
+    });
+
+    it('WHEN sorted by due date or customer THEN the order holds over all pages and in the CSV', async () => {
+      const oldest = await allPages('sort=dueDate&direction=asc');
+      expect(oldest).toHaveLength(COUNT);
+      const days = oldest.map((row) => row.due_date);
+      expect(days).toEqual([...days].sort());
+      expect(oldest[0].days_overdue).toBe(300);
+      expect(oldest[COUNT - 1].days_overdue).toBe(0);
+      const newest = await allPages('sort=dueDate&direction=desc');
+      expect(newest.map((row) => row.due_date)).toEqual([...days].reverse());
+
+      const byCustomer = await allPages('sort=customer&direction=desc');
+      const names = byCustomer.map((row) => row.customer_name);
+      expect(names).toEqual([
+        ...Array<string>(60).fill('Beta GmbH'),
+        ...Array<string>(60).fill('Alpha GmbH'),
+      ]);
+
+      for (const query of [
+        'sort=remaining&direction=desc',
+        'sort=dueDate&direction=asc',
+      ]) {
+        const csvText = (await get(`/export?${query}`).expect(200)).text;
+        const exported = csvText.trim().split('\r\n').slice(1);
+        expect(exported.map((line) => line.split(';')[2])).toEqual(
+          (await allPages(query)).map((row) => row.doc_no),
+        );
+      }
+    });
+
+    it('WHEN age groups are read THEN they add up to the overdue sum and each filters its own day range', async () => {
+      const today = viennaToday();
+      const overdue = (await stored()).filter(
+        (row) => row.due_date!.toISOString().slice(0, 10) < today,
+      );
+      const expected = overdue.reduce(
+        (sum, row) => sum + Number(row.remaining_amount),
+        0,
+      );
+      const { aging } = (await get('').expect(200)).body;
+      expect(
+        Number((await get('').expect(200)).body.totals.overdue_amount),
+      ).toBe(expected);
+      expect(
+        aging.buckets.reduce(
+          (sum: number, group: { overdue_amount: string }) =>
+            sum + Number(group.overdue_amount),
+          0,
+        ),
+      ).toBe(expected);
+
+      const ranges = {
+        DAYS_1_30: [1, 30],
+        DAYS_31_60: [31, 60],
+        DAYS_61_90: [61, 90],
+        DAYS_91_PLUS: [91, 300],
+      } as const;
+      for (const [bucket, [min, max]] of Object.entries(ranges)) {
+        const body = (await get(`?bucket=${bucket}&pageSize=200`).expect(200))
+          .body;
+        const found = (body.items as Row[]).map((row) => row.days_overdue);
+        expect([Math.min(...found), Math.max(...found)]).toEqual([min, max]);
+        const group = aging.buckets.find(
+          (entry: { bucket: string }) => entry.bucket === bucket,
+        );
+        expect(body.total).toBe(group.count);
+        expect(body.totals.overdue_amount).toBe(group.overdue_amount);
+        // Choosing a group does not change the group figures.
+        expect(body.aging).toEqual(aging);
+      }
+      const csvText = (await get('/export?bucket=DAYS_91_PLUS').expect(200))
+        .text;
+      expect(csvText.trim().split('\r\n')).toHaveLength(
+        aging.buckets[3].count + 1,
+      );
+    });
+
+    it('WHEN another tenant sorts or filters THEN it sees nothing; an unknown sort or group is a 400', async () => {
+      const foreign = (
+        await get('?sort=dueDate&bucket=DAYS_91_PLUS', suite.otherToken).expect(
+          200,
+        )
+      ).body;
+      expect(foreign.total).toBe(0);
+      expect(foreign.totals.overdue_amount).toBe('0.00');
+      await get('?sort=doc_no').expect(400);
+      await get('?bucket=NOT_DUE').expect(400);
+      await get('?direction=up').expect(400);
+    });
   });
 
   describe('overdue flag (amount-free)', () => {

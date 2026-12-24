@@ -19,7 +19,12 @@ const day = (month: number, date: number) =>
 const iso = (value: Date) => value.toISOString().slice(0, 10);
 const PERIOD = { dateFrom: iso(day(3, 1)), dateTo: iso(day(3, 31)) };
 
-type Row = { id: string; kind: string; blockers: { code: string }[] };
+type Row = {
+  id: string;
+  kind: string;
+  vendorId: string | null;
+  blockers: { code: string }[];
+};
 
 /**
  * AUT-2882: incoming bills of a tenant with two legal entities. A bill with a stored
@@ -221,5 +226,42 @@ describe('Accounting export readiness: purchase invoices with two legal entities
       'MISSING_LEGAL_ENTITY',
     );
     expect(atB.map((row) => row.id)).not.toContain(billUnassigned);
+  });
+
+  it('rechecks every bill of the vendor once the creditor account is saved (AUT-2890)', async () => {
+    const vendor = await tenantPrisma.vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Teilehandel KG',
+        email: `teile-${Date.now()}@example.com`,
+        account_number: 'VEND-BOS',
+      },
+    });
+    const bills = [
+      await createBill(vendor.id, 'TEILE-1', entityA),
+      await createBill(vendor.id, 'TEILE-2', entityA),
+    ];
+    const rowsOfVendor = async () =>
+      (await readiness(entityA)).filter((row) => bills.includes(row.id));
+    const before = await rowsOfVendor();
+    expect(before).toHaveLength(2);
+    for (const row of before) {
+      expect(row.vendorId).toBe(vendor.id);
+      expect(row.blockers.map((blocker) => blocker.code)).toContain(
+        'MISSING_CREDITOR_ACCOUNT',
+      );
+    }
+
+    await request(app.getHttpServer())
+      .put(`/api/vendors/${vendor.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ accountNumber: '70002' })
+      .expect(200);
+
+    for (const row of await rowsOfVendor()) {
+      expect(row.blockers.map((blocker) => blocker.code)).not.toContain(
+        'MISSING_CREDITOR_ACCOUNT',
+      );
+    }
   });
 });

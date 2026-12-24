@@ -28,6 +28,43 @@ export class PunchClockDto {
   note?: string;
 }
 
+export const ATTENDANCE_CHANGE_KINDS = [
+  'CHANGED',
+  'CANCELLED',
+  'ADDED',
+] as const;
+
+export class AttendanceChangeResponseDto {
+  @ApiProperty({
+    enum: ATTENDANCE_CHANGE_KINDS,
+    enumName: 'AttendanceChangeKind',
+  })
+  kind!: (typeof ATTENDANCE_CHANGE_KINDS)[number];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Name of the person who made the change; null if unknown',
+  })
+  byName!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  at!: Date;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  previousAt!: Date | null;
+
+  @ApiPropertyOptional({
+    enum: AttendanceEventType,
+    enumName: 'AttendanceEventType',
+    nullable: true,
+  })
+  previousType!: AttendanceEventType | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  reason!: string | null;
+}
+
 export class AttendanceEventResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -67,6 +104,14 @@ export class AttendanceEventResponseDto {
 
   @ApiProperty()
   needsReview!: boolean;
+
+  @ApiPropertyOptional({
+    type: AttendanceChangeResponseDto,
+    nullable: true,
+    description:
+      'Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads',
+  })
+  change?: AttendanceChangeResponseDto | null;
 }
 
 export class AttendanceDaySummaryDto {
@@ -130,6 +175,13 @@ export class ClockResponseDto {
       'Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)',
   })
   leaveBlocksClockIn?: boolean;
+
+  @ApiPropertyOptional({
+    type: [AttendanceEventResponseDto],
+    description:
+      'Own punches changed, cancelled or added by someone in the last 31 days (AUT-3008); only set by the own clock',
+  })
+  ownChanges?: AttendanceEventResponseDto[];
 }
 
 export class PausedTaskDto {

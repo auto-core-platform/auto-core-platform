@@ -4,6 +4,7 @@ import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
 import { authSessionKeys } from './auth-session'
 import { i18n } from '@/lib/i18n'
+import { refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
 import { tyreOutboundKeys } from './tyre-outbound'
@@ -40,6 +41,7 @@ export const tyreStorageKeys = {
     [...tyreStorageKeys.all, 'by-vehicle', vehicleId] as const,
   due: () => [...tyreStorageKeys.all, 'due-for-swap'] as const,
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
+  search: (term: string) => [...tyreStorageKeys.all, 'search', term] as const,
   binOccupancy: (params: TyreBinOccupancyParams) =>
     [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
 }
@@ -276,6 +278,32 @@ export function useTyreSetAction() {
         queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
         queryClient.invalidateQueries({ queryKey: workshopKeys.all })
       }
+    },
+  })
+}
+
+/** AUT-4159: puts the current season's fee on an open order. */
+export function useBillTyreStorageFee() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-sets', 'storage-fee'],
+    mutationFn: async ({ id, workshopOrderId }: { id: string; workshopOrderId: string }) => {
+      const response = await fetchWithAuth(`/api/tyre-sets/${id}/storage-fee`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workshopOrderId } satisfies components['schemas']['BillTyreStorageFeeDto']),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, 'Failed to bill the storage fee')
+      }
+      return response.json() as Promise<TyreSet>
+    },
+    // Also after a refusal: it means this view is out of date.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+      // Cursor lists never refetch on invalidation: reload page one so the billed set leaves "Gebühr offen".
+      void refreshInfiniteLists(queryClient, tyreStorageKeys.cursorLists())
     },
   })
 }

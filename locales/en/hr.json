@@ -313,13 +313,20 @@
     "actions": "Actions",
     "voided": "Cancelled",
     "correctionOf": "Correction",
-    "autoClosedReview": "Closed automatically – please review",
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts ({{count}})",
+      "title": "Shifts to review ({{count}})",
       "open": "Review",
-      "none": "No auto-closed shifts to review."
+      "confirm": "Looks right",
+      "confirmed": "Shift confirmed",
+      "confirmFailed": "Could not confirm",
+      "reason": {
+        "auto": "Closed automatically",
+        "long": "Long shift ({{hours}} h)",
+        "longUnknown": "Long shift",
+        "open": "Review shift"
+      }
     },
     "team": {
       "overview": "Team overview",
@@ -349,7 +356,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
+      "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Absence + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
@@ -361,27 +368,46 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every day per employee with a total row. Shifts across midnight are counted per calendar day.",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. The CSV export has every shift per employee with a total row. Shifts across midnight are counted per calendar day. Running days count towards the total only after clocking out.",
       "export": "Export CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
         "in": "In",
         "out": "Out",
         "status": "Status",
+        "breakHint": "Break hint",
         "total": "Total",
-        "incomplete": "Incomplete"
+        "incomplete": "Incomplete",
+        "running": "still running"
       },
       "unknownEmployee": "Former employee"
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",
     "clockInInactive": "Inactive: clock-in disabled",
     "clockInOnLeave": "Leave booked: clock-in not possible.",
+    "noPunchPermission": "Your role cannot punch the clock",
     "pause": "Pause",
     "doctor": "Doctor",
     "clockOut": "Go home",

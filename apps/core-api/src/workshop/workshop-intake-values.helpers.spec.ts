@@ -117,4 +117,19 @@ describe('workshop intake values (AUT-3909)', () => {
       data: { fuel_level: 60, revision: { increment: 1 } },
     });
   });
+
+  it('refuses the request with 409 when a sent known value is outdated (AUT-4018)', async () => {
+    const { tx, audit, run } = build();
+    tx.workshopOrder.updateMany.mockResolvedValue({ count: 0 });
+    tx.workshopOrder.findFirst
+      .mockResolvedValueOnce({ id: 'wo-1' })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      run({ fuelLevel: 60, notes: 'b', expectedNotes: 'a' }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_ORDER_FIELD_STALE' },
+    });
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
 });

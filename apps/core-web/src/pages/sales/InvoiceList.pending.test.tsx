@@ -15,6 +15,7 @@ import { InvoiceDraftEditorNavigationHost } from './invoice-draft-editor-navigat
 import InvoiceListPage from './InvoiceListPage'
 import { queueInvoiceDraftCreate, takeQueuedInvoiceDraftCreate } from './useInvoicePendingCreate'
 
+vi.mock('@/features/dashboard-widgets/AddToDashboardButton', () => ({ AddToDashboardButton: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: undefined, isError: false }) }))

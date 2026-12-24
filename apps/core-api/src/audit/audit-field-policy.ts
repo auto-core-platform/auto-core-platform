@@ -82,6 +82,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'mail_stop',
+    'privacy_objection',
     ...TIMESTAMPS,
   ],
   LeaveRequest: [
@@ -186,6 +188,8 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'SalesOrderItem',
   'Invoice',
   'InvoiceItem',
+  // Written by the credit note service with business columns only (no document snapshot).
+  'CreditNote',
   'WorkshopOrder',
   'WorkshopCheckIn',
   'WorkshopEstimate',

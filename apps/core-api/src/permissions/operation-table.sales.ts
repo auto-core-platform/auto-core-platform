@@ -166,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,
@@ -280,6 +286,13 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  // AUT-4415: revenue of the whole business; the site must be one of the user's sites.
+  'FinanceController.getRevenueStatement': op(
+    'finance.revenue_report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,
@@ -343,6 +356,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  'DashboardRevenueController.summary': op(
+    'report.revenue.read',
+    BACK_OFFICE,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -368,6 +387,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['site_membership'],
   ),
   'AccountingExportReadinessController.readiness': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -400,6 +424,16 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerTotals': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerOptions': op(
     'legacy_open_item.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -451,6 +485,11 @@ export const SALES_OPERATIONS: OperationTable = {
   'CustomerController.create': op(
     'customer.create',
     BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'CustomerController.duplicateCheck': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
   'CustomerController.findAll': op(
@@ -559,6 +598,26 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'CustomerAdvertisingBlockController.get': op(
+    'customer.consent.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.set': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.remove': op(
+    'customer.consent.record',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'CustomerAdvertisingBlockController.liftPrivacyObjection': op(
+    'customer.privacy_objection.lift',
+    ADMINS,
+    'tenant',
+  ),
   'CustomerPrivacyDeclarationController.create': op(
     'customer.privacy.signature.request',
     BACK_OFFICE,
@@ -618,6 +677,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'BankReconciliationController.matchOverview': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'BankReconciliationController.searchCandidates': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,
@@ -653,6 +717,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.ignore': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileLegacy': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

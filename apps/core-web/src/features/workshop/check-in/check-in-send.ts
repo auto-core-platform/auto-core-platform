@@ -49,6 +49,9 @@ export function isUnanswered(error: unknown): boolean {
 /** A draft sent without an answer, and the revision it was sent from. */
 export type UnansweredDraft = { snapshot: CheckInDraftSnapshot; revision: number }
 
+/** How often one save follows a revision that keeps moving. */
+const MAX_SENDS = 3
+
 type SendDraftInput = {
   orderId: string
   snapshot: CheckInDraftSnapshot
@@ -57,6 +60,10 @@ type SendDraftInput = {
   knownRevision: () => number
   /** The draft fields as this device last knew them on the server. */
   baseline: () => CheckInDraftSnapshot | null
+  /** Server values went into the draft since this save started: repeating it would overwrite them. */
+  outdated?: () => boolean
+  /** A colleague changed draft fields: true when the open draft now stands on top of `fresh` and must be sent instead. */
+  rebase?: (fresh: WorkshopCheckIn) => boolean
   /** Every draft sent without an answer since the last confirmed one: the server may hold any of them. */
   unansweredRef: { current: UnansweredDraft[] }
   /** Photos still in the upload queue: the API refuses a marker that names one. */
@@ -78,36 +85,52 @@ async function sendAt(input: SendDraftInput, revision: number): Promise<Workshop
   }
 }
 
+/** The server still holds what this device last knew, or a save of ours that got no answer. */
+function holdsOwnContent(input: SendDraftInput, server: CheckInDraftSnapshot): boolean {
+  const baseline = input.baseline()
+  if (baseline && snapshotsEqual(server, baseline)) return true
+  const own = input.unansweredRef.current.find((sent) => snapshotsEqual(server, sent.snapshot))
+  if (own) input.turn.noteRevision(own.revision)
+  return own !== undefined
+}
+
 /**
- * A 409 is a real conflict only when someone else changed the draft fields. If the server still holds what this
- * device last knew, or a save of ours that got no answer, only the revision moved (our save, photo or checklist
- * answer, AUT-3901): send again on top of it.
+ * After a 409. When only the revision moved (our save, photo or checklist answer, AUT-3901), returns the revision to
+ * send on again. Changes of a colleague go into the draft first; the error is thrown when both changed a field.
  */
-async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn> {
-  try {
-    return await sendAt(input, input.turn.revision(input.knownRevision()))
-  } catch (error: unknown) {
-    if (resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT') throw error
-    const fresh = await fetchWorkshopCheckInRecord(input.orderId)
-    if (!fresh) throw error
-    const server = draftFromCheckIn(fresh)
-    const baseline = input.baseline()
-    if (!baseline || !snapshotsEqual(server, baseline)) {
-      const own = input.unansweredRef.current.find((sent) => snapshotsEqual(server, sent.snapshot))
-      if (!own) throw error
-      input.turn.noteRevision(own.revision)
+async function followServer(input: SendDraftInput, error: unknown): Promise<number | 'superseded' | 'rebased'> {
+  const fresh = await fetchWorkshopCheckInRecord(input.orderId)
+  if (input.outdated?.()) return 'superseded'
+  if (!fresh) throw error
+  if (holdsOwnContent(input, draftFromCheckIn(fresh))) return fresh.revision
+  // A newer save waits for its turn and settles this with the newer draft.
+  if (input.signal.aborted) return 'superseded'
+  if (input.rebase?.(fresh)) return 'rebased'
+  throw error
+}
+
+async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn | 'superseded' | 'rebased'> {
+  let revision = input.turn.revision(input.knownRevision())
+  for (let sends = 1; ; sends += 1) {
+    try {
+      return await sendAt(input, revision)
+    } catch (error: unknown) {
+      if (resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT' || sends === MAX_SENDS) throw error
+      const next = await followServer(input, error)
+      if (typeof next === 'string') return next
+      revision = next
     }
-    return sendAt(input, fresh.revision)
   }
 }
 
 /**
  * Sends the draft when its turn comes. `unsent` means the server cannot take it yet (no network, or only links
- * to queued photos are new) and it stays on the device; `superseded` means a newer draft replaced it.
+ * to queued photos are new) and it stays on the device; `superseded` means a newer draft replaced it, `rebased` that the
+ * open draft took over a colleague's changes and has to be sent.
  */
 export async function sendCheckInDraft(
   input: SendDraftInput,
-): Promise<WorkshopCheckIn | 'unsent' | 'superseded'> {
+): Promise<WorkshopCheckIn | 'unsent' | 'superseded' | 'rebased'> {
   // Offline never waits for a running request.
   if (!navigator.onLine) return 'unsent'
   return input.turn.run(async () => {
@@ -115,14 +138,15 @@ export async function sendCheckInDraft(
     const snapshot = withoutMedia(input.snapshot, (await input.pendingMediaIds?.()) ?? [])
     input.onOutgoing?.(snapshot)
     const baseline = input.baseline()
+    if (input.outdated?.()) return 'superseded'
     if (snapshot !== input.snapshot && baseline && snapshotsEqual(baseline, snapshot)) return 'unsent'
     try {
       const result = await sendOverOwnChanges({ ...input, snapshot })
-      input.unansweredRef.current = []
+      if (typeof result !== 'string') input.unansweredRef.current = []
       return result
     } catch (error: unknown) {
       if (!isUnanswered(error)) throw error
-      return 'unsent'
+      return input.outdated?.() ? 'superseded' : 'unsent'
     }
   })
 }
