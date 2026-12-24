@@ -319,6 +319,40 @@ describe('Legacy open item import (e2e)', () => {
     ]);
   });
 
+  it('applies the column limits +-99999999.99 that the dry run reports as new', async () => {
+    const limit = (external_id: string, amount: string) =>
+      item({
+        external_id,
+        doc_type: amount.startsWith('-') ? 'CREDIT_MEMO' : 'INVOICE',
+        original_amount: amount,
+        remaining_amount: amount,
+      });
+    const job = await open.dryRun(
+      csv([limit('OI-MAX', '99999999.99'), limit('OI-MIN', '-99999999.99')]),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await open.applyJob(job.id);
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+      orderBy: { external_id: 'asc' },
+    });
+    expect(docs.map((doc) => doc.remaining_amount?.toFixed(2))).toEqual([
+      '99999999.99',
+      '-99999999.99',
+    ]);
+  });
+
+  it('reports an amount above the column limit as an error row and refuses apply', async () => {
+    await applyWithBlockedSecondRow(
+      {},
+      {
+        external_id: 'OI-BIG',
+        original_amount: '999999999999.00',
+      },
+      'IMPORT_AMOUNT_OUT_OF_RANGE',
+    );
+  });
+
   it('sums open and overdue amounts over all pages, without future instalments, like the database (AUT-2973)', async () => {
     const tenantId = suite.tenant.tenantId;
     await importSnapshot([

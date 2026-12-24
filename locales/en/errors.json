@@ -412,6 +412,7 @@
     "IMPLAUSIBLE_MEASUREMENT": "Implausible measurement.",
     "IMPORT_AMBIGUOUS_NUMBER_FORMAT": "Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.",
     "IMPORT_AMBIGUOUS_VENDOR": "The supplier could not be matched unambiguously. Select the correct supplier.",
+    "IMPORT_AMOUNT_OUT_OF_RANGE": "Amount too large. Maximum ±99,999,999.99.",
     "IMPORT_APPLY_FAILED": "This row could not be imported. Try importing it again.",
     "IMPORT_APPLY_INTERRUPTED": "The import was interrupted. Restart it to continue.",
     "IMPORT_APPLY_IN_PROGRESS": "The import is already running. Wait for it to finish.",

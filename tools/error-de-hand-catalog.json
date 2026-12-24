@@ -502,6 +502,7 @@
   "IMPORT_POSSIBLE_DUPLICATE": "Ein Datensatz mit diesem Namen ist möglicherweise bereits vorhanden. Bitte prüfen Sie mögliche Duplikate.",
   "IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE": "Die Preisänderung muss bestätigt werden. Bitte prüfen Sie die betroffenen Zeilen und bestätigen Sie die neuen Preise.",
   "IMPORT_AMBIGUOUS_NUMBER_FORMAT": "Zahlenformat unklar: „{{value}}“ in Spalte „{{column}}“. Bitte wählen Sie die Bedeutung.",
+  "IMPORT_AMOUNT_OUT_OF_RANGE": "Betrag zu groß. Höchstens ±99.999.999,99.",
   "IMPORT_EAN_EXCEL_NOTATION": "Excel hat die EAN als Zahl gespeichert. Bitte die Spalte als Text formatieren.",
   "IMPORT_RRP_UNREADABLE": "Die UVP ist nicht lesbar und wird nicht verwendet.",
   "IMPORT_ZERO_COST": "Der Einkaufspreis ist 0. Bitte prüfen Sie den Wert in der Datei.",
