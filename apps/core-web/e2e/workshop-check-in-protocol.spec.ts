@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { heightOf } from './utils/height-of'
 import { expectPaletteActions } from './utils/palette'
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -67,7 +68,7 @@ async function openOrder(page: Page, scenario: Scenario = {}) {
 
 async function expectTouchTargets(page: Page) {
   for (const id of ['check-in-protocol-print', 'check-in-protocol-email']) {
-    expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(page.getByTestId(id))).toBeGreaterThanOrEqual(44)
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
@@ -150,14 +151,7 @@ test.describe('AUT-3907: check-in protocol for the customer', () => {
   test('WHEN the UI is English THEN the card is English', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
     await page.setViewportSize(VIEWPORTS[0])
-    await mockWorkshopOrderDetail(page, {
-      id: ORDER_ID,
-      orderNumber: ORDER_NUMBER,
-      status: 'INTAKE',
-      tasks: [],
-      checkIn: { id: 'ci-1', workshop_order_id: ORDER_ID, status: 'COMPLETED' },
-    })
-    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await openOrder(page)
     const card = page.getByTestId('check-in-protocol')
     await expect(card.getByRole('button', { name: enWorkshop.checkIn.protocol.print })).toBeVisible()
     await expect(card.getByRole('button', { name: enWorkshop.checkIn.protocol.email })).toBeVisible()
