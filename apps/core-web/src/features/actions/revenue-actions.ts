@@ -5,7 +5,7 @@ import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-
 
 export type RevenueExportRecord = { hasDocuments: boolean }
 
-/** CSV of the documents of the shown period; the page runs it, `?action=` opens it from the palette. */
+/** CSV of the documents of the shown period; the page button and Strg+K run it, `?action=` too. */
 export function createRevenueExportAction(
   t: TFunction<'finance'>,
 ): EntityActionDefinition<RevenueExportRecord, { exportCsv: () => void }> {

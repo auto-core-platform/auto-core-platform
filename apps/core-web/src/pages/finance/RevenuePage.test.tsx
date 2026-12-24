@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { RequirePermission } from '@/access/RequirePermission'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { downloadCsv } from '@/lib/csv'
 import { i18n } from '@/lib/i18n'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -121,6 +122,18 @@ describe('RevenuePage (AUT-4415)', () => {
       '2026-12-01;Rechnung;RE-2026-0003;Erika Muster;Theke & Sonstiges;50,00;10,00;60,00',
       '2026-12-01;Rechnung;RE-2026-0001;Max Muster;Werkstatt;100,00;20,00;120,00',
     ])
+  })
+
+  it('offers the export in Cmd+K while the page is open', async () => {
+    renderPage()
+    await list(t.totals)
+    const palette = renderHook(() => useMountedPageActions())
+
+    const [action] = palette.result.current.filter((item) => item.id === 'revenue.exportCsv')
+    expect(action.label).toBe(t.export)
+    act(() => action.onSelect())
+
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
   })
 
   it('runs the export from ?action= once the figures are loaded', async () => {
