@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import type { Access } from '@/access/access'
@@ -141,6 +142,9 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',
   loanerBookingPrint: 'loanerBooking.print',
+  loanerVehicleWhoHad: 'loanerVehicle.whoHad',
+  loanerHistoryPrint: 'loanerHistory.print',
+  loanerHistoryExport: 'loanerHistory.export',
   pickToteSlipPrint: 'pickToteSlip.print',
   agentProposalBatchApprove: 'agentProposal.batchApprove',
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
@@ -333,6 +337,7 @@ export const ENTITY_ACTION_IDS = {
   hrLeaveApprove: 'hrLeave.approve',
   hrLeaveReject: 'hrLeave.reject',
   hrLeaveNoticeDismiss: 'hrLeave.noticeDismiss',
+  hrAttendanceConfirmReview: 'hrAttendance.confirmReview',
   vehicleStockReports: 'vehicleStock.reports',
   vehicleStockSales: 'vehicleStock.sales',
   vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
@@ -403,6 +408,8 @@ export const ENTITY_ACTION_IDS = {
   purchaseBillQuickCostFreight: 'purchaseBill.quickCostFreight',
   purchaseBillQuickCostPackaging: 'purchaseBill.quickCostPackaging',
   purchaseBillQuickCostDeposit: 'purchaseBill.quickCostDeposit',
+  purchaseBillQuickCostDepositReturn: 'purchaseBill.quickCostDepositReturn',
+  purchaseBillQuickCostDiscount: 'purchaseBill.quickCostDiscount',
   vendorCreate: 'vendor.create',
   vendorDelete: 'vendor.delete',
   vendorImportPriceList: 'vendor.importPriceList',
@@ -463,6 +470,8 @@ export type EntityActionConfirmPrompt = {
   title: string
   description: string
   reason?: EntityActionConfirmReason
+  /** Extra content under the description, e.g. a hint with links. */
+  details?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
 }

@@ -65,6 +65,7 @@ import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -612,6 +613,7 @@ export class CreditNotesService {
 
         const invoice = await tx.invoice.findFirstOrThrow({
           where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
+          include: { customer: true },
         });
         const originalSnapshot = this.requireV2Snapshot(invoice);
         await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
@@ -680,11 +682,23 @@ export class CreditNotesService {
           priorCreditTaxBuckets,
         });
 
+        // A correction follows the supply of the original invoice.
+        await assertEInvoiceIssuanceAllowed(tx, {
+          tenantId,
+          legalEntityId: creditNote.legal_entity_id,
+          customer: invoice.customer,
+          supplyDate: invoice.supply_date_to ?? invoice.date,
+        });
+
         const creditNumber = await generateCreditNoteNumber(
           tx,
           tenantId,
           creditNote.date,
-          { siteId: creditNote.site_id, timeZone: siteTimeZone },
+          {
+            legalEntityId: creditNote.legal_entity_id,
+            siteId: creditNote.site_id,
+            timeZone: siteTimeZone,
+          },
         );
 
         await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {
