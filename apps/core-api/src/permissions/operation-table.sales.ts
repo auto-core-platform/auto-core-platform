@@ -628,6 +628,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'BankReconciliationController.matchOverview': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'BankReconciliationController.searchCandidates': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,

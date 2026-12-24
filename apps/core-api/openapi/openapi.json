@@ -10494,6 +10494,85 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/match-overview": {
+      "get": {
+        "operationId": "BankReconciliationController_matchOverview",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2922: only transactions of this receiving account.",
+            "schema": {
+              "maxLength": 42,
+              "type": "string"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2931: only this transaction (deep link from an invoice).",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankMatchOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions": {
       "get": {
         "operationId": "BankReconciliationController_listTransactions",
@@ -10573,6 +10652,20 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "match",
+            "required": false,
+            "in": "query",
+            "description": "AUT-2924: with status UNMATCHED, only open payments of this match quality.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNAMBIGUOUS",
+                "REVIEW",
+                "NONE"
+              ]
             }
           },
           {
@@ -51471,6 +51564,107 @@
           "matchedCount",
           "ignoredCount",
           "followUpCount"
+        ]
+      },
+      "BankMatchOverviewInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "description": "Customer, or vendor for a debit."
+          },
+          "outstandingAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "outstandingAmount"
+        ]
+      },
+      "BankMatchOverviewItemDto": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "description": "Version to pass to confirm."
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "UNAMBIGUOUS",
+              "REVIEW",
+              "NONE"
+            ],
+            "description": "UNAMBIGUOUS: invoice number and amount match and no other hit is equally good."
+          },
+          "bookingDate": {
+            "type": "string",
+            "example": "2026-11-10"
+          },
+          "remitterName": {
+            "type": "string",
+            "nullable": true
+          },
+          "referenceText": {
+            "type": "string",
+            "nullable": true
+          },
+          "isCredit": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Amount still to allocate."
+          },
+          "match": {
+            "nullable": true,
+            "description": "Set only when the match is unambiguous.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankMatchOverviewInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "transactionId",
+          "version",
+          "quality",
+          "bookingDate",
+          "remitterName",
+          "referenceText",
+          "isCredit",
+          "amount",
+          "match"
+        ]
+      },
+      "BankMatchOverviewDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankMatchOverviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "BankTransactionStatus": {
