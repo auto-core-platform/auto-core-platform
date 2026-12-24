@@ -480,7 +480,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 | inventory_role | required enum | `USED`, `NEW`, `DEMO` |
 | tax_basis | required enum | `PRIVATE_SELLER`, `VAT_SHOWN`, `DEALER_MARGIN`, `EXEMPT_NO_VAT`, `EU_TAX_FREE` |
 | received_on | required date | Original receipt date, not after the cutover date |
-| purchase_price | required money | `VAT_SHOWN`: **gross** amount of the seller's invoice including VAT. All others: the amount paid. 0.00 = price not known yet, see below. |
+| purchase_price | required money | `VAT_SHOWN`: **gross** amount of the seller's invoice including VAT (exception for another VAT rate: see "Gross or net matters"). All others: the amount paid. 0.00 = price not known yet, see below. |
 | seller_vendor_external_id | optional id | Not together with a customer |
 | seller_customer_external_id | optional id | Not together with a vendor |
 | seller_invoice_number | conditional text | Required for `EXEMPT_NO_VAT` and `EU_TAX_FREE`, like a normal purchase |
@@ -503,7 +503,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 | 24,000.00 (correct) | 20,000.00 | 5,000.00 |
 | 20,000.00 (wrong) | 16,666.67 | 8,333.33 |
 
-Many old systems and the stock account hold the net value. The extractor adds the VAT for `VAT_SHOWN`; the dry run shows both values. ACP takes the input VAT out with the rate valid at the sale. For a car bought at another rate (Germany, second half of 2020: 16 %) the extractor therefore uses the current rate, so that the net cost stays right; the row gets a warning, because the gross value then differs from the seller's invoice.
+Many old systems and the stock account hold the net value. The extractor adds the VAT for `VAT_SHOWN`; the dry run shows both values. ACP takes the input VAT out with the rate valid at the sale. For a car bought at another rate (Germany, second half of 2020: 16 %) the extractor therefore uses the current rate, so that the net cost stays right; the row gets a warning, because the gross value then differs from the seller's invoice. The import recognises such a row by a German site, `VAT_SHOWN` and `received_on` from 1 July to 31 December 2020.
 
 **Rules**
 

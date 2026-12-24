@@ -123,6 +123,7 @@ The switch is at a month and VAT period boundary.
 
 ACP must go back to the state before the final import. **Never import the next final extract on top of the failed one.** Opening stock is posted per cutover date: a second import with a new date adds the full quantity again and doubles the stock, and the dry run does not report it. Opening stock and open orders cannot be undone as a batch.
 
+- Export the register test receipt before restoring, and keep it with the project papers. With ACP signing it stays at the signing provider, but its record in ACP is lost.
 - Engineering restores ACP to the restore point. Customers, vehicles and early appointments entered before it are kept. This restores the whole database, so it is only allowed while no other dealership works in it.
 - Otherwise use a new, empty tenant: set it up again, import everything again, and retype the early appointments. The failed tenant is locked and its data is deleted under the processing agreement.
 - Before the next attempt, check that parts stock, cars in stock and imported orders in ACP are zero.

@@ -229,7 +229,7 @@ A dealer who moves to ACP already has cars in stock. The normal purchase is not 
 
 1. **An opening car is a `VehiclePurchase` with `acquisition_kind = OPENING_BALANCE`** (new enum value). Sale, days in stock, tax scheme and gross profit then work without special cases.
 2. **Dates and costs are the real ones.** `received_at` is the original receipt date. The purchase price is one `PURCHASE` row. Each later cost is its own `ADJUSTMENT` row with its category and date. They are never added to the purchase price, because costs do not reduce the margin VAT (AUT-3568).
-3. **The purchase price has the same meaning as in a normal purchase:** with shown VAT it is the gross amount of the seller's invoice, otherwise the amount paid. ACP takes the input VAT out itself.
+3. **The purchase price has the same meaning as in a normal purchase:** with shown VAT it is the gross amount of the seller's invoice (exception for another VAT rate: see the spec), otherwise the amount paid. ACP takes the input VAT out itself.
 4. **The tax basis is required** (`VehiclePurchase.tax_basis`, AUT-3579). A missing value is an error for the row, never a silent default.
 5. **The intake rules stay:** dealer stock has no owner, and the car stands on a vehicle lot of its site.
 6. **Never in the accounting export.** Purchases are not exported today. Any future export of purchases or vehicle costs must leave out opening purchases and their rows, recognised by the enum value, not by an empty "exported at" field, which a later job could fill.
