@@ -78,6 +78,7 @@ export const APP_ROUTE_PATHS = {
   workshopBookingRequests: '/workshop/booking-requests',
   workshopLoanerVehicles: '/workshop/loaner-vehicles',
   workshopLoanerBookingPrint: '/workshop/loaner-bookings/:id/print',
+  workshopLoanerWhoHad: '/workshop/loaner-vehicles/who-had',
   workshopOrderDetail: '/workshop/orders/:id',
   workshopOrderCheckIn: '/workshop/orders/:id/check-in',
   workshopOrderWarrantyClaims: '/workshop/orders/:id/garantie-kulanz',

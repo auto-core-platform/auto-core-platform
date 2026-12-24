@@ -3,7 +3,7 @@ import { resolveTrustProxySetting } from '../common/http/trusted-proxy.js';
 
 /** AUT-2753: caps for the realtime handshake (per instance). */
 export const DASHBOARD_MAX_SOCKETS_PER_USER = 10;
-export const DASHBOARD_HANDSHAKES_PER_IP = 60;
+export const DASHBOARD_HANDSHAKES_PER_KEY = 60;
 export const DASHBOARD_HANDSHAKE_WINDOW_MS = 60_000;
 
 export const DASHBOARD_SOCKET_LIMIT_MESSAGE = 'Too many connections';
@@ -62,23 +62,26 @@ export class DashboardSocketLimits {
 
   constructor(
     private readonly maxPerUser = DASHBOARD_MAX_SOCKETS_PER_USER,
-    private readonly maxHandshakesPerIp = DASHBOARD_HANDSHAKES_PER_IP,
+    private readonly maxHandshakesPerKey = DASHBOARD_HANDSHAKES_PER_KEY,
     private readonly windowMs = DASHBOARD_HANDSHAKE_WINDOW_MS,
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Counts one handshake attempt; false once the IP exceeded its rate. */
-  allowHandshake(ip: string): boolean {
+  /**
+   * Counts one handshake attempt; false once the key exceeded its rate. The key is the user for a valid
+   * token, else the client IP, so a dealership reconnecting at once does not share one bucket (AUT-4434).
+   */
+  allowHandshake(key: string): boolean {
     const now = this.now();
-    const recent = (this.handshakes.get(ip) ?? []).filter(
+    const recent = (this.handshakes.get(key) ?? []).filter(
       (at) => now - at < this.windowMs,
     );
-    if (recent.length >= this.maxHandshakesPerIp) {
-      this.handshakes.set(ip, recent);
+    if (recent.length >= this.maxHandshakesPerKey) {
+      this.handshakes.set(key, recent);
       return false;
     }
     recent.push(now);
-    this.handshakes.set(ip, recent);
+    this.handshakes.set(key, recent);
     if (this.handshakes.size > 10_000) {
       this.pruneHandshakes(now);
     }
