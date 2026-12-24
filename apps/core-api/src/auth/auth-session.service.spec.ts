@@ -123,6 +123,7 @@ describe('AuthSessionService effective capabilities', () => {
       });
       expect(session).toMatchObject({
         formatLocale: 'de-AT',
+        companyCountryIso: countryIso,
         effectiveCapabilities: {
           nova: enabled,
           pickerl57a: enabled,
@@ -676,9 +677,7 @@ describe('AuthSessionService.switchTenant', () => {
 });
 
 describe('AuthSessionService noTenantSessionError (AUT-1505)', () => {
-  function createService(
-    inactiveMembership: { tenant_id: string } | null,
-  ): {
+  function createService(inactiveMembership: { tenant_id: string } | null): {
     service: AuthSessionServiceType;
     findFirst: ReturnType<typeof asyncMock>;
   } {

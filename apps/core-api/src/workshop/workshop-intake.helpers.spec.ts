@@ -1003,6 +1003,11 @@ describe('workshop-intake.helpers', () => {
   describe('computeCustomerId', () => {
     it('returns customerId when customer exists', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
       } as any;
 
@@ -1016,6 +1021,11 @@ describe('workshop-intake.helpers', () => {
 
     it('throws NotFoundException when customerId does not exist', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: { findFirst: jest.fn().mockResolvedValue(null) },
       } as any;
 
@@ -1032,6 +1042,11 @@ describe('workshop-intake.helpers', () => {
       'rejects a missing or whitespace-only name %j with CUSTOMER_NAME_REQUIRED and creates no customer (AUT-2229)',
       async (names) => {
         const prisma = {
+          site: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+          },
           customer: {
             findFirst: jest.fn().mockResolvedValue(null),
             findMany: jest.fn().mockResolvedValue([]),
@@ -1054,6 +1069,11 @@ describe('workshop-intake.helpers', () => {
 
     it('creates the customer with trimmed names when one name is present (AUT-2229)', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),
@@ -1089,6 +1109,11 @@ describe('workshop-intake.helpers', () => {
 
     it('returns existing customer id when email and name match', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: { findFirst: jest.fn().mockResolvedValue(emailOwner) },
       } as any;
 
@@ -1112,6 +1137,11 @@ describe('workshop-intake.helpers', () => {
 
     it('409 with candidate when the email belongs to another name', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(emailOwner),
           create: jest.fn(),
@@ -1141,6 +1171,11 @@ describe('workshop-intake.helpers', () => {
 
     it('createNewCustomer creates the customer without the taken email', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(emailOwner),
           findMany: jest.fn().mockResolvedValue([]),
@@ -1168,6 +1203,11 @@ describe('workshop-intake.helpers', () => {
 
     it('createNewCustomer keeps a free email', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),
@@ -1199,6 +1239,11 @@ describe('workshop-intake.helpers', () => {
 
     it('409 with candidate when the phone matches in another spelling (AUT-1945)', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([phoneOwner]),
@@ -1235,6 +1280,11 @@ describe('workshop-intake.helpers', () => {
     it('409 with candidate when only the name matches (AUT-1945)', async () => {
       const nameOwner = { ...phoneOwner, id: 'c-name', phone: '0699 9999999' };
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([nameOwner]),
@@ -1261,6 +1311,11 @@ describe('workshop-intake.helpers', () => {
 
     it('ignores a phone candidate whose number only shares the tail', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest
@@ -1286,6 +1341,11 @@ describe('workshop-intake.helpers', () => {
 
     it('createNewCustomer skips the phone and name probe (AUT-1945)', async () => {
       const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([phoneOwner]),
@@ -1307,33 +1367,42 @@ describe('workshop-intake.helpers', () => {
       expect(prisma.customer.findMany).not.toHaveBeenCalled();
     });
 
-    it('creates private customer when not found', async () => {
-      const prisma = {
-        customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
-        },
-      } as any;
+    it.each(['AT', 'DE'])(
+      'creates private customer in the company country %s when not found',
+      async (country) => {
+        const prisma = {
+          site: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ legal_entity: { country_iso: country } }),
+          },
+          customer: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          },
+        } as any;
 
-      const id = await computeCustomerId(
-        prisma,
-        'tenant-1',
-        asFake<RegisterIntakeDto>({
-          firstName: 'Jane',
-          lastName: 'Doe',
-          email: 'jane@example.com',
-        }),
-      );
-      expect(id).toBe('c-new');
-      expect(prisma.customer.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          first_name: 'Jane',
-          last_name: 'Doe',
-          type: 'PRIVATE',
-        }),
-      });
-    });
+        const id = await computeCustomerId(
+          prisma,
+          'tenant-1',
+          asFake<RegisterIntakeDto>({
+            firstName: 'Jane',
+            lastName: 'Doe',
+            email: 'jane@example.com',
+          }),
+        );
+        expect(id).toBe('c-new');
+        expect(prisma.customer.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            first_name: 'Jane',
+            last_name: 'Doe',
+            type: 'PRIVATE',
+            address_country: country,
+          }),
+        });
+      },
+    );
   });
 
   describe('executeBasicOrderUpdate', () => {
@@ -1613,6 +1682,11 @@ describe('workshop-intake.helpers', () => {
       // Legacy vehicle: contact c-max, no vehicle_parties rows.
       const build = (existing: unknown) => {
         const tx = {
+          site: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+          },
           customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-new' }) },
           vehicle: {
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1635,6 +1709,11 @@ describe('workshop-intake.helpers', () => {
           },
         };
         const prisma = {
+          site: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+          },
           customer: {
             findFirst: jest.fn().mockResolvedValue({ id: 'c-same' }),
             findMany: jest.fn().mockResolvedValue([]),
@@ -1758,9 +1837,11 @@ describe('workshop-intake.helpers', () => {
         const executeRaw = jest.fn().mockResolvedValue(1);
         const findFirst = jest.fn().mockResolvedValue(golf);
         const prisma = {
-          $transaction: jest.fn().mockImplementation((cb) =>
-            cb({ $executeRaw: executeRaw, vehicle: { findFirst } }),
-          ),
+          $transaction: jest
+            .fn()
+            .mockImplementation((cb) =>
+              cb({ $executeRaw: executeRaw, vehicle: { findFirst } }),
+            ),
         } as any;
 
         await expect(
