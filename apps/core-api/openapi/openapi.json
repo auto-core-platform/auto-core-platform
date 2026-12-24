@@ -72959,6 +72959,56 @@
           "CORRECTION"
         ]
       },
+      "AttendanceChangeKind": {
+        "type": "string",
+        "enum": [
+          "CHANGED",
+          "CANCELLED",
+          "ADDED"
+        ]
+      },
+      "AttendanceChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceChangeKind"
+              }
+            ]
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the person who made the change; null if unknown"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "previousType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ]
+      },
       "AttendanceEventResponseDto": {
         "type": "object",
         "properties": {
@@ -73015,6 +73065,16 @@
           },
           "needsReview": {
             "type": "boolean"
+          },
+          "change": {
+            "nullable": true,
+            "description": "Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceChangeResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -73109,6 +73169,13 @@
           "leaveBlocksClockIn": {
             "type": "boolean",
             "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
+          },
+          "ownChanges": {
+            "description": "Own punches changed, cancelled or added by someone in the last 31 days (AUT-3008); only set by the own clock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEventResponseDto"
+            }
           }
         },
         "required": [

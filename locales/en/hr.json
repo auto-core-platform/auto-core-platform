@@ -382,7 +382,22 @@
       },
       "unknownEmployee": "Former employee"
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",

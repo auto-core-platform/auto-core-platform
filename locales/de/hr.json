@@ -382,7 +382,22 @@
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter"
     },
-    "addShift": "Schicht nachtragen"
+    "addShift": "Schicht nachtragen",
+    "change": {
+      "ownTitle": "Geänderte Zeiten",
+      "previous": "vorher {{value}}",
+      "reason": "Grund: {{reason}}",
+      "by": {
+        "CHANGED": "Geändert von {{name}}, {{at}}",
+        "CANCELLED": "Storniert von {{name}}, {{at}}",
+        "ADDED": "Erfasst von {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Geändert, {{at}}",
+        "CANCELLED": "Storniert, {{at}}",
+        "ADDED": "Erfasst, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Kommen",

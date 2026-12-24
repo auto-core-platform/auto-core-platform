@@ -22423,6 +22423,19 @@ export interface components {
         AttendanceEventType: "CLOCK_IN" | "PAUSE" | "DOCTOR" | "CLOCK_OUT";
         /** @enum {string} */
         AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE" | "CORRECTION";
+        /** @enum {string} */
+        AttendanceChangeKind: "CHANGED" | "CANCELLED" | "ADDED";
+        AttendanceChangeResponseDto: {
+            kind: components["schemas"]["AttendanceChangeKind"];
+            /** @description Name of the person who made the change; null if unknown */
+            byName?: string | null;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            previousAt?: string | null;
+            previousType?: components["schemas"]["AttendanceEventType"] | null;
+            reason?: string | null;
+        };
         AttendanceEventResponseDto: {
             /** Format: uuid */
             id: string;
@@ -22442,6 +22455,8 @@ export interface components {
             /** Format: date-time */
             voidedAt?: string | null;
             needsReview: boolean;
+            /** @description Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads */
+            change?: components["schemas"]["AttendanceChangeResponseDto"] | null;
         };
         AttendanceDaySummaryDto: {
             /** @description Minutes worked (CLOCK_IN intervals) */
@@ -22473,6 +22488,8 @@ export interface components {
             summary: components["schemas"]["AttendanceDaySummaryDto"];
             /** @description Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685) */
             leaveBlocksClockIn?: boolean;
+            /** @description Own punches changed, cancelled or added by someone in the last 31 days (AUT-3008); only set by the own clock */
+            ownChanges?: components["schemas"]["AttendanceEventResponseDto"][];
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
