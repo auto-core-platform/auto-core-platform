@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 import { parseDecimalInput } from '@/lib/decimal-input'
-import { lineGrossAmount, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
+import {
+  centsToMoney,
+  computeMoneyTotals,
+  lineGrossAmount,
+  lineNetBeforeGlobalDiscount,
+  roundMoney,
+} from '@/lib/money'
 import type {
   DiscountType,
   WorkshopTask,
@@ -225,6 +231,22 @@ export function groupCheckoutTasksByTask(
   })
 }
 
+/** Gross of the checkout as the invoice states it, including the rounding of gross-priced lines. */
+function checkoutGross(summaries: CheckoutLineSummary[]): number {
+  const totals = computeMoneyTotals(
+    summaries.map(({ rowKey, lineItem, lineTaxRate, discount }) => ({
+      id: rowKey,
+      quantity: lineItem.qty,
+      unitPrice: lineItem.unitPrice,
+      grossUnitPrice: lineItem.grossUnitPrice,
+      taxRate: lineTaxRate,
+      discountType: discount.type,
+      discountValue: parseDecimalInput(discount.value),
+    })),
+  )
+  return centsToMoney(totals.grossCents)
+}
+
 export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSummary[]) {
   const checkoutPartsTotal = checkoutLineSummaries
     .filter((l) => l.lineItem.type === 'PART')
@@ -248,7 +270,7 @@ export function aggregateCheckoutSummaries(checkoutLineSummaries: CheckoutLineSu
     })),
   )
   // Unknown rate: the gross is unknown too (rounding NaN would show it as 0).
-  const checkoutGrossTotal = Number.isFinite(checkoutTaxTotal) ? roundMoney(checkoutNetTotal + checkoutTaxTotal) : NaN
+  const checkoutGrossTotal = Number.isFinite(checkoutTaxTotal) ? checkoutGross(checkoutLineSummaries) : NaN
 
   return {
     checkoutPartsTotal,

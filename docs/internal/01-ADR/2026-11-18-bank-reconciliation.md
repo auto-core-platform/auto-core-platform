@@ -116,6 +116,14 @@ Decision recorded in [AUT-1328](https://linear.app/auto-core-platform/issue/AUT-
 
 An open debit can leave Offen without booking a bill payment: `ignore` accepts an `UNMATCHED` debit that has no active bill payment, with a reason like a credit. `undo` on an `IGNORED` debit (no allocation id) restores it to `UNMATCHED`. The Ignoriert tab shows reason, user and time for debits ignored by a person; debits skipped on import carry no ignore event and keep the note without undo.
 
+## Amendment (2026-12-23) — Statement balances
+
+[AUT-2926](https://linear.app/auto-core-platform/issue/AUT-2926): an import stores the booked opening (`OPBD`, else `PRCD`) and closing (`CLBD`) balance of the file and the difference `closing - (opening + entries)`. A difference or a break between statements is shown with its amount and never blocks the import.
+
+- Only EUR balances. Interim balances (`SubTp` `INTM`) are ignored. A file that holds only some pages of a paginated statement has no difference check.
+- A break is computed when reading, in one query per page, the same way for header and history: opening balance against the closing balance of the import of the same account that ends latest before it starts. There is no break when another import already covers the days before the start. The closing balance of an import ending on the start day is accepted too, but never reported as a break: it can be part of the same statement. A later upload of the missing statement clears it.
+- Files without balances, and imports from before this change, are not checked.
+
 ### Amendment 2026-12-23: bulk confirmation of unambiguous matches
 
 [AUT-2924](https://linear.app/auto-core-platform/issue/AUT-2924): staff can confirm several unambiguous payments in one step. A match is unambiguous when the reference names the invoice, the amount is exactly its open amount, no other invoice matches both or scores as high (the tie rule of AUT-2917), no other open payment claims the invoice and no hand-recorded transfer of that amount waits on it. The overview shows every payment beside its invoice and nothing is booked before the user confirms it. Each payment is confirmed on its own (source `RULES`), so one refusal does not stop the others, and the booked ones can be undone together.

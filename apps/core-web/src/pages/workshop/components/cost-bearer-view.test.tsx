@@ -51,6 +51,15 @@ describe('cost bearer view (AUT-4047)', () => {
     expect(customerTotals({ ...summary, groups: [group('WARRANTY', 200)] }, { net: 0, tax: 0 }).gross).toBe(0)
   })
 
+  // € 35,00 x 7 loaner days next to another payer: net 204,19 + VAT 40,84, agreed 245,00 (AUT-3986).
+  it.each([
+    [{ net: 0, tax: 0 }, 245],
+    [{ net: -10, tax: -2 }, 233],
+  ])('keeps the server gross of a gross-priced line with pending discount %o', (pending, gross) => {
+    const customer = { ...group('CUSTOMER', 204.19), total_tax: '40.84', total_gross: '245.00' }
+    expect(customerTotals({ ...summary, groups: [customer] }, pending).gross).toBe(gross)
+  })
+
   // A € 300 goodwill line, half paid by the customer: saving puts the discount on their € 150.
   it.each([
     ['PERCENTAGE', '10', { net: -15, tax: -3 }],

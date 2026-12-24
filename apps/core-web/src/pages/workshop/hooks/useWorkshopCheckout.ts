@@ -47,7 +47,7 @@ export function useWorkshopCheckout({
     isPending: isInvoicePending,
   } = useInvoice(activeInvoiceId ?? '')
 
-  const vatRates = useWorkshopOrderVatRates(order?.id)
+  const vatRates = useCheckoutVatRates(order?.id)
   const calculations = useWorkshopCalculations({
     vatRates: vatRates.data,
     orderTasks: order?.tasks,
@@ -233,15 +233,14 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps: {
-      ...footerProps,
-      costBearers,
-      orderInvoices: order?.invoices,
-      // Only when an amount really is unknown: a line with its own rate needs no lookup.
-      onRetryVatRates:
-        vatRates.isError && !Number.isFinite(checkoutTaxTotal) ? () => void vatRates.refetch() : undefined,
-    },
+    footerProps: { ...footerProps, costBearers, orderInvoices: order?.invoices, onRetryVatRates: vatRates.onRetry },
   }
+}
+
+/** The server's rates per line type, and a reload once they failed to load. */
+function useCheckoutVatRates(orderId: string | undefined) {
+  const { data, isError, refetch } = useWorkshopOrderVatRates(orderId)
+  return { data, onRetry: isError ? () => void refetch() : undefined }
 }
 
 function useCheckoutDiscountDraft() {

@@ -842,3 +842,44 @@ describe("calculateTaskRawTotals actual hours (AUT-2468)", () => {
     expect(withTime.laborInternalCost).toBe(without.laborInternalCost);
   });
 });
+
+describe("AUT-3986: gross-priced lines add up to the agreed amount", () => {
+  const loanerTask = (qty: number, unitPrice: number, grossUnitPrice: number): WorkshopTask => ({
+    ...singleTask,
+    lineItems: [{ ...partLine, type: "FEE", qty, unitPrice, grossUnitPrice }],
+  });
+
+  it.each([
+    [35, 29.17, 3, 87.51, 105],
+    [35, 29.17, 7, 204.19, 245],
+    [35, 29.17, 30, 875.1, 1050],
+    [39, 32.5, 3, 97.5, 117],
+  ])("rate %d (net %d) x %i days: net %d, gross %d", (gross, net, days, netTotal, grossTotal) => {
+    const { result } = renderHook(() =>
+      useWorkshopCalculations({
+        orderTasks: [loanerTask(days, net, gross)],
+        taskLineItemOverrides: {},
+        lineDiscountOverrides: {},
+        fetchedInvoice: null,
+        isCheckoutView: true,
+      }),
+    );
+    expect(result.current.checkoutNetTotal).toBe(netTotal);
+    expect(result.current.checkoutGrossTotal).toBe(grossTotal);
+  });
+
+  it("takes a line discount with its VAT off the agreed amount and leaves net-priced lines alone", () => {
+    const task = loanerTask(7, 29.17, 35);
+    const { result } = renderHook(() =>
+      useWorkshopCalculations({
+        orderTasks: [{ ...task, lineItems: [...(task.lineItems ?? []), brakePads] }],
+        taskLineItemOverrides: {},
+        lineDiscountOverrides: { "task-1:line-1": { type: "PERCENTAGE", value: "10" } },
+        fetchedInvoice: null,
+        isCheckoutView: true,
+      }),
+    );
+    // Loaner: 245.00 - (20.42 + 4.08 VAT) = 220.50; brake pads: 100.00 + 20.00.
+    expect(result.current.checkoutGrossTotal).toBe(340.5);
+  });
+});

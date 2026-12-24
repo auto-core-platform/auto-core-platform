@@ -337,3 +337,30 @@ export function useUpdateWorkshopCheckInInspection() {
     },
   })
 }
+
+export async function fetchCheckInProtocolPdf(orderId: string): Promise<Blob> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/pdf`,
+    { headers: { Accept: 'application/pdf' }, cache: 'no-store' },
+  )
+  if (!response.ok) {
+    return parseCheckInErrorResponse(response)
+  }
+  return response.blob()
+}
+
+export function useSendCheckInProtocolEmail() {
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'protocol', 'email'],
+    mutationFn: async (orderId: string): Promise<{ sentTo: string }> => {
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/check-in/protocol/email`,
+        { method: 'POST' },
+      )
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json()
+    },
+  })
+}

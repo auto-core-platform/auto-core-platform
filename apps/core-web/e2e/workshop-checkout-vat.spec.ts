@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { checkoutTask, openAbrechnung } from './utils/checkout-abrechnung'
@@ -22,8 +22,18 @@ async function mockRates(page: Page, answer: () => { status: number; body: unkno
   })
 }
 
+/** The side requests of the order page that the order itself does not answer. */
+async function mockOrderSideRequests(page: Page) {
+  const { vehicle } = createMockWorkshopOrder({ id: ids.orderId })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ids.orderId}/check-in`), (route) =>
+    route.fulfill(json(200, null)),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}`), (route) => route.fulfill(json(200, vehicle)))
+}
+
 /** One labor line of 50 € net, so 19 % is 9,50 € tax and 59,50 € gross. */
-function openGermanCheckout(page: Page) {
+async function openGermanCheckout(page: Page) {
+  await mockOrderSideRequests(page)
   return openAbrechnung(page, 'de', [{ id: 'T1', title: 'Bremsen prüfen', status: 'DONE' }], ids)
 }
 
@@ -115,6 +125,7 @@ test.describe('Abrechnung: VAT rate of the company country (AUT-4343)', () => {
       ),
     )
     await mockRates(page, () => ({ status: 200, body: germanRates }))
+    await mockOrderSideRequests(page)
 
     await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${ids.orderId}`)
     await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()

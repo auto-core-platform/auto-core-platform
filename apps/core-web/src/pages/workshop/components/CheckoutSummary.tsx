@@ -33,7 +33,7 @@ import { sharedTaskPercent } from './shared-task-discount'
 import type { Invoice, WorkshopInvoiceSummary } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
-import { checkoutVatBuckets } from './checkout-vat'
+import { checkoutRounding, checkoutVatBuckets } from './checkout-vat'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
 import {
   WorkOrderDetailActionButton,
@@ -263,6 +263,18 @@ function checkoutTitle(
       : t('checkoutSummary.title')
 }
 
+function RoundingRow({ net, tax, gross }: { net: number; tax: number; gross: number }) {
+  const { t } = useTranslation('workshop')
+  const rounding = checkoutRounding(net, tax, gross)
+  if (rounding === null) return null
+  return (
+    <div className='flex items-center justify-between text-sm'>
+      <span className='text-muted-foreground'>{t('checkoutSummary.rounding')}</span>
+      <span>{formatCurrency(rounding)}</span>
+    </div>
+  )
+}
+
 type CheckoutTotalsProps = Pick<
   CheckoutSummaryProps,
   | 'costBearers'
@@ -326,6 +338,7 @@ function CheckoutTotals({
           <span>{formatCurrency(checkoutNetTotal)}</span>
         </div>
         <CheckoutVatRows groups={groupedCheckoutTasks} total={checkoutTaxTotal} />
+        <RoundingRow net={checkoutNetTotal} tax={checkoutTaxTotal} gross={checkoutGrossTotal} />
         <div className='border-t pt-2 mt-2 flex items-center justify-between text-sm font-semibold'>
           <span>{t('checkoutSummary.total')}</span>
           <span>{formatCheckoutAmount(checkoutGrossTotal)}</span>

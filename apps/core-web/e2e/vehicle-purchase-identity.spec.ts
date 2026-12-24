@@ -18,6 +18,7 @@ function draftPurchase(overrides: Record<string, unknown> = {}) {
     id: PURCHASE_ID,
     status: 'DRAFT',
     seller_type: 'VENDOR',
+    tax_basis: 'DEALER_MARGIN',
     vendor_id: 'vendor-1',
     customer_id: null,
     vin: 'WVWZZZ1JZXW000001',

@@ -172,7 +172,15 @@ export class DashboardWidgetsService {
       where: { tenant_id: tenantId, user_id: userId },
       select: { id: true },
     });
-    return { data: rows.map(mapWidget), defaultsOffered: Boolean(offer) };
+    const employee = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { role: true },
+    });
+    return {
+      data: rows.map(mapWidget),
+      defaultsOffered: Boolean(offer),
+      ...(employee ? { employeeRole: employee.role } : {}),
+    };
   }
 
   /**
