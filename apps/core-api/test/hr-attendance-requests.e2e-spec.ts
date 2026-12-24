@@ -71,7 +71,7 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
 
   const event = (
     owner: string,
-    type: 'CLOCK_IN' | 'CLOCK_OUT',
+    type: 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
     occurredAt: string,
   ) =>
     runWithTenantContext(tenantId, () =>
@@ -290,6 +290,35 @@ describe('HR attendance correction requests (AUT-3022, e2e)', () => {
       day.body.map((e: { id: string }) => e.id),
       'Forgot the whole shift',
     );
+  });
+
+  it('WHEN only the return from a break is missing on a past day THEN it is requested and booked alone', async () => {
+    await event(employeeId, 'CLOCK_IN', at(12, '07:00'));
+    await event(employeeId, 'PAUSE', at(12, '12:00'));
+    await event(employeeId, 'CLOCK_OUT', at(12, '16:00'));
+    const created = await send(tokens.tech, 'post', '/me/attendance-requests', {
+      type: 'CLOCK_IN',
+      occurredAt: at(12, '12:30'),
+      reason: 'Forgot to end the break',
+    }).expect(201);
+    await send(
+      tokens.owner,
+      'post',
+      `/attendance-requests/${created.body.id}/approve`,
+    ).expect(200);
+
+    const day = await send(
+      tokens.tech,
+      'get',
+      `/me/attendance?day=${at(12, '07:00').slice(0, 10)}`,
+    ).expect(200);
+    expect(day.body.map((e: { type: string }) => e.type)).toEqual([
+      'CLOCK_IN',
+      'PAUSE',
+      'CLOCK_IN',
+      'CLOCK_OUT',
+    ]);
+    await expectApprovedAudit([day.body[2].id], 'Forgot to end the break');
   });
 
   it('WHEN the requested time does not fit THEN approval fails and the request stays open', async () => {

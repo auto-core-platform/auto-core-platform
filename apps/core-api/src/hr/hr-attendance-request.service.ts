@@ -88,19 +88,23 @@ function isAway(type: AttendanceEventType): boolean {
 
 /**
  * The second punch of a missing one: the return from a break or doctor visit (otherwise the rest of the shift would
- * count as away), or the Gehen of a Kommen forgotten on a past day (neither of the two fits alone).
+ * count as away), or the Gehen of a shift forgotten on a past day. A Kommen after a Pause or Arzt is only the
+ * forgotten return and fits alone.
  */
 function closingTime(
   type: AttendanceEventType,
   occurredAt: Date,
   endsAt: string | undefined,
   timezone: string,
+  clockedOutBefore: boolean,
 ): Date | null {
   const isClockIn = type === AttendanceEventType.CLOCK_IN;
   if (!isAway(type) && !isClockIn) return null;
   if (!endsAt) {
     if (isAway(type)) throw invalid('endsAt is required for a missing break');
-    if (localDay(occurredAt, timezone) < localDay(new Date(), timezone)) {
+    const pastDay =
+      localDay(occurredAt, timezone) < localDay(new Date(), timezone);
+    if (clockedOutBefore && pastDay) {
       throw invalid('endsAt is required for a clock-in on a past day');
     }
     return null;
@@ -324,7 +328,23 @@ export class HrAttendanceRequestService {
       tenantId,
       employeeId,
     );
-    const endsAt = closingTime(dto.type, occurredAt, dto.endsAt, timezone);
+    const previous = await this.prisma.attendanceEvent.findFirst({
+      where: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        occurred_at: { lt: occurredAt },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+      select: { type: true },
+    });
+    const endsAt = closingTime(
+      dto.type,
+      occurredAt,
+      dto.endsAt,
+      timezone,
+      deriveAttendanceState(previous?.type) === 'CLOCKED_OUT',
+    );
     await this.checkedRun(
       this.prisma,
       tenantId,

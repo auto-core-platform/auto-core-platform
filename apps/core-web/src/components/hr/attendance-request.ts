@@ -1,3 +1,4 @@
+import type { AttendanceEvent } from '@/api/hr'
 import type { AttendanceRequest, CreateAttendanceRequestPayload } from '@/api/hr-attendance-requests'
 import { formatIsoDateOnly, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import { formatAttendanceEventType } from '@/lib/i18n/enum-labels'
@@ -13,32 +14,44 @@ export type AttendanceRequestDraft = {
   reason: string
 }
 
-/** A missing break needs its return; a Kommen missing on a past day needs its Gehen. */
-export function needsEndTime(draft: AttendanceRequestDraft, timezone: string): boolean {
+/** The own entries of the chosen day, oldest first. */
+type DayEntries = ReadonlyArray<Pick<AttendanceEvent, 'type' | 'occurredAt'>>
+
+/** A Kommen after a Pause or Arzt is the forgotten return, not a forgotten shift. */
+function endsAnAbsence(draft: AttendanceRequestDraft, timezone: string, entries: DayEntries): boolean {
+  const at = toOccurredAt(timezone, draft.day, draft.time)
+  if (!at) return false
+  const earlier = entries.filter((entry) => Date.parse(entry.occurredAt) < Date.parse(at))
+  const previous = earlier[earlier.length - 1]
+  return previous?.type === 'PAUSE' || previous?.type === 'DOCTOR'
+}
+
+/** A missing break needs its return; a shift forgotten on a past day needs its Gehen. */
+export function needsEndTime(draft: AttendanceRequestDraft, timezone: string, entries: DayEntries): boolean {
   if (draft.eventId !== '') return false
-  if (draft.type === 'CLOCK_IN') return draft.day < todayInZone(timezone)
+  if (draft.type === 'CLOCK_IN') return draft.day < todayInZone(timezone) && !endsAnAbsence(draft, timezone, entries)
   return draft.type === 'PAUSE' || draft.type === 'DOCTOR'
 }
 
 export type AttendanceRequestBlock = 'time' | 'endTime' | 'endOrder' | 'future' | 'reason'
 
 /** Why the request cannot be sent yet; `null` when it can. */
-export function requestBlockReason(draft: AttendanceRequestDraft, timezone: string): AttendanceRequestBlock | null {
+export function requestBlockReason(draft: AttendanceRequestDraft, timezone: string, entries: DayEntries): AttendanceRequestBlock | null {
   if (!toOccurredAt(timezone, draft.day, draft.time)) return 'time'
-  const withEnd = needsEndTime(draft, timezone)
+  const withEnd = needsEndTime(draft, timezone, entries)
   if (withEnd && !toOccurredAt(timezone, draft.day, draft.endTime)) return 'endTime'
   if (withEnd && draft.endTime <= draft.time) return 'endOrder'
   if (isOccurredAtInFuture(timezone, draft.day, withEnd ? draft.endTime : draft.time)) return 'future'
   return draft.reason.trim() ? null : 'reason'
 }
 
-export function toRequestPayload(draft: AttendanceRequestDraft, timezone: string): CreateAttendanceRequestPayload {
+export function toRequestPayload(draft: AttendanceRequestDraft, timezone: string, entries: DayEntries): CreateAttendanceRequestPayload {
   return {
     ...(draft.eventId
       ? { eventId: draft.eventId }
       : { type: draft.type as CreateAttendanceRequestPayload['type'] }),
     occurredAt: toOccurredAt(timezone, draft.day, draft.time) ?? '',
-    ...(needsEndTime(draft, timezone) ? { endsAt: toOccurredAt(timezone, draft.day, draft.endTime) ?? '' } : {}),
+    ...(needsEndTime(draft, timezone, entries) ? { endsAt: toOccurredAt(timezone, draft.day, draft.endTime) ?? '' } : {}),
     reason: draft.reason.trim(),
   }
 }

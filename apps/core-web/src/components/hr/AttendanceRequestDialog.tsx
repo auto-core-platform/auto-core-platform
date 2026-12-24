@@ -65,9 +65,8 @@ function EntryFields({ draft, timezone, patch }: DraftProps) {
   )
 }
 
-function TimeFields({ draft, timezone, patch }: DraftProps) {
+function TimeFields({ draft, withEnd, patch }: Omit<DraftProps, 'timezone'> & { withEnd: boolean }) {
   const { t } = useTranslation('hr')
-  const withEnd = needsEndTime(draft, timezone)
   return (
     <div className='grid grid-cols-2 gap-3'>
       <Field id='request-time' label={t(withEnd ? 'clock.request.from' : 'clock.request.time')} required>
@@ -87,13 +86,14 @@ function RequestForm({ timezone, onClose }: { timezone: string; onClose: () => v
   const create = useCreateAttendanceRequest()
   const [draft, setDraft] = useState<AttendanceRequestDraft>(() => ({ day: todayInZone(timezone), eventId: '', type: 'PAUSE', time: '', endTime: '', reason: '' }))
   const patch = (next: Partial<AttendanceRequestDraft>) => setDraft((current) => ({ ...current, ...next }))
-  const block = requestBlockReason(draft, timezone)
+  const { data: entries = [] } = useMyAttendanceEntries(draft.day)
+  const block = requestBlockReason(draft, timezone, entries)
   const reason = block ? t(`clock.request.blocked.${block}`) : null
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (block) return
-    create.mutate(toRequestPayload(draft, timezone), {
+    create.mutate(toRequestPayload(draft, timezone, entries), {
       onSuccess: () => {
         toast.success(t('clock.request.sent'))
         onClose()
@@ -108,7 +108,7 @@ function RequestForm({ timezone, onClose }: { timezone: string; onClose: () => v
         <DialogTitle>{t('clock.request.open')}</DialogTitle>
       </DialogHeader>
       <EntryFields draft={draft} timezone={timezone} patch={patch} />
-      <TimeFields draft={draft} timezone={timezone} patch={patch} />
+      <TimeFields draft={draft} withEnd={needsEndTime(draft, timezone, entries)} patch={patch} />
       <Field id='request-reason' label={t('clock.entry.reason')} required>
         <Input id='request-reason' className='min-h-11' aria-required='true' maxLength={500} value={draft.reason} onChange={(event) => patch({ reason: event.target.value })} />
       </Field>
