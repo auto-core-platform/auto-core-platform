@@ -291,6 +291,7 @@
     "kaufvertragIncomplete": "Enter sale price and buyer before generating the PDF.",
     "finalizeFailed": "Failed to finalize sale",
     "saveFailed": "Failed to save",
+    "changedNotice": "The sale was changed. Check the values and confirm again.",
     "invoicedSuccess": "Sale invoiced",
     "subtitleMargin": "Margin scheme",
     "subtitleFallback": "Sell a used stock vehicle on the margin scheme.",
@@ -325,7 +326,8 @@
       "costBasis": "Cost basis",
       "marginVat": "Margin VAT",
       "taxMode": "Tax mode",
-      "taxModeMarginScheme": "Margin scheme"
+      "taxModeMarginScheme": "Margin scheme",
+      "purchasePrice": "Purchase price (tax)"
     },
     "tradeIn": {
       "title": "Trade-in",
@@ -369,6 +371,7 @@
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open."
     },
+    "purchasePriceMissing": "Blocked: no purchase price recorded",
     "priceUnclear": "Check the sale price."
   },
   "reports": {
@@ -522,6 +525,21 @@
     "sortDefault": "Default order",
     "sortHighest": "{{column}}: highest first",
     "sortLowest": "{{column}}: lowest first",
+    "vatCorrections": "VAT correction list",
+    "vatCorrectionsEmpty": "No affected sales",
+    "csvVatFilename": "vat-corrections.csv",
+    "csvVat": {
+      "invoice": "Invoice",
+      "date": "Date",
+      "salePriceEur": "Sale price (EUR)",
+      "purchasePriceEur": "Purchase price (EUR)",
+      "taxOldEur": "Old VAT (EUR)",
+      "taxNewEur": "New VAT (EUR)",
+      "differenceEur": "Difference (EUR)",
+      "exported": "Exported",
+      "yes": "Yes",
+      "no": "No"
+    },
     "creditNoteRow": "Credit note {{credit}} for {{invoice}}"
   },
   "listing": {

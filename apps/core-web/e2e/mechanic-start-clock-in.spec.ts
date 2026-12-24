@@ -51,7 +51,7 @@ function collectProblems(page: Page, allow409 = false) {
   return problems
 }
 
-async function mockApis(page: Page, state: { started: boolean }) {
+async function mockApis(page: Page, state: { started: boolean }, leaveBlocksClockIn = false) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
@@ -59,7 +59,7 @@ async function mockApis(page: Page, state: { started: boolean }) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v1/notices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(detail(state.started))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
-    route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [], leaveBlocksClockIn })),
   )
 }
 
@@ -169,3 +169,36 @@ test.describe('Start while clocked in and failure (AUT-1492)', () => {
     })
   })
 })
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1024', width: 1024, height: 768 },
+]) {
+  test.describe(`Start on a booked vacation day (AUT-3004, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('the sheet shows the reason and offers no Kommen und starten', async ({ page }, testInfo) => {
+      const problems = collectProblems(page, true)
+      await mockApis(page, { started: false }, true)
+      let clockInRequests = 0
+      await page.route(AutoCorePage.apiRouteMatcher(startPath), (route) => {
+        if (route.request().postData()) clockInRequests += 1
+        return route.fulfill(json(notClocked, 409))
+      })
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await startButton(page).click()
+
+      await expect(sheet(page).getByText(text.clockInStart.onLeave)).toBeVisible()
+      await expect(sheet(page).getByRole('button', { name: text.clockInStart.confirm })).toHaveCount(0)
+      const cancel = sheet(page).getByRole('button', { name: deWorkshop.actions.cancel })
+      await expect.poll(async () => Math.round((await cancel.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(clockInRequests).toBe(0)
+      expect(problems, 'only the intended 409 on start is allowed').toEqual([])
+      await testInfo.attach(`mechanic-start-on-leave-sheet-de-${viewport.name}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    })
+  })
+}

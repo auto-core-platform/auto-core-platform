@@ -151,7 +151,11 @@
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
       "prefixPlaceholder": "INV-{YYYY}-",
-      "nextNumberTooHigh": "At most 999999999."
+      "nextNumberTooHigh": "At most 999999999.",
+      "creditNotePrefix": "Credit note series",
+      "creditNotePrefixHintLabel": "Credit note prefix info",
+      "creditNotePrefixHint": "Own prefix per company. {YYYY} = current year; the number keeps counting.",
+      "creditNotePreview": "Next credit note: {{number}}"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -1208,6 +1212,7 @@
       "InventoryCount": "Inventory count",
       "Invoice": "Invoice",
       "InvoiceItem": "Invoice item",
+      "CreditNote": "Credit note",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
       "LaborEntryCorrection": "Labor entry correction",
@@ -2232,6 +2237,13 @@
         "countryDatev": "DATEV is only available for legal entities in Germany",
         "countryRzl": "RZL is only available for legal entities in Austria",
         "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      },
+      "rounding": {
+        "title": "Rounding",
+        "infoAria": "About the rounding account",
+        "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
+        "accountLabel": "Rounding account",
+        "steuercodeLabel": "Tax code without VAT"
       }
     },
     "shopSupplies": {
@@ -2340,7 +2352,8 @@
       "finance": "Open Finance settings",
       "legalEntities": "Open Legal Entities settings",
       "sites": "Open Sites settings",
-      "default": "Open settings"
+      "default": "Open settings",
+      "roundingAccount": "Set rounding account"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {

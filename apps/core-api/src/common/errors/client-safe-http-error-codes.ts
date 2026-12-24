@@ -49,6 +49,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'TYRE_FEE_ORDER_REQUIRED',
   'TYRE_FEE_NOT_CONFIGURED',
   'TYRE_FEE_ORDER_NOT_OPEN',
+  'TYRE_FEE_SET_NOT_STORED',
   'TYRE_FEE_ALREADY_BILLED',
   'TYRE_EVENT_TYPE_UNSUPPORTED',
   'PLANNER_RANGE_INVALID',
@@ -66,6 +67,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_CLOSE_BEFORE_OPEN',
   'WORKSHOP_BREAK_OUTSIDE_HOURS',
   'PICKERL_ORDER_AT_OTHER_SITE',
+  'WORKSHOP_ORDER_AT_OTHER_SITE',
   'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED',
   'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
   'RESCHEDULE_NOTICE_NOT_PENDING',
@@ -342,6 +344,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
+  'WORKSHOP_ZERO_RATE_REASON_REQUIRED',
   'INVOICE_TOTAL_NEGATIVE',
   'INVOICE_DRAFT_STALE',
   'INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW',
@@ -611,6 +614,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
   'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
   'VEHICLE_SALE_REVERSAL_TRADE_IN',
+  'VEHICLE_SALE_PURCHASE_PRICE_MISSING',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
   'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
@@ -624,6 +628,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
   'VEHICLE_SALE_CUSTOMER_BLOCKED',
+  // AUT-4398: the draft differs from what the user confirmed; the sale page reloads it.
+  'VEHICLE_SALE_DRAFT_CHANGED',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   'SCHEDULED_ORDER_DECISION_REQUIRED',
@@ -766,6 +772,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PART_REQUEST_NOT_OPEN',
   'WORKSHOP_PART_NOT_STAGED',
   'WORKSHOP_PART_NOT_ISSUED',
+  'WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED',
   'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
   'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
   'WORKSHOP_LINE_HAS_STAGED_PARTS',
@@ -824,6 +831,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LABOR_PACKAGE_OPERATION_NOT_FOUND',
   'LABOR_PACKAGE_PART_NOT_FOUND',
   'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_ENCODING',
   'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'BANK_UNDO_INVOICE_CHANGED',
   'BANK_UNDO_NOT_LATEST',
@@ -840,6 +848,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PREFIX_IN_USE',
   'INVOICE_NEXT_NUMBER_TOO_LOW',
   'INVOICE_NUMBER_ALREADY_USED',
+  // Credit note number series (AUT-2948).
+  'CREDIT_NOTE_PREFIX_INVALID',
+  'CREDIT_NOTE_PREFIX_IN_USE',
+  'CREDIT_NOTE_NUMBER_ALREADY_USED',
+  'INVOICE_PREFIX_USED_BY_CREDIT_NOTES',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -962,6 +975,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'AGENT_POLICY_UNKNOWN_ACTION_TYPE',
   'AGENT_POLICY_VERSION_CONFLICT',
   'AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN',
+  'AGENT_PROPOSAL_ALREADY_DECIDED',
+  'AGENT_PROPOSAL_EXPIRED',
+  'AGENT_PROPOSAL_MANUAL_ONLY',
+  'AGENT_PROPOSAL_NOT_EXECUTABLE',
   'AGENT_PROPOSAL_ORDER_CANCELLED',
   'AGENT_PROPOSAL_ORDER_INVOICED',
   'AGENT_PROPOSAL_ORDER_LOCKED',
@@ -1277,6 +1294,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DUNNING_BLOCK_REASON_REQUIRED',
   'DUPLICATE_CUSTOMER',
   'DUPLICATE_VEHICLE',
+  'E_INVOICE_PROFILE_INACTIVE',
+  'E_INVOICE_PROFILE_UNSUPPORTED',
+  'E_INVOICE_REVIEW_REQUIRED',
   'INSUFFICIENT_STOCK',
   'INVOICE_BILL_TO_CHANGED',
   'INVOICE_DISCOUNT_INVALID',
@@ -1335,6 +1355,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_OWNER_CONTACT_CONFLICT',
   'IMPORT_PACKAGE_VERSION_OVERLAP',
   'IMPORT_QUANTITY_NOT_WHOLE',
+  'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
   'IMPORT_SOURCE_ALREADY_EXISTS',
   'IMPORT_SOURCE_NOT_FOUND',
   'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
@@ -1520,6 +1541,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   IMPORT_AMBIGUOUS_NUMBER_FORMAT: ['value', 'column'],
   // AUT-4305: the opening stock row with a fraction on a piece-counted item.
   IMPORT_QUANTITY_NOT_WHOLE: ['row', 'sku', 'unit', 'quantity'],
+  // AUT-2976: the earlier row that holds the same open item.
+  IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE: ['row'],
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
@@ -1530,6 +1553,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'scheduledStartAt',
   ],
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
+  WORKSHOP_ORDER_AT_OTHER_SITE: ['siteId', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   VEHICLE_RESERVATION_CHANGED: [
     'customerId',
@@ -1629,6 +1653,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'nextFreeNumber',
     'legalEntityId',
   ],
+  // Same three fields for a credit note series (AUT-2948).
+  CREDIT_NOTE_NUMBER_ALREADY_USED: [
+    'takenNumber',
+    'nextFreeNumber',
+    'legalEntityId',
+  ],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -1680,6 +1710,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_TRANSFER_QTY_TOO_LARGE: ['max'],
   // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
   INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
+  // Description of the 0 % workshop line that has no reason.
+  WORKSHOP_ZERO_RATE_REASON_REQUIRED: ['description'],
   // Comma-joined VAT rates allowed for the legal entity country of the active site.
   PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED: ['rates'],
   // 1-based position (string) of the invalid sales order line.

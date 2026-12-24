@@ -496,10 +496,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
 
-    it("renders not-found card when order is null", () => {
+    it("renders not-found card when the API answers 404", () => {
       asMock(workshopApi.useWorkshopOrder).mockReturnValue({
-        data: null,
+        data: undefined,
         isLoading: false,
+        error: Object.assign(new Error("Failed to fetch workshop order"), { status: 404 }),
       });
 
       renderComponent();
@@ -509,6 +510,22 @@ describe("WorkshopOrderDetails Characterization", () => {
         screen.getByText("Der gewählte Werkstattauftrag existiert nicht."),
       ).toBeInTheDocument();
       expect(screen.getByText("Zurück zu Werkstattaufträgen")).toBeInTheDocument();
+    });
+
+    it("offers Erneut laden instead of not-found when the order could not be loaded", () => {
+      const refetch = vi.fn();
+      asMock(workshopApi.useWorkshopOrder).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: Object.assign(new Error("Failed to fetch workshop order"), { status: 500 }),
+        refetch,
+      });
+
+      renderComponent();
+
+      expect(screen.queryByText("Der gewählte Werkstattauftrag existiert nicht.")).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Erneut laden" }).click();
+      expect(refetch).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -2260,7 +2277,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       await waitFor(() => {
         expect(screen.getAllByText(formattedCurrencyPattern(155)).length).toBeGreaterThan(0);
       });
-      expect(screen.getAllByText(formattedCurrencyPattern(13.15)).length).toBeGreaterThan(0);
+      // AUT-4368: VAT is listed per rate.
+      expect(screen.getAllByText(formattedCurrencyPattern(3.15)).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(formattedCurrencyPattern(10)).length).toBeGreaterThan(0);
       expect(screen.getAllByText(formattedCurrencyPattern(168.15)).length).toBeGreaterThan(0);
     });
   });

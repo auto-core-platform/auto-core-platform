@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
+import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -848,6 +849,33 @@ describe('loaner booking protocol print in Cmd+K', () => {
     } finally {
       printSpy.mockRestore()
     }
+  })
+})
+
+describe('who had the loaner in Cmd+K (AUT-3984)', () => {
+  function historyIds() {
+    const section = buildPaletteContextSection(
+      { entity: 'loaner_history', id: '' },
+      accessForRole('SALES'),
+      '',
+      {},
+      translations,
+      {} as never,
+    )
+    return section?.items.map((item) => item.id) ?? []
+  }
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    document.body.innerHTML = ''
+  })
+
+  it('offers print only while an answer is on screen, whatever the URL says', () => {
+    window.history.replaceState(null, '', '/workshop/loaner-vehicles/who-had?vehicle=v1&date=2026-01-01&time=10:00')
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryExport])
+
+    document.body.innerHTML = `<section ${WHO_HAD_ANSWER_ATTRIBUTE}></section>`
+    expect(historyIds()).toEqual([ENTITY_ACTION_IDS.loanerHistoryPrint, ENTITY_ACTION_IDS.loanerHistoryExport])
   })
 })
 

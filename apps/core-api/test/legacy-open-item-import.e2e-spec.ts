@@ -1,17 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
+import { io, type Socket } from 'socket.io-client';
+import {
+  DASHBOARD_ENTITY_UPDATED_EVENT,
+  type DashboardEntityUpdatedPayload,
+} from '../src/dashboard-realtime/dashboard-events.types.js';
 import { publishOpenItemSnapshot } from '../src/import/legacy-open-item-import.apply.js';
 import {
   parseMigrationManifestJson,
   validateMigrationBundle,
 } from '../src/import/migration-manifest.validator.js';
+import {
+  addDays,
+  daysOverdue,
+  viennaToday,
+} from '../src/finance/receivables/receivables-bucket.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
+import { createE2eTenant } from './helpers/e2e-suite.js';
 import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
 } from './tenant-test-utils.js';
@@ -97,6 +110,28 @@ const SNAPSHOT = () => [
     remaining_amount: '30.00',
   }),
 ];
+
+/** A dashboard socket that collects the snapshot events it gets. */
+async function listen(baseUrl: string, token: string) {
+  const socket: Socket = io(`${baseUrl}/dashboard-realtime`, {
+    path: '/api/socket.io',
+    transports: ['websocket'],
+    reconnection: false,
+    auth: { token: token.replace(/^Bearer /, '') },
+  });
+  const events: DashboardEntityUpdatedPayload[] = [];
+  socket.on(
+    DASHBOARD_ENTITY_UPDATED_EVENT,
+    (payload: DashboardEntityUpdatedPayload) => {
+      if (payload.type === 'LEGACY_OPEN_ITEM_SNAPSHOT') events.push(payload);
+    },
+  );
+  await new Promise<void>((resolve, reject) => {
+    socket.once('connect', () => resolve());
+    socket.once('connect_error', reject);
+  });
+  return { socket, events };
+}
 
 describe('Legacy open item import (e2e)', () => {
   const suite = setupImportE2eSuite('aut630-open');
@@ -254,6 +289,96 @@ describe('Legacy open item import (e2e)', () => {
     );
   });
 
+  it('sums open and overdue amounts over all pages, without future instalments, like the database (AUT-2973)', async () => {
+    const tenantId = suite.tenant.tenantId;
+    await importSnapshot([
+      item({
+        doc_no: 'DUE-001',
+        original_amount: '450.00',
+        remaining_amount: '450.00',
+      }),
+      item({
+        external_id: 'OI002',
+        doc_no: 'RATE-001',
+        due_date: day(3),
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        instalments: JSON.stringify([
+          { due_date: day(-10), remaining_amount: '300.00' },
+          { due_date: day(3), remaining_amount: '300.00' },
+        ]),
+      }),
+      item({
+        external_id: 'OI003',
+        customer_external_id: 'C002',
+        doc_no: 'NEW-001',
+        due_date: day(30),
+        original_amount: '30.00',
+        remaining_amount: '30.00',
+      }),
+    ]);
+
+    const customerId = customerIds.C001;
+    for (const query of [
+      `?customerId=${customerId}&overdue=true`,
+      `?customerId=${customerId}`,
+      `?customerId=${customerId}&pageSize=1&page=2`,
+    ]) {
+      expect((await get(query).expect(200)).body.totals).toMatchObject({
+        remaining_amount: '1050.00',
+        overdue_amount: '750.00',
+      });
+    }
+    const { totals, aging } = (await get('').expect(200)).body;
+    expect(totals).toMatchObject({
+      remaining_amount: '1080.00',
+      overdue_amount: '750.00',
+    });
+    // The age groups split the same figure (AUT-2983).
+    expect(
+      aging.buckets.reduce(
+        (sum: number, group: { overdue_amount: string }) =>
+          sum + Number(group.overdue_amount),
+        0,
+      ),
+    ).toBe(750);
+    expect(
+      (await get(`?customerId=${customerIds.C002}`).expect(200)).body.totals,
+    ).toMatchObject({ remaining_amount: '30.00', overdue_amount: '0.00' });
+
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: {
+        tenant_id: tenantId,
+        doc_type: 'OPEN_ITEM',
+        superseded_by_run_id: null,
+      },
+    });
+    expect(
+      docs
+        .reduce((total, doc) => total + Number(doc.remaining_amount), 0)
+        .toFixed(2),
+    ).toBe('1080.00');
+    const past = docs.flatMap((doc) => {
+      const { instalments } = doc.payload_json as {
+        instalments: { due_date: string; remaining_amount: string }[];
+      };
+      return instalments.length
+        ? instalments
+        : [
+            {
+              due_date: doc.due_date!.toISOString().slice(0, 10),
+              remaining_amount: String(doc.remaining_amount),
+            },
+          ];
+    });
+    expect(
+      past
+        .filter((entry) => entry.due_date < day(0))
+        .reduce((total, entry) => total + Number(entry.remaining_amount), 0)
+        .toFixed(2),
+    ).toBe('750.00');
+  });
+
   it('filters by overdue and customer, exports CSV and summarises a customer', async () => {
     await importSnapshot(SNAPSHOT());
 
@@ -366,7 +491,7 @@ describe('Legacy open item import (e2e)', () => {
       .split('\r\n')
       .find((line: string) => line.includes('OLD-C02'));
     expect(creditLine).toContain('Gutschrift;');
-    expect(creditLine).toMatch(/;Nein;[^;]*;0;0,00$/);
+    expect(creditLine).toMatch(/;Nein;0;[^;]*;0;0,00$/);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -446,7 +571,8 @@ describe('Legacy open item import (e2e)', () => {
     const line = exported.text
       .split('\r\n')
       .find((entry: string) => entry.includes('RE-A-2001'));
-    expect(line?.endsWith(`;Yes;${day(10)};1;300.00`)).toBe(true);
+    const age = daysOverdue(day(-20), viennaToday());
+    expect(line?.endsWith(`;Yes;${age};${day(10)};1;300.00`)).toBe(true);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -456,6 +582,48 @@ describe('Legacy open item import (e2e)', () => {
       await get(`/customers/${customerIds.C002}/summary`).expect(200)
     ).body;
     expect(other.overdue_count).toBe(0);
+  });
+
+  it('sums the CSV overdue amount over items with and without instalments', async () => {
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI300',
+        doc_no: 'RE-A-3001',
+        original_amount: '600.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments: JSON.stringify([
+          { due_date: day(-20), remaining_amount: '300.00' },
+          { due_date: day(10), remaining_amount: '300.00' },
+        ]),
+      }),
+    ]);
+
+    const amounts = Object.fromEntries(
+      (await get('').expect(200)).body.items.map(
+        (entry: { doc_no: string; overdue_amount: string }) => [
+          entry.doc_no,
+          entry.overdue_amount,
+        ],
+      ),
+    );
+    expect(amounts).toEqual({
+      'OLD-001': '70.00',
+      'OLD-C01': '0.00',
+      'OLD-002': '0.00',
+      'RE-A-3001': '300.00',
+    });
+
+    const exported = await get('/export')
+      .set('Accept-Language', 'en')
+      .expect(200);
+    const sum = exported.text
+      .trimEnd()
+      .split('\r\n')
+      .slice(1)
+      .reduce((total, row) => total + Number(row.split(';').at(-1)), 0);
+    expect(sum).toBe(370);
   });
 
   it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
@@ -644,6 +812,37 @@ describe('Legacy open item import (e2e)', () => {
 
     const list = (await get('').expect(200)).body;
     expect(list.items).toHaveLength(3);
+  });
+
+  it('warns on a document listed twice and still imports both rows', async () => {
+    const job = await open.dryRun(
+      csv([
+        item({ external_id: 'OI600', doc_no: 'VS-dup' }),
+        item({ external_id: 'OI601', doc_no: 'VS-dup' }),
+        item({
+          external_id: 'OI602',
+          doc_no: 'VS-dup',
+          remaining_amount: '20.00',
+        }),
+      ]),
+    );
+    expect(job.totals).toMatchObject({ create: 3, error: 0 });
+    const rows = await open.rowsOf(job.id);
+    expect(rows.map((row) => row.warnings)).toEqual([
+      [],
+      [
+        expect.objectContaining({
+          code: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
+          params: { row: String(rows[0].row_no) },
+        }),
+      ],
+      [],
+    ]);
+
+    await open.applyJob(job.id);
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(3);
+    expect(list.totals.remaining_amount).toBe('160.00');
   });
 
   it('warns on an older file and replaces the newer snapshot only after confirmation', async () => {
@@ -1048,6 +1247,165 @@ describe('Legacy open item import (e2e)', () => {
     expect(other.totals.remaining_amount).toBe('0.00');
   });
 
+  describe('sorting, days overdue and age groups (AUT-2983)', () => {
+    /** Days past due per group boundary; negative is not yet due. */
+    const AGES = [-5, 0, 1, 30, 31, 60, 61, 90, 91, 300];
+    const COUNT = 120;
+
+    /** Days relative to the Vienna day, the reference day of the list. */
+    const due = (daysPast: number) => addDays(viennaToday(), -daysPast);
+    const rows = () =>
+      Array.from({ length: COUNT }, (_, index) =>
+        item({
+          external_id: `S${index}`,
+          doc_no: `SORT-${String(index).padStart(3, '0')}`,
+          customer_external_id: index % 2 ? 'C002' : 'C001',
+          due_date: due(AGES[index % AGES.length]),
+          original_amount: '1000.00',
+          // 37 is coprime to 120, so every amount 1..120 appears once, unordered.
+          remaining_amount: `${((index * 37) % COUNT) + 1}.00`,
+        }),
+      );
+
+    type Row = {
+      doc_no: string;
+      customer_name: string;
+      due_date: string;
+      remaining_amount: string;
+      days_overdue: number;
+    };
+
+    async function allPages(query: string): Promise<Row[]> {
+      const pages = await Promise.all(
+        [1, 2, 3].map((page) =>
+          get(`?pageSize=50&page=${page}&${query}`).expect(200),
+        ),
+      );
+      return pages.flatMap((response) => response.body.items as Row[]);
+    }
+
+    const stored = () =>
+      suite.prisma.legacyDocument.findMany({
+        where: {
+          tenant_id: suite.tenant.tenantId,
+          doc_type: 'OPEN_ITEM',
+          superseded_by_run_id: null,
+        },
+        select: { doc_no: true, due_date: true, remaining_amount: true },
+      });
+
+    beforeEach(async () => {
+      await importSnapshot(rows());
+    });
+
+    it('WHEN sorted by remaining THEN the order holds over all pages and the totals equal the database', async () => {
+      const amounts = (await stored()).map((row) =>
+        Number(row.remaining_amount),
+      );
+      const desc = await allPages('sort=remaining&direction=desc');
+      expect(desc.map((row) => Number(row.remaining_amount))).toEqual(
+        [...amounts].sort((a, b) => b - a),
+      );
+      const asc = await allPages('sort=remaining&direction=asc');
+      expect(asc.map((row) => Number(row.remaining_amount))).toEqual(
+        [...amounts].sort((a, b) => a - b),
+      );
+      const body = (await get('?sort=remaining').expect(200)).body;
+      expect(Number(body.totals.remaining_amount)).toBe(
+        amounts.reduce((sum, value) => sum + value, 0),
+      );
+    });
+
+    it('WHEN sorted by due date or customer THEN the order holds over all pages and in the CSV', async () => {
+      const oldest = await allPages('sort=dueDate&direction=asc');
+      expect(oldest).toHaveLength(COUNT);
+      const days = oldest.map((row) => row.due_date);
+      expect(days).toEqual([...days].sort());
+      expect(oldest[0].days_overdue).toBe(300);
+      expect(oldest[COUNT - 1].days_overdue).toBe(0);
+      const newest = await allPages('sort=dueDate&direction=desc');
+      expect(newest.map((row) => row.due_date)).toEqual([...days].reverse());
+
+      const byCustomer = await allPages('sort=customer&direction=desc');
+      const names = byCustomer.map((row) => row.customer_name);
+      expect(names).toEqual([
+        ...Array<string>(60).fill('Beta GmbH'),
+        ...Array<string>(60).fill('Alpha GmbH'),
+      ]);
+
+      for (const query of [
+        'sort=remaining&direction=desc',
+        'sort=dueDate&direction=asc',
+      ]) {
+        const csvText = (await get(`/export?${query}`).expect(200)).text;
+        const exported = csvText.trim().split('\r\n').slice(1);
+        expect(exported.map((line) => line.split(';')[2])).toEqual(
+          (await allPages(query)).map((row) => row.doc_no),
+        );
+      }
+    });
+
+    it('WHEN age groups are read THEN they add up to the overdue sum and each filters its own day range', async () => {
+      const today = viennaToday();
+      const overdue = (await stored()).filter(
+        (row) => row.due_date!.toISOString().slice(0, 10) < today,
+      );
+      const expected = overdue.reduce(
+        (sum, row) => sum + Number(row.remaining_amount),
+        0,
+      );
+      const { aging } = (await get('').expect(200)).body;
+      expect(
+        Number((await get('').expect(200)).body.totals.overdue_amount),
+      ).toBe(expected);
+      expect(
+        aging.buckets.reduce(
+          (sum: number, group: { overdue_amount: string }) =>
+            sum + Number(group.overdue_amount),
+          0,
+        ),
+      ).toBe(expected);
+
+      const ranges = {
+        DAYS_1_30: [1, 30],
+        DAYS_31_60: [31, 60],
+        DAYS_61_90: [61, 90],
+        DAYS_91_PLUS: [91, 300],
+      } as const;
+      for (const [bucket, [min, max]] of Object.entries(ranges)) {
+        const body = (await get(`?bucket=${bucket}&pageSize=200`).expect(200))
+          .body;
+        const found = (body.items as Row[]).map((row) => row.days_overdue);
+        expect([Math.min(...found), Math.max(...found)]).toEqual([min, max]);
+        const group = aging.buckets.find(
+          (entry: { bucket: string }) => entry.bucket === bucket,
+        );
+        expect(body.total).toBe(group.count);
+        expect(body.totals.overdue_amount).toBe(group.overdue_amount);
+        // Choosing a group does not change the group figures.
+        expect(body.aging).toEqual(aging);
+      }
+      const csvText = (await get('/export?bucket=DAYS_91_PLUS').expect(200))
+        .text;
+      expect(csvText.trim().split('\r\n')).toHaveLength(
+        aging.buckets[3].count + 1,
+      );
+    });
+
+    it('WHEN another tenant sorts or filters THEN it sees nothing; an unknown sort or group is a 400', async () => {
+      const foreign = (
+        await get('?sort=dueDate&bucket=DAYS_91_PLUS', suite.otherToken).expect(
+          200,
+        )
+      ).body;
+      expect(foreign.total).toBe(0);
+      expect(foreign.totals.overdue_amount).toBe('0.00');
+      await get('?sort=doc_no').expect(400);
+      await get('?bucket=NOT_DUE').expect(400);
+      await get('?direction=up').expect(400);
+    });
+  });
+
   describe('overdue flag (amount-free)', () => {
     const flagPath = (customerId: string) =>
       `/customers/${customerId}/overdue-flag`;
@@ -1062,6 +1420,7 @@ describe('Legacy open item import (e2e)', () => {
         expect(body).toEqual({
           customer_id: customerIds.C001,
           has_overdue: true,
+          as_of: day(-1),
         });
       }
       await get(flagPath(customerIds.C001), tech).expect(403);
@@ -1086,7 +1445,11 @@ describe('Legacy open item import (e2e)', () => {
       const flag = async (bearer = sales) =>
         (await get(flagPath(customerIds.C001), bearer).expect(200))
           .body as unknown;
-      const no = { customer_id: customerIds.C001, has_overdue: false };
+      const no = {
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      };
 
       await createInvoice('DRAFT', -10);
       await createInvoice('ISSUED', 10);
@@ -1133,11 +1496,68 @@ describe('Legacy open item import (e2e)', () => {
       // C002 has only an item due in the future and a settled overdue one.
       expect(
         (await get(flagPath(customerIds.C002), sales).expect(200)).body,
-      ).toEqual({ customer_id: customerIds.C002, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C002,
+        has_overdue: false,
+        as_of: null,
+      });
       expect(
         (await get(flagPath(customerIds.C001), suite.otherToken).expect(200))
           .body,
-      ).toEqual({ customer_id: customerIds.C001, has_overdue: false });
+      ).toEqual({
+        customer_id: customerIds.C001,
+        has_overdue: false,
+        as_of: null,
+      });
     });
+  });
+
+  it('signals one publish with one event, only to members of the tenant who may read the open items (AUT-2985)', async () => {
+    await suite.app.listen(0);
+    const baseUrl = (await suite.app.getUrl()).replace('[::1]', '127.0.0.1');
+    const other = await createE2eTenant(
+      suite.app,
+      suite.prisma,
+      'aut2985-other',
+    );
+    const bearer = (role: 'ACCOUNTING' | 'SALES' | 'TECH') =>
+      createMemberBearer(
+        suite.prisma,
+        suite.app.get(AuthService),
+        { ...suite.tenant, firebaseUid: '', email: '', role },
+        role,
+      );
+    const clients = {
+      admin: await listen(baseUrl, suite.token),
+      accounting: await listen(baseUrl, await bearer('ACCOUNTING')),
+      sales: await listen(baseUrl, await bearer('SALES')),
+      tech: await listen(baseUrl, await bearer('TECH')),
+      stranger: await listen(baseUrl, other.authToken),
+    };
+    try {
+      await importSnapshot(SNAPSHOT());
+      // The events are sent after the apply; give a second or a wrong recipient the time to show up.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+      const run = await suite.prisma.migrationRun.findFirstOrThrow({
+        where: { tenant_id: suite.tenant.tenantId },
+        select: { id: true },
+      });
+      const expected = {
+        type: 'LEGACY_OPEN_ITEM_SNAPSHOT',
+        action: 'UPDATED',
+        entityId: run.id,
+        asOf: day(-1),
+        timestamp: expect.any(String) as string,
+      };
+      expect(clients.admin.events).toEqual([expected]);
+      expect(clients.accounting.events).toEqual([expected]);
+      expect(clients.sales.events).toEqual([]);
+      expect(clients.tech.events).toEqual([]);
+      expect(clients.stranger.events).toEqual([]);
+    } finally {
+      for (const client of Object.values(clients)) client.socket.disconnect();
+      await cleanupTestTenantGraph(suite.prisma, other.tenantId);
+    }
   });
 });

@@ -168,6 +168,8 @@
       "metricCount": "{{sourceLabel}} total",
       "metricSum": "{{sourceLabel}} Sum"
     },
+    "dueOn": "due {{date}}",
+    "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
     "editWidgetTitle": "Edit widget",
@@ -192,6 +194,8 @@
     "cardLoadFailed": "Could not be loaded",
     "retry": "Try again",
     "noWidgetData": "No data for this widget.",
+    "partialSumWithheld": "No sum: only {{count}} of {{total}} loaded",
+    "partialChartWithheld": "No chart: only {{count}} of {{total}} loaded",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
@@ -369,6 +373,7 @@
       "partsReady": "Parts are ready: {{title}}"
     },
     "loading": "Loading…",
+    "rateLimited": "Too many requests. Retrying in {{seconds}} s.",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
       "description": "Sign-in could not be completed. Please reload the page or sign in again.",

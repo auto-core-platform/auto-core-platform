@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 
@@ -40,6 +40,12 @@ test.describe("Vehicle stock as ACCOUNTING (AUT-1776)", () => {
         }),
     );
     await ensureDefaultScopeContextHandshake(page);
+    // No stored widgets, and the role defaults were already offered: the dashboard shows only its fixed cards.
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/dashboard-widgets"),
+      (route) =>
+        route.fulfill({ json: { data: [], defaultsOffered: true } }),
+    );
     for (const path of ["/api/me/sites", "/api/saved-views"]) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.fulfill({

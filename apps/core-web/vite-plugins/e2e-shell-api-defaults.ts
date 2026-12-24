@@ -1,4 +1,4 @@
-import type { Plugin } from 'vite'
+import type { Connect, Plugin } from 'vite'
 
 /**
  * GET endpoints that the app shell (sidebar, header) loads on every page, with their empty answer.
@@ -11,9 +11,13 @@ import type { Plugin } from 'vite'
 export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   '/api/agent-supervision/summary': { count: 0, expires_today_count: 0 },
   '/api/hr/leave/pending': [],
+  // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
+  '/api/customers/duplicate-check': { data: [] },
+  '/api/me/sites': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],
   '/api/parts-requisitions/shortages': { data: [], meta: { total: 0, page: 1, pageSize: 1, pageCount: 1 } },
+  '/api/saved-views': { data: [] },
 }
 
 /** The photo gallery of a stock vehicle loads on the stock detail and the vehicle file: its path carries the id. */
@@ -24,23 +28,31 @@ function defaultAnswer(path: string): { body: unknown } | null {
   return Object.hasOwn(E2E_SHELL_API_DEFAULTS, path) ? { body: E2E_SHELL_API_DEFAULTS[path] } : null
 }
 
-/** Serves {@link E2E_SHELL_API_DEFAULTS} from `vite preview`. Only playwright.config.ts enables it. */
+/** True for a request that the web servers of the UI tests answer with a default, so a spec needs no mock for it. */
+export function isShellApiDefault(method: string, path: string): boolean {
+  return method === 'GET' && defaultAnswer(path) !== null
+}
+
+/** Serves {@link E2E_SHELL_API_DEFAULTS} from the dev and the preview server. Only playwright.config.ts enables it. */
 export function e2eShellApiDefaultsPlugin(enabled: boolean): Plugin {
+  const serveDefaults: Connect.NextHandleFunction = (req, res, next) => {
+    const path = (req.url ?? '').split('?')[0]
+    const answer = req.method === 'GET' ? defaultAnswer(path) : null
+    if (!answer) {
+      next()
+      return
+    }
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(answer.body))
+  }
   return {
     name: 'e2e-shell-api-defaults',
+    // Both registered in the hook body, so they run before the /api proxy.
+    configureServer(server) {
+      if (enabled) server.middlewares.use(serveDefaults)
+    },
     configurePreviewServer(server) {
-      if (!enabled) return
-      // Registered in the hook body, so it runs before the /api proxy.
-      server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? '').split('?')[0]
-        const answer = req.method === 'GET' ? defaultAnswer(path) : null
-        if (!answer) {
-          next()
-          return
-        }
-        res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(answer.body))
-      })
+      if (enabled) server.middlewares.use(serveDefaults)
     },
   }
 }

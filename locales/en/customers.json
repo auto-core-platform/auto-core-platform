@@ -305,6 +305,7 @@
     "legacyOpenItemsDetail_one": "{{count}} item, {{overdue}} overdue, as of {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} items, {{overdue}} overdue, as of {{date}}",
     "overdueInvoicesHint": "Overdue invoices – check with accounting",
+    "overdueInvoicesHintAsOf": "Legacy data as of {{date}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
     "receivablesBadgeOpen": "Open {{open}}",
     "receivablesBadgeLink": "{{amounts}} – show open items",
@@ -316,6 +317,11 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "duplicate": {
+      "exists": "{{customer}} already exists",
+      "open": "Open this customer",
+      "createAnyway": "Create anyway"
+    },
     "openExisting": "Open customer",
     "moreDetails": "More details",
     "requiredHint": "* Required",

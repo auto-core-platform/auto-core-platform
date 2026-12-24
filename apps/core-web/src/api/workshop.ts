@@ -34,6 +34,7 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-checklist-patch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
+import { throwApiResponseError } from './api-error'
 
 const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
@@ -518,7 +519,8 @@ export function workshopOrderDetailQueryOptions(id: string) {
     queryKey: workshopKeys.detail(id),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop order')
+      // Status and body stay on the error: the page tells "not found" from "other site" and "not loaded" (AUT-4020).
+      if (!response.ok) await throwApiResponseError(response, 'Failed to fetch workshop order')
       const json = await response.json()
       return normalizeOrder(json)
     },
@@ -1032,6 +1034,8 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   catalogItemId?: string | null
   standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
   standardTimeFitmentId?: string
+  taxRate?: number
+  taxReason?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

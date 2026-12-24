@@ -168,6 +168,8 @@
       "metricCount": "{{sourceLabel}} gesamt",
       "metricSum": "{{sourceLabel}} Summe"
     },
+    "dueOn": "fällig {{date}}",
+    "openAmount": "offen {{amount}}",
     "openFullList": "Alle anzeigen",
     "openSourceTitle": "Liste öffnen",
     "editWidgetTitle": "Widget bearbeiten",
@@ -192,6 +194,8 @@
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
+    "partialSumWithheld": "Keine Summe: nur {{count}} von {{total}} geladen",
+    "partialChartWithheld": "Kein Diagramm: nur {{count}} von {{total}} geladen",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
@@ -369,6 +373,7 @@
       "partsReady": "Teile liegen bereit: {{title}}"
     },
     "loading": "Laden…",
+    "rateLimited": "Zu viele Anfragen. Neuer Versuch in {{seconds}} s.",
     "skipToMainContent": "Zum Hauptinhalt springen",
     "authInitTimedOut": {
       "description": "Die Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie die Seite neu oder melden Sie sich erneut an.",

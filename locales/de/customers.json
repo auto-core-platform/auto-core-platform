@@ -305,6 +305,7 @@
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
+    "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
     "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
@@ -316,6 +317,11 @@
     "updated": "Kunde aktualisiert",
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
+    "duplicate": {
+      "exists": "{{customer}} gibt es schon",
+      "open": "Diesen Kunden öffnen",
+      "createAnyway": "Trotzdem neu anlegen"
+    },
     "openExisting": "Kunden öffnen",
     "moreDetails": "Weitere Angaben",
     "requiredHint": "* Pflichtfeld",
