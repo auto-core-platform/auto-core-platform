@@ -29,7 +29,7 @@ describe('fetchWidgetRows of a source with a capped count (AUT-2994)', () => {
 
     const { rows } = await fetchWidgetRows('/api/sales/invoices?pagination=cursor&limit=25', 'invoices')
 
-    expect(rows).toEqual([{ id: 'inv-1', customer: { ...customer, last_name: 'Taxi Muster KG' } }])
+    expect(rows).toEqual([{ id: 'inv-1', customer_name: 'Taxi Muster KG', customer: { ...customer, last_name: 'Taxi Muster KG' } }])
   })
 })
 

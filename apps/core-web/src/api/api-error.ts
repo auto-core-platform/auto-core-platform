@@ -269,10 +269,9 @@ export async function fetchJsonWithAuth<T>(
   input: RequestInfo | URL,
   fallbackMessage: string,
   init?: RequestInit,
+  send: typeof fetchWithAuth = fetchWithAuth,
 ): Promise<T> {
-  const response = await (init === undefined
-    ? fetchWithAuth(input)
-    : fetchWithAuth(input, init));
+  const response = await (init === undefined ? send(input) : send(input, init));
   if (!response.ok) {
     const data = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined
     const error = { status: response.status, data }

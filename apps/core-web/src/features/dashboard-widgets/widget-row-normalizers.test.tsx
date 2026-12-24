@@ -99,7 +99,7 @@ describe('company without a contact person in the widgets (AUT-2994)', () => {
   })
 
   it('leaves a row without a customer as it is', () => {
-    expect(normalizeWidgetRows('sales-orders', [{ id: 'a', customer: null }])).toEqual([{ id: 'a', customer: null }])
+    expect(normalizeWidgetRows('sales-orders', [{ id: 'a', customer: null }])).toEqual([{ id: 'a', customer: null, customer_name: '' }])
   })
 })
 
