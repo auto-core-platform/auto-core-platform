@@ -43,7 +43,11 @@ function localizedCopy(
     locale,
     t,
     title: isCreditNoteSnapshot(snapshot)
-      ? t('invoice.creditTitle')
+      ? t(
+          snapshot.reversed_credit_note
+            ? 'invoice.creditReversalTitle'
+            : 'invoice.creditTitle',
+        )
       : t('invoice.title'),
     vatIdLabel: t(vatKey),
     legalNotice: locale === 'de' ? null : t('legal.authoritativeGermanNotice'),

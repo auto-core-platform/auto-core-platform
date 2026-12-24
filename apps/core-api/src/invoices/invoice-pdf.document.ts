@@ -76,6 +76,8 @@ function originalReferenceBlocks(parts: Parts): TypstBlock[] {
   const { snapshot, copy } = parts;
   const original = snapshot.original_document;
   if (!isCreditNoteSnapshot(snapshot) || !original) return [];
+  // A "Storno der Gutschrift" also names the credit note it reverses (AUT-2954).
+  const reversed = snapshot.reversed_credit_note;
   return [
     {
       type: 'box',
@@ -84,6 +86,14 @@ function originalReferenceBlocks(parts: Parts): TypstBlock[] {
         {
           type: 'fields',
           rows: [
+            ...(reversed
+              ? [
+                  field(
+                    copy.t('invoice.reversedCreditNoteLabel'),
+                    `${reversed.number} (${day(parts, reversed.date)})`,
+                  ),
+                ]
+              : []),
             field(copy.t('invoice.originalNumberLabel'), original.number),
             field(
               copy.t('invoice.originalDateLabel'),

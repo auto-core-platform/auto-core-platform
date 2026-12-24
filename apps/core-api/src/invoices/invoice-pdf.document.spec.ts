@@ -374,6 +374,30 @@ describe('InvoicePdfRenderer with Typst', () => {
     },
   );
 
+  it.each([
+    ['historical', () => dach({ invoice_number: 'GS-2026-0001' })],
+    ['localized', creditNote],
+  ])(
+    'names the reversed credit note and its invoice on a %s reversal',
+    async (_wording, base) => {
+      const text = await textOf({
+        ...base(),
+        document_kind: 'CREDIT_NOTE',
+        credit_title: 'Storno der Gutschrift',
+        original_document: creditNote().original_document,
+        reversed_credit_note: { number: 'GS-2026-0007', date: '2026-04-02' },
+      });
+
+      for (const expected of [
+        'Storno der Gutschrift',
+        'GS-2026-0007',
+        'RE-2026-0000',
+      ]) {
+        expect(text).toContain(expected);
+      }
+    },
+  );
+
   it('refuses the same character in a draft, which can still be corrected', async () => {
     const items = [{ ...legacy().items[0], description: 'Tausch A → B' }];
 
