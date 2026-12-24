@@ -223,6 +223,60 @@ describe('Legacy open item import (e2e)', () => {
     ]);
   }
 
+  it('imports the filled wizard template with German values, without invoice or payment (AUT-2967)', async () => {
+    const before = await countFinancialRows();
+    const template = await request(suite.app.getHttpServer())
+      .get('/api/imports/templates/LEGACY_OPEN_ITEM')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    const fields = template.body.fields as { key: string; label_de: string }[];
+    const header = fields.map((field) => field.label_de).join(';');
+    const german = createImportTestClient(suite, {
+      entityType: 'LEGACY_OPEN_ITEM',
+      sourceSystem: SOURCE,
+      headers: fields.map((field) => field.label_de),
+      auditEntityTypes: ['LegacyDocument'],
+      mapping: Object.fromEntries(
+        fields.map((field) => [field.key, field.label_de]),
+      ),
+    });
+    const toGerman = (iso: string) => iso.split('-').reverse().join('.');
+    const stamp = toGerman(day(-1));
+    const docDate = toGerman(day(-60));
+    const line = (no: string, type: string, amount: string) =>
+      `${no};;C001;${LEGAL_ENTITY};;${type};${no};${docDate};;EUR;${amount};${amount};${stamp};;`;
+
+    const blocked = await german.dryRun(
+      Buffer.from([header, line('OP-9', 'Rechnung', '1.234')].join('\n')),
+    );
+    expect(blocked.totals).toMatchObject({ create: 0, error: 1 });
+
+    const job = await german.dryRun(
+      Buffer.from(
+        [
+          header,
+          line('OP-1', 'Rechnung', '1.234,56'),
+          line('OP-2', 'Gutschrift', '-12,00'),
+        ].join('\n'),
+      ),
+    );
+    expect(job.totals).toMatchObject({ create: 2, error: 0 });
+    await german.applyJob(job.id);
+
+    const list = await get('').expect(200);
+    expect(list.body.totals.remaining_amount).toBe('1222.56');
+    expect(list.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          doc_type: 'INVOICE',
+          doc_date: day(-60),
+          remaining_amount: '1234.56',
+        }),
+      ]),
+    );
+    expect(await countFinancialRows()).toEqual(before);
+  });
+
   it('imports a snapshot read-only: totals match the control sum and no invoice or payment is created', async () => {
     const before = await countFinancialRows();
     const job = await open.dryRun(csv(SNAPSHOT()));
@@ -422,6 +476,71 @@ describe('Legacy open item import (e2e)', () => {
     ).body;
     expect(summary.count).toBe(3);
     expect(summary.net_open_amount).toBe('58.00');
+  });
+
+  it('finds a customer despite umlaut spelling or typo and items by amount, in list and CSV; doc numbers stay exact', async () => {
+    const extra = await customers.dryRun([
+      { external_id: 'C003', type: 'COMPANY', company_name: 'Taxi Pölzl KG' },
+      // Sounds like the letters of an "AR…" document number.
+      { external_id: 'C004', type: 'COMPANY', company_name: 'Auer GmbH' },
+    ]);
+    await customers.applyJob(extra.id);
+    await importSnapshot([
+      ...SNAPSHOT(),
+      item({
+        external_id: 'OI005',
+        customer_external_id: 'C003',
+        doc_no: 'TP-100',
+        original_amount: '100.00',
+        remaining_amount: '100.00',
+      }),
+      item({
+        external_id: 'OI006',
+        customer_external_id: 'C003',
+        doc_no: 'TP-200',
+        original_amount: '100.00',
+        remaining_amount: '40.00',
+      }),
+      item({
+        external_id: 'OI007',
+        customer_external_id: 'C004',
+        doc_no: 'AU-100',
+      }),
+    ]);
+    const found = async (search: string) =>
+      (
+        await get(`?search=${encodeURIComponent(search)}`).expect(200)
+      ).body.items
+        .map((entry: { doc_no: string }) => entry.doc_no)
+        .sort();
+
+    for (const search of ['Pölzl', 'Poelzl', 'Pölzll', '100', '100,00']) {
+      expect([search, await found(search)]).toEqual([
+        search,
+        ['TP-100', 'TP-200'],
+      ]);
+      const exported = await get(
+        `/export?search=${encodeURIComponent(search)}`,
+      ).expect(200);
+      expect(exported.text.trim().split('\n')).toHaveLength(3);
+    }
+    expect(await found('40')).toEqual(['TP-200']);
+    const typo = await get(`?search=${encodeURIComponent('Pölzll')}`);
+    expect(typo.body.totals.overdue_amount).toBe('140.00');
+    const foreign = await get('?search=Poelzl', suite.otherToken).expect(200);
+    expect(foreign.body.items).toEqual([]);
+    for (const search of [
+      'TP-101',
+      'OLD-003',
+      'AR2024-00123',
+      'AR202400123',
+      'AR/2024/00123',
+      '%',
+      '_',
+      'Xylophon',
+    ]) {
+      expect([search, await found(search)]).toEqual([search, []]);
+    }
   });
 
   it('never treats a past-due credit as overdue in list, totals, CSV and summary', async () => {

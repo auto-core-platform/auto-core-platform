@@ -188,7 +188,9 @@
       "noResults": "Keine Treffer",
       "noResultsDesc": "Suche oder Filter anpassen.",
       "rejectionReason": "Ablehnungsgrund",
-      "statusFailed": "Fehlgeschlagen"
+      "statusFailed": "Fehlgeschlagen",
+      "count": "{{loaded}} von {{total}}",
+      "countLoaded": "{{loaded}} geladen"
     },
     "finding": {
       "photoAlt": "Befund-Foto {{index}}",
@@ -334,6 +336,11 @@
     "error": "Beim Laden der Daten ist ein Fehler aufgetreten.",
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen"
+  },
+  "duplicateHint": {
+    "phone": "Telefonnummer gibt es schon bei {{initials}}",
+    "vat_id": "UID gibt es schon bei {{initials}}",
+    "open": "Diesen Kunden öffnen"
   },
   "changePreview": {
     "ops": {

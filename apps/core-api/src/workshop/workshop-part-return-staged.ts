@@ -3,10 +3,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  PartsReservationKind,
   PartsReservationStatus,
   Prisma,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import { lockRequisitionReservations } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { releaseStagedReservationStock } from '../parts-requisition/parts-requisition-lifecycle.release.js';
@@ -32,6 +34,11 @@ export interface ReturnStagedLineParams {
   returnLocationId: string;
   quantity?: number;
   ledger: LedgerService;
+  /**
+   * Set when the appointment of a planned order moved (AUT-4079): the job still needs the part, so the line keeps
+   * its quantity and the returned stock is reserved for it again in the return bin.
+   */
+  keepDemand?: { atp: AtpService };
 }
 
 type StagedReservationRow = {
@@ -193,10 +200,12 @@ async function updateLineItemAfterReturn(
     (sum, r) => sum.add(r.quantity_consumed),
     ZERO,
   );
-  const newLineQuantity = Prisma.Decimal.max(
-    consumed,
-    new Prisma.Decimal(lineQuantity).sub(requestedReturn),
-  );
+  const newLineQuantity = params.keepDemand
+    ? new Prisma.Decimal(lineQuantity)
+    : Prisma.Decimal.max(
+        consumed,
+        new Prisma.Decimal(lineQuantity).sub(requestedReturn),
+      );
   const hasActiveSlices = allReservations.some(isActiveSlice);
   const hasStaged = allReservations.some(
     (r) => isActiveSlice(r) && new Prisma.Decimal(r.quantity_staged).gt(ZERO),
@@ -204,7 +213,9 @@ async function updateLineItemAfterReturn(
 
   let nextLineStatus: WorkshopPartLineExecutionStatus =
     WorkshopPartLineExecutionStatus.PENDING_PICK;
-  if (!hasActiveSlices && newLineQuantity.lte(ZERO)) {
+  if (params.keepDemand) {
+    // The returned quantity has to be picked again, whatever else of the line is still in the box.
+  } else if (!hasActiveSlices && newLineQuantity.lte(ZERO)) {
     nextLineStatus = WorkshopPartLineExecutionStatus.CANCELLED;
   } else if (
     !hasActiveSlices &&
@@ -229,6 +240,37 @@ async function updateLineItemAfterReturn(
   await tx.workshopTask.updateMany({
     where: { id: taskId, tenant_id: tenantId },
     data: { line_items_version: { increment: 1 } },
+  });
+}
+
+/** New open reservation on the return bin, so the stock stays held for the line until it is picked again. */
+async function reserveReturnedQuantity(
+  tx: Prisma.TransactionClient,
+  params: ReturnStagedLineParams & { catalogItemId: string },
+  atp: AtpService,
+  quantity: Prisma.Decimal,
+): Promise<void> {
+  const { tenantId, siteId, lineItemId, catalogItemId, returnLocationId } =
+    params;
+  const stock = await tx.inventoryStock.findFirstOrThrow({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: catalogItemId,
+      location_id: returnLocationId,
+    },
+    select: { id: true },
+  });
+  await atp.reserveOnHand({ stockId: stock.id, quantity, siteId }, tx);
+  await tx.partsReservation.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_line_item_id: lineItemId,
+      quantity,
+      kind: PartsReservationKind.ON_HAND,
+      status: PartsReservationStatus.OPEN,
+      location_id: returnLocationId,
+    },
   });
 }
 
@@ -308,6 +350,14 @@ export async function returnStagedLineQuantity(
     await recomputeRequisitionStatus(tx, tenantId, requisitionId);
   }
 
+  if (params.keepDemand) {
+    await reserveReturnedQuantity(
+      tx,
+      { ...params, catalogItemId },
+      params.keepDemand.atp,
+      requestedReturn,
+    );
+  }
   await updateLineItemAfterReturn(tx, params, requestedReturn);
 
   return {

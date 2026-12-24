@@ -40,6 +40,22 @@
       "public": true,
       "params": []
     },
+    "AGENT_PROPOSAL_ALREADY_DECIDED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_MANUAL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+      "public": true,
+      "params": []
+    },
     "AGENT_PROPOSAL_ORDER_CANCELLED": {
       "public": true,
       "params": []
@@ -779,6 +795,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_MARGIN_PURCHASE_PRICE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
       "public": true,
       "params": []
@@ -810,6 +830,12 @@
     "CREDIT_NOTE_STALE": {
       "public": true,
       "params": []
+    },
+    "CREDIT_NOTE_STOCK_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
     },
     "CREDIT_NOT_AVAILABLE": {
       "public": true,
@@ -2833,6 +2859,20 @@
         "bookedBy"
       ]
     },
+    "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
+      "public": true,
+      "params": [
+        "maxOdometer"
+      ]
+    },
+    "LOANER_CORRECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CORRECTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_DAILY_RATE_TOO_LARGE": {
       "public": true,
       "params": []
@@ -2875,6 +2915,13 @@
       "public": true,
       "params": []
     },
+    "LOANER_ODOMETER_IN_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "drivenKm",
+        "days"
+      ]
+    },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
       "params": [
@@ -2910,6 +2957,10 @@
       "params": []
     },
     "LOANER_RETURN_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RETURN_NOT_CORRECTABLE": {
       "public": true,
       "params": []
     },
@@ -4055,6 +4106,10 @@
       "public": true,
       "params": []
     },
+    "ROUNDING_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
@@ -4768,6 +4823,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_FEE_SET_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_IMPORT_STATUS_MISSING": {
       "public": true,
       "params": []
@@ -5269,6 +5328,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
@@ -5691,6 +5754,13 @@
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
       "params": []
+    },
+    "WORKSHOP_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "siteId",
+        "siteName"
+      ]
     },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,

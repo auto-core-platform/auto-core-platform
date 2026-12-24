@@ -267,7 +267,7 @@ async function installImportMocks(
       external_id: string | null
       action: string
       entity_id: string | null
-      errors: Array<{ code: string; message: string }>
+      errors: Array<{ code: string; field?: string; message: string }>
       warnings: Array<{ code: string; message: string; params?: Record<string, string> }>
       normalized?: Record<string, unknown> | null
     }>
@@ -512,6 +512,106 @@ test('AUT-3481: the source step lists the allowed German values per data type an
   })
   expect(flowErrors.consoleErrors).toEqual([])
   expect(failedImportCalls).toEqual([])
+})
+
+const OPEN_ITEM_HEADER =
+  'Posten-Nr;Beleg-Nr;Kunden-Nr;Gesellschaft;Standort-Code;Belegart;Belegnummer;Belegdatum;Fälligkeit;Währung;Ursprungsbetrag;Restbetrag;Stichtag;Raten (JSON);Aufbewahrungssperre'
+
+async function attachShot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+const OPEN_ITEM_KEYS = [
+  'external_id', 'document_external_id', 'customer_external_id', 'legal_entity_code', 'site_code', 'doc_type', 'doc_no',
+  'doc_date', 'due_date', 'currency', 'original_amount', 'remaining_amount', 'balance_as_of', 'instalments', 'legal_hold',
+]
+
+test('AUT-2967: an admin imports a German open-item file through the wizard; an ambiguous amount blocks it (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const flowErrors = trackFlowErrors(page)
+  const { source, upload, mapping, dryRun, confirm, result } = DE_SETTINGS.dataImport
+  await installSettingsShellMocks(page)
+
+  const runImport = async (error: number, amount: string) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await installSettingsShellMocks(page)
+    const csv = Buffer.from(
+      `${OPEN_ITEM_HEADER}\nOP-1;;K-1001;Muster GmbH;;Rechnung;RE-815;15.03.2026;;EUR;${amount};${amount};30.06.2026;;\n`,
+      'utf8',
+    )
+    const columns = OPEN_ITEM_HEADER.split(';')
+    const mocks = await installImportMocks(page, {
+      job: createMockImportJob({
+        entity_type: 'LEGACY_OPEN_ITEM',
+        file_name: 'offene-posten.csv',
+        file_sha256: createHash('sha256').update(csv).digest('hex'),
+        // Columns the wizard must map on its own; an empty cell list means no due date or instalments.
+        mapping: Object.fromEntries(
+          OPEN_ITEM_KEYS.map((key, index) => [key, columns[index]]),
+        ),
+        totals: { rows: 1, create: 1 - error, update: 0, skip: 0, error },
+      }),
+      rows: [
+        {
+          row_no: 2,
+          external_id: 'OP-1',
+          action: error ? 'ERROR' : 'CREATE',
+          entity_id: null,
+          errors: error ? [{ code: 'IMPORT_VALUE_INVALID', field: 'remaining_amount', message: 'Invalid' }] : [],
+          warnings: [],
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill({ json: { data: [{ entity_type: 'LEGACY_OPEN_ITEM', wizard: true, required_fields: [] }] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/LEGACY_OPEN_ITEM'), (route) =>
+      route.fulfill({
+        json: {
+          entity_type: 'LEGACY_OPEN_ITEM',
+          fields: OPEN_ITEM_HEADER.split(';').map((label) => ({ key: label, label_de: label, required: false })),
+          csv: `${OPEN_ITEM_HEADER}\n`,
+        },
+      }),
+    )
+    await page.goto('/settings/data-import?entity=LEGACY_OPEN_ITEM')
+    await expect(page.getByRole('combobox', { name: source.entityLabel })).toHaveText(
+      deEnums.importEntityType.LEGACY_OPEN_ITEM,
+    )
+    await expect(page.getByRole('button', { name: source.downloadTemplate })).toBeVisible()
+    if (!error) await attachShot(page, testInfo, 'open-item-import-source-de-375')
+    await page.getByRole('button', { name: source.continue }).first().click()
+    await page.setInputFiles('#import-file', {
+      name: 'offene-posten.csv',
+      mimeType: 'text/csv',
+      buffer: csv,
+    })
+    await page.getByRole('button', { name: upload.continue }).click()
+    await expect(page.getByRole('button', { name: mapping.runDryRun })).toBeEnabled()
+    if (!error) await attachShot(page, testInfo, 'open-item-import-mapping-de-375')
+    await page.getByRole('button', { name: mapping.runDryRun }).click()
+    await expect(page.getByRole('heading', { name: dryRun.title })).toBeVisible()
+    return mocks
+  }
+
+  await runImport(1, '1.234')
+  await expect(page.getByRole('button', { name: dryRun.applyImport })).toBeDisabled()
+  const rowError = page.getByRole('cell', { name: /Restbetrag/ })
+  await rowError.scrollIntoViewIfNeeded()
+  await expect(rowError).toBeVisible()
+  await attachShot(page, testInfo, 'open-item-import-ambiguous-amount-de-375')
+
+  const { getApplyCount, getUploadBody } = await runImport(0, '1.234,56')
+  expect(getUploadBody()?.toString('utf8')).toContain('"remaining_amount":"Restbetrag"')
+  await attachShot(page, testInfo, 'open-item-import-dry-run-de-375')
+  await page.getByRole('button', { name: dryRun.applyImport }).click()
+  await page.getByRole('button', { name: confirm.confirm }).click()
+  await expect(page.getByRole('heading', { name: result.title })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/Status: APPLIED/)).toBeVisible()
+  expect(getApplyCount()).toBe(1)
+  await page.getByText(/Status: APPLIED/).scrollIntoViewIfNeeded()
+  await attachShot(page, testInfo, 'open-item-import-applied-de-375')
+  expect(flowErrors.consoleErrors).toEqual([])
 })
 
 test.describe('Data import settings wizard', () => {
@@ -2185,6 +2285,9 @@ test.describe('AUT-2969 open items replacement', () => {
         },
       ],
     })
+    await route('/api/imports/entity-types', {
+      data: [{ entity_type: 'LEGACY_OPEN_ITEM', wizard: true, required_fields: [] }],
+    })
     await route('/api/imports/templates/LEGACY_OPEN_ITEM', {
       entity_type: 'LEGACY_OPEN_ITEM',
       fields: [],
@@ -2201,7 +2304,12 @@ test.describe('AUT-2969 open items replacement', () => {
     await page.setInputFiles('#import-file', {
       name: 'open_items.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('external_id\nOI001\n', 'utf8'),
+      // The wizard maps headings that equal the field keys and needs every required one.
+      buffer: Buffer.from(
+        'external_id;customer_external_id;legal_entity_code;doc_type;doc_no;doc_date;currency;original_amount;remaining_amount;balance_as_of\n' +
+          'OI001;C001;Betrieb;INVOICE;OLD-1;2026-01-02;EUR;100;100;2026-01-16\n',
+        'utf8',
+      ),
     })
     await page.getByRole('button', { name: de.upload.continue }).click()
     await page.getByRole('button', { name: de.mapping.runDryRun }).click()

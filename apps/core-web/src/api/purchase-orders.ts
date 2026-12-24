@@ -285,8 +285,11 @@ export function useReceiveGoods() {
       deliveryNoteNumber,
       receivedOn,
       note,
+      idempotencyKey,
     }: {
       orderId: string;
+      /** One per opened receive dialog: the server books it once (AUT-3289). */
+      idempotencyKey?: string;
       items: {
         itemId: string;
         quantity: number;
@@ -300,7 +303,10 @@ export function useReceiveGoods() {
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        },
         body: JSON.stringify({ items, warehouseRootId, deliveryNoteNumber, receivedOn, note }),
       });
       if (!res.ok) {
