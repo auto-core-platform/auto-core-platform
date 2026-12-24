@@ -23441,11 +23441,11 @@ export interface components {
             /** @description More than 6 h worked and no break recorded */
             breakMissing: boolean;
             /**
-             * @description Booked vacation on this day (AUT-2685); only set by the day summary of a manager
+             * @description Booked absence of any type on this day; only set by the day summary of a manager
              * @enum {string|null}
              */
             leaveDayPart?: "FULL" | "MORNING" | "AFTERNOON" | null;
-            /** @description Vacation and worked time on the same day (AUT-2685) */
+            /** @description Absence of any type and worked time on the same day */
             leaveConflict?: boolean;
         };
         ClockResponseDto: {

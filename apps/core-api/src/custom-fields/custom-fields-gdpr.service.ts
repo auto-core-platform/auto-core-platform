@@ -16,6 +16,7 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
+import { assertNoStoredTyreSets } from './customer-erasure-tyre-sets.js';
 import { fetchArt15LinkedRecords } from './art15-linked-records.js';
 import { discloseOrder } from './art15-booking-requests.js';
 import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
@@ -517,6 +518,9 @@ export class CustomFieldsGdprService {
         if (await this.isCustomerErased(tenantId, customerId, tx)) {
           throw new CustomerAlreadyErasedError();
         }
+
+        // Rolls the anonymisation back while wheels of the customer are still in storage (AUT-4169).
+        await assertNoStoredTyreSets(tx, tenantId, customerId);
 
         // Refuses while a loaner is out; keeps the driver data for authority inquiries (AUT-3987).
         await eraseCustomerLoanerData(tx, {
