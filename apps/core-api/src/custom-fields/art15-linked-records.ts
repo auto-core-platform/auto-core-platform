@@ -1,0 +1,550 @@
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { toLegacyDetail } from '../legacy-document/legacy-document.mapper.js';
+import { fetchBookingRequests } from './art15-booking-requests.js';
+import {
+  fetchCustomerEmails,
+  fetchImportRecords,
+} from './art15-entity-records.js';
+import type { RequesterCustomer } from '../online-booking/online-booking-requester.js';
+
+/**
+ * Art. 15 sections for the records linked to a customer (AUT-4414). Every query is limited to the tenant and
+ * selects its columns: internal cost figures, storage keys and token hashes are never part of the package.
+ * No query has a row limit.
+ */
+type Scope = {
+  prisma: PrismaService;
+  tenantId: string;
+  customerId: string;
+  /** Every site of the tenant: the export is not limited to the active site. */
+  siteIds: string[];
+};
+
+const FOLLOW_UPS = {
+  select: { outcome: true, note: true, follow_up_on: true, created_at: true },
+} as const;
+
+async function fetchLegacyDocuments({ prisma, tenantId, customerId }: Scope) {
+  const documents = await prisma.legacyDocument.findMany({
+    where: {
+      tenant_id: tenantId,
+      OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
+    },
+    include: {
+      lines: { where: { tenant_id: tenantId }, orderBy: { line_no: 'asc' } },
+    },
+    orderBy: { doc_date: 'asc' },
+  });
+  return documents.map((document) => ({
+    ...toLegacyDetail(document, document.lines),
+    remaining_amount: document.remaining_amount,
+    due_date: document.due_date,
+    instalment_due_date: document.instalment_due_date,
+    superseded: document.superseded_by_run_id !== null,
+  }));
+}
+
+function fetchCreditNotes({ prisma, tenantId, customerId }: Scope) {
+  return prisma.creditNote.findMany({
+    where: {
+      tenant_id: tenantId,
+      original_invoice: { customer_id: customerId },
+    },
+    select: {
+      id: true,
+      credit_number: true,
+      status: true,
+      date: true,
+      reason: true,
+      total_net: true,
+      total_tax: true,
+      total_gross: true,
+      original_invoice: { select: { id: true, invoice_number: true } },
+      items: {
+        where: { tenant_id: tenantId },
+        select: {
+          quantity: true,
+          original_invoice_item: {
+            select: { description: true, unit_price: true, tax_rate: true },
+          },
+        },
+      },
+    },
+    orderBy: { date: 'asc' },
+  });
+}
+
+async function fetchPayments({ prisma, tenantId, customerId }: Scope) {
+  const payments = await prisma.payment.findMany({
+    where: { tenant_id: tenantId, invoice: { customer_id: customerId } },
+    select: {
+      id: true,
+      invoice: { select: { id: true, invoice_number: true } },
+      status: true,
+      method: true,
+      amount: true,
+      currency: true,
+      createdAt: true,
+      external_receipt_number: true,
+      external_receipt_date: true,
+      transfer_date: true,
+      transfer_reference: true,
+      reversed_at: true,
+      reversal_reason: true,
+      bank_transaction: {
+        select: {
+          booking_date: true,
+          remitter_name: true,
+          remitter_iban_last4: true,
+          reference_text: true,
+          collective_count: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  // A collective bank transaction covers several payers, so its details are not this customer's alone.
+  return payments.map(({ bank_transaction, ...payment }) => ({
+    ...payment,
+    bank_transaction:
+      (bank_transaction?.collective_count ?? 1) > 1 ? null : bank_transaction,
+  }));
+}
+
+function fetchTyreSets({ prisma, tenantId, customerId }: Scope) {
+  return prisma.tyreSet.findMany({
+    where: { tenant_id: tenantId, customer_id: customerId },
+    select: {
+      id: true,
+      number: true,
+      label: true,
+      vehicle_id: true,
+      season: true,
+      tyre_count: true,
+      rim_type: true,
+      brand: true,
+      model: true,
+      dimension: true,
+      dot_codes: true,
+      tread_depth_mm_json: true,
+      condition_notes: true,
+      status: true,
+      stored_since: true,
+      last_change_on: true,
+      planned_swap_on: true,
+      swap_reminded_at: true,
+      createdAt: true,
+      events: {
+        where: { tenant_id: tenantId },
+        select: {
+          event_type: true,
+          occurred_at: true,
+          odometer: true,
+          tread_depth_mm_json: true,
+          note: true,
+          signed_by_name: true,
+          signed_at: true,
+          acknowledgement_text: true,
+        },
+        orderBy: { occurred_at: 'asc' },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+/** Cars bought from the customer, and cars bought from someone else that the customer owned before. */
+async function fetchVehiclePurchases({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
+  const purchases = await prisma.vehiclePurchase.findMany({
+    where: {
+      tenant_id: tenantId,
+      AND: [
+        {
+          OR: [
+            { customer_id: customerId },
+            { previous_owner_customer_id: customerId },
+          ],
+        },
+        { OR: [{ site_id: { in: siteIds } }, { site_id: null }] },
+      ],
+    },
+    select: {
+      id: true,
+      customer_id: true,
+      purchase_number: true,
+      status: true,
+      seller_type: true,
+      make: true,
+      model: true,
+      year: true,
+      vin: true,
+      plate: true,
+      color: true,
+      mileage: true,
+      registration_certificate_no: true,
+      first_registration_date: true,
+      purchase_price: true,
+      received_at: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  return purchases.map(
+    ({ customer_id: sellerId, purchase_price, ...purchase }) =>
+      sellerId === customerId
+        ? { ...purchase, customer_role: 'SELLER', purchase_price }
+        : { ...purchase, customer_role: 'PREVIOUS_OWNER' },
+  );
+}
+
+function fetchVehicleSales({ prisma, tenantId, customerId, siteIds }: Scope) {
+  return prisma.vehicleSale.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+    },
+    select: {
+      id: true,
+      sale_number: true,
+      status: true,
+      vehicle: {
+        select: { id: true, make: true, model: true, vin: true, plate: true },
+      },
+      sale_price: true,
+      reservation_deposit_snapshot: true,
+      contract_concluded_at: true,
+      handed_over_at: true,
+      buyer_is_consumer: true,
+      gewaehrleistung_shortened_negotiated: true,
+      gewaehrleistung_note: true,
+      gewaehrleistung_ends_on: true,
+      presumption_ends_on: true,
+      garantie_months: true,
+      garantie_terms: true,
+      trade_in_purchase_id: true,
+      createdAt: true,
+      follow_up_entries: { where: { tenant_id: tenantId }, ...FOLLOW_UPS },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+function fetchVehicleReservations({ prisma, tenantId, customerId }: Scope) {
+  return prisma.vehicle.findMany({
+    where: { tenant_id: tenantId, reserved_for_customer_id: customerId },
+    select: {
+      id: true,
+      make: true,
+      model: true,
+      reserved_at: true,
+      reserved_until: true,
+      reservation_note: true,
+      reservation_deposit: true,
+    },
+  });
+}
+
+function fetchEstimates({ prisma, tenantId, customerId }: Scope) {
+  return prisma.workshopEstimate.findMany({
+    where: { tenant_id: tenantId, workshop_order: { customer_id: customerId } },
+    select: {
+      id: true,
+      estimate_number: true,
+      workshop_order_id: true,
+      requested_by_customer: true,
+      createdAt: true,
+      versions: {
+        where: { tenant_id: tenantId },
+        select: {
+          version: true,
+          status: true,
+          sent_at: true,
+          sent_channel: true,
+          valid_until: true,
+          total_net: true,
+          total_tax: true,
+          total_gross: true,
+          approvals: {
+            where: { tenant_id: tenantId },
+            select: {
+              channel: true,
+              decision: true,
+              decided_at: true,
+              typed_full_name: true,
+              recipient_email: true,
+              ip_address: true,
+              user_agent: true,
+              accept_language: true,
+              customer_reaction: true,
+              note: true,
+            },
+          },
+          follow_up_entries: { where: { tenant_id: tenantId }, ...FOLLOW_UPS },
+        },
+        orderBy: { version: 'asc' },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
+  return prisma.loanerBooking.findMany({
+    where: { tenant_id: tenantId, customer_id: customerId },
+    select: {
+      id: true,
+      status: true,
+      planned_from: true,
+      planned_to: true,
+      handed_over_at: true,
+      returned_at: true,
+      odometer_out: true,
+      odometer_in: true,
+      fuel_out: true,
+      fuel_in: true,
+      damage_notes_out: true,
+      damage_notes_in: true,
+      driver_licence_checked: true,
+      notes: true,
+      createdAt: true,
+      damages: {
+        where: { tenant_id: tenantId },
+        select: { phase: true, zone: true, note: true, createdAt: true },
+      },
+      driver_records: {
+        where: { tenant_id: tenantId },
+        select: {
+          company_name: true,
+          first_name: true,
+          last_name: true,
+          address_street: true,
+          address_zip: true,
+          address_city: true,
+          address_country: true,
+          plate: true,
+          handed_over_at: true,
+          returned_at: true,
+          hold_reason: true,
+        },
+      },
+    },
+    orderBy: { planned_from: 'asc' },
+  });
+}
+
+/** Orders of someone else that this customer pays: the link only, not the other person's order texts. */
+function fetchOrdersBilledTo({ prisma, tenantId, customerId, siteIds }: Scope) {
+  return prisma.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      bill_to_customer_id: customerId,
+      OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+    },
+    select: { id: true, order_number: true, status: true, createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
+  const where = { tenant_id: tenantId, customer_id: customerId };
+  const [
+    communicationStates,
+    dunningBlocks,
+    mergedRecords,
+    privacyReceipts,
+    signatureRequests,
+    eInvoiceRequirements,
+  ] = await Promise.all([
+    prisma.customerCommunicationState.findMany({
+      where,
+      select: {
+        processing_status: true,
+        preferred_service_channel: true,
+        created_at: true,
+        updated_at: true,
+      },
+    }),
+    prisma.customerDunningBlock.findMany({
+      where,
+      select: {
+        reason: true,
+        block_until: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.customerMerge.findMany({
+      where: { tenant_id: tenantId, target_customer_id: customerId },
+      select: { source_customer_id: true, created_at: true },
+    }),
+    prisma.customerPrivacyNoticeReceipt.findMany({
+      where,
+      select: {
+        id: true,
+        language: true,
+        notice_text_version: true,
+        supplied_at: true,
+        source: true,
+        delivery_channel: true,
+        paper_filename: true,
+        created_at: true,
+      },
+      orderBy: { supplied_at: 'asc' },
+    }),
+    prisma.signatureRequest.findMany({
+      where,
+      select: {
+        id: true,
+        kind: true,
+        status: true,
+        channel: true,
+        recipient_email: true,
+        signee_name: true,
+        signee_email: true,
+        signing_location: true,
+        signing_client_name: true,
+        sent_at: true,
+        signed_at: true,
+        expired_at: true,
+        cancelled_at: true,
+        created_at: true,
+      },
+      orderBy: { created_at: 'asc' },
+    }),
+    prisma.eInvoiceRecipientRequirement.findMany({
+      where,
+      select: {
+        customer_type: true,
+        established_in_germany: true,
+        required_profile: true,
+        pdf_consent_at: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+  ]);
+  return {
+    e_invoice_requirements: eInvoiceRequirements,
+    communication_states: communicationStates,
+    dunning_blocks: dunningBlocks,
+    merged_records: mergedRecords,
+    privacy_notice_receipts: privacyReceipts,
+    signature_requests: signatureRequests,
+  };
+}
+
+async function fetchVehicleContactRecords({
+  prisma,
+  tenantId,
+  customerId,
+}: Scope) {
+  const where = { tenant_id: tenantId, customer_id: customerId };
+  const [contacts, hidden, registrationDocuments] = await Promise.all([
+    prisma.pickerlContactLog.findMany({
+      where,
+      select: {
+        vehicle_id: true,
+        due_month: true,
+        contacted_at: true,
+        channel: true,
+        outcome: true,
+        no_consent_reason: true,
+        note: true,
+        follow_up_on: true,
+      },
+      orderBy: { contacted_at: 'asc' },
+    }),
+    prisma.pickerlHiddenVehicle.findMany({
+      where,
+      select: {
+        vehicle_id: true,
+        due_month: true,
+        reason: true,
+        note: true,
+        hidden_at: true,
+      },
+    }),
+    prisma.registrationDocumentIntake.findMany({
+      where: { tenant_id: tenantId, applied_customer_id: customerId },
+      select: {
+        id: true,
+        state: true,
+        document_kind: true,
+        applied_vehicle_id: true,
+        evidence: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+  return {
+    pickerl_contacts: contacts,
+    pickerl_hidden_vehicles: hidden,
+    registration_documents: registrationDocuments,
+  };
+}
+
+export async function fetchArt15LinkedRecords(
+  scope: Scope,
+  customer: RequesterCustomer & { email: string | null },
+) {
+  const [
+    legacyDocuments,
+    creditNotes,
+    payments,
+    tyreSets,
+    vehiclePurchases,
+    vehicleSales,
+    vehicleReservations,
+    estimates,
+    loanerBookings,
+    ordersBilledTo,
+    booking,
+    customerRecords,
+    vehicleContactRecords,
+    importRecords,
+  ] = await Promise.all([
+    fetchLegacyDocuments(scope),
+    fetchCreditNotes(scope),
+    fetchPayments(scope),
+    fetchTyreSets(scope),
+    fetchVehiclePurchases(scope),
+    fetchVehicleSales(scope),
+    fetchVehicleReservations(scope),
+    fetchEstimates(scope),
+    fetchLoanerBookings(scope),
+    fetchOrdersBilledTo(scope),
+    fetchBookingRequests(scope, customer),
+    fetchCustomerRecords(scope),
+    fetchVehicleContactRecords(scope),
+    fetchImportRecords(scope),
+  ]);
+  const emails = await fetchCustomerEmails(scope, customer.email, {
+    bookingRequestIds: booking.fullIds,
+    tyreSetIds: tyreSets.map((set) => set.id),
+  });
+  const sections = {
+    legacy_documents: legacyDocuments,
+    credit_notes: creditNotes,
+    payments,
+    tyre_sets: tyreSets,
+    vehicle_purchases: vehiclePurchases,
+    vehicle_sales: vehicleSales,
+    vehicle_reservations: vehicleReservations,
+    estimates,
+    loaner_bookings: loanerBookings,
+    workshop_orders_billed_to: ordersBilledTo,
+    booking_requests: booking.exported,
+    emails,
+    ...importRecords,
+    ...customerRecords,
+    ...vehicleContactRecords,
+  };
+  return { sections, withheldPhones: booking.withheldPhones };
+}

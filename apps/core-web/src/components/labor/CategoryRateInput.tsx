@@ -9,11 +9,13 @@ import { readCategoryRate } from './category-rate'
 type CategoryRateInputProps = Omit<React.ComponentProps<typeof Input>, 'type' | 'value'> & {
   id: string
   value: string
+  /** Text for unreadable input; defaults to the hourly rate wording. */
+  invalidText?: string
 }
 
 /** Money field for a category rate: German or English notation, unreadable text is flagged at the field. */
 export const CategoryRateInput = React.forwardRef<HTMLInputElement, CategoryRateInputProps>(
-  function CategoryRateInput({ id, value, className, ...props }, ref) {
+  function CategoryRateInput({ id, value, className, invalidText, ...props }, ref) {
     const { t } = useTranslation('settings')
     const invalid = readCategoryRate(value) === undefined
     const errorId = `${id}-error`
@@ -32,7 +34,7 @@ export const CategoryRateInput = React.forwardRef<HTMLInputElement, CategoryRate
         />
         {invalid ? (
           <p id={errorId} role="alert" className="text-xs text-destructive">
-            {t('labor.categories.invalidRate')}
+            {invalidText ?? t('labor.categories.invalidRate')}
           </p>
         ) : null}
       </>

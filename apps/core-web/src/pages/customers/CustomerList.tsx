@@ -26,6 +26,7 @@ import { CustomerPeekSheet } from '@/features/peek/CustomerPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
+import { CustomerAdvertisingBlockedFilter } from '@/components/customers/CustomerAdvertisingBlockedFilter'
 import { CustomerPrivacyStaleFilter } from '@/components/customers/CustomerPrivacyStaleFilter'
 import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
@@ -101,6 +102,11 @@ export default function CustomerList() {
   const handlePrivacyStaleToggle = (next: boolean) => {
     const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'privacy_stale')
     tableState.setColumnFilters(next ? [...otherFilters, { id: 'privacy_stale', value: 'true' }] : otherFilters)
+  }
+  const advertisingBlockedOnly = queryParams.filters.some((f) => f.field === 'advertising_blocked' && f.value === 'true')
+  const handleAdvertisingBlockedToggle = (next: boolean) => {
+    const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'advertising_blocked')
+    tableState.setColumnFilters(next ? [...otherFilters, { id: 'advertising_blocked', value: 'true' }] : otherFilters)
   }
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
@@ -181,6 +187,7 @@ export default function CustomerList() {
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
             <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
             <CustomerPrivacyStaleFilter active={privacyStaleOnly} onToggle={handlePrivacyStaleToggle} />
+            <CustomerAdvertisingBlockedFilter active={advertisingBlockedOnly} onToggle={handleAdvertisingBlockedToggle} />
             <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
           </div>
         }

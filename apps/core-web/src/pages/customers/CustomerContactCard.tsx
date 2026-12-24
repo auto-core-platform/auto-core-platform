@@ -1,9 +1,11 @@
 import { useId, useState } from 'react'
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useCompanyCountry } from '@/components/customers/use-company-country'
 import { useAccess } from '@/access/use-access'
 import { canUpdateCustomer } from '@/features/actions/action-role-predicates'
 import { formatCountryName } from './customer-country'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { useUpdateCustomer } from '@/api/customers'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { ContactValue } from '@/components/contact/ContactValue'
@@ -23,6 +25,7 @@ import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlock
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNeeded'
 import { CustomerBillToField } from './CustomerBillToField'
+import { CustomerContactPerson } from './CustomerContactPerson'
 import { CustomerEmailConfirmation } from './CustomerEmailConfirmation'
 import type { CustomerDetailResponse } from './customer-detail-model'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
@@ -60,10 +63,11 @@ const describeFieldError = (field: CustomerField) => (error: unknown) =>
 export function CustomerContactCard({ customer }: { customer: CustomerDetailResponse }) {
   const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
+  const companyCountry = useCompanyCountry()
   const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()
-  const moreIds = [`${moreId}-identity`, `${moreId}-details`]
+  const moreIds = [`${moreId}-identity`, `${moreId}-salutation`, `${moreId}-details`]
   // A private customer's names cannot be cleared (both are required): say so at the field before sending, as the create dialog does.
   const handleSaveCustomerField = (field: CustomerField, value: string) => {
     const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
@@ -79,6 +83,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const describeAddressError = (field: 'address_zip' | 'address_country') => (error: unknown) =>
     describeAddressFieldError(error, field, t, {
       country: field === 'address_zip' ? (customer.address_country ?? '') : null,
+      companyCountry,
       zip: customer.address_zip ?? '',
       language: i18n.language,
     }) ?? describeFieldError(field)(error)
@@ -86,7 +91,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   // Without `customer.update` every field is plain text, and an empty one is a dash, not an "add" prompt (AUT-2826).
   const readOnly = !canUpdateCustomer(useAccess())
   const empty = (prompt: string) => (readOnly ? '—' : prompt)
-  const record = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
+  const record = formatCustomerName(customer)
 
   return (
     <Card className='lg:col-span-1' data-testid='customer-contact-card'>
@@ -123,34 +128,6 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                   readOnly={readOnly}
                 />
               </div>
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
-                <div>
-                  <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactFirstName')}</div>
-                  <InlineEdit
-                    value={customer.first_name}
-                    onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
-                    describeSaveError={describeFieldError('first_name')}
-                    maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
-                    placeholder={t('detail.placeholders.firstName')}
-                    emptyText={empty(t('detail.empty.firstName'))}
-                    ariaLabel={t('detail.aria.contactFirstName')}
-                    readOnly={readOnly}
-                  />
-                </div>
-                <div>
-                  <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactLastName')}</div>
-                  <InlineEdit
-                    value={customer.last_name}
-                    onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
-                    describeSaveError={describeFieldError('last_name')}
-                    maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
-                    placeholder={t('detail.placeholders.lastName')}
-                    emptyText={empty(t('detail.empty.lastName'))}
-                    ariaLabel={t('detail.aria.contactLastName')}
-                    readOnly={readOnly}
-                  />
-                </div>
-              </div>
             </div>
           ) : (
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
@@ -182,6 +159,41 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               </div>
             </div>
           )}
+        </ContactCardMoreSection>
+        {/* Outside "Mehr": a missing contact person must show on phones too (AUT-2994). */}
+        {customer.type === 'COMPANY' ? (
+          <CustomerContactPerson key={customer.id} customer={customer} readOnly={readOnly}>
+            <div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
+              <div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactFirstName')}</div>
+                <InlineEdit
+                  value={customer.first_name}
+                  onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                  describeSaveError={describeFieldError('first_name')}
+                  maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
+                  placeholder={t('detail.placeholders.firstName')}
+                  emptyText={empty(t('detail.empty.firstName'))}
+                  ariaLabel={t('detail.aria.contactFirstName')}
+                  readOnly={readOnly}
+                />
+              </div>
+              <div>
+                <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactLastName')}</div>
+                <InlineEdit
+                  value={customer.last_name}
+                  onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                  describeSaveError={describeFieldError('last_name')}
+                  maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
+                  placeholder={t('detail.placeholders.lastName')}
+                  emptyText={empty(t('detail.empty.lastName'))}
+                  ariaLabel={t('detail.aria.contactLastName')}
+                  readOnly={readOnly}
+                />
+              </div>
+            </div>
+          </CustomerContactPerson>
+        ) : null}
+        <ContactCardMoreSection id={moreIds[1]} expanded={expanded}>
           <CustomerSalutationSection customer={customer} readOnly={readOnly} onSaveText={handleSaveCustomerField} />
         </ContactCardMoreSection>
         <div className='flex items-center gap-2'>
@@ -280,7 +292,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             {readOnly ? null : <CustomerAddressBlockEditor customer={customer} />}
           </div>
         </div>
-        <ContactCardMoreSection id={moreIds[1]} expanded={expanded}>
+        <ContactCardMoreSection id={moreIds[2]} expanded={expanded}>
           <div className='pt-2 border-t'>
             <span className='text-sm font-medium'>{t('detail.fields.vatId')}:</span>
             <div className='mt-1'>
