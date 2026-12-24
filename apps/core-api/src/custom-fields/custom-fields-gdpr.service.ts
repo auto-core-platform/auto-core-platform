@@ -17,6 +17,7 @@ import {
   anonymizeImportRows,
 } from './customer-erasure-residue.js';
 import { fetchArt15LinkedRecords } from './art15-linked-records.js';
+import { withoutRequesterNote } from './art15-booking-requests.js';
 import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
 import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
@@ -375,12 +376,14 @@ export class CustomFieldsGdprService {
       contact_points: portable.contactPoints,
       consent_events: portable.consentEvents,
       sales_orders: salesOrders,
-      workshop_orders: workshopOrders.map((order) =>
-        // The callback number of such an order may be the other requester's (Art. 15(4)).
-        linked.otherRequesterOrderIds.has(order.id)
-          ? { ...order, callback_phone: null }
-          : order,
-      ),
+      // Another requester's details on the customer's order are not disclosed (Art. 15(4)).
+      workshop_orders: workshopOrders.map((order) => ({
+        ...order,
+        notes: withoutRequesterNote(order.notes),
+        callback_phone: linked.otherRequesterOrderIds.has(order.id)
+          ? null
+          : order.callback_phone,
+      })),
       invoices,
       customer_notes: customerNotes,
       vehicle_roles: vehicleRoles,

@@ -280,7 +280,11 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
 
   const seedOrder = async (
     customer_id: string,
-    extra: { online_booking_request_id?: string; callback_phone?: string },
+    extra: {
+      online_booking_request_id?: string;
+      callback_phone?: string;
+      notes?: string;
+    },
   ) => {
     const tenant_id = tenants[0].tenantId;
     const vehicle = await db.vehicle.create({
@@ -437,6 +441,8 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     const owner = await seedContact('Carla', 'Besitzer');
     const order = await seedOrder(owner.id, {
       callback_phone: '+43 660 7777777',
+      notes:
+        'Online-Buchungsanfrage: Service · Angefragt von Doris Anfrage · +43 660 7777777',
     });
     const request = await seedRequest({
       customer_name: 'Doris Anfrage',

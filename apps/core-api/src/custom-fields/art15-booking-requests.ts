@@ -13,6 +13,13 @@ const withoutRequester = (request: object) =>
   );
 
 /**
+ * Attaching a request to an existing order writes `Angefragt von <name> · <phone>` to the end of its note line
+ * when the requester differs from the customer. That part names the other person and is not disclosed.
+ */
+export const withoutRequesterNote = (notes: string | null) =>
+  notes?.replace(/ · Angefragt von [^\n]*/g, '') ?? null;
+
+/**
  * Online booking requests in the Art. 15 package (AUT-4414). Deliberately narrower than the erasure matcher:
  * erasing too much is safe, disclosing another person's data is not (Art. 15(4) GDPR).
  *
