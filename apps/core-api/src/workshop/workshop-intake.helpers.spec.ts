@@ -742,6 +742,78 @@ describe('workshop-intake.helpers', () => {
       expect(result.id).toBe('wo-scheduled');
     });
 
+    describe('a planned order without a bay (AUT-2836)', () => {
+      const buildTx = () =>
+        ({
+          $queryRaw: jest
+            .fn()
+            .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+          customer: { findFirst: jest.fn().mockResolvedValue(null) },
+          workshopOrder: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn().mockResolvedValue({ id: 'wo-phone' }),
+          },
+        }) as any;
+
+      const create = (tx: any, startOffsetMs: number) => {
+        const start = new Date(Date.now() + startOffsetMs);
+        const scheduleService = { assertCanBook: jest.fn() };
+        const domainEventStore = { appendInTx: jest.fn() };
+        const result = executeCreateOrder({
+          tx,
+          tenantId: 'tenant-1',
+          siteId: 'site-1',
+          dto: {
+            vehicleId: 'v-1',
+            customerId: 'c-1',
+            status: WorkshopOrderStatus.SCHEDULED,
+            scheduledStartAt: start.toISOString(),
+            scheduledEndAt: new Date(start.getTime() + 3_600_000).toISOString(),
+          },
+          purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+          vehicleId: 'v-1',
+          isScheduled: true,
+          scheduleService,
+          generateOrderNumber: jest.fn().mockResolvedValue('WO-2026-0006'),
+          domainEventStore,
+        });
+        return { result, start, scheduleService, domainEventStore };
+      };
+
+      it('stores it as SCHEDULED with its slot, without km, fuel or a bay', async () => {
+        const tx = buildTx();
+        const { result, start, scheduleService, domainEventStore } = create(
+          tx,
+          24 * 3_600_000,
+        );
+
+        await result;
+
+        const data = tx.workshopOrder.create.mock.calls[0][0].data;
+        expect(data).toMatchObject({
+          status: WorkshopOrderStatus.SCHEDULED,
+          bay_id: null,
+          mechanic_id: null,
+          scheduled_start_at: start,
+          odometer: null,
+          fuel_level: null,
+        });
+        expect(scheduleService.assertCanBook).not.toHaveBeenCalled();
+        expect(domainEventStore.appendInTx).toHaveBeenCalled();
+      });
+
+      it('refuses a start in the past and writes nothing', async () => {
+        const tx = buildTx();
+        const { result } = create(tx, -24 * 3_600_000);
+
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'SCHEDULE_START_IN_PAST' },
+        });
+        expect(tx.workshopOrder.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('promotes scheduled order if not scheduled and scheduled order exists', async () => {
       const scheduledDate = new Date();
       const tx = {
@@ -1424,6 +1496,36 @@ describe('workshop-intake.helpers', () => {
           customer_id: 'c-1',
           role: 'OWNER',
         }),
+      });
+    });
+
+    it('stores an unknown year as 0 instead of inventing one (AUT-2836)', async () => {
+      const tx = {
+        ...ownerSyncMocks(),
+        vehicle: {
+          create: jest.fn().mockResolvedValue({ id: 'v-new' }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'v-new',
+            customer: { id: 'c-1' },
+          }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      } as any;
+
+      await createNewIntakeVehicle({
+        tx,
+        tenantId: 'tenant-1',
+        dto: asFake<RegisterIntakeDto>({
+          plate: 'ABC-123',
+          make: 'Audi',
+          model: 'A4',
+        }),
+        customerId: 'c-1',
+        vin: null,
+      });
+
+      expect(tx.vehicle.create.mock.calls[0][0].data).toMatchObject({
+        year: 0,
       });
     });
 

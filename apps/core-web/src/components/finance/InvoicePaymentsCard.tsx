@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { BankPaymentHistoryItem, SettlementResponse } from '@/api/useInvoiceSettlement'
 import { InvoiceWriteOffDetails, WriteOffReceiptPrintSheet, type WriteOff } from '@/components/finance/InvoiceWriteOff'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
+import { bankTransactionHref, useCanOpenBank } from '@/lib/bank-transaction-links'
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 
 function paymentSourceLabel(item: BankPaymentHistoryItem, t: TFunction<'finance'>): string {
@@ -29,6 +31,27 @@ function paymentSourceLabel(item: BankPaymentHistoryItem, t: TFunction<'finance'
   if (item.method === 'CREDIT_REFUND') return t('settlement.credit.sourcePayout')
   if (item.method === 'CREDIT_OFFSET') return t('settlement.credit.sourceOffset')
   return item.manual ? t('settlement.payments.sourceTransfer') : t('settlement.payments.sourceBank')
+}
+
+/** The payment's source; a bank allocation links to exactly its transaction (AUT-2931). */
+function PaymentSource({ item }: { item: BankPaymentHistoryItem }) {
+  const { t } = useTranslation('finance')
+  const label = paymentSourceLabel(item, t)
+  if (!item.bankTransactionId) return <span className="text-muted-foreground">{label}</span>
+  return <BankTransactionLink id={item.bankTransactionId} status={item.bankTransactionStatus} label={label} />
+}
+
+function BankTransactionLink({ id, status, label }: { id: string; status: string | null | undefined; label: string }) {
+  const access = useAccess()
+  if (!useCanOpenBank(access)) return <span className="text-muted-foreground">{label}</span>
+  return (
+    <Link
+      to={bankTransactionHref(id, status)}
+      className="inline-flex min-h-11 min-w-11 items-center font-medium text-primary underline underline-offset-4"
+    >
+      {label}
+    </Link>
+  )
 }
 
 function isCreditMovement(item: BankPaymentHistoryItem): boolean {
@@ -110,7 +133,7 @@ function PaymentRow({ item, reverse, invoiceId, onPrint }: PaymentRowProps) {
       <span className={reversed ? 'font-medium text-muted-foreground line-through' : 'font-medium'}>
         {formatCurrency(Number(item.amount))}
       </span>
-      <span className="text-muted-foreground">{paymentSourceLabel(item, t)}</span>
+      <PaymentSource item={item} />
       <span className="min-w-0 break-all text-muted-foreground">{item.reference ?? '–'}</span>
       <StatusBadge
         status={item.status}

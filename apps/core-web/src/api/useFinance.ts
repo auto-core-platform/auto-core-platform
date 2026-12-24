@@ -3,6 +3,7 @@ import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
 import { throwApiResponseError } from './api-error'
 import { siteAdminKeys } from './site-admin'
+import { accountingExportKeys } from './useAccountingExports'
 
 export const financeKeys = {
     all: ['finance'] as const,
@@ -54,6 +55,30 @@ export function useUpdateFinanceSettings(legalEntityId?: string) {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: financeKeys.settings() })
+        },
+    })
+}
+
+/** Forward-only lock date of one legal entity (AUT-2891), allowed to ACCOUNTING unlike the other finance settings. */
+export function useAdvanceLockDate(legalEntityId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: ['finance', 'lock-date', 'advance'],
+        mutationFn: async (lockDate: string) => {
+            const response = await fetchWithAuth(
+                `/api/finance/settings/lock-date?legal_entity_id=${encodeURIComponent(legalEntityId)}`,
+                {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lock_date: lockDate }),
+                },
+            )
+            if (!response.ok) await throwApiResponseError(response, 'Failed to move the lock date')
+            return response.json()
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: financeKeys.settings() })
+            queryClient.invalidateQueries({ queryKey: accountingExportKeys.all })
         },
     })
 }

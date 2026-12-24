@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from './fixtures/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
@@ -10,6 +10,13 @@ import { createMockInventoryCount, createMockInventoryCountLine, createMockInven
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+
+// Pages next to the counts that some tests open; a mock in the test wins.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: { data: [], meta: { total: 0 } } }))
+})
 
 const T = DE_INVENTORY.inventoryCounts
 const COUNT_ID = 'count-1'
@@ -325,7 +332,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     await expect(page.getByTestId('inventory-count-line').nth(1)).toContainText('-1')
     await expect(page.getByTestId('inventory-count-line').nth(1)).not.toContainText(T.detail.unvalued)
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
   })
 
@@ -364,7 +371,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText('BRAKE-02 @ BIN-B2: 3 erfasst')).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-scan-receipt-de-768')
   })
@@ -386,7 +393,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await quantity.press('Enter')
 
     await expect(page.getByText('BULK-060 @ BIN-60: 4 erfasst')).toBeVisible()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/bulk-60/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/bulk-60/entries`)
     await expect(page.getByTestId('inventory-count-page')).toHaveText(pageLabel)
     await expect(search).toHaveValue('BULK-0')
     await expect(search).not.toBeFocused()
@@ -560,7 +567,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('button', { name: T.actions.post, exact: true }).click()
     await expect(page.getByTestId('inventory-count-post-summary')).toContainText('1 Position')
     await expect(page.getByTestId('inventory-count-post-summary')).toContainText('16,00')
-    expect(mock.calls).toContain(`GET /${COUNT_ID}/posting-preview`)
+    await expect.poll(() => mock.calls).toContain(`GET /${COUNT_ID}/posting-preview`)
     await attach(page, testInfo, 'inventory-count-post-dialog-preview-de-1280')
   })
 
@@ -1002,7 +1009,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await cancelWithReason(page, 'Zählung verworfen')
 
     await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
     await attach(page, testInfo, 'inventory-count-cancelled-de-1280')
   })
 
@@ -1069,7 +1076,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-completed-recount-buttons-de-1280')
     await page.getByRole('button', { name: T.detail.requestRecountAria.replace('{{sku}}', 'FILTER-01').replace('{{location}}', 'BIN-A1') }).click()
 
-    expect(mock.recounts).toEqual([['count-line-1']])
+    await expect.poll(() => mock.recounts).toEqual([['count-line-1']])
     await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
     const lines = page.getByTestId('inventory-count-line')
     await expect(lines).toHaveCount(1)
@@ -1875,7 +1882,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await expect(ben).not.toContainText('Fertig')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-finish-progress-fertig-de-1280')
   })
@@ -1895,7 +1902,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await dialog.getByRole('button', { name: FINISH.confirm, exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
   test('scenario 2b: the prompt is on 375 px usable and "Zurück zum Zählen" changes nothing', async ({ page }, testInfo) => {
@@ -1923,7 +1930,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
 
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     await attach(page, testInfo, 'inventory-count-finish-filtered-view-no-prompt-de-1280')
   })
 
@@ -1996,7 +2003,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await attach(page, testInfo, 'inventory-count-finish-palette-de-1280')
     await item.click()
     await expect(page.getByTestId('inventory-count-counter').filter({ hasText: 'Ben Berger' })).not.toContainText('Fertig')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
   })
 
   test('AUT-2683 scenario 1: "Meine Zählung abgeben" is secondary and "Inventur abschließen" primary; handing in never changes the status', async ({ page }, testInfo) => {
@@ -2011,7 +2018,7 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     await attach(page, testInfo, 'inventory-count-finish-secondary-complete-primary-de-1280')
 
     await finish.click()
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/finish`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/finish`)
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
     await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
     await attach(page, testInfo, 'inventory-count-finish-status-unchanged-de-1280')
@@ -2358,7 +2365,7 @@ test.describe('Inventory counts: EAN & OEM scan search (AUT-3157)', () => {
     await expect(page.getByText('OF-1007-MAH @ BIN-B2: 5 erfasst')).toBeVisible()
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('')
-    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await expect.poll(() => mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     expect(await pageOverflow(page), 'page overflows at 375px').toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(page.locator('main'))).toEqual([])
     expect(flow.errors).toEqual([])

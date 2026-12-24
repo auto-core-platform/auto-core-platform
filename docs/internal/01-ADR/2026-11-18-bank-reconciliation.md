@@ -41,6 +41,7 @@ He then added switch access for accountants with tenant-wide reconciliation acce
 ### Statement import
 
 - Support the single `camt.053` XML version the pilot bank exports. Verify the exact namespace and bank transaction identifiers before BR-1 implements the parser. Use a synthetic fixture that represents that version and the bank's statement structure.
+- **Character sets (AUT-2928).** The import decodes the file as its XML declaration says: UTF-8 (default, also US-ASCII), ISO-8859-1, ISO-8859-15, Windows-1252. Any other character set, or bytes that are not valid UTF-8 in a UTF-8 file, is refused with `BANK_STATEMENT_UNSUPPORTED_ENCODING` and nothing is stored.
 - Import booked credits into the review queue. Debit entries do not become allocatable transfers. Retain the booking date, credit amount and currency, bank transaction reference, and necessary remitter and reference data. Flag non-EUR credits for accounting review. Only EUR credits can be allocated to EUR invoices in V1.
 - Deduplicate exact file re-uploads and overlapping statements. Keep a file fingerprint and enforce transaction identity using the stable bank transaction reference scoped to the tenant and receiving account. If the parser cannot establish stable identity for a credit, reject the import with an actionable validation error. Importing and viewing suggestions have no effect on invoices or payments.
 - Discard the uploaded XML after processing. Retain normalized transaction data, an import summary, and the file fingerprint. Store only a keyed remitter IBAN fingerprint and its last four characters. The full receiving IBAN remains in bank account setup. Keep remitter names and fingerprint matching inside ACP.
@@ -125,3 +126,12 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - **Balance.** A standing write-off counts as settled for the open amount. It is never money to refund.
 - **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit; one that was already exported gets a counter booking on the day of the undo. A full credit note is refused while a write-off stands.
 - **Not part of it.** The revenue report does not yet subtract write-offs.
+
+## Amendment (2026-12-23) — Signed amounts and manual transfers in the reconciliation CSV
+
+[AUT-2930](https://linear.app/auto-core-platform/issue/AUT-2930): the column Betrag must add up to the active payments. This changes the CSV format of AUT-2597; batches exported earlier stay byte for byte as they were.
+
+- **Reversals are negative.** A `Storno` line carries the amount with a minus sign (`-1658,88`, no apostrophe).
+- **Manual transfers.** A transfer recorded by hand on the invoice (AUT-2640) is exported in the same file with Art `Manuell`; Bankreferenz and Rest der Überweisung are empty, Verwendungszweck is its reference, Buchungsdatum its value date. Its reversal is a `Storno` line if it was exported before; reversed before the first export, both are omitted. Transfers recorded before this change are part of the next batch.
+- **Exactly once.** A manual transfer exported as `Manuell` and later linked to a statement line is not exported again. It can still be unlinked; an exported `Zuordnung` cannot.
+- **Unchanged.** One batch per legal entity, every query bound to `tenant_id` and legal entity. Credit refunds and credit offsets are not part of this file.

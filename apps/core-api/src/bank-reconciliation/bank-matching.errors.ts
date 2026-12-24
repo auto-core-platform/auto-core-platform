@@ -151,6 +151,14 @@ export function bankStatementUnsupportedFormat(): BadRequestException {
   });
 }
 
+export function bankStatementUnsupportedEncoding(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_UNSUPPORTED_ENCODING',
+    message:
+      'The character encoding of the file is not supported. Export the bank statement again as camt.053 (XML) in UTF-8.',
+  });
+}
+
 export function bankStatementUnknownAccount(): BadRequestException {
   return new BadRequestException({
     code: 'BANK_STATEMENT_UNKNOWN_ACCOUNT',

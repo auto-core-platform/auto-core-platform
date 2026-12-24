@@ -347,7 +347,7 @@ test.describe('Bank reconciliation link by role (AUT-2633)', () => {
       await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '120.00', width })
       const link = page.getByRole('link', { name: BANK_LINK })
       await expect(link).toBeVisible()
-      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation')
+      await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation?q=120%2C00')
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`aut-2633-accounting-bank-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

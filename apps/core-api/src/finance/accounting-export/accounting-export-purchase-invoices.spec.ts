@@ -80,6 +80,44 @@ function bill(
   };
 }
 
+describe('AUT-2900: booking text of a bill keeps the whole vendor number', () => {
+  const bookingText = (number: string, taxCode: PurchaseTaxCode) =>
+    buildPurchaseInvoiceCandidate(
+      {
+        invoice: bill({
+          vendor_invoice_number: number,
+          lines: [
+            {
+              ...line('l-1', taxCode === 'DOMESTIC' ? '19' : '0', '100.00'),
+              tax_code: taxCode,
+              export_tax_rate: D('19'),
+            },
+          ],
+        }),
+        legalEntityId: 'le-1',
+        siteId: 'site-1',
+      },
+      RULES,
+    ).rows[0].bookingText;
+
+  it('keeps the ER prefix while the number fits next to it', () => {
+    const number = '1'.repeat(57);
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(`ER ${number}`);
+  });
+
+  it('drops the prefix, not the end of a 60-character number', () => {
+    const number = '1'.repeat(59) + '2';
+    expect(bookingText(number, PurchaseTaxCode.DOMESTIC)).toBe(number);
+  });
+
+  it('keeps the tax code marker within 60 characters', () => {
+    const number = '1'.repeat(56) + '2';
+    expect(bookingText(number, PurchaseTaxCode.REVERSE_CHARGE)).toBe(
+      `${number} RC`,
+    );
+  });
+});
+
 describe('AUT-1541: incoming bills in the accounting export', () => {
   it('books a bill as one credit row per VAT rate: creditor against expense account with input-tax key', () => {
     const candidate = buildPurchaseInvoiceCandidate(

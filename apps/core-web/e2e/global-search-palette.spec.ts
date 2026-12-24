@@ -283,6 +283,8 @@ test.describe('AUT-663: global search palette', () => {
         await page.keyboard.press('ControlOrMeta+k');
         await page.keyboard.type('ab');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('ab');
+        // Closing while the search still runs cancels it, which `errors` would report.
+        await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
         await expect(field).toBeFocused();

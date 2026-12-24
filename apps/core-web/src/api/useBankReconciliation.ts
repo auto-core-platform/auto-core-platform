@@ -28,7 +28,7 @@ export type BankTransactionSummary = components['schemas']['BankTransactionSumma
 
 /** Search and booking date filters shared by the list and its summary. */
 /** `iban` narrows the list to one receiving account (AUT-2922); empty = all accounts. */
-export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string }
+export type BankTransactionFilters = { q: string; dateFrom: string; dateTo: string; iban: string; tx?: string }
 export const NO_BANK_FILTERS: BankTransactionFilters = { q: '', dateFrom: '', dateTo: '', iban: '' }
 
 function filterParams(filters: BankTransactionFilters, params = new URLSearchParams()) {
@@ -36,6 +36,7 @@ function filterParams(filters: BankTransactionFilters, params = new URLSearchPar
   if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
   if (filters.dateTo) params.set('dateTo', filters.dateTo)
   if (filters.iban) params.set('receiving_iban', filters.iban)
+  if (filters.tx) params.set('transaction_id', filters.tx)
   return params
 }
 

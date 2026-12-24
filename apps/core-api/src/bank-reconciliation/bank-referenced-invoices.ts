@@ -93,6 +93,39 @@ function referenceReason(
   return invoice.credit_notes.length > 0 ? 'CREDITED' : 'PAID';
 }
 
+/**
+ * AUT-2923: named invoices of a site the user cannot access. Only the number is read, never
+ * status, amount or customer. A number that does not exist stays silent.
+ */
+async function loadInaccessibleInvoices(
+  db: Prisma.TransactionClient,
+  scope: { transfer: BankTransaction; siteIds: string[]; numbers: string[] },
+): Promise<BankReferencedInvoiceDto[]> {
+  const { transfer, siteIds, numbers } = scope;
+  const hidden = await db.invoice.findMany({
+    where: {
+      tenant_id: transfer.tenant_id,
+      site_id: { not: null, notIn: siteIds },
+      invoice_number: { in: numbers },
+      // Already paid by this very transfer: nothing left to hand over.
+      payments: {
+        none: {
+          tenant_id: transfer.tenant_id,
+          bank_transaction_id: transfer.id,
+          status: PaymentStatus.SETTLED,
+        },
+      },
+    },
+    select: { invoice_number: true },
+  });
+  return hidden.map(({ invoice_number }) => ({
+    invoiceId: null,
+    invoiceNumber: invoice_number ?? '',
+    reason: 'NO_SITE_ACCESS',
+    creditNoteNumbers: [],
+  }));
+}
+
 /** Invoice numbers named in the reference that cannot be allocated, with the reason. */
 export async function loadReferencedInvoices(
   db: Prisma.TransactionClient,
@@ -144,7 +177,7 @@ export async function loadReferencedInvoices(
       },
     },
   });
-  return invoices.flatMap((invoice) => {
+  const blocked: BankReferencedInvoiceDto[] = invoices.flatMap((invoice) => {
     const reason = referenceReason(invoice, transfer);
     if (!reason) return [];
     return [
@@ -158,4 +191,12 @@ export async function loadReferencedInvoices(
       },
     ];
   });
+  const inaccessible = await loadInaccessibleInvoices(db, {
+    transfer,
+    siteIds,
+    numbers,
+  });
+  return [...blocked, ...inaccessible].sort((a, b) =>
+    a.invoiceNumber.localeCompare(b.invoiceNumber),
+  );
 }

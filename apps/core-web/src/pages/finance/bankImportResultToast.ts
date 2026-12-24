@@ -8,6 +8,7 @@ export interface BankImportResult {
   duplicateCount: number
   skippedZeroCount: number
   rejectedFutureCount: number
+  skippedPendingCount: number
   deduplicated: boolean
 }
 
@@ -17,15 +18,19 @@ export type BankImportToast =
 
 /** Counts only newly imported entries, so the message matches the open list; a re-upload is a hint, not a success. */
 export function bankImportToast(t: TFunction<'finance'>, result: BankImportResult): BankImportToast {
-  if (result.deduplicated) {
-    return { kind: 'info', message: t('bankReconciliation.uploadAlreadyImported') }
-  }
   const skipped = []
   if (result.skippedZeroCount > 0) {
     skipped.push(t('bankReconciliation.uploadZeroSkipped', { count: result.skippedZeroCount }))
   }
   if (result.rejectedFutureCount > 0) {
     skipped.push(t('bankReconciliation.uploadFutureRejected', { count: result.rejectedFutureCount }))
+  }
+  if (result.skippedPendingCount > 0) {
+    skipped.push(t('bankReconciliation.uploadPendingSkipped', { count: result.skippedPendingCount }))
+  }
+  if (result.deduplicated) {
+    const hint = t('bankReconciliation.uploadAlreadyImported')
+    return { kind: 'info', message: skipped.length > 0 ? `${hint} ${skipped.join(', ')}.` : hint }
   }
   if (result.importedCount === 0) {
     const message =

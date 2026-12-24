@@ -199,7 +199,9 @@ export class SettlementService {
             select: { response_body: true },
           },
           // Internal references only: never remitter name, IBAN or reference text (third-party payers, AUT-2633).
-          bank_transaction: { select: { booking_date: true, bank_ref: true } },
+          bank_transaction: {
+            select: { booking_date: true, bank_ref: true, status: true },
+          },
         },
       }),
     ]);
