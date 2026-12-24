@@ -44,6 +44,7 @@ import { BankAllocationService } from './bank-allocation.service.js';
 import {
   BankCandidatesDto,
   BankCandidatesQueryDto,
+  BankMatchOverviewDto,
   BankReturnSuggestionsDto,
   BankSuggestionsDto,
   BankTransactionActionDto,
@@ -57,6 +58,7 @@ import {
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
+import { BankMatchOverviewService } from './bank-match-overview.service.js';
 import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
@@ -76,6 +78,7 @@ export class BankReconciliationController {
     private readonly importHistory: BankImportHistoryService,
     private readonly exportService: BankExportService,
     private readonly followUp: BankFollowUpService,
+    private readonly overview: BankMatchOverviewService,
   ) {}
 
   @Get('transactions/:id/suggestions')
@@ -209,6 +212,14 @@ export class BankReconciliationController {
     @Query() query: BankTransactionFilterQueryDto,
   ): Promise<BankTransactionSummaryDto> {
     return this.bankReconciliation.transactionSummary(query);
+  }
+
+  @Get('transactions/match-overview')
+  @ApiOkResponse({ type: BankMatchOverviewDto })
+  matchOverview(
+    @Query() query: BankTransactionFilterQueryDto,
+  ): Promise<BankMatchOverviewDto> {
+    return this.overview.overview(query);
   }
 
   @Get('transactions')

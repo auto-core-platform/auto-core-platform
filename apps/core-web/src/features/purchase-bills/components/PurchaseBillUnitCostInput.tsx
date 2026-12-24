@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { isUnitCostRequired, isUnreadableAmount, unitCostInputValue, unitCostUpdates } from '../bill-utils'
+import { hasMinusSign } from '../bill-line-signs'
 import type { BillLine } from '../types'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
 import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
@@ -31,7 +32,7 @@ export function PurchaseBillUnitCostInput({
         className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
         onChange={(event) => onChange(unitCostUpdates(event.target.value))}
       />
-      {unreadable ? <PurchaseBillAmountError id={errorId} /> : <PurchaseBillPriceDeviation line={line} />}
+      {unreadable ? <PurchaseBillAmountError id={errorId} minus={hasMinusSign(line.unitCostText)} /> : <PurchaseBillPriceDeviation line={line} />}
     </>
   )
 }

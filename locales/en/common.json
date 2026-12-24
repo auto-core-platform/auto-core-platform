@@ -172,6 +172,8 @@
     "openAmount": "{{amount}} open",
     "openFullList": "Show all",
     "openSourceTitle": "Open list",
+    "donutOther": "Other ({{count}})",
+    "donutNoFilter": "{{name}}: no filter available",
     "editWidgetTitle": "Edit widget",
     "editWidgetDescription": "Change the name and display of this widget.",
     "saveWidget": "Save",
@@ -373,6 +375,7 @@
       "partsReady": "Parts are ready: {{title}}"
     },
     "loading": "Loading…",
+    "rateLimited": "Too many requests. Retrying in {{seconds}} s.",
     "skipToMainContent": "Skip to main content",
     "authInitTimedOut": {
       "description": "Sign-in could not be completed. Please reload the page or sign in again.",

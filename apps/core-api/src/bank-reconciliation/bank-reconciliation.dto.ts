@@ -18,6 +18,10 @@ import {
   IsCalendarDate,
   IsNotBeforeDate,
 } from '../common/validation/calendar-date.js';
+import {
+  BANK_MATCH_QUALITIES,
+  type BankMatchQuality,
+} from './bank-match-overview.js';
 
 export class BankImportWarningDto {
   @ApiProperty({ enum: ['future_date'] })
@@ -377,6 +381,15 @@ export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto 
   @IsOptional()
   @IsIn(['CREDIT', 'DEBIT'])
   direction?: 'CREDIT' | 'DEBIT';
+
+  @ApiPropertyOptional({
+    enum: BANK_MATCH_QUALITIES,
+    description:
+      'AUT-2924: with status UNMATCHED, only open payments of this match quality.',
+  })
+  @IsOptional()
+  @IsIn(BANK_MATCH_QUALITIES)
+  match?: BankMatchQuality;
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()

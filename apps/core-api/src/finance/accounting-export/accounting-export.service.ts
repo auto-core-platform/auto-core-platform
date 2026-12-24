@@ -14,6 +14,10 @@ import { buildValidatedExportContext } from './accounting-export-context.js';
 import { hashAccountingExportRequest } from './accounting-export-hash.js';
 import { listAccountingExports } from './accounting-export-list.js';
 import { persistAccountingExport } from './accounting-export-persistence.js';
+import {
+  loadCreatorNames,
+  loadRunDocuments,
+} from './accounting-export-run-view.js';
 import { isLeftOutOfExport } from './accounting-export-left-out.js';
 import {
   assertExportGeneratable,
@@ -192,9 +196,16 @@ export class AccountingExportService {
   async findOne(id: string): Promise<AccountingExportDetailDto> {
     const exportRun = await this.loadAuthorizedExport(id);
     const siteIds = readExportSiteIds(exportRun.site_ids);
+    const tenantId = await this.tenantContext.getTenantId();
+    const [creatorNames, run] = await Promise.all([
+      loadCreatorNames(this.prisma, tenantId, [exportRun]),
+      loadRunDocuments(this.prisma, tenantId, exportRun.document_manifest),
+    ]);
 
     return {
-      ...serializeExportSummary(exportRun),
+      ...serializeExportSummary(exportRun, creatorNames),
+      documents: run.documents,
+      grossTotal: run.grossTotal,
       profileSnapshot: exportRun.profile_snapshot as Record<string, unknown>,
       documentManifest: exportRun.document_manifest as Record<string, unknown>,
       leftOutDocuments: readLeftOut(exportRun.left_out).documents,
