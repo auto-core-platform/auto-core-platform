@@ -57,6 +57,8 @@ type SendDraftInput = {
   knownRevision: () => number
   /** The draft fields as this device last knew them on the server. */
   baseline: () => CheckInDraftSnapshot | null
+  /** Server values went into the draft since this save started: repeating it would overwrite them. */
+  outdated?: () => boolean
   /** Every draft sent without an answer since the last confirmed one: the server may hold any of them. */
   unansweredRef: { current: UnansweredDraft[] }
   /** Photos still in the upload queue: the API refuses a marker that names one. */
@@ -83,12 +85,13 @@ async function sendAt(input: SendDraftInput, revision: number): Promise<Workshop
  * device last knew, or a save of ours that got no answer, only the revision moved (our save, photo or checklist
  * answer, AUT-3901): send again on top of it.
  */
-async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn> {
+async function sendOverOwnChanges(input: SendDraftInput): Promise<WorkshopCheckIn | 'superseded'> {
   try {
     return await sendAt(input, input.turn.revision(input.knownRevision()))
   } catch (error: unknown) {
     if (resolveWorkshopCheckInErrorCode(error) !== 'CHECK_IN_CONFLICT') throw error
     const fresh = await fetchWorkshopCheckInRecord(input.orderId)
+    if (input.outdated?.()) return 'superseded'
     if (!fresh) throw error
     const server = draftFromCheckIn(fresh)
     const baseline = input.baseline()
@@ -115,14 +118,15 @@ export async function sendCheckInDraft(
     const snapshot = withoutMedia(input.snapshot, (await input.pendingMediaIds?.()) ?? [])
     input.onOutgoing?.(snapshot)
     const baseline = input.baseline()
+    if (input.outdated?.()) return 'superseded'
     if (snapshot !== input.snapshot && baseline && snapshotsEqual(baseline, snapshot)) return 'unsent'
     try {
       const result = await sendOverOwnChanges({ ...input, snapshot })
-      input.unansweredRef.current = []
+      if (result !== 'superseded') input.unansweredRef.current = []
       return result
     } catch (error: unknown) {
       if (!isUnanswered(error)) throw error
-      return 'unsent'
+      return input.outdated?.() ? 'superseded' : 'unsent'
     }
   })
 }

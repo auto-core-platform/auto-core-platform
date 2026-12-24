@@ -16,6 +16,7 @@ const LABEL_FIELDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   PurchaseInvoice: [['invoice_number']],
   SalesOrder: [['order_number']],
   Invoice: [['invoice_number']],
+  CreditNote: [['credit_number']],
   WorkshopOrder: [['order_number']],
   LegalEntity: [['name']],
   Site: [['name']],

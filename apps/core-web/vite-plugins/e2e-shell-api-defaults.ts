@@ -18,6 +18,8 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
     nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
   },
+  // The customer dialog asks for duplicates before every create with a phone number or UID (AUT-2822).
+  '/api/customers/duplicate-check': { data: [] },
   '/api/me/sites': [],
   // AUT-2866: cards and lists that are not per site ask how many sites the tenant has.
   '/api/sites': [],
