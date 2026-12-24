@@ -16,9 +16,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
-  assertTyreStorageInspect,
+  assertTyreStorageEvent,
   assertTyreStorageRead,
   assertTyreStorageWrite,
+  canSeeTyreStorageFee,
 } from './tyre-storage-access.js';
 import {
   derivePlannedSwapOn,
@@ -768,11 +769,11 @@ export class TyreStorageService {
     measurement: TyreEventMeasurementOptions = {},
     guard?: TyreEventGuard,
   ) {
-    if (eventType === 'INSPECTED') {
-      assertTyreStorageInspect(this.tenantContext);
-    } else {
-      assertTyreStorageWrite(this.tenantContext);
-    }
+    assertTyreStorageEvent(
+      this.tenantContext,
+      eventType,
+      Boolean(dto.billStorageFee),
+    );
     const write = await this.planLocationEvent(
       id,
       eventType,
@@ -1213,6 +1214,13 @@ export class TyreStorageService {
     return canReadCustomerData(this.tenantContext, this.permissionResolver);
   }
 
+  private withoutStorageFee(response: TyreSetResponseDto): TyreSetResponseDto {
+    if (canSeeTyreStorageFee(this.tenantContext)) return response;
+    const floor = { ...response };
+    delete floor.storageFeePeriod;
+    return floor;
+  }
+
   private toResponse(
     row: TyreSetWithRelations,
     canReadCustomer: boolean,
@@ -1220,7 +1228,7 @@ export class TyreStorageService {
   ): TyreSetResponseDto {
     return {
       ...withLatestMeasurement(
-        toTyreSetListRowDto(row, canReadCustomer),
+        this.withoutStorageFee(toTyreSetListRowDto(row, canReadCustomer)),
         latestMeasurement,
       ),
       events: row.events?.map((event) => ({

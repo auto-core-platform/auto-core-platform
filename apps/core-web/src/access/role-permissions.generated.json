@@ -790,8 +790,11 @@
     "search.global",
     "tyre.measurement.create",
     "tyre.measurement.read",
+    "tyre.set.check_in",
+    "tyre.set.check_out",
     "tyre.set.detail.read",
     "tyre.set.inspect",
+    "tyre.set.move",
     "vehicle.inspection_record.read",
     "vehicle.notice.read"
   ],

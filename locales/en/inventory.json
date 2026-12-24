@@ -1304,6 +1304,17 @@
       "checkPending": "Checking the set …",
       "checkFailed": "The set could not be checked",
       "unconfirmed": "Not confirmed. Book again: nothing is recorded twice."
+    },
+    "floorSearch": {
+      "title": "Find a tyre set",
+      "label": "Plate, bin or TS number",
+      "hint": "Enter a plate, bin or TS number.",
+      "loading": "Searching …",
+      "empty": "No tyre set found.",
+      "failed": "Search is not available.",
+      "results": "Results",
+      "noPlate": "No plate",
+      "more": "More results, narrow the search."
     }
   },
   "unit": {
