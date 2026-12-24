@@ -17,6 +17,14 @@ import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actio
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
+/** Everything that keeps a draft from being invoiced. */
+export type FinalizeBlockers = {
+  vehicleOnLoan: boolean
+  buyerBlocked: boolean
+  purchasePriceMissing?: boolean
+  taxBlock: 'unconfirmed' | 'tradeIn' | null
+}
+
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
   saving: 'text-muted-foreground',
   saved: 'text-success',
@@ -98,19 +106,8 @@ export function VehicleSaleTitle({
 /** The one line under the disabled invoice button: the running loan, buyer block, missing purchase price, tax type. */
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
-  {
-    isDraft,
-    vehicleOnLoan,
-    buyerBlocked,
-    purchasePriceMissing,
-    taxBlock,
-  }: {
-    isDraft: boolean
-    vehicleOnLoan: boolean
-    buyerBlocked: boolean
-    purchasePriceMissing?: boolean
-    taxBlock: 'unconfirmed' | 'tradeIn' | null
-  },
+  isDraft: boolean,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock }: FinalizeBlockers,
 ) {
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
@@ -125,6 +122,46 @@ function SaveStatusLabel({ status }: { status: SaveStatus }) {
   return <span className={`text-sm ${SAVE_STATUS_CLASS[status]}`}>{t(`sale.saveStatus.${status}`)}</span>
 }
 
+/** The state the two top-right actions are judged by. */
+function useSaleActionRecord({
+  saleId,
+  saveStatus,
+  isDraft,
+  isCancelled,
+  isFinalizing,
+  isDownloading,
+  confirmSummary,
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan },
+}: {
+  saleId: string
+  saveStatus: SaveStatus
+  isDraft: boolean
+  isCancelled: boolean
+  isFinalizing: boolean
+  isDownloading: boolean
+  confirmSummary: string
+  blockers: FinalizeBlockers
+}) {
+  const taxBlocked = taxBlock !== null
+  return useMemo(
+    () => ({
+      id: saleId,
+      vehicleId: '',
+      isDraft,
+      isCancelled,
+      isFinalizing,
+      isDownloading,
+      isSaving: saveStatus === 'saving',
+      confirmSummary,
+      purchasePriceMissing,
+      buyerBlocked,
+      taxBlocked,
+      vehicleOnLoan,
+    }),
+    [buyerBlocked, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+  )
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -134,17 +171,11 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  purchasePriceMissing,
-  buyerBlocked,
-  taxBlock,
-  vehicleOnLoan,
+  blockers,
   onDownload,
   onFinalize,
 }: {
-  purchasePriceMissing?: boolean
-  buyerBlocked: boolean
-  taxBlock: 'unconfirmed' | 'tradeIn' | null
-  vehicleOnLoan: boolean
+  blockers: FinalizeBlockers
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -159,29 +190,22 @@ export function VehicleSaleActions({
   const navigate = useGuardedNavigate()
   const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
-  const record = useMemo(
-    () => ({
-      id: saleId,
-      vehicleId: '',
-      isDraft,
-      isCancelled,
-      isFinalizing,
-      isDownloading,
-      isSaving: saveStatus === 'saving',
-      confirmSummary,
-      purchasePriceMissing,
-      buyerBlocked,
-      taxBlocked: taxBlock !== null,
-      vehicleOnLoan,
-    }),
-    [buyerBlocked, taxBlock, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
-  )
+  const record = useSaleActionRecord({
+    saleId,
+    saveStatus,
+    isDraft,
+    isCancelled,
+    isFinalizing,
+    isDownloading,
+    confirmSummary,
+    blockers,
+  })
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, { isDraft, vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock })
+  const reason = finalizeBlockReason(t, isDraft, blockers)
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SaveStatusLabel status={saveStatus} />

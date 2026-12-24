@@ -294,10 +294,12 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
           confirmSummary={confirmSummary}
-          purchasePriceMissing={existing?.purchase_price_missing}
-          buyerBlocked={form.buyerBlock.blocked}
-          taxBlock={taxBlock}
-          vehicleOnLoan={loan.onLoan !== null}
+          blockers={{
+            purchasePriceMissing: existing?.purchase_price_missing,
+            buyerBlocked: form.buyerBlock.blocked,
+            taxBlock,
+            vehicleOnLoan: loan.onLoan !== null,
+          }}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
