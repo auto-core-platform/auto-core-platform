@@ -7,6 +7,7 @@ import {
   type BankTransactionSummary,
 } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -176,6 +177,7 @@ export default function BankReconciliationPage() {
       <PageHeader
         className={layout.header}
         title={t('bankReconciliation.title')}
+        description={<ListSiteScopeNote />}
         actions={
           <>
             <input
