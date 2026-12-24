@@ -16,6 +16,11 @@ import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { FinanceService } from './finance.service.js';
+import { RevenueStatementService } from './revenue-statement.service.js';
+import {
+  RevenueStatementDto,
+  RevenueStatementQueryDto,
+} from './dto/revenue-statement.dto.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import {
   CostBearerPayerResponseDto,
@@ -42,7 +47,14 @@ export class FinanceController {
   constructor(
     private readonly financeService: FinanceService,
     private readonly costBearerPayers: CostBearerPayerService,
+    private readonly revenueStatements: RevenueStatementService,
   ) {}
+
+  @Get('revenue-report')
+  @ApiOkResponse({ type: RevenueStatementDto })
+  getRevenueStatement(@Query() query: RevenueStatementQueryDto) {
+    return this.revenueStatements.getStatement(query);
+  }
 
   @Get('settings')
   @ApiOkResponse({ type: FinanceSettingsResponseDto })

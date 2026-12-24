@@ -207,12 +207,47 @@ describe('Registration document intake (e2e)', () => {
       },
     });
 
+    // AUT-3910: no tank default – an order without a fuel level is refused.
+    await request(app.getHttpServer())
+      .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometer: 12000 })
+      .expect(400);
+    expect(await tenantPrisma.workshopOrder.count()).toBe(0);
+
+    const pickupPromisedAt = new Date(Date.now() + 86_400_000).toISOString();
+    const scheduledStartAt = new Date(Date.now() + 43_200_000).toISOString();
+    const scheduledEndAt = new Date(Date.now() + 46_800_000).toISOString();
     const order = await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ odometer: 12000, fuelLevel: 40, notes: 'Snap intake' })
+      .send({
+        odometer: 12000,
+        fuelLevel: 40,
+        reportedIssue: 'Brakes squeal',
+        notes: 'Snap intake',
+        pickupPromisedAt,
+        callbackPhone: '+43 660 2222222',
+        approvalLimitCents: 25_000,
+        scheduledStartAt,
+        scheduledEndAt,
+      })
       .expect(200);
     expect(order.body.workshopOrderId).toBeTruthy();
+    expect(
+      await tenantPrisma.workshopOrder.findFirst({
+        where: { id: order.body.workshopOrderId },
+      }),
+    ).toMatchObject({
+      reported_issue: 'Brakes squeal',
+      notes: 'Snap intake',
+      pickup_promised_at: new Date(pickupPromisedAt),
+      callback_phone: '+43 660 2222222',
+      approval_limit_cents: 25_000,
+      scheduled_start_at: new Date(scheduledStartAt),
+      scheduled_end_at: new Date(scheduledEndAt),
+      fuel_level: 40,
+    });
 
     const repeatOrder = await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)

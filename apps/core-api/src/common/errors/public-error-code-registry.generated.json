@@ -2855,6 +2855,20 @@
         "bookedBy"
       ]
     },
+    "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
+      "public": true,
+      "params": [
+        "maxOdometer"
+      ]
+    },
+    "LOANER_CORRECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CORRECTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_DAILY_RATE_TOO_LARGE": {
       "public": true,
       "params": []
@@ -2897,6 +2911,13 @@
       "public": true,
       "params": []
     },
+    "LOANER_ODOMETER_IN_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "drivenKm",
+        "days"
+      ]
+    },
     "LOANER_ODOMETER_IN_INVALID": {
       "public": true,
       "params": [
@@ -2932,6 +2953,10 @@
       "params": []
     },
     "LOANER_RETURN_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RETURN_NOT_CORRECTABLE": {
       "public": true,
       "params": []
     },
@@ -3588,7 +3613,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -3617,6 +3650,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_NOT_COPYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
     },
@@ -4158,6 +4195,14 @@
     "SALES_PICK_ORDER_CLOSED": {
       "public": true,
       "params": []
+    },
+    "SALES_STOCK_INSUFFICIENT": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "requested",
+        "available"
+      ]
     },
     "SAVED_VIEW_CHANGED": {
       "public": true,
@@ -5307,6 +5352,13 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_ON_LOAN": {
+      "public": true,
+      "params": [
+        "customerName",
+        "returnDate"
+      ]
+    },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
       "params": []
@@ -5734,6 +5786,10 @@
       ]
     },
     "WORKSHOP_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_FIELD_STALE": {
       "public": true,
       "params": []
     },

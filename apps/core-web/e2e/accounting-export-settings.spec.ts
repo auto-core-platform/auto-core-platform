@@ -323,12 +323,17 @@ test.describe('Accounting export settings', () => {
       expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       const generate = page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.generate });
       await expect(generate).toBeEnabled();
-      // AUT-2877: the notice links to the readiness page of the same period.
-      const readinessLink = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
+      // AUT-2877/AUT-2889: each reason links to the readiness page of the same period.
+      const readinessLinks = page.getByTestId('accounting-export-left-out-notice').getByRole('link', {
         name: DE_SETTINGS.accountingExport.leftOut.showInReadiness,
       });
-      await expect(readinessLink).toHaveAttribute('href', /accounting-export-readiness\?.*dateFrom=/);
-      expect((await readinessLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(readinessLinks).toHaveCount(2);
+      await expect(list.getByText('Nicht unterstützter Steuermodus: 1 Beleg', { exact: true })).toBeVisible();
+      for (const [index, reason] of ['CANCELLED_DOCUMENT', 'UNSUPPORTED_EXPORT_TAX_MODE'].entries()) {
+        const readinessLink = readinessLinks.nth(index);
+        await expect(readinessLink).toHaveAttribute('href', new RegExp(`accounting-export-readiness\\?.*dateFrom=.*reason=${reason}`));
+        await expect.poll(async () => Math.round((await readinessLink.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      }
       await expectNoPageScroll(page);
       await list.scrollIntoViewIfNeeded();
       await testInfo.attach(`aut-2877-left-out-notice-readiness-link-de-${width}`, {
