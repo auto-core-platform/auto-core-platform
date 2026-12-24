@@ -31,7 +31,7 @@ tags:
 | Many places set a part price themselves. On the server: part requests, mechanic lines, labor packages, position plans, voice commands and catalog hits with a signed token. In the browser: sales order, workshop line editor and invoice draft copy `retail_price` and send it as `unit_price`. | A customer price added in one place would be missing in the others. The server cannot tell a default price from a manual one. |
 | [AUT-3381](https://linear.app/auto-core-platform/issue/AUT-3381) is decided: a fixed parts discount in percent on the customer, price groups later. | This record must extend that decision, not replace it. |
 
-A local test import from an older dealer system showed that a large share of net parts sales went to customers in price groups, and that sites had different prices for the same part. Neither can be stored today. A closer look at the rules of that system changed the first version of this record:
+A local test import from an older dealer system showed that many parts are sold to customers in price groups, and that sites had different prices for the same part. Neither can be stored today. A closer look at the rules of that system changed the first version of this record:
 
 - Nearly every rule names a make, and about three quarters also a part group. Price ranges and validity dates were not used.
 - Most rules calculate from named price lists (for example the manufacturer's list price), not from the part's own sales price. Some combine a markup and a discount.
@@ -66,7 +66,7 @@ If a customer has a group and a fixed discount, the group's rule wins. The fixed
 
 ### 3. Which customer decides
 
-The bill-to customer of the document if there is one, otherwise the order customer. For lines whose cost bearer is warranty, goodwill or internal, neither group nor discount of the customer applies, because somebody else pays. For **warranty and internal** lines the parts price group of the payer (`CostBearerPayer`, like its labor price group) applies; without one, the base price. Goodwill lines always use the base price, because such a line is split between two payers after pricing.
+The bill-to customer of the document if there is one, otherwise the order customer. For lines whose cost bearer is warranty, goodwill or internal, neither group nor discount of the customer applies, because somebody else pays. For **warranty and internal** lines the parts price group of the payer (`CostBearerPayer`, like its labor price group), found by the make of the vehicle, not by the brand of the part, applies; without one, the base price. Goodwill lines always use the base price, because such a line is split between two payers after pricing.
 
 ### 4. Price groups with ordered rules
 

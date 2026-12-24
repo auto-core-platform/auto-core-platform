@@ -514,7 +514,7 @@ Many old systems and the stock account hold the net value. The extractor adds th
 
 **Rules**
 
-- The costs of a car may not bring its cost basis below 0.00. For a car with a price this is a row error; for a car without a price the rule is checked when the price is added.
+- The costs of a car may not bring its **net** cost basis (purchase price without deductible VAT) below 0.00. For a car with a price this is a row error; for a car without a price the rule is checked when the price is added.
 - The tax basis must fit the seller, with the same check as a normal purchase (`vehicle-tax.ts`). New and demo cars are always sold with standard VAT, whatever the basis. A new or demo car bought from a private person is accepted with a warning.
 - If the old system has no seller, the row is imported with a warning. The seller type follows the tax basis (`PRIVATE_SELLER` = customer, otherwise vendor), and the page shows "seller unknown".
 - **Owner:** the import ends the owner of the car and clears its main contact, like the normal intake, and keeps the previous owner for a later cancellation.

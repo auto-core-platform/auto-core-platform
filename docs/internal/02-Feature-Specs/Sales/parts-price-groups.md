@@ -35,6 +35,8 @@ Customers can have a parts price group with ordered rules. Every document line g
 
 `pending-action-executor/pending-action-executor.line-item.ts` creates workshop lines with the price of an approved proposal. It stores `MANUAL`.
 
+The import of open workshop orders (AUT-631, in `main` since 24 December 2026) creates lines with the price from the file. It stores `MANUAL`; nothing is recalculated.
+
 **Places that calculate the total of a workshop line.** They ignore a discount today and move to one shared function for the line net. If one is missed, estimate and invoice differ.
 
 - `workshop/workshop-estimate-lines.helpers.ts`, `workshop/workshop-position-plan.math.ts`, `workshop-command/workshop-command.resolve.ts`
@@ -54,7 +56,7 @@ Rules: workshop lines accept only `PERCENTAGE` (`DiscountType`) in the first ver
 | `parts_price_list_items` | `tenant_id`, `price_list_id`, `catalog_item_id`, `price` (greater than 0), `valid_from`; unique per list, part and `valid_from` |
 | `parts_price_groups` | `tenant_id`, `code` (unique per tenant), `name`, `is_active`, `is_default` (at most one per tenant), timestamps |
 | `parts_price_rules` | `tenant_id`, `group_id`, `sequence` (unique per group), `name`, `brand_id?`, `parts_group_id?`, `revenue_group_id?`, `range_basis?` (`COST`, `SALES_PRICE`), `range_min?`, `range_max?`, `valid_from?`, `valid_to?`, `basis` (`SALES_PRICE`, `COST`, `PRICE_LIST`), `price_list_id?` (required for `PRICE_LIST`, otherwise empty), `markup_percent` (default 0), `discount_percent` (default 0), `is_active` |
-| `margin_rules` | `site_id?`, `parts_group_id?`, `price_list_id?` |
+| `margin_rules` | `site_id?`, `parts_group_id?`, `price_list_id?`. Part group and price list are only allowed together with a site; rules without a site stay as today |
 | `catalog_item_site_prices` | `tenant_id`, `catalog_item_id`, `site_id`, `sales_price` (greater than 0); unique per part and site |
 | `customers` | `parts_price_group_id?`, `show_parts_discount` (default true) |
 | `cost_bearer_payers` | `parts_price_group_id?`, for warranty and internal, next to the labor price group |
@@ -70,11 +72,11 @@ References are composite with `tenant_id` where the target has such a key; other
 
 ## Price Resolution
 
-Input: part (brand, part group, revenue group, `CatalogItem.cost_price`, common price, price list prices), deciding customer (group, fixed discount), cost bearer with its payer, site, day, optional manual or package price.
+Input: part (brand, part group, revenue group, `CatalogItem.cost_price`, common price, price list prices), deciding customer (group, fixed discount), cost bearer with its payer (found by the make of the **vehicle**), site, day, optional manual or package price.
 
 1. A manual price is returned unchanged with source `MANUAL`; a package price with source `PACKAGE`.
 2. Base price = fixed price of the site, otherwise the first margin rule **of this site** that matches and can calculate, otherwise the common price. A margin rule of a site calculates from its price list or, without one, from cost, plus its markup and its own rounding. `use_supplier_rrp` is not allowed on such a rule.
-3. Cost bearer goodwill: base price, end. Cost bearer warranty or internal: the group is the one of the payer for this brand; without one, base price, end. The customer's own group and discount never apply.
+3. Cost bearer goodwill: base price, end. Cost bearer warranty or internal: the payer is found exactly as for the invoice (`resolveCostBearerPayer`): by the make of the **vehicle** (`make_brand_id`), otherwise the payer for all makes. The brand of the part plays no role here. The payer's price group applies. Without a payer or without a group: base price, end; a missing payer is not an error when pricing. The customer's own group and discount never apply.
 4. With an active group: go through active rules by `sequence`. A rule matches when every filled condition matches. The first match that can calculate wins.
    - `unit_price` = basis × (1 + `markup_percent` / 100)
    - line discount = `discount_percent`
@@ -93,13 +95,13 @@ Input: part (brand, part group, revenue group, `CatalogItem.cost_price`, common 
 
 A net price below cost is a warning on the line, not a refusal. A user without permission to see costs gets the warning without the amount.
 
-**Discount hidden from the customer.** If `show_parts_discount` is off, printed estimates, orders and invoices show no discount column. They show line total ÷ quantity as the unit price, with up to four decimals; the line total is unchanged. Example: 878.05 ÷ 100 = 8.7805. If four decimals do not multiply back to the line total, the line total counts. Staff still see price and discount. Structured e-invoices keep unit price and allowance, because their amounts are checked by calculation; the user gets a hint about this.
+**Discount hidden from the customer.** If `show_parts_discount` is off, printed estimates, orders and invoices show no discount column. They show line total ÷ quantity as the unit price, with up to four decimals; the line total is unchanged. Example: 878.05 ÷ 100 = 8.7805. If four decimals do not multiply back to the line total, the line total counts. Staff still see price and discount. Structured e-invoices keep unit price and allowance, because their amounts are checked by calculation; the user gets a hint about this. For a hybrid e-invoice (PDF with XML) the switch has no effect at all, so that both parts show the same prices.
 
 **When prices are calculated.** When a line is created, and on "recalculate prices". Changing the quantity does not change the price. Changing the customer, the bill-to customer or the cost bearer asks whether prices are recalculated. Lines with a manual price stay as they are.
 
 ## API (proposed)
 
-- `POST /api/parts-prices/resolve`: customer, bill-to customer, site, cost bearer and part ids → price, discount, source, group and "below cost" per part. Used by all screens.
+- `POST /api/parts-prices/resolve`: customer, bill-to customer, vehicle (optional, required for warranty and internal lines on a workshop order), site, cost bearer and part ids → price, discount, source, group and "below cost" per part. Used by all screens.
 - `GET/POST/PATCH /api/parts-price-groups`, with nested rules saved as one ordered list
 - `POST /api/parts-price-groups/preview`: like resolve, plus the rule and the skipped rules with reason
 - `GET/POST/PATCH /api/parts-groups` and `/api/parts-price-lists`; prices of a list are maintained by import
@@ -179,6 +181,7 @@ Base price 100.00 unless stated.
 | 28 | Rule for brand X and part group P before rule for brand X; part of brand X without a part group | The second rule is used |
 | 29 | First matching rule: sales price, markup 0, discount 0; a later rule has a discount of 20 % | Net 100.00 |
 | 30 | New customer, a default group is set | Group assigned and visible |
+| 31 | Warranty line on a vehicle of make A, part of brand B; payer for A: group with 15 % discount, payer for B: group with 30 % | Net 85.00 (payer of the vehicle's make) |
 
 ## Out of Scope
 

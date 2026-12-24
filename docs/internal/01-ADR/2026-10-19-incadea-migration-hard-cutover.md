@@ -187,7 +187,7 @@ The strategy (hard cutover, one writer, canonical files, fix forward) applies to
 
 | Process | Rule for the first sites | When an import is built instead |
 |---|---|---|
-| Open workshop orders | Import (AUT-631). The import is in review and **not in `main`** on the date of this amendment; it is a prerequisite for go-live. Before the switch, close dead orders, then finish and invoice as many as possible. Only orders confirmed as live are imported. | Fallback if the import is not ready: retype the open orders. Only for a small number that a rehearsal has proven to fit into the freeze window; otherwise the switch is moved. |
+| Open workshop orders | Import (AUT-631). The import is in `main` since 24 December 2026; it must be part of the rehearsal. Before the switch, close dead orders, then finish and invoice as many as possible. Only orders confirmed as live are imported. | Fallback if the import fails in the rehearsal: retype the open orders. Only for a small number that a rehearsal has proven to fit into the freeze window; otherwise the switch is moved. |
 | Partly invoiced orders | Finish in the old system (section 4). If that is not possible in time, invoice what is done and create a new ACP order for the rest, with the old number as reference | – |
 | Open purchase orders for parts (AUT-4479) | Receive as much as possible, close dead orders in the old system, retype the live rest | A rehearsal shows more live orders than staff can retype in the freeze window |
 | Purchase orders received but not invoiced | The goods are in the opening stock; the vendor's invoice goes to accounting, with a list from the old system. No second goods receipt in ACP. | – |
@@ -199,7 +199,7 @@ The strategy (hard cutover, one writer, canonical files, fix forward) applies to
 | Open vendor bills | Stay in accounting, like open receivables (section 6) | – |
 | Customer deposits | Stay in accounting. The retyped or imported order carries a note with amount and old document number, so that the final invoice is checked by a person. | – |
 
-"Live" means: a named person confirms that the delivery, repair or sale is still expected. This applies to every row above, including workshop orders. Documents older than 12 months, or whose workshop order or sale is closed, are proposed as dead to shorten the check. Age alone does not decide, and delivered but not invoiced lines are cleared before a document is closed.
+"Live" means: a named person confirms that the delivery, repair or sale is still expected. This applies to every row above, including workshop orders. Documents older than 12 months, or whose workshop order or sale is closed, are proposed as dead to shorten the check. Age alone does not decide: a named person confirms the dead ones as well, and delivered but not invoiced lines are cleared before a document is closed.
 
 A retyped order carries the old number as reference. A second person compares the list from the old system with ACP and signs it. A part ordered for an imported workshop order is linked to it, so that it is not ordered twice.
 

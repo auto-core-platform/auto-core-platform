@@ -25,7 +25,7 @@ Austria is not affected: it keeps the signing path of [at-settlement-rksv](../02
 
 A German dealership takes cash and card payments many times a day. ACP signs receipts for Austria only. For a German legal entity it can store the receipt number and date of an external register (`REQUIRED_EXTERNAL_KASSE`). There is no cash book, no till count and no daily closing in ACP.
 
-A local test import from an older dealer system showed how a register is used in daily work: about half cash and half card by number of payments; workshop, parts and vehicle invoices at the same till; about one receipt in twenty covered several open items; about 3 percent left a rest open; deposits were frequent and nearly always named only the customer. That data is older than the German rules of 2020, so it shows the work, not the law.
+A local test import from an older dealer system showed how a register is used in daily work: cash and card are both common; workshop, parts and vehicle invoices at the same till; some receipts covered several open items; a few left a rest open; deposits were frequent and nearly always named only the customer. That data is older than the German rules of 2020, so it shows the work, not the law.
 
 ### Legal position (sources read 2026-12-24)
 
@@ -98,7 +98,7 @@ An own German register on a cloud TSE is decided after the pilot, in a new ADR. 
 ### Positive
 
 - Lower legal risk than an own register, provided that ACP cannot be the first record of a payment.
-- Existing settlement status and tables are reused; only slice 3 adds one table for register results.
+- Existing settlement status and tables are reused; only slice 3 adds two tables, for register results and their allocation to invoices.
 - The port allows an own register later without changing the invoice screens.
 
 ### Negative
