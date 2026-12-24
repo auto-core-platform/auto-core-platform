@@ -2735,6 +2735,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         expect(mutateAsync).toHaveBeenCalledWith({
           id: baseOrder.id,
           priority: "URGENT",
+          expectedPriority: null,
         }),
       );
     });
@@ -2815,7 +2816,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         editInline("Customer waiting in lobby", deWorkshop.taskList.internalNotesAria, "New note");
 
         await waitFor(() =>
-          expect(mutateAsync).toHaveBeenCalledWith({ id: "order-1", notes: "New note" }),
+          expect(mutateAsync).toHaveBeenCalledWith({ id: "order-1", notes: "New note", expectedNotes: "Customer waiting in lobby" }),
         );
         expect(toast.success).toHaveBeenCalledWith(orderDetailToast.notesSaved);
       });
@@ -2860,7 +2861,11 @@ describe("WorkshopOrderDetails Characterization", () => {
         editInline("Strange noise from engine", deWorkshop.taskList.reportedIssueAria, "Rattle");
 
         await waitFor(() =>
-          expect(mutateAsync).toHaveBeenCalledWith({ id: "order-1", reportedIssue: "Rattle" }),
+          expect(mutateAsync).toHaveBeenCalledWith({
+            id: "order-1",
+            reportedIssue: "Rattle",
+            expectedReportedIssue: "Strange noise from engine",
+          }),
         );
         expect(toast.success).toHaveBeenCalledWith(orderDetailToast.reportedIssueSaved);
       });
@@ -2880,7 +2885,11 @@ describe("WorkshopOrderDetails Characterization", () => {
         editInline("Legacy issue text", deWorkshop.taskList.reportedIssueAria, "Updated");
 
         await waitFor(() =>
-          expect(mutateAsync).toHaveBeenCalledWith({ id: "order-1", reportedIssue: "Updated" }),
+          expect(mutateAsync).toHaveBeenCalledWith({
+            id: "order-1",
+            reportedIssue: "Updated",
+            expectedReportedIssue: "Legacy issue text",
+          }),
         );
       });
 

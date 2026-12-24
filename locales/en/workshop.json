@@ -1283,7 +1283,8 @@
       "edit": "Change",
       "save": "Save",
       "clear": "Remove",
-      "saveFailed": "Could not save pickup time"
+      "saveFailed": "Could not save pickup time",
+      "changed": "Changed meanwhile: {{value}}"
     },
     "callbackPhone": "Call back at",
     "approvalLimit": "Approval limit without call",
@@ -1371,7 +1372,9 @@
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
     "fieldLabels": {
       "notes": "Internal notes",
-      "reportedIssue": "Reported issue"
+      "reportedIssue": "Reported issue",
+      "priority": "Priority",
+      "pickupPromisedAt": "Pickup promised"
     },
     "undoNotes": {
       "action": "Undo"
@@ -1409,7 +1412,19 @@
       "costBearerUpdateFailed": "Could not change the cost bearer",
       "invoicesCreated": "{{count}} invoices created"
     },
-    "contextLabel": "Order context"
+    "contextLabel": "Order context",
+    "conflict": {
+      "title": "{{field}}: changed meanwhile",
+      "theirs": "New version",
+      "mine": "Your version",
+      "empty": "Empty",
+      "keepTheirs": "Discard mine",
+      "saveMine": "Save mine",
+      "saveBoth": "Keep both",
+      "unsaved": "{{record}}: {{field}} not saved",
+      "open": "Open",
+      "saved": "Saved"
+    }
   },
   "estimateSend": {
     "title": "Hand over version {{version}}?",
@@ -2806,7 +2821,7 @@
     "lastName": "Last Name",
     "email": "Email",
     "phone": "Phone",
-    "registrationHint": "Upload an Austrian Zulassungsschein (front and optional back). Review extracted fields, confirm identity, then create the workshop order on the captured site.",
+    "registrationHint": "Upload an Austrian Zulassungsschein (front and optional back). Review extracted fields, confirm identity, then create the order below.",
     "orderIntakeSection": "Order Intake",
     "odometerPlaceholder": "Odometer (km)",
     "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
@@ -2891,10 +2906,7 @@
     "uploadReview": "Upload and review",
     "toastFrontRequired": "Upload the front of the Zulassungsschein.",
     "toastConfirmed": "Customer and vehicle confirmed",
-    "toastOdometerRequired": "Enter a valid odometer reading before creating the order.",
-    "toastFuelRequired": "Enter the fuel level (0–100 %) before creating the order.",
     "toastOrderCreated": "Workshop order created",
-    "toastCheckInReady": "Workshop order created — start vehicle check-in",
     "extractionFailed": "The document could not be read. Delete it and upload it again.",
     "unknown": "unknown",
     "uploadFailed": "Upload failed",
@@ -2921,7 +2933,6 @@
     "lowConfidence": " (low confidence)",
     "confirmIdentity": "Confirm identity",
     "createOrder": "Create workshop order",
-    "startCheckIn": "Start vehicle check-in",
     "continueCheckIn": "Continue vehicle check-in",
     "abort": "Abort",
     "delete": "Delete"
@@ -3062,7 +3073,9 @@
       "tyreSeason": "Tyres",
       "damageZone": "Vehicle area",
       "damageType": "Damage type",
-      "damageNote": "Damage note"
+      "damageNote": "Damage note",
+      "exteriorNotes": "Exterior",
+      "interiorNotes": "Interior"
     },
     "tyreSeason": {
       "SUMMER": "Summer",
@@ -3144,7 +3157,8 @@
       "addMarkerBlocked": "Photo is still processing.",
       "galleryAria": "Photos for this check-in",
       "selectPhoto": "Select photo {{id}}",
-      "pending": "Processing…"
+      "pending": "Processing…",
+      "unassigned": "Not linked to damage yet"
     },
     "complete": {
       "offline": "Offline: cannot complete check-in",
@@ -3159,7 +3173,10 @@
       },
       "pending": "Completing…",
       "success": "Check-in completed",
-      "paletteAction": "Complete check-in"
+      "paletteAction": "Complete check-in",
+      "photosWaiting_one": "{{count}} photo not uploaded yet",
+      "photosWaiting_other": "{{count}} photos not uploaded yet",
+      "photosUnavailable": "Photos not loaded yet"
     },
     "review": {
       "errors": {
@@ -3168,7 +3185,6 @@
         "signature": "Please sign."
       },
       "markerPhotosAria": "Photos linked to this damage marker",
-      "markerPhotoAlt": "Damage photo",
       "markerPhotoAttached": "Photo attached",
       "none": "None",
       "signatureSectionAria": "Customer signature",
@@ -3182,7 +3198,14 @@
       "signatureClear": "Clear signature",
       "signatureCanvasAria": "Signature drawing area",
       "signatureImageAlt": "Captured signature",
-      "completedAt": "Completed on {{date}}"
+      "completedAt": "Completed on {{date}}",
+      "noDamage": "No damage recorded",
+      "photoAlt": "Photo",
+      "photosAria": "Photos without damage",
+      "photoState": {
+        "waiting": "Not uploaded yet",
+        "missing": "Not in the record"
+      }
     },
     "errors": {
       "generic": "Could not save the check-in. Please try again.",

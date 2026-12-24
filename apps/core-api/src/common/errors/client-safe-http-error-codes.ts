@@ -61,6 +61,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_SCHEDULE_START_REQUIRED',
   'INVOICE_ORDER_NOT_COMPLETED',
   'WORKSHOP_ORDER_PARTS_INCOMPLETE',
+  // AUT-4413: stock preparation names the lines that lack a cost.
+  'WORKSHOP_STOCK_PREP_PART_COST_MISSING',
+  'WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING',
   'WORKSHOP_TIMEZONE_INVALID',
   'WORKSHOP_SLOT_MINUTES_INVALID',
   'WORKSHOP_OPENING_HOURS_INCOMPLETE',
@@ -186,6 +189,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_SOURCE_BIN_MISSING',
   'WORKSHOP_PICK_STOCK_MISSING',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'SALES_STOCK_INSUFFICIENT',
   'WORKSHOP_ORDER_NOT_CANCELLABLE',
   'WORKSHOP_CANCEL_NOTICE_UNAVAILABLE',
   'WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED',
@@ -468,6 +472,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SALES_ORDER_INVOICED_LOCKED',
   'SALES_ORDER_INVOICED_MEANWHILE',
   'SALES_ORDER_STALE',
+  'WORKSHOP_ORDER_FIELD_STALE',
   'WARRANTY_CLAIM_CLOSED',
   'WARRANTY_CLAIM_IN_USE',
   'WARRANTY_CLAIM_NOT_DELETABLE',
@@ -631,6 +636,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_PURCHASE_REVERSAL_RESERVED',
   // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
+  'VEHICLE_SALE_ON_LOAN',
   // Someone else reserved or released the vehicle first; the reservation dialog names them.
   'VEHICLE_RESERVATION_CHANGED',
   // AUT-3573: a buyer blocked for invoicing gets no vehicle invoice.
@@ -1253,6 +1259,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_HAS_PAYMENTS',
   'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
   'PURCHASE_INVOICE_NOT_COPYABLE',
+  // Counter-entry in an open fiscal period (AUT-2878).
+  'PURCHASE_INVOICE_NOT_REVERSIBLE',
+  'PURCHASE_INVOICE_ALREADY_REVERSED',
+  'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID',
   // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
   'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
@@ -1555,6 +1565,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // AUT-2532: the customer to open when the estimate send is refused for an incomplete address.
   ESTIMATE_CUSTOMER_INCOMPLETE: ['customerId'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  WORKSHOP_STOCK_PREP_PART_COST_MISSING: ['lines'],
+  WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING: ['lines'],
   ONLINE_BOOKING_REQUEST_ACCEPTED: ['orderId', 'orderNumber'],
   SCHEDULED_ORDER_DECISION_REQUIRED: [
     'orderId',
@@ -1564,6 +1576,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   WORKSHOP_ORDER_AT_OTHER_SITE: ['siteId', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
+  VEHICLE_SALE_ON_LOAN: ['customerName', 'returnDate'],
   VEHICLE_RESERVATION_CHANGED: [
     'customerId',
     'customerName',
@@ -1737,6 +1750,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   WORKSHOP_PICK_SOURCE_BIN_MISSING: ['itemNo'],
   WORKSHOP_PICK_STOCK_MISSING: ['itemNo'],
   WORKSHOP_PICK_INSUFFICIENT_STOCK: ['itemNo', 'requested', 'available'],
+  SALES_STOCK_INSUFFICIENT: ['itemNo', 'requested', 'available'],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Name of the person who changed the order since the client loaded it (never an e-mail address).

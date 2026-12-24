@@ -6,6 +6,7 @@ import { useUpdateCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { CUSTOMER_IDENTITY_LABEL_KEY, type CustomerIdentityField } from '@/components/customers/customer-identity'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useCompanyCountry } from '@/components/customers/use-company-country'
 import { RequiredField } from './IntakeRequiredField'
 
 /**
@@ -25,16 +26,6 @@ export function IntakeCustomerCompletion({
   return <CompletionForm key={customer.id} customer={customer} missing={missing} onCompleted={(patch) => onCompleted(customer.id, patch)} />
 }
 
-/** The visible line under the disabled create button that names the missing customer fields. */
-export function IntakeBlockedReason({ reason }: { reason?: string }) {
-  if (!reason) return null
-  return (
-    <p role="status" className="shrink-0 text-xs text-destructive sm:text-right" data-testid="intake-blocked-reason">
-      {reason}
-    </p>
-  )
-}
-
 function CompletionForm({
   customer,
   missing,
@@ -47,13 +38,14 @@ function CompletionForm({
   const { t } = useTranslation('workshop')
   const { t: tc } = useTranslation('customers')
   const update = useUpdateCustomer()
+  const companyCountry = useCompanyCountry()
   const [values, setValues] = useState<Partial<Record<CustomerIdentityField, string>>>({})
   const filled = missing.every((field) => (values[field] ?? '').trim() !== '')
 
   async function save() {
     const patch: Partial<Customer> = {}
     for (const field of missing) patch[field] = (values[field] ?? '').trim()
-    if (!(customer.address_country ?? '').trim()) patch.address_country = 'AT'
+    if (!(customer.address_country ?? '').trim() && companyCountry) patch.address_country = companyCountry
     try {
       await update.mutateAsync({ id: customer.id, data: patch })
       onCompleted(patch)

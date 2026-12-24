@@ -554,6 +554,11 @@ export function workshopOrderDetailQueryOptions(id: string) {
   }
 }
 
+/** The stored order right now, past the cache: the other person's version after a 409 (AUT-4018). */
+export function fetchLatestWorkshopOrder(id: string): Promise<WorkshopOrder> {
+  return workshopOrderDetailQueryOptions(id).queryFn()
+}
+
 export function useWorkshopOrder(id: string) {
   return useQuery<WorkshopOrder>({
     ...workshopOrderDetailQueryOptions(id),
@@ -693,6 +698,7 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt,
       billToCustomerId,
       pickupPromisedAt,
+      expectedPickupPromisedAt,
       ...intakeValues
     }: {
       id: string
@@ -700,6 +706,8 @@ export const useUpdateWorkshopOrder = () => {
       reportedIssue?: string
       /** Pickup promised to the customer (ISO); null clears it. */
       pickupPromisedAt?: string | null
+      /** AUT-4018: the promise the editor started from; a different stored one is refused with 409. */
+      expectedPickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
       scheduledStartAt?: string
@@ -725,6 +733,7 @@ export const useUpdateWorkshopOrder = () => {
           scheduledEndAt,
           billToCustomerId,
           pickupPromisedAt,
+          expectedPickupPromisedAt,
           ...intakeValues,
         }),
       })
@@ -745,6 +754,8 @@ export const useUpdateWorkshopOrder = () => {
       // A moved appointment changes the stand of a warranty-due case.
       dropGewaehrleistungDueLists(queryClient)
     },
+    // A refused save means the page shows an outdated order.
+    onError: (_error, { id }) => void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) }),
   })
 }
 
@@ -754,6 +765,13 @@ type UpdateWorkshopOrderNotesVariables = {
   reportedIssue?: string
   /** AUT-1938: null clears the priority. */
   priority?: WorkshopOrder['priority']
+  /** AUT-4018: the value the edit started from, per sent field. */
+  expectedNotes?: string
+  expectedReportedIssue?: string
+  expectedPriority?: WorkshopOrder['priority']
+  /** A pickup time chosen in the conflict dialog. */
+  pickupPromisedAt?: string | null
+  expectedPickupPromisedAt?: string | null
 }
 
 // Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the
@@ -1409,6 +1427,7 @@ export type RegistrationIntakeDetail = {
   id: string
   state: string
   appliedCustomerId?: string | null
+  appliedVehicleId?: string | null
   failureCode?: string | null
   evidence?: {
     documentKind: string
@@ -1515,35 +1534,28 @@ export function useApplyRegistrationIntake() {
 export function useRegistrationIntakeOrder() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: {
-      id: string
-      odometer: number
-      fuelLevel: number
-      notes?: string
-    }) => {
-      const response = await fetchWithAuth(
-        `${WORKSHOP_API}/registration-intakes/${payload.id}/order`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            odometer: payload.odometer,
-            fuelLevel: payload.fuelLevel,
-            notes: payload.notes,
-          }),
-        },
-      )
+    mutationFn: async ({
+      id,
+      ...values
+    }: { id: string } & Omit<CreateWorkshopOrderPayload, 'customerId' | 'vehicleId'>) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/${id}/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
       if (!response.ok) {
         throw await parseWorkshopApiError(response, 'Failed to create workshop order')
       }
-      return response.json()
+      return response.json() as Promise<{ workshopOrderId: string }>
     },
     onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       queryClient.setQueryData(
         registrationIntakeKeys.detail(variables.id),
         (prev: RegistrationIntakeDetail | undefined) =>
           prev
-            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId as string }
+            ? { ...prev, appliedWorkshopOrderId: data.workshopOrderId }
             : prev,
       )
       queryClient.invalidateQueries({ queryKey: registrationIntakeKeys.detail(variables.id) })
