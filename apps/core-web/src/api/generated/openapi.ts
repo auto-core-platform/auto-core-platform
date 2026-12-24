@@ -16970,6 +16970,8 @@ export interface components {
              * @example 2326.80
              */
             unmatchedOpenAmount: string;
+            /** @description Open transactions in a foreign currency; their amounts are not in the sum. */
+            unmatchedForeignCount: number;
             matchedCount: number;
             ignoredCount: number;
             /** @description Matched credits with an open remainder not yet handled in accounting (follow-up). */

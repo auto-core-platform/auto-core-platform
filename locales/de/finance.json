@@ -1519,6 +1519,11 @@
     },
     "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
     "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in Fremdwährung",
+    "foreignCurrency": {
+      "title": "Fremdwährung, nicht zuordenbar",
+      "nextStep": "Zahlung in Euro an der Rechnung erfassen, dann hier ignorieren."
+    },
     "filter": {
       "searchLabel": "Umsätze durchsuchen",
       "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",

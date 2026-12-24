@@ -54475,6 +54475,10 @@
             "example": "2326.80",
             "description": "Sum of the credit amounts not yet allocated."
           },
+          "unmatchedForeignCount": {
+            "type": "number",
+            "description": "Open transactions in a foreign currency; their amounts are not in the sum."
+          },
           "matchedCount": {
             "type": "number"
           },
@@ -54489,6 +54493,7 @@
         "required": [
           "unmatchedCount",
           "unmatchedOpenAmount",
+          "unmatchedForeignCount",
           "matchedCount",
           "ignoredCount",
           "followUpCount"

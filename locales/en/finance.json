@@ -1519,6 +1519,11 @@
     },
     "openSummary_one": "Open: {{count}} transaction · {{amount}}",
     "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "openSummaryForeign": "+ {{count}} in foreign currency",
+    "foreignCurrency": {
+      "title": "Foreign currency, cannot be matched",
+      "nextStep": "Record the payment in euros on the invoice, then ignore it here."
+    },
     "filter": {
       "searchLabel": "Search transactions",
       "searchPlaceholder": "Name, reference, bank ref or amount",
