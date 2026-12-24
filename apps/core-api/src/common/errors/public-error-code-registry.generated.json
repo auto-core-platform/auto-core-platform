@@ -5696,6 +5696,13 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "siteId",
+        "siteName"
+      ]
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []

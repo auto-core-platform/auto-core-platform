@@ -175,6 +175,8 @@ for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
 test('WHEN SALES picks the request in Strg+K THEN the request dialog opens (de)', async ({ page }, testInfo) => {
   await setup(page, 'SALES', 'de', 1280)
   await mockInvoice(page, () => [])
+  // The palette reads the workshop resources when it opens.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }))
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
   await expect(page.getByRole('button', { name: deSales.invoices.detail.requestCreditNote })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')

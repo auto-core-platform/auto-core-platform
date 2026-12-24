@@ -17,6 +17,7 @@ import {
 } from '@prisma/client';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { releaseFullyCreditedInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
+import { recordCreditNoteAudit } from './credit-note-audit.js';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
   parsePositiveListInt,
@@ -223,6 +224,11 @@ export class CreditNotesService {
           },
         },
         include: { items: true },
+      });
+      await recordCreditNoteAudit(tx, {
+        before: null,
+        after: created,
+        timeZone,
       });
       await onCreated?.(tx, created.id);
       return created;
@@ -595,10 +601,16 @@ export class CreditNotesService {
         });
       }
 
-      return tx.creditNote.findFirstOrThrow({
+      const after = await tx.creditNote.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
         include: { items: true },
       });
+      await recordCreditNoteAudit(tx, {
+        before: creditNote,
+        after,
+        timeZone,
+      });
+      return after;
     });
 
     return this.serializeCreditNote(
@@ -802,6 +814,11 @@ export class CreditNotesService {
           where: { id, tenant_id: tenantId },
           include: { items: true },
         });
+        await recordCreditNoteAudit(tx, {
+          before: creditNote,
+          after: row,
+          timeZone: siteTimeZone,
+        });
         await this.reopenWorkshopOrderIfFullyCredited(
           tx,
           invoice,
@@ -869,27 +886,38 @@ export class CreditNotesService {
       throw creditNoteStale();
     }
 
-    const result = await this.prisma.creditNote.updateMany({
-      where: {
-        id,
-        tenant_id: tenantId,
-        status: CreditNoteStatus.DRAFT,
-        version: dto.expectedVersion,
-      },
-      data: {
-        status: CreditNoteStatus.VOID,
-        version: { increment: 1 },
-      },
+    const timeZone = await resolveSiteTimeZone(
+      this.prisma,
+      tenantId,
+      creditNote.site_id,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.creditNote.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: CreditNoteStatus.DRAFT,
+          version: dto.expectedVersion,
+        },
+        data: {
+          status: CreditNoteStatus.VOID,
+          version: { increment: 1 },
+        },
+      });
+      if (result.count === 0) {
+        throw creditNoteStale();
+      }
+      await recordCreditNoteAudit(tx, {
+        before: creditNote,
+        after: { ...creditNote, status: CreditNoteStatus.VOID },
+        timeZone,
+      });
     });
-    if (result.count === 0) {
-      throw creditNoteStale();
-    }
 
-    const [invoice, priorCredits, updated, timeZone] = await Promise.all([
+    const [invoice, priorCredits, updated] = await Promise.all([
       this.loadOriginalInvoice(tenantId, creditNote.original_invoice_id),
       this.loadPriorCredits(tenantId, creditNote.original_invoice_id),
       this.loadCreditNote(tenantId, id),
-      resolveSiteTimeZone(this.prisma, tenantId, creditNote.site_id),
     ]);
     return this.serializeCreditNote(
       updated,
