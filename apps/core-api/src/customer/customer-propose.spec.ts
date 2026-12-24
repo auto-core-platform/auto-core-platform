@@ -399,6 +399,30 @@ describe('customer proposals (AUT-613)', () => {
       expect(outcome.op).toBe('create');
     });
 
+    it.each(['AT', 'DE'])(
+      'creates a customer without a country in the company country %s',
+      async (country) => {
+        const harness = createHarness();
+        (
+          harness.prisma.site.findFirst as unknown as jest.Mock
+        ).mockResolvedValue({
+          legal_entity: { country_iso: country },
+        });
+        const context = { prisma: harness.prisma, tenantId: TENANT_ID };
+
+        await applyCustomerCreateProposal(
+          context,
+          await enrichCustomerCreateProposal(context, CREATE_INPUT),
+        );
+
+        expect(harness.customer.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ address_country: country }),
+          }),
+        );
+      },
+    );
+
     it('sets phone_digits when the create proposal includes a phone', async () => {
       const harness = createHarness();
       const phone = '+43 664 1234567';

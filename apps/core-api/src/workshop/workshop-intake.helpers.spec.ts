@@ -1367,38 +1367,42 @@ describe('workshop-intake.helpers', () => {
       expect(prisma.customer.findMany).not.toHaveBeenCalled();
     });
 
-    it('creates private customer when not found', async () => {
-      const prisma = {
-        site: {
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
-        },
-        customer: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
-        },
-      } as any;
+    it.each(['AT', 'DE'])(
+      'creates private customer in the company country %s when not found',
+      async (country) => {
+        const prisma = {
+          site: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ legal_entity: { country_iso: country } }),
+          },
+          customer: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          },
+        } as any;
 
-      const id = await computeCustomerId(
-        prisma,
-        'tenant-1',
-        asFake<RegisterIntakeDto>({
-          firstName: 'Jane',
-          lastName: 'Doe',
-          email: 'jane@example.com',
-        }),
-      );
-      expect(id).toBe('c-new');
-      expect(prisma.customer.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          first_name: 'Jane',
-          last_name: 'Doe',
-          type: 'PRIVATE',
-        }),
-      });
-    });
+        const id = await computeCustomerId(
+          prisma,
+          'tenant-1',
+          asFake<RegisterIntakeDto>({
+            firstName: 'Jane',
+            lastName: 'Doe',
+            email: 'jane@example.com',
+          }),
+        );
+        expect(id).toBe('c-new');
+        expect(prisma.customer.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            first_name: 'Jane',
+            last_name: 'Doe',
+            type: 'PRIVATE',
+            address_country: country,
+          }),
+        });
+      },
+    );
   });
 
   describe('executeBasicOrderUpdate', () => {

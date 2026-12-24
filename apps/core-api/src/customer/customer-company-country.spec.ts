@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import {
   customerCountry,
   resolveCompanyCountry,
@@ -38,6 +39,29 @@ describe('company country of a new customer (AUT-4404)', () => {
       expect(db.site.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { tenant_id: 'tenant-1', id: 'site-1' },
+        }),
+      );
+    },
+  );
+
+  it.each(['AT', 'DE'])(
+    'asks for the site the signed-in user works at (%s)',
+    async (country) => {
+      const db = buildDb(country, null);
+
+      const result = await TenantContextStorage.run(() => {
+        TenantContextStorage.setUser({
+          userId: 'u-1',
+          tenantId: 'tenant-1',
+          activeSiteId: 'site-session',
+        } as never);
+        return resolveCompanyCountry(db as never, 'tenant-1');
+      });
+
+      expect(result).toBe(country);
+      expect(db.site.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', id: 'site-session' },
         }),
       );
     },

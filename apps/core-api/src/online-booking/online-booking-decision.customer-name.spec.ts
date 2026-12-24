@@ -106,6 +106,24 @@ describe('OnlineBookingDecisionService.accept customer name rule (AUT-2229)', ()
   );
 });
 
+describe('OnlineBookingDecisionService.accept company country (AUT-4404)', () => {
+  it.each(['AT', 'DE'])(
+    'creates the new customer in the company country %s',
+    async (country) => {
+      const { service, tx } = setup('Schmidt');
+      tx.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: country },
+      });
+      await service
+        .accept('r-1', { createCustomer: true }, NOW)
+        .catch(() => undefined);
+      expect(tx.customer.create.mock.calls[0][0].data).toMatchObject({
+        address_country: country,
+      });
+    },
+  );
+});
+
 describe('OnlineBookingDecisionService.accept email case (AUT-2370)', () => {
   it('reuses the customer whose stored email differs only in case and creates no duplicate', async () => {
     const { service, tx } = setup('Max Muster', 'max@example.at');

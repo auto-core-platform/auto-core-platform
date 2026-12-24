@@ -1100,6 +1100,10 @@ describe('WorkshopOrderIntakeDialog', () => {
   })
 
   describe('complete customer (AUT-2479)', () => {
+    afterEach(() => {
+      company.countryIso = 'AT'
+    })
+
     function openNewCustomerForm() {
       render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
       fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
@@ -1138,7 +1142,10 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toHaveTextContent(field)
     })
 
-    it.each(['AT', 'DE'])('asks an existing customer without address for it inline, stores the company country %s and creates the order', async (countryIso) => {
+    it.each([
+      ['AT', '1010', 'Wien'],
+      ['DE', '10115', 'Berlin'],
+    ])('asks an existing customer without address for it inline, stores the company country %s and creates the order', async (countryIso, zip, city) => {
       company.countryIso = countryIso
       const { useUpdateCustomer } = await import('@/api/customers')
       const update = vi.fn().mockResolvedValue({})
@@ -1157,14 +1164,14 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toBeInTheDocument()
 
       fireEvent.change(screen.getByLabelText(deCustomers.dialog.street), { target: { value: 'Hauptstraße 1' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: '1010' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: 'Wien' } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: zip } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: city } })
       fireEvent.click(screen.getByRole('button', { name: oi.completeCustomer.save }))
 
       await waitFor(() =>
         expect(update).toHaveBeenCalledWith({
           id: 'customer-1',
-          data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: countryIso },
+          data: { address_street: 'Hauptstraße 1', address_zip: zip, address_city: city, address_country: countryIso },
         }),
       )
       await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled())
