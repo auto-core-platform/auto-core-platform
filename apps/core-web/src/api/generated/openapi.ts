@@ -2976,6 +2976,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-readiness/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportReadinessController_drafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-export-readiness": {
         parameters: {
             query?: never;
@@ -7753,6 +7769,23 @@ export interface paths {
         put?: never;
         /** Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only) */
         post: operations["HrController_correctAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{eventId}/confirm-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a flagged shift as right; the punches stay unchanged (OWNER/ADMIN only) */
+        post: operations["HrController_confirmAttendanceReview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15487,6 +15520,10 @@ export interface components {
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
         };
+        AccountingExportDraftCountsDto: {
+            purchaseInvoices: number;
+            creditNotes: number;
+        };
         AccountingExportReadinessProfileGapDto: {
             /** @enum {string} */
             code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
@@ -15612,6 +15649,8 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            /** @description Days past due; 0 when not overdue */
+            days_overdue: number;
             next_due_date: string | null;
             instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
             overdue_instalment_count: number;
@@ -15629,6 +15668,16 @@ export interface components {
             overdue_amount: string;
             by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
         };
+        LegacyOpenItemAgeGroupDto: {
+            /** @enum {string} */
+            bucket: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+            count: number;
+            /** @description Past due part; future instalments excluded */
+            overdue_amount: string;
+        };
+        LegacyOpenItemAgingDto: {
+            buckets: components["schemas"]["LegacyOpenItemAgeGroupDto"][];
+        };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
             page: number;
@@ -15638,6 +15687,7 @@ export interface components {
             customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+            aging: components["schemas"]["LegacyOpenItemAgingDto"];
         };
         LegacyOpenItemCustomerSummaryDto: {
             customer_id: string;
@@ -22250,6 +22300,8 @@ export interface components {
             pauseMinutes: number;
             /** @description Minutes at the doctor on this local day */
             doctorMinutes: number;
+            /** @description More than 6 h worked with less than 30 minutes break */
+            breakMissing: boolean;
             /** @description Past day whose last interval is never closed (a shift over midnight closed later is complete) */
             incomplete: boolean;
         };
@@ -25116,6 +25168,13 @@ export interface components {
             bookingDate: string | null;
             /** @description Internal bank reference of the transaction, or the external cash receipt number. Never the payment purpose, payer name or counter-account IBAN. */
             reference: string | null;
+            /** @description Bank transaction of this payment, for the deep link. */
+            bankTransactionId: string | null;
+            /**
+             * @description Current status of that transaction (the list tab it is in).
+             * @enum {string|null}
+             */
+            bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
             reversalReason: string | null;
@@ -32245,6 +32304,29 @@ export interface operations {
             };
         };
     };
+    AccountingExportReadinessController_drafts: {
+        parameters: {
+            query: {
+                dateFrom?: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDraftCountsDto"];
+                };
+            };
+        };
+    };
     AccountingExportReadinessController_readiness: {
         parameters: {
             query: {
@@ -32278,7 +32360,10 @@ export interface operations {
     LegacyOpenItemController_list: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
@@ -32287,6 +32372,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: never;
             path?: never;
@@ -32307,13 +32394,18 @@ export interface operations {
     LegacyOpenItemController_exportCsv: {
         parameters: {
             query?: {
+                /** @description Only overdue items of this age group (days past due) */
+                bucket?: "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
                 customerId?: string;
+                direction?: "asc" | "desc";
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
+                /** @description Sort column over all pages; also orders the CSV export */
+                sort?: "customer" | "dueDate" | "remaining";
             };
             header?: {
                 /** @description Export language (de or en); defaults to the user preference */
@@ -32711,10 +32803,12 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 legal_entity_id?: string;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -32746,12 +32840,14 @@ export interface operations {
                 includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
-                /** @description Name, reference, bank reference or exact amount; terms are ANDed. */
+                /** @description Name, reference, bank reference, number or customer of an allocated invoice, or exact amount (transaction, allocation or open remainder); terms are ANDed. */
                 q?: string;
                 /** @description AUT-2922: only transactions of this receiving account. */
                 receiving_iban?: string;
                 sortDirection?: "asc" | "desc";
                 status?: components["schemas"]["BankTransactionStatus"];
+                /** @description AUT-2931: only this transaction (deep link from an invoice). */
+                transaction_id?: string;
             };
             header?: never;
             path?: never;
@@ -41494,6 +41590,27 @@ export interface operations {
                 "application/json": components["schemas"]["CorrectHrAttendanceDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_confirmAttendanceReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

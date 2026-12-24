@@ -22,6 +22,7 @@ const LINE_ID = 'line-1';
 
 describe('MechanicPartHandoverService', () => {
   const tx = {
+    invoiceItem: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
     workshopTask: {
       findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
