@@ -10,13 +10,15 @@ import { absenceMinutes, absenceTypeText, dayHints, decimalHours, isSunday, week
 function DayEntry({ day, today, labels }: { day: MonthDay; today: string; labels: MonthExportLabels }) {
   const { t, i18n } = useTranslation('hr')
   const absence = absenceMinutes(day)
+  // A running day has no final minutes yet.
+  const finalHours = (minutes: number) => (day.running ? '–' : decimalHours(minutes))
   const figures: Array<[string, string]> = [
-    [t('clock.month.csv.in'), day.firstIn ?? '–'],
-    [t('clock.month.csv.out'), day.lastOut ?? '–'],
-    [t('clock.month.csv.pause'), decimalHours(day.pauseMinutes)],
-    [t('clock.month.csv.work'), decimalHours(day.workMinutes)],
+    [t('clock.month.csv.in'), day.shifts.map((shift) => shift.in ?? '–').join(', ') || '–'],
+    [t('clock.month.csv.out'), day.shifts.map((shift) => shift.out ?? '–').join(', ') || '–'],
+    [t('clock.month.csv.pause'), finalHours(day.pauseMinutes)],
+    [t('clock.month.csv.work'), finalHours(day.workMinutes)],
     [t('clock.month.csv.absenceHours'), absence === null ? '–' : decimalHours(absence)],
-    [t('clock.month.csv.night'), decimalHours(day.nightMinutes)],
+    [t('clock.month.csv.night'), finalHours(day.nightMinutes)],
   ]
   const hints = dayHints(day, today, labels)
 
@@ -29,6 +31,7 @@ function DayEntry({ day, today, labels }: { day: MonthDay; today: string; labels
         {isSunday(day.day) ? <Badge variant='secondary'>{t('clock.month.csv.sunday')}</Badge> : null}
         {day.holidayName ? <Badge variant='outline'>{day.holidayName}</Badge> : null}
         {day.absences.length > 0 ? <Badge>{absenceTypeText(day, labels)}</Badge> : null}
+        {day.running ? <Badge variant='secondary'>{labels.running}</Badge> : null}
         {hints.map((hint) => (
           <Badge key={hint} variant='destructive'>{hint}</Badge>
         ))}

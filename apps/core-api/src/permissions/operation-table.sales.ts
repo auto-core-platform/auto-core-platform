@@ -166,6 +166,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'CreditNotesController.getStockReturns': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'CreditNotesController.updateDraft': op(
     'credit_note.edit',
     ADMINS_ACCOUNTING,
@@ -279,6 +285,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
+  ),
+  // AUT-4415: revenue of the whole business; the site must be one of the user's sites.
+  'FinanceController.getRevenueStatement': op(
+    'finance.revenue_report.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
@@ -624,6 +637,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.matchOverview': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,
     'tenant',

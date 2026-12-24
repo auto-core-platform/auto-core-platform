@@ -365,7 +365,7 @@
     "month": {
       "title": "Monatsauswertung",
       "hintLabel": "Hinweis zur Monatsauswertung",
-      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. „CSV je Tag“ enthält jeden Kalendertag je Mitarbeiter, „CSV Summen“ die Monatssummen. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. ACP berechnet keine Zuschläge.",
+      "info": "Unvollständige Tage (ohne Gehen oder automatisch beendet) sind rot markiert. Mit Klick auf den Namen öffnen Sie den Tag zur Korrektur. „CSV je Tag“ enthält jeden Kalendertag und jede Schicht je Mitarbeiter, „CSV Summen“ die Monatssummen. Nachtschichten über Mitternacht werden je Kalendertag getrennt gezählt. ACP berechnet keine Zuschläge. Laufende Tage zählen erst nach dem Ausstempeln zur Summe.",
       "export": "CSV je Tag",
       "workDays": "Arbeitstage",
       "incompleteDays": "Unvollständig",
@@ -393,7 +393,8 @@
         "holidayHours": "Feiertagsstunden",
         "absenceTypeHours": "{{type}} (h)",
         "incompleteDays": "Unvollständige Tage",
-        "shortBreakDays": "Pause zu kurz (Tage)"
+        "shortBreakDays": "Pause zu kurz (Tage)",
+        "running": "läuft noch"
       },
       "unknownEmployee": "Ehemaliger Mitarbeiter",
       "exportTotals": "CSV Summen",
@@ -410,7 +411,22 @@
         "incomplete": "Unvollständig"
       }
     },
-    "addShift": "Schicht nachtragen"
+    "addShift": "Schicht nachtragen",
+    "change": {
+      "ownTitle": "Geänderte Zeiten",
+      "previous": "vorher {{value}}",
+      "reason": "Grund: {{reason}}",
+      "by": {
+        "CHANGED": "Geändert von {{name}}, {{at}}",
+        "CANCELLED": "Storniert von {{name}}, {{at}}",
+        "ADDED": "Erfasst von {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Geändert, {{at}}",
+        "CANCELLED": "Storniert, {{at}}",
+        "ADDED": "Erfasst, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Kommen",

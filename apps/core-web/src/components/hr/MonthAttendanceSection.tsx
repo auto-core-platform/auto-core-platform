@@ -28,6 +28,7 @@ import {
 } from '@/pages/hr/month-attendance'
 import {
   absenceTypeText,
+  closedDays,
   dayHints,
   type MonthExportLabels,
 } from '@/pages/hr/month-attendance-export'
@@ -74,6 +75,13 @@ function MonthSwitcher({ month, currentMonth, onChange }: { month: string; curre
   )
 }
 
+function RunningBadge({ running }: { running: boolean }) {
+  const { t } = useTranslation('hr')
+  return running ? (
+    <Badge variant='secondary' data-testid='month-running'>{t('clock.month.csv.running')}</Badge>
+  ) : null
+}
+
 /** Days per absence type, e.g. `Urlaub 2, Krankenstand 1`. */
 function absenceSummary(row: MonthEmployeeRow, labels: MonthExportLabels): string {
   const counts = new Map<string, number>()
@@ -95,7 +103,7 @@ type MonthColumnOptions = {
 
 /** Absences, night hours, day hints and the way into the day list (AUT-3015). */
 function payrollColumns({ t, labels, today, onShowDays }: Pick<MonthColumnOptions, 't' | 'labels' | 'today' | 'onShowDays'>): ColumnDef<MonthEmployeeRow>[] {
-  const nightOf = (row: MonthEmployeeRow) => row.days.reduce((sum, day) => sum + day.nightMinutes, 0)
+  const nightOf = (row: MonthEmployeeRow) => closedDays(row).reduce((sum, day) => sum + day.nightMinutes, 0)
   const hintedDays = (row: MonthEmployeeRow) => row.days.filter((day) => dayHints(day, today, labels).length > 0).length
   const column = (id: string, label: string, value: (row: MonthEmployeeRow) => string | number): ColumnDef<MonthEmployeeRow> => ({
     id,
@@ -144,9 +152,12 @@ function useMonthColumns({ t, labels, today, onOpenDay, onShowDays, firstDayOf }
         meta: { label: t('clock.columns.employee'), mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.columns.employee')} />,
         cell: ({ row }) => (
-          <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
-            {row.original.name}
-          </Button>
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            <Button type='button' variant='link' className='h-auto min-h-11 p-0' onClick={() => onOpenDay(row.original.employeeId, firstDayOf(row.original))}>
+              {row.original.name}
+            </Button>
+            <RunningBadge running={row.original.running} />
+          </span>
         ),
       },
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
@@ -201,7 +212,7 @@ function useMonthData(from: string, to: string) {
   }
 }
 
-/** Month overview for payroll: one row per employee with work, break and doctor totals, absences and incomplete days. */
+/** Month overview for payroll: one row per employee with work, break and doctor totals, absences and incomplete days; the daily CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
   const currentMonth = today.slice(0, 7)

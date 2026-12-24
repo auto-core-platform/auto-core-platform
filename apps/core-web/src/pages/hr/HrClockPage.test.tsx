@@ -1022,6 +1022,22 @@ describe('HrClockPage page states and side effects', () => {
       ? [...todayEvents, { ...todayEvents[0], id: 'event-former', employeeId: inactiveEmployee.id }]
       : todayEvents
     apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    // The API returns a day total with its shift for every clock-in; the CSV takes its times from there.
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      createQueryResult(
+        events.map(({ employeeId, occurredAt }) => ({
+          employeeId,
+          day: occurredAt.slice(0, 10),
+          shifts: [{ startAt: occurredAt, endAt: null, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, running: true }],
+          workMinutes: 0,
+          pauseMinutes: 0,
+          doctorMinutes: 0,
+          nightMinutes: 0,
+          breakMissing: false,
+          incomplete: false,
+        })),
+      ),
+    )
     const times = hasEntry ? 1 : 0
 
     renderPage()

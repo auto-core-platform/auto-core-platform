@@ -16,6 +16,7 @@ export function useMonthExportLabels() {
       holidayWork: t('clock.month.hint.holidayWork'),
       noBooking: t('clock.month.hint.noBooking'),
       incomplete: t('clock.month.hint.incomplete'),
+      running: t('clock.month.csv.running'),
       shortBreak: (pause) => t('clock.summary.breakMissing', { pause }),
       yes: t('clock.month.csv.yes'),
       no: t('clock.month.csv.no'),

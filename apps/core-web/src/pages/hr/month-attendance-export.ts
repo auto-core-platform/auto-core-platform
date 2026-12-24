@@ -2,7 +2,7 @@ import type { AttendanceCalendarDay } from '@/api/hr'
 import { BOOKABLE_LEAVE_TYPES } from '@/components/hr/leave-type'
 import { csvDecimal } from '@/lib/csv'
 import { formatIsoDatePartsLocalized } from '@/lib/format'
-import { formatHoursMinutes, type MonthDay, type MonthEmployeeRow } from './month-attendance'
+import { formatHoursMinutes, type MonthDay, type MonthEmployeeRow, type MonthShift } from './month-attendance'
 
 type AbsenceType = AttendanceCalendarDay['absences'][number]['type']
 
@@ -13,6 +13,7 @@ export type MonthExportLabels = {
   holidayWork: string
   noBooking: string
   incomplete: string
+  running: string
   shortBreak: (pause: string) => string
   yes: string
   no: string
@@ -43,49 +44,60 @@ export function absenceMinutes(day: MonthDay): number | null {
   return known.length === 0 ? null : known.reduce((sum, minutes) => sum + minutes, 0)
 }
 
-const worked = (day: MonthDay) => day.workMinutes > 0 || day.firstIn !== null
+const worked = (day: MonthDay) => day.workMinutes > 0 || day.shifts.length > 0
 
 /** What payroll has to look at on this day. "No booking" only for past scheduled days. */
 export function dayHints(day: MonthDay, today: string, labels: MonthExportLabels): string[] {
   const hints: string[] = []
   if (worked(day) && day.absences.length > 0) hints.push(labels.absenceAndWork(absenceTypeText(day, labels)))
   if (worked(day) && day.holidayName) hints.push(labels.holidayWork)
-  const missing = day.expectedWork && day.absences.length === 0 && !worked(day) && day.lastOut === null && day.doctorMinutes === 0
+  const missing = day.expectedWork && day.absences.length === 0 && !worked(day) && day.doctorMinutes === 0
   if (missing && day.day < today) hints.push(labels.noBooking)
   if (day.incomplete) hints.push(labels.incomplete)
   if (day.breakMissing) hints.push(labels.shortBreak(formatHoursMinutes(day.pauseMinutes)))
   return hints
 }
 
-/** One line per person and day; the personnel number stays empty until employees have one (AUT-3065). */
+/**
+ * The rows of one day: one per shift (AUT-3016), or one for a day without a shift. Figures of the whole day (absence
+ * and night hours, hints) stand on the last row only, so a column sum never counts them twice. A running shift has no
+ * final minutes: its cells stay empty, so two exports agree.
+ */
+function dayRows(name: string, day: MonthDay, today: string, labels: MonthExportLabels): string[][] {
+  const shifts: Array<MonthShift | null> = day.shifts.length > 0 ? day.shifts : [null]
+  const absence = absenceMinutes(day)
+  return shifts.map((shift, index) => {
+    const last = index === shifts.length - 1
+    const { pauseMinutes, workMinutes } = shift ?? day
+    const minutes = (value: number) => (shift?.running ? '' : decimalHours(value))
+    const hints = [...(day.running ? [labels.running] : []), ...(last ? dayHints(day, today, labels) : [])]
+    return [
+      '', // Personnel number, empty until employees have one (AUT-3065).
+      name,
+      day.day,
+      weekdayName(day.day, labels.locale),
+      shift?.in ?? '',
+      shift?.out ?? '',
+      minutes(pauseMinutes),
+      minutes(workMinutes),
+      absenceTypeText(day, labels),
+      last && absence !== null ? decimalHours(absence) : '',
+      day.holidayName ?? '',
+      isSunday(day.day) ? labels.yes : labels.no,
+      last && !day.running ? decimalHours(day.nightMinutes) : '',
+      hints.join(', '),
+    ]
+  })
+}
+
+/** One line per person, day and shift. */
 export function buildMonthDayCsvRows(
   rows: readonly MonthEmployeeRow[],
   header: readonly string[],
   today: string,
   labels: MonthExportLabels,
 ): string[][] {
-  const lines = rows.flatMap((row) =>
-    row.days.map((day) => {
-      const absence = absenceMinutes(day)
-      return [
-        '',
-        row.name,
-        day.day,
-        weekdayName(day.day, labels.locale),
-        day.firstIn ?? '',
-        day.lastOut ?? '',
-        decimalHours(day.pauseMinutes),
-        decimalHours(day.workMinutes),
-        absenceTypeText(day, labels),
-        absence === null ? '' : decimalHours(absence),
-        day.holidayName ?? '',
-        isSunday(day.day) ? labels.yes : labels.no,
-        decimalHours(day.nightMinutes),
-        dayHints(day, today, labels).join(', '),
-      ]
-    }),
-  )
-  return [[...header], ...lines]
+  return [[...header], ...rows.flatMap((row) => row.days.flatMap((day) => dayRows(row.name, day, today, labels)))]
 }
 
 const sumDays = (days: readonly MonthDay[], minutes: (day: MonthDay) => number) =>
@@ -94,6 +106,9 @@ const sumDays = (days: readonly MonthDay[], minutes: (day: MonthDay) => number) 
 const absenceOfType = (day: MonthDay, type: AbsenceType) =>
   day.absences.reduce((sum, absence) => sum + (absence.type === type ? (absence.minutes ?? 0) : 0), 0)
 
+/** Days whose minutes are final; a running day counts after clocking out. */
+export const closedDays = (row: MonthEmployeeRow) => row.days.filter((day) => !day.running)
+
 /** Second file: month totals per person, one absence column per type. */
 export function buildMonthTotalCsvRows(rows: readonly MonthEmployeeRow[], header: readonly string[]): string[][] {
   const lines = rows.map((row) => [
@@ -101,9 +116,9 @@ export function buildMonthTotalCsvRows(rows: readonly MonthEmployeeRow[], header
     row.name,
     decimalHours(row.workMinutes),
     decimalHours(row.pauseMinutes),
-    decimalHours(sumDays(row.days, (day) => day.nightMinutes)),
-    decimalHours(sumDays(row.days, (day) => (isSunday(day.day) ? day.workMinutes : 0))),
-    decimalHours(sumDays(row.days, (day) => (day.holidayName ? day.workMinutes : 0))),
+    decimalHours(sumDays(closedDays(row), (day) => day.nightMinutes)),
+    decimalHours(sumDays(closedDays(row), (day) => (isSunday(day.day) ? day.workMinutes : 0))),
+    decimalHours(sumDays(closedDays(row), (day) => (day.holidayName ? day.workMinutes : 0))),
     ...BOOKABLE_LEAVE_TYPES.map((type) => decimalHours(sumDays(row.days, (day) => absenceOfType(day, type)))),
     String(row.incompleteDays),
     String(row.shortBreakDays.length),

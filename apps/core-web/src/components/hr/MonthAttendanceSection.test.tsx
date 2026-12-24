@@ -61,6 +61,27 @@ describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
     expect(within(dialog).getByTestId('month-day-2026-11-04')).not.toHaveTextContent('Urlaub')
   })
 
+  const withShift = (running: boolean) => {
+    const shift = { startAt: '2026-11-03T06:00:00Z', endAt: running ? null : '2026-11-03T07:00:00Z', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, running }
+    apiMocks.useHrAttendanceCalendar.mockReturnValue(result([]))
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      result([{ employeeId: ANNA, day: '2026-11-03', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, breakMissing: false, incomplete: false, shifts: [shift] }]),
+    )
+    renderSection()
+  }
+
+  it('marks the employee and leaves the day out of the total while a shift runs (AUT-3016)', () => {
+    withShift(true)
+    expect(screen.getAllByText(deHr.clock.month.csv.running).length).toBeGreaterThan(0)
+    expect(screen.queryByText('1:00')).not.toBeInTheDocument()
+  })
+
+  it('has no running mark and counts the day once the shift is closed (AUT-3016)', () => {
+    withShift(false)
+    expect(screen.queryByText(deHr.clock.month.csv.running)).not.toBeInTheDocument()
+    expect(screen.getAllByText('1:00').length).toBeGreaterThan(0)
+  })
+
   it('runs an export opened from Cmd+K with ?action=', async () => {
     render(
       <MemoryRouter initialEntries={['/hr/clock?view=month&month=2026-11&action=hrAttendance.exportMonthTotalsCsv']}>

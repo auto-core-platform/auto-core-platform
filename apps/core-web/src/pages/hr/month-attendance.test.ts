@@ -26,9 +26,14 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, shifts: [], ...extra,
 })
-const fullDayTotals = (employeeId: string, day: string) => [total(employeeId, day, 510, { pauseMinutes: 30 })]
+const shift = (startAt: string, endAt: string | null, workMinutes: number, pauseMinutes = 0, running = false) => ({
+  startAt, endAt, workMinutes, pauseMinutes, doctorMinutes: 0, running,
+})
+const fullDayTotals = (employeeId: string, day: string) => [
+  total(employeeId, day, 510, { pauseMinutes: 30, shifts: [shift(`${day}T07:00:00Z`, `${day}T16:00:00Z`, 510, 30)] }),
+]
 
 describe('buildMonthRows', () => {
   it('sums the server day totals per employee over several days', () => {

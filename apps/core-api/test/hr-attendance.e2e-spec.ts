@@ -1225,6 +1225,74 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       },
     );
 
+    it('AUT-3008 shows who changed a punch, when, the old value and the reason, to the manager and to the employee', async () => {
+      // An own earlier day of the employee: the employee view must show it although it is not today.
+      await post(ownerAuthToken, '/api/hr/attendance/shift', {
+        employeeId: techEmployeeId,
+        clockInAt: day(-6, '07:00'),
+        clockOutAt: day(-6, '16:00'),
+        note: 'Nachtrag',
+      }).expect(201);
+      const original = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirstOrThrow({
+          where: {
+            tenant_id: tenantId,
+            employee_id: techEmployeeId,
+            type: 'CLOCK_OUT',
+            occurred_at: new Date(day(-6, '16:00')),
+          },
+        }),
+      );
+      const before = original.occurred_at.toISOString();
+      const earlier = day(-6, '15:00');
+      const corrected = await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${original.id}/correct`,
+        { occurredAt: earlier, reason: 'Zu spät gestempelt' },
+      ).expect(200);
+      const replacementId = corrected.body.event.id as string;
+
+      const own = await request(app.getHttpServer())
+        .get('/api/hr/me/clock')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      const mine = own.body.ownChanges.find(
+        (e: { id: string }) => e.id === replacementId,
+      );
+      expect(mine.change).toMatchObject({
+        kind: 'CHANGED',
+        previousAt: before,
+        reason: 'Zu spät gestempelt',
+      });
+      expect(mine.change.at).toEqual(expect.any(String));
+
+      // The owner has no employee record or name here, so the name is added first.
+      await basePrisma.user.update({
+        where: { firebaseUid: ownerUserId },
+        data: { firstName: 'Olga', lastName: 'Owner' },
+      });
+      const date = before.slice(0, 10);
+      const list = await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance?from=${date}&to=${date}&employeeId=${techEmployeeId}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const shown = list.body.find(
+        (e: { id: string }) => e.id === replacementId,
+      );
+      expect(shown.change).toMatchObject({
+        kind: 'CHANGED',
+        byName: 'Olga Owner',
+        previousAt: before,
+      });
+
+      // Another tenant's punches never appear in the own changes.
+      expect(
+        own.body.ownChanges.map((e: { id: string }) => e.id),
+      ).not.toContain(crossTenantEventId);
+    });
+
     it('returns 404 ATTENDANCE_EVENT_NOT_FOUND for an event of another tenant', async () => {
       await post(
         ownerAuthToken,

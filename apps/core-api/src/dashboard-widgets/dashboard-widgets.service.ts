@@ -59,7 +59,8 @@ function isInAppHref(href: string): boolean {
 
 /**
  * Role defaults that used to link to too many orders: "ready for pickup" to all COMPLETED ones (AUT-2849), "orders by
- * status" to every order ever invoiced (AUT-2863). Each is recognised by its stored name (template key, or the DE/EN
+ * status" to every order ever invoiced (AUT-2863), and "in the workshop today" to appointments only, without walk-ins
+ * (AUT-2872). Each is recognised by its stored name (template key, or the DE/EN
  * title the edit dialog saved), so an edit must repair the link before the name changes.
  */
 const OUTDATED_TEMPLATE_WIDGETS = [
@@ -73,6 +74,11 @@ const OUTDATED_TEMPLATE_WIDGETS = [
     names: ['workshopByStatus', 'Aufträge nach Status', 'Orders by status'],
     current:
       '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED',
+  },
+  {
+    href: '/workshop/orders?filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today&filter_scheduled_before=tomorrow',
+    names: ['workshopToday', 'Heute geplant', 'Planned today'],
+    current: '/workshop/orders?filter_status=today',
   },
 ];
 

@@ -23,6 +23,7 @@ const labels: MonthExportLabels = {
   holidayWork: deHr.clock.month.hint.holidayWork,
   noBooking: deHr.clock.month.hint.noBooking,
   incomplete: deHr.clock.month.hint.incomplete,
+  running: deHr.clock.month.csv.running,
   shortBreak: (pause) => deHr.clock.summary.breakMissing.replace('{{pause}}', pause),
   yes: 'ja',
   no: 'nein',
@@ -33,8 +34,11 @@ const event = (type: AttendanceEvent['type'], occurredAt: string): AttendanceEve
   id: `e${(seq += 1)}`, employeeId: ANNA, type, source: 'SELF', occurredAt, note: null, createdAt: occurredAt,
   correctsEventId: null, voided: false, voidReason: null, voidedAt: null, needsReview: false,
 })
-const total = (day: string, workMinutes: number, nightMinutes = 0, pauseMinutes = 0): AttendanceDayTotals => ({
-  employeeId: ANNA, day, workMinutes, pauseMinutes, doctorMinutes: 0, nightMinutes, incomplete: false, breakMissing: false,
+const shift = (startAt: string, endAt: string | null, workMinutes: number, pauseMinutes = 0, running = false) => ({
+  startAt, endAt, workMinutes, pauseMinutes, doctorMinutes: 0, running,
+})
+const total = (day: string, workMinutes: number, nightMinutes = 0, pauseMinutes = 0, shifts: AttendanceDayTotals['shifts'] = []): AttendanceDayTotals => ({
+  employeeId: ANNA, day, workMinutes, pauseMinutes, doctorMinutes: 0, nightMinutes, incomplete: false, breakMissing: false, shifts,
 })
 const calendarDay = (day: string, extra: Partial<AttendanceCalendarDay> = {}): AttendanceCalendarDay => ({
   employeeId: ANNA, day, absences: [], holidayName: null, expectedWork: true, ...extra,
@@ -49,7 +53,7 @@ describe('daily payroll CSV (AUT-3015)', () => {
   it('has the columns of the ticket for a normal day, one line per person and day', () => {
     const { csv } = csvFor(
       [event('CLOCK_IN', '2026-12-03T06:20:00Z'), event('CLOCK_OUT', '2026-12-03T16:00:00Z')],
-      [total('2026-12-03', 550, 0, 30)],
+      [total('2026-12-03', 550, 0, 30, [shift('2026-12-03T06:20:00Z', '2026-12-03T16:00:00Z', 550, 30)])],
       [calendarDay('2026-12-03')],
       ['2026-12-03'],
     )
@@ -65,7 +69,10 @@ describe('daily payroll CSV (AUT-3015)', () => {
   it('marks work on a holiday and on a vacation day', () => {
     const { csv } = csvFor(
       [event('CLOCK_IN', '2026-12-08T07:00:00Z'), event('CLOCK_OUT', '2026-12-08T11:00:00Z'), event('CLOCK_IN', '2026-12-09T07:00:00Z'), event('CLOCK_OUT', '2026-12-09T11:00:00Z')],
-      [total('2026-12-08', 240), total('2026-12-09', 240)],
+      [
+        total('2026-12-08', 240, 0, 0, [shift('2026-12-08T07:00:00Z', '2026-12-08T11:00:00Z', 240)]),
+        total('2026-12-09', 240, 0, 0, [shift('2026-12-09T07:00:00Z', '2026-12-09T11:00:00Z', 240)]),
+      ],
       [
         calendarDay('2026-12-08', { holidayName: 'Mariä Empfängnis', expectedWork: false }),
         calendarDay('2026-12-09', { absences: [{ type: 'VACATION', minutes: 480 }] }),
@@ -101,6 +108,50 @@ describe('daily payroll CSV (AUT-3015)', () => {
     expect(csv.map((line) => [line[10], line[11], line[12]])).toEqual([['Stefanitag', 'nein', '2,00'], ['', 'ja', '6,00']])
     const totals = buildMonthTotalCsvRows(rows, ['H'])[1]
     expect(totals.slice(2, 7)).toEqual(['8,00', '0,00', '8,00', '6,00', '2,00'])
+  })
+})
+
+describe('shifts in the daily CSV (AUT-3016)', () => {
+  const inOutPauseWork = (line: string[]) => line.slice(4, 8)
+
+  it('writes one row per shift and the figures of the whole day on the last one only', () => {
+    const { csv } = csvFor(
+      [],
+      [{
+        ...total('2026-12-03', 600, 60, 1, [shift('2026-12-03T05:00:00Z', '2026-12-03T09:00:00Z', 240), shift('2026-12-03T10:00:00Z', '2026-12-03T16:01:00Z', 360, 1)]),
+        breakMissing: true,
+      }],
+      [calendarDay('2026-12-03', { absences: [{ type: 'VACATION', minutes: 480 }] })],
+      ['2026-12-03'],
+    )
+    expect(csv.map(inOutPauseWork)).toEqual([['06:00', '10:00', '0,00', '4,00'], ['11:00', '17:01', '0,02', '6,00']])
+    expect(csv.map((line) => [line[9], line[12], line[13]])).toEqual([
+      ['', '', ''],
+      ['8,00', '1,00', 'Urlaub und Arbeit am selben Tag, Pause zu kurz: 0:01 von 0:30 h'],
+    ])
+  })
+
+  it('ends a shift cut at midnight at 24:00', () => {
+    const { csv } = csvFor([], [total('2026-12-03', 120, 120, 0, [shift('2026-12-03T21:00:00Z', '2026-12-03T23:00:00Z', 120)])], [], ['2026-12-03'])
+    expect(inOutPauseWork(csv[0])).toEqual(['22:00', '24:00', '0,00', '2,00'])
+  })
+
+  it('marks a running day, leaves its running cells empty and keeps the day out of the totals', () => {
+    const { csv, rows } = csvFor(
+      [],
+      [
+        total('2026-12-03', 480, 0, 0, [shift('2026-12-03T07:00:00Z', '2026-12-03T15:00:00Z', 480)]),
+        total('2026-12-04', 300, 60, 0, [shift('2026-12-04T05:00:00Z', '2026-12-04T07:00:00Z', 120), shift('2026-12-04T08:00:00Z', null, 180, 0, true)]),
+      ],
+      [],
+      ['2026-12-03', '2026-12-04'],
+    )
+    expect(csv.slice(1).map((line) => [...inOutPauseWork(line), line[12], line[13]])).toEqual([
+      ['06:00', '08:00', '0,00', '2,00', '', 'läuft noch'],
+      ['09:00', '', '', '', '', 'läuft noch'],
+    ])
+    expect(rows[0]).toMatchObject({ running: true, workMinutes: 480, workDays: 1 })
+    expect(buildMonthTotalCsvRows(rows, ['H'])[1].slice(2, 5)).toEqual(['8,00', '0,00', '0,00'])
   })
 })
 

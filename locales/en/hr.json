@@ -365,7 +365,7 @@
     "month": {
       "title": "Monthly report",
       "hintLabel": "Monthly report hint",
-      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. “Daily CSV” has every calendar day per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges.",
+      "info": "Incomplete days (no clock-out or closed automatically) are marked red. Click a name to open the day for correction. “Daily CSV” has every calendar day and shift per employee, “Totals CSV” the monthly totals. Shifts across midnight are counted per calendar day. ACP does not calculate surcharges. Running days count towards the total only after clocking out.",
       "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
@@ -393,7 +393,8 @@
         "holidayHours": "Holiday hours",
         "absenceTypeHours": "{{type}} (h)",
         "incompleteDays": "Incomplete days",
-        "shortBreakDays": "Short breaks (days)"
+        "shortBreakDays": "Short breaks (days)",
+        "running": "still running"
       },
       "unknownEmployee": "Former employee",
       "exportTotals": "Totals CSV",
@@ -410,7 +411,22 @@
         "incomplete": "Incomplete"
       }
     },
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "change": {
+      "ownTitle": "Changed times",
+      "previous": "before {{value}}",
+      "reason": "Reason: {{reason}}",
+      "by": {
+        "CHANGED": "Changed by {{name}}, {{at}}",
+        "CANCELLED": "Cancelled by {{name}}, {{at}}",
+        "ADDED": "Entered by {{name}}, {{at}}"
+      },
+      "unnamed": {
+        "CHANGED": "Changed, {{at}}",
+        "CANCELLED": "Cancelled, {{at}}",
+        "ADDED": "Entered, {{at}}"
+      }
+    }
   },
   "punchBar": {
     "clockIn": "Come to work",

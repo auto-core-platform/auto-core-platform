@@ -757,6 +757,13 @@
       "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
     },
     {
+      "operationId": "purchase-invoice.counterEntry",
+      "owningHook": "useCreatePurchaseInvoiceCounterEntry",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The counter-entry is a new posted bill that releases order quantities. The server checks the fiscal lock and confirms the new bill."
+    },
+    {
       "operationId": "purchase-invoice.copyAsDraft",
       "owningHook": "useCopyPurchaseInvoiceAsDraft",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -816,6 +823,13 @@
       "sourceFile": "api/saved-views.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
+    },
+    {
+      "operationId": "loaner.correct-return",
+      "owningHook": "useCorrectLoanerReturn",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
     },
     {
       "operationId": "loaner.noShow",
@@ -1438,7 +1452,14 @@
       "owningHook": "useResolveWorkshopExtraWork",
       "sourceFile": "api/workshop-extra-work.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations or records the customer's consent; completion and invoicing unlock only after the server confirms."
+      "serverConfirmedReason": "Settling declined extra work removes order lines and reservations, moves issued lines to another cost bearer or records the customer's consent; completion and invoicing unlock only after the server confirms."
+    },
+    {
+      "operationId": "settings.agentPolicyRule.set",
+      "owningHook": "useSetAgentPolicyRule",
+      "sourceFile": "api/agent-policy.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A rule decides what the assistant may do; the server checks the permission and the platform floor and writes an audited version, so the new choice shows only after it answers."
     },
     {
       "operationId": "workshop.warranty-claim.delete",
