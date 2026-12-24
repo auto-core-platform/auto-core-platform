@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useVehicleHandOver } from './useTyreSetTransfer'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -68,7 +69,7 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
-  const updateVehicle = useUpdateVehicle()
+  const vehicleHandOver = useVehicleHandOver(vehicle)
   const parties = useVehicleParties(vehicle.id).data?.data
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Customer | null>(null)
@@ -106,10 +107,10 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     }
     try {
       if (!unchanged) {
-        await updateVehicle.mutateAsync({
-          id: vehicle.id,
-          data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom },
-        })
+        await vehicleHandOver.handOver(
+          { id: vehicle.id, data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom } },
+          selected,
+        )
         toast.success(t('detail.customerUpdated'))
       }
       setOpen(false)
@@ -120,6 +121,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
 
   return {
     openDialog,
+    transferProps: vehicleHandOver.transferProps,
     dialogProps: {
       open,
       onOpenChange: setOpen,
@@ -134,7 +136,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       replacesToday: replacesHolderToday(unchanged, ownerStart, validFrom, selected !== null, owner?.source === 'MANUAL'),
       maxDate: todayIsoDay(),
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
-      pending: updateVehicle.isPending,
+      pending: vehicleHandOver.isPending,
       unchanged,
       // Only a real holder change leaves open orders with the previous holder.
       openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),

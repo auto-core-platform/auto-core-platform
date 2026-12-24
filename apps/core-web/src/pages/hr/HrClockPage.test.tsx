@@ -25,6 +25,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
   useHrAttendanceDayTotals: vi.fn(),
+  useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
   useHrAttendanceReportContext: vi.fn(),
   useHrMyAttendance: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock('@/api/hr', () => ({
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
+  useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
   useHrAttendanceSummary: apiMocks.useHrAttendanceSummary,
   useHrAttendanceReportContext: apiMocks.useHrAttendanceReportContext,
   useHrMyAttendance: apiMocks.useHrMyAttendance,
@@ -181,6 +183,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   apiMocks.useHrMyAttendance.mockReturnValue(createQueryResult([]))
   apiMocks.useHrMyAttendanceDayTotals.mockReturnValue(createQueryResult([]))
   apiMocks.useHrAttendanceDayTotals.mockReturnValue(createQueryResult([]))
+  apiMocks.useHrAttendanceCalendar.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )
@@ -1052,6 +1055,22 @@ describe('HrClockPage page states and side effects', () => {
       ? [...todayEvents, { ...todayEvents[0], id: 'event-former', employeeId: inactiveEmployee.id }]
       : todayEvents
     apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    // The API returns a day total with its shift for every clock-in; the CSV takes its times from there.
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      createQueryResult(
+        events.map(({ employeeId, occurredAt }) => ({
+          employeeId,
+          day: occurredAt.slice(0, 10),
+          shifts: [{ startAt: occurredAt, endAt: null, workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, running: true }],
+          workMinutes: 0,
+          pauseMinutes: 0,
+          doctorMinutes: 0,
+          nightMinutes: 0,
+          breakMissing: false,
+          incomplete: false,
+        })),
+      ),
+    )
     const times = hasEntry ? 1 : 0
 
     renderPage()
@@ -1161,6 +1180,9 @@ describe('HrClockPage for ACCOUNTING (AUT-3018)', () => {
     setupMocks()
     apiMocks.useAccess.mockReturnValue(accessForRole('ACCOUNTING'))
     apiMocks.useHrAttendance.mockReturnValue(createQueryResult(events))
+    apiMocks.useHrAttendanceDayTotals.mockReturnValue(
+      createQueryResult([{ employeeId: inactiveEmployee.id, day: '2026-08-23', workMinutes: 60, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, shifts: [] }]),
+    )
     apiMocks.useHrAttendanceReportContext.mockReturnValue(createQueryResult(context))
   })
 
@@ -1179,6 +1201,9 @@ describe('HrClockPage for ACCOUNTING (AUT-3018)', () => {
 
     fireEvent.click(screen.getByTestId('month-attendance-export'))
     expect(apiMocks.downloadCsv).toHaveBeenCalledWith(expect.stringContaining(inactiveEmployee.name), `anwesenheit_monat_${month}.csv`)
+
+    fireEvent.click(screen.getByTestId('month-attendance-export-totals'))
+    expect(apiMocks.downloadCsv).toHaveBeenCalledWith(expect.stringContaining(inactiveEmployee.name), `anwesenheit_summen_${month}.csv`)
   })
 
   it('WHEN ACCOUNTING switches from the own clock to Monat THEN the team report shows', () => {

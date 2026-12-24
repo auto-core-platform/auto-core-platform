@@ -86,15 +86,15 @@ test.describe('Customer pages offer only what the role may do (AUT-2826)', () =>
       expect(errors).toEqual([])
     })
 
-    test(`WHEN ACCOUNTING opens a customer file and its tabs THEN it is text only and nothing answers 403 at ${width}px`, async ({ page }) => {
+    test(`WHEN ACCOUNTING opens a customer file and its tabs THEN only the payment terms are editable and nothing answers 403 at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       const errors = trackErrors(page)
       const forbidden = await openAs(page, 'ACCOUNTING', `/customers/${ID}?tab=consent`)
       await openContactMore(page)
-      await expect(page.getByTestId('customer-payment-terms-readonly')).toBeVisible()
+      await expect(page.getByRole('button', { name: deCustomers.dialog.paymentTerms.save, exact: true })).toBeVisible()
       await expect(page.getByRole('tab', { name: deCustomers.detail.tabs.activity, exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toHaveCount(0)
-      for (const name of [deCustomers.detail.startService, deCustomers.detail.newEstimate, deCustomers.dialog.paymentTerms.save]) {
+      for (const name of [deCustomers.detail.startService, deCustomers.detail.newEstimate]) {
         await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
       }
       await expect(page.getByRole('link', { name: deCustomers.detail.newSalesOrder })).toHaveCount(0)
@@ -135,7 +135,7 @@ test.describe('Customer pages offer only what the role may do (AUT-2826)', () =>
       await page.goto(`/customers/${ID}`)
       await expect(page.getByRole('button', { name: deCustomers.detail.startService })).toBeVisible()
       await expect(page.getByRole('link', { name: deCustomers.detail.newSalesOrder })).toBeVisible()
-      await expect(page.getByRole('button', { name: deCustomers.dialog.paymentTerms.save, exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: deCustomers.dialog.paymentTerms.save, exact: true })).toHaveCount(role === 'ADMIN' ? 1 : 0)
       await expect(page.getByRole('tab', { name: deCustomers.consent.tab })).toBeVisible()
       await attach(page, `customer-file-${role.toLowerCase()}-all-actions-de`, true)
     })

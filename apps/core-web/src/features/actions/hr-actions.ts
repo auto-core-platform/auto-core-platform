@@ -2,7 +2,7 @@ import { deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/componen
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
-import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Download, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
@@ -220,6 +220,30 @@ export function createHrEmployeeLeaveActions(t: TFunction<'hr'>) {
     run: (_record, { onSaveServiceDate }) => onSaveServiceDate(),
   }
   return { raise, saveServiceDate }
+}
+
+export type HrMonthExportRecord = { hasRecords: boolean }
+
+/** The two payroll CSVs of the month view; the page runs them, the palette opens the view with `?action=`. */
+export function createHrMonthExportActions(t: TFunction<'hr'>) {
+  const exportAction = (
+    id: string,
+    label: string,
+    run: (context: { exportDays: () => void; exportTotals: () => void }) => void,
+  ): EntityActionDefinition<HrMonthExportRecord, { exportDays: () => void; exportTotals: () => void }> => ({
+    id,
+    kind: 'run',
+    label,
+    icon: Download,
+    isAllowed: (access) => can(access, 'hr.attendance.report.read'),
+    isEnabled: (record) => record.hasRecords,
+    whenUnavailable: 'disable',
+    run: (_record, context) => run(context),
+  })
+  return {
+    days: exportAction(ENTITY_ACTION_IDS.hrAttendanceExportMonthDays, t('clock.month.export'), (context) => context.exportDays()),
+    totals: exportAction(ENTITY_ACTION_IDS.hrAttendanceExportMonthTotals, t('clock.month.exportTotals'), (context) => context.exportTotals()),
+  }
 }
 
 export function createHrLeavePageActions(t: TFunction<'hr'>) {

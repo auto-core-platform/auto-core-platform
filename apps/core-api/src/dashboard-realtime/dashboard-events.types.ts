@@ -46,7 +46,7 @@ export type DashboardEntityType =
   | 'CUSTOMER_NOTE'
   | 'SIGNATURE_REQUEST'
   | 'ESTIMATE'
-  /** A legacy open items snapshot was published: one event per publish, `entityId` is the run (AUT-2985). */
+  /** The current legacy open items snapshot changed (publish or restore): one event, `entityId` is the current run (AUT-2985). */
   | 'LEGACY_OPEN_ITEM_SNAPSHOT'
   /** "The open workshop capacity may have changed": no model and no id, only the signal (AUT-3829). */
   | 'WORKSHOP_CAPACITY';

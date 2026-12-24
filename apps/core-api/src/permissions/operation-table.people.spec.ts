@@ -56,6 +56,7 @@ describe('people leave-notices operation table (AUT-3086)', () => {
 
 describe('people attendance month report (AUT-3018)', () => {
   const REPORT_READS = [
+    'attendanceCalendarDays',
     'getAttendance',
     'attendanceDayTotals',
     'attendanceReportContext',

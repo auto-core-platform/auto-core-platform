@@ -54,6 +54,6 @@ describe('usePlannerRescheduleNotice (AUT-2078)', () => {
       void result.current.performRescheduleWithNotice('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000)
     })
 
-    expect(performReschedule).toHaveBeenCalledWith('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000, undefined)
+    expect(performReschedule).toHaveBeenCalledWith('0010', 'bay-3', '2026-08-21T08:00:00.000Z', 3_600_000, undefined, undefined)
   })
 })

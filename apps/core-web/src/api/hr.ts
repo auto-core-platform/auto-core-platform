@@ -26,6 +26,7 @@ export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceDayTotals = components['schemas']['AttendanceDayTotalsDto']
+export type AttendanceCalendarDay = components['schemas']['AttendanceCalendarDayDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CreateAttendanceShiftPayload = components['schemas']['CreateHrAttendanceShiftDto']
@@ -63,6 +64,7 @@ export const hrKeys = {
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceReportContext: () => [...hrKeys.all, 'attendance-report-context'] as const,
+  attendanceCalendar: (from: string, to: string) => [...hrKeys.all, 'attendance-calendar', from, to] as const,
   myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
   myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
   attendanceSummary: (day: string, employeeId: string) =>
@@ -209,6 +211,18 @@ export function useHrAttendanceReportContext() {
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/attendance/report-context`)
       return parseHrResponse<HrAttendanceReportContext>(response)
+    },
+  })
+}
+
+/** Absences, holidays and scheduled working days per employee and local day (month view and payroll CSVs). */
+export function useHrAttendanceCalendar(from: string, to: string) {
+  return useQuery<AttendanceCalendarDay[], HrApiError>({
+    queryKey: hrKeys.attendanceCalendar(from, to),
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/calendar`, params))
+      return parseHrResponse<AttendanceCalendarDay[]>(response)
     },
   })
 }

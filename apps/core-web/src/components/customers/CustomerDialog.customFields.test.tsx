@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CustomerDialog } from './CustomerDialog'
 import * as customersApi from '@/api/customers'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/customers')
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/auth-session', () => ({

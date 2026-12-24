@@ -31,6 +31,19 @@ export class TyrePrepareQueryDto {
   date?: string;
 }
 
+export class TyrePrepareOtherOwnerDto {
+  @ApiProperty({
+    description: "The set's customer no longer holds the vehicle.",
+  })
+  previousOwner!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Omitted without customer.read.',
+  })
+  name?: string;
+}
+
 export class TyrePrepareItemDto {
   @ApiProperty()
   workshopOrderId!: string;
@@ -52,6 +65,12 @@ export class TyrePrepareItemDto {
     description: 'Omitted without customer.read.',
   })
   customerName?: string;
+
+  @ApiPropertyOptional({
+    type: TyrePrepareOtherOwnerDto,
+    description: 'Set when the set belongs to another customer than the order.',
+  })
+  otherOwner?: TyrePrepareOtherOwnerDto;
 
   @ApiProperty()
   tyreSetId!: string;

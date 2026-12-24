@@ -6,6 +6,7 @@ import {
 import { manifestKey } from './accounting-export-changes.js';
 import type { ExportedDocument } from './accounting-export-exported-documents.js';
 import type {
+  AccountingExportBlockedLine,
   AccountingExportBlocker,
   AccountingExportBlockerCode,
   AccountingExportCandidate,
@@ -46,6 +47,8 @@ export type AccountingExportStatusFilter =
 export type AccountingExportReadinessBlocker = {
   code: AccountingExportBlockerCode;
   message: string;
+  /** Lines without a frozen account, when that is (one of) the causes. */
+  lines?: AccountingExportBlockedLine[];
 };
 
 export type AccountingExportReadinessDocument = {
@@ -279,13 +282,18 @@ function matchesExportStatus(
 function uniqueBlockersByCode(
   blockers: AccountingExportBlocker[],
 ): AccountingExportReadinessBlocker[] {
-  const firstByCode = new Map<AccountingExportBlockerCode, string>();
-  for (const blocker of blockers) {
-    if (!firstByCode.has(blocker.code)) {
-      firstByCode.set(blocker.code, blocker.message);
-    }
+  const byCode = new Map<
+    AccountingExportBlockerCode,
+    AccountingExportReadinessBlocker
+  >();
+  for (const { code, message, line } of blockers) {
+    const entry = byCode.get(code) ?? { code, message };
+    byCode.set(
+      code,
+      line ? { ...entry, lines: [...(entry.lines ?? []), line] } : entry,
+    );
   }
-  return [...firstByCode].map(([code, message]) => ({ code, message }));
+  return [...byCode.values()];
 }
 
 function matchesFilters(

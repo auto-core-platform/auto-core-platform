@@ -33,6 +33,28 @@ async function mockCustomers(page: Page, onCreate: (body: Record<string, unknown
   });
 }
 
+async function mockDetail(page: Page, id: string, terms: { days: number | null; text: string | null }) {
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${id}`), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        createMockCustomerDetailResponse({ id, payment_terms_days: terms.days, payment_terms_text: terms.text }),
+      ),
+    }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${id}/activity`)), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+    }),
+  );
+}
+
 for (const viewport of [
   { width: 375, height: 812 },
   { width: 1280, height: 900 },
@@ -73,25 +95,7 @@ for (const viewport of [
 
     test('WHEN Zahlungsziel is empty in the customer detail THEN placeholder only, label kept, no helper line (AUT-2472, AUT-2629)', async ({ page }, testInfo) => {
       const CUSTOMER_ID = 'cust-terms-detail';
-      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            createMockCustomerDetailResponse({ id: CUSTOMER_ID, payment_terms_days: null, payment_terms_text: null }),
-          ),
-        }),
-      );
-      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-        }),
-      );
+      await mockDetail(page, CUSTOMER_ID, { days: null, text: null });
       await page.goto(`/customers/${CUSTOMER_ID}`);
       await openContactMore(page);
       const days = page.getByLabel(TERMS.days);
@@ -151,3 +155,30 @@ for (const viewport of [
     });
   });
 }
+
+test.describe('Payment terms without the permission at 375px (AUT-2827)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN Verkauf opens a customer THEN the terms are readable and cannot be changed', async ({ page }, testInfo) => {
+    const ID = 'cust-terms-role';
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'));
+    await mockDetail(page, ID, { days: 30, text: 'Netto 30 Tage' });
+    await page.goto(`/customers/${ID}`);
+    await openContactMore(page);
+    const section = page.getByTestId('customer-payment-terms-readonly');
+    await section.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await expect(section.getByText('30', { exact: true })).toBeVisible();
+    await expect(section.getByText('Netto 30 Tage')).toBeVisible();
+    await expect(section.getByRole('button', { name: TERMS.save })).toHaveCount(0);
+    const hint = section.getByRole('button', { name: TERMS.readOnlyHintLabel });
+    await expect(async () => {
+      const box = await hint.boundingBox();
+      expect(Math.round(Math.min(box?.width ?? 0, box?.height ?? 0))).toBeGreaterThanOrEqual(44);
+    }).toPass();
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-payment-terms-sales-readonly-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});

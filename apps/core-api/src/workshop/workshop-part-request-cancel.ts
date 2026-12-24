@@ -4,7 +4,7 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
-import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
+import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 
 export const WORKSHOP_PART_REQUEST_NOT_OPEN = 'WORKSHOP_PART_REQUEST_NOT_OPEN';
@@ -47,7 +47,7 @@ export async function cancelOpenPartRequest(
   if (!line) {
     throw new NotFoundException(`Part request ${lineItemId} was not found`);
   }
-  await assertPartLinesNotBilled(tx, tenantId, [line.id]);
+  await assertLinesNotBilled(tx, tenantId, [line.id]);
   const claimed = await tx.workshopTaskLineItem.updateMany({
     where: {
       id: line.id,

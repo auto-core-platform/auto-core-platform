@@ -94,6 +94,13 @@ export class WorkshopInvoiceSummaryDto {
   cost_bearer?: CostBearer;
 
   @ApiProperty({
+    required: false,
+    description:
+      'AUT-4204: billing round of this invoice; the order field of the same name is the current round.',
+  })
+  billing_round?: number;
+
+  @ApiProperty({
     type: String,
     format: 'date-time',
     required: false,

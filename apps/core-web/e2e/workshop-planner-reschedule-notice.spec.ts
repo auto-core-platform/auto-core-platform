@@ -256,6 +256,14 @@ test.describe('AUT-4120: take an accidental move back', () => {
     scheduledStartAt: `${MONDAY}T05:30:00.000Z`,
     scheduledEndAt: `${MONDAY}T07:00:00.000Z`,
   }
+
+  /** The undo restores the original slot and names the moved one as the appointment it expects (AUT-4121). */
+  const undoBody = (move: Record<string, unknown>) => ({
+    ...ORIGINAL,
+    expectedBayId: move.bayId,
+    expectedScheduledStartAt: move.scheduledStartAt,
+    expectedScheduledEndAt: move.scheduledEndAt,
+  })
   const movedToast = (page: Page) =>
     page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /WO-2026-0011 verschoben:/ })
 
@@ -311,7 +319,7 @@ test.describe('AUT-4120: take an accidental move back', () => {
 
       await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
       await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
-      expect(patches[1]).toEqual(ORIGINAL)
+      expect(patches[1]).toEqual(undoBody(patches[0]!))
       expect(notices).toEqual([])
       await expect(page.getByTestId('planner-booking-customer-not-informed')).toHaveCount(0)
       // Back on its old bay lane and time: compare at the width the move was made in.
@@ -342,7 +350,7 @@ test.describe('AUT-4120: take an accidental move back', () => {
       await toast.getByRole('button', { name: P.page.undo }).click()
 
       await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
-      expect(patches[1]).toEqual(ORIGINAL)
+      expect(patches[1]).toEqual(undoBody(patches[0]!))
       expect(errors).toEqual([])
     })
   }

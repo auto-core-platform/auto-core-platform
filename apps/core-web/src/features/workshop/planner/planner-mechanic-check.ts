@@ -3,6 +3,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import { leaveWindowOnDate } from './planner-away'
 import { addLocalDays, eachLocalDateInRange, formatLocalDate, localDateRangeToUtc } from './planner-time'
 import { findOverlappingBooking } from './usePlannerScheduledOrder'
+import type { SeenSlot } from './planner-schedule-changed'
 
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
@@ -73,6 +74,8 @@ export type PlannerMoveMechanicConflict = {
   date: string
   away: PlannerEmployeeAway | null
   overlapOrderNumber: string | null
+  /** The appointment at drop time (AUT-4121). */
+  seen?: SeenSlot
 }
 
 /** Conflicts of the booking's assigned mechanic at a drop target; null when the move is fine. */
