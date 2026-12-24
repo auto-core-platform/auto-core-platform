@@ -58,7 +58,8 @@
     "tyrePrepare": "Tyres",
     "punchToday": "Today {{work}} · Break {{pause}}",
     "punchTodaySince": "Today {{work}} · Break {{pause}}, since {{time}}",
-    "myTimes": "My times"
+    "myTimes": "My times",
+    "tyreStorage": "Storage"
   },
   "install": {
     "installApp": "Install app",
@@ -321,6 +322,10 @@
       "createEstimate": {
         "label": "New estimate",
         "description": "Pick customer and vehicle, then add items."
+      },
+      "tyreSearch": {
+        "label": "Find a tyre set",
+        "description": "Plate, bin or TS number"
       }
     }
   },

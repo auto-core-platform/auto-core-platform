@@ -102,13 +102,10 @@ export const SCANNER_OPERATION_TABLE = {
   GetPickingListSummaries: read('DEPOT_ORDER', 'tyre.set.read'),
   GetPickingLists: read('DEPOT_ORDER', 'tyre.set.read'),
   InitPickingList: read('DEPOT_ORDER', 'tyre.set.read'),
-  PickLineItem: write('DEPOT_ORDER', 'tyre.set.check_out'),
+  PickLineItem: write('DEPOT_ORDER', 'tyre.set.update'),
   FinishPickingList: write('DEPOT_ORDER', 'tyre.set.read'),
-  AssignStorageToDepotOrder: entry('DEPOT_ORDER', 'write', {
-    ...op(['tyre.set.check_in', 'tyre.set.move'], BACK_OFFICE, 'site'),
-    selectedByInput: true,
-  }),
-  RemoveDepotOrderFromStorage: write('DEPOT_ORDER', 'tyre.set.check_out'),
+  AssignStorageToDepotOrder: write('DEPOT_ORDER', 'tyre.set.update'),
+  RemoveDepotOrderFromStorage: write('DEPOT_ORDER', 'tyre.set.update'),
   RecordTireConditionsForDepotOrder: write(
     'DEPOT_ORDER',
     ['tyre.set.inspect', 'tyre.measurement.create'],

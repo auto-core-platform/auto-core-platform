@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
-import { workshopCheckInKeys } from '@/api/workshop-check-in'
+import { workshopCheckInKeys, type WorkshopCheckIn } from '@/api/workshop-check-in'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
+import { draftFromCheckIn } from './check-in-draft'
 import type { useCheckInOffline } from './useCheckInOffline'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
@@ -146,16 +147,20 @@ describe('a colleague edits the same check-in', () => {
   })
 
   it('drops a save that still waits when "keep server" puts the server version in the form', async () => {
-    server.change({ items_left: 'Kindersitz', fuel_level: 50 })
     type('check-in-fuel', '40')
-    // A photo reports the conflict before the autosave has sent anything.
-    act(() => (mocks.offline.options as OfflineOptions).onUploadConflict?.())
+    server.change({ items_left: 'Kindersitz', fuel_level: 50 })
+    await refetch()
+    await screen.findByTestId('check-in-conflict-dialog')
+    // The refetch reports the conflict before the autosave has sent anything; this save waits behind the dialog.
+    type('check-in-key-count', '2')
     choose(text.keepServer)
     await dialogClosed()
     await afterAutosave()
 
     expect(field('check-in-fuel')).toHaveValue(50)
-    expect(server.record).toMatchObject({ items_left: 'Kindersitz', fuel_level: 50 })
+    expect(server.record).toMatchObject({ items_left: 'Kindersitz', fuel_level: 50, key_count: 0 })
+    // The queued photos stay.
+    expect(mocks.discard).toHaveBeenCalledWith(undefined)
   })
 
   it('stores the draft on the device with the revision it is based on, not the newest one seen', async () => {
@@ -188,12 +193,45 @@ describe('a colleague edits the same check-in', () => {
     expect(toast.error).toHaveBeenCalled()
   })
 
-  it('reapplies the typed values, also when a photo reports a conflict while the dialog is open', async () => {
+  it.each(colleagueChanges)('keeps their %s without a question when the save is the first to hear of it', async (_name, theirs) => {
+    server.change(theirs)
+    type('check-in-fuel', '40')
+    await afterAutosave()
+
+    await waitFor(() => expect(server.record).toMatchObject({ ...theirs, fuel_level: 40 }))
+    expect(field('check-in-fuel')).toHaveValue(40)
+    expect(dialog()).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it.each(colleagueChanges)('keeps their %s when the user reapplies the own draft for another field', async (_name, theirs) => {
+    server.change({ ...theirs, fuel_level: 50 })
+    type('check-in-fuel', '40')
+    await screen.findByTestId('check-in-conflict-dialog')
+    choose(text.reapplyLocal)
+    await dialogClosed()
+
+    await waitFor(() => expect(server.record).toMatchObject({ ...theirs, fuel_level: 40 }))
+  })
+
+  it('offers to discard draft and photos when a photo is refused because the check-in was completed', async () => {
+    server.change({ status: 'COMPLETED' })
+    act(() => (mocks.offline.options as OfflineOptions).onCompletedRemotely?.())
+    await screen.findByText(text.completedTitle)
+    await waitFor(() => expect((mocks.offline.options as OfflineOptions).readOnly).toBe(true))
+    choose(text.discardLocal)
+
+    await waitFor(() => expect(mocks.discard).toHaveBeenCalledWith({ withPhotos: true }))
+    await dialogClosed()
+  })
+
+  it('reapplies the typed values, also when a photo moves the revision while the dialog is open', async () => {
     server.change({ fuel_level: 50 })
     type('check-in-fuel', '40')
     await screen.findByTestId('check-in-conflict-dialog')
     await waitFor(() => expect(field('check-in-fuel')).toHaveValue(50))
-    act(() => (mocks.offline.options as OfflineOptions).onUploadConflict?.())
+    server.change()
+    await refetch()
     choose(text.reapplyLocal)
 
     await waitFor(() => expect(server.record.fuel_level).toBe(40))
@@ -222,5 +260,41 @@ describe('own changes that move the revision', () => {
     await afterAutosave()
     expect(server.record.warning_lights).toEqual(['ABS', 'ESP'])
     expect(dialog()).not.toBeInTheDocument()
+  })
+})
+
+describe('a draft stored on the device before a reload', () => {
+  const onServer = draftFromCheckIn(createServer().record as unknown as WorkshopCheckIn)
+  const basis = { base: [onServer], own: [] }
+  /** Typed on revision 1; the page shows the newer record of a colleague. */
+  const reopen = async (draft: typeof onServer, theirs: Record<string, unknown>, known: { basis?: typeof basis } = { basis }) => {
+    server.change(theirs)
+    await refetch()
+    act(() => (mocks.offline.options as OfflineOptions).onHydrateConflict?.({ draft, serverBaseRevision: 1, serverRevision: 2, ...known }))
+  }
+
+  it('goes on top of the changes of a colleague without a question', async () => {
+    await reopen({ ...onServer, fuel_level: 40 }, { items_left: 'Kindersitz' })
+
+    await waitFor(() => expect(server.record).toMatchObject({ items_left: 'Kindersitz', fuel_level: 40 }))
+    expect(dialog()).not.toBeInTheDocument()
+  })
+
+  it('sends nothing when the draft has no own change', async () => {
+    await reopen(onServer, { items_left: 'Kindersitz' })
+    await afterAutosave()
+
+    expect(dialog()).not.toBeInTheDocument()
+    expect(server.record.revision).toBe(2)
+  })
+
+  it.each([
+    ['both sides changed a field', { basis }],
+    ['the device copy does not say what it was typed on', {}],
+  ])('asks when %s', async (_name, known) => {
+    await reopen({ ...onServer, fuel_level: 40 }, { fuel_level: 50 }, known)
+
+    expect(await screen.findByTestId('check-in-conflict-dialog')).toBeInTheDocument()
+    expect(server.record.fuel_level).toBe(50)
   })
 })

@@ -7,7 +7,7 @@ import type { WorkshopCheckIn } from '@/api/workshop-check-in'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
 import { CheckInConflictDialogHost, CONFLICT_LOAD_LIMIT_MS } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
-import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { LocalCheckInDraft } from './check-in-draft-sync'
 
 const { load } = vi.hoisted(() => ({ load: vi.fn() }))
 vi.mock('@/api/workshop-check-in', () => ({
@@ -22,7 +22,7 @@ const record = {
   damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [],
 } as unknown as WorkshopCheckIn
 const text = deWorkshop.checkIn.offline.conflict
-const local = { odometer: 88100 } as CheckInDraftSnapshot
+const local = { draft: { odometer: 88100 } } as LocalCheckInDraft
 const dialog = () => screen.queryByTestId('check-in-conflict-dialog')
 const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
@@ -37,7 +37,7 @@ function show() {
   }))
   const page = {
     replaceDraft: vi.fn(),
-    restoreLocalDraft: vi.fn(),
+    reapplyLocalDraft: vi.fn(),
     settleWithoutServer: vi.fn(() => 7),
     discardLocalDraft: vi.fn(async () => undefined),
   }
@@ -53,7 +53,7 @@ function show() {
         orderId="order-1"
         localDraftRef={{ current: local }}
         replaceDraft={page.replaceDraft}
-        restoreLocalDraft={page.restoreLocalDraft}
+        reapplyLocalDraft={page.reapplyLocalDraft}
         settleWithoutServer={page.settleWithoutServer}
         offline={{ discardLocalDraft: page.discardLocalDraft }}
         onClose={closeConflict}
@@ -135,7 +135,7 @@ it('hands the local draft to the autosave on top of the loaded revision and does
   choose(text.reapplyLocal)
   await page.answer()
 
-  expect(page.restoreLocalDraft).toHaveBeenCalledWith(local, 99)
+  expect(page.reapplyLocalDraft).toHaveBeenCalledWith(local, 99)
   expect(dialog()).not.toBeInTheDocument()
 })
 
@@ -144,7 +144,7 @@ it('puts the local draft back on the revision the page has when the server does 
   choose(text.reapplyLocal)
   await act(async () => void window.dispatchEvent(new Event('offline')))
 
-  expect(page.restoreLocalDraft).toHaveBeenCalledWith(local, 7)
+  expect(page.reapplyLocalDraft).toHaveBeenCalledWith(local, 7)
   expect(dialog()).not.toBeInTheDocument()
 })
 

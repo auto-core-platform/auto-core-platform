@@ -313,16 +313,20 @@
     "actions": "Aktionen",
     "voided": "Storniert",
     "correctionOf": "Korrektur",
-    "autoClosedReview": "Automatisch beendet – bitte prüfen",
     "correctionsHint": "Korrekturen werden als neue Einträge mit Bezug gespeichert. Originale bleiben im Verlauf sichtbar.",
     "correctionsHintLabel": "Hinweis zu Korrekturen",
     "review": {
-      "title": "Automatisch beendete Schichten ({{count}})",
+      "title": "Schichten zum Prüfen ({{count}})",
       "open": "Prüfen",
       "confirm": "Stimmt so",
       "confirmed": "Schicht bestätigt",
       "confirmFailed": "Bestätigen fehlgeschlagen",
-      "none": "Keine automatisch beendeten Schichten zu prüfen."
+      "reason": {
+        "auto": "Automatisch beendet",
+        "long": "Lange Schicht ({{hours}} h)",
+        "longUnknown": "Lange Schicht",
+        "open": "Schicht prüfen"
+      }
     },
     "team": {
       "overview": "Team-Übersicht",

@@ -2,8 +2,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 // AUT-2846: a dashboard left open overnight asks again with the new site day (Europe/Vienna).
+const TODAY_TITLE = deWorkshop.dashboard.templates.workshopToday
 const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
 const EVENING = new Date('2026-12-19T21:30:00Z') // 19.12. 22:30 Vienna
 const MORNING = new Date('2026-12-20T06:45:00Z') // 20.12. 07:45 Vienna
@@ -48,7 +50,7 @@ function card(page: Page, title: string): Locator {
 }
 
 async function attachCards(page: Page, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }, name: string) {
-  const today = card(page, 'Heute in der Werkstatt')
+  const today = card(page, TODAY_TITLE)
   await today.scrollIntoViewIfNeeded()
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -73,14 +75,14 @@ async function mockApis(page: Page, requestedDays: string[], site = { day: 19 })
 
 test.describe('AUT-2846 dashboard across midnight', () => {
   for (const width of [375, 1280]) {
-    test(`WHEN the dashboard stays open past midnight THEN "Heute in der Werkstatt" and "Überfällig" show the new day without reload (${width}px)`, async ({ page }, testInfo) => {
+    test(`WHEN the dashboard stays open past midnight THEN "${TODAY_TITLE}" and "Überfällig" show the new day without reload (${width}px)`, async ({ page }, testInfo) => {
       const requestedDays: string[] = []
       await page.setViewportSize({ width, height: 900 })
       await page.clock.install({ time: EVENING })
       const site = { day: 19 }
       await mockApis(page, requestedDays, site)
       await page.goto('/dashboard')
-      await expect(card(page, 'Heute in der Werkstatt').getByText('5', { exact: true })).toBeVisible()
+      await expect(card(page, TODAY_TITLE).getByText('5', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('0', { exact: true })).toBeVisible()
       await attachCards(page, testInfo, `dashboard-evening-before-midnight-de-${width}`)
 
@@ -91,7 +93,7 @@ test.describe('AUT-2846 dashboard across midnight', () => {
 
       await expect.poll(() => requestedDays.filter((day) => day === 'today|').length).toBeGreaterThan(1)
       await expect.poll(() => requestedDays).toContain(`|${DAY_20_START}`)
-      await expect(card(page, 'Heute in der Werkstatt').getByText('1', { exact: true })).toBeVisible()
+      await expect(card(page, TODAY_TITLE).getByText('1', { exact: true })).toBeVisible()
       await expect(card(page, 'Überfällig').getByText('4', { exact: true })).toBeVisible()
       await expect(page.getByText('Konnte nicht geladen werden')).toHaveCount(0)
       await attachCards(page, testInfo, `dashboard-morning-new-day-de-${width}`)

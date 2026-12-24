@@ -243,6 +243,15 @@
     "lockSettingsLink": "Set lock date",
     "pageHintLabel": "Page info",
     "lockDateOnly": "Lock date: {{date}}",
+    "exportStatus": {
+      "column": "Export",
+      "label": "Export status",
+      "all": "All",
+      "NOT_EXPORTED": "Not exported yet",
+      "EXPORTED": "Exported",
+      "exportedAt": "Exported on {{date}}",
+      "changed": "Changed since"
+    },
     "askOwnerOrAdmin": "Locking: ask the owner or an admin",
     "profileOwnerHint": "Export profile: ask the owner or an admin.",
     "closeMonth": {
@@ -1396,6 +1405,18 @@
       "weak": "Weak"
     },
     "referenceConflictWarning": "Reference mentions {{number}}",
+    "legacy": {
+      "heading": "Previous system",
+      "infoLabel": "About the legacy item",
+      "item": "Legacy item {{number}}",
+      "remaining": "remaining {{amount}}",
+      "settlementHint": "Settled in accounting.",
+      "file": "File as legacy item",
+      "open": "View legacy item",
+      "reason": "Previous system item {{number}}",
+      "filed": "Filed as legacy item {{number}}.",
+      "fileFailed": "Filing failed."
+    },
     "referenced": {
       "heading": "Named invoice cannot be matched",
       "refundHint": "Possible overpayment – check refund.",
@@ -1710,6 +1731,21 @@
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
+    "close": {
+      "action": "Close old items",
+      "title": "Close old items?",
+      "hint": "List and customers then show no old items. They stay stored.",
+      "legalEntity": "Legal entity",
+      "count": "Open items",
+      "sum": "Total",
+      "asOf": "As of",
+      "confirm": "Close",
+      "done": "Old items closed.",
+      "nothing": "No old items to close.",
+      "loading": "Loading…",
+      "loadFailed": "Could not load the old items.",
+      "failed": "Closing failed."
+    },
     "nextPage": "Next page",
     "instalments": {
       "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",

@@ -313,16 +313,20 @@
     "actions": "Actions",
     "voided": "Cancelled",
     "correctionOf": "Correction",
-    "autoClosedReview": "Closed automatically – please review",
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts ({{count}})",
+      "title": "Shifts to review ({{count}})",
       "open": "Review",
       "confirm": "Looks right",
       "confirmed": "Shift confirmed",
       "confirmFailed": "Could not confirm",
-      "none": "No auto-closed shifts to review."
+      "reason": {
+        "auto": "Closed automatically",
+        "long": "Long shift ({{hours}} h)",
+        "longUnknown": "Long shift",
+        "open": "Review shift"
+      }
     },
     "team": {
       "overview": "Team overview",

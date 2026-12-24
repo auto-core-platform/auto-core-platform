@@ -554,6 +554,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['legacy open items'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockApi(page, '/api/finance/legacy-open-items/closure', { legal_entities: [] });
       await mockApi(page, '/api/finance/legacy-open-items', {
         as_of: '2026-11-01',
         items: [

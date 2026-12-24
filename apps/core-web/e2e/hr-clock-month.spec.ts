@@ -151,6 +151,19 @@ test('WHEN exporting THEN the CSV has employee, date, times and totals', async (
   await testInfo.attach('hr-clock-month-export-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
+test('AUT-3011 WHEN a complete day is longer than 12 h THEN the month does not count it as incomplete', async ({ page }, testInfo) => {
+  const errors = collectErrors(page)
+  const flag = { needsReview: true }
+  const long = [event('l1', ANNA.id, 'CLOCK_IN', 10, '06:00', flag), event('l2', ANNA.id, 'CLOCK_OUT', 10, '21:00', flag)]
+  await mockHr(page, { events: long, totals: [total(ANNA.id, 10, 900)] })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+  await expect(page.getByRole('region', { name: 'Monatsauswertung' }).getByText('15:00').first()).toBeVisible()
+  await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await testInfo.attach('hr-clock-month-long-shift-complete-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+})
+
 test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV show 2:00 h, 5:30 h and 7:30 h (AUT-2997)', async ({ page }, testInfo) => {
   const errors = collectErrors(page)
   const night = [

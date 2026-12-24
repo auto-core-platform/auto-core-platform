@@ -1,4 +1,5 @@
 import type { CheckInDraftSnapshot } from './check-in-draft'
+import type { DraftBasis } from './check-in-draft-sync'
 import {
   CHECK_IN_OFFLINE_DB_NAME,
   CHECK_IN_OFFLINE_DB_VERSION,
@@ -29,6 +30,8 @@ export type CheckInOfflineDraftRecord = {
   scope: CheckInOfflineScope
   serverBaseRevision: number
   draft: CheckInDraftSnapshot
+  /** What the draft was typed on; missing in copies written before it was stored. */
+  basis?: DraftBasis
   dirty: boolean
   pendingServerSync: boolean
   lastLocalSavedAt: number
