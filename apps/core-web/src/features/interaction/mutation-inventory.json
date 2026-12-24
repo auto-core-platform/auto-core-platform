@@ -818,6 +818,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.correct-return",
+      "owningHook": "useCorrectLoanerReturn",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
+    },
+    {
       "operationId": "loaner.noShow",
       "owningHook": "useNoShowLoanerBooking",
       "sourceFile": "api/loaner-vehicles.ts",

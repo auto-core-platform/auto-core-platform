@@ -12888,6 +12888,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "when",
+            "required": false,
+            "in": "query",
+            "description": "Day filter: today (jobs in the shop and appointments today), tomorrow (next working day), all",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "tomorrow",
+                "all"
+              ]
+            }
           }
         ],
         "responses": {
@@ -13710,6 +13724,30 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-box-returned": {
+      "post": {
+        "operationId": "WorkshopController_confirmPickBoxReturned",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tote is free again."
+          }
+        },
+        "summary": "Confirm that the staged box of a cancelled order went back to stock (frees its tote)",
         "tags": [
           "Workshop"
         ]
@@ -16519,6 +16557,36 @@
         ]
       }
     },
+    "/api/workshop/loaner-vehicles/{id}/last-return": {
+      "get": {
+        "operationId": "LoanerVehiclesController_lastReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerLastReturnResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-vehicles/{id}": {
       "get": {
         "operationId": "LoanerVehiclesController_getOne",
@@ -17058,6 +17126,46 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReturnLoanerBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/return-correction": {
+      "post": {
+        "operationId": "LoanerBookingsController_correctReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectLoanerReturnDto"
               }
             }
           }
@@ -57113,6 +57221,15 @@
             "nullable": true,
             "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
+          "pick_stage": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "RETURN"
+            ],
+            "nullable": true,
+            "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
+          },
           "scheduled_start_at": {
             "type": "string",
             "nullable": true
@@ -62297,75 +62414,6 @@
           "recordedAt"
         ]
       },
-      "CreateLoanerVehicleDto": {
-        "type": "object",
-        "properties": {
-          "vehicleId": {
-            "type": "string"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "ON_LOAN",
-              "MAINTENANCE",
-              "RETIRED",
-              "PREPARATION"
-            ]
-          },
-          "dailyRateCents": {
-            "type": "number",
-            "maximum": 100000
-          },
-          "insuranceNote": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "vehicleId",
-          "displayName"
-        ]
-      },
-      "UpdateLoanerVehicleDto": {
-        "type": "object",
-        "properties": {
-          "displayName": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "AVAILABLE",
-              "ON_LOAN",
-              "MAINTENANCE",
-              "RETIRED",
-              "PREPARATION"
-            ]
-          },
-          "dailyRateCents": {
-            "type": "number",
-            "nullable": true,
-            "maximum": 100000
-          },
-          "insuranceNote": {
-            "type": "string",
-            "nullable": true
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "prepareAfterReturn": {
-            "type": "boolean",
-            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
-          }
-        }
-      },
       "LoanerBookingCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -62697,6 +62745,92 @@
           "updatedAt"
         ]
       },
+      "LoanerLastReturnResponseDto": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "booking"
+        ]
+      },
+      "CreateLoanerVehicleDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000
+          },
+          "insuranceNote": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "vehicleId",
+          "displayName"
+        ]
+      },
+      "UpdateLoanerVehicleDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "ON_LOAN",
+              "MAINTENANCE",
+              "RETIRED",
+              "PREPARATION"
+            ]
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 100000
+          },
+          "insuranceNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "prepareAfterReturn": {
+            "type": "boolean",
+            "description": "After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE."
+          }
+        }
+      },
       "LoanerBookingListResponseDto": {
         "type": "object",
         "properties": {
@@ -62928,6 +63062,10 @@
             "type": "number",
             "maximum": 9999999
           },
+          "confirmOdometerJump": {
+            "type": "boolean",
+            "description": "Confirms an unusually long distance for the duration of the loan."
+          },
           "fuelIn": {
             "type": "number",
             "minimum": 0,
@@ -62959,6 +63097,44 @@
         "required": [
           "odometerIn",
           "fuelIn"
+        ]
+      },
+      "CorrectLoanerReturnDto": {
+        "type": "object",
+        "properties": {
+          "newDamages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDamageInputDto"
+            }
+          },
+          "odometerIn": {
+            "type": "number",
+            "maximum": 9999999
+          },
+          "fuelIn": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "damageNotesIn": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Omit to keep the text, send an empty string to clear it."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the return is corrected."
+          },
+          "confirmOdometerJump": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "odometerIn",
+          "fuelIn",
+          "reason"
         ]
       },
       "LoanerDriverRecordDto": {
@@ -73028,6 +73204,56 @@
           "CORRECTION"
         ]
       },
+      "AttendanceChangeKind": {
+        "type": "string",
+        "enum": [
+          "CHANGED",
+          "CANCELLED",
+          "ADDED"
+        ]
+      },
+      "AttendanceChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceChangeKind"
+              }
+            ]
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the person who made the change; null if unknown"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "previousType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ]
+      },
       "AttendanceEventResponseDto": {
         "type": "object",
         "properties": {
@@ -73084,6 +73310,16 @@
           },
           "needsReview": {
             "type": "boolean"
+          },
+          "change": {
+            "nullable": true,
+            "description": "Who changed, cancelled or added this punch (AUT-3008); set by the list and clock reads",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceChangeResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -73178,6 +73414,13 @@
           "leaveBlocksClockIn": {
             "type": "boolean",
             "description": "Booked vacation blocks clocking in right now (ATTENDANCE_ON_LEAVE_DAY, AUT-2685)"
+          },
+          "ownChanges": {
+            "description": "Own punches changed, cancelled or added by someone in the last 31 days (AUT-3008); only set by the own clock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEventResponseDto"
+            }
           }
         },
         "required": [
@@ -73247,6 +73490,43 @@
           "event"
         ]
       },
+      "AttendanceShiftSliceDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Clock-in, or the start of the day for a shift over midnight"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Clock-out, or the end of the day for a shift over midnight; null while running or never closed"
+          },
+          "workMinutes": {
+            "type": "number"
+          },
+          "pauseMinutes": {
+            "type": "number"
+          },
+          "doctorMinutes": {
+            "type": "number"
+          },
+          "running": {
+            "type": "boolean",
+            "description": "The shift is still open (also before midnight)"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "workMinutes",
+          "pauseMinutes",
+          "doctorMinutes",
+          "running"
+        ]
+      },
       "AttendanceDayTotalsDto": {
         "type": "object",
         "properties": {
@@ -73258,6 +73538,12 @@
             "type": "string",
             "format": "date",
             "example": "2026-12-08"
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceShiftSliceDto"
+            }
           },
           "workMinutes": {
             "type": "number",
@@ -73277,12 +73563,13 @@
           },
           "incomplete": {
             "type": "boolean",
-            "description": "Past day whose last interval is never closed (a shift over midnight closed later is complete)"
+            "description": "Past day whose last interval is never closed and not running any more (a shift closed later is complete)"
           }
         },
         "required": [
           "employeeId",
           "day",
+          "shifts",
           "workMinutes",
           "pauseMinutes",
           "doctorMinutes",
@@ -86895,6 +87182,11 @@
             "type": "string",
             "nullable": true
           },
+          "errorType": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why a request failed (error type such as CLIENT_UNKNOWN), never a provider code or message."
+          },
           "integrityAlert": {
             "type": "boolean",
             "description": "An integrity alert is open on this request."
@@ -86909,6 +87201,7 @@
           "sentAt",
           "signedAt",
           "cancelReason",
+          "errorType",
           "integrityAlert"
         ]
       },
