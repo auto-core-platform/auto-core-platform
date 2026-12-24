@@ -163,6 +163,14 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   damageNotesIn?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked.',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
+
+  @ApiPropertyOptional({
     enum: LOANER_RETURN_COST_BEARERS,
     description: 'Who bears the loaner cost (default CUSTOMER).',
   })
@@ -247,6 +255,11 @@ export class LoanerReturnCostPreviewDto {
 
   @ApiProperty({ type: String, nullable: true })
   workshopOrderId!: string | null;
+
+  @ApiProperty({
+    description: 'Customer of the loan; only their orders can be linked.',
+  })
+  customerId!: string;
 
   @ApiProperty()
   orderInvoiced!: boolean;

@@ -15,7 +15,7 @@ const order = (id: string, reference: string) => ({ category: 'OPEN_WORKSHOP_ORD
 const OPEN_ITEMS = [
   { category: 'OPEN_INVOICE', id: 'inv-1', reference: 'RE-2026-0001', amount: '15759.36', currency: 'EUR' },
   order('wo-1', 'WO-2026-0062'),
-  order('wo-2', 'WO-2026-0071'),
+  { ...order('wo-2', 'WO-2026-0071'), credited: true },
   {
     category: 'STORED_TYRE_SET',
     id: 'set-1',
@@ -23,6 +23,14 @@ const OPEN_ITEMS = [
     amount: null,
     currency: null,
     tyreSet: { id: 'set-1', number: 'TS-000001', href: '/workshop/tyre-storage/set-1', siteId: 'site-1', siteName: 'Site 1' },
+  },
+  {
+    category: 'OPEN_LOANER_FEE',
+    id: 'loan-1',
+    reference: 'W-LEIH1',
+    amount: null,
+    currency: null,
+    loanerFee: { id: 'loan-1', number: 'W-LEIH1', href: '/workshop/loaner-vehicles', siteId: 'site-1', siteName: 'Site 1' },
   },
 ]
 

@@ -18,16 +18,18 @@ import { currentSnapshotWhere } from '../legacy-document/legacy-open-item-search
 import {
   assertNoLoanerOut,
   findLoanersOut,
+  findOpenLoanerFees,
 } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import {
   hasUnbilledLine,
   UNBILLED_LINE_SELECT,
 } from '../workshop/workshop-billed-lines.js';
+import { BILLING_INVOICE_STATUS } from '../workshop/workshop-billed-line.guard.js';
 import { billedInvoiceSelect } from '../workshop/workshop-order-rebilling.helpers.js';
 import {
   findStoredTyreSets,
   storedTyreSetsException,
-  type StoredTyreSetRef,
+  type ErasureBlockerPage,
 } from './customer-erasure-tyre-sets.js';
 
 export const CUSTOMER_ERASURE_BLOCKED_CODE = 'CUSTOMER_ERASURE_BLOCKED';
@@ -40,7 +42,8 @@ export type ErasureBlockerCategory =
   | 'OPEN_SALES_ORDER'
   | 'OPEN_WARRANTY_CLAIM'
   | 'STORED_TYRE_SET'
-  | 'LOANER_OUT';
+  | 'LOANER_OUT'
+  | 'OPEN_LOANER_FEE';
 
 export interface ErasureBlockerItem {
   category: ErasureBlockerCategory;
@@ -50,8 +53,12 @@ export interface ErasureBlockerItem {
   currency: string | null;
   /** Set on an item from the previous system: only its import or closing clears it. */
   legacy?: true;
+  /** Set on completed work whose invoices are all credited in full: it is billed again or its prices go to 0. */
+  credited?: true;
   /** Only for `STORED_TYRE_SET`: where the set is, so the user can open it. */
-  tyreSet?: StoredTyreSetRef;
+  tyreSet?: ErasureBlockerPage;
+  /** Only for `OPEN_LOANER_FEE`: the page that invoices or waives the cost. */
+  loanerFee?: ErasureBlockerPage;
 }
 
 export interface ErasureBlockerSummary {
@@ -212,6 +219,19 @@ async function checkVehicleDepositBlockers(
   }));
 }
 
+/** Every issued invoice of the completed order is credited in full, so nothing of it counts as billed. */
+function isFullyCredited(order: {
+  status: WorkshopOrderStatus;
+  invoices: { status: InvoiceStatus; fully_credited_at: Date | null }[];
+}): boolean {
+  if (order.status !== WorkshopOrderStatus.COMPLETED) return false;
+  const notBilling: InvoiceStatus[] = BILLING_INVOICE_STATUS.notIn;
+  const issued = order.invoices.filter(
+    ({ status }) => !notBilling.includes(status),
+  );
+  return issued.length > 0 && issued.every((inv) => inv.fully_credited_at);
+}
+
 async function checkWorkshopOrderBlockers(
   client: ErasureBlockerPrismaClient,
   tenantId: string,
@@ -288,8 +308,34 @@ async function checkWorkshopOrderBlockers(
     reference: order.order_number,
     amount: null,
     currency: null,
+    ...(isFullyCredited(order) && { credited: true }),
   }));
 }
+
+/** Sales orders that are still open, or completed but never invoiced. */
+const openSalesOrderWhere = (
+  tenantId: string,
+  customerId: string,
+): Prisma.SalesOrderWhereInput => ({
+  tenant_id: tenantId,
+  customer_id: customerId,
+  OR: [
+    {
+      status: {
+        in: [
+          SalesOrderStatus.DRAFT,
+          SalesOrderStatus.CONFIRMED,
+          SalesOrderStatus.IN_PROGRESS,
+        ],
+      },
+    },
+    {
+      status: SalesOrderStatus.COMPLETED,
+      invoice: null,
+      total_amount: { gt: new Prisma.Decimal(0) },
+    },
+  ],
+});
 
 async function checkSalesOrderBlockers(
   client: ErasureBlockerPrismaClient,
@@ -297,27 +343,7 @@ async function checkSalesOrderBlockers(
   customerId: string,
 ): Promise<ErasureBlockerItem[]> {
   const orders = await client.salesOrder.findMany({
-    where: {
-      tenant_id: tenantId,
-      customer_id: customerId,
-      OR: [
-        {
-          status: {
-            in: [
-              SalesOrderStatus.DRAFT,
-              SalesOrderStatus.CONFIRMED,
-              SalesOrderStatus.IN_PROGRESS,
-            ],
-          },
-        },
-        // Completed but never invoiced.
-        {
-          status: SalesOrderStatus.COMPLETED,
-          invoice: null,
-          total_amount: { gt: new Prisma.Decimal(0) },
-        },
-      ],
-    },
+    where: openSalesOrderWhere(tenantId, customerId),
     select: {
       id: true,
       order_number: true,
@@ -422,6 +448,28 @@ async function checkLoanerOutBlockers(
   }));
 }
 
+async function checkOpenLoanerFeeBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  const fees = await findOpenLoanerFees(
+    client,
+    tenantId,
+    customerId,
+    openSalesOrderWhere(tenantId, customerId),
+  );
+  // Like a draft invoice it has no receivable amount yet; warranty or goodwill may bear it.
+  return fees.map((loanerFee) => ({
+    category: 'OPEN_LOANER_FEE',
+    id: loanerFee.id,
+    reference: loanerFee.number,
+    amount: null,
+    currency: null,
+    loanerFee,
+  }));
+}
+
 /**
  * Shared GDPR erasure blocker registry (AUT-2819), with the stored tyre sets (AUT-4169) and loaners out (AUT-3987).
  * Everything that refuses an erasure for good belongs here, so the status and the refusal name the same items.
@@ -436,6 +484,7 @@ export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkWarrantyClaimBlockers,
   checkStoredTyreSetBlockers,
   checkLoanerOutBlockers,
+  checkOpenLoanerFeeBlockers,
 ];
 
 export async function collectCustomerErasureBlockers(
@@ -514,7 +563,7 @@ export async function assertNoCustomerErasureBlockers(
   throw new ConflictException({
     code: CUSTOMER_ERASURE_BLOCKED_CODE,
     message:
-      'Customer cannot be erased while receivables, credits, orders, warranty claims, stored tyre sets or loaners are open.',
+      'Customer cannot be erased while receivables, credits, orders, warranty claims, stored tyre sets, loaners or loaner costs are open.',
     count: summary.totalCount,
     totalAmount: summary.totalAmount,
     totalCredit: summary.totalCredit,

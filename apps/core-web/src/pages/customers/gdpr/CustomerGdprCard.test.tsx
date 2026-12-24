@@ -228,6 +228,27 @@ describe('CustomerGdprCard', () => {
     expect(summary.textContent!.includes('Altbestand abschließen')).toBe(shown)
   })
 
+  it('links an open loaner cost to the loaner page (AUT-3985)', async () => {
+    const loanerFee = { id: 'l1', number: 'W-LEIH1', href: '/workshop/loaner-vehicles', siteId: 'main', siteName: 'Zentrale' }
+    mockApi([erasureStatus([{ category: 'OPEN_LOANER_FEE', id: 'l1', reference: 'W-LEIH1', amount: null, currency: null, loanerFee }])])
+    renderCard()
+    openDialog()
+    const summary = await screen.findByTestId('gdpr-erasure-blocked-summary')
+    expect(summary.textContent).toContain('Leihkosten noch zu verrechnen')
+    expect(screen.getByRole('link', { name: 'W-LEIH1' }).getAttribute('href')).toBe('/workshop/loaner-vehicles')
+  })
+
+  it.each([
+    ['a fully credited order', true, true],
+    ['an order in work', undefined, false],
+  ])('says how to clear only credited work: %s', async (_name, credited, shown) => {
+    mockApi([erasureStatus([{ ...ORDER, credited }])])
+    renderCard()
+    openDialog()
+    const summary = await screen.findByTestId('gdpr-erasure-blocked-summary')
+    expect(summary.textContent!.includes('Preis auf 0 setzen')).toBe(shown)
+  })
+
   it('names the site of a set elsewhere and switches to it before opening the set', async () => {
     mockApi([
       erasureStatus([

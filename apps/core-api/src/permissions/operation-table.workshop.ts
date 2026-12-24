@@ -693,6 +693,20 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'LoanerFeesController.list': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerFeesController.createInvoice': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerFeesController.waive': op('sales.order.invoice', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'LoanerDriverRecordsController.list': op(
     'loaner.driver_record.read',
     ADMINS,

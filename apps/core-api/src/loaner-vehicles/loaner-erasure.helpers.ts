@@ -4,6 +4,7 @@ import {
   CUSTOMER_ERASE_LOANER_OUT,
   CUSTOMER_ERASE_OPEN_RESERVATIONS,
 } from './loaner.constants.js';
+import { buildOpenLoanerFeeWhere } from './loaner-fee.helpers.js';
 import { formatLoanerPeriodBound } from './loaner.errors.js';
 import {
   LOANER_RETENTION_SELECT,
@@ -65,7 +66,7 @@ function findOpenBookings(
 
 type OpenBooking = Awaited<ReturnType<typeof findOpenBookings>>[number];
 
-const bookingLabel = (b: OpenBooking) =>
+const bookingLabel = (b: Pick<OpenBooking, 'loaner_vehicle'>) =>
   b.loaner_vehicle.vehicle.plate ?? b.loaner_vehicle.display_name;
 
 /** Loaners the customer still has; they always refuse the erasure (AUT-3987). */
@@ -78,6 +79,53 @@ export async function findLoanersOut(
   return bookings
     .filter((b) => b.status === LoanerBookingStatus.HANDED_OVER)
     .map((b) => ({ id: b.id, label: bookingLabel(b) }));
+}
+
+/**
+ * Returned loans whose cost is still "Noch zu verrechnen" (AUT-3985), at every site of the tenant. `countedOrder`
+ * names the sales orders that block on their own: a cost on one of them is not listed a second time.
+ */
+export async function findOpenLoanerFees(
+  client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+  tenantId: string,
+  customerId: string,
+  countedOrder: Prisma.SalesOrderWhereInput,
+) {
+  // site-scope-exempt: erasure blockers are tenant-wide (AUT-2819)
+  const bookings = await client.loanerBooking.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      AND: [
+        buildOpenLoanerFeeWhere(tenantId, null),
+        {
+          OR: [
+            { fee_sales_order_id: null },
+            { fee_sales_order: { isNot: countedOrder } },
+          ],
+        },
+      ],
+    },
+    select: {
+      id: true,
+      loaner_vehicle: {
+        select: {
+          display_name: true,
+          site_id: true,
+          site: { select: { name: true } },
+          vehicle: { select: { plate: true } },
+        },
+      },
+    },
+    orderBy: { returned_at: 'asc' },
+  });
+  return bookings.map((booking) => ({
+    id: booking.id,
+    number: bookingLabel(booking),
+    href: '/workshop/loaner-vehicles',
+    siteId: booking.loaner_vehicle.site_id,
+    siteName: booking.loaner_vehicle.site.name,
+  }));
 }
 
 /** Refuses while a loaner is out; open reservations do not refuse here, they need a confirmation. */
@@ -187,7 +235,12 @@ async function clearClosedLoanTexts(
   };
   await tx.loanerBooking.updateMany({
     where: closed,
-    data: { notes: null, damage_notes_out: null, damage_notes_in: null },
+    data: {
+      notes: null,
+      damage_notes_out: null,
+      damage_notes_in: null,
+      fee_waived_reason: null,
+    },
   });
   await tx.loanerVehicleDamage.updateMany({
     where: { tenant_id: tenantId, booking: closed },

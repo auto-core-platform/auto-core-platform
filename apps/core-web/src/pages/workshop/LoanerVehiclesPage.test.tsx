@@ -1206,12 +1206,12 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByRole('button', { name: 'Rückgabe speichern' })).toBeDisabled()
   })
 
-  it('WHEN no order is linked THEN the dialog says the cost is not booked', () => {
+  it('WHEN no order is linked THEN the dialog says where the cost goes', () => {
     vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
       data: { ...returnCostPreview, workshopOrderId: null },
     } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
     openReturnDialog()
-    expect(screen.getByText('Kein Auftrag verknüpft: Kosten werden nicht gebucht.')).toBeInTheDocument()
+    expect(screen.getByText('Kein Auftrag: Betrag kommt auf „Noch zu verrechnen“.')).toBeInTheDocument()
   })
 
   it('WHEN a vehicle is selected THEN the daily rate is visible and can be saved', async () => {

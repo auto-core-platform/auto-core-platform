@@ -662,6 +662,7 @@
     "disabledReplyReason": "Mark the reply to the customer as done first",
     "replyFirstHint": "Reply to the customer first: scheduling the erasure gives you the text.",
     "legacyHint": "Legacy items: import a new snapshot or close the stock under “Legacy open items”.",
+    "creditedHint": "Fully credited order: bill it again. If nothing will be billed, remove the lines in the order or set their price to 0.",
     "states": {
       "eligible": "Erasure eligible",
       "blocked": "Blocked",
@@ -678,7 +679,8 @@
       "OPEN_SALES_ORDER": "Open sales order",
       "OPEN_WARRANTY_CLAIM": "Open warranty claim",
       "STORED_TYRE_SET": "Tyre set in storage",
-      "LOANER_OUT": "Loaner with the customer"
+      "LOANER_OUT": "Loaner with the customer",
+      "OPEN_LOANER_FEE": "Loaner cost still to be billed"
     }
   },
   "advertisingBlock": {

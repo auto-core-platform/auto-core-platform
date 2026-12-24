@@ -22,7 +22,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { getCustomerDisplayName, type CustomerDetailResponse } from '../customer-detail-model'
 import { ErasureRequestForm } from './ErasureRequestForm'
 import { ErasureStatusSections } from './ErasureStatusSections'
-import { StoredTyreSetLinks } from './StoredTyreSetLinks'
+import { BlockerPageLinks } from './BlockerPageLinks'
 import { useCustomerEraseForm } from './use-customer-erase-form'
 
 const REASON_ID = 'customer-erase-reason'
@@ -139,7 +139,7 @@ function EraseForm({ customer, status, onRequest, onClose }: EraseFormProps) {
     >
       {blockedKey || erased ? null : <EraseConfirmation form={form} name={name} />}
       {form.error ? <p role='alert' className='text-sm text-destructive'>{form.error}</p> : null}
-      {tyreSets.length > 0 ? <StoredTyreSetLinks sets={tyreSets} /> : null}
+      {tyreSets.length > 0 ? <BlockerPageLinks pages={tyreSets} /> : null}
       <EraseFormFooter status={status} reason={reason} pending={form.pending} onRequest={onRequest} />
     </form>
   )

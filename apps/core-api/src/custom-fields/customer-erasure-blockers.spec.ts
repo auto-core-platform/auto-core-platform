@@ -1,4 +1,5 @@
 import { InvoiceStatus, PaymentStatus, Prisma } from '@prisma/client';
+import { buildOpenLoanerFeeWhere } from '../loaner-vehicles/loaner-fee.helpers.js';
 import {
   assertNoCustomerErasureBlockers,
   collectCustomerErasureBlockers,
@@ -16,6 +17,7 @@ function createMockClient(
     warrantyClaims: unknown[];
     tyreSets: unknown[];
     loanerBookings: unknown[];
+    openLoanerFees: unknown[];
     splitInvoicing: boolean;
   }> = {},
 ): ErasureBlockerPrismaClient {
@@ -45,7 +47,13 @@ function createMockClient(
       findMany: jest.fn().mockResolvedValue(overrides.tyreSets ?? []),
     },
     loanerBooking: {
-      findMany: jest.fn().mockResolvedValue(overrides.loanerBookings ?? []),
+      // Only the query for open costs carries an AND.
+      findMany: jest.fn(({ where }: { where: { AND?: unknown } }) =>
+        Promise.resolve(
+          (where.AND ? overrides.openLoanerFees : overrides.loanerBookings) ??
+            [],
+        ),
+      ),
     },
     financeSettings: {
       findFirst: jest.fn().mockResolvedValue({
@@ -520,6 +528,38 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     },
   );
 
+  it.each([
+    ['only credited invoices', [issued(['a'], credited)], true],
+    [
+      'a credited and a counting invoice',
+      [issued(['a'], credited), issued(['b'], { billing_round: 1 })],
+      undefined,
+    ],
+    ['no issued invoice', [issued(['a'], { status: 'DRAFT' })], undefined],
+  ])('marks completed work as credited: %s', async (_name, invoices, flag) => {
+    const summary = await collectCustomerErasureBlockers(
+      createMockClient({
+        workshopOrders: [
+          {
+            id: 'wo-done',
+            order_number: 'WO-2026-0100',
+            status: 'COMPLETED',
+            billing_round: 1,
+            invoices,
+            tasks: [
+              { cost_bearer: 'CUSTOMER', line_items: [line('a'), line('c')] },
+            ],
+          },
+        ],
+      }),
+      tenantId,
+      customerId,
+    );
+
+    expect(summary.items).toHaveLength(1);
+    expect(summary.items[0].credited).toBe(flag);
+  });
+
   it('blocks on completed work that no invoice covers yet', async () => {
     const client = createMockClient();
 
@@ -608,6 +648,87 @@ describe('erasure blockers with stored tyre sets and loaners (AUT-2819, AUT-4169
     await expect(refusal(createMockClient(rows))).rejects.toMatchObject({
       response,
     });
+  });
+
+  it('lists the open cost of a returned loaner with its page, without an amount (AUT-3985)', async () => {
+    const client = createMockClient({
+      openLoanerFees: [
+        {
+          id: 'loan-fee',
+          loaner_vehicle: {
+            display_name: 'Pool Octavia',
+            site_id: 'site-2',
+            site: { name: 'Filiale' },
+            vehicle: { plate: null },
+          },
+        },
+      ],
+    });
+
+    const summary = await collectCustomerErasureBlockers(
+      client,
+      'tenant-1',
+      'cust-1',
+    );
+
+    expect(summary.totalAmount).toBe('0.00');
+    expect(summary.items).toEqual([
+      {
+        category: 'OPEN_LOANER_FEE',
+        id: 'loan-fee',
+        reference: 'Pool Octavia',
+        amount: null,
+        currency: null,
+        loanerFee: {
+          id: 'loan-fee',
+          number: 'Pool Octavia',
+          href: '/workshop/loaner-vehicles',
+          siteId: 'site-2',
+          siteName: 'Filiale',
+        },
+      },
+    ]);
+    await expect(refusal(client)).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_ERASURE_BLOCKED', count: 1 },
+    });
+  });
+
+  it("asks main's rule for every site and leaves out a cost whose sales order already blocks", async () => {
+    const client = createMockClient();
+
+    await refusal(client);
+
+    const where = jest
+      .mocked(client.loanerBooking.findMany)
+      .mock.calls.map(([args]) => args?.where)
+      .find((candidate) => candidate?.AND);
+    const salesWhere = jest.mocked(client.salesOrder.findMany).mock.calls[0][0]
+      ?.where;
+    expect(where).toEqual({
+      tenant_id: 'tenant-1',
+      customer_id: 'cust-1',
+      AND: [
+        buildOpenLoanerFeeWhere('tenant-1', null),
+        {
+          OR: [
+            { fee_sales_order_id: null },
+            { fee_sales_order: { isNot: salesWhere } },
+          ],
+        },
+      ],
+    });
+    // Billed and waived costs are no blocker; no site narrows the rule.
+    expect(buildOpenLoanerFeeWhere('tenant-1', null)).toMatchObject({
+      status: 'RETURNED',
+      fee_waived_at: null,
+    });
+    expect(buildOpenLoanerFeeWhere('tenant-1', null)).not.toHaveProperty(
+      'loaner_vehicle',
+    );
+    expect(buildOpenLoanerFeeWhere('tenant-1', 'site-1')).toHaveProperty(
+      'loaner_vehicle',
+      { site_id: 'site-1' },
+    );
   });
 
   it('does not refuse for a mere reservation, which only needs a confirmation', async () => {

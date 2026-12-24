@@ -662,6 +662,7 @@
     "disabledReplyReason": "Zuerst die Antwort an den Kunden als beantwortet markieren",
     "replyFirstHint": "Zuerst dem Kunden antworten: den Text erhalten Sie nach dem Vormerken.",
     "legacyHint": "Altposten: neuen Stand importieren oder unter „Offene Posten Vorsystem“ den Altbestand abschließen.",
+    "creditedHint": "Voll gutgeschriebener Auftrag: neu verrechnen. Wird nichts mehr verrechnet, im Auftrag Positionen entfernen oder Preis auf 0 setzen.",
     "states": {
       "eligible": "Löschung möglich",
       "blocked": "Gesperrt",
@@ -678,7 +679,8 @@
       "OPEN_SALES_ORDER": "Offener Verkaufsauftrag",
       "OPEN_WARRANTY_CLAIM": "Offener Gewährleistungsfall",
       "STORED_TYRE_SET": "Reifensatz im Lager",
-      "LOANER_OUT": "Ersatzwagen beim Kunden"
+      "LOANER_OUT": "Ersatzwagen beim Kunden",
+      "OPEN_LOANER_FEE": "Leihkosten noch zu verrechnen"
     }
   },
   "advertisingBlock": {

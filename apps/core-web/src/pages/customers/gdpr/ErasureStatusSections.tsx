@@ -15,7 +15,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
-import { StoredTyreSetLinks } from './StoredTyreSetLinks'
+import { BlockerPageLinks, type BlockerPage } from './BlockerPageLinks'
 
 const STATE_BADGES = {
   ERASED: ['erasure.states.erased', 'secondary'],
@@ -61,11 +61,33 @@ function blockerTotals(t: TFunction<'customers'>, items: CustomerErasureBlockerI
   ].filter(Boolean).join(', ')
 }
 
-/** Everything that blocks the erasure in one list: open items, orders, stored tyre sets and loaners out. */
+function LinkedBlockers({ category, pages }: { category: 'STORED_TYRE_SET' | 'OPEN_LOANER_FEE'; pages: BlockerPage[] }) {
+  const { t } = useTranslation('customers')
+  if (pages.length === 0) return null
+  return (
+    <div>
+      <p className='font-medium'>{t(`erasure.categories.${category}`)}</p>
+      <BlockerPageLinks pages={pages} />
+    </div>
+  )
+}
+
+/** How to clear an item that has no obvious way out. */
+function BlockerHints({ items }: { items: CustomerErasureBlockerItem[] }) {
+  const { t } = useTranslation('customers')
+  const hints = [
+    ...(items.some((item) => item.legacy) ? [t('erasure.legacyHint')] : []),
+    ...(items.some((item) => item.credited) ? [t('erasure.creditedHint')] : []),
+  ]
+  return hints.map((hint) => <p key={hint} className='text-xs text-muted-foreground'>{hint}</p>)
+}
+
+/** Everything that blocks the erasure in one list: open items, orders, stored tyre sets, loaners out and their open costs. */
 function BlockedSummary({ blockers }: { blockers: CustomerErasureStatus['blockers'] }) {
   const { t } = useTranslation('customers')
   const tyreSets = blockers.items.flatMap((item) => item.tyreSet ?? [])
-  const others = blockers.items.filter((item) => !item.tyreSet)
+  const loanerFees = blockers.items.flatMap((item) => item.loanerFee ?? [])
+  const others = blockers.items.filter((item) => !item.tyreSet && !item.loanerFee)
   const totals = blockerTotals(t, others)
   return (
     <div className='space-y-2' data-testid='gdpr-erasure-blocked-summary'>
@@ -89,14 +111,10 @@ function BlockedSummary({ blockers }: { blockers: CustomerErasureStatus['blocker
             ))}
           </ul>
         ) : null}
-        {tyreSets.length > 0 ? (
-          <div>
-            <p className='font-medium'>{t('erasure.categories.STORED_TYRE_SET')}</p>
-            <StoredTyreSetLinks sets={tyreSets} />
-          </div>
-        ) : null}
+        <LinkedBlockers category='STORED_TYRE_SET' pages={tyreSets} />
+        <LinkedBlockers category='OPEN_LOANER_FEE' pages={loanerFees} />
       </div>
-      {others.some((item) => item.legacy) ? <p className='text-xs text-muted-foreground'>{t('erasure.legacyHint')}</p> : null}
+      <BlockerHints items={others} />
     </div>
   )
 }

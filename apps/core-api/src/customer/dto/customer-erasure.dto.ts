@@ -4,7 +4,7 @@ import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import type { ErasureBlockerCategory } from '../../custom-fields/customer-erasure-blockers.js';
 import type { CustomerErasureWorkflowState } from '../../custom-fields/custom-fields-gdpr.service.js';
 
-export class ErasureStoredTyreSetDto {
+export class ErasureBlockerPageDto {
   @ApiProperty()
   id!: string;
 
@@ -32,6 +32,7 @@ export class ErasureBlockerItemDto {
       'OPEN_WARRANTY_CLAIM',
       'STORED_TYRE_SET',
       'LOANER_OUT',
+      'OPEN_LOANER_FEE',
     ],
   })
   category!: ErasureBlockerCategory;
@@ -52,9 +53,17 @@ export class ErasureBlockerItemDto {
   @ApiPropertyOptional({ type: Boolean })
   legacy?: boolean;
 
+  /** Set on completed work whose invoices are all credited in full. */
+  @ApiPropertyOptional({ type: Boolean })
+  credited?: boolean;
+
   /** Only for `STORED_TYRE_SET`. */
-  @ApiPropertyOptional({ type: ErasureStoredTyreSetDto })
-  tyreSet?: ErasureStoredTyreSetDto;
+  @ApiPropertyOptional({ type: ErasureBlockerPageDto })
+  tyreSet?: ErasureBlockerPageDto;
+
+  /** Only for `OPEN_LOANER_FEE`. */
+  @ApiPropertyOptional({ type: ErasureBlockerPageDto })
+  loanerFee?: ErasureBlockerPageDto;
 }
 
 export class ErasureBlockerSummaryDto {

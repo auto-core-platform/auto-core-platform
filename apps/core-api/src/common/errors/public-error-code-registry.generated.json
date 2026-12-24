@@ -3327,6 +3327,14 @@
         "plannedFrom"
       ]
     },
+    "LOANER_FEE_NOT_CUSTOMER_BORNE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FEE_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
     "LOANER_FEE_REASON_REQUIRED": {
       "public": true,
       "params": []
