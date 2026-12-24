@@ -67,6 +67,7 @@ async function mockOrder(page: Page, preview: () => Preview) {
   )
   await json(page, `/api/workshop/orders/${orderId}/estimates`, [])
   await json(page, `/api/workshop/orders/${orderId}/check-in`, null)
+  await json(page, `/api/workshop/orders/${orderId}/warranty-claims`, { data: [] })
   await json(page, `/api/vehicles/${order.vehicle.id}`, createMockVehicle())
   // Page routes win over the context default of AutoCorePage.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/billing-preview`), (route) => {
