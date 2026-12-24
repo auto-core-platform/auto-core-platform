@@ -59,7 +59,7 @@ describe('findStockAtSite', () => {
       site_id: 'site-vie',
       catalog_item_id: { in: ['item-1', 'item-2'] },
     });
-    expect(where.location.type.notIn).toEqual(['staging_tote', 'in_transit']);
+    expect(where.location.type.notIn).toEqual(['staging_tote', 'in_transit', 'blocked']);
   });
 
   it('rejects a site that is not an active site of the tenant', async () => {

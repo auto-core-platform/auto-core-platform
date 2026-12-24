@@ -20,6 +20,7 @@ import {
   loadLaborResolveContext,
   resolveLaborValues,
 } from './labor-resolve.helpers.js';
+import { withStandardHours } from './labor-time-hours.js';
 import {
   awToHours,
   loadTenantAwMinutes,
@@ -311,10 +312,7 @@ export class LaborService {
       vehicleId,
       await loadTenantAwMinutes(this.prisma, tenantId),
     );
-    return {
-      ...resolved,
-      standardHours: awToHours(resolved.standardAw, awMinutes).toNumber(),
-    };
+    return withStandardHours(resolved, awMinutes);
   }
 
   async create(dto: CreateLaborOperationDto) {

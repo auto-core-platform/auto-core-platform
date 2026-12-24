@@ -32,6 +32,7 @@ import {
   CancelWorkshopOrderDto,
   CancelWorkshopOrderPreviewResponseDto,
   CreateWorkshopOrderDto,
+  SupplementaryBillingResponseDto,
   FindAllWorkshopOrdersQueryDto,
   UpdateWorkshopOrderDto,
   UndoWorkshopOrderNotesDto,
@@ -119,8 +120,13 @@ export class WorkshopOrdersController {
       statuses: query.statuses,
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
+      workshopDay: query.workshopDay,
+      pickupFrom: query.pickupFrom,
+      pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
       waitingTasks: query.waitingTasks,
+      includeDue: query.includeDue,
+      readyForPickup: query.readyForPickup,
       matchExactNumber: query.matchExactNumber,
     });
   }
@@ -140,6 +146,7 @@ export class WorkshopOrdersController {
       sortField: query.sortField,
       sortDirection: query.sortDirection,
       pickState: query.pickState,
+      when: query.when,
     });
   }
 
@@ -229,5 +236,17 @@ export class WorkshopOrdersController {
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createInvoiceFromOrder(@Param('id') id: string) {
     return this.invoiceService.createInvoiceFromOrder(id);
+  }
+
+  @Post('orders/:id/supplementary-billing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_startSupplementaryBilling',
+    summary:
+      'Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)',
+  })
+  @ApiOkResponse({ type: SupplementaryBillingResponseDto })
+  startSupplementaryBilling(@Param('id') id: string) {
+    return this.invoiceService.startSupplementaryBilling(id);
   }
 }

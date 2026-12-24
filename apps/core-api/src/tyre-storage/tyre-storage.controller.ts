@@ -43,6 +43,7 @@ import {
   TyreBinOccupancyResponseDto,
 } from './dto/tyre-bin-occupancy.dto.js';
 import {
+  BillTyreStorageFeeDto,
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -73,6 +74,12 @@ import {
   TyreSetResolveQueryDto,
   TyreSetResolveResponseDto,
 } from './dto/tyre-set-resolve.dto.js';
+import {
+  TyreRackDto,
+  TyreSetSearchQueryDto,
+  TyreSetSearchResponseDto,
+} from './dto/tyre-set-mechanic.dto.js';
+import { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
@@ -84,6 +91,7 @@ export class TyreStorageController {
     private readonly tyrePrepareService: TyrePrepareService,
     private readonly tyreSwapReminder: TyreSwapReminderService,
     private readonly tyreSwapService: TyreSwapService,
+    private readonly tyreSetMechanic: TyreSetMechanicService,
   ) {}
 
   @Get('settings')
@@ -171,7 +179,27 @@ export class TyreStorageController {
     return this.tyreStorageService.findByVehicle(vehicleId);
   }
 
+  @Get('search')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Workshop-floor search by plate, rack or bin and TS number, without customer data',
+  })
+  @ApiOkResponse({ type: TyreSetSearchResponseDto })
+  search(@Query() query: TyreSetSearchQueryDto) {
+    return this.tyreSetMechanic.search(query.q);
+  }
+
+  @Get('racks')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Customer tyre racks of the active site' })
+  @ApiOkResponse({ type: TyreRackDto, isArray: true })
+  racks() {
+    return this.tyreSetMechanic.racks();
+  }
+
   @Get('bin-occupancy')
+  @MechanicAccessible()
   @ApiOperation({
     summary: 'Sets stored in a bin and the next free bin of the rack',
   })
@@ -291,13 +319,26 @@ export class TyreStorageController {
 
   @Post(':id/check-in')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   checkIn(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.checkIn(id, dto);
   }
 
+  @Post(':id/storage-fee')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Put the storage fee of the current season on an open work order (AUT-4159)',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  billStorageFee(@Param('id') id: string, @Body() dto: BillTyreStorageFeeDto) {
+    return this.tyreStorageService.billStorageFee(id, dto);
+  }
+
   @Post(':id/check-out')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   checkOut(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.checkOut(id, dto);
@@ -305,6 +346,7 @@ export class TyreStorageController {
 
   @Post(':id/move')
   @HttpCode(200)
+  @MechanicAccessible()
   @ApiOkResponse({ type: TyreSetResponseDto })
   move(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.move(id, dto);

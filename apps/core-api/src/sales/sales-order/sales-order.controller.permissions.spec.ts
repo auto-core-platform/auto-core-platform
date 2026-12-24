@@ -12,6 +12,7 @@ const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/sales-orders' },
   { handler: 'update', method: 'PATCH', path: '/api/sales-orders/o1' },
   { handler: 'remove', method: 'DELETE', path: '/api/sales-orders/o1' },
+  { handler: 'cancel', method: 'POST', path: '/api/sales-orders/o1/cancel' },
   {
     handler: 'createInvoice',
     method: 'POST',

@@ -10,7 +10,6 @@ type Props = {
   onAcknowledgedChange: (value: boolean) => void
   padRef: RefObject<CheckInSignaturePadHandle | null>
   signaturePreviewUrl?: string | null
-  onSignatureCanvasClear?: () => void
   onInkChange?: (hasInk: boolean) => void
   inkRef: RefObject<SignatureInk>
   inkBasis: string

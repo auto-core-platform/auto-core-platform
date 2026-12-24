@@ -62,6 +62,9 @@ See ADR-0003 for the full Lock Date Advancement Rules.
 ### Revenue Group Interception
 Because historical invoices rely on `revenue_group_name` snapshots (ADR-0004), altering a `RevenueGroup.name` in this module will *not* retroactively change old invoices. This is the intended behavior. The UI should politely warn the admin that renaming a Revenue Group only affects future reporting.
 
+### Revenue Account and Accounting Profile (AUT-3466)
+Invoices book the revenue account from the accounting profile mapping rule of each legal entity, not from `RevenueGroup.account_number`. Editing the account in the group dialog offers (preselected) to move the rule at the group's own tax rate to the new account; the group list shows a differing profile account per legal entity. Issued invoices keep their accounting snapshot.
+
 ---
 
 ## UX Compliance
@@ -129,3 +132,14 @@ Because historical invoices rely on `revenue_group_name` snapshots (ADR-0004), a
 | Project | None (Retroactive Documentation) |
 | Milestone | Existing Implementation |
 | Issues | Backfilled Spec |
+
+## Revenue page (AUT-4415)
+
+`/finance/revenue` ("Umsatz") shows net, VAT and gross of one site for a period (default: today at the
+site), split by workshop, car sales and counter or other sales and by revenue group, with the credit
+notes shown apart and the counted documents listed below. CSV export: one line per document.
+
+- API: `GET /api/finance/revenue-report?from&to&site_id`, permission `finance.revenue_report.read`
+  (Owner, Admin, Accounting). The site must be one of the user's sites.
+- The figures come from `FinanceService.getRevenueReport`, the same call as the weekly report, so
+  margin-scheme cars and trade-ins count as they do there (open question: AUT-3583).

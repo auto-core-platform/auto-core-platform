@@ -38,6 +38,7 @@ const LABOR_LINE = {
   description: 'Ölwechsel',
   quantity: new Prisma.Decimal('1'),
   unit_price: new Prisma.Decimal('100.00'),
+  tax_rate: null,
   part_execution_status: null,
 };
 
@@ -629,5 +630,28 @@ describe('evaluateOverrun against a baseline from before shop supplies (AUT-2528
     );
     expect(warning).toBeNull();
     expect(currentGross.toFixed(2)).toBe('10.00');
+  });
+});
+
+describe('evaluateOverrun with line rates (AUT-4368)', () => {
+  it.each([7, 0])('prices an unchanged %s %% line at its own rate', (rate) => {
+    const gross = (100 + rate).toFixed(2);
+    const line = { ...LABOR_LINE, tax_rate: new Prisma.Decimal(rate) };
+    const { warning, currentGross } = evaluateOverrun(
+      {
+        snapshot: {
+          totals: { total_gross: gross, document_amounts: true },
+          lines: [{ source_line_id: line.id, gross }],
+        },
+      },
+      {
+        tasks: [{ id: 'task-1', cost_bearer: null, line_items: [line] }],
+      } as never,
+      '0.00',
+      atEstimatePricing(null),
+    );
+
+    expect(currentGross.toFixed(2)).toBe(gross);
+    expect(warning).toBeNull();
   });
 });

@@ -348,19 +348,19 @@ describe('applyBillLineUpdates', () => {
     expect(hasOverDelivery([manualLine])).toBe(false)
   })
 
-  it('does not allow negative quantity, unit cost, or tax rate', () => {
+  it('keeps a negative quantity but no negative unit cost or tax rate (AUT-3263)', () => {
     const next = applyBillLineUpdates(manualLine, {
       quantity: -1,
       unitCost: -4,
       taxRate: -3,
     })
-    expect(next).toMatchObject({ quantity: 0, unitCost: 0, taxRate: 0 })
+    expect(next).toMatchObject({ quantity: -1, unitCost: 0, taxRate: 0 })
   })
 })
 
 describe('appendFreeTextLine', () => {
   it('adds a manual line without article ids (qty 1, default VAT)', () => {
-    const next = appendFreeTextLine([manualLine], '  Fracht ')
+    const next = appendFreeTextLine([manualLine], '  Fracht ', taxDefaultsForVendor(null))
     expect(next).toHaveLength(2)
     expect(next[1]).toMatchObject({
       source: 'manual',
@@ -376,7 +376,7 @@ describe('appendFreeTextLine', () => {
 
   it('ignores blank text', () => {
     const lines = [manualLine]
-    expect(appendFreeTextLine(lines, '   ')).toBe(lines)
+    expect(appendFreeTextLine(lines, '   ', taxDefaultsForVendor(null))).toBe(lines)
   })
 })
 

@@ -1,4 +1,5 @@
 import { useId, useMemo } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
@@ -95,6 +96,28 @@ export function VehicleSaleTitle({
   )
 }
 
+/** The one line under the disabled invoice button: the running loan, then the buyer block, then the missing purchase price. */
+function finalizeBlockReason(
+  t: TFunction<'vehicleStock'>,
+  {
+    isDraft,
+    vehicleOnLoan,
+    buyerBlocked,
+    purchasePriceMissing,
+  }: { isDraft: boolean; vehicleOnLoan: boolean; buyerBlocked: boolean; purchasePriceMissing?: boolean },
+) {
+  if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
+  if (buyerBlocked) return t('sale.buyerBlockedFinalize')
+  if (purchasePriceMissing) return t('sale.purchasePriceMissing')
+  return null
+}
+
+function SaveStatusLabel({ status }: { status: SaveStatus }) {
+  const { t } = useTranslation('vehicleStock')
+  if (status === 'idle') return null
+  return <span className={`text-sm ${SAVE_STATUS_CLASS[status]}`}>{t(`sale.saveStatus.${status}`)}</span>
+}
+
 /** Top-right actions: autosave status, Kaufvertrag PDF and invoicing. */
 export function VehicleSaleActions({
   saleId,
@@ -104,11 +127,15 @@ export function VehicleSaleActions({
   isFinalizing,
   isDownloading,
   confirmSummary,
+  purchasePriceMissing,
   buyerBlocked,
+  vehicleOnLoan,
   onDownload,
   onFinalize,
 }: {
+  purchasePriceMissing?: boolean
   buyerBlocked: boolean
+  vehicleOnLoan: boolean
   saleId: string
   saveStatus: SaveStatus
   isDraft: boolean
@@ -133,26 +160,21 @@ export function VehicleSaleActions({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
+      purchasePriceMissing,
       buyerBlocked,
+      vehicleOnLoan,
     }),
-    [buyerBlocked, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [buyerBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),
     [navigate, onDownload, onFinalize],
   )
-  const saveStatusLabel = {
-    saving: t('sale.saveStatus.saving'),
-    saved: t('sale.saveStatus.saved'),
-    error: t('sale.saveStatus.error'),
-  }
-  const blockedReasonId = useId()
-  const blockedReason = buyerBlocked ? t('sale.buyerBlockedFinalize') : null
+  const reasonId = useId()
+  const reason = finalizeBlockReason(t, { isDraft, vehicleOnLoan, buyerBlocked, purchasePriceMissing })
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {saveStatus === 'idle' ? null : (
-        <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
-      )}
+      <SaveStatusLabel status={saveStatus} />
       <CapabilityGate capability="kaufvertragAt">
         <RegistryActionButton
           action={saleActions.downloadKaufvertrag}
@@ -165,7 +187,7 @@ export function VehicleSaleActions({
         />
       </CapabilityGate>
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
-      <div className="flex flex-col items-start gap-1">
+      <div className="flex flex-col items-start gap-1 sm:items-end">
         <RegistryActionButton
           action={saleActions.finalize}
           record={record}
@@ -176,10 +198,10 @@ export function VehicleSaleActions({
           loading={isFinalizing}
           whenUnavailable="disable"
           aria-busy={isFinalizing}
-          aria-describedby={disabledReasonDescribedBy(blockedReasonId, blockedReason)}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
           className="max-sm:min-h-11"
         />
-        <DisabledReason id={blockedReasonId} reason={blockedReason} />
+        <DisabledReason id={reasonId} reason={reason} />
       </div>
     </div>
   )

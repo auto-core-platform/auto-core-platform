@@ -56,13 +56,16 @@ export class ScannerRequestResolver {
             integration_id: principal.integrationId,
             installation_id: input.installationId,
           },
-          select: { id: true },
+          select: { id: true, is_active: true },
         })
       : null;
     if (!installation) {
       throw refuse(principal, 'SCANNER_INSTALLATION_UNKNOWN');
     }
     principal.log.installationRowId = installation.id;
+    if (!installation.is_active) {
+      throw refuse(principal, 'SCANNER_INSTALLATION_BLOCKED');
+    }
 
     const user = await this.resolveUser(principal, input.userId);
     if (!user) {
@@ -89,7 +92,10 @@ export class ScannerRequestResolver {
     };
   }
 
-  /** The active link and the user's active tenant membership, or null when the user cannot act. */
+  /**
+   * The active link and the user's active tenant membership, or null when the user cannot act.
+   * A blocked link refuses outright, so it cannot fall back to an anonymous read.
+   */
   private async resolveUser(
     principal: ScannerPrincipal,
     scannerUserId?: string,
@@ -101,12 +107,15 @@ export class ScannerRequestResolver {
       where: {
         integration_id: principal.integrationId,
         scanner_user_id: scannerUserId,
-        is_active: true,
       },
-      select: { id: true, user_id: true },
+      select: { id: true, user_id: true, is_active: true },
     });
     if (!link) {
       return null;
+    }
+    if (!link.is_active) {
+      principal.log.userLinkId = link.id;
+      throw refuse(principal, 'SCANNER_USER_BLOCKED');
     }
     const member = await this.prisma.tenantMember.findFirst({
       where: { user_id: link.user_id, is_active: true },

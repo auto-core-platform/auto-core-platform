@@ -44,6 +44,7 @@ type DraftItemRow = {
   quantity: Prisma.Decimal | number | string;
   unit_price: Prisma.Decimal | number | string;
   tax_rate: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
   is_shop_supplies: boolean;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
@@ -71,12 +72,17 @@ function fingerprint(row: {
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
   tax_rate?: Prisma.Decimal | number | string;
+  tax_reason?: string | null;
 }): string {
   return [
     row.description,
     new Prisma.Decimal(row.quantity).toFixed(3),
     new Prisma.Decimal(row.unit_price ?? 0).toFixed(2),
     new Prisma.Decimal(row.tax_rate ?? 0).toFixed(2),
+    // Only a 0 % line carries its reason onto the invoice.
+    new Prisma.Decimal(row.tax_rate ?? 0).isZero()
+      ? (row.tax_reason ?? '')
+      : '',
   ].join('|');
 }
 
@@ -159,6 +165,7 @@ async function loadCurrentLines(
     tax,
     costBearer: invoice.cost_bearer,
     splitInvoicing,
+    draftId: invoice.id,
   });
 }
 

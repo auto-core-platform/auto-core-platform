@@ -86,9 +86,14 @@ export type BankPaymentHistoryItem = {
   currency: string
   bookingDate: string | null
   reference: string | null
+  /** Bank transaction of the payment and its current status, for the deep link (AUT-2931). */
+  bankTransactionId?: string | null
+  bankTransactionStatus?: string | null
   /** Transfer recorded by hand without a bank statement (AUT-2640). */
   manual?: boolean
   reversalReason?: string | null
+  /** Who reversed a cash or card payment (AUT-3319). */
+  reversedByName?: string | null
 }
 
 export type SettlementResponse = {
@@ -96,6 +101,8 @@ export type SettlementResponse = {
   invoiceStatus: string
   rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV'
   siteTimezone?: string
+  /** Why ACP's own register cannot take cash or card for this invoice (AUT-4344). GET only. */
+  fiscalisationBlocker?: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
   /** Customer credit of this invoice (AUT-2945); the cap for a payout or offset. GET only. */

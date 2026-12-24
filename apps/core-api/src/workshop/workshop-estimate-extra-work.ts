@@ -90,6 +90,9 @@ function declinedState(
   };
 }
 
+/** The one rate every line had when answers were first recorded, before lines got their own (AUT-4368). */
+const PRE_LINE_RATE = '20.00';
+
 function fingerprintOf(lines: WorkshopEstimateLine[]): string {
   return lines
     .map((line) =>
@@ -98,6 +101,8 @@ function fingerprintOf(lines: WorkshopEstimateLine[]): string {
         line.quantity,
         line.unit_price,
         line.gross_unit_price ?? '',
+        // Left out at the default rate, so answers recorded before line rates keep counting.
+        ...(line.tax_rate === PRE_LINE_RATE ? [] : [line.tax_rate]),
       ].join(':'),
     )
     .sort()

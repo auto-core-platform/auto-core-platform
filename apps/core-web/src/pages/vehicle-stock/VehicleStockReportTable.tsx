@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useDebouncedSearchDraft } from '@/hooks/useDebouncedSearchDraft'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
@@ -147,18 +148,10 @@ export function ReportTable({
   )
 }
 
-const SEARCH_DEBOUNCE_MS = 300
-
 /** Plate, VIN and make search; the term goes to the URL after a short pause so the report is not reloaded per keystroke. */
 export function ReportSearchField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const { t } = useTranslation('vehicleStock')
-  const [draft, setDraft] = useState(value)
-  useEffect(() => setDraft((current) => (current.trim() === value ? current : value)), [value])
-  useEffect(() => {
-    if (draft === value) return undefined
-    const timer = setTimeout(() => onChange(draft), SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [draft, value, onChange])
+  const [draft, setDraft] = useDebouncedSearchDraft(value, onChange)
   return (
     <div className="relative w-64 max-sm:w-full">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

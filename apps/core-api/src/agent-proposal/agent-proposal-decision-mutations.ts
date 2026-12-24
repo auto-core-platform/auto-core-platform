@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { AgentProposalStatus, type AgentProposal } from '@prisma/client';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -6,6 +6,10 @@ import type { PendingActionExecutorService } from '../pending-action-executor/pe
 import type { PendingActionExecutor } from '../pending-action-executor/pending-action-executor.types.js';
 import { deleteCommandReplays } from '../workshop-command/workshop-command-session-cleanup.js';
 import { proposalUserAuditBase } from './agent-proposal-decision-audit.js';
+import {
+  asNotExecutable,
+  proposalAlreadyDecided,
+} from './agent-proposal-decision-errors.js';
 import type { RejectAgentProposalDto } from './dto/agent-proposal.dto.js';
 
 export function assertRejectable(proposal: AgentProposal): void {
@@ -13,12 +17,12 @@ export function assertRejectable(proposal: AgentProposal): void {
     proposal.status === AgentProposalStatus.APPROVED ||
     proposal.status === AgentProposalStatus.EXECUTED
   ) {
-    throw new ConflictException(
+    throw proposalAlreadyDecided(
       `Proposal is already ${proposal.status.toLowerCase()}`,
     );
   }
   if (proposal.status === AgentProposalStatus.FAILED) {
-    throw new ConflictException('Proposal has failed and cannot be rejected');
+    throw proposalAlreadyDecided('Proposal has failed and cannot be rejected');
   }
 }
 
@@ -111,6 +115,8 @@ export async function resolveExecutorOrFail(
         data: {
           status: AgentProposalStatus.FAILED,
           reason: error instanceof Error ? error.message : 'Unsupported action',
+          decided_by: approverId,
+          decided_at: new Date(),
         },
       });
       if (failed.count === 0) return;
@@ -132,6 +138,6 @@ export async function resolveExecutorOrFail(
         tx,
       );
     });
-    throw error;
+    throw asNotExecutable(error);
   }
 }

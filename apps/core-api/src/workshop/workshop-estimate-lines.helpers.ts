@@ -49,6 +49,8 @@ export type EstimateSourceLine = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
+  /** AUT-4368: null = the standard rate. Required, so that a select without it fails the type check. */
+  tax_rate: Prisma.Decimal | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
@@ -126,6 +128,7 @@ function withEstimateShopSupplies(
           unit_price: toMoney(line.unit_price ?? 0),
           revenue_group_name:
             'revenue_group_name' in line ? line.revenue_group_name : null,
+          tax_rate: line.tax_rate == null ? null : toMoney(line.tax_rate),
           part_execution_status: null,
           package_version_id: null,
         },

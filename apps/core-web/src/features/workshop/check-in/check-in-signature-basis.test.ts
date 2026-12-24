@@ -17,7 +17,7 @@ const photo = (id: string, extra: Partial<WorkshopCheckInMedia> = {}): WorkshopC
 })
 
 const basis = (media: WorkshopCheckInMedia[], queued: string[] = []) =>
-  checkInSignatureBasis(draft, undefined, [media, undefined], queued.map((clientUploadId) => ({ clientUploadId })))
+  checkInSignatureBasis(draft, undefined, [media, undefined], queued.map((clientUploadId) => ({ clientUploadId, status: 'queued', nextRetryAt: null })))
 
 describe('check-in signature basis', () => {
   it('stays the same when a queued photo finishes uploading or gets a preview', () => {
@@ -29,6 +29,13 @@ describe('check-in signature basis', () => {
   it('changes with a new photo, but not with the uploaded signature', () => {
     expect(basis([photo('p1')])).not.toBe(basis([]))
     expect(basis([photo('s1', { purpose: 'CHECK_IN_SIGNATURE' })])).toBe(basis([]))
+  })
+
+  it('changes when an upload gives up, because the photo is then missing from the record', () => {
+    const queue = (status: 'uploading' | 'failed', nextRetryAt: number | null) =>
+      checkInSignatureBasis(draft, undefined, [], [{ clientUploadId: 'p1', status, nextRetryAt }])
+    expect(queue('failed', 5)).toBe(queue('uploading', null))
+    expect(queue('failed', null)).not.toBe(queue('uploading', null))
   })
 
   it('ignores the key order of entries returned by the server', () => {

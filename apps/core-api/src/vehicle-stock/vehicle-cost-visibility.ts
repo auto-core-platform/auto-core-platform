@@ -53,7 +53,10 @@ export class VehicleCostVisibility {
    * holds the permission. A purchase draft keeps its price for callers who record purchases.
    */
   async redact<T>(value: T): Promise<T> {
-    if (!hasKey(value, isRawCost(false)) || (await this.canRead())) {
+    const rawCost = isRawCost(false);
+    const holdsCost: KeyRule = (key, owner, ownerKey) =>
+      key === LABOR_SUMMARY_KEY || rawCost(key, owner, ownerKey);
+    if (!hasKey(value, holdsCost) || (await this.canRead())) {
       return value;
     }
     const recordsPurchases = await callerHoldsPermission(
@@ -61,7 +64,7 @@ export class VehicleCostVisibility {
       this.permissionResolver,
       'vehicle_purchase.create',
     );
-    return strip(value, isRawCost(recordsPurchases)) as T;
+    return strip(value, isRawCost(recordsPurchases), '', withoutLaborCost) as T;
   }
 }
 
@@ -70,7 +73,44 @@ const EINSTAND_KEYS: ReadonlySet<string> = new Set([
   'stock_cost_basis',
   'cost_basis_snapshot',
   'margin_vat_snapshot',
+  'purchase_price_snapshot',
 ]);
+
+/** AUT-4413: internal labor cost rates of categories, operations and order lines. */
+const LABOR_RATE_KEYS: ReadonlySet<string> = new Set([
+  'internalCost',
+  'internalCostRate',
+  'default_internal_cost_rate',
+  // Column names: some responses pass Prisma rows through (order and vehicle `line_items`).
+  'internal_cost_rate',
+  'internal_cost',
+]);
+
+const LABOR_SUMMARY_KEY = 'labor_summary';
+
+/**
+ * AUT-4413: labor cost and margin give the internal rate away (cost divided by hours), so the order's labor summary
+ * reads like one without any rate. Nulled, not removed: the MCP output schema requires the keys.
+ */
+function withoutLaborCost(key: string, value: unknown): unknown {
+  if (key !== LABOR_SUMMARY_KEY || !isPlainObject(value)) return value;
+  const { line_items: lines, totals } = value;
+  return {
+    ...value,
+    line_items: (Array.isArray(lines) ? lines : []).map((line: object) => ({
+      ...line,
+      cost: null,
+      margin: null,
+    })),
+    totals: {
+      ...(totals as object),
+      cost: null,
+      margin: null,
+      margin_percent: null,
+    },
+    has_cost_data: false,
+  };
+}
 
 type KeyRule = (
   key: string,
@@ -88,7 +128,9 @@ const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
 function isRawCost(keepDraftPrice: boolean): KeyRule {
   return (key, owner, ownerKey) => {
     if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
-    if (key !== 'purchase_price') return EINSTAND_KEYS.has(key);
+    if (key !== 'purchase_price') {
+      return EINSTAND_KEYS.has(key) || LABOR_RATE_KEYS.has(key);
+    }
     if (ownerKey === 'trade_in_purchase') return false;
     return !(keepDraftPrice && owner.status === 'DRAFT');
   };
@@ -100,6 +142,8 @@ const COST_KEYS: ReadonlySet<string> = new Set([
   'cost_basis',
   'cost_basis_preview',
   'margin_vat_preview',
+  'purchase_price_preview',
+  'purchase_price_snapshot',
   'cost_basis_snapshot',
   'margin_vat_snapshot',
   'ledger_entries',
@@ -122,15 +166,20 @@ export function omitVehicleCost<T>(value: T): T {
 }
 
 /** Copies `value` without the keys `drop` selects; `ownerKey` is the key under which the owning object sits. */
-function strip(value: unknown, drop: KeyRule, ownerKey = ''): unknown {
+function strip(
+  value: unknown,
+  drop: KeyRule,
+  ownerKey = '',
+  replace: (key: string, child: unknown) => unknown = (_key, child) => child,
+): unknown {
   if (Array.isArray(value)) {
-    return value.map((item) => strip(item, drop, ownerKey));
+    return value.map((item) => strip(item, drop, ownerKey, replace));
   }
   if (!isPlainObject(value)) return value;
   const out: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value)) {
     if (drop(key, value, ownerKey)) continue;
-    out[key] = strip(child, drop, key);
+    out[key] = strip(replace(key, child), drop, key, replace);
   }
   return out;
 }

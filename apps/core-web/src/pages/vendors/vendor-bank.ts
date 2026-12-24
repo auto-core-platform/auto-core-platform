@@ -31,6 +31,25 @@ export function vendorBankErrorsFromIssues(issues: ReadonlyArray<{ field: string
   return errors
 }
 
+export type VendorBankConfirmation = { contactName: string; confirmedOn: string }
+
+const compactIban = (iban: string) => iban.replace(/\s+/g, '').toUpperCase()
+
+/** Replacing or clearing a stored IBAN needs the phone confirmation (AUT-3702). */
+export function needsIbanConfirmation(stored: string | null | undefined, draft: string): boolean {
+  return Boolean(stored) && compactIban(stored ?? '') !== compactIban(draft)
+}
+
+/** Today in the browser's calendar as YYYY-MM-DD. */
+export function todayIso(now: Date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+export function isConfirmationComplete({ contactName, confirmedOn }: VendorBankConfirmation): boolean {
+  return contactName.trim() !== '' && confirmedOn !== '' && confirmedOn <= todayIso()
+}
+
 /** IBAN in blocks of four for reading; the stored value is compact. */
 export function formatIban(iban: string | null | undefined): string {
   return (iban ?? '').replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ')

@@ -131,7 +131,7 @@ describe('Import Undo Eligibility (AUT-846)', () => {
       expect(result).toBe(false);
     });
 
-    it('queries catalogPriceHistory for SUPPLIER_PRICE_LIST with old_cost not null', async () => {
+    it('queries catalogPriceHistory for SUPPLIER_PRICE_LIST with an old price', async () => {
       const mockHistoryFindFirst = jest.fn().mockResolvedValue({ id: 'cph-1' });
       const client: UndoableRowCheckClient = {
         importJobRow: { findFirst: jest.fn() },
@@ -148,16 +148,30 @@ describe('Import Undo Eligibility (AUT-846)', () => {
         where: {
           tenant_id: tenantId,
           import_job_id: 'spl-job',
-          old_cost: { not: null },
+          OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
         },
         select: { id: true },
       });
     });
 
-    it('returns false for SUPPLIER_PRICE_LIST when all history rows have null old_cost', async () => {
+    it('returns true for a SUPPLIER_PRICE_LIST that only created articles', async () => {
+      const client: UndoableRowCheckClient = {
+        importJobRow: { findFirst: jest.fn().mockResolvedValue({ row_no: 1 }) },
+        catalogPriceHistory: { findFirst: jest.fn().mockResolvedValue(null) },
+      };
+
+      await expect(
+        hasUndoableRows(client, tenantId, {
+          id: 'spl-job',
+          entity_type: SUPPLIER_PRICE_LIST_ENTITY_TYPE,
+        }),
+      ).resolves.toBe(true);
+    });
+
+    it('returns false for SUPPLIER_PRICE_LIST without old prices and without created articles', async () => {
       const mockHistoryFindFirst = jest.fn().mockResolvedValue(null);
       const client: UndoableRowCheckClient = {
-        importJobRow: { findFirst: jest.fn() },
+        importJobRow: { findFirst: jest.fn().mockResolvedValue(null) },
         catalogPriceHistory: { findFirst: mockHistoryFindFirst },
       };
 
@@ -171,7 +185,7 @@ describe('Import Undo Eligibility (AUT-846)', () => {
         where: {
           tenant_id: tenantId,
           import_job_id: 'spl-job',
-          old_cost: { not: null },
+          OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
         },
         select: { id: true },
       });

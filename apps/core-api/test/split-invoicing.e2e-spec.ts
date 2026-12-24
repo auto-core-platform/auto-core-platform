@@ -183,6 +183,11 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     const payload = { cost_bearer: 'WARRANTY', payer_customer_id: importerId };
     const anyId = randomUUID();
 
+    // AUT-4047: the cost bearer summary of an order needs invoice.read.
+    await api()
+      .get(`/api/invoices/workshop-orders/${anyId}/cost-bearers`)
+      .set('Authorization', tech)
+      .expect(403);
     await api()
       .get('/api/finance/cost-bearer-payers')
       .set('Authorization', tech)
@@ -326,6 +331,83 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         .expect(403);
     }
     expect(await prisma.invoice.count({ where: { id: anyId } })).toBe(1);
+  });
+
+  const costBearers = (orderId: string) =>
+    asAdmin(api().get(`/api/invoices/workshop-orders/${orderId}/cost-bearers`));
+
+  it('AUT-4047: shows the amount per cost bearer before the drafts and their status afterwards', async () => {
+    await setFlag(true);
+    for (const cost_bearer of ['WARRANTY', 'GOODWILL']) {
+      await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+        .send({ cost_bearer, payer_customer_id: importerId })
+        .expect(200);
+    }
+    const orderId = await completedOrder([
+      { unitPrice: 100 },
+      { costBearer: 'WARRANTY', unitPrice: 200 },
+      { costBearer: 'GOODWILL', unitPrice: 300 },
+      { costBearer: 'INTERNAL', unitPrice: 100 },
+    ]);
+
+    const before = await costBearers(orderId).expect(200);
+    expect(before.body).toMatchObject({
+      split_invoicing: true,
+      internal_net: '100.00',
+      groups: [
+        { cost_bearer: 'CUSTOMER', total_gross: '120.00' },
+        { cost_bearer: 'WARRANTY', total_gross: '240.00' },
+        { cost_bearer: 'GOODWILL', total_gross: '360.00' },
+      ],
+    });
+    expect(
+      await prisma.invoice.count({ where: { workshop_order_id: orderId } }),
+    ).toBe(0);
+
+    const draft = await createDraft(orderId).expect(201);
+    await asAdmin(api().patch(`/api/invoices/${draft.body.id}/issue`)).expect(
+      200,
+    );
+
+    // The order itself names every invoice with its number and status.
+    const after = await asAdmin(
+      api().get(`/api/workshop/orders/${orderId}`),
+    ).expect(200);
+    const invoices = after.body.invoices as Array<{
+      cost_bearer: string;
+      status: string;
+      draft_number?: string;
+    }>;
+    expect(invoices.map((i) => [i.cost_bearer, i.status]).sort()).toEqual([
+      ['CUSTOMER', 'ISSUED'],
+      ['GOODWILL', 'DRAFT'],
+      ['WARRANTY', 'DRAFT'],
+    ]);
+    expect(invoices.every((i) => Boolean(i.draft_number))).toBe(true);
+    const totals = await costBearers(orderId).expect(200);
+    expect(
+      (totals.body.groups as Array<{ total_gross: string }>).map(
+        (g) => g.total_gross,
+      ),
+    ).toEqual(['120.00', '240.00', '360.00']);
+  });
+
+  it('AUT-4047: a missing payer is reported in the summary instead of failing it', async () => {
+    await setFlag(true);
+    await prisma.costBearerPayer.deleteMany({
+      where: { cost_bearer: 'WARRANTY' },
+    });
+    const orderId = await completedOrder([
+      { costBearer: 'WARRANTY', unitPrice: 50 },
+    ]);
+    const res = await costBearers(orderId).expect(200);
+    expect(res.body.groups).toMatchObject([
+      { cost_bearer: 'WARRANTY', total_gross: '60.00', payer_missing: true },
+    ]);
+  });
+
+  it('AUT-4047: the summary of an unknown order is 404', async () => {
+    await costBearers(randomUUID()).expect(404);
   });
 
   /** Invoices one goodwill labor line and issues the customer and the payer invoice. */

@@ -27,6 +27,8 @@ export const receivablesKeys = {
     [...receivablesKeys.all, 'customers', filter, sort, digest ?? 'default'] as const,
   summary: (filter: ReceivablesFilter, digest: string | undefined) =>
     [...receivablesKeys.all, 'summary', filter, digest ?? 'default'] as const,
+  customerOpen: (customerId: string, digest: string | undefined) =>
+    [...receivablesKeys.all, 'customer-open', customerId, digest ?? 'default'] as const,
 }
 
 function pageQuery(filter: ReceivablesFilter, sort: ReceivablesSort, cursor: string | undefined): string {
@@ -87,9 +89,10 @@ export function useReceivableCustomers(filter: ReceivablesFilter, direction: Rec
 }
 
 /** Header figures. They come from the API, never from summing the loaded rows. */
-export function useReceivablesSummary(filter: ReceivablesFilter, enabled: boolean) {
+export function useReceivablesSummary(filter: ReceivablesFilter, enabled: boolean, refetchOnMount?: 'always') {
   const gate = useScopedListGate(enabled)
   return useQuery<ReceivablesSummary>({
+    refetchOnMount,
     queryKey: receivablesKeys.summary(filter, gate.digest),
     enabled: gate.enabled,
     queryFn: async ({ signal }) => {
@@ -104,9 +107,34 @@ export function useReceivablesSummary(filter: ReceivablesFilter, enabled: boolea
 }
 
 /** Open and overdue total of one customer (customer detail badge). */
-export function useCustomerReceivablesSummary(customerId: string, enabled: boolean) {
+export function useCustomerReceivablesSummary(customerId: string, enabled: boolean, refetchOnMount?: 'always') {
   const filter = useMemo<ReceivablesFilter>(() => ({ customerId }), [customerId])
-  return useReceivablesSummary(filter, enabled)
+  return useReceivablesSummary(filter, enabled, refetchOnMount)
+}
+
+/**
+ * Every open item of one customer (customer detail invoice tab), all pages in one read. Unlike the `static` lists
+ * above, an invalidation reloads it together with the summary: the tab has no "refresh list" button.
+ */
+export function useCustomerOpenReceivables(customerId: string, enabled: boolean) {
+  const gate = useScopedListGate(enabled)
+  const digest = gate.digest
+  return useQuery<ReceivableRow[]>({
+    queryKey: receivablesKeys.customerOpen(customerId, digest),
+    enabled: gate.enabled,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const rows: ReceivableRow[] = []
+      let cursor: string | undefined
+      do {
+        const url = `${RECEIVABLES_API}?${pageQuery({ customerId }, {}, cursor)}`
+        const page = await fetchCursorListPage<ReceivableRow>(url, signal, { expectedScopeDigest: digest })
+        rows.push(...page.data)
+        cursor = page.meta.nextCursor ?? undefined
+      } while (cursor)
+      return rows
+    },
+  })
 }
 
 /** The CSV of exactly the filtered rows. */

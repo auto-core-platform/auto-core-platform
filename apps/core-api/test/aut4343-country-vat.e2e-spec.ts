@@ -288,10 +288,25 @@ describe('Default VAT rate per legal entity country (e2e, AUT-4343)', () => {
     await expectSameRateEverywhere(deSiteId, '7.00', '107.00');
   });
 
-  it('WHEN the rate is not allowed in the country THEN issuing is refused and the draft stays unnumbered', async () => {
+  it('WHEN the revenue group rate does not exist in the country THEN a new line takes the standard rate', async () => {
     await setLaborRevenueGroup(20);
     await useSite(deSiteId);
-    const invoiceId = await draft(await completedOrder());
+    const orderId = await completedOrder();
+
+    expect(await previewRate(orderId)).toBe('19.00');
+    const drafted = await stored(await draft(orderId));
+    expect(drafted.items[0].tax_rate.toFixed(2)).toBe('19.00');
+  });
+
+  it('WHEN a stored line rate is not allowed in the country THEN issuing is refused and the draft stays unnumbered', async () => {
+    await useSite(deSiteId);
+    const orderId = await completedOrder();
+    // The line editor refuses such a rate, so write it as data from before the check would be.
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task: { workshop_order_id: orderId } },
+      data: { tax_rate: 20 },
+    });
+    const invoiceId = await draft(orderId);
 
     const refused = await issue(invoiceId).expect(400);
 

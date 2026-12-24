@@ -88,6 +88,7 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,
           package_version_id: true,
@@ -628,6 +629,7 @@ export class WorkshopEstimateSendProposeService {
       quantity: Prisma.Decimal;
       unit_price: Prisma.Decimal;
       gross_unit_price?: Prisma.Decimal | null;
+      tax_rate?: Prisma.Decimal | null;
     }>,
     shopSupplies: ShopSuppliesSettings | null,
     taxRates: string[],
@@ -640,6 +642,7 @@ export class WorkshopEstimateSendProposeService {
       quantity: line.quantity.toString(),
       unit_price: line.unit_price.toString(),
       gross_unit_price: line.gross_unit_price?.toString() ?? null,
+      tax_rate: line.tax_rate?.toString() ?? null,
     }));
     const supplies = shopSupplies && {
       percent: shopSupplies.percent.toString(),

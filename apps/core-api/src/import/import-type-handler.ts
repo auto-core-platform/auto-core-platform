@@ -46,6 +46,11 @@ export type ImportDryRunInput = {
   mapping: Record<string, string>;
   options: ImportJobOptions;
   planBudget?: ImportDryRunPlanBudget;
+  /**
+   * Reads the whole upload in file order. Set when `parsed` is only a part of it (background
+   * batch or reconcile unit); absent when `parsed` is the whole file.
+   */
+  fileSlices?: () => AsyncIterable<ParsedCsv>;
 };
 
 export type ImportApplyBatchOptions = {
@@ -108,6 +113,8 @@ export interface ImportTypeHandler {
     rows: ImportApplyRow[];
     applyOptions?: ImportJobOptions;
     effectiveOptions: ImportJobOptions;
+    /** Set when a worker prepares one row batch of a job that already passed the pre-lock checks. */
+    inWorker?: boolean;
   }): Promise<ImportApplyPreparation>;
 
   /**

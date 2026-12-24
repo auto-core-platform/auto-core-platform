@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { useMySites } from '@/api/sites'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +27,7 @@ import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-s
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { DASHBOARD_WIDGET_SOURCE_INVOICES } from '@/features/dashboard-widgets/sources'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -226,6 +228,7 @@ export default function InvoiceListPage() {
       <div className={PAGE_HEADER_ROW}>
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
+          <ListSiteScopeNote />
         </div>
         <NewInvoiceEntry access={access} submit={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
       </div>
@@ -236,6 +239,7 @@ export default function InvoiceListPage() {
       <DataTable
         columns={columns}
         data={pending.rows}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_INVOICES}
         {...tableProps}
         isLoading={listLoading}
         bypassSkeleton={pending.rows.length !== data.length}

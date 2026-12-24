@@ -73,12 +73,13 @@ export function findInvoiceItemForWorkshopLine(
   return findInvoiceItemByLineItemId(invoiceItems, workshopLineId)
 }
 
-/** The draft line's own rate, else the server rate of the line type. */
+/** The draft line's rate, else the order line's own rate, else the server rate of the line type. */
 export function resolveCheckoutLineTaxRate(
   invoiceItem: InvoiceItem | undefined,
+  lineTaxRate: number | undefined,
   lineType: WorkshopTaskLineItem['type'],
   vatRates: CheckoutVatRates | undefined,
 ): number {
-  const rate = Number(invoiceItem?.tax_rate ?? vatRates?.[lineType] ?? UNKNOWN_VAT_RATE)
+  const rate = Number(invoiceItem ? invoiceItem.tax_rate : (lineTaxRate ?? vatRates?.[lineType]))
   return Number.isFinite(rate) ? rate : UNKNOWN_VAT_RATE
 }

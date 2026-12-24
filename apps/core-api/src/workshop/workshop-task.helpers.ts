@@ -1,5 +1,6 @@
 import { loadLineTaxContext } from '../invoices/line-tax-rate.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { assertPartLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import {
@@ -52,11 +53,13 @@ import {
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
+  assertEmptyItemNoUnchanged,
   assertLineQuantityDemand,
   createNewTaskLineItems,
   findLineReservationHistory,
   assertSubmittedQuantitiesPositive,
   handleDeletedLineItems,
+  repricedOrRemovedPartLineIds,
   incrementTaskLineItemsVersion,
   withoutCancelledLineItems,
   updateExistingTaskLineItems,
@@ -537,6 +540,7 @@ export async function executeLineItemReplacement(
     submittedDto,
   );
   assertSubmittedQuantitiesPositive(dto);
+  assertEmptyItemNoUnchanged(existingItems, dto);
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',
@@ -557,6 +561,11 @@ export async function executeLineItemReplacement(
     ids: reservationHistory.map((reservation) => reservation.id),
     siteId,
   });
+  await assertPartLinesNotBilled(
+    tx,
+    tenantId,
+    repricedOrRemovedPartLineIds(existingItems, dto.items),
+  );
   assertLineQuantityDemand(existingItems, dto, reservationHistory);
 
   await incrementTaskLineItemsVersion({

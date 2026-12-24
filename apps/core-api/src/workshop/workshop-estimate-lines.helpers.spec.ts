@@ -25,6 +25,7 @@ const labor = (
   quantity: new Prisma.Decimal(quantity),
   package_version_id: null,
   unit_price: new Prisma.Decimal(unitPrice),
+  tax_rate: null,
   part_execution_status: null,
 });
 
@@ -82,6 +83,7 @@ describe('workshop estimate lines', () => {
     const base = {
       type: WorkshopLineItemType.LABOR,
       item_no: 'L',
+      tax_rate: null,
       part_execution_status: null,
       package_version_id: null,
       unit_price: new Prisma.Decimal(100),

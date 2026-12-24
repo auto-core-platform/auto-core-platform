@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   useCreateDraftInvoice,
   useIssueInvoice,
-  useUpdateInvoiceDiscount,
 } from '@/api/invoices'
 import { useInvoice } from '@/api/sales'
 import { useWorkshopOrderVatRates } from '@/api/workshop'
@@ -17,8 +16,9 @@ import {
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
-import { getCheckoutCapabilities, getDraftBlockReason } from './useWorkshopCheckout.logic'
+import { getCheckoutCapabilities, getDraftBlockReason, hasAnyOrderInvoice } from './useWorkshopCheckout.logic'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
+import { useOrderCostBearerView } from './useOrderCostBearerView'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
 
 export interface UseWorkshopCheckoutOptions {
@@ -35,7 +35,6 @@ export function useWorkshopCheckout({
   const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
   const issueInvoice = useIssueInvoice()
-  const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const issueConfirm = useIssueConfirmState()
@@ -55,6 +54,7 @@ export function useWorkshopCheckout({
     taskLineItemOverrides,
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     fetchedInvoice: fetchedInvoice ?? null,
+    billedLineItemIds: order?.billedLineItemIds,
     isCheckoutView: isCheckoutOpen,
   })
 
@@ -74,8 +74,9 @@ export function useWorkshopCheckout({
   } = calculations
 
   const isLocked = order?.status === 'INVOICED'
-  const hasLinkedInvoice = !!activeInvoiceId
-  const discountSave = useCheckoutDiscountPersistence(updateInvoiceDiscount.mutateAsync, {
+  // Any invoice of the order, credited or not: the server then keeps its tasks (no delete).
+  const hasLinkedInvoice = hasAnyOrderInvoice(activeInvoiceId, order)
+  const discountSave = useCheckoutDiscountPersistence({
     invoiceId: activeInvoiceId,
     fetchedInvoice,
     isLocked,
@@ -98,6 +99,7 @@ export function useWorkshopCheckout({
     isLocked,
     isCreateDraftPending: createDraftInvoice.isPending,
     isIssuePending: issueInvoice.isPending,
+    isCredited: order?.invoices?.some((invoice) => !!invoice.fully_credited_at),
   })
 
   const draftBlockReason = getDraftBlockReason({ orderStatus: order?.status, activeInvoiceId, tasks })
@@ -134,6 +136,13 @@ export function useWorkshopCheckout({
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
     requestDiscountSave: discountSave.requestSave,
+  })
+
+  const costBearers = useOrderCostBearerView({
+    order,
+    invoice: fetchedInvoice,
+    calculations,
+    overrides: discounts.lineDiscountOverrides,
   })
 
   const customerBlock = customerBlockOf(order?.customer)
@@ -224,7 +233,14 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps: { ...footerProps, onRetryVatRates: vatRates.isError ? () => void vatRates.refetch() : undefined },
+    footerProps: {
+      ...footerProps,
+      costBearers,
+      orderInvoices: order?.invoices,
+      // Only when an amount really is unknown: a line with its own rate needs no lookup.
+      onRetryVatRates:
+        vatRates.isError && !Number.isFinite(checkoutTaxTotal) ? () => void vatRates.refetch() : undefined,
+    },
   }
 }
 

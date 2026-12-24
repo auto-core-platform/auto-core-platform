@@ -41,6 +41,7 @@ describe('VehicleStockQueryService', () => {
     storageLocation: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock; findMany: jest.Mock };
     auditLog: { findMany: jest.Mock };
+    loanerBooking: { findMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
   let audit: { recordTenantMutation: jest.Mock };
@@ -81,6 +82,7 @@ describe('VehicleStockQueryService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
     };
     audit = { recordTenantMutation: jest.fn() };
@@ -112,6 +114,7 @@ describe('VehicleStockQueryService', () => {
           reserved_for_customer: null,
           location: null,
           listings: [],
+          media: [],
           _count: { notices: 1 },
         },
       ]);
@@ -692,6 +695,7 @@ describe('VehicleStockQueryService', () => {
         identity_resolution_generation: 'gen-1',
         identity_resolution_token: 'tok-1',
         listings: [{ price_gross_eur: '24990.00' }],
+        media: [{ id: 'photo-cover' }],
         _count: { notices: 2 },
       };
 
@@ -700,6 +704,7 @@ describe('VehicleStockQueryService', () => {
         id: 'v-1',
         make: 'VW',
         listing_price_gross_eur: '24990.00',
+        cover_photo_id: 'photo-cover',
         draft_purchase_id: null,
         purchase_number: null,
         created_at: null,

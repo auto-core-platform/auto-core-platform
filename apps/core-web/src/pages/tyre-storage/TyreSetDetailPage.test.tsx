@@ -179,7 +179,7 @@ describe('TyreSetDetailPage', () => {
     expect(card.getByText('2423 · 30 Monate')).toBeVisible()
     expect(card.getByText('1012 · 150 Monate')).toBeVisible()
     expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
-    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Stahlfelge')).toBeVisible()
     expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
     expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
     expect(card.getByText(/Vorne rechts: 3,2 mm/)).toHaveAttribute('data-tread-status', 'RECOMMENDED')
@@ -344,7 +344,17 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
   })
 
-  it.each(['TECH', null] as const)('hides ordinary hotel write actions for %s', async (role) => {
+  it('offers TECH Auslagern and Umlagern but neither edit nor Entsorgen (AUT-4182)', async () => {
+    state.role = 'TECH'
+    renderPage()
+    expect(await screen.findByRole('button', { name: deInventory.actions.checkOut })).toBeVisible()
+    expect(screen.getByRole('button', { name: deInventory.actions.move })).toBeVisible()
+    for (const label of [deInventory.actions.edit, deInventory.actions.dispose]) {
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each([null] as const)('hides ordinary hotel write actions for %s', async (role) => {
     state.role = role
     renderPage()
     await screen.findByRole('heading', { name: 'Winter' })
@@ -360,12 +370,15 @@ describe('TyreSetDetailPage', () => {
     expect(useLocations).not.toHaveBeenCalled()
   })
 
-  it('hides check-in for TECH', async () => {
+  it('opens the plain Einlagern dialog for TECH, without a workshop order field (AUT-4182)', async () => {
     state.role = 'TECH'
     state.tyreSet.status = 'ON_VEHICLE'
     renderPage()
-    await screen.findByRole('heading', { name: 'Winter' })
-    expect(screen.queryByRole('button', { name: deInventory.actions.checkIn })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.actions.checkIn }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(deInventory.tyreStorage.actionDialog.bin)).toBeVisible()
+    expect(within(dialog).queryByText(deInventory.tyreStorage.actionDialog.workshopOrderId)).not.toBeInTheDocument()
+    expect(useLocations).toHaveBeenCalledWith({ enabled: true, tyreRacks: true })
   })
 
   it('allows inspection of a disposed set with a vehicle but no storage movements', async () => {

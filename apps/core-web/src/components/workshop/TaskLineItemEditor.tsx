@@ -8,7 +8,20 @@ import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { isStagedLaborLoading, laborStandardHours, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import {
+  chosenLaborTime,
+  isStagedLaborLoading,
+  laborQtyText,
+  laborStandardHours,
+  needsLaborTimeChoice,
+  stagedLaborTime,
+  type LaborResolveContext,
+  type LaborResolvedHint,
+  type LaborStandardTimeSource,
+  type LaborTimeCandidate,
+  type StagedLaborTime,
+} from './labor-resolution'
+import { LaborTimeChoice, LaborTimeSourceBadge } from './LaborTimeChoice'
 import {
   buildFreeTextDraft,
   buildLaborMetadata,
@@ -18,7 +31,6 @@ import {
 import { useLineItemUpdates } from './useLineItemUpdates'
 import { useStagedLineRemove } from './useStagedLineRemove'
 import { LineNumberInput } from './LineNumberInput'
-import { formatLineNumberText } from './line-number-input'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
@@ -27,7 +39,7 @@ import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
 import type {
   CatalogPartSearchItem,
-  LaborOperationSearchItem,
+  CatalogLaborSearchItem,
   WorkshopLineItemType,
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
@@ -46,6 +58,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -69,10 +82,15 @@ export interface TaskLineItem {
   unitPrice: number
   laborOperationId?: string | null
   standardAw?: number | null
+  standardTimeSource?: LaborStandardTimeSource | null
+  standardTimeFitmentId?: string | null
   actualHours?: number | null
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** AUT-4368: VAT rate of a saved line and the reason of a 0 % line. */
+  taxRate?: number
+  taxReason?: string | null
   /** Part state of the server; with `blocksCompletion` the row offers the next step (issue, cancel, pick). */
   partExecutionStatus?: string | null
   blocksCompletion?: boolean
@@ -102,11 +120,15 @@ interface StagedLineItemDraft {
   catalogItemId?: string
   laborOperationId?: string
   standardAw?: number | null
+  standardTimeSource?: LaborStandardTimeSource
+  standardTimeFitmentId?: string
+  timeCandidates?: LaborTimeCandidate[]
+  timeReason?: StagedLaborTime['timeReason']
   hint?: LaborResolvedHint | null
   isResolving?: boolean
 }
 
-const STABLE_EMPTY_LABOR: LaborOperationSearchItem[] = []
+const STABLE_EMPTY_LABOR: CatalogLaborSearchItem[] = []
 const STABLE_EMPTY_PARTS: CatalogPartSearchItem[] = []
 const SEARCH_DEBOUNCE_MS = 300
 const MERGE_FLASH_DURATION_MS = 500
@@ -198,8 +220,8 @@ function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string 
 
 function LaborGroup({ tw, items, onSelect }: {
   tw: TFunction<'workshop'>
-  items: LaborOperationSearchItem[]
-  onSelect: (operation: LaborOperationSearchItem) => void
+  items: CatalogLaborSearchItem[]
+  onSelect: (operation: CatalogLaborSearchItem) => void
 }) {
   if (items.length === 0) return null
   return (
@@ -217,7 +239,9 @@ function LaborGroup({ tw, items, onSelect }: {
                   </div>
                 </div>
                 <div className='shrink-0 text-xs text-muted-foreground'>
-                  {tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
+                  {operation.timeSource === 'AMBIGUOUS'
+                    ? tw('taskLineEditor.timeChoice.several')
+                    : tw('taskLineEditor.laborHours', { hours: formatHours(operation.standardHours) })}
                 </div>
               </div>
             </CommandItem>
@@ -264,11 +288,11 @@ interface SuggestionListProps {
   tw: TFunction<'workshop'>
   isSearchingCatalog: boolean
   hasResults: boolean
-  laborSuggestions: LaborOperationSearchItem[]
+  laborSuggestions: CatalogLaborSearchItem[]
   partSuggestions: CatalogPartSearchItem[]
   searchText: string
   onFreeText: Parameters<typeof FreeTextLineOptions>[0]['onSelect']
-  onLabor: (operation: LaborOperationSearchItem) => void
+  onLabor: (operation: CatalogLaborSearchItem) => void
   onPart: (part: CatalogPartSearchItem) => void
 }
 
@@ -330,6 +354,7 @@ interface TaskLineItemRowProps {
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
+  updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
 interface LaborLineDetailsProps {
@@ -348,6 +373,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
         <Badge variant='outline' className='text-xs'>
           {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
         </Badge>
+        <LaborTimeSourceBadge source={item.standardTimeSource} />
         {readOnly ? (
           <Badge variant='outline' className='text-xs'>
             {tw('taskLineEditor.actualHours')} {formatHours(item.actualHours)}
@@ -460,10 +486,13 @@ function TaskLineItemRow({
   updateLaborActualHours,
   updateLineItemQuantity,
   updateLineItemUnitPrice,
+  updateLineItemVat,
 }: TaskLineItemRowProps) {
   return (
     <TableRow
       key={item.id}
+      data-line-item-id={item.id}
+      tabIndex={-1}
       className={`transition-colors duration-500 ${LINE_ROW_STACKED} ${
         highlightedRowId === item.id
           ? 'bg-info/10'
@@ -483,6 +512,13 @@ function TaskLineItemRow({
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+          <LineVatField
+            taxRate={item.taxRate}
+            taxReason={item.taxReason}
+            lineName={lineName(item)}
+            readOnly={readOnly}
+            onChange={(vat) => updateLineItemVat(item.id, vat)}
+          />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -546,6 +582,7 @@ function resolveAddDisabledReason(
   tw: TFunction<'workshop'>,
 ): string | null {
   if (isStagedLaborMetadataLoading) return tw('taskLineEditor.loadingLaborMeta')
+  if (needsLaborTimeChoice(stagedLineItem)) return tw('taskLineEditor.addNeedsTime')
   return stagedLineItem ? null : tw('taskLineEditor.addNeedsItem')
 }
 
@@ -641,7 +678,7 @@ export function TaskLineItemEditor({
     clearQuickEntry()
   }
 
-  function stageLaborOperation(operation: LaborOperationSearchItem) {
+  function stageLaborOperation(operation: CatalogLaborSearchItem) {
     setStagedLineItem({
       type: 'LABOR',
       itemNo: operation.code,
@@ -649,16 +686,21 @@ export function TaskLineItemEditor({
       unitPrice: operation.hourlyRate,
       label: `${operation.code} · ${operation.description}`,
       laborOperationId: operation.id,
-      standardAw: operation.standardHours,
+      ...stagedLaborTime(operation),
     })
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(formatLineNumberText(operation.standardHours))
+    resetQty(laborQtyText(operation.standardHours))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
     })
+  }
+
+  function chooseLaborTime(candidate: LaborTimeCandidate) {
+    setStagedLineItem((draft) => (draft ? { ...draft, ...chosenLaborTime(candidate) } : draft))
+    resetQty(laborQtyText(candidate.standardHours))
   }
 
   function stagePart(part: CatalogPartSearchItem) {
@@ -705,7 +747,7 @@ export function TaskLineItemEditor({
   }
 
   function confirmStagedItem() {
-    if (readOnly || !stagedLineItem || isStagedLaborMetadataLoading) return
+    if (readOnly || !stagedLineItem || addDisabledReason) return
     const safeQty = validateQty()
     if (safeQty === null) return
 
@@ -739,7 +781,7 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
-  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLaborActualHours, removeLineItem } =
+  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem } =
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
     useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
@@ -809,7 +851,7 @@ export function TaskLineItemEditor({
               size='sm'
               className='h-8 px-3 text-xs aria-disabled:pointer-events-none aria-disabled:bg-primary/50 focus-visible:ring-2 focus-visible:ring-offset-2 scroll-mb-[calc(var(--sticky-bottom-chrome-h)+var(--phone-nav-h,0px)+3rem)]'
               onClick={confirmStagedItem}
-              aria-disabled={!stagedLineItem || isStagedLaborMetadataLoading}
+              aria-disabled={!!addDisabledReason}
               aria-describedby={disabledReasonDescribedBy(ADD_REASON_ID, addDisabledReason)}
             >
               {tw('taskLineEditor.add')}
@@ -820,6 +862,7 @@ export function TaskLineItemEditor({
             addDisabledReason={addDisabledReason}
             stagedLabel={stagedLineItem?.label ?? null}
           />
+          <LaborTimeChoice draft={stagedLineItem} onChoose={chooseLaborTime} />
           <StagedLaborHint draft={stagedLineItem} />
         </div>
       )}
@@ -863,6 +906,7 @@ export function TaskLineItemEditor({
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
+                  updateLineItemVat={updateLineItemVat}
                 />
               ))}
             </TableBody>

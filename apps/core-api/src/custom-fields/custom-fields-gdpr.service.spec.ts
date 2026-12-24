@@ -11,9 +11,35 @@ describe('CustomFieldsGdprService', () => {
   };
   const tenantId = 'tenant-1';
   const customerId = 'cust-1';
+  const linkedRecordMocks = () =>
+    Object.fromEntries(
+      [
+        'legacyDocument',
+        'creditNote',
+        'payment',
+        'tyreSet',
+        'vehiclePurchase',
+        'vehicleSale',
+        'workshopEstimate',
+        'loanerBooking',
+        'workshopBookingRequest',
+        'customerCommunicationState',
+        'customerDunningBlock',
+        'customerPrivacyNoticeReceipt',
+        'signatureRequest',
+        'pickerlContactLog',
+        'pickerlHiddenVehicle',
+        'registrationDocumentIntake',
+        'notificationOutbox',
+        'importJobRow',
+        'externalIdMapping',
+        'eInvoiceRecipientRequirement',
+      ].map((model) => [model, { findMany: jest.fn().mockResolvedValue([]) }]),
+    );
 
   it('exports custom field values with labels for customer and vehicles even when definitions are archived', async () => {
     const prisma = {
+      ...linkedRecordMocks(),
       customer: {
         findFirst: jest.fn().mockResolvedValue({
           id: customerId,
@@ -78,6 +104,7 @@ describe('CustomFieldsGdprService', () => {
           },
         ]),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -205,6 +232,14 @@ describe('CustomFieldsGdprService', () => {
     expect(pkg.contact_points).toHaveLength(1);
     expect(pkg.consent_events).toHaveLength(1);
     expect(pkg.sales_orders).toHaveLength(1);
+    expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          cancel_reason: true,
+          cancelled_at: true,
+        }),
+      }),
+    );
     expect(pkg.workshop_orders).toHaveLength(1);
     expect(pkg.invoices).toHaveLength(1);
     expect(pkg.customer_notes).toHaveLength(1);
@@ -260,6 +295,7 @@ describe('CustomFieldsGdprService', () => {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -374,6 +410,7 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn(),
       },
       vehicle: { updateMany: jest.fn() },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
@@ -420,6 +457,7 @@ describe('CustomFieldsGdprService', () => {
       },
       importJob: { findMany: jest.fn().mockResolvedValue([]) },
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { updateMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {

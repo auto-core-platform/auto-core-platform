@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { creditNoteStatusFilter } from '@/api/credit-note-status-filter'
 import { customerListFilters } from '@/api/customer-list'
 import { resolveListSearch } from '@/api/data-table-query'
 import { splitInvoiceStatusFilter } from '@/api/invoice-list'
@@ -14,6 +15,8 @@ import { resolveWidgetRequest } from '@/features/dashboard-widgets/data-source-r
 import { dashboardWidgetSourcesByKey } from '@/features/dashboard-widgets/sources'
 import { parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { canDrillDown, groupableFields, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
+import { parseEstimateListView } from '@/features/workshop/workshop-estimate-list-filters'
+import { effectiveTransferStatuses, listStatusFilterValue } from '@/pages/stock-transfers/stock-transfer-list-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 
 /**
@@ -21,7 +24,7 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
  * helper, not a copy of its fields) and must come out as that value (AUT-2847). A grouping without an entry here is
  * a field its list ignores and must be `listFilter: false`.
  */
-type Reader = (query: DataTableQueryParams, field: string) => string | undefined
+type Reader = (query: DataTableQueryParams, field: string, searchParams: URLSearchParams) => string | undefined
 const searchReader = (fallbacks: string[]): Reader => (query) => resolveListSearch(query, fallbacks)
 const exactFilter = (field: string): Reader => (query) => query.filters.find((filter) => filter.field === field)?.value
 const LIST_READERS: Record<string, Record<string, Reader>> = {
@@ -45,6 +48,13 @@ const LIST_READERS: Record<string, Record<string, Reader>> = {
       buildPickerlDueQueryParams({}, query.filters.map((filter) => ({ id: filter.field, value: filter.value }))).status,
   },
   'gewaehrleistung-due': {},
+  'credit-notes': { status: (query) => creditNoteStatusFilter(query) },
+  // The estimates list reads its own `status` parameter.
+  estimates: { status: (_query, _field, searchParams) => parseEstimateListView(searchParams).statuses.join(',') },
+  'stock-transfers': {
+    status: (query) =>
+      effectiveTransferStatuses(listStatusFilterValue(query.filters.map((filter) => ({ id: filter.field, value: filter.value }))))?.join(','),
+  },
 }
 
 /** Values a segment of a field can carry; the status of purchase lists is only drillable for the values it shows. */
@@ -54,6 +64,9 @@ const SAMPLE: Record<string, string> = {
   'purchase-orders.status': 'DRAFT',
   'invoices.status': 'PAID',
   'pickerl-due.status': 'DUE_SOON',
+  'credit-notes.status': 'DRAFT',
+  'estimates.status': 'SENT',
+  'stock-transfers.status': 'SHIPPED',
 }
 
 describe('widget drill-down (AUT-2847)', () => {
@@ -72,9 +85,9 @@ describe('widget drill-down (AUT-2847)', () => {
       for (const field of offered) {
         const value = SAMPLE[`${key}.${field}`] ?? 'Segment Wert'
         expect(canDrillDown(source, field, value), `${key}.${field}`).toBe(true)
-        const url = new URL(segmentHref(`/${key}`, field, value), 'http://localhost')
+        const url = new URL(segmentHref(`/${key}`, field, value, source.fields.find((candidate) => candidate.key === field)?.listParam), 'http://localhost')
         const query = { ...parseDataTableQueryParams(url.searchParams), page: 1, pageSize: 10 }
-        expect(LIST_READERS[key][field](query, field), `${key}.${field}`).toBe(value)
+        expect(LIST_READERS[key][field](query, field, url.searchParams), `${key}.${field}`).toBe(value)
       }
     },
   )
@@ -87,6 +100,14 @@ describe('widget drill-down (AUT-2847)', () => {
     expect(canDrillDown(bills, 'status', 'POSTED')).toBe(true)
     expect(canDrillDown(bills, 'status', 'UNKNOWN')).toBe(false)
     expect(canDrillDown(dashboardWidgetSourcesByKey.inventory, 'status', 'IN_STOCK')).toBe(false)
+  })
+
+  it('WHEN a segment has no value THEN no source drills down on it', () => {
+    for (const source of sources) {
+      for (const field of groupableFields(source)) {
+        expect(canDrillDown(source, field.key, ''), `${source.sourceKey}.${field.key}`).toBe(false)
+      }
+    }
   })
 
   it('builds the brand segment link the parts list reads', () => {

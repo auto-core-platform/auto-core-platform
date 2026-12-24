@@ -40,16 +40,22 @@ function isWorkshopOrderCursorSort(sortField?: string): boolean {
 
 /** Search and customer filter exactly as the offset request sends them; `page` / `pageSize` never reach the cursor API. */
 function workshopOrderListFilters(queryParams: DataTableQueryParams) {
+  const valueOf = (field: string) => queryParams.filters.find((filter) => filter.field === field)?.value
   const search = resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)
   return {
     search,
     matchExactNumber: search ? 'true' : undefined,
-    customerId: queryParams.filters.find((filter) => filter.field === 'customer_id')?.value,
-    statuses: queryParams.filters.find((filter) => filter.field === 'statuses')?.value,
-    estimateStates: queryParams.filters.find((filter) => filter.field === 'estimate_state')?.value,
-    scheduledFrom: queryParams.filters.find((filter) => filter.field === 'scheduled_from')?.value,
-    scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
-    waitingTasks: queryParams.filters.find((filter) => filter.field === 'waiting_tasks')?.value,
+    customerId: valueOf('customer_id'),
+    statuses: valueOf('statuses'),
+    estimateStates: valueOf('estimate_state'),
+    scheduledFrom: valueOf('scheduled_from'),
+    scheduledBefore: valueOf('scheduled_before'),
+    workshopDay: valueOf('workshop_day'),
+    pickupFrom: valueOf('pickup_from'),
+    pickupBefore: valueOf('pickup_before'),
+    waitingTasks: valueOf('waiting_tasks'),
+    readyForPickup: valueOf('pickup_ready'),
+    includeDue: valueOf('include_due'),
   }
 }
 

@@ -177,8 +177,9 @@ export const PROVIDER_CASES: Case[] = [
       [
         '/api/finance/legacy-open-items',
         {
-          as_of: '2026-12-01', page: 1, page_size: 50, total: 1, customers: [], totals: { remaining_amount: '120.00', by_customer: [] },
-          items: [{ id: uid(14), customer_id: null, customer_name: 'Erika Musterfrau', doc_type: 'RE', doc_no: 'RE-A-1001', doc_date: '2025-01-10', due_date: '2025-02-10', currency: 'EUR', original_amount: '120.00', remaining_amount: '120.00', overdue: true, next_due_date: null, instalments: [], overdue_instalment_count: 0, overdue_amount: '120.00' }],
+          as_of: '2026-12-01', page: 1, page_size: 50, total: 1, totals: { remaining_amount: '120.00', overdue_amount: '120.00' },
+          aging: { buckets: [] },
+          items: [{ id: uid(14), customer_id: null, customer_name: 'Erika Musterfrau', doc_type: 'RE', doc_no: 'RE-A-1001', doc_date: '2025-01-10', due_date: '2025-02-10', currency: 'EUR', original_amount: '120.00', remaining_amount: '120.00', overdue: true, days_overdue: 300, next_due_date: null, instalments: [], overdue_instalment_count: 0, overdue_amount: '120.00' }],
         },
       ],
     ], shows: text('RE-A-1001'),
