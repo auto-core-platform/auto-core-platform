@@ -77,6 +77,19 @@ function useVehicleManagementPaletteData(vehicleId: string, access: Access | nul
   }
 }
 
+/** The customer with its notes, and for administrators the recorded erasure request (AUT-2819). */
+function useCustomerPaletteData(customerId: string, access: Access | null | undefined) {
+  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
+  const notes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const erasure = useCustomerErasureStatus(customerId, customerId !== '' && canEraseCustomerData(access))
+  return {
+    customer: customerQuery.data,
+    notes: notes.data?.data,
+    erasure: erasure.data,
+    isLoading: customerQuery.isLoading,
+  }
+}
+
 function useVehiclePaletteData(vehicleId: string, access: Access | null | undefined, inspectionEnabled: boolean) {
   const vehicleQuery = useVehicle(vehicleId)
   const { parties: vehicleParties, notices: vehicleNotices } = useVehicleManagementPaletteData(vehicleId, access)
@@ -165,10 +178,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
   const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
-  const customerId = idOfEntity(recordRef, 'customer', enabled)
-  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
-  const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(access))
-  const customerErasure = useCustomerErasureStatus(customerId, canEraseCustomerData(access) && customerId !== '')
+  const customerData = useCustomerPaletteData(idOfEntity(recordRef, 'customer', enabled), access)
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
   const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -182,7 +192,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
-    customer: customerQuery.isLoading,
+    customer: customerData.isLoading,
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
@@ -218,9 +228,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     workOrderSignature: orderData.workOrderSignature,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
-    customer: customerQuery.data,
-    customerNotes: customerNotes.data?.data,
-    customerErasure: customerErasure.data,
+    customer: customerData.customer,
+    customerNotes: customerData.notes,
+    customerErasure: customerData.erasure,
     vehicle: vehicleQuery.data,
     vehicleParties,
     vehicleNotices,
