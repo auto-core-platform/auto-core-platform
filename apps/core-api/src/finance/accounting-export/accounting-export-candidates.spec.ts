@@ -687,6 +687,31 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       },
     ]);
   });
+
+  it('AUT-2948: books a credit note under its own prefixed number', () => {
+    const rows = buildCreditRows(
+      {
+        id: 'cn-3',
+        credit_number: 'GS2-2026-0002',
+        snapshot: {
+          ...baseSnapshot('4.00', '24.00'),
+          items: [makeLine('line-1')],
+          document_kind: 'CREDIT_NOTE' as const,
+          credit_title: 'Rechnungskorrektur' as const,
+          original_document: {
+            id: 'inv-1',
+            number: 'RE2-2026-0001',
+            date: '2026-10-01',
+            reason: 'Return',
+            snapshot_version: 2,
+          },
+        },
+      },
+      DATEV_ALLOCATION_RULES,
+    );
+
+    expect(rows.map((row) => row.documentNumber)).toEqual(['GS2-2026-0002']);
+  });
 });
 
 describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {

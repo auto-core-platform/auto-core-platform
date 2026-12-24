@@ -1,4 +1,5 @@
 import { createVehiclePhotoActions } from './vehicle-photo-actions'
+import { createAttendanceConfirmReviewAction } from './hr-attendance-review-actions'
 import { createTaskLaborCorrectAction } from './task-labor-correct-actions'
 import { createVehicleSaleReverseAction } from './vehicle-sale-reversal-actions'
 import { createVehiclePurchaseReverseAction } from './vehicle-purchase-reversal-actions'
@@ -119,6 +120,7 @@ import {
   createHrLeaveCancelAction,
   createHrLeaveEditAction,
   createHrLeavePageActions,
+  createHrMonthExportActions,
 } from './hr-actions'
 import { createHrLeaveApproveAction, createHrLeaveNoticeDismissAction, createHrLeaveRejectAction } from './hr-leave-decision-actions'
 import {
@@ -327,6 +329,7 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrMonthExportActions(passthroughT as TFunction<'hr'>)),
       createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
       createHrLeaveApproveAction(passthroughT as TFunction<'hr'>),
@@ -398,6 +401,7 @@ describe('entity action registry helpers', () => {
       createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),
+      createAttendanceConfirmReviewAction(passthroughT as TFunction<'hr'>),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

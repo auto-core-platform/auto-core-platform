@@ -1,9 +1,10 @@
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { WorkshopPOM } from './pom/WorkshopPOM'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { revealSettled } from './utils/reveal'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
@@ -30,14 +31,14 @@ async function openLines(page: Page) {
     lineItems = body.items
     await route.fulfill(json(payload()))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/VEH-1'), (r) => r.fulfill(json(payload().vehicle)))
   await workshop.gotoOrder(ORDER_ID)
   await workshop.openTask('General Inspection')
   return { saves }
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string, target: Locator) {
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
-  await expect(target).toBeInViewport()
+  await revealSettled(target)
   await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
@@ -84,6 +85,8 @@ for (const width of [375, 1280]) {
       const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-4368', status: 'COMPLETED', tasks: [task] })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (r) => r.fulfill(json(order)))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (r) => r.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (r) => r.fulfill(json(null)))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${order.vehicle.id}`), (r) => r.fulfill(json(order.vehicle)))
       await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/drafts'), (r) =>
         r.fulfill({
           status: 400,

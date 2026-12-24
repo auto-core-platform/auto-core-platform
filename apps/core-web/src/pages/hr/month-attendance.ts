@@ -13,6 +13,7 @@ export type MonthDay = {
   absences: AttendanceCalendarDay['absences']
   holidayName: string | null
   expectedWork: boolean
+  breakMissing: boolean
 }
 
 export type MonthEmployeeRow = {
@@ -23,6 +24,8 @@ export type MonthEmployeeRow = {
   doctorMinutes: number
   workDays: number
   incompleteDays: number
+  /** Days (YYYY-MM-DD) whose break was too short. */
+  shortBreakDays: string[]
   autoClosedCount: number
   correctionCount: number
   days: MonthDay[]
@@ -31,7 +34,7 @@ export type MonthEmployeeRow = {
 const byTime = (a: AttendanceEvent, b: AttendanceEvent) =>
   new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()
 
-const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false }
+const NO_MINUTES = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false }
 const NO_CALENDAR = { absences: [], holidayName: null, expectedWork: false }
 
 /** Minutes come from the server day totals (one rule for every view); the UI only adds times and review flags from the events. */
@@ -46,7 +49,7 @@ function summarizeDay(
   const first = sorted.find((event) => event.type === 'CLOCK_IN')
   const last = sorted[sorted.length - 1]
   const lastOut = last?.type === 'CLOCK_OUT' ? last : undefined
-  const { workMinutes, pauseMinutes, doctorMinutes, nightMinutes, incomplete } = total ?? NO_MINUTES
+  const { workMinutes, pauseMinutes, doctorMinutes, nightMinutes, incomplete, breakMissing } = total ?? NO_MINUTES
   const { absences, holidayName, expectedWork } = calendar ?? NO_CALENDAR
   return {
     nightMinutes,
@@ -60,6 +63,7 @@ function summarizeDay(
     firstIn: first ? formatTimeInZone(first.occurredAt, timezone) : null,
     lastOut: lastOut ? formatTimeInZone(lastOut.occurredAt, timezone) : null,
     incomplete: incomplete || sorted.some((event) => event.needsReview),
+    breakMissing,
   }
 }
 
@@ -117,6 +121,7 @@ export function buildMonthRows(
         doctorMinutes: days.reduce((sum, d) => sum + d.doctorMinutes, 0),
         workDays: days.filter((d) => d.workMinutes > 0).length,
         incompleteDays: days.filter((d) => d.incomplete).length,
+        shortBreakDays: days.filter((d) => d.breakMissing).map((d) => d.day),
         autoClosedCount: own.filter((event) => event.source === 'AUTO_SHIFT_CLOSE').length,
         correctionCount: own.filter((event) => event.correctsEventId).length,
         days,
@@ -130,7 +135,7 @@ export function hasRecord(day: MonthDay): boolean {
   return day.firstIn !== null || day.lastOut !== null || day.workMinutes > 0 || day.doctorMinutes > 0 || day.absences.length > 0
 }
 
-/** Minutes as `h:mm` for tables and CSV (payroll reads 9:10, not 9,17). */
+/** Minutes as `h:mm` for tables and hints; the payroll CSVs use decimal hours. */
 export function formatHoursMinutes(minutes: number): string {
   const safe = Math.max(0, Math.floor(minutes))
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`
@@ -143,6 +148,7 @@ const SORT_VALUE: Record<string, (row: MonthEmployeeRow) => number | string> = {
   doctorMinutes: (row) => row.doctorMinutes,
   workDays: (row) => row.workDays,
   incompleteDays: (row) => row.incompleteDays,
+  shortBreakDays: (row) => row.shortBreakDays.length,
   autoClosedCount: (row) => row.autoClosedCount,
   correctionCount: (row) => row.correctionCount,
 }

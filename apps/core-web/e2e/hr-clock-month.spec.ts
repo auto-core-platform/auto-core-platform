@@ -68,7 +68,7 @@ async function readDownload(page: Page, testId: string) {
   return { name: download.suggestedFilename(), csv: Buffer.concat(chunks).toString('utf8') }
 }
 
-async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined } = {}) {
+async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = false, ranges = [] as string[], byMonth = undefined as Record<string, MonthData> | undefined, daySummary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false } } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
@@ -84,7 +84,7 @@ async function mockHr(page: Page, { events = EVENTS, totals = TOTALS, fail = fal
     route.fulfill(json({ data: [ANNA, BERND].map((member) => ({ ...member, role: 'MECHANIC', isActive: true })), meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
-  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(daySummary)))
   await page.route(/\/api\/hr\/attendance\/calendar/, (route) => {
     const from = new URL(route.request().url()).searchParams.get('from') ?? ''
     return route.fulfill(json(from.startsWith(prevMonth) && !byMonth ? CALENDAR : []))
@@ -190,15 +190,15 @@ test('WHEN a night shift 22:00-06:00 with break is exported THEN month and CSV s
     event('n3', ANNA.id, 'CLOCK_IN', 9, '02:30'),
     event('n4', ANNA.id, 'CLOCK_OUT', 9, '06:00'),
   ]
-  await mockHr(page, { events: night, totals: [total(ANNA.id, 8, 120), total(ANNA.id, 9, 330, 30)] })
+  await mockHr(page, { events: night, totals: [total(ANNA.id, 8, 120, 0, false, 120), total(ANNA.id, 9, 330, 30, false, 330)] })
   await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
   const region = page.getByRole('region', { name: 'Monatsauswertung' })
   await expect(region.getByText('7:30').first()).toBeVisible()
   await expect(page.getByTestId('month-incomplete')).toHaveCount(0)
   await testInfo.attach('hr-clock-month-night-shift-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   const { csv } = await readDownload(page, 'month-attendance-export')
-  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-08;\\p{L}+;22:00;;0,00;2,00;`, 'u'))
-  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-09;\\p{L}+;02:30;06:00;0,50;5,50;`, 'u'))
+  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-08;\\p{L}+;22:00;;0,00;2,00;[^\\r]*;2,00;`, 'u'))
+  expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-09;\\p{L}+;02:30;06:00;0,50;5,50;[^\\r]*;5,50;`, 'u'))
   expect(errors).toEqual([])
 })
 
@@ -237,3 +237,39 @@ test('WHEN a shift crosses the month change THEN each month shows its own share 
   await testInfo.attach('hr-clock-month-month-change-second-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+for (const width of [1280, 375]) {
+  test.describe(`Zeiterfassung month short breaks at ${width}px (AUT-3009)`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 800 : 900 } })
+
+    test('WHEN days have a too short break THEN the month counts and links them and the CSV marks them', async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      await mockHr(page, {
+        daySummary: { workMinutes: 600, pauseMinutes: 1, doctorMinutes: 0, runningSince: null, breakMissing: true },
+        totals: [{ ...total(ANNA.id, 3, 600, 1), breakMissing: true }, { ...total(ANNA.id, 4, 600, 29), breakMissing: true }, total(BERND.id, 3, 600, 30)],
+      })
+      await new AutoCorePage(page, '').navigate(`/hr/clock?view=month&month=${prevMonth}`)
+      const hint = page.getByTestId('month-short-break')
+      await expect(hint).toHaveCount(1)
+      await expect(hint.getByRole('link')).toHaveCount(2)
+      await hint.scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`hr-clock-month-short-break-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      const { csv } = await readDownload(page, 'month-attendance-export')
+      expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-03;\\p{L}+;07:20;17:00;0,02;10,00;[^\\r]*;Pause zu kurz: 0:01 von 0:30 h`, 'u'))
+      const totals = await readDownload(page, 'month-attendance-export-totals')
+      expect(totals.csv).toMatch(/;Anna Leiter;20,00;0,50;[^\r]*;2(\r|$)/)
+
+      const link = hint.getByRole('link').first()
+      await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await link.click()
+      await expect(page).toHaveURL(new RegExp(`employee=${ANNA.id}&day=${prevMonth}-03`))
+      await expect(page.getByLabel('Anwesenheitstag')).toBeVisible()
+      await expect(page.getByTestId('summary-break-missing').last()).toHaveText('Pause zu kurz: 0:01 von 0:30 h')
+      await page.getByTestId('summary-break-missing').last().scrollIntoViewIfNeeded()
+      await testInfo.attach(`hr-clock-month-short-break-day-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+}

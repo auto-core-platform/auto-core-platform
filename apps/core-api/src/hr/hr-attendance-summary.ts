@@ -1,8 +1,9 @@
 import { AttendanceEventType } from '@prisma/client';
 import type { AttendanceDaySummaryDto } from './dto/hr-clock.dto.js';
 
-/** Working time without a recorded break above this many minutes triggers the break hint. */
+/** Above this much working time a day needs a break (AZG § 11); a shorter one triggers the break hint. */
 export const BREAK_REQUIRED_AFTER_MINUTES = 6 * 60;
+export const BREAK_REQUIRED_MINUTES = 30;
 
 export type SummaryEvent = { type: AttendanceEventType; occurredAt: Date };
 
@@ -59,7 +60,8 @@ export function summarizeAttendanceDay(
     doctorMinutes: wholeMinutes(totals.doctor),
     runningSince,
     breakMissing:
-      workMinutes > BREAK_REQUIRED_AFTER_MINUTES && pauseMinutes === 0,
+      workMinutes > BREAK_REQUIRED_AFTER_MINUTES &&
+      pauseMinutes < BREAK_REQUIRED_MINUTES,
   };
 }
 
@@ -79,6 +81,8 @@ export type AttendanceDayTotals = {
   doctorMinutes: number;
   /** Work between 20:00 and 06:00 local of this calendar day. */
   nightMinutes: number;
+  /** Same rule as the day summary: break too short for the working time. */
+  breakMissing: boolean;
   /** Past day whose last interval is never closed by a CLOCK_OUT (a shift over midnight closed later is complete). */
   incomplete: boolean;
 };
@@ -154,6 +158,7 @@ export function summarizeAttendanceDays(
       pauseMinutes: summary.pauseMinutes,
       doctorMinutes: summary.doctorMinutes,
       nightMinutes: nightWorkMinutes(sorted, now, window),
+      breakMissing: summary.breakMissing,
       incomplete:
         !nowInDay &&
         !hasLater &&

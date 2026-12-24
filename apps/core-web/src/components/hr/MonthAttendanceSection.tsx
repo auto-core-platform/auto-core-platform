@@ -2,20 +2,20 @@ import { useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { useEmployees } from '@/api/employees'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { MonthDaysDialog } from '@/components/hr/MonthDaysDialog'
+import { MonthExportButtons } from '@/components/hr/MonthExportButtons'
 import { useMonthExportLabels } from '@/components/hr/useMonthExportLabels'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatMonthYear } from '@/lib/format'
 import { parseMonthParam, shiftMonth } from '@/pages/hr/leave-month-url-state'
@@ -28,14 +28,11 @@ import {
 } from '@/pages/hr/month-attendance'
 import {
   absenceTypeText,
-  buildMonthDayCsvRows,
-  buildMonthTotalCsvRows,
   dayHints,
-  getMonthCsvFileName,
-  getMonthTotalsCsvFileName,
   type MonthExportLabels,
 } from '@/pages/hr/month-attendance-export'
 import { useSearchParamValue } from '@/pages/hr/clock-url-state'
+import { ShortBreakDays } from '@/components/hr/ShortBreakDays'
 
 type MonthAttendanceSectionProps = {
   today: string
@@ -104,7 +101,7 @@ function payrollColumns({ t, labels, today, onShowDays }: Pick<MonthColumnOption
     id,
     accessorFn: value,
     enableSorting: false,
-    meta: { label, mobile: 'details' },
+    meta: { label, mobile: 'additional' },
     header: ({ column }) => <DataTableColumnHeader column={column} title={label} />,
   })
   return [
@@ -156,6 +153,13 @@ function useMonthColumns({ t, labels, today, onOpenDay, onShowDays, firstDayOf }
       // Next to the name, so absences and the day list are visible without scrolling the table.
       ...payrollColumns({ t, labels, today, onShowDays }),
       minutes('pauseMinutes', t('clock.summary.pause'), 'details'),
+      {
+        id: 'shortBreakDays',
+        accessorFn: (row) => row.shortBreakDays.length,
+        meta: { label: t('clock.month.shortBreakDays'), mobile: 'additional' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.month.shortBreakDays')} />,
+        cell: ({ row }) => <ShortBreakDays employeeId={row.original.employeeId} name={row.original.name} days={row.original.shortBreakDays} />,
+      },
       minutes('doctorMinutes', t('clock.summary.doctor'), 'details'),
       count('workDays', t('clock.month.workDays')),
       {
@@ -195,25 +199,6 @@ function useMonthData(from: string, to: string) {
     isLoading: eventsQuery.isLoading || totalsQuery.isLoading || calendarQuery.isLoading,
     error: eventsQuery.error ?? totalsQuery.error ?? calendarQuery.error,
   }
-}
-
-/** The two payroll files: one line per person and day, and the month totals per person (AUT-3015). */
-function MonthExportButtons({ rows, month, today, unavailable }: { rows: MonthEmployeeRow[]; month: string; today: string; unavailable: boolean }) {
-  const { t } = useTranslation('hr')
-  const { labels, dayHeader, totalsHeader } = useMonthExportLabels()
-  const disabled = unavailable || !rows.some((row) => row.days.some(hasRecord))
-  return (
-    <div className='flex flex-wrap gap-2'>
-      <Button type='button' variant='outline' className='min-h-11' disabled={disabled} onClick={() => downloadCsv(serializeCsv(buildMonthDayCsvRows(rows, dayHeader, today, labels)), getMonthCsvFileName(month))} data-testid='month-attendance-export'>
-        <Download aria-hidden='true' />
-        {t('clock.month.export')}
-      </Button>
-      <Button type='button' variant='outline' className='min-h-11' disabled={disabled} onClick={() => downloadCsv(serializeCsv(buildMonthTotalCsvRows(rows, totalsHeader)), getMonthTotalsCsvFileName(month))} data-testid='month-attendance-export-totals'>
-        <Download aria-hidden='true' />
-        {t('clock.month.exportTotals')}
-      </Button>
-    </div>
-  )
 }
 
 /** Month overview for payroll: one row per employee with work, break and doctor totals, absences and incomplete days. */

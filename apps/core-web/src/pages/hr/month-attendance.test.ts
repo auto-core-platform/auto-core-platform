@@ -26,7 +26,7 @@ const fullDay = (employeeId: string, day: string) => [
 ]
 
 const total = (employeeId: string, day: string, workMinutes: number, extra: Partial<AttendanceDayTotals> = {}): AttendanceDayTotals => ({
-  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, ...extra,
+  employeeId, day, workMinutes, pauseMinutes: 0, doctorMinutes: 0, nightMinutes: 0, incomplete: false, breakMissing: false, ...extra,
 })
 const fullDayTotals = (employeeId: string, day: string) => [total(employeeId, day, 510, { pauseMinutes: 30 })]
 
@@ -113,6 +113,20 @@ describe('month days', () => {
     const rows = buildMonthRows([], names, ZONE, [], { calendar, monthDays: ['2026-11-02', '2026-11-03'] })
     expect(rows.map((r) => r.employeeId).sort()).toEqual([ANNA, BERND, FORMER].sort())
     expect(rows.find((r) => r.employeeId === FORMER)?.days.map((d) => [d.day, d.absences.length])).toEqual([['2026-11-02', 0], ['2026-11-03', 1]])
+  })
+})
+
+describe('short breaks (AUT-3009)', () => {
+  const totals = [
+    total(ANNA, '2026-11-03', 600, { breakMissing: true }),
+    total(ANNA, '2026-11-04', 600, { pauseMinutes: 30 }),
+    total(ANNA, '2026-11-05', 600, { pauseMinutes: 1, breakMissing: true }),
+  ]
+
+  it('collects the affected days per employee', () => {
+    const [anna, bernd] = buildMonthRows([], names, ZONE, totals)
+    expect(anna.shortBreakDays).toEqual(['2026-11-03', '2026-11-05'])
+    expect(bernd.shortBreakDays).toEqual([])
   })
 })
 

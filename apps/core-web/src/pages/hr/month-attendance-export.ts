@@ -2,7 +2,7 @@ import type { AttendanceCalendarDay } from '@/api/hr'
 import { BOOKABLE_LEAVE_TYPES } from '@/components/hr/leave-type'
 import { csvDecimal } from '@/lib/csv'
 import { formatIsoDatePartsLocalized } from '@/lib/format'
-import type { MonthDay, MonthEmployeeRow } from './month-attendance'
+import { formatHoursMinutes, type MonthDay, type MonthEmployeeRow } from './month-attendance'
 
 type AbsenceType = AttendanceCalendarDay['absences'][number]['type']
 
@@ -13,6 +13,7 @@ export type MonthExportLabels = {
   holidayWork: string
   noBooking: string
   incomplete: string
+  shortBreak: (pause: string) => string
   yes: string
   no: string
 }
@@ -52,6 +53,7 @@ export function dayHints(day: MonthDay, today: string, labels: MonthExportLabels
   const missing = day.expectedWork && day.absences.length === 0 && !worked(day) && day.lastOut === null && day.doctorMinutes === 0
   if (missing && day.day < today) hints.push(labels.noBooking)
   if (day.incomplete) hints.push(labels.incomplete)
+  if (day.breakMissing) hints.push(labels.shortBreak(formatHoursMinutes(day.pauseMinutes)))
   return hints
 }
 
@@ -104,6 +106,7 @@ export function buildMonthTotalCsvRows(rows: readonly MonthEmployeeRow[], header
     decimalHours(sumDays(row.days, (day) => (day.holidayName ? day.workMinutes : 0))),
     ...BOOKABLE_LEAVE_TYPES.map((type) => decimalHours(sumDays(row.days, (day) => absenceOfType(day, type)))),
     String(row.incompleteDays),
+    String(row.shortBreakDays.length),
   ])
   return [[...header], ...lines]
 }

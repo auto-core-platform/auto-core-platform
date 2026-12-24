@@ -90,6 +90,55 @@ describe('summarizeAttendanceDay', () => {
     expect(run('12:01').breakMissing).toBe(true);
   });
 
+  // 10:00 h of work from 06:00 with one break of `pause` minutes after 4 h.
+  const tenHourShift = (pause: number) => {
+    const plus = (minutes: number) =>
+      new Date(at('06:00').getTime() + minutes * 60_000);
+    return [
+      { type: T.CLOCK_IN, occurredAt: plus(0) },
+      { type: T.PAUSE, occurredAt: plus(240) },
+      { type: T.CLOCK_IN, occurredAt: plus(240 + pause) },
+      { type: T.CLOCK_OUT, occurredAt: plus(600 + pause) },
+    ];
+  };
+
+  it.each([
+    [0, true],
+    [1, true],
+    [29, true],
+    [30, false],
+  ])(
+    'flags 10:00 h of work with %i minutes break: %s (AUT-3009)',
+    (pause, expected) => {
+      const result = summarizeAttendanceDay(
+        tenHourShift(pause),
+        AFTER_DAY,
+        DAY_START,
+        DAY_END,
+      );
+      expect(result).toMatchObject({
+        workMinutes: 600,
+        pauseMinutes: pause,
+        breakMissing: expected,
+      });
+      expect(
+        summarizeAttendanceDays(
+          tenHourShift(pause),
+          [
+            {
+              day: '2026-12-05',
+              start: DAY_START,
+              end: DAY_END,
+              nightEnd: new Date('2026-12-05T05:00:00Z'),
+              nightStart: new Date('2026-12-05T19:00:00Z'),
+            },
+          ],
+          AFTER_DAY,
+        ),
+      ).toMatchObject([{ breakMissing: expected }]);
+    },
+  );
+
   it('does not count an open interval on a past day and has no running time', () => {
     const result = summarizeAttendanceDay(
       [{ type: T.CLOCK_IN, occurredAt: at('07:00') }],
@@ -202,6 +251,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
         pauseMinutes: 0,
         doctorMinutes: 0,
         nightMinutes: 120,
+        breakMissing: false,
         incomplete: false,
       },
       {
@@ -210,6 +260,7 @@ describe('summarizeAttendanceDays (AUT-2997)', () => {
         pauseMinutes: 30,
         doctorMinutes: 0,
         nightMinutes: 330,
+        breakMissing: false,
         incomplete: false,
       },
     ]);

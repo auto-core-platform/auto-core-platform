@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
+import { accessForRole } from '@/access/test-access'
 import { MonthAttendanceSection } from './MonthAttendanceSection'
 
 const ANNA = '11111111-1111-4111-8111-111111111111'
@@ -19,6 +20,7 @@ vi.mock('@/api/hr', () => ({
   useHrAttendanceDayTotals: apiMocks.useHrAttendanceDayTotals,
   useHrAttendanceCalendar: apiMocks.useHrAttendanceCalendar,
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/lib/csv', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/csv')>()),
@@ -57,6 +59,30 @@ describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(30)
     expect(within(dialog).getByTestId('month-day-2026-11-03')).toHaveTextContent('Urlaub')
     expect(within(dialog).getByTestId('month-day-2026-11-04')).not.toHaveTextContent('Urlaub')
+  })
+
+  it('runs an export opened from Cmd+K with ?action=', async () => {
+    render(
+      <MemoryRouter initialEntries={['/hr/clock?view=month&month=2026-11&action=hrAttendance.exportMonthTotalsCsv']}>
+        <MonthAttendanceSection today='2026-12-20' timezone='Europe/Vienna' employeeNames={new Map([[ANNA, 'Anna Leiter']])} onOpenDay={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await waitFor(() => expect(apiMocks.downloadCsv).toHaveBeenCalledTimes(1))
+    expect(apiMocks.downloadCsv.mock.calls[0][1]).toBe('anwesenheit_summen_2026-11.csv')
+  })
+
+  it('keeps the focus on "Tage" after the day list is closed', async () => {
+    renderSection()
+    const button = screen.getAllByRole('button', { name: 'Tage von Anna Leiter anzeigen' })[0]
+    button.focus()
+    fireEvent.click(button)
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(button).toHaveFocus())
+    expect(button).toBeInTheDocument()
   })
 
   it('downloads the daily file and the totals file', () => {

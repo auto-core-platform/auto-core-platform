@@ -292,6 +292,8 @@
         "to": "Clock out",
         "submit": "Add",
         "success": "Shift added",
+        "nextDay": "+1 day ({{date}})",
+        "duration": "Duration {{duration}} h",
         "blocker": {
           "fillAll": "Fill in date, clock in, clock out and note.",
           "order": "Clock out must be after clock in.",
@@ -317,6 +319,9 @@
     "review": {
       "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
+      "confirm": "Looks right",
+      "confirmed": "Shift confirmed",
+      "confirmFailed": "Could not confirm",
       "none": "No auto-closed shifts to review."
     },
     "team": {
@@ -348,7 +353,7 @@
       "pause": "Break",
       "doctor": "Doctor",
       "running": "Running since {{time}} ({{duration}})",
-      "breakMissing": "No break recorded after 6 h.",
+      "breakMissing": "Break too short: {{pause}} of 0:30 h",
       "leaveConflict": "Leave + work on this day.",
       "unavailable": "Daily totals unavailable."
     },
@@ -364,6 +369,7 @@
       "export": "Daily CSV",
       "workDays": "Work days",
       "incompleteDays": "Incomplete",
+      "shortBreakDays": "Short break",
       "autoClosed": "Auto-closed",
       "corrections": "Corrections",
       "csv": {
@@ -386,7 +392,8 @@
         "sundayHours": "Sunday hours",
         "holidayHours": "Holiday hours",
         "absenceTypeHours": "{{type}} (h)",
-        "incompleteDays": "Incomplete days"
+        "incompleteDays": "Incomplete days",
+        "shortBreakDays": "Short breaks (days)"
       },
       "unknownEmployee": "Former employee",
       "exportTotals": "Totals CSV",
