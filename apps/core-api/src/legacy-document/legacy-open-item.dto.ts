@@ -45,7 +45,7 @@ export class LegacyOpenItemQueryDto {
   @ApiPropertyOptional({
     maxLength: 100,
     description:
-      'Document number (prefix) or customer name (first name, last name or company)',
+      'Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount',
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) =>
@@ -156,6 +156,10 @@ export class LegacyOpenItemCustomerOptionDto {
 
 export class LegacyOpenItemListResponseDto {
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty({
+    description: 'No current snapshot because the legacy stock was closed',
+  })
+  closed!: boolean;
   @ApiProperty() page!: number;
   @ApiProperty() page_size!: number;
   @ApiProperty({ description: 'Items in the filtered snapshot' })

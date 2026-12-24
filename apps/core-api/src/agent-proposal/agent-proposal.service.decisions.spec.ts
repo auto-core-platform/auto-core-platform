@@ -69,7 +69,7 @@ describe('AgentProposalService decisions', () => {
       mockPrisma.agentProposal.findFirst.mockResolvedValueOnce(
         createMockProposal({
           status: AgentProposalStatus.REJECTED,
-          decided_by: 'user-outside-tenant',
+          decided_by: userId,
           decided_at: new Date(),
         }),
       );
@@ -77,7 +77,7 @@ describe('AgentProposalService decisions', () => {
 
       const result = await service.rejectProposal(proposalId);
 
-      expect(result.decided_by).toBe('user-outside-tenant');
+      expect(result.decided_by).toBe(userId);
       expect(result.decided_by_name).toBeNull();
       expect(result.decided_by_email).toBeNull();
     });
@@ -244,6 +244,7 @@ describe('AgentProposalService decisions', () => {
     it('returns existing proposal idempotently if already REJECTED', async () => {
       const proposal = createMockProposal({
         status: AgentProposalStatus.REJECTED,
+        decided_by: userId,
         reason: 'Already rejected',
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
@@ -257,6 +258,7 @@ describe('AgentProposalService decisions', () => {
     it('returns existing proposal idempotently even after expiration if already REJECTED', async () => {
       const expiredProposal = createMockProposal({
         status: AgentProposalStatus.REJECTED,
+        decided_by: userId,
         reason: 'Already rejected earlier',
         expires_at: new Date(Date.now() - 1000 * 60 * 60), // expired 1 hour ago
       });
@@ -319,6 +321,7 @@ describe('AgentProposalService decisions', () => {
       const rejectedProposal = createMockProposal({
         status: AgentProposalStatus.REJECTED,
         reason: 'Concurrent rejection',
+        decided_by: userId,
       });
       mockPrisma.agentProposal.findFirst
         .mockResolvedValueOnce(pendingProposal)

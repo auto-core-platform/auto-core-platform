@@ -1,7 +1,7 @@
-import { escapeLike } from '../common/utils/like-escape.util.js';
 import { Injectable } from '@nestjs/common';
-import { LegacyDocumentType, MigrationRunStatus, Prisma } from '@prisma/client';
+import { MigrationRunStatus, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { OPEN_ITEMS_CLOSURE_KIND } from '../import/legacy-open-item-closure.kind.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasOverdueInvoice } from '../finance/receivables/receivables-items.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -36,6 +36,11 @@ import {
   DEFAULT_DISPLAY_LANGUAGE,
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
+import {
+  currentSnapshotWhere,
+  findSimilarCustomerIds,
+  legacyOpenItemSearchWhere,
+} from './legacy-open-item-search-where.js';
 
 export type LegacyOpenItemFilter = {
   overdue?: boolean;
@@ -72,45 +77,6 @@ function customerLabel(
   );
 }
 
-/** Doc-no prefix, or every search term found in the customer's company, first or last name. */
-export function legacyOpenItemSearchWhere(
-  tenantId: string,
-  search: string | undefined,
-): Prisma.LegacyDocumentWhereInput {
-  const terms = (search ?? '').trim().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) {
-    return {};
-  }
-  const contains = (
-    field: 'company_name' | 'first_name' | 'last_name',
-    term: string,
-  ) => ({
-    [field]: { contains: escapeLike(term), mode: 'insensitive' as const },
-  });
-  return {
-    OR: [
-      {
-        doc_no: {
-          startsWith: escapeLike(terms.join(' ')),
-          mode: 'insensitive',
-        },
-      },
-      {
-        customer: {
-          tenant_id: tenantId,
-          AND: terms.map((term) => ({
-            OR: [
-              contains('company_name', term),
-              contains('first_name', term),
-              contains('last_name', term),
-            ],
-          })),
-        },
-      },
-    ],
-  };
-}
-
 @Injectable()
 export class LegacyOpenItemService {
   constructor(
@@ -118,19 +84,16 @@ export class LegacyOpenItemService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** The current snapshot is the applied one that no newer run superseded. */
   private currentWhere(
     tenantId: string,
     filter: LegacyOpenItemFilter,
     today: string,
+    similarCustomerIds?: string[],
   ): Prisma.LegacyDocumentWhereInput {
     return {
-      tenant_id: tenantId,
-      doc_type: LegacyDocumentType.OPEN_ITEM,
-      superseded_by_run_id: null,
-      migration_run: { status: MigrationRunStatus.APPLIED },
+      ...currentSnapshotWhere(tenantId),
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
-      ...legacyOpenItemSearchWhere(tenantId, filter.search),
+      ...legacyOpenItemSearchWhere(tenantId, filter.search, similarCustomerIds),
       ...(filter.includeSettled
         ? {}
         : { remaining_amount: { not: new Prisma.Decimal(0) } }),
@@ -143,10 +106,16 @@ export class LegacyOpenItemService {
   private async scope(filter: LegacyOpenItemFilter) {
     const tenantId = await this.tenantContext.getTenantId();
     const today = viennaIsoDay(new Date());
+    const similar = await findSimilarCustomerIds(
+      this.prisma,
+      tenantId,
+      filter.search,
+    );
     return {
       tenantId,
       today,
-      where: this.currentWhere(tenantId, filter, today),
+      similar,
+      where: this.currentWhere(tenantId, filter, today, similar),
     };
   }
 
@@ -221,9 +190,15 @@ export class LegacyOpenItemService {
     tenantId: string,
     filter: LegacyOpenItemFilter,
     today: string,
+    similarCustomerIds: string[],
   ): Promise<string> {
     const rows = await this.prisma.legacyDocument.findMany({
-      where: this.currentWhere(tenantId, { ...filter, overdue: true }, today),
+      where: this.currentWhere(
+        tenantId,
+        { ...filter, overdue: true },
+        today,
+        similarCustomerIds,
+      ),
       select: { remaining_amount: true, payload_json: true },
     });
     return formatMoneyFromCents(
@@ -244,14 +219,26 @@ export class LegacyOpenItemService {
     );
   }
 
+  private async hasClosure(tenantId: string): Promise<boolean> {
+    const closures = await this.prisma.migrationRun.count({
+      where: {
+        tenant_id: tenantId,
+        status: MigrationRunStatus.APPLIED,
+        manifest_json: { path: ['kind'], equals: OPEN_ITEMS_CLOSURE_KIND },
+      },
+    });
+    return closures > 0;
+  }
+
   async list(filter: LegacyOpenItemFilter, paging: LegacyOpenItemPage) {
-    const { tenantId, today, where } = await this.scope(filter);
+    const { tenantId, today, similar, where } = await this.scope(filter);
     const all = this.currentWhere(tenantId, { includeSettled: true }, today);
     const read = await this.pageReader(where, filter);
     const unaged = this.currentWhere(
       tenantId,
       { customerId: filter.customerId, search: filter.search },
       today,
+      similar,
     );
     const [rows, total, sum, overdueSum, byCustomer, options, asOf, aging] =
       await Promise.all([
@@ -261,7 +248,7 @@ export class LegacyOpenItemService {
           where,
           _sum: { remaining_amount: true },
         }),
-        this.overdueTotal(tenantId, filter, today),
+        this.overdueTotal(tenantId, filter, today, similar),
         this.groupByCustomer(where),
         this.groupByCustomer(all),
         this.snapshotAsOf(all),
@@ -288,6 +275,8 @@ export class LegacyOpenItemService {
     );
     return {
       as_of: asOf,
+      // Without a snapshot the page must tell "closed" from "never imported".
+      closed: asOf === null && (await this.hasClosure(tenantId)),
       items: rows.map((row) => toLegacyOpenItemView(row, today)),
       page: paging.page,
       page_size: paging.pageSize,

@@ -156,6 +156,28 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText(/M1|RIS|WKO|Engine|Fahrzeugklasse ist nicht gespeichert/)).not.toBeInTheDocument()
   })
 
+  // The server leaves the hint out when an Austauschplakette gains nothing (example 3: a car from 2010, due 10/2027).
+  it('AUT-4238: WHEN no Austauschplakette hint comes THEN the info icon names none', () => {
+    render(
+      <MemoryRouter>
+        <VehiclePickerlSection
+          vehicleId='vehicle-1'
+          pickerlDue={{
+            due_month: '2027-10',
+            status: 'OK',
+            rule_id: 'm1-legacy-pre-2027',
+            warnings: [{ code: 'TRANSITION_2027_TOLERANCE', message: '2027 transition.' }],
+            last_inspected_on: '2026-10-10',
+          }}
+        />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hinweise zur §57a-Berechnung anzeigen' }))
+    expect(screen.getByText(/Übergang 2027/)).toBeInTheDocument()
+    expect(screen.queryByText(/Austauschplakette|Lochung/)).not.toBeInTheDocument()
+  })
+
   it('AUT-2487: WHEN only the developer notes (assumed vehicle class, WKO source) come THEN there is no info icon', () => {
     render(
       <MemoryRouter>

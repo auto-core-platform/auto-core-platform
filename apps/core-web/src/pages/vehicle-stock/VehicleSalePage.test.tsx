@@ -373,7 +373,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(finalizeButton).toBeEnabled()
     clickFinalizeAndConfirm()
     await act(async () => { await Promise.resolve() })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
   })
 
   it('defaults a private buyer to consumer and requires explicit agreement for shortening', () => {
@@ -799,7 +799,10 @@ describe('VehicleSalePage trade-in', () => {
       id: 'sale-1',
       data: expect.objectContaining({ allowance: 5000, vin: 'TRDNB000000000001' }),
     })
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'TRDNB000000000001', allowance: 5000 } }),
+    })
     expect(upsertTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
@@ -864,7 +867,7 @@ describe('VehicleSalePage trade-in', () => {
 
     expect(upsertTradeIn).not.toHaveBeenCalled()
     expect(removeTradeIn).toHaveBeenCalledWith('sale-1')
-    expect(finalizeSale).toHaveBeenCalledWith('sale-1')
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ id: 'sale-1' }))
     expect(removeTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 

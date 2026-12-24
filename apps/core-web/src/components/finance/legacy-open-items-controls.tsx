@@ -31,6 +31,7 @@ import {
 } from '@/lib/legacy-open-items-view'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
+import { LegacyOpenItemsNoImport } from './legacy-open-items-no-import'
 
 const SEARCH_DEBOUNCE_MS = 300
 
@@ -333,6 +334,7 @@ export function LegacyOpenItemsBody({
   }
   if (isPending) return <LegacyOpenItemsSkeleton />
   const items = data?.items ?? []
+  if (items.length === 0 && data?.as_of === null && !data.closed) return <LegacyOpenItemsNoImport />
   if (items.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('legacyOpenItems.empty')}</p>
   }
